@@ -15,14 +15,11 @@ import json
 import os
 import re
 import secrets
-import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
-from oc_app.platform.persistence.atomic_file import file_lock
-from storage.api import configured as storage_configured
-from storage.api import location as storage_location
+from .sql_store import current
 
 
 SCHEMA = "oc.account-device-authorizations/1"
@@ -39,14 +36,11 @@ CODE_VERIFIER = re.compile(r"^[A-Za-z0-9._~-]{43,128}$")
 
 
 def path() -> Path:
-    configured = os.environ.get("OC_ACCOUNT_DEVICE_AUTHORIZATIONS", "").strip()
-    if configured:
-        return Path(configured).expanduser().resolve()
-    if os.environ.get("OC_PLATFORM_ROOT"):
-        return Path(os.environ["OC_PLATFORM_ROOT"]).expanduser().resolve() / "device-authorizations.json"
-    if storage_configured():
-        return storage_location("platform.device-authorizations", purpose="runtime").path
-    raise RuntimeError("Account device authorization storage is not configured")
+    return current().factory.path
+
+
+def file_lock(_target):
+    return current().transaction()
 
 
 def _now() -> datetime:
@@ -74,34 +68,13 @@ def _challenge(verifier: str) -> str:
 
 
 def _load(selected: Path) -> list[dict]:
-    if not selected.is_file():
-        return []
-    value = json.loads(selected.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("schema") != SCHEMA or not isinstance(value.get("authorizations"), list):
-        raise ValueError("Account device authorization ledger is corrupt")
-    return [dict(row) for row in value["authorizations"] if isinstance(row, dict)]
+    if selected != path():
+        raise ValueError('legacy JSON target is retired')
+    return current().rows('oc_account_device')
 
 
 def _save(rows: list[dict], selected: Path) -> None:
-    selected.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".device-authorizations-", dir=selected.parent)
-    try:
-        os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            descriptor = -1
-            json.dump({"schema": SCHEMA, "authorizations": rows}, stream,
-                      ensure_ascii=False, indent=2, sort_keys=True)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, selected)
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+    current().save('oc_account_device', rows)
 
 
 def _active(row: dict, now: datetime) -> bool:

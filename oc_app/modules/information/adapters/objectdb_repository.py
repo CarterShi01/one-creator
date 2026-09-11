@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 
-class ObjectDbInformationRepository:
-    def __init__(self, path=None) -> None:
-        self.path = path
+class ObjectDbInformationRepository(SQLiteRepository):
+    def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _encode(event: dict) -> str:
@@ -17,7 +18,7 @@ class ObjectDbInformationRepository:
 
     def put(self, event: dict) -> dict:
         encoded = self._encode(event)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             existing = connection.execute(
                 "SELECT doc FROM information_event WHERE event_id=?", (event["event_id"],)
             ).fetchone()
@@ -35,7 +36,7 @@ class ObjectDbInformationRepository:
         return {"created": True, "event": event}
 
     def get(self, event_id: str) -> dict | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM information_event WHERE event_id=?", (event_id,)
             ).fetchone()
@@ -43,7 +44,7 @@ class ObjectDbInformationRepository:
 
     def save(self, event: dict, *, expected_updated_at: str) -> dict:
         encoded = self._encode(event)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             cursor = connection.execute(
                 "UPDATE information_event SET stage=?,priority=?,updated_at=?,doc=? "
                 "WHERE event_id=? AND updated_at=?",
@@ -60,7 +61,7 @@ class ObjectDbInformationRepository:
 
     def list(self, stage: str = "", limit: int = 100) -> list[dict]:
         bounded = max(1, min(int(limit), 500))
-        with connect(self.path) as connection:
+        with self._read() as connection:
             if stage:
                 rows = connection.execute(
                     "SELECT doc FROM information_event WHERE stage=? "
@@ -74,7 +75,7 @@ class ObjectDbInformationRepository:
         return [json.loads(row["doc"]) for row in rows]
 
     def counts(self) -> dict[str, int]:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT stage,COUNT(*) AS count FROM information_event GROUP BY stage"
             ).fetchall()

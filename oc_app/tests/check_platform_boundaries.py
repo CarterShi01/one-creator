@@ -40,6 +40,8 @@ def check_policy() -> None:
 
 async def check_messaging() -> None:
     with TemporaryDirectory() as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "messages.db").initialize()
         store = SqliteMessageStore(Path(directory) / "messages.db")
         message = OutboxMessage(
             message_id="goal:42:created",

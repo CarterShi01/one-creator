@@ -1,7 +1,8 @@
-"""Create and verify consistent SQLite recovery artifacts.
+"""SQLite backup API artifacts; manifest-last publication and no-clobber restore.
 
-Recovery artifacts are write-only outputs for normal runtime code. Restore only
-writes an absent target so a drill cannot overwrite a live authority.
+POSIX local filesystems only. Callers must control the namespace against hostile
+same-UID mutation. Live sources use mode=ro (not immutable: WAL must be read).
+Sealed recovery artifacts use immutable read-only connections and no sidecars.
 """
 
 from __future__ import annotations
@@ -9,8 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
+import stat
 import tempfile
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,100 +23,241 @@ class SQLiteBackupError(RuntimeError):
     """A backup, verification, or restore precondition failed."""
 
 
+@contextmanager
+def _parent(path, *, create=False):
+    """Pin every directory component without following symlinks, including root."""
+    path = Path(path)
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
+        raise SQLiteBackupError("safe backup requires POSIX O_NOFOLLOW")
+    if ".." in path.parts:
+        raise SQLiteBackupError("parent traversal is forbidden")
+    path = path.absolute()
+    if path == Path("/"):
+        raise SQLiteBackupError("filesystem root is not an artifact")
+    fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in path.parent.parts[1:]:
+            if create:
+                try:
+                    os.mkdir(part, 0o700, dir_fd=fd)
+                except FileExistsError:
+                    pass
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                            dir_fd=fd)
+            os.close(fd)
+            fd = child
+        yield fd, path.name, Path("/proc/self/fd") / str(fd)
+    finally:
+        os.close(fd)
+
+
+def _regular(path):
+    info = Path(path).lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise SQLiteBackupError("expected a regular, non-aliased database/material")
+    return info
+
+
+def _absent(parent_fd, name):
+    try:
+        os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise SQLiteBackupError("destination already exists")
+
+
 def _hash(path):
     digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise SQLiteBackupError("hash input is not a regular file")
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
 
 
-def _integrity(path):
-    uri = "file:%s?mode=ro" % Path(path).resolve().as_posix()
+def _sidecars(path, *, sealed):
+    for suffix in ("-wal", "-shm", "-journal"):
+        sidecar = Path(str(path) + suffix)
+        if os.path.lexists(sidecar):
+            _regular(sidecar)
+            if sealed:
+                raise SQLiteBackupError("sealed artifact must not have SQLite sidecars")
+
+
+def _readonly(path, *, sealed=False):
+    _regular(path)
+    _sidecars(path, sealed=sealed)
+    uri = Path(path).absolute().as_uri() + "?mode=ro" + ("&immutable=1" if sealed else "")
+    return sqlite3.connect(uri, uri=True, timeout=10)
+
+
+def _metadata(path):
     try:
-        with sqlite3.connect(uri, uri=True) as connection:
-            return str(connection.execute("PRAGMA integrity_check").fetchone()[0]), int(
-                connection.execute("PRAGMA user_version").fetchone()[0])
+        with closing(_readonly(path, sealed=True)) as connection:
+            if [row[0] for row in connection.execute("PRAGMA integrity_check")] != ["ok"]:
+                raise SQLiteBackupError("SQLite integrity check failed")
+            if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise SQLiteBackupError("SQLite foreign key check failed")
+            schema = connection.execute(
+                "SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name"
+            ).fetchall()
+            return {
+                "sqlite_user_version": connection.execute("PRAGMA user_version").fetchone()[0],
+                "sqlite_schema_version": connection.execute("PRAGMA schema_version").fetchone()[0],
+                "sqlite_schema_sha256": hashlib.sha256(json.dumps(
+                    schema, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest(),
+            }
     except sqlite3.DatabaseError as error:
-        raise SQLiteBackupError("database cannot be verified: %s" % error) from error
+        raise SQLiteBackupError("database cannot be verified") from error
+
+
+def _integrity(path):
+    metadata = _metadata(path)
+    return "ok", metadata["sqlite_user_version"]
+
+
+def _write_json(path, document):
+    """Atomic, exclusive JSON publication; usable as a completion marker."""
+    path = Path(path)
+    fd, temporary = tempfile.mkstemp(prefix=".manifest-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(document, stream, ensure_ascii=False, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path, follow_symlinks=False)
+    finally:
+        os.unlink(temporary)
+
+
+def _remove_owned(path, identity):
+    try:
+        info = path.lstat()
+        if (info.st_dev, info.st_ino) == identity:
+            path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def _json_pairs(pairs):
+    document = {}
+    for key, value in pairs:
+        if key in document:
+            raise SQLiteBackupError("duplicate backup manifest key")
+        document[key] = value
+    return document
 
 
 def create_backup(source, destination):
-    """Back up one live database and write a checksum manifest beside it."""
-    source = Path(source).expanduser().resolve()
-    destination = Path(destination).expanduser().resolve()
-    manifest = destination.with_suffix(destination.suffix + ".json")
-    if not source.is_file() or source.is_symlink():
-        raise SQLiteBackupError("source database is missing or unsafe")
-    if destination.exists() or manifest.exists():
-        raise SQLiteBackupError("backup destination already exists")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".sqlite-backup-", suffix=".db",
-                                     dir=destination.parent)
-    os.close(fd)
-    temporary = Path(temporary)
-    try:
-        with sqlite3.connect(source) as live, sqlite3.connect(temporary) as copy:
-            live.backup(copy)
-        integrity, version = _integrity(temporary)
-        if integrity != "ok":
-            raise SQLiteBackupError("backup integrity failed: %s" % integrity)
-        with temporary.open("rb") as stream:
-            os.fsync(stream.fileno())
-        os.replace(temporary, destination)
-        document = {
-            "schema": 1,
-            "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-            "bytes": destination.stat().st_size,
-            "sha256": _hash(destination),
-            "sqlite_user_version": version,
-        }
-        payload = json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-        manifest.write_text(payload, encoding="utf-8")
-        return {"database": str(destination), "manifest": str(manifest), **document}
-    finally:
+    """Export using backup(), then publish the manifest last, without overwrite.
+
+    A crash between the two links leaves an unsealed DB, never a success receipt.
+    """
+    with _parent(source) as (_, source_name, source_parent), _parent(
+            destination, create=True) as (parent_fd, name, parent):
+        source_path = source_parent / source_name
+        _regular(source_path)
+        _absent(parent_fd, name)
+        _absent(parent_fd, name + ".json")
+        fd, temporary = tempfile.mkstemp(prefix=".sqlite-backup-", suffix=".db", dir=parent)
+        os.close(fd)
+        temporary = Path(temporary)
+        destination_path = parent / name
+        published = None
         try:
+            with closing(_readonly(source_path)) as live, closing(
+                    sqlite3.connect(temporary)) as copy:
+                live.backup(copy)
+            document = {
+                "schema": 1,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "bytes": temporary.stat().st_size,
+                "sha256": _hash(temporary),
+                "sqlite_engine_version": sqlite3.sqlite_version,
+                **_metadata(temporary),
+            }
+            with temporary.open("rb") as stream:
+                os.fsync(stream.fileno())
+            os.link(temporary, destination_path, follow_symlinks=False)
+            info = temporary.stat()
+            published = (info.st_dev, info.st_ino)
             temporary.unlink()
-        except FileNotFoundError:
-            pass
+            _write_json(parent / (name + ".json"), document)
+            os.fsync(parent_fd)
+            return {"database": str(destination), "manifest": str(destination) + ".json",
+                    **document}
+        except BaseException:
+            if published:
+                _remove_owned(destination_path, published)
+            raise
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def verify_backup(database, manifest=None):
-    """Verify checksum, size, SQLite integrity, and schema version."""
-    database = Path(database).expanduser().resolve()
-    manifest = (Path(manifest).expanduser().resolve() if manifest
-                else database.with_suffix(database.suffix + ".json"))
-    try:
-        document = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise SQLiteBackupError("backup manifest is invalid: %s" % error) from error
-    if document.get("schema") != 1:
-        raise SQLiteBackupError("unsupported backup manifest schema")
-    if not database.is_file() or database.is_symlink():
-        raise SQLiteBackupError("backup database is missing or unsafe")
-    if database.stat().st_size != document.get("bytes"):
-        raise SQLiteBackupError("backup size does not match manifest")
-    if _hash(database) != document.get("sha256"):
-        raise SQLiteBackupError("backup checksum does not match manifest")
-    integrity, version = _integrity(database)
-    if integrity != "ok" or version != document.get("sqlite_user_version"):
-        raise SQLiteBackupError("backup SQLite metadata does not match manifest")
-    return {"ok": True, "bytes": document["bytes"], "sha256": document["sha256"],
-            "sqlite_user_version": version}
+    """Read-only checksum, size, integrity, FK and schema checks (no WAL/SHM)."""
+    manifest = manifest if manifest is not None else str(database) + ".json"
+    with _parent(database) as (_, name, parent), _parent(manifest) as (_, mname, mparent):
+        database = parent / name
+        manifest = mparent / mname
+        _regular(database)
+        _regular(manifest)
+        try:
+            if manifest.stat().st_size > 65536:
+                raise SQLiteBackupError("backup manifest too large")
+            document = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=_json_pairs)
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            raise SQLiteBackupError("backup manifest is invalid") from error
+        if (not isinstance(document, dict) or type(document.get("schema")) is not int
+                or document["schema"] != 1):
+            raise SQLiteBackupError("unsupported backup manifest schema")
+        if (type(document.get("bytes")) is not int or document["bytes"] < 0
+                or not isinstance(document.get("sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", document["sha256"])
+                or type(document.get("sqlite_user_version")) is not int):
+            raise SQLiteBackupError("invalid backup metadata")
+        if database.stat().st_size != document["bytes"] or _hash(database) != document["sha256"]:
+            raise SQLiteBackupError("backup size/checksum does not match manifest")
+        metadata = _metadata(database)
+        for key, value in metadata.items():
+            # Schema 1 legacy artifacts only included user_version.
+            if (key in document or key == "sqlite_user_version") and document.get(key) != value:
+                raise SQLiteBackupError("backup SQLite metadata does not match manifest")
+        return {"ok": True, "bytes": document["bytes"], "sha256": document["sha256"], **metadata}
 
 
 def restore_backup(database, target, manifest=None):
-    """Restore a verified backup into an absent database path."""
-    database = Path(database).expanduser().resolve()
-    target = Path(target).expanduser().resolve()
+    """Restore into a private temporary DB, then link without replacing a racer."""
     verify_backup(database, manifest)
-    if target.exists():
-        raise SQLiteBackupError("restore target must not exist")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(database) as source, sqlite3.connect(target) as destination:
-        source.backup(destination)
-    integrity, version = _integrity(target)
-    if integrity != "ok":
-        target.unlink(missing_ok=True)
-        raise SQLiteBackupError("restored database integrity failed")
-    return {"ok": True, "target": str(target), "sqlite_user_version": version}
+    with _parent(database) as (_, source_name, source_parent), _parent(
+            target, create=True) as (parent_fd, name, parent):
+        _absent(parent_fd, name)
+        for suffix in ("-wal", "-shm", "-journal"):
+            _absent(parent_fd, name + suffix)
+        fd, temporary = tempfile.mkstemp(prefix=".sqlite-restore-", suffix=".db", dir=parent)
+        os.close(fd)
+        temporary = Path(temporary)
+        published = None
+        try:
+            with closing(_readonly(source_parent / source_name, sealed=True)) as source, closing(
+                    sqlite3.connect(temporary)) as destination:
+                source.backup(destination)
+            metadata = _metadata(temporary)
+            with temporary.open("rb") as stream:
+                os.fsync(stream.fileno())
+            _sidecars(parent / name, sealed=True)
+            os.link(temporary, parent / name, follow_symlinks=False)
+            info = temporary.stat()
+            published = (info.st_dev, info.st_ino)
+            _sidecars(parent / name, sealed=True)
+            os.fsync(parent_fd)
+            return {"ok": True, "target": str(target), **metadata}
+        except BaseException:
+            if published:
+                _remove_owned(parent / name, published)
+            raise
+        finally:
+            temporary.unlink(missing_ok=True)

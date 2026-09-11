@@ -8,13 +8,14 @@ import json
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.work.adapters import KanboardWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.bootstrap.storage import storage_runtime
 
 from .runtime import _team
 
 
 def _application() -> WorkApplication:
     principal = "automation://task-routing-migration"
-    projects = ObjectDbProjectRepository()
+    projects = ObjectDbProjectRepository(factory=storage_runtime().relational)
     return WorkApplication(
         KanboardWorkStore(), actor=lambda: WorkActor(principal, founder=True),
         project_lookup=projects.project, team=_team(principal),

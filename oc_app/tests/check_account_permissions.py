@@ -76,9 +76,11 @@ def check_store_boundaries() -> None:
     import tempfile
     from pathlib import Path
     from unittest.mock import patch
+    from oc_app.tests.account_sql_fixture import account_store, bind
 
     with tempfile.TemporaryDirectory(prefix="oc-permission-store-") as directory:
-        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+        store = account_store(Path(directory) / 'oc.db')
+        with bind(store):
             users.ensure_owner("owner-a", plain="correct horse battery staple")
             try:
                 users.invite("owner-b", role="owner")
@@ -97,17 +99,13 @@ def check_store_boundaries() -> None:
             else:
                 raise AssertionError("permission update accepted a missing revision")
 
-            ledger = Path(directory) / users.USERS_FILE
-            document = json.loads(ledger.read_text(encoding="utf-8"))
-            legacy = next(row for row in document["users"] if row["id"] == "member-a")
-            for key in ("permission_profile", "permission_overrides", "permission_revision"):
-                legacy.pop(key)
-            ledger.write_text(json.dumps(document), encoding="utf-8")
+            # SQL writes always materialize permission fields; legacy-v1 conversion
+            # is exercised by the independent owner-import regression.
             dry = users.permission_migration_report()
-            assert dry["pending"] == 1 and dry["apply"] is False
+            assert dry["pending"] == 0 and dry["apply"] is False
             assert set(dry["users"][0]).isdisjoint({"password", "preferences", "code_hash"})
             applied = users.permission_migration_report(apply=True)
-            assert applied["pending"] == 1 and applied["apply"] is True
+            assert applied["pending"] == 0 and applied["apply"] is True
             assert users.permission_migration_report()["pending"] == 0
 
 

@@ -46,8 +46,16 @@ def seed(root: Path) -> None:
     resolved = root.resolve()
     os.environ["OC_PLATFORM_ROOT"] = os.fspath(resolved)
     os.environ["OC_STORAGE_ROOT"] = os.fspath(resolved)
+    from oc_app.bootstrap.storage import storage_runtime
+    from oc_app.bootstrap.owner_import import initialize_empty
+    from oc_app.modules.account.adapters.sql_store import AccountStore
+    runtime = storage_runtime()
+    runtime.initialize()
+    initialize_empty(dataset='account',factory=runtime.relational)
+    initialize_empty(dataset='team',factory=runtime.relational)
+    initialize_empty(dataset='usage',factory=runtime.relational)
 
-    result = users.ensure_owner(
+    result = AccountStore(factory=runtime.relational).adapter(users).ensure_owner(
         FIXTURE_USER,
         display_name="System E2E Owner",
         plain=FIXTURE_PASSWORD,
@@ -238,7 +246,9 @@ def seed(root: Path) -> None:
     # A pending, concrete Team Draft is the review Journey's prerequisite.
     # The browser owns the consequential action: explicit confirmation and the
     # approve decision. Approval must stop at the PR/apply boundary.
-    JsonDraftRepository().save(
+    draft_repository = JsonDraftRepository(factory=runtime.relational)
+    draft_rows = draft_repository.rows()
+    draft_rows.extend(
         [
             {
                 "draft_id": "trd_system_e2e_review",
@@ -258,10 +268,11 @@ def seed(root: Path) -> None:
             }
         ]
     )
+    draft_repository.save(draft_rows)
 
     # One Session-grounded recommendation lets the browser exercise the
     # human judgement boundary that precedes capability construction.
-    with LearningRepository(container_path("team.operations")).edit() as state:
+    with LearningRepository(factory=runtime.relational).edit() as state:
         state["recommendations"].append(
             {
                 "recommendation_id": "rec_system_e2e_research",

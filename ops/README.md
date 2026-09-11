@@ -16,7 +16,8 @@
 ops/
 ├── environments/core.yaml             核心环境选择哪些 owner fragment
 ├── startup-catalog.yaml                全仓启动入口、宿主角色与治理处置的单一目录
-├── recovery/README.md                  停机重建边界、输入清单与操作阶段
+├── recovery/cli.py                     独立 owner plan/run/status/verify/restore（不自动停服）
+├── recovery/README.md                  数据灾备合同与独立 clean-rebuild runbook
 ├── source_manager.py                   按 owner source lock 获取并物化精确构建源码
 ├── requirements.txt                    控制面唯一且钉版本的 Python 依赖
 ├── generate_runtime.py                确定性生成部署与 Operations 投影
@@ -131,6 +132,19 @@ python3 ops/deploy/oc.py readiness
 - 不创建 Compose 之外的第二套服务 registry；
 - 不以 `scripts/`、`utils/`、`misc/` 重新形成杂物桶；
 - doctor 只报告漂移，不自动修改业务状态。
+
+## O1 数据灾备入口
+
+[recovery/cli.py](recovery/cli.py) 按环境既有 unit 引用白名单 owner recipe，提供只读 plan、
+显式审批 run、status、远端 payload verify、空目标 restore。配置和状态须在仓库外私密目录；
+不读默认 `.env`、业务 Home 或真实远端。OC 与独立 Notebook tree 灾备可用；
+Omnigent 仅列公开 wrapper/manual/partial，其余 owner 如实 not-configured。
+
+当前发布支持临时/受控本地 bare Git 的真实 GPG 加密 payload，不是只推 manifest；
+独立 clone 取回后验 digest，恢复另行审批并解密。网络 transport 和 LFS 显式不支持，生产门 blocked。
+run 永不自动停/起全栈，回执要求人工恢复写者；run ID 不是跨 owner checkpoint。
+host-cron 只新增显式 opt-in 的已发布 run **verify-only** 行；未配置不安装数据备份 cron，
+不把每晚定时运行等同于停写窗口审批。细节与配置见 [恢复合同](recovery/README.md)。
 
 详细分阶段计划见
 [`docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md`](../docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md)。

@@ -17,7 +17,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from oc_app.modules.account.adapters import users
-from oc_app.modules.account.adapters.session_tokens import configure_project_api, issue, verify
+from oc_app.modules.account.adapters.session_tokens import issue, verify
+from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.modules.account.domain import PERMISSIONS
 from oc_app.http_api.account import LoginThrottle
 
@@ -63,8 +64,7 @@ def _token_contract(directory: str) -> None:
         def list_projects(self) -> dict:
             return {"count": 0, "projects": []}
 
-    configure_project_api(EmptyProjects())
-    with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+    with bind(account_store(Path(directory) / 'token.db', project_api=EmptyProjects())):
         account = users.ensure_owner("owner-a", plain="correct horse battery staple")["user"]
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
         principal = verify(token, secret=SECRET, now=1_001)
@@ -79,7 +79,15 @@ def _token_contract(directory: str) -> None:
 
 
 def _http_contract(directory: str) -> None:
-    with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+    from oc_app.bootstrap.storage import storage_runtime
+    from storage.api import StorageCatalog
+    store = account_store(StorageCatalog(storage_root=directory).location('oc.object-db').path)
+    from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
+    catalog, runtime = configure_storage(storage_root=directory)
+    activate_sql_storage(catalog=catalog, runtime=runtime, mode='fresh', source_digest='account-http-fixture')
+    writer = store.factory.connect()
+    writer.close()  # no keeper: HTTP starts after the last managed writer closes
+    with bind(store):
         users.ensure_owner("owner-b", plain="correct horse battery staple")
         invite = users.invite("member-b")["code"]
 
@@ -106,7 +114,8 @@ def _http_contract(directory: str) -> None:
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
     )
     try:
-        deadline = time.monotonic() + 20
+        # WSL /mnt/c cold imports can exceed 20s; the default gate is unchanged.
+        deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "20"))
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise AssertionError(f"OC App exited: {process.stderr.read()}")
@@ -355,16 +364,18 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/projects", token=token)
         assert status == 200 and isinstance(body.get("projects"), list)
 
-        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+        with bind(store):
             users.revoke_sessions("owner-b")
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 401 and body["error"] == "unauthorized"
     finally:
+        writer.close()
         process.terminate()
         try:
             process.wait(timeout=10)
         except subprocess.TimeoutExpired:
             process.kill()
+            process.wait(timeout=10)
         if process.stderr is not None:
             process.stderr.close()
 

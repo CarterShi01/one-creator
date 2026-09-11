@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.entities import IntentNode, parse_ref
 
@@ -15,19 +15,20 @@ class IntentConflictError(RuntimeError):
     pass
 
 
-class ObjectDbProjectIntentRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbProjectIntentRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def nodes(self, project: str) -> list[IntentNode]:
         slug = project.removeprefix("project://")
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute("SELECT project,id,kind,revision,doc FROM project_intent_node WHERE project=? ORDER BY id", (slug,)).fetchall()
         return [self._decode(row) for row in rows]
 
     def node(self, ref: str) -> IntentNode:
         project, node_id = parse_ref(ref)
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute("SELECT project,id,kind,revision,doc FROM project_intent_node WHERE project=? AND id=?", (project, node_id)).fetchone()
         if row is None:
             raise KeyError(ref)
@@ -40,7 +41,7 @@ class ObjectDbProjectIntentRepository:
         # Object DB representation; Pydantic restores the optional defaults on
         # read without changing the domain value.
         document = node.model_dump_json(exclude_none=True)
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             current = connection.execute("SELECT revision FROM project_intent_node WHERE project=? AND id=?", (project, node_id)).fetchone()
             if current is None:
                 if expected_revision is not None or node.revision != 1:

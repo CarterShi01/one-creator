@@ -219,9 +219,12 @@ class TeamLearning:
         self._authorize()
         if action not in {"run", "pause", "resume"}:
             raise ValueError("未知任务控制动作")
+        observed = dict(_row(self.repository.snapshot()['tasks'], 'task_id', task_id))
+        result = self.scheduler.control_learning_schedule(observed["provider_job_id"], action)
         with self.repository.edit() as state:
             task = _row(state["tasks"], "task_id", task_id)
-            result = self.scheduler.control_learning_schedule(task["provider_job_id"], action)
+            if task != observed:
+                raise ValueError('learning state changed after provider control; reconcile before retry')
             if action in {"pause", "resume"}:
                 task["status"] = "paused" if action == "pause" else "active"
             task["provider_next_run_at"] = result.get("next_run_at")

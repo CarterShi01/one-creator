@@ -154,7 +154,7 @@ python3 -m oc_app.hosts.cli.project_portfolio --json [切片参数]
 ### 第四步 · 落地
 
 #### (a) 项目层建议 → 每项目一份台账
-写到 Storage Catalog 的 **`project.suggestions`**(逻辑寻址含 `<slug>`)。通过 `oc_paths.project_suggestions()` 解析，不读环境变量自行拼路径。
+通过 Project suggestions 应用/CLI 发布到已激活的 SQL `project:<slug>` scope；不再调用旧 JSON path resolver，不自行写文件或读取环境变量拼路径。
 
 ⚠️ Team 治理建议走独立 DraftDecision，**别覆盖 `one-creator` 的项目建议台账**。
 跨项目的组合层结论不进台账,走 (b)。

@@ -15,12 +15,13 @@ def _csv(name: str) -> tuple[str, ...]:
     return tuple(value.strip() for value in os.environ.get(name, "").split(",") if value.strip())
 
 
-def options_from_environment() -> ContextureOptions:
+def options_from_environment(*, storage_catalog=None, sql_runtime=None) -> ContextureOptions:
     host = os.environ.get("OC_ARCHITECTURE_HOST", "127.0.0.1")
     port = int(os.environ.get("OC_ARCHITECTURE_PORT", "8933"))
     issuer = os.environ.get("OC_ARCHITECTURE_AUTH_ISSUER", "").strip()
     resource = os.environ.get("OC_ARCHITECTURE_AUTH_RESOURCE", "").strip()
-    auth = configured_auth(issuer=issuer, resource=resource)
+    auth = configured_auth(issuer=issuer, resource=resource,
+                           storage_catalog=storage_catalog, sql_runtime=sql_runtime)
     return ContextureOptions(
         transport="streamable-http",
         host=host,
@@ -34,7 +35,10 @@ def options_from_environment() -> ContextureOptions:
 
 
 def main() -> None:
-    options = options_from_environment()
+    from oc_app.bootstrap.storage import configure_storage
+    catalog, runtime = configure_storage()
+    runtime.check()  # read-only check, never init/upgrade on the Architecture mount
+    options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
     application = build_architecture_host(options)
     import uvicorn

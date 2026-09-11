@@ -20,7 +20,6 @@ import json
 import os
 import sys
 from . import usage as oc_usage
-from storage import paths as oc_paths  # noqa: E402
 
 STATE_NAME = "hermes-usage-state.json"
 
@@ -28,10 +27,10 @@ STATE_NAME = "hermes-usage-state.json"
 def _activity(entry):
     """One usage.json record → an activation count (use plus view; patch is
     self-evolution, not use, and is not counted)."""
-    try:
-        return int(entry.get("use_count", 0)) + int(entry.get("view_count", 0))
-    except (TypeError, ValueError):
-        return 0
+    counts = (entry.get('use_count', 0), entry.get('view_count', 0))
+    if any(type(value) is not int or value < 0 for value in counts):
+        raise ValueError('invalid Hermes usage counter')
+    return sum(counts)
 
 
 def _filesystem_usage_entries(home):
@@ -75,31 +74,43 @@ def collect(home):
             for skill, entry in skills.items()}
 
 
-def scrape(hermes_home=None, state_path=None, usage_path=None):
-    """One scan pass: record the delta into oc_usage under the bare skill name, no
-    profile prefix, so it shares the same name as CC-side activations. The profile
-    dimension exists only in side state, to prevent cross-contamination."""
-    cur = collect(hermes_home)
-    sp = state_path or oc_paths.oc_ledger(STATE_NAME, ensure_dir=True)
-    last = {}
-    if os.path.isfile(sp):
-        try:
-            last = json.load(open(sp, encoding="utf-8"))
-        except Exception:  # noqa: BLE001
-            last = {}
-    deltas = {}
-    for key, total in cur.items():
-        prev = int(last.get(key, 0))
-        delta = total - prev if total >= prev else total   # a lower count (deleted and rebuilt) records from the current value
-        if delta > 0:
-            skill = key.split("/", 1)[1]
-            oc_usage.record(skill, kind="skill", hand="hermes", count=delta, path=usage_path)
-            deltas[key] = delta
+def provider_loader(endpoint, key=''):
+    """Capture the public HTTP endpoint/credential at host composition, not scrape.
+
+    OC consumes /v1/usage/skills; no provider implementation/home access.
+    """
+    import urllib.request
+    from urllib.parse import urlsplit
+    parsed = urlsplit(endpoint or '')
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.username or parsed.query or parsed.fragment:
+        raise ValueError('explicit public Hermes endpoint required')
+    url = endpoint.rstrip('/') + '/v1/usage/skills'
+    headers = {'Accept': 'application/json'}
+    if key:
+        headers['Authorization'] = 'Bearer ' + key
+    def load():
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=10) as response:
+            payload = json.loads(response.read())
+        if not isinstance(payload, dict) or payload.get('ok') is not True or not isinstance(payload.get('profiles'), dict):
+            raise ValueError('invalid-provider-response')
+        return payload['profiles']
+    return load
+
+
+def scrape(*, store, source=None, entries_loader=None):
+    """Public provider API only; no provider home/cursor access in production."""
     try:
-        json.dump(cur, open(sp, "w", encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        pass
-    return deltas
+        if not source or entries_loader is None:
+            raise ValueError('Hermes source/endpoint not configured')
+        observed = store.cursor(source)
+        entries = entries_loader()
+        current = {f'{profile}/{skill}': _activity(entry)
+                   for profile, skills in entries.items() for skill, entry in skills.items()}
+        return store.counters(source=source, observed=observed, current=current,
+                              kind='skill', hand='hermes', name_for_key=lambda key: key.split('/',1)[1])
+    except Exception:
+        store.warning(replayable=True)
+        return {'__error__': 'hermes collection failed; cursor retained'}
 
 
 def _selftest():
@@ -125,24 +136,21 @@ def _selftest():
     chk("collect:base=_base + per-profile,计 use+view",
         collect(home) == {"_base/ascii-art": 2, "dev/writing-plans": 3, "dev/unused": 0})
 
-    sp = os.path.join(tempfile.mkdtemp(), STATE_NAME)
-    up = os.path.join(tempfile.mkdtemp(), "u.jsonl")
-    chk("首次 delta = 全量(0 激活的不记)",
-        scrape(hermes_home=home, state_path=sp, usage_path=up)
-        == {"_base/ascii-art": 2, "dev/writing-plans": 3})
-    chk("再扫无变化 → delta 空", scrape(hermes_home=home, state_path=sp, usage_path=up) == {})
-    _write("dev", {"writing-plans": {"use_count": 4, "view_count": 1}})   # +2
-    chk("增量:dev/writing-plans +2",
-        scrape(hermes_home=home, state_path=sp, usage_path=up) == {"dev/writing-plans": 2})
-    _write("dev", {"writing-plans": {"use_count": 1, "view_count": 0}})   # a lower count, deleted and rebuilt
-    chk("计数变小 → 从当前值记(1)",
-        scrape(hermes_home=home, state_path=sp, usage_path=up) == {"dev/writing-plans": 1})
-    chk("台账按 skill 名聚合(writing-plans 3+2+1=6,ascii-art 2,kind=skill 计入 popularity)",
-        oc_usage.usage_counts(path=up) == {"writing-plans": 6, "ascii-art": 2})
-    chk("事件带 hand=hermes",
-        all(json.loads(l).get("hand") == "hermes" for l in open(up) if l.strip()))
-    chk("home 无 .usage.json → 优雅空", scrape(hermes_home=tempfile.mkdtemp(),
-                                              state_path=sp + ".2", usage_path=up) == {})
+    from oc_app.tests.team_sql_fixture import fixture
+    with fixture() as runtime:
+        store = oc_usage.UsageStore(factory=runtime.relational)
+        loader = lambda: usage_entries(home)
+        chk("首次 delta = 全量(0 激活的不记)",
+            scrape(store=store, source='hermes:test', entries_loader=loader) == {"_base/ascii-art": 2, "dev/writing-plans": 3})
+        chk("再扫无变化 → delta 空", scrape(store=store, source='hermes:test', entries_loader=loader) == {})
+        _write("dev", {"writing-plans": {"use_count": 4, "view_count": 1}})
+        chk("增量:dev/writing-plans +2", scrape(store=store, source='hermes:test', entries_loader=loader) == {"dev/writing-plans": 2})
+        _write("dev", {"writing-plans": {"use_count": 1, "view_count": 0}})
+        chk("计数变小 → 从当前值记(1)", scrape(store=store, source='hermes:test', entries_loader=loader) == {"dev/writing-plans": 1})
+        chk("台账按 skill 名聚合(writing-plans 3+2+1=6,ascii-art 2,kind=skill 计入 popularity)",
+            store.usage_counts() == {"writing-plans": 6, "ascii-art": 2})
+        chk("事件带 hand=hermes", all(e.get('hand') == 'hermes' for e in store.read_events()))
+        chk("home 无 .usage.json → 优雅空", scrape(store=store, source='hermes:empty', entries_loader=lambda: {}) == {})
     print("\n" + ("== hermes_usage_scrape selftest PASS ==" if ok else "== hermes_usage_scrape selftest FAIL =="))
     return 0 if ok else 1
 
@@ -150,8 +158,4 @@ def _selftest():
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(_selftest())
-    import argparse
-    ap = argparse.ArgumentParser(prog="hermes_usage_scrape.py")
-    ap.add_argument("--hermes-home", default=None)
-    a = ap.parse_args()
-    print(json.dumps(scrape(hermes_home=a.hermes_home), ensure_ascii=False))
+    raise SystemExit('Use the configured oc_app.hosts.workers.team_usage host')

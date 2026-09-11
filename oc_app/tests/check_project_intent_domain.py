@@ -22,6 +22,8 @@ from oc_app.modules.project_intent.domain import IntentNode, make_ref
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-intent-domain-") as directory:
         path = Path(directory) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "category": "product", "area": "product",
             "description": "A product for creating and operating projects.", "owner_ref": "principal://founder", "revision": 1,
             "created_at": "t", "updated_at": "t"}), expected_revision=None)

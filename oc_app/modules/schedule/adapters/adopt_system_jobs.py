@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from hermes.api import schedule_client
-from oc_app.modules.schedule.adapters import ownership
+from oc_app.modules.schedule.adapters.ownership import SqlScheduleOwnership
 
 
 MANIFEST = (Path(__file__).resolve().parents[4]
@@ -15,11 +15,11 @@ MANIFEST = (Path(__file__).resolve().parents[4]
 SYSTEM_OWNER = "system:cron"
 
 
-def adopt() -> dict:
-    desired = json.loads(MANIFEST.read_text(encoding="utf-8"))
+def adopt(*, ownership, manifest=MANIFEST, provider=schedule_client) -> dict:
+    desired = json.loads(manifest.read_text(encoding="utf-8"))
     names = {str(row["name"]) for row in desired.get("jobs") or []}
     claimed, unchanged = [], []
-    for job in schedule_client.list_jobs():
+    for job in provider.list_jobs():
         if str(job.get("name") or "") not in names:
             continue
         job_id = str(job["id"])
@@ -32,4 +32,10 @@ def adopt() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(adopt(), ensure_ascii=False, sort_keys=True))
+    import argparse
+    from oc_app.bootstrap.storage import storage_runtime
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--database', required=True)
+    args = parser.parse_args()
+    repository = SqlScheduleOwnership(factory=storage_runtime(args.database).relational)
+    print(json.dumps(adopt(ownership=repository), ensure_ascii=False, sort_keys=True))

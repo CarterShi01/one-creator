@@ -15,10 +15,8 @@ class TaskContextStorage:
         self._catalog = catalog
 
     def _tree(self, project: str, task_id: str) -> ContextTree:
-        root = (
-            self._catalog.location("memory.task-context", project=project).path
-            / task_id / "context"
-        )
+        location = self._catalog.location("memory.task-context", project=project)
+        root = location.root / location.relative_path / task_id / "context"
         return ContextTree(root, ref_prefix=task_context_ref(project, task_id))
 
     def list(self, project: str, task_id: str, path: str = "", *, limit: int = 200) -> dict:

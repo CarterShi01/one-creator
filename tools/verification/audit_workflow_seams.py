@@ -19,7 +19,7 @@ from automation.domain import AutomationAttemptBinding
 from automation import prefect_flows
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.work.context_storage import TaskContextStorage
+from oc_app.modules.memory.adapters import TaskContextStorage
 from oc_app.tests.check_task_automation import Repository, Sessions, Work
 from oc_app.tests.check_task_sessions import (
     Provider as SessionProvider,
@@ -110,7 +110,7 @@ def check_reconciler_preserves_takeover():
         recent=lambda *_, **__: [],
     )
     with patch.object(prefect_flows, "get_client", return_value=Client()), \
-            patch.object(prefect_flows, "AutomationAttemptRepository", return_value=lookup), \
+            patch.object(app, "repository", lookup), \
             patch.object(prefect_flows, "build_automation_application", return_value=app):
         result = prefect_flows.reconcile_human_waits.fn()
     return {

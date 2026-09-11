@@ -9,7 +9,8 @@ RUN apt-get update \
        kanboard==1.1.8 \
        httpx==0.28.1 \
        pydantic==2.13.4 \
-       PyYAML==6.0.3
+      PyYAML==6.0.3 \
+      'jsonschema>=4.18,<5'
 
 WORKDIR /one-creator
 COPY automation /one-creator/automation

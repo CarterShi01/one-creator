@@ -25,6 +25,8 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-project-binding-") as directory:
         base = Path(directory)
         db = base / "object.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(db).initialize()
         root = base / "work"
         (root / ".git" / "info").mkdir(parents=True)
         (root / ".git" / "info" / "exclude").write_text("*.tmp\n", encoding="utf-8")

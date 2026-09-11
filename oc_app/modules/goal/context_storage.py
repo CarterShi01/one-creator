@@ -12,7 +12,8 @@ class GoalContextStorage:
         self._catalog = catalog
 
     def _tree(self, slug: str) -> ContextTree:
-        root = self._catalog.location("goal.context", goal=slug).path
+        location = self._catalog.location("goal.context", goal=slug)
+        root = location.root / location.relative_path
         return ContextTree(root, ref_prefix=f"goal://{slug}/context")
 
     def list(self, slug: str, path: str = "", *, limit: int = 200) -> dict:

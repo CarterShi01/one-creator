@@ -1,0 +1,12 @@
+{
+  "schema": "oc.ops-owner-recovery/1",
+  "job_id": "oc-owned",
+  "owner": "storage",
+  "unit": "oc-app",
+  "handler": "oc-owned",
+  "entrypoint": "storage/storage-ops/backup_oc_owned.py",
+  "verify": "verify",
+  "restore": "restore",
+  "coverage": "Explicit OC SQLite and file selection only; native Git closure and production business probes not covered",
+  "exclusions": ["providers", "unselected resources", "ACL/xattr", "native external Git objects"]
+}

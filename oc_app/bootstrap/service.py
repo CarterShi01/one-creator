@@ -1,6 +1,7 @@
 """Composition root for the long-running OC App service Host."""
 
 from __future__ import annotations
+from dataclasses import replace
 
 from contexture.server import ContextureOptions, compile_application
 
@@ -12,11 +13,22 @@ from oc_app.platform.http import BearerAuthenticator
 from .application import app as oc_application
 
 
-def build_service_host(options: ContextureOptions) -> ServiceHost:
+def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_runtime=None) -> ServiceHost:
     """Construct one object graph; do not open a listener or run a lifecycle."""
     if options.transport != "streamable-http":
         raise ValueError("the unified OC App Host requires streamable-http transport")
-    compiled = compile_application(oc_application)
+    application = oc_application
+    if storage_catalog is not None or sql_runtime is not None:
+        from .services import ApplicationServices
+        from .storage import configure_storage
+        catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
+
+        class ConfiguredServices(ApplicationServices):
+            def __init__(self):
+                super().__init__(storage_catalog=catalog, sql_runtime=runtime)
+
+        application = replace(oc_application, channels=ConfiguredServices)
+    compiled = compile_application(application)
     mcp_surface = build_mcp_surface(compiled, options)
     authenticate = BearerAuthenticator(options.auth)
     channels = compiled.index.channels

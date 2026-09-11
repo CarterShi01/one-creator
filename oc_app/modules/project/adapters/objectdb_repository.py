@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 from typing import Any
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.entities import Project
 
@@ -20,17 +20,18 @@ class ProjectConflictError(RuntimeError):
     pass
 
 
-class ObjectDbProjectRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbProjectRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def projects(self) -> list[Project]:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute("SELECT * FROM project ORDER BY slug").fetchall()
             return [self._decode(connection, row) for row in rows]
 
     def project(self, slug: str) -> Project:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute("SELECT * FROM project WHERE slug=?", (slug,)).fetchone()
             if row is None:
                 raise ProjectNotFoundError(f"no project named {slug!r}")
@@ -52,9 +53,7 @@ class ObjectDbProjectRepository:
             "created_at": candidate.created_at, "updated_at": candidate.updated_at,
             "doc": json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
         }
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
-            if "context_json" in {item[1] for item in connection.execute("PRAGMA table_info(project)")}:
-                values["context_json"] = "{}"
+        with self._write() as connection:
             current = connection.execute("SELECT revision FROM project WHERE slug=?", (candidate.slug,)).fetchone()
             if current is None:
                 if expected_revision is not None or candidate.revision != 1:

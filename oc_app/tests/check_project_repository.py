@@ -20,6 +20,8 @@ def make_project(**overrides: object) -> Project:
 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-project-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "oc.db").initialize()
         repo = ObjectDbProjectRepository(Path(directory) / "oc.db")
         assert repo.put(make_project(), expected_revision=None)
         loaded = repo.project("one-creator")

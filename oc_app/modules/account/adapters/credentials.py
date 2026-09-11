@@ -11,31 +11,25 @@ import json
 import os
 import re
 import secrets
-import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from contexture import Principal
-from oc_app.platform.persistence.atomic_file import file_lock
+from .sql_store import current
 from oc_app.modules.project.api import ProjectAPI
-from storage.api import configured as storage_configured
-from storage.api import location as storage_location
 
 from . import users
 
 
-_project_api: ProjectAPI | None = None
-
-
 def configure_project_api(api: ProjectAPI) -> None:
-    global _project_api
-    _project_api = api
+    raise RuntimeError('inject project_api into AccountStore; global configuration is retired')
 
 
-def _visible_projects(account: dict, owner: str) -> set[str]:
-    if _project_api is None:
+def _visible_projects(account: dict, owner: str, project_api=None) -> set[str]:
+    api = current().projects(project_api)
+    if api is None:
         raise RuntimeError("Account credential adapter needs ProjectAPI")
-    projects = _project_api.list_projects()["projects"]
+    projects = api.list_projects()["projects"]
     return {
         str(project["slug"])
         for project in projects
@@ -50,23 +44,16 @@ MAX_BOOTSTRAP_TTL = 60 * 60
 
 
 def path() -> Path:
-    configured = os.environ.get("OC_ACCOUNT_CREDENTIAL_LEDGER", "").strip()
-    if configured:
-        return Path(configured).expanduser().resolve()
-    if os.environ.get("OC_PLATFORM_ROOT"):
-        return Path(os.environ["OC_PLATFORM_ROOT"]).expanduser().resolve() / "credentials.json"
-    if storage_configured():
-        return storage_location("platform.credentials", purpose="admin").path
-    raise RuntimeError("Account credential storage is not configured")
+    return current().factory.path
 
 
-def credentials_configured() -> bool:
-    """Whether an explicit ledger/test root or the Storage catalog is available."""
-    try:
-        path()
-    except RuntimeError:
-        return False
-    return True
+def file_lock(_target):
+    return current().transaction()
+
+
+def credentials_configured(*, store=None) -> bool:
+    """Configuration presence only. Missing/unactivated databases never mean anonymous."""
+    return store is not None
 
 
 def _hash(token: str) -> str:
@@ -74,32 +61,13 @@ def _hash(token: str) -> str:
 
 
 def _load(selected: Path | None = None) -> list[dict]:
-    target = selected or path()
-    if not target.is_file():
-        return []
-    value = json.loads(target.read_text(encoding="utf-8"))
-    if not isinstance(value, dict) or value.get("schema") != "oc.account-credentials/1" or not isinstance(value.get("credentials"), list):
-        raise ValueError("Account credential ledger is corrupt")
-    return [dict(row) for row in value["credentials"] if isinstance(row, dict)]
+    if selected is not None and selected != path():
+        raise ValueError('legacy JSON target is retired')
+    return current().rows('oc_account_credential')
 
 
 def _save(rows: list[dict], selected: Path | None = None) -> None:
-    target = selected or path()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".credentials-", dir=target.parent)
-    try:
-        os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            descriptor = -1
-            json.dump({"schema": "oc.account-credentials/1", "credentials": rows}, stream,
-                      ensure_ascii=False, indent=2, sort_keys=True)
-            stream.write("\n"); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temporary, target)
-    finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-        try: os.unlink(temporary)
-        except FileNotFoundError: pass
+    current().save('oc_account_credential', rows)
 
 
 def _now() -> datetime:
@@ -184,8 +152,10 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
                          "kind": kind, "issued_at": _iso(_now()), "expires_at": None,
                          "projects": projects, "revoked": False, "migrated": True})
         else:
-            hit.update({"label": label, "owner": owner, "engine": engine, "kind": kind,
-                        "projects": projects, "revoked": False})
+            if hit.get('revoked') or any(hit.get(k)!=v for k,v in {
+                'label':label, 'owner':owner, 'engine':engine, 'kind':kind,
+            }.items()):
+                raise ValueError('credential digest conflict; revoked material cannot be reactivated')
         _save(rows, target)
 
 
@@ -218,7 +188,7 @@ def public_admission(*, selected: Path | None = None) -> dict:
                            for row in _load(selected) if _active(row)]}
 
 
-def verify(token: str, *, selected: Path | None = None) -> Principal | None:
+def verify(token: str, *, selected: Path | None = None, project_api=None) -> Principal | None:
     digest = _hash(str(token or ""))
     row = next((item for item in _load(selected) if item.get("hash") == digest), None)
     if row is None or not _active(row):
@@ -229,7 +199,7 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
         return None
     if kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
         return None
-    visible = _visible_projects(account, owner)
+    visible = _visible_projects(account, owner, project_api)
     projects = tuple(sorted(visible))
     founder = account.get("role") == "owner"
     scopes = set()
@@ -257,28 +227,42 @@ def verify(token: str, *, selected: Path | None = None) -> Principal | None:
 
 
 class AccountCredentialTokenVerifier:
+    def __init__(self, *, store, project_api=None):
+        self.store = store
+        self.project_api = store.projects(project_api)
+
     async def verify(self, token: str) -> Principal | None:
-        try: return verify(token)
-        except (OSError, RuntimeError, ValueError): return None
+        # Storage failure propagates: a later migration verifier must not bypass it.
+        with self.store.authentication_read():
+            return verify(token, project_api=self.project_api)
+
+    def owns(self, token: str) -> bool:
+        """A revoked provisioned token is a tombstone, not a legacy fallback."""
+        with self.store.authentication_read():
+            return any(row['hash']==_hash(token) for row in self.store.rows('oc_account_credential'))
 
 
 def reconcile_legacy(legacy: Path, *, apply: bool = False, selected: Path | None = None) -> dict:
-    old = json.loads(legacy.read_text()) if legacy.is_file() else []
-    current = {row.get("hash"): row for row in _load(selected)}
+    from oc_app.bootstrap.owner_import import strict_json
+    old = strict_json(legacy.read_bytes())
+    if not isinstance(old,list) or any(not isinstance(row,dict) for row in old):
+        raise ValueError('invalid legacy admission rows')
+    existing_rows = {row.get("hash"): row for row in _load(selected)}
     report = {"live": [], "revoked": [], "orphan": [], "owner_mismatch": []}
     for row in old if isinstance(old, list) else []:
-        fingerprint = str(row.get("hash") or "")[:12]
+        if not re.fullmatch('[0-9a-f]{64}', str(row.get('hash',''))):
+            raise ValueError('invalid legacy credential digest')
+        fingerprint = len(report['live']) + len(report['revoked']) + len(report['orphan']) + len(report['owner_mismatch'])
         if row.get("revoked"):
             report["revoked"].append(fingerprint); continue
         if not users.get(str(row.get("owner") or "")):
             report["orphan"].append(fingerprint); continue
-        existing = current.get(row.get("hash"))
+        existing = existing_rows.get(row.get("hash"))
         if existing and existing.get("owner") != row.get("owner"):
             report["owner_mismatch"].append(fingerprint); continue
         report["live"].append(fingerprint)
-        if apply and existing is None:
-            register_digest(str(row["hash"]), label=str(row["label"]), owner=str(row["owner"]),
-                            engine=str(row.get("engine") or "cc"), selected=selected)
+        if apply:
+            raise ValueError('legacy admission apply retired; use reviewed Account owner import')
     report["ok"] = not report["orphan"] and not report["owner_mismatch"]
     report["applied"] = bool(apply)
     return report

@@ -17,6 +17,9 @@ from oc_app.modules.account.adapters import users
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-account-domain-") as directory:
+        from oc_app.tests.account_sql_fixture import account_store
+        users = account_store(Path(directory) / 'object.db').adapter(__import__(
+            'oc_app.modules.account.adapters.users', fromlist=['users']))
         prior = os.environ.get("OC_PLATFORM_ROOT")
         os.environ["OC_PLATFORM_ROOT"] = directory
         try:
@@ -76,7 +79,8 @@ async def check() -> None:
             assert len(account_receipts) == 4
             assert {row["actor"] for row in account_receipts} == {"carter"}
             assert all(row["target_refs"] == ["cockpit://account/li-hua"] for row in account_receipts)
-            member = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=OneCreatorChannels(principal="member")).disclosure)
+            member = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=OneCreatorChannels(
+                principal="member", goal_db_path=Path(directory) / "object.db")).disclosure)
             member_catalog = await member.invoke_read_only("account/permission-catalog")
             assert member_catalog["ok"]
             try:

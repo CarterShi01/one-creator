@@ -1,4 +1,4 @@
-"""Platform connection and transaction mechanics for the central Object DB.
+"""Frozen owner schema declarations and explicit database addressing.
 
 This module deliberately knows the physical schema but no Goal/Project business
 rules.  Domain repositories own their row mapping; Storage owns the physical
@@ -7,21 +7,12 @@ location selected by ``storage://oc.object-db``.
 
 from __future__ import annotations
 
-import contextlib
-import sqlite3
-import threading
 from pathlib import Path
 
-from storage.api import location, root
+from storage.api import location, root, Migration
 
-
-_BUSY_TIMEOUT_MS = 10_000
-_INITIALIZED: set[str] = set()
-_LOCK = threading.Lock()
-
-# This subset is byte-compatible with the existing central schema.  It is safe
-# to initialise only these tables because every statement is IF NOT EXISTS and
-# this module never writes PRAGMA user_version.
+# Owner declarations remain here during P2a. Only the explicit lifecycle runner
+# executes them, after structural verification of an existing legacy baseline.
 GOAL_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS area (
   slug        TEXT PRIMARY KEY,
@@ -363,8 +354,8 @@ CREATE INDEX IF NOT EXISTS ix_founder_signal_producer
 def object_db_path(path: str | Path | None = None) -> Path:
     """Resolve the declared DB location without opening or creating it.
 
-    An explicit path is solely an isolated-test seam.  Production runtime must
-    name ``OC_STORAGE_ROOT`` just like the legacy Object DB: silently creating
+    An explicit path is used by isolated tests and the explicit lifecycle CLI.
+    Default production runtime must name ``OC_STORAGE_ROOT``: silently creating
     a repository-local ``oc-storage`` would create a second truth authority.
     """
 
@@ -374,43 +365,25 @@ def object_db_path(path: str | Path | None = None) -> Path:
     return location("oc.object-db").path
 
 
-def connect(path: str | Path | None = None) -> sqlite3.Connection:
-    """Open a configured Object DB and initialise the Goal-owned table subset."""
-
-    target = object_db_path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(target, timeout=_BUSY_TIMEOUT_MS / 1000)
-    try:
-        connection.row_factory = sqlite3.Row
-        connection.isolation_level = None
-        connection.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("PRAGMA synchronous=FULL")
-        connection.execute("PRAGMA foreign_keys=ON")
-        resolved = str(target.resolve())
-        if resolved not in _INITIALIZED:
-            with _LOCK:
-                if resolved not in _INITIALIZED:
-                    connection.executescript(GOAL_SCHEMA_SQL + PROJECT_SCHEMA_SQL + PROJECT_KNOWLEDGE_SCHEMA_SQL + PROJECT_INTENT_SCHEMA_SQL + PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL + TASK_SESSION_SCHEMA_SQL + AUTOMATION_ATTEMPT_SCHEMA_SQL + AUTOMATION_CONTROL_SCHEMA_SQL + RECORD_SCHEMA_SQL + WORK_PLANNING_SCHEMA_SQL + PROJECT_ADOPTION_SCHEMA_SQL + INFORMATION_SCHEMA_SQL + FOUNDER_COMMUNICATION_SCHEMA_SQL)
-                    _INITIALIZED.add(resolved)
-    except Exception:
-        connection.close()
-        raise
-    return connection
+def schema_contributions() -> tuple[Migration, ...]:
+  """Owner-labelled declarations; bootstrap, not Storage, registers these."""
+  definitions = (
+    ("goal", GOAL_SCHEMA_SQL, ()),
+    ("project", PROJECT_SCHEMA_SQL, ()),
+    ("project.knowledge", PROJECT_KNOWLEDGE_SCHEMA_SQL, ("project.v1",)),
+    ("project.intent", PROJECT_INTENT_SCHEMA_SQL, ("project.v1",)),
+    ("project.workspace", PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL, ("project.v1",)),
+    ("hands.task-session", TASK_SESSION_SCHEMA_SQL, ("project.v1",)),
+    ("automation.attempt", AUTOMATION_ATTEMPT_SCHEMA_SQL, ("hands.task-session.v1",)),
+    ("automation.control", AUTOMATION_CONTROL_SCHEMA_SQL, ("project.v1",)),
+    ("audit", RECORD_SCHEMA_SQL, ()),
+    ("work.planning", WORK_PLANNING_SCHEMA_SQL, ()),
+    ("project.adoption", PROJECT_ADOPTION_SCHEMA_SQL, ()),
+    ("information", INFORMATION_SCHEMA_SQL, ()),
+    ("founder.communication", FOUNDER_COMMUNICATION_SCHEMA_SQL, ()),
+  )
+  return tuple(Migration(owner + ".v1", owner, 1, sql, dependencies, baseline=True)
+         for owner, sql, dependencies in definitions)
 
 
-@contextlib.contextmanager
-def immediate_transaction(connection: sqlite3.Connection):
-    """Serialize read-check-write sequences, including CAS comparison."""
-
-    connection.execute("BEGIN IMMEDIATE")
-    try:
-        yield connection
-    except Exception:
-        connection.rollback()
-        raise
-    else:
-        connection.commit()
-
-
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "connect", "immediate_transaction", "object_db_path"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]

@@ -18,14 +18,14 @@ def main() -> int:
             rows = project_declarations.load_projects()
             return {"count": len(rows), "projects": rows}
 
-    credentials.configure_project_api(DeclarationProjects())
-    with tempfile.TemporaryDirectory() as temporary, patch.dict(
-        os.environ, {"OC_PLATFORM_ROOT": temporary}, clear=False,
-    ):
+    from oc_app.tests.account_sql_fixture import account_store, bind
+    with tempfile.TemporaryDirectory() as temporary, bind(
+        account_store(Path(temporary) / 'oc.db', project_api=DeclarationProjects())
+    ) as store:
         assert users.ensure_owner("alice", plain="correct horse battery staple")["ok"]
-        ledger = Path(temporary) / "credentials.json"
+        ledger = store.factory.path
         first = credentials.issue("mac", owner="alice", selected=ledger)
-        assert first["token"] not in ledger.read_text()
+        assert first["token"] not in json.dumps(store.rows('oc_account_credential'))
         assert credentials.verify(first["token"], selected=ledger).subject == "alice"
         architecture = credentials.issue(
             "architect", owner="alice", kind="architecture", engine="codex", selected=ledger
@@ -56,10 +56,11 @@ def main() -> int:
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
                                       "owner": "alice", "engine": "cc", "revoked": False}]))
-        report = credentials.reconcile_legacy(legacy, apply=True, selected=ledger)
-        assert report["ok"] and report["applied"] and report["live"] == ["a" * 12]
+        report = credentials.reconcile_legacy(legacy, selected=ledger)
+        assert report["ok"] and not report["applied"] and report["live"] == [0]
         assert "a" * 64 not in json.dumps(report), "reconciliation leaked full digest"
-        migrated = next(row for row in json.loads(ledger.read_text())["credentials"]
+        credentials.register_digest('a'*64,label='old',owner='alice',engine='cc')
+        migrated = next(row for row in store.rows('oc_account_credential')
                         if row["hash"] == "a" * 64)
         assert migrated["projects"] == sorted(project_declarations.active_slugs())
         assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]

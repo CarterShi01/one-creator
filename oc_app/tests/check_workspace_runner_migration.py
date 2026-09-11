@@ -9,7 +9,7 @@ from pathlib import Path
 from automation.migrate_workspace_runners import report
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.domain import Project
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from oc_app.bootstrap.storage import storage_runtime
 
 
 NOW = "2026-08-31T00:00:00Z"
@@ -18,6 +18,8 @@ NOW = "2026-08-31T00:00:00Z"
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-route-migrate-") as directory:
         path = Path(directory) / "object.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         ObjectDbProjectRepository(path).put(Project(
             slug="demo", title="Demo", category="lab", area="build",
             description="migration fixture", owner_ref="principal://founder",
@@ -31,7 +33,7 @@ def main() -> int:
             "created_by": "founder", "updated_by": "founder",
             "created_at": NOW, "updated_at": NOW,
         }
-        with connect(path) as connection, immediate_transaction(connection):
+        with storage_runtime(path).relational.transaction() as connection:
             connection.execute(
                 "INSERT INTO automation_lane(lane_ref,status,revision,updated_at,doc) "
                 "VALUES(?,?,?,?,?)", ("beijing-pi", "enabled", 1, NOW, json.dumps(lane)),
@@ -51,7 +53,7 @@ def main() -> int:
         assert {row["result"] for row in applied["changes"]} == {
             "created-unverified", "created-disabled",
         }
-        with connect(path) as connection:
+        with storage_runtime(path).relational.read() as connection:
             workspace = json.loads(connection.execute(
                 "SELECT doc FROM project_execution_workspace WHERE project='demo'"
             ).fetchone()[0])

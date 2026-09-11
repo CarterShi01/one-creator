@@ -4,18 +4,23 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-09-07"
+last_reconciled: "2026-09-11"
 owns: [object-db, external-authorities]
 ---
 
 # 数据权威
+
+> 本地实现已落盘，生产仍 blocked；以[最终执行状态](../../evidence/oc-owned-storage-final-status-2026-09-10.md)
+> 区分夹具验证与真实切换，历史 ADR 不追改。
 
 术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
 
 | 数据 | Authority | OC 是否复制 |
 |---|---|---|
-| Project、Goal、Team、权限 | OC Object DB / 声明文件 | 原始数据 |
+| Project、Goal、Account 权限、Schedule ownership | OC Object DB owner 表 | 原始 OC 业务事实；人工声明不自动覆盖 SQL |
+| Team Draft/Ops/Acquisition/Learning/taskset/suggestions | OC SQL，逐记录 payload | 一条领域记录一个 row；内嵌 proposal/body/evidence 保真，不是整份旧 ledger 大 blob |
+| OC Usage event/cursor/sweep | OC SQL；event/cursor 同事务 | OC 自有计量，不复制 provider session/transcript authority |
 | Task、状态、评论、DAG | Kanboard | 否 |
 | Task 执行 Context 文档 | Memory / Storage Catalog `memory.task-context` | 原始 Markdown；不复制 Task 字段或 DAG |
 | Project 长期记忆 | Memory `memory://project/*` | 原始 curated Markdown |
@@ -28,8 +33,18 @@ owns: [object-db, external-authorities]
 | 向 Founder 的正式报告与解决轨迹 | OC `founder_signal` | 原始业务事实不复制，只保存有界摘要与 ref |
 
 `state/oc.db` 的共享 SQLite schema 不允许模块绕过 Repository join 私有表。两张自动化关联表
-通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。实时用量由 Omnigent 查询后返回，
-不会成为 OC 累计账本。
+通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。Omnigent 实时 session 用量仍属 provider；
+OC Usage 另保存自己的事件/聚合与采集进度，不能把二者合成双主或宣称全源 exactly-once。
+
+Account/Schedule/Team/Usage 共用 `oc.object-db` 物理资源，但各有独立 verified/active marker。
+旧 JSON/JSONL 只作显式 import/quarantine，查询不 fallback；Team taskset 文件仅由 SQL 单向导出，损坏可重建，
+SQL 不读回。SQL 中内嵌审批正文不是独立 Markdown authority；不要求为“外置”改写业务 payload。
+新记录类型须声明 owner/粒度/敏感性/恢复，禁止把整个机器 ledger 封进一个新 JSON blob 规避门禁。
+Usage 无 producer ID 推送可能丢/重，pull 保留 generation/来源身份且 event+cursor 原子；来源重叠需人工对账。
+
+旧 `platform.*` JSON、`project.suggestions`、`ledger.usage`、`project.docs` Catalog 地址保留恢复用途；
+`team.operations` 的正常文件能力仅服务单向导出，不授权删除同根旧 JSON。所有 SQL owner 使用现有 `oc.object-db`，
+没有为各表另建物理库/Catalog。新的 scope 激活、schema ledger、owner import 与 backup receipt 互不替代。
 
 Memory、Desk、Notebook、Provider Home 等按各自 owner 与 Storage Catalog 的 custody 规则管理。Kanboard
 只保存 Task meta 与 `context_ref`；`memory://` 的 scope/trust 区分 Task 执行记录和长期事实。

@@ -4,12 +4,7 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
-import tempfile
-from pathlib import Path
-
-from storage import paths as storage_paths  # noqa: E402
 
 
 TYPES = {"merge", "disable", "sharpen", "scope", "describe", "add"}
@@ -37,33 +32,17 @@ def validate(document):
     return document
 
 
-def write(document):
-    target = Path(storage_paths.oc_ledger(".oc-suggestions.json", ensure_dir=True))
-    payload = (json.dumps(validate(document), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    fd, temporary = tempfile.mkstemp(prefix=".oc-suggestions-", dir=target.parent)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            fd = -1
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, target)
-    finally:
-        if fd >= 0:
-            os.close(fd)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
-    return target
+def write(document, *, store=None):
+    if store is None:
+        raise RuntimeError('explicit SQL suggestions store required')
+    return store.write('team', validate(document))
 
 
-def main(argv=None):
+def main(argv=None, *, store=None):
     if argv:
         raise ValueError("team-suggestions accepts its document on stdin")
     try:
-        target = write(json.load(sys.stdin))
+        target = write(json.load(sys.stdin), store=store)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print("ERROR: %s" % exc, file=sys.stderr)
         return 1

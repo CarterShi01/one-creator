@@ -112,6 +112,9 @@ def check() -> None:
     port = _port()
     url = f"http://127.0.0.1:{port}/mcp"
     with tempfile.TemporaryDirectory(prefix="oc-app-http-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        from storage.api import StorageCatalog
+        storage_runtime(StorageCatalog(storage_root=directory).location("oc.object-db").path).initialize()
         environment = dict(os.environ)
         environment.update({
             "PYTHONPATH": os.pathsep.join((

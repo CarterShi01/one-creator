@@ -14,7 +14,7 @@ _OUTCOMES = {
     "change": frozenset(("applied", "failed")),
     "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "workspace", "team", "memory", "infra", "message", "kanban", "project-intent", "distribution", "automation"))
+_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "workspace", "team", "memory", "infra", "message", "kanban", "project-intent", "distribution", "automation", "desk"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "runlog", "records", "artifact", "semantic", "https"))
 
 
@@ -35,6 +35,19 @@ def _refs(value: object, field: str, schemes: frozenset[str]) -> list[str]:
     result = []
     for raw in value:
         ref = str(raw or "").strip()
+        if ref.startswith("desk://") and "desk" in schemes:
+            # Desk paths are percent-encoded (including Unicode and spaces).
+            # Validate with its own strict semantic parser, not a relaxed regex.
+            from storage.desk import parse_desk_ref, desk_ref
+            try:
+                principal, path = parse_desk_ref(ref)
+                if desk_ref(principal, path) != ref:
+                    raise ValueError("noncanonical desk ref")
+            except ValueError as error:
+                raise ReceiptRejected(f"{field} contains an invalid Desk ref") from error
+            if ref not in result:
+                result.append(ref)
+            continue
         match = _REF.fullmatch(ref)
         if not match or match.group(1) not in schemes:
             raise ReceiptRejected(f"{field} contains an invalid semantic ref")

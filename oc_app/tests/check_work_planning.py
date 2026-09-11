@@ -79,6 +79,8 @@ class Team:
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-work-plan-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "object.db").initialize()
         store = IdempotentMemoryStore()
         application = WorkApplication(
             store,

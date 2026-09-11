@@ -20,28 +20,28 @@ stores:
     scope: platform
     path: durable/git/platform/users.json
     backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: none}
     recovery: {strategy: git-push}
   - id: platform.credentials
     authority: account
     scope: platform
     path: durable/git/platform/credentials.json
     backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: none}
     recovery: {strategy: git-push}
   - id: platform.device-authorizations
     authority: account
     scope: platform
     path: state/platform/device-authorizations.json
     backend: {kind: filesystem, format: json-document, versioning: none}
-    custody: {role: authority, durability: ephemeral, normal_read: true, secret_policy: none}
+    custody: {role: recovery, durability: ephemeral, normal_read: false, secret_policy: none}
     recovery: {strategy: none}
   - id: platform.ownership
     authority: oc
     scope: platform
     path: durable/git/platform/ownership.json
     backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: none}
     recovery: {strategy: git-push}
   - id: recovery.legacy-runtime-db
     authority: oc
@@ -76,7 +76,7 @@ stores:
     scope: project
     path: durable/git/projects/{project}/suggestions.json
     backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: project.memory
     authority: memory
@@ -104,7 +104,7 @@ stores:
     scope: project
     path: durable/git/projects/{project}/docs
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: project.notes
     authority: resources
@@ -146,15 +146,15 @@ stores:
     scope: global
     path: durable/git/ledgers/usage
     backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: team.operations
     authority: team
     scope: global
     path: durable/git/global/team
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
-    recovery: {strategy: git-push}
+    backend: {kind: filesystem, format: json-document, versioning: none}
+    custody: {role: derived, durability: rebuildable, normal_read: true, secret_policy: scan}
+    recovery: {strategy: none}
   - id: recovery.record-export
     authority: recovery
     scope: principal

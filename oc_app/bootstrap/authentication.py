@@ -43,7 +43,9 @@ class EnvironmentTokenVerifier(TokenVerifier):
         return None
 
 
-def configured_auth(*, issuer: str, resource: str) -> Auth | None:
+def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
+                    sql_runtime=None, project_api=None, account_store=None,
+                    account_session_secret=None) -> Auth | None:
     """Build the one verifier chain used by every served interface."""
 
     spec = os.environ.get("OC_APP_TOKEN_VERIFIER", "").strip()
@@ -62,12 +64,34 @@ def configured_auth(*, issuer: str, resource: str) -> Auth | None:
     # fallback and must not shadow a token already registered in the Account
     # ledger with its authoritative credential kind and live project scope.
     verifiers: list[TokenVerifier] = []
-    session_secret = secret_from_environment()
+    if storage_catalog is not None or sql_runtime is not None:
+        from .storage import configure_storage
+        from ..modules.project.adapters import ObjectDbProjectRepository
+        from ..modules.account.adapters.sql_store import AccountStore
+        from ..modules.account.adapters.project_view import SqlAccountProjects
+        from storage.relational import SqlStorageError
+        _, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime,
+            path=sql_runtime.relational.path if sql_runtime is not None else None)
+        if account_store is not None:
+            if (account_store.factory.path != runtime.relational.path
+                    or tuple(m.identity() for m in account_store.factory.registry.migrations)
+                    != tuple(m.identity() for m in runtime.relational.registry.migrations)):
+                raise SqlStorageError('authentication Account store and SQL runtime disagree')
+        else:
+            if project_api is None:
+                project_api = SqlAccountProjects(ObjectDbProjectRepository(factory=runtime.relational))
+            account_store = AccountStore(factory=runtime.relational, project_api=project_api)
+    if account_store is not None:
+        project_api = account_store.projects(project_api)
+    session_secret = (secret_from_environment() if account_session_secret is None
+                      else account_session_secret)
     if session_secret:
         validate_secret(session_secret)
-        verifiers.append(AccountSessionTokenVerifier(session_secret))
-    if credentials_configured():
-        verifiers.append(AccountCredentialTokenVerifier())
+        if account_store is None:
+            raise RuntimeError('session authentication requires an explicit Account SQL store')
+        verifiers.append(AccountSessionTokenVerifier(session_secret, account_store, project_api=project_api))
+    if credentials_configured(store=account_store):
+        verifiers.append(AccountCredentialTokenVerifier(store=account_store, project_api=project_api))
     if migration_verifier is not None:
         verifiers.append(migration_verifier)
     if not verifiers:

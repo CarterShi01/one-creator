@@ -1,10 +1,6 @@
 """Validate and atomically publish Project-learner suggestions."""
 from __future__ import annotations
 
-import json
-import os
-import tempfile
-from pathlib import Path
 
 TYPES = {"stalled", "focus", "debt", "attribution", "horizon", "other"}
 PRIORITIES = {"high", "medium", "low"}
@@ -25,17 +21,9 @@ def validate_suggestions(document):
     return document
 
 
-def write_suggestions(project: str, document, *, target_for_project) -> Path:
-    target = Path(target_for_project(project, ensure_dir=True))
-    payload = (json.dumps(validate_suggestions(document), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    descriptor, temporary = tempfile.mkstemp(prefix=".project-suggestions-", dir=target.parent)
-    try:
-        os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "wb") as stream:
-            descriptor = -1; stream.write(payload); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temporary, target)
-    finally:
-        if descriptor >= 0: os.close(descriptor)
-        try: os.unlink(temporary)
-        except FileNotFoundError: pass
-    return target
+def write_suggestions(project: str, document, *, repository=None):
+    if repository is None:
+        raise RuntimeError('explicit SQL suggestions repository required')
+    from oc_app.modules.team.domain import project_slug
+    scope = 'project:' + project_slug(project)
+    return repository.write(scope, validate_suggestions(document))

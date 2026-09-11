@@ -42,6 +42,8 @@ class Workspaces:
 def main() -> int:
     with tempfile.TemporaryDirectory() as temp:
         database = Path(temp) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(database).initialize()
         ObjectDbProjectRepository(database).put(Project(
             slug="demo", title="Demo", category="lab", area="build",
             description="Automation control test", owner_ref="principal://founder",

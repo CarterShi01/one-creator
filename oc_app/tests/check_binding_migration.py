@@ -10,7 +10,7 @@ from automation.migrate_bindings import migrate
 from automation.repository import AutomationAttemptRepository
 from hands.task_sessions.domain import TaskSessionBinding
 from hands.task_sessions.repository import TaskSessionRepository
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from oc_app.bootstrap.storage import storage_runtime
 
 
 NOW = "2026-08-31T00:00:00Z"
@@ -19,7 +19,9 @@ NOW = "2026-08-31T00:00:00Z"
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-binding-migrate-") as directory:
         path = Path(directory) / "object.db"
-        with connect(path) as connection, immediate_transaction(connection):
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
+        with storage_runtime(path).relational.transaction() as connection:
             connection.execute(
                 "INSERT INTO project(slug,owner_ref,status,exposure,revision,created_at,updated_at,doc) "
                 "VALUES(?,?,?,?,?,?,?,?)", ("demo", "principal://founder", "active", "private", 1, NOW, NOW, "{}"),

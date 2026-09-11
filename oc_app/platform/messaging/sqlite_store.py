@@ -5,8 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sqlite3
+from uuid import uuid4
 from typing import Sequence
 
+from storage.api import Migration, SQLiteFactory
+from storage.relational import TransactionError
 from .model import OutboxMessage, utc_now
 
 
@@ -35,18 +38,40 @@ CREATE TABLE IF NOT EXISTS oc_inbox (
 """
 
 
+def schema_contributions() -> tuple[Migration, ...]:
+    return (
+        Migration("messaging.v1", "messaging", 1, _SCHEMA, baseline=True),
+        Migration("messaging.v2", "messaging", 2, _LEASE_SCHEMA,
+                  dependencies=("messaging.v1",)),
+    )
+
+
+# Append-only migration. Stop all old workers before upgrade: pending rows stay
+# pending; legacy claimed rows are deliberately requeued (at-least-once).
+# v1 is frozen, including its checksum. Never permit old/new workers to mix.
+_LEASE_SCHEMA = """
+ALTER TABLE oc_outbox ADD COLUMN lease_token TEXT;
+UPDATE oc_outbox SET state='pending', claimed_by=NULL, claimed_at=NULL
+WHERE state='claimed';
+"""
+
+
 class SqliteMessageStore:
-    """Open and initialize only when explicitly constructed at runtime."""
+    """Cold adapter. Messaging owns queries; Storage owns handles/transactions.
 
-    def __init__(self, path: str | Path) -> None:
-        self.path = str(path)
-        with self._connect() as connection:
-            connection.executescript(_SCHEMA)
+    Inject a factory and explicitly borrow an active UoW connection for append/record.
+    Path-only construction remains a compatibility seam, not auto-init.
+    """
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path, timeout=30)
-        connection.row_factory = sqlite3.Row
-        return connection
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection: sqlite3.Connection | None = None) -> None:
+        from oc_app.bootstrap.storage import repository_factory
+        self._factory = repository_factory(path, factory=factory)
+        self.path = str(self._factory.path)
+        self._connection = connection
+
+    def _connect(self):
+        return self._factory.transaction(connection=self._connection)
 
     def append(self, message: OutboxMessage) -> bool:
         payload = message.canonical_payload()
@@ -67,15 +92,15 @@ class SqliteMessageStore:
         return True
 
     def claim(self, *, worker_id: str, limit: int = 50) -> Sequence[OutboxMessage]:
+        if self._connection is not None:
+            raise TransactionError("claim must commit before dispatch; do not borrow an application UoW")
         if not worker_id.strip() or limit <= 0:
             raise ValueError("worker_id and a positive claim limit are required")
-        connection = self._connect()
-        try:
-            connection.execute("BEGIN IMMEDIATE")
+        with self._connect() as connection:
             # A worker may die after claiming and before releasing. Reclaim the
             # lease after five minutes so a restart cannot strand a delivery.
             connection.execute(
-                "UPDATE oc_outbox SET state = 'pending', claimed_by = NULL, claimed_at = NULL "
+                "UPDATE oc_outbox SET state = 'pending', claimed_by = NULL, claimed_at = NULL, lease_token = NULL "
                 "WHERE state = 'claimed' AND julianday(claimed_at) < julianday('now', '-5 minutes')"
             )
             rows = connection.execute(
@@ -85,19 +110,14 @@ class SqliteMessageStore:
                 (limit,),
             ).fetchall()
             ids = [row["message_id"] for row in rows]
+            lease_token = uuid4().hex
             if ids:
                 placeholders = ",".join("?" for _ in ids)
                 connection.execute(
-                    f"UPDATE oc_outbox SET state = 'claimed', claimed_by = ?, claimed_at = ? "
+                    f"UPDATE oc_outbox SET state = 'claimed', claimed_by = ?, claimed_at = ?, lease_token = ? "
                     f"WHERE state = 'pending' AND message_id IN ({placeholders})",
-                    (worker_id, utc_now(), *ids),
+                    (worker_id, utc_now(), lease_token, *ids),
                 )
-            connection.commit()
-        except BaseException:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
         return tuple(
             OutboxMessage(
                 message_id=row["message_id"],
@@ -105,27 +125,34 @@ class SqliteMessageStore:
                 payload=json.loads(row["payload_json"]),
                 created_at=row["created_at"],
                 attempts=int(row["attempts"]),
+                lease_token=lease_token,
             )
             for row in rows
         )
 
-    def mark_sent(self, *, message_id: str, worker_id: str) -> None:
+    def mark_sent(self, *, message_id: str, worker_id: str, lease_token: str) -> None:
+        if not lease_token:
+            raise ValueError("claim lease_token required")
         with self._connect() as connection:
             cursor = connection.execute(
-                "UPDATE oc_outbox SET state = 'sent', sent_at = ?, claimed_by = NULL, claimed_at = NULL "
-                "WHERE message_id = ? AND state = 'claimed' AND claimed_by = ?",
-                (utc_now(), message_id, worker_id),
+                "UPDATE oc_outbox SET state = 'sent', sent_at = ?, claimed_by = NULL, claimed_at = NULL, lease_token = NULL "
+                "WHERE message_id = ? AND state = 'claimed' AND claimed_by = ? AND lease_token = ? "
+                "AND julianday(claimed_at) >= julianday('now', '-5 minutes')",
+                (utc_now(), message_id, worker_id, lease_token),
             )
             if cursor.rowcount != 1:
                 raise RuntimeError(f"outbox claim fence rejected mark_sent for {message_id}")
 
-    def release(self, *, message_id: str, worker_id: str, error: str) -> None:
+    def release(self, *, message_id: str, worker_id: str, lease_token: str, error: str) -> None:
+        if not lease_token:
+            raise ValueError("claim lease_token required")
         with self._connect() as connection:
             cursor = connection.execute(
                 "UPDATE oc_outbox SET state = 'pending', attempts = attempts + 1, "
-                "last_error = ?, claimed_by = NULL, claimed_at = NULL "
-                "WHERE message_id = ? AND state = 'claimed' AND claimed_by = ?",
-                (error[:2000], message_id, worker_id),
+                "last_error = ?, claimed_by = NULL, claimed_at = NULL, lease_token = NULL "
+                "WHERE message_id = ? AND state = 'claimed' AND claimed_by = ? AND lease_token = ? "
+                "AND julianday(claimed_at) >= julianday('now', '-5 minutes')",
+                (error[:2000], message_id, worker_id, lease_token),
             )
             if cursor.rowcount != 1:
                 raise RuntimeError(f"outbox claim fence rejected release for {message_id}")

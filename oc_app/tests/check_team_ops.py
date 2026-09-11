@@ -8,6 +8,8 @@ from pathlib import Path
 
 from oc_app.modules.team.adapters import JsonTeamOpsRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
+from oc_app.tests.team_sql_fixture import initialize
+from storage import FileStore
 
 
 class Catalog:
@@ -71,7 +73,8 @@ async def check() -> None:
         provider = Provider()
         app = TeamOpsApplication(
             catalog=Catalog(), team=team,
-            repository=JsonTeamOpsRepository(root / "team"), provider=provider,
+            repository=JsonTeamOpsRepository(factory=initialize(root / 'team.db').relational,
+                exports=FileStore(root / 'team')), provider=provider,
             provider_root=root / "provider", actor=actor,
             clock=lambda: "2026-08-31T03:00:00Z",
             taskset_id=lambda: "tset_research", run_id=lambda: "trun_manual",

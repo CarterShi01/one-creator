@@ -15,6 +15,13 @@ class FakeJobs:
 
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-schedule-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        from oc_app.bootstrap.owner_import import initialize_empty
+        from oc_app.modules.schedule.adapters.ownership import SqlScheduleOwnership
+        runtime = storage_runtime(Path(directory) / 'oc.db')
+        runtime.initialize()
+        initialize_empty(dataset='schedule', factory=runtime.relational)
+        ownership = SqlScheduleOwnership(factory=runtime.relational)
         prior = os.environ.get("OC_PLATFORM_ROOT")
         os.environ["OC_PLATFORM_ROOT"] = directory
         try:

@@ -14,6 +14,8 @@ from oc_app.modules.project_intent.application import create_node, patch_node, r
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-intent-usecases-") as directory:
         path = Path(directory) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "category": "product",
             "area": "product", "description": "Product.", "owner_ref": "principal://founder", "revision": 1,
             "created_at": "t", "updated_at": "t"}), expected_revision=None)

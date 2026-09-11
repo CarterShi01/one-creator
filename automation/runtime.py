@@ -26,6 +26,7 @@ from oc_app.modules.founder_communication.adapters import (
 from oc_app.modules.founder_communication.api import FounderCommunicationActor
 from oc_app.modules.founder_communication.application import FounderCommunicationApplication
 from storage.api import StorageCatalog
+from oc_app.bootstrap.storage import configure_storage
 from substrate.machines.adapters import MachineDeclarationRepository
 
 from .application import TaskAutomationApplication
@@ -36,7 +37,7 @@ from .control import (
 from .repository import AutomationAttemptRepository
 
 
-def _team(principal: str) -> TeamApplication:
+def _team(principal: str, factory) -> TeamApplication:
     return TeamApplication(
         ContextureProfileCatalog(
             profiles=team_declarations.profile_descriptors,
@@ -44,7 +45,7 @@ def _team(principal: str) -> TeamApplication:
             profile_body=team_declarations.profile_body,
             skill_body=team_declarations.skill_body,
         ),
-        JsonDraftRepository(),
+        JsonDraftRepository(factory=factory),
         actor=lambda: TeamActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"team.govern", "team.optimize"}),
@@ -53,12 +54,12 @@ def _team(principal: str) -> TeamApplication:
     )
 
 
-def _project_workspaces(object_db_path: str | Path | None,
+def _project_workspaces(factory,
                         principal: str) -> ProjectWorkspaceApplication:
-    projects = ObjectDbProjectRepository(object_db_path)
+    projects = ObjectDbProjectRepository(factory=factory)
     machines = MachineDeclarationRepository()
     return ProjectWorkspaceApplication(
-        ObjectDbProjectWorkspaceRepository(object_db_path),
+        ObjectDbProjectWorkspaceRepository(factory=factory),
         actor=lambda: ProjectWorkspaceActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"runtime.infrastructure"}),
@@ -98,14 +99,18 @@ def build_automation_control_application(
     *, object_db_path: str | Path | None = None,
     principal: str = "automation://prefect",
     provider: object | None = None,
+    storage_catalog=None, sql_runtime=None, storage_root=None,
 ) -> AutomationControlApplication:
-    projects = ObjectDbProjectRepository(object_db_path)
+    catalog, runtime = configure_storage(path=object_db_path, storage_root=storage_root,
+                                         catalog=storage_catalog, runtime=sql_runtime)
+    factory = runtime.relational
+    projects = ObjectDbProjectRepository(factory=factory)
     machines = MachineDeclarationRepository()
-    team = _team(principal)
-    workspaces = _project_workspaces(object_db_path, principal)
+    team = _team(principal, factory)
+    workspaces = _project_workspaces(factory, principal)
     selected_provider = provider or configured_hands_provider()
     return AutomationControlApplication(
-        AutomationControlRepository(object_db_path),
+        AutomationControlRepository(factory=factory),
         actor=lambda: AutomationControlActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"automation.manage"}),
@@ -118,24 +123,29 @@ def build_automation_control_application(
 
 
 def build_automation_application(*, object_db_path: str | Path | None = None,
-                                 principal: str = "automation://prefect") -> TaskAutomationApplication:
+                                 principal: str = "automation://prefect",
+                                 storage_catalog=None, sql_runtime=None,
+                                 storage_root=None) -> TaskAutomationApplication:
     """Build only the authorities needed by the resident Prefect worker."""
 
-    projects = ObjectDbProjectRepository(object_db_path)
-    team = _team(principal)
+    catalog, runtime = configure_storage(path=object_db_path, storage_root=storage_root,
+                                         catalog=storage_catalog, runtime=sql_runtime)
+    factory = runtime.relational
+    projects = ObjectDbProjectRepository(factory=factory)
+    team = _team(principal, factory)
     work = WorkApplication(
         KanboardWorkStore(),
         actor=lambda: WorkActor(principal_id=principal, founder=True),
         project_lookup=projects.project, team=team,
-        context_storage=TaskContextStorage(StorageCatalog()),
-        plan_receipts=ObjectDbPlanReceiptRepository(object_db_path),
+        context_storage=TaskContextStorage(catalog),
+        plan_receipts=ObjectDbPlanReceiptRepository(factory=factory),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )
     provider = configured_hands_provider()
-    workspaces = _project_workspaces(object_db_path, principal)
-    host_links = ObjectDbHandsRepository(object_db_path)
+    workspaces = _project_workspaces(factory, principal)
+    host_links = ObjectDbHandsRepository(factory=factory)
     sessions = TaskSessionApplication(
-        work, provider, TaskSessionRepository(object_db_path),
+        work, provider, TaskSessionRepository(factory=factory),
         actor=lambda: TaskSessionActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"runtime.workbench"}),
@@ -145,9 +155,10 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     )
     control = build_automation_control_application(
         object_db_path=object_db_path, principal=principal, provider=provider,
+        storage_catalog=catalog, sql_runtime=runtime,
     )
     founder_communication = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(object_db_path),
+        ObjectDbFounderSignalRepository(factory=factory),
         actor=lambda: FounderCommunicationActor(principal, founder=False),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )
@@ -155,7 +166,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         BoundFounderSignalSink(founder_communication, "automation.prefect"),
     )
     return TaskAutomationApplication(
-        work, sessions, AutomationAttemptRepository(object_db_path),
+        work, sessions, AutomationAttemptRepository(factory=factory),
         resource_resolver=control.resolve_task_runner,
         workspace_resolver=workspaces.resolve_confirmed,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),

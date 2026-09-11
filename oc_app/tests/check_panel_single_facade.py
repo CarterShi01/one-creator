@@ -55,7 +55,7 @@ def _request(
 
 
 def _wait(process: subprocess.Popen, url: str, name: str) -> None:
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + float(os.environ.get('OC_TEST_STARTUP_TIMEOUT', '20'))
     while time.monotonic() < deadline:
         if process.poll() is not None:
             stderr = process.stderr.read() if process.stderr is not None else ""
@@ -72,7 +72,12 @@ def check() -> None:
     app_base = f"http://127.0.0.1:{app_port}"
     panel_base = f"http://127.0.0.1:{panel_port}"
     with tempfile.TemporaryDirectory(prefix="oc-panel-facade-") as directory:
-        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+        from oc_app.bootstrap.storage import storage_runtime
+        from storage.api import StorageCatalog
+        from oc_app.tests.account_sql_fixture import account_store, bind
+        store = account_store(StorageCatalog(storage_root=directory).location('oc.object-db').path)
+        writer = store.factory.connect()
+        with bind(store):
             users.ensure_owner("owner-c", plain="correct horse battery staple")
 
         common = dict(os.environ)
@@ -152,7 +157,7 @@ def check() -> None:
             )
             assert status == 200 and body["marks"]["attention-a"] == {"state": "done"}
 
-            with patch.dict(os.environ, {"OC_PLATFORM_ROOT": directory}, clear=True):
+            with bind(store):
                 users.revoke_sessions("owner-c")
             # The Panel intentionally caches successful Account checks for its
             # documented 60-second revocation SLA. Explicit logout is the
@@ -165,6 +170,7 @@ def check() -> None:
             status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
             assert status == 200 and body["authed"] is False
         finally:
+            writer.close()
             if panel_process is not None:
                 panel_process.terminate()
                 try:

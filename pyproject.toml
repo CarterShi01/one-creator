@@ -2,13 +2,14 @@
 name = "one-creator-oc-app"
 version = "0.1.0"
 description = "The Contexture business application for one-creator."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   "contexture-mcp>=0.16,<0.17",
   "kanboard==1.1.8",
   "prefect==3.8.3",
   "pydantic>=2",
   "PyYAML>=6",
+  "jsonschema>=4.18,<5",
   "skillopt @ git+https://github.com/microsoft/SkillOpt.git@db46cd9ae7ce12f1dbd73c945185816aa738751d",
   "uvicorn>=0.52",
 ]

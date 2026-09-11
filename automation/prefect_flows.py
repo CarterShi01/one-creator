@@ -133,8 +133,11 @@ def execute_task(project: str, task_id: str, task_revision: str,
                  failed_grace_seconds: float = 15) -> dict:
     """Execute exactly one automatic Task turn through an Omnigent Session."""
 
+    from oc_app.bootstrap.storage import configure_storage
+    catalog, runtime = configure_storage()
+    runtime.check()
     run_ref = str(get_run_context().flow_run.id)
-    app = build_automation_application()
+    app = build_automation_application(storage_catalog=catalog, sql_runtime=runtime)
     begun = app.begin(
         project, task_id, task_revision, flow_run_ref=run_ref,
         idempotency_key=idempotency_key,
@@ -216,11 +219,14 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
 
     # Explicit projects are an operator-only shadow/migration seam. The resident
     # deployment passes no list and reads the Automation policy authority.
-    control = build_automation_control_application()
+    from oc_app.bootstrap.storage import configure_storage
+    catalog, runtime = configure_storage()
+    runtime.check()
+    control = build_automation_control_application(storage_catalog=catalog, sql_runtime=runtime)
     selected = (tuple(projects) if projects is not None else control.enabled_projects())
     if not selected:
         return {"projects": 0, "ready": 0, "dispatched": 0, "runs": []}
-    app = build_automation_application()
+    app = build_automation_application(storage_catalog=catalog, sql_runtime=runtime)
     ready_count = 0
     runs = []
     skipped = []
@@ -297,8 +303,11 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
 def reconcile_human_waits() -> dict:
     """Resume Prefect after an Omnigent Workbench elicitation is resolved."""
 
-    repository = AutomationAttemptRepository()
-    app = build_automation_application()
+    from oc_app.bootstrap.storage import configure_storage
+    catalog, runtime = configure_storage()
+    runtime.check()
+    app = build_automation_application(storage_catalog=catalog, sql_runtime=runtime)
+    repository = app.repository
     with get_client(sync_client=True) as client:
         paused = client.read_flow_runs(
             flow_run_filter=FlowRunFilter(
@@ -384,6 +393,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=int, default=15)
     parser.add_argument("--work-pool", default=None)
     args = parser.parse_args(argv)
+    # Lifecycle is explicit and read-only here; never rerun historical imports.
+    from oc_app.bootstrap.storage import configure_storage
+    _, runtime = configure_storage()
+    runtime.check()
     projects = configured_projects(args.projects) if args.projects is not None else None
     if args.command == "dispatch":
         print(dispatch_ready(list(projects) if projects is not None else None))

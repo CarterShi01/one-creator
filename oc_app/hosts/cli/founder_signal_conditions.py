@@ -19,8 +19,11 @@ def main(argv=None) -> int:
     state.add_argument("--stale", action="store_true")
     state.add_argument("--healthy", action="store_true")
     options = parser.parse_args(argv)
+    from oc_app.bootstrap.storage import configure_storage
+    catalog, runtime = configure_storage()
+    runtime.check()
     result = reconcile_learning_observability(
-        stale=options.stale, observed_at=_now(),
+        stale=options.stale, observed_at=_now(), storage_catalog=catalog, sql_runtime=runtime,
     )
     print(result)
     return 0

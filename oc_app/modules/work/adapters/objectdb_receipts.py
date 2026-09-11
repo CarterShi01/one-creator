@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 
-class ObjectDbPlanReceiptRepository:
-    def __init__(self, path=None) -> None:
-        self.path = path
+class ObjectDbPlanReceiptRepository(SQLiteRepository):
+    def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _encoded(document: dict) -> str:
@@ -18,7 +19,7 @@ class ObjectDbPlanReceiptRepository:
 
     def append_commit(self, receipt: dict) -> dict:
         encoded = self._encoded(receipt)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             existing = connection.execute(
                 "SELECT doc FROM work_plan_commit_receipt WHERE project=? AND plan_digest=?",
                 (receipt["project"], receipt["plan_digest"]),
@@ -37,7 +38,7 @@ class ObjectDbPlanReceiptRepository:
 
     def append_change(self, event: dict) -> dict:
         encoded = self._encoded(event)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             existing = connection.execute(
                 "SELECT doc FROM work_plan_change_evidence WHERE event_id=?",
                 (event["event_id"],),
@@ -56,7 +57,7 @@ class ObjectDbPlanReceiptRepository:
                 "event": event, "deduped": False}
 
     def get_commit(self, project: str, plan_digest: str) -> dict | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM work_plan_commit_receipt WHERE project=? AND plan_digest=?",
                 (project, plan_digest),
@@ -66,7 +67,7 @@ class ObjectDbPlanReceiptRepository:
     def list_changes(self, project: str, task_id: str,
                      limit: int = 200) -> list[dict]:
         bounded = max(1, min(int(limit), 500))
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM work_plan_change_evidence WHERE project=? AND task_id=? ORDER BY seq DESC LIMIT ?",
                 (project, task_id, bounded),

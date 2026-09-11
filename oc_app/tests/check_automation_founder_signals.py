@@ -87,6 +87,7 @@ def _flow_order(*, fail_publish: bool) -> list[str]:
 
     context = type("Context", (), {"flow_run": type("Run", (), {"id": "flow-1"})()})()
     with patch.object(prefect_flows, "build_automation_application", return_value=app), \
+            patch('oc_app.bootstrap.storage.configure_storage', return_value=(None, type('CheckedRuntime', (), {'check': lambda self: None})())), \
             patch.object(prefect_flows, "get_run_context", return_value=context), \
             patch.object(prefect_flows, "suspend_flow_run", side_effect=suspend):
         try:

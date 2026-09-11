@@ -39,6 +39,7 @@ from ..modules.account.domain import AccountActor, PERMISSION_IDS
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
+from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.memory.adapters import TaskContextStorage
@@ -116,6 +117,8 @@ from automation import (
 )
 from automation.prefect_control import PrefectAttemptControl
 from storage.api import StorageCatalog
+from .storage import configure_storage
+from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
 
 
@@ -125,7 +128,13 @@ class ApplicationServices(Channels):
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
                  memory_project: str | None = None, project_intent_clock=None,
-                 permissions: frozenset[str] | None = None) -> None:
+                 permissions: frozenset[str] | None = None,
+                 storage_catalog=None, sql_runtime=None,
+                 account_session_secret=None, account_session_ttl=None) -> None:
+        self.account_session_secret = (account_session_tokens.secret_from_environment()
+                                       if account_session_secret is None else account_session_secret)
+        self.account_session_ttl = (account_session_tokens.ttl_from_environment()
+                                    if account_session_ttl is None else account_session_ttl)
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
@@ -134,10 +143,14 @@ class ApplicationServices(Channels):
         self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
-        catalog = StorageCatalog(storage_root=storage_root)
+        catalog, self.storage_runtime = configure_storage(
+            path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,
+        )
+        self.relational = self.storage_runtime.relational
         self._storage_catalog = catalog
+        desks = DeskFactory(catalog, audit=self._record_desk_mutation)
         self.workspace_api = WorkspaceApplication(
-            DeskFactory(catalog),
+            desks,
             actor=lambda: WorkspaceActor(
                 principal_id=self.caller().principal_id,
                 allowed_projects=self.caller().allowed_projects,
@@ -145,14 +158,14 @@ class ApplicationServices(Channels):
             ),
         )
         self.project_intent_clock = project_intent_clock or self.clock
-        self.goal_repository = ObjectDbGoalRepository(goal_db_path)
+        self.goal_repository = ObjectDbGoalRepository(factory=self.relational)
         self.goal_api = GoalApplication(
             self.goal_repository,
             context_storage=GoalContextStorage(catalog),
             context_authorize=self._authorize_goal_context,
         )
-        self.project_repository = ObjectDbProjectRepository(goal_db_path)
-        self.project_binding_repository = ObjectDbProjectBindingRepository(goal_db_path)
+        self.project_repository = ObjectDbProjectRepository(factory=self.relational)
+        self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
         self.project_binding_api = ProjectBindingApplication(
             self.project_repository, self.project_binding_repository,
             actor_ref=lambda: self.caller().ref,
@@ -160,6 +173,7 @@ class ApplicationServices(Channels):
         )
         self.project_context_storage = ProjectContextStorage(
             catalog,
+            desks=desks, authorize=self._project_context_actor,
             policy=lambda slug: self.project_repository.project(slug).document_policy,
             workspace=lambda slug: (
                 self.project_workspace_api.get_workspace(slug).get("workspace")
@@ -179,9 +193,11 @@ class ApplicationServices(Channels):
             profile_body=team_declarations.profile_body,
             skill_body=team_declarations.skill_body,
         )
+        from ..modules.team.adapters.sql_state import TeamSession
+        team_session = TeamSession(self.relational)
         self.team_api = TeamApplication(
             team_catalog,
-            JsonDraftRepository(),
+            JsonDraftRepository(factory=self.relational, session=team_session),
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -205,7 +221,8 @@ class ApplicationServices(Channels):
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
             team=self.team_api,
-            repository=JsonTeamOpsRepository(catalog.container_path("team.operations")),
+            repository=JsonTeamOpsRepository(factory=self.relational,
+                exports=self.storage_runtime.files("team.operations")),
             provider=SkillOptSleepMCPProvider(),
             provider_root=catalog.provider_home("skillopt-sleep").path,
             actor=lambda: TeamActor(
@@ -219,7 +236,7 @@ class ApplicationServices(Channels):
             executions=team_executions,
         )
         self.team_ops_api.acquisition = TeamAcquisition(
-            repository=AcquisitionRepository(catalog.container_path("team.operations")),
+            repository=AcquisitionRepository(factory=self.relational, session=team_session),
             sources=DiscoverySources(hermes=team_hermes), checkers=CapabilityCheckers(), team=self.team_api,
             actor=self.team_ops_api.actor, clock=self.clock,
         )
@@ -236,17 +253,16 @@ class ApplicationServices(Channels):
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             planning_context_reader=self._planning_context_closure,
-            plan_receipts=ObjectDbPlanReceiptRepository(goal_db_path),
+            plan_receipts=ObjectDbPlanReceiptRepository(factory=self.relational),
             clock=self.clock,
         )
-        account_credentials.configure_project_api(self.project_api)
-        account_session_tokens.configure_project_api(self.project_api)
+        self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
         self.audit_api = AuditApplication(
-            ObjectDbReceiptRepository(goal_db_path),
+            ObjectDbReceiptRepository(factory=self.relational),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
         )
-        information_repository = ObjectDbInformationRepository(goal_db_path)
-        information_store = LazySqliteOutboxStore(goal_db_path)
+        information_repository = ObjectDbInformationRepository(factory=self.relational)
+        information_store = LazySqliteOutboxStore(factory=self.relational)
         self.information_api = InformationApplication(
             repository=information_repository,
             ingress=ContentIngressApplication(MaterialExtractorAdapter()),
@@ -258,8 +274,9 @@ class ApplicationServices(Channels):
             clock=self.clock,
             processor=InformationHermesClient(),
             catalog=InformationConnectionCatalog(),
+            uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
         )
-        self.founder_communication_repository = ObjectDbFounderSignalRepository(goal_db_path)
+        self.founder_communication_repository = ObjectDbFounderSignalRepository(factory=self.relational)
         self.founder_communication_api = FounderCommunicationApplication(
             repository=self.founder_communication_repository,
             actor=lambda: FounderCommunicationActor(
@@ -269,7 +286,7 @@ class ApplicationServices(Channels):
             ),
             clock=self.clock,
         )
-        self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(goal_db_path)
+        self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
             repository=self.project_knowledge_repository,
             projects=self.project_repository,
@@ -291,8 +308,8 @@ class ApplicationServices(Channels):
             self.audit_api.list_receipts(500)["records"]
         )
         self.account_api = AccountApplication(
-            account_users,
-            account_credentials,
+            self.account_store.adapter(account_users),
+            self.account_store.adapter(account_credentials),
             self.project_api,
             actor=lambda: AccountActor(
                 principal_id=self.caller().principal_id,
@@ -300,17 +317,17 @@ class ApplicationServices(Channels):
                 permissions=self.caller().permissions,
             ),
             session_tokens=account_session_tokens,
-            device_authorizations=account_device_authorizations,
+            device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
         )
-        self.project_intent_repository = ObjectDbProjectIntentRepository(goal_db_path)
+        self.project_intent_repository = ObjectDbProjectIntentRepository(factory=self.relational)
         self.project_intent_api = ProjectIntentApplication(
             self.project_intent_repository,
             self.project_api,
             actor_ref=lambda: self.caller().ref,
             clock=self.project_intent_clock,
         )
-        self.project_adoption_repository = ObjectDbAdoptionRepository(goal_db_path)
+        self.project_adoption_repository = ObjectDbAdoptionRepository(factory=self.relational)
         self.project_adoption_api = ProjectAdoptionApplication(
             self.project_adoption_repository,
             actor_ref=lambda: self.caller().ref,
@@ -333,8 +350,8 @@ class ApplicationServices(Channels):
         )
         self.hands_provider = configured_hands_provider()
         self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
-        self.hands_repository = ObjectDbHandsRepository(goal_db_path)
-        self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(goal_db_path)
+        self.hands_repository = ObjectDbHandsRepository(factory=self.relational)
+        self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
         self.project_workspace_api = ProjectWorkspaceApplication(
             self.project_workspace_repository,
             actor=lambda: ProjectWorkspaceActor(
@@ -358,7 +375,7 @@ class ApplicationServices(Channels):
             ),
             audit=self._audit_automation_control,
         )
-        self.automation_control_repository = AutomationControlRepository(goal_db_path)
+        self.automation_control_repository = AutomationControlRepository(factory=self.relational)
         self.automation_control_api = AutomationControlApplication(
             self.automation_control_repository,
             actor=lambda: AutomationControlActor(
@@ -375,7 +392,7 @@ class ApplicationServices(Channels):
             clock=self.clock,
             audit=self._audit_automation_control,
         )
-        self.task_sessions_repository = TaskSessionRepository(goal_db_path)
+        self.task_sessions_repository = TaskSessionRepository(factory=self.relational)
         self.task_sessions_api = TaskSessionApplication(
             self.work_api, self.hands_provider, self.task_sessions_repository,
             actor=lambda: TaskSessionActor(
@@ -388,7 +405,7 @@ class ApplicationServices(Channels):
             workspace_resolver=self.project_workspace_api.resolve_confirmed,
             host_resolver=self._runtime_host_for_current_owner,
         )
-        self.automation_repository = AutomationAttemptRepository(goal_db_path)
+        self.automation_repository = AutomationAttemptRepository(factory=self.relational)
         prefect_control = PrefectAttemptControl()
         self.automation_api = TaskAutomationApplication(
             self.work_api, self.task_sessions_api, self.automation_repository,
@@ -421,7 +438,7 @@ class ApplicationServices(Channels):
         )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
-            FileScheduleOwnership(),
+            FileScheduleOwnership(factory=self.relational),
             actor=lambda: ScheduleActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -445,7 +462,7 @@ class ApplicationServices(Channels):
             ),
         )
         self.team_ops_api.learning = TeamLearning(
-            repository=LearningRepository(catalog.container_path("team.operations")),
+            repository=LearningRepository(factory=self.relational),
             sessions=self.assistant_api, scheduler=team_hermes,
             constructions=self.team_ops_api,
             actor=self.team_ops_api.actor, clock=self.clock,
@@ -604,6 +621,25 @@ class ApplicationServices(Channels):
         # shared-team-v1 intentionally applies no per-member Project filter.
         # The Project application still validates existence and invariants.
         return None
+
+    def _project_context_actor(self, slug: str, write: bool) -> str:
+        # Trusted in-process owner policy, not a caller-controlled founder bit.
+        # Preserve shared-team-v1 admission and Project lifecycle semantics.
+        project = self.project_repository.project(slug)
+        self._authorize_project_context(slug, write)
+        if write and project.status == "archived":
+            raise PermissionError("archived Project context is read-only")
+        return self.caller().principal_id
+
+    def _record_desk_mutation(self, event: dict) -> None:
+        import uuid
+        receipt_id = "desk-" + uuid.uuid4().hex
+        self.audit_api.append_owned("principal://" + event["principal"], {
+            "receipt_id": receipt_id, "type": "change",
+            "timestamp": self.clock(), "actor": event["principal"],
+            "target_refs": [event["ref"]], "outcome": "applied",
+            "evidence_refs": ["oc-app://storage/desk/" + event["op"] + "/" + receipt_id],
+        })
 
     def caller(self) -> Caller:
         return caller_from_current_principal(

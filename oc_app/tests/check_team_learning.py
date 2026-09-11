@@ -7,6 +7,7 @@ import tempfile
 from oc_app.modules.team.adapters.learning_filesystem import LearningRepository
 from oc_app.modules.team.application.learning import TeamLearning
 from oc_app.modules.team.application.service import TeamActor
+from oc_app.tests.team_sql_fixture import initialize
 
 
 class Sessions:
@@ -55,7 +56,7 @@ async def check():
         permissions = {"team.optimize"}
         actor = lambda: TeamActor("founder", permissions=frozenset(permissions))
         scheduler, constructions = Scheduler(), Constructions()
-        app = TeamLearning(repository=LearningRepository(Path(temp)), sessions=Sessions(),
+        app = TeamLearning(repository=LearningRepository(factory=initialize(Path(temp) / 'team.db').relational), sessions=Sessions(),
             scheduler=scheduler, constructions=constructions, actor=actor,
             clock=lambda: "2026-09-05T00:00:00Z")
         created = app.create_task(title="Session pattern learning", objective="Find repeated capability gaps",

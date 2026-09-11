@@ -6,21 +6,23 @@ import json
 import sqlite3
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from .domain import TaskSessionBinding
 
 
-class TaskSessionRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self.path = path
+class TaskSessionRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _binding(row) -> TaskSessionBinding:
         return TaskSessionBinding.model_validate_json(row["doc"])
 
     def get(self, binding_id: str) -> TaskSessionBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM task_session_binding WHERE binding_id=?", (binding_id,)
             ).fetchone()
@@ -28,7 +30,7 @@ class TaskSessionRepository:
 
     def by_key(self, project: str, task_id: str,
                idempotency_key: str) -> TaskSessionBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM task_session_binding "
                 "WHERE project=? AND task_id=? AND idempotency_key=?",
@@ -37,7 +39,7 @@ class TaskSessionRepository:
         return self._binding(row) if row else None
 
     def by_session(self, provider: str, session_ref: str) -> TaskSessionBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM task_session_binding "
                 "WHERE provider=? AND provider_session_ref=? AND released_at IS NULL",
@@ -48,7 +50,7 @@ class TaskSessionRepository:
     def list(self, project: str, task_id: str, *, include_released: bool = False,
              limit: int = 100) -> list[TaskSessionBinding]:
         clause = "" if include_released else " AND released_at IS NULL"
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM task_session_binding WHERE project=? AND task_id=?"
                 + clause + " ORDER BY created_at DESC LIMIT ?",
@@ -67,7 +69,7 @@ class TaskSessionRepository:
             clause += " AND project IN (" + ",".join("?" for _ in projects) + ")"
             values.extend(projects)
         values.append(bounded)
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM task_session_binding WHERE " + clause
                 + " ORDER BY created_at DESC LIMIT ?", values,
@@ -77,7 +79,7 @@ class TaskSessionRepository:
     def put(self, binding: TaskSessionBinding) -> None:
         document = binding.model_dump_json(exclude_none=True)
         try:
-            with connect(self.path) as connection, immediate_transaction(connection):
+            with self._write() as connection:
                 connection.execute(
                     "INSERT INTO task_session_binding("
                     "binding_id,project,task_id,provider,provider_session_ref,"
@@ -108,7 +110,7 @@ class TaskSessionRepository:
         # the document while allowing a deliberately released Session to be
         # attached again without a destructive table rebuild.
         tombstone = f"{binding.provider_session_ref}#released#{binding.binding_id}"
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             result = connection.execute(
                 "UPDATE task_session_binding SET provider_session_ref=?,released_at=?,doc=? "
                 "WHERE binding_id=? AND released_at IS NULL",
@@ -138,7 +140,7 @@ class TaskSessionRepository:
             "activated_at": activated_at, "revision": binding.revision + 1,
         }).model_dump())
         document = updated.model_dump_json(exclude_none=True)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM task_session_binding WHERE binding_id=?",
                 (binding.binding_id,),

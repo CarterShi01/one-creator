@@ -7,13 +7,14 @@ import json
 from pathlib import Path
 
 from hands.task_sessions.domain import TaskSessionBinding
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from oc_app.bootstrap.storage import storage_runtime
 
 from .domain import AutomationAttemptBinding
 
 
 def migrate(*, object_db_path: str | Path | None = None, apply: bool = False) -> dict:
-    with connect(object_db_path) as connection:
+    factory = storage_runtime(object_db_path).relational
+    with factory.read() as connection:
         binding_rows = connection.execute(
             "SELECT binding_id,doc FROM task_session_binding ORDER BY binding_id"
         ).fetchall()
@@ -25,7 +26,7 @@ def migrate(*, object_db_path: str | Path | None = None, apply: bool = False) ->
         str(row["task_session_binding_id"]): AutomationAttemptBinding.model_validate_json(row["doc"])
         for row in attempt_rows
     }
-    updates: list[tuple[TaskSessionBinding, str]] = []
+    updates: list[tuple[TaskSessionBinding, str, str]] = []
     counts = {"automation": 0, "legacy_unknown": 0, "already_v2": 0}
     for row in binding_rows:
         binding = TaskSessionBinding.model_validate_json(row["doc"])
@@ -41,14 +42,16 @@ def migrate(*, object_db_path: str | Path | None = None, apply: bool = False) ->
             "revision": binding.revision + 1,
         }).model_dump())
         counts[origin] += 1
-        updates.append((updated, binding.binding_id))
+        updates.append((updated, binding.binding_id, row["doc"]))
     if apply and updates:
-        with connect(object_db_path) as connection, immediate_transaction(connection):
-            for binding, binding_id in updates:
-                connection.execute(
-                    "UPDATE task_session_binding SET doc=? WHERE binding_id=?",
-                    (binding.model_dump_json(exclude_none=True), binding_id),
+        with factory.transaction() as connection:
+            for binding, binding_id, previous in updates:
+                changed = connection.execute(
+                    "UPDATE task_session_binding SET doc=? WHERE binding_id=? AND doc=?",
+                    (binding.model_dump_json(exclude_none=True), binding_id, previous),
                 )
+                if changed.rowcount != 1:
+                    raise RuntimeError("binding changed during migration; rerun explicit plan")
     return {"schema_version": "oc.task-session-binding-migration/1",
             "mode": "apply" if apply else "dry-run", "counts": counts,
             "updates": len(updates)}
@@ -57,8 +60,9 @@ def migrate(*, object_db_path: str | Path | None = None, apply: bool = False) ->
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Migrate Task Session binding origins")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--database", help="explicit initialized database; run storage_sql init/upgrade first")
     arguments = parser.parse_args(argv)
-    print(json.dumps(migrate(apply=arguments.apply), indent=2, sort_keys=True))
+    print(json.dumps(migrate(object_db_path=arguments.database, apply=arguments.apply), indent=2, sort_keys=True))
     return 0
 
 

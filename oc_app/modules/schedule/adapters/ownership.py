@@ -1,92 +1,65 @@
-"""OC-owned ownership side table for Scheduler-provider job IDs.
+"""OC ownership only; no provider jobs or legacy file fallback."""
+from storage.relational import SQLiteRepository, SqlStorageError
+from storage.migrations import Migration
 
-The provider's jobs file remains its authority.  Job ownership is OC business
-truth and intentionally stays in the existing platform-level ownership file;
-using the same address performs a single-writer code cutover without copying
-or dual-writing historical claims.
+SQL = """
+CREATE TABLE oc_schedule_authority (
+ id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
+ source_digest TEXT NOT NULL, format_version INTEGER NOT NULL, activated_at TEXT
+);
+CREATE TABLE oc_schedule_ownership (
+ resource_id TEXT PRIMARY KEY, owner TEXT NOT NULL CHECK(length(owner)>0)
+);
 """
-from __future__ import annotations
-
-import json
-import os
-import tempfile
-
-from oc_app.platform.persistence.atomic_file import file_lock
-from storage.api import configured as storage_configured
-from storage.api import location as storage_location
-
-_KIND = "cron"
 
 
-def _root() -> str:
-    override = os.environ.get("OC_PLATFORM_ROOT")
-    if override:
-        return os.path.abspath(os.path.expanduser(override))
-    if storage_configured():
-        return os.fspath(storage_location("platform.ownership", purpose="admin").path.parent)
-    raise RuntimeError("Storage is not configured for Schedule ownership")
+def schema_contributions():
+    return (Migration('schedule.v1', 'schedule', 1, SQL, ('account.v1',)),)
 
 
-def _path() -> str:
-    if not os.environ.get("OC_PLATFORM_ROOT") and storage_configured():
-        return os.fspath(storage_location("platform.ownership", purpose="admin").path)
-    return os.path.join(_root(), "ownership.json")
-
-
-def _key(job_id: str) -> str:
-    value = str(job_id or "").strip()
+def _key(job_id):
+    value = str(job_id or '').strip()
     if not value:
-        raise ValueError("schedule job id is required")
-    return f"{_KIND}:{value}"
+        raise ValueError('schedule job id is required')
+    return 'cron:' + value
 
 
-def _load() -> dict:
-    try:
-        with open(_path(), encoding="utf-8") as stream:
-            doc = json.load(stream)
-    except (OSError, ValueError):
-        return {"schema_version": 1, "own": {}}
-    if not isinstance(doc, dict) or not isinstance(doc.get("own"), dict):
-        return {"schema_version": 1, "own": {}}
-    return doc
+class SqlScheduleOwnership(SQLiteRepository):
+    def require_active(self, connection):
+        row = connection.execute('SELECT state FROM oc_schedule_authority WHERE id=1').fetchone()
+        if row is None or row[0] != 'active':
+            raise SqlStorageError('Schedule authority is not explicitly activated')
 
+    def owner_of(self, job_id):
+        with self._read() as connection:
+            self.require_active(connection)
+            row = connection.execute('SELECT owner FROM oc_schedule_ownership WHERE resource_id=?',
+                                     (_key(job_id),)).fetchone()
+            return row[0] if row else None
 
-def _save(doc: dict) -> None:
-    root = _root()
-    os.makedirs(root, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".ownership-", suffix=".json", dir=root)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
-            json.dump(doc, stream, ensure_ascii=False, indent=2, sort_keys=True)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, _path())
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    def owned_by(self, job_id, principal_id):
+        return self.owner_of(job_id) == str(principal_id or '')
 
+    def claim(self, job_id, principal_id):
+        owner = str(principal_id or '').strip()
+        if not owner:
+            raise ValueError('schedule job owner is required')
+        key = _key(job_id)
+        with self._write() as connection:
+            self.require_active(connection)
+            old = connection.execute('SELECT owner FROM oc_schedule_ownership WHERE resource_id=?',
+                                     (key,)).fetchone()
+            if old:
+                if old[0] != owner:
+                    raise PermissionError('schedule owner conflict')
+                return
+            connection.execute('INSERT INTO oc_schedule_ownership VALUES (?,?)', (key, owner))
 
-def owner_of(job_id: str) -> str | None:
-    return _load()["own"].get(_key(job_id)) or None
-
-
-def owned_by(job_id: str, principal_id: str) -> bool:
-    return owner_of(job_id) == str(principal_id or "")
-
-
-def claim(job_id: str, principal_id: str) -> None:
-    owner = str(principal_id or "").strip()
-    if not owner:
-        raise ValueError("schedule job owner is required")
-    with file_lock(os.path.join(_root(), ".ownership.lock")):
-        doc = _load()
-        doc["own"][_key(job_id)] = owner
-        _save(doc)
-
-
-def release(job_id: str) -> None:
-    with file_lock(os.path.join(_root(), ".ownership.lock")):
-        doc = _load()
-        doc["own"].pop(_key(job_id), None)
-        _save(doc)
+    def release(self, job_id, *, expected_owner=None):
+        with self._write() as connection:
+            self.require_active(connection)
+            if expected_owner is None:
+                connection.execute('DELETE FROM oc_schedule_ownership WHERE resource_id=?', (_key(job_id),))
+            else:
+                connection.execute('DELETE FROM oc_schedule_ownership WHERE resource_id=? AND owner=?',
+                                   (_key(job_id), expected_owner))

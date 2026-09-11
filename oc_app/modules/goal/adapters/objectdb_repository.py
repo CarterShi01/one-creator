@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.entities import Area, Focus, Goal
 from ..application.ports import ConflictError, NotFoundError
@@ -20,11 +20,12 @@ _TABLES = {
 }
 
 
-class ObjectDbGoalRepository:
+class ObjectDbGoalRepository(SQLiteRepository):
     """Read and atomically change Goal truth in the shared central database."""
 
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def areas(self) -> list[Area]:
         return [Area.model_validate(row) for row in self._all("area")]
@@ -71,27 +72,23 @@ class ObjectDbGoalRepository:
             "focus", "current", focus.model_dump(mode="json"), expected_revision
         )
 
-    def _connect(self):
-        return connect(self._path)
 
     def _all(self, table: str) -> list[dict[str, Any]]:
         meta = _TABLES[table]
-        with contextlib.closing(self._connect()) as connection:
+        with self._read() as connection:
             rows = connection.execute(f"SELECT * FROM {table} ORDER BY {meta['key']}").fetchall()
         return [self._decode(table, row) for row in rows]
 
     def _one(self, table: str, key: str) -> dict[str, Any] | None:
         meta = _TABLES[table]
-        with contextlib.closing(self._connect()) as connection:
+        with self._read() as connection:
             row = connection.execute(f"SELECT * FROM {table} WHERE {meta['key']}=?", (key,)).fetchone()
         return self._decode(table, row) if row is not None else None
 
     def _put(self, table: str, key: str, value: Mapping[str, Any], expected_revision: int | None) -> bool:
         meta = _TABLES[table]
         columns = self._encode(table, key, value)
-        with contextlib.closing(self._connect()) as connection, immediate_transaction(connection):
-            if "context_json" in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
-                columns["context_json"] = "{}"
+        with self._write() as connection:
             current = connection.execute(f"SELECT revision FROM {table} WHERE {meta['key']}=?", (key,)).fetchone()
             actual = int(current[0]) if current is not None else None
             if current is None:

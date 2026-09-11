@@ -77,42 +77,61 @@ def fold(otlp):
     return events
 
 
-def ingest(otlp, usage_path=None):
-    """Fold and record into oc_usage. Returns how many entries were recorded."""
+def ingest(otlp, *, store, source=None):
+    """No producer event IDs in this protocol: each accepted push is distinct.
+
+    Failed pushes are visible gaps; a client retry may duplicate a successful
+    push. Neither content hashes nor trace IDs are legitimate invocation IDs.
+    """
+    if not source:
+        raise ValueError('stable OTEL receiver instance source not configured')
     evs = fold(otlp)
+    recorded = 0
     for name, kind, hand in evs:
-        oc_usage.record(name, kind=kind, hand=hand, path=usage_path)
-    return len(evs)
+        recorded += store.record(name, kind=kind, hand=hand, source=source)
+    return recorded
 
 
 class _Handler(BaseHTTPRequestHandler):
-    def _ok(self, code=200):
+    def _ok(self, code=200, rejected=0):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(b"{}")   # OTLP expects 200 plus a (partial) success body
+        self.wfile.write(json.dumps({'partialSuccess': {'rejectedLogRecords': rejected,
+            'errorMessage': 'usage persistence gap; no durable push buffer'}} if rejected else {}).encode())
 
     def do_POST(self):
+        rejected = 0
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(n) if n else b""
             if self.path.rstrip("/").endswith("v1/logs"):
                 try:
-                    ingest(json.loads(body.decode("utf-8", "replace")))
+                    payload = json.loads(body.decode("utf-8", "replace"))
+                    rejected = len(fold(payload)) - ingest(payload, store=self.server.usage_store,
+                                                          source=self.server.usage_source)
                 except Exception:  # noqa: BLE001
-                    pass   # fail-safe: a telemetry receiver must never 5xx and affect the sender
-            self._ok()
+                    self.server.usage_store.warning()
+                    rejected = 1
+            self._ok(rejected=rejected)
         except Exception:  # noqa: BLE001
-            self._ok()
+            self.server.usage_store.warning()
+            self._ok(rejected=1)
 
     def log_message(self, *a):   # silent, to avoid flooding the log
         pass
 
 
-def serve(port=4318):
+def serve(port=4318, *, store, source=None):
+    if not source:
+        raise ValueError('stable OTEL receiver instance source not configured')
     srv = HTTPServer(("0.0.0.0", port), _Handler)
+    srv.usage_store, srv.usage_source = store, source
     print(f"otel_ingest 接收器 listening :{port}/v1/logs → oc_usage(skill 用量,ADR 0053 层③)")
-    srv.serve_forever()
+    try:
+        srv.serve_forever()
+    finally:
+        srv.server_close()
 
 
 def _selftest():
@@ -143,39 +162,44 @@ def _selftest():
                                ("notebook-gardening", "skill", "claude-code"),
                                ("write-adr", "skill", "claude-code")]))
     chk("空/坏 payload 不抛", fold(None) == [] and fold({}) == [])
-    up = os.path.join(tempfile.mkdtemp(), "u.jsonl")
-    chk("ingest 记 3 条", ingest(payload, usage_path=up) == 3)
-    chk("台账聚合(notebook-gardening=2 write-adr=1)",
-        oc_usage.usage_counts(path=up) == {"notebook-gardening": 2, "write-adr": 1})
-    # end to end: start the service and POST once
-    import threading, urllib.request, time
-    up2 = os.path.join(tempfile.mkdtemp(), "u2.jsonl")
-    _orig = oc_usage.ledger_path
-    oc_usage.ledger_path = lambda ensure_dir=False: up2   # redirect the ledger to a temp path
-    srv = HTTPServer(("127.0.0.1", 0), _Handler)
-    threading.Thread(target=srv.handle_request, daemon=True).start()
-    time.sleep(0.1)
-    port = srv.server_address[1]
-    try:
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/logs",
-                                     data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
-        r = urllib.request.urlopen(req, timeout=3)
-        chk("HTTP 端到端:POST /v1/logs → 200 + 台账有计数",
-            r.status == 200 and oc_usage.usage_counts(path=up2).get("notebook-gardening") == 2)
-    finally:
-        oc_usage.ledger_path = _orig
+    from oc_app.tests.team_sql_fixture import fixture
+    import threading, urllib.request
+    with fixture() as runtime, fixture() as second:
+        store = oc_usage.UsageStore(factory=runtime.relational)
+        chk("ingest 记 3 条", ingest(payload, store=store, source='otel:test') == 3)
+        chk("台账聚合(notebook-gardening=2 write-adr=1)",
+            store.usage_counts() == {"notebook-gardening": 2, "write-adr": 1})
+        receiver = oc_usage.UsageStore(factory=second.relational)
+        srv = HTTPServer(("127.0.0.1", 0), _Handler)
+        srv.timeout = 5
+        srv.usage_store, srv.usage_source = receiver, 'otel:test'
+        thread = threading.Thread(target=srv.handle_request)
+        thread.start()
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/logs",
+                data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                chk("HTTP 端到端:POST /v1/logs → 200 + 台账有计数",
+                    response.status == 200 and receiver.usage_counts().get('notebook-gardening') == 2)
+        finally:
+            thread.join(10)
+            srv.server_close()
+            assert not thread.is_alive()
     print("\n" + ("== otel_ingest selftest PASS ==" if ok else "== otel_ingest selftest FAIL =="))
     return 0 if ok else 1
 
 
-def main(argv=None):
+def main(argv=None, *, store=None, source=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
     if "--selftest" in arguments:
         return _selftest()
     port = 4318
     if "--port" in arguments:
         port = int(arguments[arguments.index("--port") + 1])
-    serve(port)
+    if store is None:
+        from oc_app.bootstrap.operations import build_team_operations
+        return build_team_operations().run_otel_ingest(arguments)
+    serve(port, store=store, source=source)
     return 0
 
 

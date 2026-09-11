@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import os
-import fcntl
 from datetime import datetime
 from pathlib import Path
 
-from storage.api import StorageCatalog
+from storage.api import FileStore, StorageCatalog
 from storage.model import validate_scope_value
 
 from ..domain import GLOBAL_NAMES, MemoryRef
@@ -19,14 +17,16 @@ class MarkdownMemoryRepository:
 
     def _path(self, ref: MemoryRef) -> Path:
         if ref.scope == "global":
-            return self._catalog.location("memory.global").path / ref.name
-        return self._catalog.location("project.memory", project=ref.name).path / "memory.md"
+            location = self._catalog.location("memory.global")
+            return location.root / location.relative_path / ref.name
+        location = self._catalog.location("project.memory", project=ref.name)
+        return location.root / location.relative_path / "memory.md"
 
     @staticmethod
     def _metadata(ref: MemoryRef, path: Path) -> dict:
         try:
-            info = path.stat()
-            size, mtime = int(info.st_size), int(info.st_mtime_ns)
+            info = FileStore(path.parent).stat(path.name, hash_content=False)
+            size, mtime = info["size"], info["mtime_ns"]
         except FileNotFoundError:
             size, mtime = 0, None
         return {"ref": ref.uri, "scope": ref.scope, "name" if ref.scope == "global" else "slug": ref.name,
@@ -48,7 +48,7 @@ class MarkdownMemoryRepository:
         if type(byte_budget) is not int or byte_budget < 0:
             raise ValueError("byte_budget must be a non-negative integer")
         path = self._path(ref)
-        with path.open("rb") as stream:
+        with FileStore(path.parent).stream(path.name) as stream:
             kept, more = stream.read(byte_budget), stream.read(1)
         return {**self._metadata(ref, path), "body": kept.decode("utf-8"), "truncated": bool(more), "returned_bytes": len(kept)}
 
@@ -57,43 +57,51 @@ class MarkdownMemoryRepository:
         if not text:
             raise ValueError("Memory body must not be empty")
         path = self._path(ref)
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         # This is a compatibility adapter: the existing Cockpit Memory wire
         # contract includes the human-local minute stamp in both the stored
         # Markdown and its ``appended_bytes`` receipt.  Keep that representation
         # while moving the authority and atomic write into this repository.
         stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
         entry = f"\n## {title} ({stamp})\n{text}\n" if title else f"\n- ({stamp}) {text}\n"
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(descriptor, entry.encode("utf-8")); os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        files = FileStore(path.parent)
+        with files.locked(create=True):
+            self._append_bytes(files, path.name, entry.encode("utf-8"))
         return {**self._metadata(ref, path), "appended_bytes": len(entry.encode("utf-8"))}
 
     def append_under_heading(self, ref: MemoryRef, heading: str, entry: str) -> dict:
         """Append one exact entry once, preserving the existing Markdown bytes.
 
         ADR ingestion needs a read/deduplicate/write critical section.  A
-        sidecar lock makes concurrent Cockpit requests deterministic without
+        shared Storage root lock makes concurrent Cockpit requests deterministic without
         claiming a new document authority or reserializing Markdown.
         """
         path = self._path(ref)
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        lock_path = path.with_name(path.name + ".lock")
-        with lock_path.open("a+", encoding="utf-8") as lock:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        files = FileStore(path.parent)
+        with files.locked(create=True):
             try:
-                existing = path.read_text(encoding="utf-8") if path.exists() else ""
-                if entry in existing:
-                    return {**self._metadata(ref, path), "deduped": True, "appended_bytes": 0}
-                prefix = "" if heading in existing else "\n" + heading + "\n"
-                payload = prefix + entry + "\n"
-                descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-                try:
-                    os.write(descriptor, payload.encode("utf-8")); os.fsync(descriptor)
-                finally:
-                    os.close(descriptor)
-                return {**self._metadata(ref, path), "deduped": False, "appended_bytes": len(payload.encode("utf-8"))}
-            finally:
-                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+                with files.stream(path.name) as stream:
+                    existing = stream.read().decode("utf-8")
+            except FileNotFoundError:
+                existing = ""
+            if entry in existing:
+                return {**self._metadata(ref, path), "deduped": True, "appended_bytes": 0}
+            prefix = "" if heading in existing else "\n" + heading + "\n"
+            payload = prefix + entry + "\n"
+            self._append_bytes(files, path.name, payload.encode("utf-8"))
+            return {**self._metadata(ref, path), "deduped": False, "appended_bytes": len(payload.encode("utf-8"))}
+
+    @staticmethod
+    def _append_bytes(files: FileStore, name: str, addition: bytes):
+        """Domain append under the shared lock, streaming the old body unchanged."""
+        try:
+            row = files.stat(name)
+        except FileNotFoundError:
+            files.write(name, addition, create_only=True)
+            return
+
+        def chunks():
+            with files.stream(name) as stream:
+                yield from iter(lambda: stream.read(1024 * 1024), b"")
+            yield addition
+
+        files.write(name, chunks(), expected_etag=row["etag"])

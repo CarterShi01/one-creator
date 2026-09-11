@@ -19,6 +19,8 @@ class Goals:
 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-project-usecase-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "oc.db").initialize()
         repo = ObjectDbProjectRepository(Path(directory) / "oc.db")
         project_api = ProjectApplication(repo, Goals(), clock=lambda: "2026-08-25T00:00:00Z")
         created = project_api.upsert_project(slug="one-creator", title="One Creator", category="product",

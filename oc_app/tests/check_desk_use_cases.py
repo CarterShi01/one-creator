@@ -13,6 +13,8 @@ from oc_app.modules.workspace.application import WorkspaceApplication
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-app-desk-") as directory:
         catalog = StorageCatalog(storage_root=Path(directory))
+        from storage.context_cutover import initialize_fresh
+        initialize_fresh(catalog, owner="founder")
         workspace = WorkspaceApplication(
             DeskFactory(catalog),
             actor=lambda: WorkspaceActor("founder", (), True),

@@ -15,18 +15,23 @@ if os.fspath(REPO) not in sys.path:
 import storage  # noqa: E402
 
 
-def paths():
-    storage.root(required=True)
-    storage.require_activation(storage.OC_CORE_SCOPE)
+def paths(*, catalog=None, runtime=None):
+    from oc_app.bootstrap.storage import configure_storage
+    from oc_app.modules.team.adapters.sql_usage import UsageStore
+    catalog, runtime = configure_storage(catalog=catalog, runtime=runtime,
+        path=runtime.relational.path if runtime is not None else None)
+    results, at = UsageStore(factory=runtime.relational).read_state()
+    # A failed probe is not a healthy fresh sweep.
+    healthy = results is not None and not any('__error__' in v for v in results.values())
     return (
-        storage.location("storage.repository", purpose="admin").path,
-        storage.container_path("ledger.usage") / "usage-sweep-state.json",
+        catalog.location("storage.repository", purpose="admin").path,
+        str(int(at) if healthy else 0),
     )
 
 
 def main():
     for path in paths():
-        print(os.fspath(path))
+        print(str(path))
 
 
 if __name__ == "__main__":

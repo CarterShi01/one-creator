@@ -27,6 +27,8 @@ class OutboxWorker:
         sent = 0
         failed = 0
         for message in self.store.claim(worker_id=self.worker_id, limit=self.batch_size):
+            if not message.lease_token:
+                raise RuntimeError("claimed message is missing its lease token")
             try:
                 await self.dispatcher.publish(
                     message_id=message.message_id,
@@ -37,11 +39,13 @@ class OutboxWorker:
                 self.store.release(
                     message_id=message.message_id,
                     worker_id=self.worker_id,
+                    lease_token=message.lease_token,
                     error=f"{type(error).__name__}: {error}",
                 )
                 failed += 1
             else:
-                self.store.mark_sent(message_id=message.message_id, worker_id=self.worker_id)
+                self.store.mark_sent(message_id=message.message_id, worker_id=self.worker_id,
+                                     lease_token=message.lease_token)
                 sent += 1
         return sent, failed
 

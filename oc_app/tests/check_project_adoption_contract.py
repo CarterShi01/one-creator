@@ -17,6 +17,8 @@ def _sha(value: str) -> str:
 
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-adoption-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "object.db").initialize()
         repository = ObjectDbAdoptionRepository(Path(directory) / "object.db")
         service = ProjectAdoptionApplication(
             repository, actor_ref=lambda: "principal://founder",

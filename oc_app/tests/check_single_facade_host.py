@@ -59,12 +59,14 @@ def _structure() -> None:
         "OC_APP_AUTH_RESOURCE": "https://oc.test/mcp",
         "OC_APP_TOKENS_JSON": '{"token":{"subject":"member"}}',
     }
-    with patch.dict(os.environ, environment, clear=True):
-        with patch(
-            "oc_app.bootstrap.service.compile_application",
-            wraps=compile_application,
-        ) as compile_spy:
-            facade = build_service_host(options_from_environment())
+    with tempfile.TemporaryDirectory(prefix="oc-facade-cold-", dir="/tmp") as directory:
+        environment["OC_STORAGE_ROOT"] = directory
+        with patch.dict(os.environ, environment, clear=True):
+            with patch(
+                "oc_app.bootstrap.service.compile_application",
+                wraps=compile_application,
+            ) as compile_spy:
+                facade = build_service_host(options_from_environment())
     assert compile_spy.call_count == 1
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
@@ -81,6 +83,17 @@ def _real_process() -> None:
     port = _port()
     base = f"http://127.0.0.1:{port}"
     with tempfile.TemporaryDirectory(prefix="oc-app-facade-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        from storage.api import StorageCatalog
+        from oc_app.tests.account_sql_fixture import account_store
+        store = account_store(StorageCatalog(storage_root=directory).location('oc.object-db').path)
+        from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
+        catalog, runtime = configure_storage(storage_root=directory)
+        activate_sql_storage(catalog=catalog, runtime=runtime, mode='fresh', source_digest='facade-http-fixture')
+        from oc_app.bootstrap.owner_import import initialize_empty
+        initialize_empty(dataset='team', factory=runtime.relational)
+        writer = store.factory.connect()
+        writer.close()  # explicitly exercise startup without a keeper
         environment = dict(os.environ)
         environment.update({
             "PYTHONPATH": os.pathsep.join((
@@ -113,7 +126,8 @@ def _real_process() -> None:
             text=True,
         )
         try:
-            deadline = time.monotonic() + 20
+            # Explicit WSL harness budget, not a relaxed readiness assertion.
+            deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "20"))
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(f"unified OC App exited: {process.stderr.read()}")
@@ -150,11 +164,13 @@ def _real_process() -> None:
             status, body = _get(base + "/v1/agent-runs/run_1", token="member-token")
             assert status == 404 and body == {"error": "not_found"}
         finally:
+            writer.close()
             process.terminate()
             try:
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
+                process.wait(timeout=10)
             if process.stderr is not None:
                 process.stderr.close()
 
