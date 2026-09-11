@@ -105,6 +105,8 @@ def cases(tier="full"):
         add("TeamUsage", "-m", "oc_app.modules.team.adapters." + name, "--selftest")
     for name in ACCOUNT_CHECKS:
         add("Account/HTTP", "-m", "oc_app.tests." + name)
+    for name in ("check_runtime_center", "check_task_automation"):
+        add("upstream-integration", "-m", "oc_app.tests." + name)
     for name in ("selftest_recovery", "selftest_final_recovery_review", "selftest_host_cron",
                  "selftest_deploy_plan", "selftest_startup_catalog"):
         add("Ops", "ops/tests/" + name + ".py")

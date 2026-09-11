@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import tempfile
 
 from automation import TaskAutomationApplication
 from automation.prefect_flows import (
@@ -349,13 +351,31 @@ def check() -> None:
 
     transient = TransientFailureApp()
     context = SimpleNamespace(flow_run=SimpleNamespace(id="flow-transient"))
-    with patch("automation.prefect_flows.build_automation_application", return_value=transient), \
-            patch("automation.prefect_flows.get_run_context", return_value=context), \
-            patch("automation.prefect_flows.time.sleep", return_value=None), \
-            patch("automation.prefect_flows.time.monotonic", side_effect=(0.0, 1.0)):
-        recovered = execute_task.fn(
-            "demo", "2", "7", "transient-key", failed_grace_seconds=15,
+    # The real flow checks storage before invoking the mocked provider seam.
+    # Explicitly initialize/activate only this disposable fixture, never relax
+    # production startup or let the test resolve an ambient production root.
+    from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
+    with tempfile.TemporaryDirectory(prefix="oc-task-automation-") as temporary:
+        catalog, runtime = configure_storage(storage_root=temporary)
+        runtime.initialize()
+        activate_sql_storage(
+            catalog=catalog, runtime=runtime, mode="fresh",
+            source_digest="check-task-automation-fixture",
         )
+        with (
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": temporary}),
+            patch("automation.prefect_flows.build_automation_application", return_value=transient) as build,
+            patch("automation.prefect_flows.get_run_context", return_value=context),
+            patch("automation.prefect_flows.time.sleep", return_value=None),
+            patch("automation.prefect_flows.time.monotonic", side_effect=(0.0, 1.0)),
+        ):
+            recovered = execute_task.fn(
+                "demo", "2", "7", "transient-key", failed_grace_seconds=15,
+            )
+        build.assert_called_once()
+        injected = build.call_args.kwargs
+        assert injected["sql_runtime"].catalog is injected["storage_catalog"]
+        assert injected["sql_runtime"].relational.path == runtime.relational.path
     assert recovered["signal"] == "done" and transient.blocked is False
 
 
