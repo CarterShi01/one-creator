@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-import contextlib
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.workspace import ProjectWorkspace, WorkspaceInstance
 
 
-class ObjectDbProjectWorkspaceRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbProjectWorkspaceRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def workspace(self, project: str) -> ProjectWorkspace | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_execution_workspace WHERE project=?", (project,),
             ).fetchone()
         return ProjectWorkspace.model_validate_json(row["doc"]) if row else None
 
     def workspaces(self) -> list[ProjectWorkspace]:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM project_execution_workspace ORDER BY project"
             ).fetchall()
@@ -30,7 +31,7 @@ class ObjectDbProjectWorkspaceRepository:
 
     def put(self, value: ProjectWorkspace, *, expected_revision: int | None) -> bool:
         document = value.model_dump_json(exclude_none=True)
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             current = connection.execute(
                 "SELECT revision FROM project_execution_workspace WHERE project=?",
                 (value.project,),
@@ -61,7 +62,7 @@ class ObjectDbProjectWorkspaceRepository:
         return False
 
     def instance(self, ref: str) -> WorkspaceInstance | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM workspace_instance WHERE workspace_ref=?", (ref,),
             ).fetchone()
@@ -69,7 +70,7 @@ class ObjectDbProjectWorkspaceRepository:
 
     def instance_for_root(self, machine_ref: str,
                           root_fingerprint: str) -> WorkspaceInstance | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM workspace_instance "
                 "WHERE machine_ref=? AND root_fingerprint=?",
@@ -93,7 +94,7 @@ class ObjectDbProjectWorkspaceRepository:
             parameters.append(after)
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         parameters.append(max(1, min(int(limit), 101)))
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM workspace_instance" + where
                 + " ORDER BY workspace_ref LIMIT ?", parameters,
@@ -103,7 +104,7 @@ class ObjectDbProjectWorkspaceRepository:
     def put_instance(self, value: WorkspaceInstance, *,
                      expected_revision: int | None) -> bool:
         document = value.model_dump_json(exclude_none=True)
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             current = connection.execute(
                 "SELECT revision FROM workspace_instance WHERE workspace_ref=?",
                 (value.workspace_ref,),

@@ -68,7 +68,8 @@ def main():
               and m1.backend.format == BackendFormat.MARKDOWN_TREE
               and m1.recovery.strategy == RecoveryStrategy.GIT_PUSH
               and m1.custody.normal_read)
-        platform = catalog.location("platform.users")
+        rejects("旧用户 JSON 只能显式恢复访问", lambda: catalog.location("platform.users"))
+        platform = catalog.location("platform.users", purpose="recovery")
         check("平台表在所有 principal 之外", "tenants" not in platform.relative_path,
               platform.relative_path)
         check("activation manifest 是 Catalog 内的 Git authority",
@@ -78,7 +79,7 @@ def main():
               catalog.collection_path("project.memory") ==
               (Path(tmp) / "durable/git/projects").resolve())
         check("文件 store 的容器由 Catalog 显式给出",
-              catalog.container_path("platform.users") ==
+              catalog.container_path("platform.users", purpose="recovery") ==
               (Path(tmp) / "durable/git/platform").resolve())
         check("tree store 的容器就是权威目录自身",
               catalog.container_path("ledger.audit") ==

@@ -41,7 +41,12 @@ def error_chain(error: BaseException) -> str:
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-project-domain-") as directory:
         path = Path(directory) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         seed_goal_truth(path)
+        from storage.context_cutover import initialize_fresh
+        from storage.api import StorageCatalog
+        initialize_fresh(StorageCatalog(storage_root=Path(directory)), owner="founder")
         channels = OneCreatorChannels(goal_db_path=path, storage_root=directory,
                                      principal="founder", founder=True)
         compiled = compile_parts(name="project-domain", roots=(GoalRole, ProjectRole),

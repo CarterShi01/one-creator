@@ -46,6 +46,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-project-knowledge-") as directory:
         root = Path(directory)
         db = root / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(db).initialize()
         project_repository = ObjectDbProjectRepository(db)
         projects = ProjectApplication(
             project_repository, Goals(), clock=lambda: "2026-09-07T01:00:00Z",
@@ -56,6 +58,9 @@ def main() -> int:
             area="product", goals=["ship"],
         )
         catalog = StorageCatalog(storage_root=root)
+        from storage.context_cutover import initialize_fresh
+        from oc_app.modules.workspace.adapters import DeskFactory
+        initialize_fresh(catalog, owner="founder")
         task_storage = TaskContextStorage(catalog)
         work = WorkApplication(
             MemoryStore(),
@@ -79,6 +84,7 @@ def main() -> int:
         )
         project_context = ProjectContextStorage(
             catalog, policy=lambda slug: project_repository.project(slug).document_policy,
+            desks=DeskFactory(catalog), authorize=lambda slug, write: actor[0].principal_id,
             workspace=lambda _slug: {
                 "workspace_ref": "workspace://demo", "machine_ref": "machine://sg2",
                 "workspace": "/srv/demo", "verification": "confirmed",

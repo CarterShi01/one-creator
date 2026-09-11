@@ -1,0 +1,96 @@
+"""OC composition root for owner schemas and the explicit SQL lifecycle.
+
+Cold construction is allowed to resolve layout configuration, never business DB
+I/O. Production calls without an override require OC_STORAGE_ROOT. Test fixtures
+must explicitly call initialize(); a nonempty path is NOT an initialization flag.
+"""
+
+from pathlib import Path
+
+from storage.api import StorageRuntime, SQLitePolicy, StorageCatalog, SQLiteFactory, root
+from oc_app.platform.persistence.object_db import object_db_path, schema_contributions
+
+
+def registered_schemas():
+    from hands.control.adapters.persistence import schema_contributions as hands_schemas
+    from oc_app.platform.messaging.sqlite_store import schema_contributions as messaging_schemas
+    from oc_app.modules.account.adapters.sql_store import schema_contributions as account_schemas
+    from oc_app.modules.schedule.adapters.ownership import schema_contributions as schedule_schemas
+    from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
+    from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
+    return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
+            *account_schemas(), *schedule_schemas(), *team_schemas(), *usage_schemas())
+
+
+def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,
+                    catalog: StorageCatalog | None = None):
+    if catalog is not None:
+        location = catalog.location("oc.object-db")
+        target = location.root / location.relative_path
+        if path is not None and Path(path).resolve() != target.resolve():
+            raise ValueError("database path and catalog disagree")
+        path = target
+    # Preserve lexical components for the authentication no-follow boundary.
+    target = Path(path).expanduser().absolute() if path is not None else object_db_path()
+    return StorageRuntime(path=target, migrations=registered_schemas(),
+                          policy=policy, catalog=catalog)
+
+
+def repository_factory(path=None, *, factory: SQLiteFactory | None = None):
+    """Explicit path compatibility only; repositories never resolve global env."""
+    if factory is not None:
+        if path is not None and Path(path).expanduser().resolve() != factory.path.resolve():
+            raise ValueError("repository path and factory disagree")
+        return factory
+    if path is None:
+        raise ValueError("repository requires an explicit path or SQLiteFactory")
+    return storage_runtime(path).relational
+
+
+def configure_storage(*, path=None, storage_root=None, catalog=None, runtime=None):
+    """Resolve once at a host boundary. Explicit test paths stay below its root.
+
+    A path-only fixture uses its parent as the file root, never the ambient env.
+    Production uses the catalog location. Supplied roots/resources cannot split.
+    """
+    if catalog is None:
+        selected_root = storage_root
+        if selected_root is None:
+            selected_root = Path(path).expanduser().resolve().parent if path is not None else root(required=True)
+        catalog = StorageCatalog(storage_root=selected_root)
+    elif storage_root is not None and Path(storage_root).resolve() != catalog.instance_root:
+        raise ValueError("storage root and catalog disagree")
+    catalog.pin_root()
+    location = catalog.location("oc.object-db")
+    target = Path(path).expanduser().absolute() if path is not None else location.root / location.relative_path
+    if not target.is_relative_to(catalog.instance_root) or not target.resolve().is_relative_to(catalog.instance_root):
+        raise ValueError("database path is outside the configured storage root")
+    if runtime is None:
+        runtime = storage_runtime(target)
+    elif runtime.relational.path.resolve() != target.resolve():
+        raise ValueError("storage runtime and configured database disagree")
+    if runtime.catalog is None:
+        runtime.catalog = catalog
+    elif (runtime.catalog.instance_root != catalog.instance_root
+          or runtime.catalog.inventory() != catalog.inventory()):
+        raise ValueError("storage runtime and configured file catalog disagree")
+    return catalog, runtime
+
+
+def check_storage_startup(path: str | Path | None = None, *, catalog=None, runtime=None):
+    """Host startup call, never invoked by a cold constructor or every connect."""
+    _, runtime = configure_storage(path=path, catalog=catalog, runtime=runtime)
+    return runtime.check()
+
+
+def activate_sql_storage(*, catalog, runtime, mode, source_digest):
+    """Explicit approved fresh/import decision; distinct from owner activation.
+
+    Existing layout-v2 evidence is accepted unchanged by startup. No provider
+    scope is required and schema init does not imply a physical cutover.
+    """
+    from storage.activation import OBJECT_DB_SCOPE, activate_scope
+    configure_storage(path=runtime.relational.path, catalog=catalog, runtime=runtime)
+    runtime.relational.check()
+    return activate_scope(OBJECT_DB_SCOPE, mode=mode, source_digest=source_digest,
+                          value=catalog)

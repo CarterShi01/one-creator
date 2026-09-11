@@ -20,7 +20,7 @@ from oc_app.modules.project.adapters import (
 from oc_app.modules.project.application import ProjectWorkspaceActor, ProjectWorkspaceApplication
 from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
-from oc_app.platform.persistence.object_db import connect
+from oc_app.bootstrap.storage import storage_runtime
 from substrate.machines.adapters import MachineDeclarationRepository
 
 from .control import AutomationControlActor, AutomationControlApplication, AutomationControlRepository
@@ -40,8 +40,8 @@ def _mapping(values: list[str], *, label: str) -> dict[str, str]:
     return result
 
 
-def _legacy_lanes(path: str | Path | None) -> list[dict]:
-    with connect(path) as connection:
+def _legacy_lanes(factory) -> list[dict]:
+    with factory.read() as connection:
         rows = connection.execute(
             "SELECT doc FROM automation_lane ORDER BY lane_ref"
         ).fetchall()
@@ -57,9 +57,9 @@ def _placements(raw: str | None) -> dict[str, dict]:
     return {str(key): dict(item) for key, item in value.items() if isinstance(item, dict)}
 
 
-def _applications(path: str | Path | None):
+def _applications(factory):
     principal = "automation://workspace-runner-migration"
-    projects = ObjectDbProjectRepository(path)
+    projects = ObjectDbProjectRepository(factory=factory)
     machines = MachineDeclarationRepository()
     team = TeamApplication(
         ContextureProfileCatalog(
@@ -68,7 +68,7 @@ def _applications(path: str | Path | None):
             profile_body=team_declarations.profile_body,
             skill_body=team_declarations.skill_body,
         ),
-        JsonDraftRepository(),
+        JsonDraftRepository(factory=factory),
         actor=lambda: TeamActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"team.govern"}),
@@ -84,7 +84,7 @@ def _applications(path: str | Path | None):
             return False
 
     workspaces = ProjectWorkspaceApplication(
-        ObjectDbProjectWorkspaceRepository(path),
+        ObjectDbProjectWorkspaceRepository(factory=factory),
         actor=lambda: ProjectWorkspaceActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"runtime.infrastructure"}),
@@ -94,7 +94,7 @@ def _applications(path: str | Path | None):
         clock=_now,
     )
     control = AutomationControlApplication(
-        AutomationControlRepository(path),
+        AutomationControlRepository(factory=factory),
         actor=lambda: AutomationControlActor(
             principal_id=principal, founder=True,
             permissions=frozenset({"automation.manage"}),
@@ -113,7 +113,8 @@ def report(*, object_db_path: str | Path | None = None,
     placements = _placements(placements_json)
     machines = dict(placement_machines or {})
     hands = dict(lane_hands or {})
-    lanes = _legacy_lanes(object_db_path)
+    factory = storage_runtime(object_db_path).relational
+    lanes = _legacy_lanes(factory)
     workspace_candidates: dict[str, dict] = {}
     runner_candidates: list[dict] = []
     problems: list[dict] = []
@@ -153,7 +154,7 @@ def report(*, object_db_path: str | Path | None = None,
     if apply and problems:
         raise RuntimeError("migration input is incomplete; inspect the dry-run problems")
     if apply:
-        workspaces, control = _applications(object_db_path)
+        workspaces, control = _applications(factory)
         for candidate in workspace_candidates.values():
             current = workspaces.repository.workspace(candidate["project"])
             if current is None:
@@ -202,8 +203,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="legacy-lane-ref=TeamHand")
     parser.add_argument("--default-hand", default=None)
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--database", help="explicit initialized database; run storage_sql init/upgrade first")
     arguments = parser.parse_args(argv)
     print(json.dumps(report(
+        object_db_path=arguments.database,
         placements_json=arguments.placements_json,
         placement_machines=_mapping(arguments.placement_machine, label="--placement-machine"),
         lane_hands=_mapping(arguments.lane_hand, label="--lane-hand"),

@@ -44,6 +44,8 @@ async def request(app, token: str, body: dict) -> tuple[int, dict]:
 
 def main() -> None:
     with TemporaryDirectory() as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "object.db").initialize()
         app = FounderCommunicationApplication(
             ObjectDbFounderSignalRepository(Path(directory) / "object.db"),
             actor=lambda: FounderCommunicationActor("machine", False),

@@ -46,6 +46,8 @@ def main() -> int:
         from storage.api import StorageCatalog
         activate_scope(OBJECT_DB_SCOPE, mode="fresh", source_digest="distribution-facade-test",
                        value=StorageCatalog(storage_root=storage))
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(StorageCatalog(storage_root=storage).location("oc.object-db").path).initialize()
         environment = {
             **os.environ,
             "OC_APP_HOST": "127.0.0.1",

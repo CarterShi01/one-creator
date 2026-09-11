@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from .domain import AutomationRunner, ProjectAutomationPolicy
 
@@ -14,19 +15,20 @@ class AutomationControlConflict(RuntimeError):
     """A Runner or Project policy CAS precondition did not match."""
 
 
-class AutomationControlRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self.path = path
+class AutomationControlRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def runner(self, runner_ref: str) -> AutomationRunner | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_runner WHERE runner_ref=?", (runner_ref,),
             ).fetchone()
         return AutomationRunner.model_validate_json(row["doc"]) if row else None
 
     def runners(self) -> list[AutomationRunner]:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM automation_runner ORDER BY runner_ref"
             ).fetchall()
@@ -34,7 +36,7 @@ class AutomationControlRepository:
 
     def put_runner(self, runner: AutomationRunner, *, expected_revision: int | None) -> bool:
         document = runner.model_dump_json(exclude_none=True)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT revision FROM automation_runner WHERE runner_ref=?",
                 (runner.runner_ref,),
@@ -69,7 +71,7 @@ class AutomationControlRepository:
         return False
 
     def policy(self, project: str) -> ProjectAutomationPolicy | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_automation_policy WHERE project=?", (project,),
             ).fetchone()
@@ -85,7 +87,7 @@ class AutomationControlRepository:
         return ProjectAutomationPolicy.model_validate(value)
 
     def policies(self) -> list[ProjectAutomationPolicy]:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             projects = [str(row["project"]) for row in connection.execute(
                 "SELECT project FROM project_automation_policy ORDER BY project"
             ).fetchall()]
@@ -94,7 +96,7 @@ class AutomationControlRepository:
     def put_policy(self, policy: ProjectAutomationPolicy,
                    *, expected_revision: int | None) -> bool:
         document = policy.model_dump_json(exclude_none=True)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT revision FROM project_automation_policy WHERE project=?",
                 (policy.project,),

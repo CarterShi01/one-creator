@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from oc_app.modules.account.adapters import device_authorizations as grants
+from oc_app.modules.account.adapters import users
+from oc_app.tests.account_sql_fixture import account_store, bind
 
 
 VERIFIER = "a" * 43
@@ -19,8 +21,11 @@ CHALLENGE = base64.urlsafe_b64encode(
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-device-grants-") as directory:
-        ledger = Path(directory) / "grants.json"
+    with tempfile.TemporaryDirectory(prefix="oc-device-grants-") as directory, bind(
+        account_store(Path(directory) / 'oc.db')
+    ) as store:
+        ledger = store.factory.path
+        users.ensure_owner('owner-a', plain='correct horse battery staple')
         now = datetime(2026, 9, 5, tzinfo=timezone.utc)
         created = grants.start(
             agent="pi",
@@ -33,17 +38,17 @@ def main() -> None:
         )
         assert created["state"] == "pending"
         assert grants.get(created["user_code"], selected=ledger, now=now)["agent"] == "pi"
-        assert VERIFIER not in ledger.read_text(encoding="utf-8")
+        assert VERIFIER not in json.dumps(store.rows('oc_account_device'))
         assert "project_hint" not in grants.get(
             created["user_code"], selected=ledger, now=now,
         )
 
         approved = grants.approve(
-            created["user_code"], owner="founder", selected=ledger, now=now,
+            created["user_code"], owner="owner-a", selected=ledger, now=now,
         )
         assert approved["state"] == "approved"
         authorization_code = approved["authorization_code"]
-        assert authorization_code not in ledger.read_text(encoding="utf-8")
+        assert authorization_code not in json.dumps(store.rows('oc_account_device'))
         assert grants.exchange(
             authorization_code, "b" * 43, lambda _: {"ok": True},
             selected=ledger, now=now,
@@ -54,7 +59,7 @@ def main() -> None:
             selected=ledger,
             now=now,
         )
-        assert issued == {"ok": True, "owner": "founder"}
+        assert issued == {"ok": True, "owner": "owner-a"}
         assert grants.exchange(
             authorization_code, VERIFIER, lambda _: {"ok": True},
             selected=ledger, now=now,
@@ -71,8 +76,7 @@ def main() -> None:
         )
         expired = now + timedelta(seconds=grants.TTL_SECONDS + 1)
         assert grants.get(expiring["user_code"], selected=ledger, now=expired)["error"] == "not_found"
-        document = json.loads(ledger.read_text(encoding="utf-8"))
-        assert document["schema"] == grants.SCHEMA
+        assert store.rows('oc_account_device')
 
     print("Account device authorization: hash-only, approval and one-shot exchange pass")
 

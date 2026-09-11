@@ -41,6 +41,8 @@ def _waiting(sink: BoundFounderSignalSink, source: str, *, summary: str = "è‡ªåŠ
 def main() -> None:
     with TemporaryDirectory() as directory:
         path = Path(directory) / "object.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         app, sink = _application(path)
         first = _waiting(sink, "waiting:pat_1:el_1")
         duplicate = _waiting(sink, "waiting:pat_1:el_1")

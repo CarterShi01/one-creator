@@ -9,6 +9,7 @@ escape between validation and use.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import stat
 import threading
@@ -36,6 +37,39 @@ class UnsafePath(FilesystemBoundaryError):
     pass
 
 
+def require_safe_filesystem():
+    if os.name != "posix" or not _NOFOLLOW or not getattr(os, "O_DIRECTORY", 0):
+        raise NotImplementedError("safe Storage files require POSIX dir_fd/O_NOFOLLOW")
+
+
+@contextlib.contextmanager
+def _absolute_directory(path: Path, *, create=False):
+    """Walk from / without resolving away symlinks, including root ancestors."""
+    require_safe_filesystem()
+    fd = os.open(path.anchor, _DIRECTORY_FLAGS | _NOFOLLOW)
+    try:
+        for part in path.parts[1:]:
+            if part in (".", ".."):
+                raise UnsafePath("dot segments in root are forbidden")
+            if create:
+                try:
+                    os.mkdir(part, mode=0o700, dir_fd=fd)
+                    os.fsync(fd)
+                except FileExistsError:
+                    pass
+            try:
+                child = os.open(part, _DIRECTORY_FLAGS | _NOFOLLOW, dir_fd=fd)
+            except OSError as exc:
+                if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+                    raise UnsafePath("root component is a symlink or not a directory") from exc
+                raise
+            os.close(fd)
+            fd = child
+        yield fd
+    finally:
+        os.close(fd)
+
+
 def normalize_relative_path(value, *, allow_root=False) -> str:
     """Return an NFC, slash-separated relative path or fail closed."""
 
@@ -46,7 +80,7 @@ def normalize_relative_path(value, *, allow_root=False) -> str:
         if allow_root:
             return ""
         raise UnsafePath("path must not be empty")
-    if value.startswith("/") or "\\" in value:
+    if value.startswith("/") or "\\" in value or (len(value) >= 2 and value[1] == ":"):
         raise UnsafePath("absolute and backslash paths are forbidden")
     parts = value.split("/")
     if any(part in ("", ".", "..") for part in parts):
@@ -67,17 +101,22 @@ class DirectoryBoundary:
     """Safe operations beneath one trusted directory root."""
 
     def __init__(self, root: str | Path, *, create=False):
-        raw = Path(root).expanduser()
-        if create:
-            raw.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.root = raw.resolve(strict=True)
-        if not self.root.is_dir():
-            raise FilesystemBoundaryError("root is not a directory: %s" % self.root)
+        require_safe_filesystem()
+        raw = Path(root)
+        if not raw.is_absolute() or ".." in raw.parts:
+            raise UnsafePath("Storage root must be absolute without traversal")
+        self.root = raw
+        with _absolute_directory(raw, create=create) as fd:
+            info = os.fstat(fd)
+            self._identity = (info.st_dev, info.st_ino)
         self._thread_lock = threading.RLock()
 
     @contextlib.contextmanager
     def open_dir(self, parts=(), *, create=False):
-        fd = os.open(self.root, _DIRECTORY_FLAGS)
+        with _absolute_directory(self.root) as root_fd:
+            if (os.fstat(root_fd).st_dev, os.fstat(root_fd).st_ino) != self._identity:
+                raise UnsafePath("Storage root identity changed")
+            fd = os.dup(root_fd)
         try:
             for part in parts:
                 if part in ("", ".", "..") or "/" in part or "\\" in part:
@@ -85,9 +124,15 @@ class DirectoryBoundary:
                 if create:
                     try:
                         os.mkdir(part, mode=0o700, dir_fd=fd)
+                        os.fsync(fd)
                     except FileExistsError:
                         pass
-                next_fd = os.open(part, _DIRECTORY_FLAGS | _NOFOLLOW, dir_fd=fd)
+                try:
+                    next_fd = os.open(part, _DIRECTORY_FLAGS | _NOFOLLOW, dir_fd=fd)
+                except OSError as exc:
+                    if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+                        raise UnsafePath("path component is a symlink or not a directory") from exc
+                    raise
                 info = os.fstat(next_fd)
                 if not stat.S_ISDIR(info.st_mode):
                     os.close(next_fd)

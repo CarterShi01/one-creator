@@ -159,14 +159,23 @@ deployment:
     hex_min_bytes:
       OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET: 32
 units:
-  - {id: hands/providers/omnigent/server, fragment: hands/providers/omnigent/compose.yaml}
+  - id: hands/providers/omnigent/server
+    fragment: hands/providers/omnigent/compose.yaml
+    recovery:
+      manual: hands/providers/omnigent/operations/omnigent-backup.sh
+      required: false
+      coverage: partial-pgdump-artifacts-only-no-automated-restore
   - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: hermes/instances/conversation, fragment: hermes/instances/conversation/compose.yaml}
   - {id: hermes/instances/cron, fragment: hermes/instances/cron/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
-  - {id: oc-app/notebook/silverbullet, fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml}
+  - id: oc-app/notebook/silverbullet
+    fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml
+    recovery: {recipe: oc_app/modules/notebook/operations/recovery.json, enabled: true, required: false}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
   - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
   - {id: substrate/observability/telemetry-ingest, fragment: substrate/observability/telemetry_ingest/compose.yaml}
-  - {id: oc-app, fragment: oc_app/runtime/compose.yaml}
+  - id: oc-app
+    fragment: oc_app/runtime/compose.yaml
+    recovery: {recipe: storage/storage-ops/recovery.json, enabled: true, required: true}
   - {id: hermes/providers/n8n, fragment: hermes/providers/n8n/compose.yaml}

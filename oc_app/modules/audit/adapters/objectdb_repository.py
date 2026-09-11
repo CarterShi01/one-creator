@@ -2,18 +2,19 @@ from __future__ import annotations
 
 import json
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain import ReceiptRejected
 
 
-class ObjectDbReceiptRepository:
-    def __init__(self, path=None) -> None:
-        self.path = path
+class ObjectDbReceiptRepository(SQLiteRepository):
+    def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def append(self, owner_ref: str, record: dict) -> dict:
         encoded = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             existing = connection.execute(
                 "SELECT doc,owner_ref FROM record WHERE id=?", (record["receipt_id"],)
             ).fetchone()
@@ -31,7 +32,7 @@ class ObjectDbReceiptRepository:
                 "ref": f"records://{record['receipt_id']}"}
 
     def list(self, owner_ref: str, limit: int = 200) -> list[dict]:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM record WHERE owner_ref=? ORDER BY seq DESC LIMIT ?",
                 (owner_ref, max(1, min(int(limit), 500))),
@@ -41,7 +42,7 @@ class ObjectDbReceiptRepository:
     def _list_by_security_class(self, security: bool, limit: int) -> list[dict]:
         bounded = max(1, min(int(limit), 500))
         operator = "LIKE" if security else "NOT LIKE"
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 f"SELECT doc FROM record WHERE target_ref {operator} ? "
                 "ORDER BY seq DESC LIMIT ?",

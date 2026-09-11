@@ -138,6 +138,7 @@ def main() -> int:
             "OC_STORAGE_ROOT": str(fixture / "storage"),
             "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
+            "OC_TAILSCALE_RUN_DIR": str(fixture),
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
             "OC_NOTEBOOK_HERMES_STATE_ROOT": str(fixture / "notebook-hermes"),
             "OC_CRON_STATE_ROOT": str(fixture / "cron-hermes"),

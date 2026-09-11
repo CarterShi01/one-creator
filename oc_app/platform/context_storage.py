@@ -1,17 +1,14 @@
 """Small, storage-facing mechanics shared by Context Roles.
 
-This module is deliberately not a Context domain model.  It only provides the
-safe filesystem operations used by domain-facing storage facades.
+Text/ref/append semantics stay here; all file mechanics delegate to Storage.
+P4 retires domain legacy routes, not this text facade. No second lock/temp writer.
 """
 
 from __future__ import annotations
 
 import hashlib
-import os
-import tempfile
-from contextlib import contextmanager
-import fcntl
 from pathlib import Path
+from storage import FileConflict, FileStore, UnsafePath, normalize_relative_path
 
 
 _TEXT_SUFFIXES = {".md", ".txt", ".yaml", ".yml", ".json"}
@@ -24,53 +21,39 @@ def etag(data: bytes) -> str:
 class ContextTree:
     """Read and mutate text documents below one resolved Storage root."""
 
-    def __init__(self, root: Path, *, ref_prefix: str) -> None:
+    def __init__(self, root: Path, *, ref_prefix: str, files: FileStore | None = None) -> None:
         self.root = root
         self.ref_prefix = ref_prefix.rstrip("/")
+        self._files = files if files is not None else FileStore(root)
+        if self._files.root != root:
+            raise ValueError("Context file capability root mismatch")
 
     def list(self, path: str = "", *, limit: int = 200) -> dict:
         if type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer between 1 and 1000")
-        base = self._resolve(path, allow_missing=True)
-        if not base.exists():
-            return {"ref": self._ref(path), "kind": "listing", "entries": []}
-        if not base.is_dir() or base.is_symlink():
-            raise NotADirectoryError(self._ref(path))
+        relative = normalize_relative_path(path, allow_root=True)
+        try:
+            rows = self._files.list(relative, hash_content=True, limit=limit)
+        except FileNotFoundError:
+            rows = []
         entries = []
-        for candidate in sorted(base.iterdir(), key=lambda value: value.name):
-            if candidate.is_symlink() or candidate.name.startswith(".oc-context-"):
-                continue
-            relative = candidate.relative_to(self.root).as_posix()
-            row = {"ref": self._ref(relative), "name": candidate.name,
-                   "kind": "directory" if candidate.is_dir() else "document"}
-            if candidate.is_file():
-                stat = candidate.stat()
-                row.update({"bytes": stat.st_size, "etag": self._file_etag(candidate),
-                            "updated_at": stat.st_mtime_ns})
-            entries.append(row)
-            if len(entries) >= limit:
-                break
+        for row in rows[:limit]:
+            entry = {"ref": self._ref(row["path"]), "name": row["name"],
+                     "kind": "directory" if row["kind"] == "directory" else "document"}
+            if row["kind"] == "file":
+                entry.update(bytes=row["size"], etag=row["etag"].removeprefix("sha256:"),
+                             updated_at=row["mtime_ns"])
+            entries.append(entry)
         return {"ref": self._ref(path), "kind": "listing", "entries": entries}
 
     def read(self, path: str, *, byte_budget: int = 262_144) -> dict:
         if type(byte_budget) is not int or not 0 <= byte_budget <= 1_048_576:
             raise ValueError("byte_budget must be an integer between 0 and 1048576")
-        target = self._document(path, must_exist=True)
-        if target.suffix.lower() not in _TEXT_SUFFIXES:
-            raise ValueError("Context read supports text documents only")
-        digest = hashlib.sha256()
-        visible = bytearray()
-        size = 0
-        with target.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(131_072), b""):
-                size += len(chunk)
-                digest.update(chunk)
-                if len(visible) < byte_budget:
-                    visible.extend(chunk[:byte_budget - len(visible)])
+        row = self._files.read(self._document(path), byte_budget=byte_budget)
         return {"ref": self._ref(path), "kind": "document",
-                "content": bytes(visible).decode("utf-8", errors="replace"),
-                "bytes": size, "etag": digest.hexdigest(),
-                "truncated": size > byte_budget}
+                "content": row["data"].decode("utf-8", errors="replace"),
+                "bytes": row["size"], "etag": row["etag"].removeprefix("sha256:"),
+                "truncated": row["truncated"]}
 
     def write(self, path: str, body: str, *, expected_etag: str | None = None) -> dict:
         if not isinstance(body, str):
@@ -78,63 +61,48 @@ class ContextTree:
         data = body.encode("utf-8")
         if len(data) > 1_048_576:
             raise ValueError("body exceeds 1048576 bytes")
-        target = self._document(path, must_exist=False)
-        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with self._lock(target):
-            current = target.read_bytes() if target.exists() else None
-            self._check_etag(current, expected_etag)
-            self._atomic_write(target, data)
+        try:
+            self._files.write(self._document(path), data,
+                              expected_etag=None if expected_etag is None else "sha256:" + expected_etag,
+                              max_bytes=1_048_576)
+        except FileConflict as error:
+            raise RuntimeError("context etag mismatch") from error
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
 
     def append(self, path: str, body: str, *, title: str | None = None,
                expected_etag: str | None = None) -> dict:
-        target = self._document(path, must_exist=False)
+        relative = self._document(path)
         addition = body.strip()
         if not addition:
             raise ValueError("body must not be empty")
         if title:
             addition = f"## {title.strip()}\n\n{addition}"
-        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with self._lock(target):
-            current = target.read_bytes() if target.exists() else b""
-            self._check_etag(current if target.exists() else None, expected_etag)
+        with self._files.locked(create=True):
+            try:
+                row = self._files.read(relative, byte_budget=4_194_305)
+            except FileNotFoundError:
+                row = None
+            current = row["data"] if row else b""
+            if row and row["size"] > 4_194_304:
+                raise ValueError("appended document exceeds 4194304 bytes")
+            self._check_etag(current if row else None, expected_etag)
             prefix = b"" if not current else (b"\n" if current.endswith(b"\n") else b"\n\n")
             data = current + prefix + addition.encode("utf-8") + b"\n"
             if len(data) > 4_194_304:
                 raise ValueError("appended document exceeds 4194304 bytes")
-            self._atomic_write(target, data)
+            self._files.write(relative, data, expected_etag=row["etag"] if row else None,
+                              create_only=row is None, max_bytes=4_194_304)
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
 
-    def _resolve(self, path: str, *, allow_missing: bool) -> Path:
-        value = str(path or "").strip("/")
-        parts = value.split("/") if value else []
-        if any(part in {"", ".", ".."} or "\\" in part or "\x00" in part for part in parts):
-            raise ValueError("invalid context path")
-        root = self.root.resolve()
-        raw_target = root.joinpath(*parts)
-        probe = root
-        for part in parts:
-            probe /= part
-            if probe.is_symlink():
-                raise ValueError("context paths cannot contain symlinks")
-        target = raw_target.resolve(strict=False)
+    @staticmethod
+    def _document(path: str) -> str:
         try:
-            target.relative_to(root)
-        except ValueError as error:
-            raise ValueError("context path escapes storage root") from error
-        if target.exists() and target.is_symlink():
-            raise ValueError("context paths cannot be symlinks")
-        if not allow_missing and not target.exists():
-            raise FileNotFoundError(self._ref(value))
-        return target
-
-    def _document(self, path: str, *, must_exist: bool) -> Path:
-        target = self._resolve(path, allow_missing=not must_exist)
-        if not target.name or target.suffix.lower() not in _TEXT_SUFFIXES:
+            relative = normalize_relative_path(path)
+        except UnsafePath as error:
+            raise ValueError("invalid context path") from error
+        if Path(relative).suffix.lower() not in _TEXT_SUFFIXES:
             raise ValueError("Context document must use .md, .txt, .yaml, .yml, or .json")
-        if target.exists() and (not target.is_file() or target.is_symlink()):
-            raise FileNotFoundError(self._ref(path))
-        return target
+        return relative
 
     def _ref(self, path: str) -> str:
         value = str(path or "").strip("/")
@@ -147,39 +115,5 @@ class ContextTree:
         actual = etag(current) if current is not None else None
         if actual != expected:
             raise RuntimeError(f"context etag mismatch: expected={expected}, actual={actual}")
-
-    @staticmethod
-    def _atomic_write(target: Path, data: bytes) -> None:
-        descriptor, temporary = tempfile.mkstemp(prefix=".oc-context-", dir=target.parent)
-        try:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(data)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, target)
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-
-    @staticmethod
-    def _file_etag(target: Path) -> str:
-        digest = hashlib.sha256()
-        with target.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(131_072), b""):
-                digest.update(chunk)
-        return digest.hexdigest()
-
-    @staticmethod
-    @contextmanager
-    def _lock(target: Path):
-        digest = hashlib.sha256(target.name.encode("utf-8")).hexdigest()[:16]
-        lock = target.parent / f".oc-context-lock-{digest}"
-        with lock.open("a+b") as stream:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
-
 
 __all__ = ["ContextTree", "etag"]

@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-import contextlib
 import sqlite3
 from pathlib import Path
 
-from .persistence import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 from ..domain import RuntimeBindingConflict, RuntimeHostLink
 
 
-class ObjectDbHandsRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbHandsRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _link(row) -> RuntimeHostLink:
@@ -20,7 +21,7 @@ class ObjectDbHandsRepository:
 
     def host_link(self, owner_ref: str, provider: str,
                   provider_host_ref: str) -> RuntimeHostLink | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM hand_host_link "
                 "WHERE owner_ref=? AND provider=? AND provider_host_ref=?",
@@ -29,7 +30,7 @@ class ObjectDbHandsRepository:
         return self._link(row) if row else None
 
     def host_links(self, owner_ref: str) -> list[RuntimeHostLink]:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM hand_host_link WHERE owner_ref=? ORDER BY machine_ref",
                 (owner_ref,),
@@ -38,7 +39,7 @@ class ObjectDbHandsRepository:
 
     def host_links_for_machine(self, provider: str,
                                machine_ref: str) -> list[RuntimeHostLink]:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM hand_host_link WHERE provider=? AND machine_ref=? "
                 "ORDER BY owner_ref",
@@ -48,7 +49,7 @@ class ObjectDbHandsRepository:
 
     def put_host_link(self, link: RuntimeHostLink) -> None:
         try:
-            with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+            with self._write() as connection:
                 connection.execute(
                     "INSERT INTO hand_host_link(owner_ref,provider,provider_host_ref,machine_ref,"
                     "paired_by,created_at,revision,doc) VALUES(?,?,?,?,?,?,?,?)",
@@ -60,7 +61,7 @@ class ObjectDbHandsRepository:
             raise RuntimeBindingConflict("runtime Host or Machine is already linked") from error
 
     def update_host_link(self, link: RuntimeHostLink, *, expected_revision: int) -> None:
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             result = connection.execute(
                 "UPDATE hand_host_link SET machine_ref=?,paired_by=?,revision=?,doc=? "
                 "WHERE owner_ref=? AND provider=? AND provider_host_ref=? AND revision=?",

@@ -18,13 +18,13 @@ Usage:
 import json
 import os
 import re
+import math
 import sys
 import urllib.request
 
 from . import usage as oc_usage
-from storage import paths as oc_paths  # noqa: E402
 
-DEFAULT_URL = os.environ.get("OC_AGENTGATEWAY_METRICS", "http://oc-agentgateway:15020/metrics")
+DEFAULT_URL = "http://oc-agentgateway:15020/metrics"
 STATE_NAME = "gateway-usage-state.json"
 _LINE = re.compile(r'^agentgateway_mcp_requests_total\{(?P<labels>[^}]*)\}\s+(?P<val>[0-9.eE+]+)')
 
@@ -46,10 +46,10 @@ def parse(text):
         server = lab.get("server")
         if not server or server == "unknown":
             continue
-        try:
-            agg[server] = agg.get(server, 0) + int(float(m.group("val")))
-        except ValueError:
-            continue
+        value = float(m.group('val'))
+        if not math.isfinite(value) or value < 0 or not value.is_integer():
+            raise ValueError('invalid gateway counter')
+        agg[server] = agg.get(server, 0) + int(value)
     return agg
 
 
@@ -58,34 +58,17 @@ def _fetch(url, timeout=5):
         return r.read().decode("utf-8", "replace")
 
 
-def scrape(url=None, state_path=None, hermes_home=None, text=None, usage_path=None):
-    """One scrape, recording the delta into oc_usage. Returns {server: delta}, or an
-    error entry when the gateway is unreachable."""
-    if text is None:
-        try:
-            text = _fetch(url or DEFAULT_URL)
-        except Exception as e:  # noqa: BLE001
-            return {"__error__": f"{type(e).__name__}: {e}"}
-    cur = parse(text)
-    sp = state_path or oc_paths.oc_ledger(STATE_NAME, ensure_dir=True)
-    last = {}
-    if os.path.isfile(sp):
-        try:
-            last = json.load(open(sp, encoding="utf-8"))
-        except Exception:  # noqa: BLE001
-            last = {}
-    deltas = {}
-    for server, total in cur.items():
-        prev = int(last.get(server, 0))
-        delta = total - prev if total >= prev else total   # a counter reset records from zero
-        if delta > 0:
-            oc_usage.record(server, kind="mcp", hand="*", count=delta, path=usage_path)
-            deltas[server] = delta
+def scrape(url=None, *, store, source=None, text=None):
+    """Fetch outside transaction, then commit delta+cursor with pre-fetch CAS."""
     try:
-        json.dump(cur, open(sp, "w", encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        pass
-    return deltas
+        if not source or (text is None and not url):
+            raise ValueError('gateway stable source/endpoint not configured')
+        observed = store.cursor(source)
+        current = parse(_fetch(url) if text is None else text)
+        return store.counters(source=source, observed=observed, current=current, kind='mcp', hand='*')
+    except Exception:
+        store.warning(replayable=True)
+        return {'__error__': 'gateway collection failed; cursor retained'}
 
 
 def _selftest():
@@ -107,17 +90,19 @@ def _selftest():
     chk("parse:只取 tools/call + 按 server 聚合(lark=7 playwright=4,unknown 排除)",
         parse(txt) == {"lark": 7, "playwright": 4})
 
-    sp = os.path.join(tempfile.mkdtemp(), STATE_NAME)
-    up = os.path.join(tempfile.mkdtemp(), "u.jsonl")
-    json.dump({}, open(sp, "w"))
-    chk("首次 delta = 全量(lark 7 playwright 4)", scrape(text=txt, state_path=sp, usage_path=up) == {"lark": 7, "playwright": 4})
-    chk("再抓无变化 → delta 空", scrape(text=txt, state_path=sp, usage_path=up) == {})
-    txt2 = txt.replace('resource="im_send"} 5', 'resource="im_send"} 9')   # lark im_send +4
-    chk("增量:lark +4(im_send 5→9)", scrape(text=txt2, state_path=sp, usage_path=up) == {"lark": 4})
-    txt3 = 'agentgateway_mcp_requests_total{method="tools/call",server="lark",resource="im_send"} 1\n'
-    chk("counter reset(变小)→ 从 0 记(lark 1)", scrape(text=txt3, state_path=sp, usage_path=up) == {"lark": 1})
-    chk("台账聚合正确(lark 7+4+1=12,playwright 4)", oc_usage.usage_counts(path=up) == {"lark": 12, "playwright": 4})
-    chk("gateway 不可达 → 优雅返回 __error__", "__error__" in scrape(url="http://127.0.0.1:1/metrics", state_path=sp, usage_path=up))
+    from oc_app.tests.team_sql_fixture import fixture
+    with fixture() as runtime:
+        store = oc_usage.UsageStore(factory=runtime.relational)
+        chk("首次 delta = 全量(lark 7 playwright 4)", scrape(text=txt, store=store, source='gateway:test') == {"lark": 7, "playwright": 4})
+        chk("再抓无变化 → delta 空", scrape(text=txt, store=store, source='gateway:test') == {})
+        txt2 = txt.replace('resource="im_send"} 5', 'resource="im_send"} 9')
+        chk("增量:lark +4(im_send 5→9)", scrape(text=txt2, store=store, source='gateway:test') == {"lark": 4})
+        txt3 = 'agentgateway_mcp_requests_total{method="tools/call",server="lark",resource="im_send"} 1\n'
+        chk("counter reset(变小)→ 从 0 记(lark 1)", scrape(text=txt3, store=store, source='gateway:test') == {"lark": 1})
+        chk("台账聚合正确(lark 7+4+1=12,playwright 4)", store.usage_counts() == {"lark": 12, "playwright": 4})
+        from unittest.mock import patch
+        with patch(__name__ + '._fetch', side_effect=OSError('offline fixture')):
+            chk("gateway 不可达 → 优雅返回 __error__", "__error__" in scrape(store=store, source='gateway:test', url=DEFAULT_URL))
     print("\n" + ("== gateway_scrape selftest PASS ==" if ok else "== gateway_scrape selftest FAIL =="))
     return 0 if ok else 1
 
@@ -125,5 +110,4 @@ def _selftest():
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(_selftest())
-    arg = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else None
-    print(json.dumps(scrape(arg), ensure_ascii=False))
+    raise SystemExit('Use the configured oc_app.hosts.workers.team_usage host')

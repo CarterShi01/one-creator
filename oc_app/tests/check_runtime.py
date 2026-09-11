@@ -24,6 +24,9 @@ class MigrationCollisionVerifier:
 
 
 class AccountCollisionVerifier:
+    def __init__(self, **configuration):
+        pass
+
     async def verify(self, token: str) -> Principal | None:
         return Principal(subject="account", scopes=frozenset({"oc:mcp"}),
                          claims={"credential_kind": "hand"})

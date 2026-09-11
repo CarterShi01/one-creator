@@ -11,6 +11,7 @@ from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.api import InformationActor
 from oc_app.modules.information.application import InformationApplication
 from oc_app.platform.messaging import SqliteMessageStore
+from oc_app.modules.information.adapters.outbox import SqliteInformationUnitOfWork
 
 
 class FakeIngress:
@@ -37,9 +38,20 @@ def main() -> None:
     clock = lambda: next(ticks)
     with TemporaryDirectory() as directory:
         path = Path(directory) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
         lazy_path = Path(directory) / "lazy.db"
         lazy = LazySqliteOutboxStore(lazy_path)
         assert not lazy_path.exists()
+        from storage.api import SqlStorageError
+        try:
+            lazy.append(OutboxMessage("uninitialized", "test", {}, "now"))
+        except SqlStorageError:
+            pass
+        else:
+            raise AssertionError("lazy adapter must not initialize a missing DB")
+        assert not lazy_path.exists()
+        storage_runtime(lazy_path).initialize()
         lazy.append(OutboxMessage("lazy_1", "information.delivery.test", {"ok": True}, clock()))
         assert lazy_path.exists()
         app = InformationApplication(
@@ -50,6 +62,7 @@ def main() -> None:
             clock=clock,
             processor=FakeProcessor(),
             catalog=InformationConnectionCatalog(),
+            uow=lambda: SqliteInformationUnitOfWork(storage_runtime(path).relational, clock=clock),
         )
         topology = app.connections()
         assert topology["schema"] == "oc.information-connections/1"

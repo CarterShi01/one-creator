@@ -92,6 +92,8 @@ class ReceiptGapRepository:
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-adoption-saga-") as directory:
         base = Path(directory)
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(base / "object.db").initialize()
         repository = ObjectDbAdoptionRepository(base / "object.db")
         goals, projects = Goals(), Projects()
         service = ProjectAdoptionApplication(
@@ -164,6 +166,8 @@ def check() -> None:
 def check_domain_write_receipt_gap() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-adoption-receipt-gap-") as directory:
         base = Path(directory)
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(base / "object.db").initialize()
         durable = ObjectDbAdoptionRepository(base / "object.db")
         repository = ReceiptGapRepository(durable)
         goals, projects = CreateGoals(), StableProjects()

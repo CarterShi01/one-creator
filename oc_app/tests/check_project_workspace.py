@@ -10,6 +10,8 @@ from oc_app.modules.project.domain import Project
 def main() -> int:
     with tempfile.TemporaryDirectory() as temp:
         database = Path(temp) / "oc.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(database).initialize()
         projects = ObjectDbProjectRepository(database)
         projects.put(Project(
             slug="demo", title="Demo", category="lab", area="build",

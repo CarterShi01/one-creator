@@ -96,7 +96,11 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         hands_control_routes=ModuleRouteHttpApplication(
             hands_control, channels, HANDS_CONTROL_ROUTES,
         ),
-        account=AccountHttpApplication(authenticate, channels.account_api),
+        account=AccountHttpApplication(
+            authenticate, channels.account_api,
+            session_secret=channels.account_session_secret,
+            session_ttl=channels.account_session_ttl,
+        ),
         distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
         assistant=AssistantHttpApplication(human, channels.assistant_api),
         notebook_assistant=AssistantHttpApplication(

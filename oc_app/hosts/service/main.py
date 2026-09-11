@@ -13,20 +13,22 @@ from contexture.server import ContextureOptions, configure_logging
 
 from oc_app.bootstrap.authentication import configured_auth
 from oc_app.bootstrap.service import build_service_host
+from oc_app.bootstrap.storage import configure_storage
 
 
 def _csv(name: str) -> tuple[str, ...]:
     return tuple(value.strip() for value in os.environ.get(name, "").split(",") if value.strip())
 
 
-def options_from_environment() -> ContextureOptions:
+def options_from_environment(*, storage_catalog=None, sql_runtime=None) -> ContextureOptions:
     """Create safe serving options without a hidden anonymous/public default."""
 
     host = os.environ.get("OC_APP_HOST", "127.0.0.1")
     port = int(os.environ.get("OC_APP_PORT", "8932"))
     issuer = os.environ.get("OC_APP_AUTH_ISSUER", "").strip()
     resource = os.environ.get("OC_APP_AUTH_RESOURCE", "").strip()
-    auth = configured_auth(issuer=issuer, resource=resource)
+    auth = configured_auth(issuer=issuer, resource=resource,
+                           storage_catalog=storage_catalog, sql_runtime=sql_runtime)
     return ContextureOptions(
         transport="streamable-http", host=host, port=port,
         auth=auth, allowed_hosts=_csv("OC_APP_ALLOWED_HOSTS"),
@@ -38,9 +40,11 @@ def options_from_environment() -> ContextureOptions:
 def main() -> None:
     """Serve the one compiled OC application through MCP and explicit REST."""
 
-    options = options_from_environment()
+    catalog, runtime = configure_storage()
+    runtime.check()
+    options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
-    application = build_service_host(options)
+    application = build_service_host(options, storage_catalog=catalog, sql_runtime=runtime)
     import uvicorn
     uvicorn.run(
         application,

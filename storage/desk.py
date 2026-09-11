@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import contextlib
 import datetime as _dt
-import fcntl
 import hashlib
 import json
 import mimetypes
@@ -23,6 +22,8 @@ from urllib.parse import quote, unquote, urlsplit
 from .adapters.filesystem import (DirectoryBoundary, RESERVED_PREFIX, UnsafePath,
                                   is_reserved_name, normalize_relative_path)
 from .model import StorageLocationError, validate_scope_value
+from .files import (FileStore, FileDurabilityError, atomic_replace_at, hash_file_at,
+                    rename_noreplace_at)
 
 
 DEFAULT_QUOTA_BYTES = 10 * 1024 * 1024 * 1024
@@ -87,8 +88,12 @@ class Desk:
                  quota_bytes: int = DEFAULT_QUOTA_BYTES,
                  max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
                  free_reserve_bytes: int = DEFAULT_FREE_RESERVE_BYTES,
-                 audit: Callable[[dict], None] | None = None):
+                 audit: Callable[[dict], None] | None = None,
+                 owner: str | None = None, initialize: bool = True):
         self.principal = validate_scope_value("principal", principal)
+        # Actor is never impersonated. A shared Desk's custody owner is selected
+        # by trusted composition, not by a request argument or a founder flag.
+        self.owner = validate_scope_value("principal", owner or principal)
         if not isinstance(quota_bytes, int) or quota_bytes <= 0:
             raise ValueError("quota_bytes must be a positive integer")
         if not isinstance(max_file_bytes, int) or max_file_bytes <= 0:
@@ -101,14 +106,24 @@ class Desk:
         self.max_file_bytes = max_file_bytes
         self.free_reserve_bytes = free_reserve_bytes
         self._audit_callback = audit
-        self._fs = DirectoryBoundary(root, create=True)
+        self._fs = DirectoryBoundary(root, create=initialize)
+        self._files = FileStore(self._fs.root)
+        if not initialize:
+            # Activated runtime capabilities must never chmod/mkdir on reads.
+            with self._fs.open_dir() as fd:
+                info = os.fstat(fd)
+                if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                    raise PermissionError('Desk requires private owner permissions')
+            return
         # A principal Desk is private even before Brain's authorization layer is
         # connected.  Keep owner execute for directories and no group/world bits.
-        os.chmod(self._fs.root, 0o700)
+        with self._fs.open_dir() as fd:
+            os.fchmod(fd, 0o700)
         with self._fs.open_dir((RESERVED_PREFIX,), create=True):
             pass
         with self._fs.open_dir((RESERVED_PREFIX, "trash"), create=True):
             pass
+        self._files.initialize()
 
     @property
     def root(self) -> Path:
@@ -116,18 +131,9 @@ class Desk:
 
     @contextlib.contextmanager
     def _locked(self, *, shared=False):
-        """Cross-process + thread lock; all canonical Desk writers use this file."""
-
-        with self._fs.thread_lock:
-            with self._fs.open_dir((RESERVED_PREFIX,), create=True) as meta_fd:
-                flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-                lock_fd = os.open("write.lock", flags, mode=0o600, dir_fd=meta_fd)
-                try:
-                    fcntl.flock(lock_fd, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
-                    yield
-                finally:
-                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
-                    os.close(lock_fd)
+        """Desk v1 lock identity; P4 writers must also use Desk quota/trash policy."""
+        with self._files.locked(shared=shared):
+            yield
 
     def _emit(self, op, path, outcome, *, byte_count=0, **extra):
         if self._audit_callback is None:
@@ -146,23 +152,7 @@ class Desk:
 
     @staticmethod
     def _hash_file(parent_fd, name):
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(name, flags, dir_fd=parent_fd)
-        digest = hashlib.sha256()
-        size = 0
-        try:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode):
-                raise DeskTypeError("not a regular file")
-            while True:
-                block = os.read(fd, 1024 * 1024)
-                if not block:
-                    break
-                size += len(block)
-                digest.update(block)
-        finally:
-            os.close(fd)
-        return "sha256:" + digest.hexdigest(), size
+        return hash_file_at(parent_fd, name)
 
     def _hash_dir_fd(self, fd, digest):
         total = 0
@@ -290,35 +280,15 @@ class Desk:
             raise ValueError("byte_budget must be a non-negative integer")
         with self._locked(shared=True):
             try:
-                with self._fs.open_parent(relative) as (parent_fd, name):
-                    target = self._fs.lstat(parent_fd, name)
-                    self._fs.reject_symlink(target, relative)
-                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                    fd = os.open(name, flags, dir_fd=parent_fd)
-                    try:
-                        info = os.fstat(fd)
-                        if not stat.S_ISREG(info.st_mode):
-                            raise DeskTypeError("not a regular file: %s" % relative)
-                        digest = hashlib.sha256()
-                        kept = bytearray()
-                        size = 0
-                        while True:
-                            block = os.read(fd, 1024 * 1024)
-                            if not block:
-                                break
-                            digest.update(block)
-                            size += len(block)
-                            if len(kept) < byte_budget:
-                                kept.extend(block[:byte_budget - len(kept)])
-                    finally:
-                        os.close(fd)
+                if self._files.stat(relative, hash_content=False)["kind"] != "file":
+                    raise DeskTypeError("not a regular file: %s" % relative)
+                row = self._files.read(relative, byte_budget=byte_budget)
             except FileNotFoundError as exc:
                 raise DeskNotFound(relative) from exc
         return {
             "ref": desk_ref(self.principal, relative), "path": relative,
-            "data": bytes(kept), "size": size, "truncated": size > byte_budget,
-            "etag": "sha256:" + digest.hexdigest(),
-            "mtime_ns": int(info.st_mtime_ns),
+            "data": row["data"], "size": row["size"], "truncated": row["truncated"],
+            "etag": row["etag"], "mtime_ns": row["mtime_ns"],
             "mime_type": mimetypes.guess_type(relative)[0] or "application/octet-stream",
         }
 
@@ -330,7 +300,8 @@ class Desk:
         # principal's quota.  Excluding it would let repeated trash operations
         # fill the disk while quota claimed plenty of room remained.
         retained = 0
-        with self._fs.open_dir((RESERVED_PREFIX, "trash")) as trash_fd:
+        # Explicit writes can provision trash lazily; reads never call usage.
+        with self._fs.open_dir((RESERVED_PREFIX, "trash"), create=True) as trash_fd:
             for trash_id in sorted(os.listdir(trash_fd)):
                 try:
                     item_fd = os.open(trash_id, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) |
@@ -399,31 +370,8 @@ class Desk:
                         raise DeskConflict("target does not exist")
 
                     self._guard_capacity(len(payload), old_size)
-                    temp_name = "%s-tmp-%s" % (RESERVED_PREFIX, uuid.uuid4().hex)
-                    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-                    temp_fd = os.open(temp_name, flags, mode=old_mode, dir_fd=parent_fd)
-                    try:
-                        view = memoryview(payload)
-                        while view:
-                            written = os.write(temp_fd, view)
-                            if written <= 0:
-                                raise OSError("short Desk write made no progress")
-                            view = view[written:]
-                        os.fsync(temp_fd)
-                        os.fchmod(temp_fd, old_mode)
-                    except Exception:
-                        os.close(temp_fd)
-                        os.unlink(temp_name, dir_fd=parent_fd)
-                        raise
-                    else:
-                        os.close(temp_fd)
-                    try:
-                        os.replace(temp_name, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-                        self._fs.fsync_dir(parent_fd)
-                    except Exception:
-                        with contextlib.suppress(FileNotFoundError):
-                            os.unlink(temp_name, dir_fd=parent_fd)
-                        raise
+                    atomic_replace_at(parent_fd, name, payload, mode=old_mode,
+                                      create_only=current is None)
             except FileNotFoundError as exc:
                 raise DeskNotFound("parent directory for %s" % relative) from exc
             result = self._entry_locked(relative)
@@ -460,7 +408,10 @@ class Desk:
                             pass
                         else:
                             raise DeskConflict("target already exists")
-                        os.rename(src_name, dst_name, src_dir_fd=src_fd, dst_dir_fd=dst_fd)
+                        try:
+                            rename_noreplace_at(src_fd, src_name, dst_fd, dst_name)
+                        except FileExistsError as exc:
+                            raise DeskConflict("target already exists") from exc
                         self._fs.fsync_dir(src_fd)
                         if dst_fd != src_fd:
                             self._fs.fsync_dir(dst_fd)
@@ -473,19 +424,7 @@ class Desk:
     def _write_meta(self, trash_id: str, document: dict):
         encoded = json.dumps(document, ensure_ascii=False, sort_keys=True).encode("utf-8")
         with self._fs.open_dir((RESERVED_PREFIX, "trash", trash_id), create=True) as fd:
-            out = os.open("meta.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL |
-                          getattr(os, "O_NOFOLLOW", 0), mode=0o600, dir_fd=fd)
-            try:
-                view = memoryview(encoded)
-                while view:
-                    written = os.write(out, view)
-                    if written <= 0:
-                        raise OSError("short trash metadata write made no progress")
-                    view = view[written:]
-                os.fsync(out)
-            finally:
-                os.close(out)
-            self._fs.fsync_dir(fd)
+            atomic_replace_at(fd, "meta.json", encoded, create_only=True)
 
     def trash(self, path: str, *, expected_etag: str) -> dict:
         relative = normalize_relative_path(path)
@@ -495,18 +434,27 @@ class Desk:
                 raise DeskConflict("etag mismatch")
             trash_id = uuid.uuid4().hex
             meta = {
-                "version": 1, "trash_id": trash_id, "principal": self.principal,
+                "version": 1, "trash_id": trash_id, "principal": self.owner,
+                "deleted_by": self.principal,
                 "original_path": relative, "deleted_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
                 "etag": actual["etag"], "kind": actual["kind"],
             }
             self._write_meta(trash_id, meta)
+            moved = False
             try:
                 with self._fs.open_parent(relative) as (src_fd, src_name):
                     with self._fs.open_dir((RESERVED_PREFIX, "trash", trash_id)) as trash_fd:
                         os.rename(src_name, "payload", src_dir_fd=src_fd, dst_dir_fd=trash_fd)
+                        moved = True
                         self._fs.fsync_dir(src_fd)
                         self._fs.fsync_dir(trash_fd)
-            except Exception:
+            except Exception as exc:
+                if moved:
+                    # Never destroy the only original-path receipt after a
+                    # namespace commit. Recovery inspects meta + payload.
+                    error = FileDurabilityError("trash committed; retain metadata for recovery")
+                    error.trash_id = trash_id
+                    raise error from exc
                 with self._fs.open_dir((RESERVED_PREFIX, "trash", trash_id)) as trash_fd:
                     with contextlib.suppress(FileNotFoundError):
                         os.unlink("meta.json", dir_fd=trash_fd)
@@ -539,7 +487,7 @@ class Desk:
             document = json.loads(b"".join(chunks).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise DeskError("corrupt trash metadata") from exc
-        if document.get("principal") != self.principal:
+        if document.get("principal") != self.owner:
             raise DeskNotFound(trash_id)
         return document
 
@@ -560,10 +508,22 @@ class Desk:
                     except FileNotFoundError as exc:
                         raise DeskError("trash payload is missing") from exc
                     self._fs.reject_symlink(payload_info, "trash payload")
-                    os.rename("payload", dst_name, src_dir_fd=trash_fd, dst_dir_fd=dst_fd)
-                    os.unlink("meta.json", dir_fd=trash_fd)
-                    self._fs.fsync_dir(trash_fd)
-                self._fs.fsync_dir(dst_fd)
+                    try:
+                        rename_noreplace_at(trash_fd, "payload", dst_fd, dst_name)
+                    except FileExistsError as exc:
+                        raise DeskConflict("restore target already exists") from exc
+                    try:
+                        # Persist both names' transition before discarding the
+                        # original-path receipt. A failure leaves metadata for
+                        # operator reconciliation, not a blind restore retry.
+                        self._fs.fsync_dir(dst_fd)
+                        self._fs.fsync_dir(trash_fd)
+                        os.unlink("meta.json", dir_fd=trash_fd)
+                        self._fs.fsync_dir(trash_fd)
+                    except OSError as exc:
+                        error = FileDurabilityError("restore committed; inspect original path and trash receipt")
+                        error.trash_id = trash_id
+                        raise error from exc
             with self._fs.open_dir((RESERVED_PREFIX, "trash")) as parent_fd:
                 os.rmdir(trash_id, dir_fd=parent_fd)
                 self._fs.fsync_dir(parent_fd)

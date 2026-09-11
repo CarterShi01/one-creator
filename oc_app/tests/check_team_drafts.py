@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 from oc_app.modules.team.adapters import JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
+from oc_app.tests.team_sql_fixture import initialize
+from pathlib import Path
 
 
 def main() -> int:
@@ -14,7 +16,7 @@ def main() -> int:
         identity = {"founder": False, "principal": "partner",
                     "permissions": {"team.govern"}}
         application = TeamApplication(
-            SimpleNamespace(), JsonDraftRepository(),
+            SimpleNamespace(), JsonDraftRepository(factory=initialize(Path(temp) / 'team.db').relational),
             actor=lambda: TeamActor(
                 identity["principal"], founder=identity["founder"],
                 permissions=frozenset(identity["permissions"]),

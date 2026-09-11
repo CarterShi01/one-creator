@@ -33,6 +33,8 @@ def main():
               location.relative_path == "state/oc.db")
 
         source = root / "source.db"
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(source).initialize()
         with sqlite3.connect(source) as connection:
             connection.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
             connection.execute("INSERT INTO sample(value) VALUES ('kept')")

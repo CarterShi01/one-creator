@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from automation.prefect_flows import dispatch_ready
@@ -58,12 +59,20 @@ def main() -> int:
         submitted.append((args, kwargs))
         return SimpleNamespace(id="flow-1")
 
-    with patch("automation.prefect_flows.build_automation_control_application", return_value=Control()), \
-         patch("automation.prefect_flows.build_automation_application",
-               return_value=Automation()), \
-         patch("automation.prefect_flows.active_dispatch_counts", return_value=({}, {})), \
-         patch("automation.prefect_flows.run_deployment", side_effect=run):
-        result = dispatch_ready.fn()
+    with (
+        TemporaryDirectory(prefix="oc-dispatch-", dir="/tmp") as directory,
+        patch("automation.prefect_flows.build_automation_control_application", return_value=Control()),
+        patch("automation.prefect_flows.build_automation_application", return_value=Automation()),
+        patch("automation.prefect_flows.active_dispatch_counts", return_value=({}, {})),
+        patch("automation.prefect_flows.run_deployment", side_effect=run),
+    ):
+        from oc_app.bootstrap.storage import configure_storage
+        catalog, runtime = configure_storage(storage_root=directory)
+        runtime.initialize()
+        from oc_app.bootstrap.storage import activate_sql_storage
+        activate_sql_storage(catalog=catalog, runtime=runtime, mode='fresh', source_digest='dispatch-test')
+        with patch("oc_app.bootstrap.storage.configure_storage", return_value=(catalog, runtime)):
+            result = dispatch_ready.fn()
     assert result["projects"] == 1 and result["ready"] == 2
     assert result["dispatched"] == 1 and len(result["skipped"]) == 1
     assert result["skipped"][0]["reason"] == "project concurrency exhausted"

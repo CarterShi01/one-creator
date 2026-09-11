@@ -15,27 +15,32 @@ from ..modules.operations.learning_founder_signals import (
 )
 
 
-def _sink(producer_id: str, actor_id: str, clock):
+def _sink(producer_id: str, actor_id: str, clock, *, storage_catalog=None, sql_runtime=None):
+    from .storage import configure_storage
+    _, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
     application = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(),
+        ObjectDbFounderSignalRepository(factory=runtime.relational),
         actor=lambda: FounderCommunicationActor(actor_id, False),
         clock=clock,
     )
     return BoundFounderSignalSink(application, producer_id, clock)
 
 
-def reconcile_learning_observability(*, stale: bool, observed_at: str) -> dict:
+def reconcile_learning_observability(*, stale: bool, observed_at: str,
+                                     storage_catalog=None, sql_runtime=None) -> dict:
     clock = lambda: observed_at
     return LearningObservabilityFounderSignals(
-        _sink("operations.host-watchdog", "host-watchdog", clock),
+          _sink("operations.host-watchdog", "host-watchdog", clock,
+              storage_catalog=storage_catalog, sql_runtime=sql_runtime),
     ).reconcile(stale=stale, observed_at=observed_at)
 
 
-def reconcile_notebook_metadata(*, observed_at: str) -> dict:
+def reconcile_notebook_metadata(*, observed_at: str, storage_catalog=None, sql_runtime=None) -> dict:
     clock = lambda: observed_at
     metadata = NotebookApplication(MarkdownGitNotebook()).list_metadata(limit=10_000)
     return NotebookFounderSignals(
-        _sink("notebook.metadata", "condition-reconciler", clock),
+          _sink("notebook.metadata", "condition-reconciler", clock,
+              storage_catalog=storage_catalog, sql_runtime=sql_runtime),
     ).reconcile(metadata, observed_at=observed_at)
 
 

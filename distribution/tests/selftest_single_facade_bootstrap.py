@@ -42,6 +42,11 @@ def main() -> int:
         home, project, binary = temp / "home", temp / "project", temp / "bin"
         platform, storage = temp / "platform", temp / "storage"
         home.mkdir(); project.mkdir(); binary.mkdir(); platform.mkdir(); storage.mkdir()
+        from oc_app.bootstrap.storage import storage_runtime
+        from storage.api import StorageCatalog
+        from oc_app.tests.account_sql_fixture import account_store, bind
+        store = account_store(StorageCatalog(storage_root=storage).location('oc.object-db').path)
+        writer = store.factory.connect()
         fake = binary / "claude"
         fake.write_text(
             "#!/usr/bin/env bash\n"
@@ -54,7 +59,7 @@ def main() -> int:
         assert curl is not None
         isolated_path = os.pathsep.join((str(binary), str(Path(curl).parent), "/usr/bin", "/bin"))
 
-        with patch.dict(os.environ, {"OC_PLATFORM_ROOT": str(platform)}, clear=False):
+        with bind(store):
             users.ensure_owner("owner-bootstrap", plain=PASSWORD)
 
         environment = {
@@ -336,6 +341,7 @@ def main() -> int:
             assert device_sync.returncode == 0, device_sync.stderr + device_sync.stdout
             assert "不需要本机 MCP adapter" in device_sync.stdout
         finally:
+            writer.close()
             server.terminate()
             try:
                 server.wait(timeout=10)

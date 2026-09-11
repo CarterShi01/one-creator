@@ -10,6 +10,14 @@ from typing import Any
 from .model import (BackendKind, Location, Scope, StorageLocationError,
                     StorageRootMissing, StoreSpec, validate_scope_value)
 from .validation import DEFAULT_LAYOUT, validated_document
+from .relational import (SQLiteFactory, SQLitePolicy, SQLiteUnitOfWork,
+                         SchemaMismatch, SqlStorageError, StorageBusy,
+                         TransactionError, immediate_transaction)
+from .migrations import Migration, MigrationRegistry
+from .runtime import StorageRuntime
+from .files import (FileStore, FileConflict, FileTooLarge, FileDurabilityError,
+                    FileLockOrderError, FileLockUnavailable)
+from .adapters.filesystem import DirectoryBoundary, UnsafePath, normalize_relative_path
 
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -57,6 +65,11 @@ class StorageCatalog:
     @property
     def instance_root(self) -> Path:
         return self._root or root()
+
+    def pin_root(self) -> None:
+        """Capture configuration once for process assembly; no business I/O."""
+        if self._root is None:
+            self._root = root(required=True)
 
     def spec(self, store_id: str) -> StoreSpec:
         try:

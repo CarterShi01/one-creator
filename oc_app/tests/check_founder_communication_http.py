@@ -50,6 +50,8 @@ async def _request(app, method: str, path: str, token: str, query: str = ""):
 
 def main() -> None:
     with TemporaryDirectory() as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "object.db").initialize()
         clock = lambda: "2026-09-06T02:00:00Z"
         application = FounderCommunicationApplication(
             ObjectDbFounderSignalRepository(Path(directory) / "object.db"),

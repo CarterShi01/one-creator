@@ -1,7 +1,12 @@
 """OC Storage Custody public boundary."""
 
 from .api import (catalog, collection_path, configured, container_path, describe, inventory, location,
-                  provider_home, root, spec)
+                  provider_home, root, spec, StorageRuntime, SQLiteFactory,
+                  SQLitePolicy, SQLiteUnitOfWork, Migration, MigrationRegistry,
+                  SchemaMismatch, SqlStorageError, StorageBusy, TransactionError,
+                  FileStore, FileConflict, FileTooLarge, FileDurabilityError,
+                  FileLockOrderError, FileLockUnavailable, DirectoryBoundary,
+                  UnsafePath, normalize_relative_path)
 from .model import (Backend, BackendFormat, BackendKind, BackendVersioning,
                     Custody, CustodyRole, Durability, Location, Recovery,
                     RecoveryStrategy, Scope, StorageError, StorageLocationError,
@@ -15,6 +20,12 @@ from .desk import (Desk, DeskAuditError, DeskConflict, DeskError, DeskNotFound,
                    DeskQuotaExceeded, DeskTypeError, desk_ref, parse_desk_ref)
 
 __all__ = [
+    "FileStore", "FileConflict", "FileTooLarge", "FileDurabilityError",
+    "FileLockOrderError", "FileLockUnavailable", "DirectoryBoundary",
+    "UnsafePath", "normalize_relative_path",
+    "StorageRuntime", "SQLiteFactory", "SQLitePolicy", "SQLiteUnitOfWork",
+    "Migration", "MigrationRegistry", "SchemaMismatch", "SqlStorageError",
+    "StorageBusy", "TransactionError",
     "Backend", "BackendFormat", "BackendKind", "BackendVersioning",
     "Custody", "CustodyRole", "Durability", "Location", "Recovery",
     "RecoveryStrategy", "Scope",

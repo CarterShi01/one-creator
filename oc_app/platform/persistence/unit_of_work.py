@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Protocol, TypeVar
+from storage.api import SQLiteUnitOfWork
 
 
 class Transaction(Protocol):
@@ -20,4 +21,4 @@ class UnitOfWork(Protocol[TransactionT]):
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> bool | None: ...
 
 
-__all__ = ["Transaction", "TransactionT", "UnitOfWork"]
+__all__ = ["Transaction", "TransactionT", "UnitOfWork", "SQLiteUnitOfWork"]

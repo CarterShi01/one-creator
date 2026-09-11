@@ -10,16 +10,19 @@ from pathlib import Path
 from storage import paths as storage_paths
 from oc_app.modules.project.application import suggestions as project_suggestions
 from oc_app.modules.team.adapters import suggestion_projection as team_suggestions
+from oc_app.modules.team.adapters.sql_state import SqlSuggestions
+from oc_app.tests.team_sql_fixture import initialize
 
 
 REPO = Path(__file__).resolve().parents[2]
 
 def main():
     team = team_suggestions
+    repository = None
 
     def write_project(project, document):
         return project_suggestions.write_suggestions(
-            project, document, target_for_project=storage_paths.project_suggestions
+            project, document, repository=repository
         )
     checks = []
 
@@ -64,18 +67,17 @@ def main():
             import storage
             storage.activate_scope(storage.OC_CORE_SCOPE, mode="fresh",
                                    source_digest="sha256:suggestion-selftest")
-            team_target = team.write(team_doc)
+            repository = SqlSuggestions(factory=initialize(Path(tmp) / 'suggestions.db').relational)
+            team_target = team.write(team_doc, store=repository)
             project_target = write_project("acme", project_doc)
-            check("team writer follows team.operations",
-                  team_target == Path(tmp) / "durable/git/global/team/.oc-suggestions.json")
-            check("project writer follows project.suggestions",
-                  project_target == Path(tmp) / "durable/git/projects/acme/suggestions.json")
+            check("team writer follows SQL authority", team_target == 'sql:team-suggestions:team')
+            check("project writer follows scoped SQL authority", project_target == 'sql:team-suggestions:project:acme')
             check("provider-home trap cannot redirect OC suggestions",
                   "trap-provider-home" not in os.fspath(team_target)
                   and "trap-provider-home" not in os.fspath(project_target))
             check("writers persist exact validated documents",
-                  team_target.read_text(encoding="utf-8").endswith("\n")
-                  and project_target.read_text(encoding="utf-8").endswith("\n"))
+                  repository.read('team') == team_doc
+                  and repository.read('project:acme') == project_doc)
             try:
                 write_project("../escape", project_doc)
             except ValueError:

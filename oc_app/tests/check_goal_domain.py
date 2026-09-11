@@ -53,6 +53,8 @@ def _seed(repository: ObjectDbGoalRepository) -> None:
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-goal-") as directory:
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(Path(directory) / "oc.db").initialize()
         repository = ObjectDbGoalRepository(Path(directory) / "oc.db")
         if not os.environ.get("OC_STORAGE_ROOT"):
             try:

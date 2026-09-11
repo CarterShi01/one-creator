@@ -9,7 +9,7 @@ from automation.domain import AutomationAttemptBinding
 from automation.repository import AutomationAttemptRepository
 from hands.task_sessions.domain import TaskSessionBinding
 from hands.task_sessions.repository import TaskSessionRepository
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from oc_app.bootstrap.storage import storage_runtime
 
 
 NOW = "2026-08-30T00:00:00Z"
@@ -18,7 +18,9 @@ NOW = "2026-08-30T00:00:00Z"
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-task-joins-") as directory:
         path = Path(directory) / "object.db"
-        with connect(path) as connection, immediate_transaction(connection):
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime(path).initialize()
+        with storage_runtime(path).relational.transaction() as connection:
             connection.execute(
                 "INSERT INTO project(slug,owner_ref,status,exposure,revision,created_at,updated_at,doc) "
                 "VALUES(?,?,?,?,?,?,?,?)",

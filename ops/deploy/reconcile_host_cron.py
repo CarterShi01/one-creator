@@ -16,6 +16,7 @@ LEGACY_PATTERNS = (
     "learning_heartbeat.sh", "team/governance/usage/sweep.py",
     "team/team-ops/usage/sweep.py", "ops/observe/doctor.py",
     "notebook-backup.sh",
+    "ops/recovery/cli.py",
 )
 
 
@@ -27,7 +28,31 @@ def _env_value(name: str, env_file: Path) -> str:
     return ""
 
 
-def managed_block(env_file: Path = ROOT / ".env") -> str:
+def recovery_verify_line(config=None, run_id=None, job=None) -> str:
+    """Optional verification only. Never fabricate recurring stop/apply approval."""
+    if config is None:
+        if run_id or job:
+            raise ValueError('recovery config required')
+        return ''
+    # Lazy import keeps existing standalone deploy entry and cold generator intact.
+    import sys
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from ops.recovery.orchestrator import load_config, plan, status
+    settings = load_config(Path(config))
+    selection = plan(settings, [job])
+    receipt = status(settings, run_id)
+    if not selection['ok'] or not any(r.get('job_id') == job and r.get('published')
+                                      for r in receipt['jobs']):
+        raise ValueError('published recovery evidence required before scheduling')
+    argv = [str(ROOT / '.venv/bin/python'), '-B', str(ROOT / 'ops/recovery/cli.py'),
+            'verify', '--config', str(config), '--run-id', run_id, '--job', job]
+    if any('\n' in x or '\r' in x or '%' in x for x in argv):
+        raise ValueError('unsafe cron arguments')
+    return '15 4 * * * ' + shlex.join(argv) + ' > /dev/null 2>&1'
+
+
+def managed_block(env_file: Path = ROOT / ".env", *, recovery=None) -> str:
     storage = _env_value("OC_STORAGE_ROOT", env_file)
     if not storage or not os.path.isabs(storage):
         raise RuntimeError(".env OC_STORAGE_ROOT must be an absolute path")
@@ -48,11 +73,14 @@ def managed_block(env_file: Path = ROOT / ".env") -> str:
         "# Slow-changing infrastructure health projection and daily alert.",
         f"0 * * * * {storage_env} python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor-refresh.log 2>&1",
         "5 * * * * docker exec oc-app python3 -m oc_app.hosts.workers.founder_signal_conditions >> /tmp/oc-founder-conditions.log 2>&1",
+        *([recovery] if recovery else []),
         END,
     ))
 
 
-def reconcile_text(current: str, env_file: Path = ROOT / ".env") -> str:
+def reconcile_text(current: str, env_file: Path = ROOT / ".env", *, recovery=None) -> str:
+    if recovery and any(p in current for p in ('backup_oc_owned.py', 'omnigent-backup.sh')):
+        raise ValueError('overlapping legacy backup cron needs manual review/removal')
     kept = []
     inside = False
     for line in current.splitlines():
@@ -67,18 +95,23 @@ def reconcile_text(current: str, env_file: Path = ROOT / ".env") -> str:
         kept.append(line)
     while kept and not kept[-1].strip():
         kept.pop()
-    return "\n".join((*kept, "", managed_block(env_file), ""))
+    return "\n".join((*kept, "", managed_block(env_file, recovery=recovery), ""))
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--env-file", type=Path, default=ROOT / ".env")
+    parser.add_argument("--recovery-config", type=Path)
+    parser.add_argument("--recovery-run-id")
+    parser.add_argument("--recovery-job")
     options = parser.parse_args(argv)
     if not options.env_file.is_file():
         raise RuntimeError(f"missing environment file: {options.env_file}")
     current = subprocess.run(["crontab", "-l"], text=True, capture_output=True).stdout
-    desired = reconcile_text(current, options.env_file)
+    recovery = recovery_verify_line(options.recovery_config, options.recovery_run_id,
+                                    options.recovery_job)
+    desired = reconcile_text(current, options.env_file, recovery=recovery)
     if options.check:
         if current == desired:
             print("host cron: reconciled")

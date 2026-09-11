@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-import contextlib
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.binding import ProjectBindingTicket
 
 
-class ObjectDbProjectBindingRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbProjectBindingRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def put_ticket(self, ticket: ProjectBindingTicket) -> None:
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             connection.execute(
                 "INSERT INTO project_binding_ticket(ticket_id,ticket_hash,owner_ref,state,expires_at,updated_at,doc) "
                 "VALUES(?,?,?,?,?,?,?)",
@@ -24,7 +25,7 @@ class ObjectDbProjectBindingRepository:
             )
 
     def ticket_by_hash(self, ticket_hash: str, owner_ref: str) -> ProjectBindingTicket:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_binding_ticket WHERE ticket_hash=? AND owner_ref=?",
                 (ticket_hash, owner_ref),
@@ -34,7 +35,7 @@ class ObjectDbProjectBindingRepository:
         return ProjectBindingTicket.model_validate_json(row[0])
 
     def update_ticket(self, ticket: ProjectBindingTicket, *, expected_state: str) -> None:
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             result = connection.execute(
                 "UPDATE project_binding_ticket SET state=?,updated_at=?,doc=? "
                 "WHERE ticket_id=? AND state=?",
@@ -52,7 +53,7 @@ class ObjectDbProjectBindingRepository:
         relying on SQLite JSON extensions: the receipt is security evidence,
         not merely an indexed projection.
         """
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM project_binding_ticket WHERE state='applied'"
             ).fetchall()

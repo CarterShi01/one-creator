@@ -9,7 +9,7 @@ from oc_app.kernel.permissions import require_permission
 
 from ..api import InformationActor
 from ..domain import STAGES, canonical_event, transition
-from .ports import InformationRepository
+from .ports import InformationRepository, InformationUnitOfWork
 
 
 @dataclass(slots=True)
@@ -21,6 +21,7 @@ class InformationApplication:
     clock: Callable[[], str]
     processor: object | None = None
     catalog: object | None = None
+    uow: Callable[[], InformationUnitOfWork] | None = None
 
     def _manage(self) -> None:
         require_permission(self.actor().permissions, "information.manage")
@@ -145,21 +146,27 @@ class InformationApplication:
 
     def queue_delivery(self, **command: object) -> dict:
         self._manage()
-        event = self._event(str(command.get("event_id") or ""))
-        if event["stage"] != "triaged" or event.get("triage", {}).get("decision") != "reply":
-            raise ValueError("only an Officer-triaged reply may enter the Information Outbox")
-        delivery = self.outgress.queue(
-            event_id=event["event_id"],
-            channel=str(command.get("channel") or event["source"]),
-            target=str(command.get("target") or ""),
-            body=str(command.get("body") or ""),
-            thread_ref=str(command.get("thread_ref") or event.get("thread_ref") or ""),
-            delivery_id=str(command.get("delivery_id") or ""),
-        )
-        updated = transition(event, "actioned", now=self.clock(), facts={"delivery": delivery})
-        return {"ok": True, "delivery": delivery, "event": self.repository.save(
-            updated, expected_updated_at=event["updated_at"],
-        )}
+        if self.uow is None:
+            raise RuntimeError("Information delivery requires an atomic unit of work")
+        with self.uow() as unit:
+            event_id = str(command.get("event_id") or "").strip()
+            event = unit.repository.get(event_id)
+            if event is None:
+                raise KeyError(f"information event not found: {event_id}")
+            if event["stage"] != "triaged" or event.get("triage", {}).get("decision") != "reply":
+                raise ValueError("only an Officer-triaged reply may enter the Information Outbox")
+            delivery = unit.outgress.queue(
+                event_id=event["event_id"],
+                channel=str(command.get("channel") or event["source"]),
+                target=str(command.get("target") or ""),
+                body=str(command.get("body") or ""),
+                thread_ref=str(command.get("thread_ref") or event.get("thread_ref") or ""),
+                delivery_id=str(command.get("delivery_id") or ""),
+            )
+            updated = transition(event, "actioned", now=self.clock(), facts={"delivery": delivery})
+            saved = unit.repository.save(updated, expected_updated_at=event["updated_at"])
+            unit.commit()
+        return {"ok": True, "delivery": delivery, "event": saved}
 
     def record_delivery(self, **command: object) -> dict:
         self._manage()

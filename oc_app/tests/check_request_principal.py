@@ -13,6 +13,12 @@ from oc_app.bootstrap.services import OneCreatorChannels
 
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-principal-") as directory:
+        from storage.api import StorageCatalog
+        from storage.context_cutover import initialize_fresh
+        from oc_app.bootstrap.storage import storage_runtime
+        catalog = StorageCatalog(storage_root=Path(directory))
+        storage_runtime(catalog=catalog).initialize()
+        initialize_fresh(catalog, owner="founder")
         channels = OneCreatorChannels(storage_root=Path(directory))
         try:
             channels.caller()

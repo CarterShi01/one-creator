@@ -14,6 +14,8 @@ from oc_app.capabilities.team.ops import TeamOps
 from oc_app.capabilities.team.acquisition_tools import StartAcquisition, _agent_projection
 from oc_app.capabilities.team.role import Team
 from oc_app.modules.team.adapters.acquisition_filesystem import AcquisitionRepository
+from oc_app.tests.team_sql_fixture import initialize
+from oc_app.modules.team.adapters.sql_state import SqlDraftRepository, TeamSession
 from oc_app.modules.team.application.acquisition import TeamAcquisition
 from oc_app.modules.team.application.ops_service import TeamOpsApplication
 from oc_app.modules.team.application.service import TeamActor, TeamApplication
@@ -45,10 +47,9 @@ class InternalCatalog:
         return b"---\nname: existing-skill\n---\nCurrent method." if name == "existing-skill" else None
 
 
-class Drafts:
-    def __init__(self): self.value = []
-    def rows(self): return self.value
-    def save(self, rows): self.value = rows
+class Drafts(SqlDraftRepository):
+    @property
+    def value(self): return self.rows()
 
 
 class Sources:
@@ -130,9 +131,11 @@ async def check():
     with tempfile.TemporaryDirectory() as temp:
         permissions = set()
         actor = lambda: TeamActor("founder", permissions=frozenset(permissions))
-        drafts, sources = Drafts(), Sources()
+        factory = initialize(Path(temp) / 'team.db').relational
+        session = TeamSession(factory)
+        drafts, sources = Drafts(factory=factory, session=session), Sources()
         team_api = TeamApplication(Catalog(), drafts, actor=actor, clock=lambda: "2026-09-05T00:00:00Z")
-        repository = AcquisitionRepository(Path(temp))
+        repository = AcquisitionRepository(factory=factory, session=session)
         def app(): return TeamAcquisition(repository=repository, sources=sources, checkers=Checkers(),
                     team=team_api, actor=actor, clock=lambda: "2026-09-05T00:00:00Z",
                     target_receipts=lambda ref: {"ref": ref, "status": "idle",
@@ -354,7 +357,7 @@ async def check():
         # validation, and Draft path as a new external Skill.
         internal_team = TeamApplication(InternalCatalog(), drafts, actor=actor,
             clock=lambda: "2026-09-05T00:00:00Z")
-        internal_repository = AcquisitionRepository(Path(temp) / "internal")
+        internal_repository = AcquisitionRepository(factory=factory, session=session)
         deliveries = []
         internal = TeamAcquisition(repository=internal_repository, sources=sources,
             checkers=Checkers(), team=internal_team, actor=actor,

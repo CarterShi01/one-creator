@@ -126,6 +126,8 @@ class AccountHttpApplication:
     account_api: AccountAPI
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
     device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
+    session_secret: str = field(default_factory=secret_from_environment, repr=False)
+    session_ttl: int = field(default_factory=ttl_from_environment)
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -149,7 +151,7 @@ class AccountHttpApplication:
                 await _json(send, 429, {"error": "too_many_attempts", "retry_after_sec": wait},
                             headers=((b"retry-after", str(wait).encode()),))
                 return
-            secret = secret_from_environment()
+            secret = self.session_secret
             if not secret:
                 await _json(send, 503, {"error": "account_session_not_configured"})
                 return
@@ -181,7 +183,7 @@ class AccountHttpApplication:
                     return
                 account = result["user"]
 
-            ttl = ttl_from_environment()
+            ttl = self.session_ttl
             token = self.account_api.issue_session(
                 account, secret=secret, ttl_seconds=ttl
             )

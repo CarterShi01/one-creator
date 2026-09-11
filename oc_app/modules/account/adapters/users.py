@@ -3,7 +3,7 @@ account authority for a single-tenant, multi-member deployment.
 
 ## Must live outside every user's own home directory
 
-Source of truth: a platform-namespaced JSON file, a sibling of the
+Source of truth: explicitly activated OC SQL tables, a sibling of the
 per-user home directories, never a descendant of one. If the user table
 ever lived inside a user's own home, that user would be structurally
 able to edit anyone else's account, including promoting themselves to
@@ -41,12 +41,9 @@ import json
 import os
 import secrets
 import sys
-import tempfile
 from datetime import datetime, timedelta, timezone
 
-from oc_app.platform.persistence.atomic_file import file_lock
-from storage.api import configured as storage_configured
-from storage.api import location as storage_location
+from .sql_store import current
 
 from ..domain import permissions, policies
 from . import password as PW
@@ -101,24 +98,20 @@ def _sha256(text):
 
 # storage location
 def root():
-    """Platform authority container from Storage; override is test-only."""
-    override = os.environ.get("OC_PLATFORM_ROOT")
-    if override:
-        return os.path.abspath(os.path.expanduser(override))
-    if storage_configured():
-        return os.fspath(storage_location("platform.users", purpose="admin").path.parent)
-    raise UserStoreError(
-        "Storage is not configured; set OC_PLATFORM_ROOT only for an isolated test")
+    return os.fspath(current().factory.path.parent)
 
 
 def path():
-    if not os.environ.get("OC_PLATFORM_ROOT") and storage_configured():
-        return os.fspath(storage_location("platform.users", purpose="admin").path)
-    return os.path.join(root(), USERS_FILE)
+    return os.fspath(current().factory.path)
 
 
 def _lock_path():
-    return os.path.join(root(), ".lock")
+    return current()
+
+
+def file_lock(store):
+    """Legacy business critical sections now own/borrow the SQL transaction."""
+    return store.transaction()
 
 
 def _assert_outside_user_homes(target=None):
@@ -145,40 +138,17 @@ def _empty():
 
 
 def _load():
-    _assert_outside_user_homes()
-    try:
-        with open(path(), encoding="utf-8") as stream:
-            doc = json.load(stream)
-    except (OSError, ValueError):
-        return _empty()
-    if not isinstance(doc, dict):
-        return _empty()
-    doc.setdefault("schema_version", SCHEMA_VERSION)
-    if not isinstance(doc.get("users"), list):
-        doc["users"] = []
-    if not isinstance(doc.get("invites"), list):
-        doc["invites"] = []
-    return doc
+    store = current()
+    with store._read() as connection:
+        store.require_active(connection)
+        return {'schema_version': SCHEMA_VERSION,
+                'users': store.read_rows(connection, 'oc_account_user'),
+                'invites': store.read_rows(connection, 'oc_account_invite')}
 
 
 def _save(doc):
-    _assert_outside_user_homes()
-    doc["schema_version"] = SCHEMA_VERSION
-    for user in doc.get("users", []):
-        _normalize_permission_fields(user)
-    directory = root()
-    os.makedirs(directory, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".users-", suffix=".json", dir=directory)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
-            json.dump(doc, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path())
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    current().save('oc_account_user', doc['users'])
+    current().save('oc_account_invite', doc['invites'])
 
 
 def _find(doc, user_id):
@@ -395,7 +365,8 @@ def permission_migration_report(*, apply=False):
     permission projection. Password records, preferences and invite hashes are
     never copied into migration output.
     """
-    with file_lock(_lock_path()):
+    from contextlib import nullcontext
+    with file_lock(_lock_path()) if apply else nullcontext():
         doc = _load()
         rows = []
         pending = 0
@@ -690,7 +661,7 @@ _init_dummy()
 def _main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="OC 平台用户表(owner 私域面)")
-    ap.add_argument("--path", default=None, help="显式管理员/测试目录；生产默认由 Storage Catalog 解析")
+    ap.add_argument('--database', required=True, help='显式已初始化并激活的 OC SQL 数据库')
     sub = ap.add_subparsers(dest="cmd")
 
     b = sub.add_parser("bootstrap", help="建第一个 owner(没人能给自己发邀请)")
@@ -715,9 +686,16 @@ def _main(argv=None):
         p.add_argument("id")
 
     args = ap.parse_args(argv)
-    if args.path:
-        os.environ["OC_PLATFORM_ROOT"] = args.path
+    from oc_app.bootstrap.storage import configure_storage
+    from .sql_store import AccountStore, bind
+    _, runtime = configure_storage(path=args.database)
+    runtime.check()
+    store = AccountStore(factory=runtime.relational)
+    with bind(store):
+        return _run_command(args, ap)
 
+
+def _run_command(args, ap):
     try:
         if args.cmd == "bootstrap":
             out = ensure_owner(args.id, args.name, args.password)

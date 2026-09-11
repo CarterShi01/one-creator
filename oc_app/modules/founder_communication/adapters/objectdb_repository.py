@@ -5,7 +5,8 @@ from __future__ import annotations
 import base64
 import json
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..api import FounderSignalConflict
 from ..domain import resolve_signal
@@ -43,9 +44,9 @@ def _decode_cursor(cursor: str) -> tuple[int, int, str, str] | None:
     return value[0], value[1], value[2], value[3]
 
 
-class ObjectDbFounderSignalRepository:
-    def __init__(self, path=None) -> None:
-        self.path = path
+class ObjectDbFounderSignalRepository(SQLiteRepository):
+    def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _encode(signal: dict) -> str:
@@ -53,7 +54,7 @@ class ObjectDbFounderSignalRepository:
 
     def put(self, signal: dict) -> dict:
         encoded = self._encode(signal)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT payload_digest,doc FROM founder_signal "
                 "WHERE producer_id=? AND source_event_id=?",
@@ -81,14 +82,14 @@ class ObjectDbFounderSignalRepository:
         return {"created": True, "signal": signal}
 
     def get(self, signal_id: str) -> dict | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM founder_signal WHERE signal_id=?", (signal_id,),
             ).fetchone()
         return json.loads(row["doc"]) if row is not None else None
 
     def get_by_source(self, producer_id: str, source_event_id: str) -> dict | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM founder_signal WHERE producer_id=? AND source_event_id=?",
                 (producer_id, source_event_id),
@@ -96,7 +97,7 @@ class ObjectDbFounderSignalRepository:
         return json.loads(row["doc"]) if row is not None else None
 
     def resolve(self, signal_id: str, producer_id: str, resolved_at: str) -> dict:
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT producer_id,doc FROM founder_signal WHERE signal_id=?", (signal_id,),
             ).fetchone()
@@ -147,7 +148,7 @@ class ObjectDbFounderSignalRepository:
             " DESC,occurred_at DESC,signal_id ASC LIMIT ?"
         )
         values.append(bounded + 1)
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(query, tuple(values)).fetchall()
         signals = [json.loads(row["doc"]) for row in rows[:bounded]]
         next_cursor = _encode_cursor(signals[-1]) if len(rows) > bounded and signals else ""
@@ -157,7 +158,7 @@ class ObjectDbFounderSignalRepository:
                  subject_ref: str) -> tuple[dict, ...]:
         if not producer_id or not signal_type or not subject_ref:
             raise ValueError("producer_id, signal_type and subject_ref are required")
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM founder_signal WHERE producer_id=? AND signal_type=? "
                 "AND state='open' ORDER BY occurred_at DESC,signal_id",
@@ -171,7 +172,7 @@ class ObjectDbFounderSignalRepository:
     def open(self, producer_id: str, signal_type: str) -> tuple[dict, ...]:
         if not producer_id or not signal_type:
             raise ValueError("producer_id and signal_type are required")
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM founder_signal WHERE producer_id=? AND signal_type=? "
                 "AND state='open' ORDER BY occurred_at DESC,signal_id",

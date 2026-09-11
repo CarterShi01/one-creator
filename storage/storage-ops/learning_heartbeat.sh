@@ -12,7 +12,7 @@ if [ "${#HEALTH_PATHS[@]}" -ne 2 ]; then
   exit 1
 fi
 BACKUP_DIR="${HEALTH_PATHS[0]}"
-SWEEP_STATE="${HEALTH_PATHS[1]}"
+SWEEP_AT="${HEALTH_PATHS[1]}"
 NOW=$(date +%s)
 BACKUP_MAX="${OC_HB_BACKUP_MAX_S:-10800}"
 SWEEP_MAX="${OC_HB_SWEEP_MAX_S:-172800}"       # daily sweep, allow one missed run
@@ -25,22 +25,10 @@ if git -C "$BACKUP_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   fi
 fi
 
-state_age() {
-  python3 - "$1" "$NOW" <<'PY'
-import json, os, sys
-path, now = sys.argv[1], int(sys.argv[2])
-if not os.path.isfile(path):
-    print(-1)
-else:
-    try:
-        value = json.load(open(path, encoding="utf-8"))
-        print(max(0, now - int(float(value.get("at") or 0))))
-    except Exception:
-        print(-1)
-PY
-}
-
-SWEEP_AGE=$(state_age "$SWEEP_STATE")
+SWEEP_AGE=-1
+if [[ "$SWEEP_AT" =~ ^[0-9]+$ ]] && [ "$SWEEP_AT" -gt 0 ]; then
+  SWEEP_AGE=$((NOW - SWEEP_AT))
+fi
 if [ "$SWEEP_AGE" -lt 0 ]; then
   ALERTS+=("usage sweep 从未成功")
 elif [ "$SWEEP_AGE" -gt "$SWEEP_MAX" ]; then

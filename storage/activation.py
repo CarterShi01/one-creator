@@ -25,7 +25,9 @@ MEMORY_WORK_SCOPE = "memory-work"
 OC_CORE_SCOPE = "oc-core"
 PROVIDER_HERMES_SCOPE = "provider-hermes"
 OBJECT_DB_SCOPE = "object-db"
-_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE, OBJECT_DB_SCOPE}
+CONTEXT_FILES_SCOPE = "context-files"
+_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE, OBJECT_DB_SCOPE,
+           CONTEXT_FILES_SCOPE}
 _MODES = {"migrated", "fresh"}
 
 
@@ -58,31 +60,12 @@ def temporary_activated_root(scopes: tuple[str, ...], *, source_digest: str):
 
 def _write_manifest(document: dict[str, Any], selected: StorageCatalog) -> None:
     path = _path(selected)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     payload = (json.dumps(document, ensure_ascii=False, indent=2,
                           sort_keys=True) + "\n").encode("utf-8")
-    fd, temporary = tempfile.mkstemp(prefix=".activation-", dir=path.parent)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            fd = -1
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-        directory_fd = os.open(path.parent, os.O_RDONLY |
-                               getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
-    finally:
-        if fd >= 0:
-            os.close(fd)
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+    from .adapters.filesystem import DirectoryBoundary
+    from .files import atomic_replace_at
+    with DirectoryBoundary(path.parent, create=True).open_dir() as fd:
+        atomic_replace_at(fd, path.name, payload, mode=0o600)
 
 
 def _catalog(value: StorageCatalog | None) -> StorageCatalog:
@@ -90,13 +73,21 @@ def _catalog(value: StorageCatalog | None) -> StorageCatalog:
 
 
 def _path(value: StorageCatalog | None = None) -> Path:
-    return _catalog(value).location("storage.activation", purpose="admin").path
+    location = _catalog(value).location("storage.activation", purpose="admin")
+    return location.root / location.relative_path
 
 
 def read_activation(value: StorageCatalog | None = None) -> dict[str, Any]:
     path = _path(value)
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        from .adapters.filesystem import DirectoryBoundary
+        from .files import open_file_at
+        with DirectoryBoundary(path.parent).open_dir() as fd:
+            with open_file_at(fd, path.name) as stream:
+                raw = stream.read(1_048_577)
+                if len(raw) > 1_048_576:
+                    raise StorageActivationError("activation manifest too large")
+                loaded = json.loads(raw)
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:

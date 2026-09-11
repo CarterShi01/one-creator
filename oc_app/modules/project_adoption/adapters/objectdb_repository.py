@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain import AdoptionRun
 
@@ -19,12 +19,13 @@ class AdoptionConflictError(RuntimeError):
     pass
 
 
-class ObjectDbAdoptionRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self._path = path
+class ObjectDbAdoptionRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     def run(self, run_id: str, owner_ref: str) -> AdoptionRun:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_run WHERE run_id=? AND owner_ref=?",
                 (run_id, owner_ref),
@@ -35,7 +36,7 @@ class ObjectDbAdoptionRepository:
 
     def active(self, source_id: str, owner_ref: str) -> AdoptionRun | None:
         terminal = ("finalized", "aborted")
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_run WHERE source_id=? AND owner_ref=? "
                 "AND state NOT IN (?,?) ORDER BY updated_at DESC LIMIT 1",
@@ -45,7 +46,7 @@ class ObjectDbAdoptionRepository:
 
     def put(self, candidate: AdoptionRun, *, expected_revision: int | None) -> bool:
         document = candidate.model_dump_json(exclude_none=True)
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT revision FROM project_adoption_run WHERE run_id=?", (candidate.run_id,)
             ).fetchone()
@@ -72,7 +73,7 @@ class ObjectDbAdoptionRepository:
         return False
 
     def receipt(self, run_id: str, operation_id: str) -> dict | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_receipt WHERE run_id=? AND operation_id=?",
                 (run_id, operation_id),
@@ -83,7 +84,7 @@ class ObjectDbAdoptionRepository:
         self, run_id: str, operation_id: str, receipt: dict, *, at: str
     ) -> tuple[dict, bool]:
         body = json.dumps(receipt, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_receipt WHERE run_id=? AND operation_id=?",
                 (run_id, operation_id),
@@ -98,7 +99,7 @@ class ObjectDbAdoptionRepository:
 
     def complete_operation(self, run_id: str, operation_id: str, receipt: dict, *, at: str) -> None:
         body = json.dumps(receipt, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_receipt WHERE run_id=? AND operation_id=?",
                 (run_id, operation_id),
@@ -121,7 +122,7 @@ class ObjectDbAdoptionRepository:
                 raise AdoptionConflictError("operation receipt changed during completion")
 
     def checkpoint(self, source_id: str, owner_ref: str) -> dict | None:
-        with contextlib.closing(connect(self._path)) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_adoption_checkpoint WHERE source_id=? AND owner_ref=?",
                 (source_id, owner_ref),
@@ -132,7 +133,7 @@ class ObjectDbAdoptionRepository:
         body = candidate.model_dump_json(exclude_none=True)
         checkpoint_body = json.dumps(checkpoint, ensure_ascii=False, sort_keys=True,
                                      separators=(",", ":"))
-        with contextlib.closing(connect(self._path)) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             result = connection.execute(
                 "UPDATE project_adoption_run SET state=?,revision=?,updated_at=?,doc=? "
                 "WHERE run_id=? AND revision=?",

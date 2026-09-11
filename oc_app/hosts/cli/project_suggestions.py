@@ -14,7 +14,10 @@ def main(argv=None) -> int:
     parser.add_argument("--project", required=True)
     arguments = parser.parse_args(argv)
     try:
-        target = build_project_suggestions_writer()(
+        from oc_app.bootstrap.storage import configure_storage
+        catalog, runtime = configure_storage()
+        runtime.check()
+        target = build_project_suggestions_writer(storage_catalog=catalog, sql_runtime=runtime)(
             arguments.project, json.load(sys.stdin)
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:

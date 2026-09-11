@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""P2c isolated file regressions, followed by the complete P2a/P2b batch."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+REPO = Path(__file__).resolve().parents[2]
+CHECKS = (
+    "check_desk_domain", "check_desk_use_cases", "check_context_role", "check_work_context",
+    "check_memory_use_cases", "check_memory_append_domain", "check_notebook_adapter",
+    "check_notebook_domain", "check_notebook_surface", "check_platform_boundaries",
+)
+
+
+def main():
+    if sys.platform != "linux" or sys.version_info < (3, 14):
+        raise SystemExit("Use WSL/Linux repository Python 3.14")
+    failed = []
+    with tempfile.TemporaryDirectory(prefix="oc-p2c-batch-", dir="/tmp") as temporary:
+        env = {key: value for key, value in os.environ.items() if not key.startswith("OC_")}
+        env.update(OC_STORAGE_ROOT=temporary, OC_PLATFORM_ROOT=temporary + "/platform",
+                   OC_NOTEBOOK_DIR=temporary + "/vault", HOME=temporary + "/home",
+                   TMPDIR="/tmp", PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1")
+        for name in CHECKS:
+            result = subprocess.run([sys.executable, "-B", "-m", "oc_app.tests." + name],
+                                    cwd=REPO, env=env, text=True, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT)
+            print(("PASS " if result.returncode == 0 else "FAIL ") + name, flush=True)
+            if result.returncode:
+                failed.append(name)
+                print(result.stdout, flush=True)
+        # The existing dynamic batch includes selftest_files without removing
+        # any of the 47 pre-P2c cases. Its count should increase, never decrease.
+        result = subprocess.run([sys.executable, "-B", "storage/storage-ops/verify_oc_sql_batch.py"],
+                                cwd=REPO, env=env)
+        if result.returncode:
+            failed.append("complete SQL/storage batch")
+    print(f"FILE BUSINESS {len(CHECKS)}; FAILED {failed}", flush=True)
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

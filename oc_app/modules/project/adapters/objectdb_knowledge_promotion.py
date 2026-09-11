@@ -7,7 +7,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from ..domain.knowledge_promotion import KnowledgePromotion
 
@@ -30,16 +31,17 @@ def _decode_cursor(cursor: str) -> tuple[str, str]:
     return value[0], value[1]
 
 
-class ObjectDbKnowledgePromotionRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self.path = path
+class ObjectDbKnowledgePromotionRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _row(row) -> KnowledgePromotion:
         return KnowledgePromotion.model_validate_json(row["doc"])
 
     def get(self, promotion_id: str) -> KnowledgePromotion | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_knowledge_promotion WHERE promotion_id=?",
                 (promotion_id,),
@@ -48,7 +50,7 @@ class ObjectDbKnowledgePromotionRepository:
 
     def by_key(self, project: str, task_id: str,
                idempotency_key: str) -> KnowledgePromotion | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_knowledge_promotion "
                 "WHERE project=? AND task_id=? AND idempotency_key=?",
@@ -58,7 +60,7 @@ class ObjectDbKnowledgePromotionRepository:
 
     def put(self, value: KnowledgePromotion) -> None:
         try:
-            with connect(self.path) as connection, immediate_transaction(connection):
+            with self._write() as connection:
                 connection.execute(
                     "INSERT INTO project_knowledge_promotion("
                     "promotion_id,project,task_id,idempotency_key,state,genre,created_at,updated_at,doc) "
@@ -89,7 +91,7 @@ class ObjectDbKnowledgePromotionRepository:
             where.append("(created_at < ? OR (created_at = ? AND promotion_id < ?))")
             values.extend((created_at, created_at, promotion_id))
         values.append(bounded + 1)
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM project_knowledge_promotion WHERE "
                 + " AND ".join(where)
@@ -104,7 +106,7 @@ class ObjectDbKnowledgePromotionRepository:
         return selected, next_cursor
 
     def update(self, value: KnowledgePromotion, *, expected_revision: int) -> None:
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM project_knowledge_promotion WHERE promotion_id=?",
                 (value.promotion_id,),

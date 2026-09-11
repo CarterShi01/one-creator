@@ -19,6 +19,7 @@ class OutboxMessage:
     payload: Mapping[str, object]
     created_at: str
     attempts: int = 0
+    lease_token: str | None = None
 
     def __post_init__(self) -> None:
         if not self.message_id.strip() or not self.topic.strip():

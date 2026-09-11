@@ -13,6 +13,8 @@ from oc_app.capabilities.audit import AuditRole
 
 async def check() -> None:
     with temporary_activated_root((OBJECT_DB_SCOPE,), source_digest="audit-domain-test"):
+        from oc_app.bootstrap.storage import storage_runtime
+        storage_runtime().initialize()
         founder_channels = OneCreatorChannels(principal="founder", founder=True)
         founder = SystemAPI(compile_parts(name="audit-domain", roots=(AuditRole,),
                             channels=founder_channels).disclosure)

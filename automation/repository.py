@@ -5,21 +5,23 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from oc_app.platform.persistence.object_db import connect, immediate_transaction
+from storage.relational import SQLiteFactory, SQLiteRepository
+from oc_app.bootstrap.storage import repository_factory
 
 from .domain import AutomationAttemptBinding
 
 
-class AutomationAttemptRepository:
-    def __init__(self, path: str | Path | None = None) -> None:
-        self.path = path
+class AutomationAttemptRepository(SQLiteRepository):
+    def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
+                 connection=None) -> None:
+        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
 
     @staticmethod
     def _attempt(row) -> AutomationAttemptBinding:
         return AutomationAttemptBinding.model_validate_json(row["doc"])
 
     def get(self, attempt_id: str) -> AutomationAttemptBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
                 (attempt_id,),
@@ -27,7 +29,7 @@ class AutomationAttemptRepository:
         return self._attempt(row) if row else None
 
     def by_key(self, key: str) -> AutomationAttemptBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_attempt_binding WHERE idempotency_key=?",
                 (key,),
@@ -35,7 +37,7 @@ class AutomationAttemptRepository:
         return self._attempt(row) if row else None
 
     def by_flow_run(self, flow_run_ref: str) -> AutomationAttemptBinding | None:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_attempt_binding WHERE prefect_flow_run_ref=?",
                 (flow_run_ref,),
@@ -43,7 +45,7 @@ class AutomationAttemptRepository:
         return self._attempt(row) if row else None
 
     def list(self, project: str, task_id: str, *, limit: int = 100) -> list[AutomationAttemptBinding]:
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM automation_attempt_binding "
                 "WHERE project=? AND task_id=? ORDER BY created_at DESC LIMIT ?",
@@ -62,7 +64,7 @@ class AutomationAttemptRepository:
             clause = "WHERE project IN (" + ",".join("?" for _ in projects) + ")"
             values.extend(projects)
         values.append(bounded)
-        with connect(self.path) as connection:
+        with self._read() as connection:
             rows = connection.execute(
                 "SELECT doc FROM automation_attempt_binding " + clause
                 + " ORDER BY created_at DESC LIMIT ?", values,
@@ -72,7 +74,7 @@ class AutomationAttemptRepository:
     def reserve(self, attempt: AutomationAttemptBinding) -> AutomationAttemptBinding:
         document = attempt.model_dump_json(exclude_none=True)
         try:
-            with connect(self.path) as connection, immediate_transaction(connection):
+            with self._write() as connection:
                 connection.execute(
                     "INSERT INTO automation_attempt_binding("
                     "attempt_id,project,task_id,task_revision,prefect_flow_run_ref,"
@@ -102,7 +104,7 @@ class AutomationAttemptRepository:
             "task_session_binding_id": binding_id, "updated_at": updated_at,
         })
         document = updated.model_dump_json(exclude_none=True)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             result = connection.execute(
                 "UPDATE automation_attempt_binding SET task_session_binding_id=?,"
                 "updated_at=?,doc=? WHERE attempt_id=? AND task_session_binding_id IS NULL",
@@ -130,7 +132,7 @@ class AutomationAttemptRepository:
             "updated_at": updated_at,
         }).model_dump())
         document = updated.model_dump_json(exclude_none=True)
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
                 (attempt.attempt_id,),
@@ -152,7 +154,7 @@ class AutomationAttemptRepository:
                        reason: str | None, updated_at: str,
                        completed_at: str | None = None) -> AutomationAttemptBinding:
         """Update business outcome without overwriting a concurrent control change."""
-        with connect(self.path) as connection, immediate_transaction(connection):
+        with self._write() as connection:
             row = connection.execute(
                 "SELECT doc FROM automation_attempt_binding WHERE attempt_id=?",
                 (attempt_id,),

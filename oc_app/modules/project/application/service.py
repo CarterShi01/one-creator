@@ -89,8 +89,6 @@ class ProjectApplication:
         )
 
     def resolve_document_target(self, *, slug: str, genre: str, path: str = "") -> dict:
-        if self.context_authorize is not None:
-            self.context_authorize(slug, False)
         return self._context_store().resolve(slug, genre, path)
 
     def issue_binding(self, *, project_slug: str, root_fingerprint: str, machine_ref: str,

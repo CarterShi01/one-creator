@@ -1,5 +1,11 @@
 # Notebook authority
 
+当前 **local-implemented / production-blocked**：Markdown adapter 复用 [FileStore](../../../storage/files.py)，
+保留 native Vault、mtime CAS、capture/trash 和 Git 使用。共享读只打开预置 lock；安装/import 须显式初始化，
+不能由只读请求创建锁或在缺 mount 时造空库。native 编辑不服从协作锁，恢复/备份仍需人工窗口。
+独立灾备见 [operations](operations/README.md)；全量测试和剩余生产门见
+[最终状态](../../../docs/evidence/oc-owned-storage-final-status-2026-09-10.md)。不改变 SilverBullet/provider 内部。
+
 The Notebook module owns notebook refs, query/capture/CRUD semantics, the
 path-safe Markdown/Git adapter, and the Vault sync script. Content custody is
 selected explicitly through `OC_NOTEBOOK_DIR`; this source tree is never a

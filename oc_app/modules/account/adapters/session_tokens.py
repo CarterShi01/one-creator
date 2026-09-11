@@ -17,12 +17,8 @@ from oc_app.modules.project.api import ProjectAPI
 from . import users
 
 
-_project_api: ProjectAPI | None = None
-
-
 def configure_project_api(api: ProjectAPI) -> None:
-    global _project_api
-    _project_api = api
+    raise RuntimeError('inject ProjectAPI into AccountStore; global configuration is retired')
 
 
 PREFIX = "oc1"
@@ -94,7 +90,7 @@ def issue(account: dict, *, secret: str, ttl_seconds: int, now: int | None = Non
     return f"{PREFIX}.{payload}.{_signature(payload, secret)}"
 
 
-def verify(token: str, *, secret: str, now: int | None = None) -> Principal | None:
+def verify(token: str, *, secret: str, now: int | None = None, project_api=None) -> Principal | None:
     """Verify signature, expiry, live Account status, role and session epoch."""
 
     try:
@@ -133,11 +129,13 @@ def verify(token: str, *, secret: str, now: int | None = None) -> Principal | No
     if account.get("role") != role or int(account.get("session_epoch", 0)) != epoch:
         return None
     founder = role == "owner"
-    if _project_api is None:
+    from .sql_store import current
+    api = current().projects(project_api)
+    if api is None:
         return None
     allowed_projects = tuple(sorted(
         str(project["slug"])
-        for project in _project_api.list_projects()["projects"]
+        for project in api.list_projects()["projects"]
         if project.get("status") != "archived"
     ))
     return Principal(
@@ -159,9 +157,15 @@ def verify(token: str, *, secret: str, now: int | None = None) -> Principal | No
 @dataclass(frozen=True, slots=True)
 class AccountSessionTokenVerifier:
     secret: str
+    store: object
+    project_api: object | None = None
+
+    def __post_init__(self):
+        object.__setattr__(self, 'project_api', self.store.projects(self.project_api))
 
     async def verify(self, token: str) -> Principal | None:
-        return verify(token, secret=self.secret)
+        with self.store.authentication_read():
+            return verify(token, secret=self.secret, project_api=self.project_api)
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +177,13 @@ class CompositeTokenVerifier:
             principal = await verifier.verify(token)  # type: ignore[attr-defined]
             if principal is not None:
                 return principal
+            if isinstance(verifier, AccountSessionTokenVerifier) and str(token).startswith('oc1.'):
+                return None
+            from .credentials import AccountCredentialTokenVerifier
+            if isinstance(verifier, AccountCredentialTokenVerifier) and (
+                str(token).startswith('oc_') or verifier.owns(token)
+            ):
+                return None
         return None
 
 

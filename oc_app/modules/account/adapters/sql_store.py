@@ -1,0 +1,261 @@
+"""Account SQL authority and explicit, context-local legacy API binding.
+
+Bindings carry configuration, never a process-global database. Each public
+operation owns a fresh transaction; nested device issuance borrows that UoW.
+JSON is used only for composite business fields, not for an authority document.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+import json
+
+from storage.relational import SQLiteRepository, SqlStorageError
+from storage.migrations import Migration
+
+
+SQL = """
+CREATE TABLE oc_account_authority (
+ id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
+ source_digest TEXT NOT NULL, format_version INTEGER NOT NULL, activated_at TEXT
+);
+CREATE TABLE oc_account_user (
+ id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
+ role TEXT NOT NULL CHECK(role IN ('owner','member')),
+ status TEXT NOT NULL CHECK(status IN ('invited','active','suspended')),
+ session_epoch INTEGER NOT NULL CHECK(session_epoch>=1),
+ permission_profile TEXT NOT NULL, permission_overrides TEXT NOT NULL,
+ permission_revision INTEGER NOT NULL CHECK(permission_revision>=1),
+ created_at TEXT NOT NULL, activated_at TEXT, last_login_at TEXT,
+ password_algo TEXT, password_salt TEXT, password_hash TEXT,
+ password_n INTEGER, password_r INTEGER, password_p INTEGER, password_dklen INTEGER,
+ preferences TEXT, extra TEXT NOT NULL
+);
+CREATE TABLE oc_account_invite (
+ user_id TEXT PRIMARY KEY REFERENCES oc_account_user(id), code_hash TEXT NOT NULL UNIQUE,
+ issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE TABLE oc_account_credential (
+ hash TEXT PRIMARY KEY, label TEXT NOT NULL, owner TEXT NOT NULL REFERENCES oc_account_user(id),
+ engine TEXT NOT NULL, kind TEXT NOT NULL, issued_at TEXT NOT NULL,
+ expires_at TEXT, revoked INTEGER NOT NULL CHECK(revoked IN (0,1)),
+ projects TEXT NOT NULL, last_seen TEXT, migrated INTEGER, extra TEXT NOT NULL
+);
+CREATE UNIQUE INDEX oc_account_live_credential ON oc_account_credential(owner,kind,label) WHERE revoked=0;
+CREATE TABLE oc_account_device (
+ user_code TEXT PRIMARY KEY, code_challenge TEXT NOT NULL,
+ authorization_code_hash TEXT UNIQUE, agent TEXT NOT NULL,
+ machine_ref TEXT NOT NULL, machine_label TEXT NOT NULL, project_hint TEXT,
+ created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+ approved_by TEXT REFERENCES oc_account_user(id), approved_at TEXT, consumed_at TEXT
+);
+"""
+
+
+def schema_contributions():
+    return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
+
+
+_current: ContextVar[AccountStore | None] = ContextVar('oc_account_binding', default=None)
+
+
+def current():
+    store = _current.get()
+    if store is None:
+        raise SqlStorageError('Account requires an explicit SQL instance binding')
+    return store
+
+
+@contextmanager
+def bind(store):
+    """Explicit compatibility scope. Never infer authority from environment."""
+    token = _current.set(store)
+    try:
+        yield store
+    finally:
+        _current.reset(token)
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+
+
+class AccountStore(SQLiteRepository):
+    def __init__(self, *, factory, connection=None, project_api=None):
+        super().__init__(factory=factory, connection=connection)
+        if 'users' in factory.path.parent.parts:
+            raise SqlStorageError('Account database must be outside user-owned homes')
+        self.project_api = self.projects(project_api)
+
+    def projects(self, api=None):
+        from .project_view import project_view
+        return project_view(self.factory, api if api is not None else getattr(self, 'project_api', None))
+
+    def require_active(self, connection):
+        row = connection.execute('SELECT state FROM oc_account_authority WHERE id=1').fetchone()
+        if row is None or row[0] != 'active':
+            raise SqlStorageError('Account authority is not explicitly activated')
+
+    @contextmanager
+    def transaction(self):
+        with self._write() as connection:
+            self.require_active(connection)
+            with bind(AccountStore(factory=self.factory, connection=connection,
+                                   project_api=self.project_api)):
+                yield connection
+
+    def adapter(self, module):
+        return BoundAdapter(self, module)
+
+    @contextmanager
+    def authentication_read(self):
+        if self.connection is not None:
+            raise SqlStorageError('verifier cannot borrow a write transaction or stale UoW snapshot')
+        # Never let a verifier create missing WAL/SHM on a writable deployment.
+        # A read-only mount remains the enforced OS boundary (including races).
+        # Missing sidecars require operator/lifecycle remediation, not immutable.
+        import os
+        import stat
+        from storage.adapters.filesystem import DirectoryBoundary
+        try:
+            # Walk ALL ancestors without following symlinks. Only metadata is
+            # read; no sidecar creation/open, chmod, DDL or native-VFS guarantee.
+            with DirectoryBoundary(self.factory.path.parent).open_dir() as parent:
+                identities = set()
+                for suffix in ('', '-wal', '-shm'):
+                    facts = os.stat(self.factory.path.name + suffix, dir_fd=parent,
+                                    follow_symlinks=False)
+                    identity = (facts.st_dev, facts.st_ino)
+                    if not stat.S_ISREG(facts.st_mode) or identity in identities:
+                        raise ValueError('not distinct regular database files')
+                    identities.add(identity)
+        except (OSError, ValueError, NotImplementedError):
+            raise SqlStorageError('Account authentication requires no-follow regular DB/WAL/SHM beneath its configured root; readonly rollout blocked') from None
+        with bind(self):
+            yield self
+
+    def rows(self, table):
+        with self._read() as connection:
+            self.require_active(connection)
+            return self.read_rows(connection, table)
+
+    @staticmethod
+    def read_rows(connection, table):
+        if table not in TABLES:
+            raise ValueError('unknown Account table')
+        return [decode(table, dict(row)) for row in connection.execute(
+            f'SELECT * FROM {table} ORDER BY rowid')]
+
+    def save(self, table, rows):
+        if self.connection is None:
+            raise SqlStorageError('Account write requires an explicit transaction')
+        self.require_active(self.connection)
+        self.sync_rows(self.connection, table, rows)
+
+    @staticmethod
+    def sync_rows(connection, table, rows):
+        """Change individual rows only; preserve constraints and unchanged rows."""
+        key = TABLES[table]
+        before = {row[key]: dict(row) for row in connection.execute(f'SELECT * FROM {table}')}
+        after = [encode(table, row) for row in rows]
+        keys = [row[key] for row in after]
+        if len(keys) != len(set(keys)):
+            raise ValueError('duplicate Account identity')
+        for identity in before.keys() - set(keys):
+            connection.execute(f'DELETE FROM {table} WHERE {key}=?', (identity,))
+        # Revoke prior credentials before inserting their replacement (unique live label).
+        after.sort(key=lambda row: 0 if row.get('revoked') else 1)
+        for row in after:
+            old = before.get(row[key])
+            if old == row:
+                continue
+            if old is None:
+                columns = tuple(row)
+                connection.execute(f'INSERT INTO {table} ({",".join(columns)}) VALUES '
+                                   f'({",".join("?" for _ in columns)})', tuple(row.values()))
+            else:
+                columns = tuple(k for k in row if k != key)
+                connection.execute(f'UPDATE {table} SET '+','.join(f'{k}=?' for k in columns)
+                                   + f' WHERE {key}=?', (*[row[k] for k in columns], row[key]))
+
+
+TABLES = {'oc_account_user': 'id', 'oc_account_invite': 'user_id',
+          'oc_account_credential': 'hash', 'oc_account_device': 'user_code'}
+USER_FIELDS = ('id','display_name','role','status','session_epoch','permission_profile',
+               'permission_overrides','permission_revision','created_at','activated_at',
+               'last_login_at','preferences')
+PASSWORD_FIELDS = ('algo','salt','hash','n','r','p','dklen')
+CREDENTIAL_FIELDS = ('hash','label','owner','engine','kind','issued_at','expires_at',
+                     'revoked','projects','last_seen','migrated')
+
+
+def encode(table, original):
+    row = dict(original)
+    if table == 'oc_account_user':
+        from .users import _normalize_permission_fields
+        _normalize_permission_fields(row)
+        result = {k: row.get(k) for k in USER_FIELDS}
+        for k in ('permission_overrides', 'preferences'):
+            result[k] = _json(result[k]) if result[k] is not None else None
+        pw = row.get('password') or {}
+        result.update({'password_'+k: pw.get(k) for k in PASSWORD_FIELDS})
+        result['extra'] = _json({k:v for k,v in row.items() if k not in (*USER_FIELDS,'password')})
+        return result
+    if table == 'oc_account_credential':
+        result = {k: row.get(k) for k in CREDENTIAL_FIELDS}
+        result['revoked'] = int(row['revoked'])
+        result['projects'] = _json(row.get('projects', []))
+        result['extra'] = _json({k:v for k,v in row.items() if k not in CREDENTIAL_FIELDS})
+        return result
+    return row
+
+
+def decode(table, row):
+    if table == 'oc_account_user':
+        pw = {k:row.pop('password_'+k) for k in PASSWORD_FIELDS}
+        row['password'] = pw if pw['algo'] is not None else None
+        for k in ('permission_overrides','preferences'):
+            if row[k] is not None:
+                row[k] = json.loads(row[k])
+        if row.get('preferences') is None:
+            row.pop('preferences', None)
+    elif table == 'oc_account_credential':
+        row['projects'] = json.loads(row['projects'])
+        row['revoked'] = bool(row['revoked'])
+        if row['migrated'] is not None:
+            row['migrated'] = bool(row['migrated'])
+    if 'extra' in row:
+        row.update(json.loads(row.pop('extra')))
+    return row
+
+
+WRITES = frozenset({'invite','activate','touch_login','set_permissions','update_cockpit_triage',
+                   'set_status','revoke_sessions','ensure_owner','issue','register_digest',
+                   'register_provisioned','revoke','start','approve','exchange'})
+
+
+class BoundAdapter:
+    def __init__(self, store, module):
+        self.store, self.module = store, module
+
+    def __getattr__(self, name):
+        function = getattr(self.module, name)
+        if not callable(function) or name.startswith('_'):
+            return function
+
+        def invoke(*args, **kwargs):
+            if kwargs.get('selected') is not None:
+                raise ValueError('legacy JSON target is not a SQL authority')
+            parent = _current.get()
+            store = self.store
+            if parent is not None and parent.connection is not None:
+                if parent.factory is not store.factory:
+                    raise SqlStorageError('nested Account operation crosses factory boundary')
+                store = parent
+            with bind(store):
+                write = name in WRITES or (name == 'permission_migration_report' and kwargs.get('apply'))
+                if write:
+                    with store.transaction():
+                        return function(*args, **kwargs)
+                return function(*args, **kwargs)
+        return invoke

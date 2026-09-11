@@ -22,6 +22,8 @@ class DeskChannels(Channels):
 
     def __init__(self) -> None:
         catalog = StorageCatalog(storage_root=self.root)
+        from storage.context_cutover import initialize_fresh
+        initialize_fresh(catalog, owner="founder")
         self.workspace_api = WorkspaceApplication(
             DeskFactory(catalog),
             actor=lambda: WorkspaceActor("founder", (), True),
