@@ -193,6 +193,7 @@
       "evidence": "real-agent",
       "spec": "cockpit/web-next/e2e-system/journeys/automation/real-automatic-task.spec.ts",
       "cases": [
+        { "id": "C109", "title": "Full E2E preflight archives only its own interrupted Tasks and Sessions", "state": "covered", "requires_real_agent": true },
         { "id": "C110", "title": "two projects fail closed unless their exact Workspace Runner and Machine routes are ready", "state": "covered", "requires_real_agent": true },
         { "id": "C111", "title": "Beijing Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },
         { "id": "C112", "title": "Singapore Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },

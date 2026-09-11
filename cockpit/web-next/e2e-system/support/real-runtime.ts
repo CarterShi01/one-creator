@@ -78,6 +78,49 @@ export async function archiveRuntimeSessions(page: Page, refs: readonly string[]
   await search.fill("");
 }
 
+/** Clean only interrupted artifacts created by this Full E2E suite. */
+export async function cleanupRealAutomaticArtifacts(
+  page: Page,
+  projects: readonly string[],
+): Promise<{ readonly tasks: number; readonly sessions: number }> {
+  let tasks = 0;
+  let sessions = 0;
+  const taskRefs: Array<{ readonly project: string; readonly id: string }> = [];
+  for (const project of projects) {
+    let response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`);
+    for (let attempt = 1; !response.ok() && attempt < 3; attempt += 1) {
+      await page.waitForTimeout(attempt * 1_000);
+      response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`);
+    }
+    expect(response.ok(), `cleanup must read ${project} task authority`).toBe(true);
+    const body = await response.json() as { readonly tasks?: ReadonlyArray<{ id?: string; title?: string; status?: string }> };
+    for (const task of body.tasks ?? []) {
+      if (!task.id || task.status === "archived" || !task.title?.startsWith("Full E2E ")) continue;
+      const archived = await page.request.post(`/api/projects/${encodeURIComponent(project)}/tasks`, {
+        data: { action: "archive", task_id: task.id },
+      });
+      expect(archived.ok(), `cleanup must archive ${project}#${task.id}`).toBe(true);
+      taskRefs.push({ project, id: task.id });
+      tasks += 1;
+    }
+  }
+  const center = await page.request.get("/api/runtime-center?limit=100");
+  expect(center.ok(), "cleanup must read Runtime Center before paid work").toBe(true);
+  const runtime = await center.json() as { readonly sessions?: ReadonlyArray<{
+    readonly ref: string; readonly context?: { readonly project?: string; readonly task_id?: string };
+  }> };
+  for (const session of runtime.sessions ?? []) {
+    const id = session.ref.replace(/^omnigent-session:\/\//, "");
+    if (!taskRefs.some((task) => task.project === session.context?.project && task.id === session.context?.task_id)) continue;
+    const archived = await page.request.post(`/api/runtime/sessions/${encodeURIComponent(id)}/archive`, {
+      data: { archived: true },
+    });
+    expect(archived.ok(), `cleanup must archive ${id}`).toBe(true);
+    sessions += 1;
+  }
+  return { tasks, sessions };
+}
+
 export async function ensureStudioLanding(studio: Page): Promise<void> {
   const landing = studio.getByTestId("new-chat-landing-input");
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -105,7 +148,7 @@ function tokenTotal(value: Record<string, unknown>): number {
 }
 
 /** Drive the public Studio solely through its visible landing composer. */
-export async function runRealSession(
+async function runRealSessionOnce(
   studio: Page,
   target: RealRuntimeTarget,
 ): Promise<RealSessionReceipt> {
@@ -115,7 +158,10 @@ export async function runRealSession(
     await studio.goto(studioOrigin, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
     await ensureStudioLanding(studio);
   }
-  await studio.getByRole("link", { name: "New session", exact: true }).click();
+  // The compact sidebar can contain an older chat also labelled “New session”.
+  // Use the stable landing affordance so a previous session cannot make this
+  // real-machine journey fail strict-mode before it even selects a Host.
+  await studio.getByTestId("new-chat-button").click();
   await expect(landing).toBeVisible();
 
   const hostChip = studio.getByTestId("new-chat-landing-host-chip");
@@ -223,4 +269,27 @@ export async function runRealSession(
     totalTokens: tokenTotal(detail),
     modelNames: Object.keys((detail.usage_by_model as Record<string, unknown> | undefined) ?? {}),
   };
+}
+
+/**
+ * A remote Pi runner can lose its short-lived tmux-backed harness during cold
+ * start and surface the otherwise opaque HTTP 204 runner error.  This is a
+ * transport failure, not a valid model result; start one fresh visible Studio
+ * Session so the real journey can recover without hiding business failures.
+ */
+export async function runRealSession(
+  studio: Page,
+  target: RealRuntimeTarget,
+): Promise<RealSessionReceipt> {
+  try {
+    return await runRealSessionOnce(studio, target);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!message.includes("runner_error") || !message.includes("status 204")) throw error;
+    await studio.goto(new URL("/", new URL(studio.url()).origin).toString(), {
+      waitUntil: "commit", timeout: 30_000,
+    }).catch(() => undefined);
+    await ensureStudioLanding(studio);
+    return runRealSessionOnce(studio, target);
+  }
 }

@@ -3,7 +3,7 @@ import type { RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
-import { archiveRuntimeSessions, requiredRealEnv } from "../../support/real-runtime";
+import { archiveRuntimeSessions, cleanupRealAutomaticArtifacts, requiredRealEnv } from "../../support/real-runtime";
 import { enterTaskDag } from "../../support/task-dag";
 
 interface AutomaticReceipt {
@@ -155,7 +155,7 @@ async function runAutomaticTask(
 }
 
 test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收", journey({
-  id: "J12", area: "automation", risk: "critical", cases: ["C110", "C111", "C112", "C113"],
+  id: "J12", area: "automation", risk: "critical", cases: ["C109", "C110", "C111", "C112", "C113"],
   modes: ["full"], evidence: "real-agent",
 }), async ({ page }, testInfo) => {
   test.skip(mode !== "full", "J12 deliberately has no mock substitute");
@@ -169,6 +169,19 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
   const receipts: AutomaticReceipt[] = [];
   observeTransport(page, transport);
   try {
+    await test.step("C109 在真实花费前清理上次中断的 Full E2E 数据", async () => {
+      // Install the authenticated Founder session before using the same
+      // browser request context for the preflight authority reads.
+      await enter(page, "/?v=workbench", "全部现场");
+      const cleanup = await cleanupRealAutomaticArtifacts(page, targets.map(({ project }) => project));
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C109", step: "real-e2e-preflight-cleanup",
+        visible: "只清理本套 Full E2E 前缀的遗留 Task/Session，清理失败不会进入真实模型步骤",
+        authority: { projects: targets.map(({ project }) => project), ...cleanup },
+        founder_review: "真实花费开始前，是否确认没有上次中断留下的测试执行数据",
+      });
+    });
+
     await test.step("C110 两个项目的自动化路由必须预先精确绑定到两台 Pi 机器", async () => {
       await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
       const response = await boundedGet(page, "/api/runtime-center?limit=100");

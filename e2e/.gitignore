@@ -2,6 +2,8 @@
 # storage; never committed.
 .master-local.env
 .master-storage/
+# Local real-machine E2E inventory; the tracked example is redacted.
+.full-topology.env
 # Run outputs
 report/results-*.jsonl
 report/report-*.md
