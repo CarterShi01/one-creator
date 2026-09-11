@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
 const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10);
+const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "120000", 10);
 const mode = process.env.OC_E2E_MODE ?? "contract";
 const browserName = process.env.OC_E2E_BROWSER ?? "chromium";
 const browserExecutable = process.env.OC_E2E_BROWSER_EXECUTABLE?.trim();
@@ -9,6 +10,9 @@ const outputDir = fileURLToPath(new URL("../../output/playwright/system/test-res
 
 if (mode !== "contract" && mode !== "full") {
   throw new Error(`OC_E2E_MODE must be contract or full, received ${mode}`);
+}
+if (!Number.isSafeInteger(startupTimeout) || startupTimeout < 120_000 || startupTimeout > 600_000) {
+  throw new Error("OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS must be an integer between 120000 and 600000");
 }
 if (browserName !== "chromium" && browserName !== "firefox") {
   throw new Error(`OC_E2E_BROWSER must be chromium or firefox, received ${browserName}`);
@@ -60,7 +64,7 @@ export default defineConfig({
     command: "node ../../e2e/system/stack.mjs",
     url: `http://127.0.0.1:${webPort}`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: startupTimeout,
     env: {
       OC_SYSTEM_E2E_PROVIDER_PORT: process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391",
       OC_SYSTEM_E2E_APP_PORT: process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392",

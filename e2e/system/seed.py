@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,8 +30,6 @@ from oc_app.modules.project.domain.workspace import WorkspaceInstance, workspace
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.team.adapters.learning_filesystem import LearningRepository
-from storage.api import catalog as storage_catalog
-from storage.api import container_path
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.domain import RuntimeHostLink
 
@@ -46,16 +43,25 @@ def seed(root: Path) -> None:
     resolved = root.resolve()
     os.environ["OC_PLATFORM_ROOT"] = os.fspath(resolved)
     os.environ["OC_STORAGE_ROOT"] = os.fspath(resolved)
-    from oc_app.bootstrap.storage import storage_runtime
+    from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
-    runtime = storage_runtime()
+    from storage.context_cutover import initialize_fresh as initialize_fresh_context
+    catalog, runtime = configure_storage(storage_root=resolved)
     runtime.initialize()
+    activate_sql_storage(
+        catalog=catalog,
+        runtime=runtime,
+        mode="fresh",
+        source_digest="system-e2e-fixture",
+    )
+    initialize_fresh_context(catalog, owner=FIXTURE_USER)
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
 
-    result = AccountStore(factory=runtime.relational).adapter(users).ensure_owner(
+    account_store = AccountStore(factory=runtime.relational)
+    result = account_store.adapter(users).ensure_owner(
         FIXTURE_USER,
         display_name="System E2E Owner",
         plain=FIXTURE_PASSWORD,
@@ -64,7 +70,7 @@ def seed(root: Path) -> None:
         raise RuntimeError("could not seed isolated owner")
 
     timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    goal_repository = ObjectDbGoalRepository()
+    goal_repository = ObjectDbGoalRepository(factory=runtime.relational)
     goal_repository.save_area(
         Area(
             slug="quality",
@@ -97,7 +103,7 @@ def seed(root: Path) -> None:
         ),
         expected_revision=None,
     )
-    project_repository = ObjectDbProjectRepository()
+    project_repository = ObjectDbProjectRepository(factory=runtime.relational)
     project_repository.put(
         Project(
             slug=FIXTURE_PROJECT,
@@ -121,7 +127,7 @@ def seed(root: Path) -> None:
     machine_ref = "machine://core-host"
     workspace = "/workspaces/system-e2e"
     root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
-    ObjectDbProjectWorkspaceRepository().put_instance(
+    ObjectDbProjectWorkspaceRepository(factory=runtime.relational).put_instance(
         WorkspaceInstance(
             workspace_ref=workspace_ref(machine_ref, workspace),
             machine_ref=machine_ref,
@@ -136,7 +142,7 @@ def seed(root: Path) -> None:
         ),
         expected_revision=None,
     )
-    ObjectDbHandsRepository().put_host_link(
+    ObjectDbHandsRepository(factory=runtime.relational).put_host_link(
         RuntimeHostLink(
             owner_ref=f"principal://{FIXTURE_USER}",
             provider_host_ref="system-e2e-host",
@@ -149,7 +155,6 @@ def seed(root: Path) -> None:
     # Seed the Task-owned evidence and pending metadata that precede a Founder
     # knowledge decision. The browser performs the approval and then reads the
     # resulting durable Project document from its owner surface.
-    catalog = storage_catalog()
     task_storage = TaskContextStorage(catalog)
     findings = task_storage.write(
         FIXTURE_PROJECT,
@@ -166,9 +171,15 @@ def seed(root: Path) -> None:
         "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n",
         expected_etag=None,
     )
+    def authorize_fixture_project(slug: str, _write: bool) -> str:
+        if slug != FIXTURE_PROJECT:
+            raise PermissionError("system E2E fixture only authorizes its seeded project")
+        return FIXTURE_USER
+
     project_context = ProjectContextStorage(
         catalog,
         policy=lambda slug: project_repository.project(slug).document_policy,
+        authorize=authorize_fixture_project,
     )
     target = project_context.resolve(FIXTURE_PROJECT, "product", "source-policy.md")
     policy = promotion_decision(
@@ -179,7 +190,7 @@ def seed(root: Path) -> None:
         source_refs=[findings["ref"]],
         target=target,
     )
-    ObjectDbKnowledgePromotionRepository().put(
+    ObjectDbKnowledgePromotionRepository(factory=runtime.relational).put(
         KnowledgePromotion(
             promotion_id=promotion_id,
             project=FIXTURE_PROJECT,
@@ -218,11 +229,11 @@ def seed(root: Path) -> None:
         producer_id="operations.health",
         now=timestamp,
     )
-    ObjectDbFounderSignalRepository().put(signal)
+    ObjectDbFounderSignalRepository(factory=runtime.relational).put(signal)
 
     # The connector has already accepted this external event. The browser is
     # responsible for selecting it and explicitly handing it to the Officer.
-    ObjectDbInformationRepository().put(canonical_event(
+    ObjectDbInformationRepository(factory=runtime.relational).put(canonical_event(
         {
             "source": "system-e2e-connector",
             "source_event_id": "external-review-request",
@@ -242,6 +253,8 @@ def seed(root: Path) -> None:
         "# Founder Review Path\n\n只在 Cockpit Next 中复核自动 Journey 留下的可见业务结果。\n",
         encoding="utf-8",
     )
+    from storage import FileStore
+    FileStore(notebook).initialize()
 
     # A pending, concrete Team Draft is the review Journey's prerequisite.
     # The browser owns the consequential action: explicit confirmation and the
@@ -292,33 +305,27 @@ def seed(root: Path) -> None:
     # The Agent/CLI half creates this short-lived PKCE request. The Journey
     # begins where the founder takes over in the browser; no verifier or final
     # machine credential is made available to the page.
-    (resolved / "device-authorizations.json").write_text(
-        json.dumps(
-            {
-                "schema": "oc.account-device-authorizations/1",
-                "authorizations": [
-                    {
-                        "user_code": "TEST-2345",
-                        "code_challenge": "A" * 43,
-                        "authorization_code_hash": None,
-                        "agent": "codex",
-                        "machine_ref": "machine://system-e2e",
-                        "machine_label": "System E2E workstation",
-                        "project_hint": FIXTURE_PROJECT,
-                        "created_at": timestamp,
-                        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-                        "approved_by": None,
-                        "approved_at": None,
-                        "consumed_at": None,
-                    }
-                ],
-            },
-            ensure_ascii=False,
-            indent=2,
-            sort_keys=True,
-        ) + "\n",
-        encoding="utf-8",
-    )
+    with account_store.transaction() as connection:
+        AccountStore.sync_rows(
+            connection,
+            "oc_account_device",
+            [
+                {
+                    "user_code": "TEST-2345",
+                    "code_challenge": "A" * 43,
+                    "authorization_code_hash": None,
+                    "agent": "codex",
+                    "machine_ref": "machine://system-e2e",
+                    "machine_label": "System E2E workstation",
+                    "project_hint": FIXTURE_PROJECT,
+                    "created_at": timestamp,
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+                    "approved_by": None,
+                    "approved_at": None,
+                    "consumed_at": None,
+                }
+            ],
+        )
 
 
 def main() -> int:

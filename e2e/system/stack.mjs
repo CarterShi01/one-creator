@@ -6,10 +6,20 @@ import { fileURLToPath } from "node:url";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
+function boundedInteger(name, fallback, minimum, maximum) {
+  const value = Number.parseInt(process.env[name] ?? String(fallback), 10);
+  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+    throw new Error(`${name} must be an integer between ${minimum} and ${maximum}`);
+  }
+  return value;
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const panel = join(repo, "cockpit/panel");
 const webNext = join(repo, "cockpit/web-next");
+const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 15, 15, 120);
+const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
 for (const name of readdirSync(tmpdir())) {
   if (/^oc-system-e2e-[A-Za-z0-9]+$/.test(name)) {
     const candidate = join(tmpdir(), name);
@@ -813,7 +823,7 @@ try {
     }),
   });
 
-  automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", "15"], {
+  automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", String(automationInterval)], {
     cwd: repo,
     env: safeEnvironment({
       ...common,
@@ -821,7 +831,7 @@ try {
       PREFECT_HOME: join(fixtureRoot, "prefect-client"),
       PREFECT_RESULTS_LOCAL_STORAGE_PATH: join(fixtureRoot, "prefect-results"),
       OC_AUTOMATION_RUNTIME_OWNER: "e2e-owner",
-      OC_AUTOMATION_CONCURRENCY: "4",
+      OC_AUTOMATION_CONCURRENCY: String(automationConcurrency),
       OC_HANDS_PROVIDER: "omnigent",
       OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
       OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
