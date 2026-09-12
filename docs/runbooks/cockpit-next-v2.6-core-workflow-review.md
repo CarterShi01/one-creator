@@ -43,7 +43,7 @@ npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.
 
 ## 2. 真实 Cockpit Next 体验路径
 
-正式 revision 发布后，用桌面浏览器登录 <https://oc-next.enjoyapier.cloud/>。若该 tag 尚未发布，先执行第 1 节，
+正式 revision 发布后，用桌面浏览器登录 <https://oc.enjoyapier.cloud/>。若该 tag 尚未发布，先执行第 1 节，
 不要把当前公网旧 revision 当成本次候选结论。
 
 ### A. Root Task 与执行 DAG

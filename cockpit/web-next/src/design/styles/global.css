@@ -362,16 +362,6 @@ li[data-state="checking"] .oc-trace-node {
   gap: 1rem;
 }
 
-.oc-legacy-link {
-  min-height: 44px;
-  padding: 0.7rem 0;
-  color: white;
-  border-bottom: 1px solid #73cbd1;
-  font-size: 0.82rem;
-  font-weight: 650;
-  text-decoration: none;
-}
-
 .oc-preview-link {
   min-height: 44px;
   padding: 0.7rem 0;
@@ -382,10 +372,6 @@ li[data-state="checking"] .oc-trace-node {
 }
 
 .oc-preview-link:hover {
-  color: #a6e5e8;
-}
-
-.oc-legacy-link:hover {
   color: #a6e5e8;
 }
 

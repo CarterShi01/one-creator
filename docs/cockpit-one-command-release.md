@@ -3,7 +3,7 @@ doc: runbook
 title: "oc-cockpit 一句话发布入口"
 status: current
 summary: "把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。"
-last_reconciled: "2026-08-27"
+last_reconciled: "2026-09-12"
 ---
 
 # oc-cockpit 一句话发布入口
@@ -25,7 +25,7 @@ Hand release、刷新核心机 OC App/Runner/Hermes Cockpit，再通过 `rsync` 
 |---|---|---|---|
 | 核心机 repo | `tools/release-cockpit.sh` | repo 管理 | 一句话入口，验收 + 编译 Hand release + 重启单一门面 + 同步 `cockpit/` + 触发北京发布 |
 | 北京机工作区 | `cockpit/release-remote.sh` | `deploy` 可执行 | 构建 web、发布静态文件、重建 gateway/panel、做本地验收 |
-| 北京机静态根 | `/var/www/oc-cockpit` | Docker 写入 | nginx 实际服务的静态目录 |
+| 北京机静态根 | `/var/www/oc-cockpit-next/current` | release 脚本原子切换 | nginx 实际服务的 immutable Web revision |
 
 ## 为什么不再经过 `oc-cockpit` 投递仓
 
@@ -44,7 +44,7 @@ Hand release、刷新核心机 OC App/Runner/Hermes Cockpit，再通过 `rsync` 
 - `docker-compose.override.yml`
 - `tailscale-state/`
 - `tailscale-panel-state/`
-- `web-dist/`
+- `web-next-dist/`
 
 因此改动只替换源码与部署脚本，不碰运行态密钥与 sidecar 状态。
 北京机若保留本地 `docker-compose.override.yml`,正式发布会按它解析后的有效拓扑启动，
@@ -73,8 +73,8 @@ OC_COCKPIT_REMOTE_RELEASE_SCRIPT=release-remote.sh
 
 - `/home/deploy/oc-cockpit` 目录存在，属主 `deploy`
 - `deploy` 在 `docker` 组
-- `/var/www/oc-cockpit` 可由 Docker bind mount 写入
-- nginx 已指向 `/var/www/oc-cockpit`
+- `/var/www/oc-cockpit-next/releases` 可写
+- canonical Nginx 安装器可更新 `oc.enjoyapier.cloud` 站点
 
 不再要求:
 

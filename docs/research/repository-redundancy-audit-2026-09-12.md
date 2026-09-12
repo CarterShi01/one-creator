@@ -80,15 +80,15 @@ Startup Catalog 自测现在要求每个登记路径都受 Git 跟踪；`depreca
 
 | 路径/组 | 分类 | 生产/测试证据 | 处理 |
 | --- | --- | --- | --- |
-| `cockpit/web/**` | 保留 | ADR 0132 保留 Legacy 产品；`cockpit/deploy-web.sh`、Compose `web`、CI 和 UI contract 仍直接使用 | 不删 |
-| `cockpit/web-next/**` | 保留 | 独立 `oc-next` 产品、唯一 Persona System E2E、独立不可变 release | 不删 |
+| `cockpit/web/**` | 已删除 | ADR 0138 选择 Next 为唯一 canonical Web | 已退役 |
+| `cockpit/web-next/**` | 保留 | canonical 产品、唯一 Persona System E2E、不可变 release | 不删 |
 | `cockpit/frontend-core/**`、`cockpit/contract/**` | 保留 | Next 和 Panel 的构建/合同输入 | 不删 |
-| `cockpit/deploy-web.sh`、`cockpit/release-remote.sh`、`tools/release-cockpit.sh` | 保留 | 当前 Legacy + Gateway/Panel 发布链 | 不删、不合并 |
-| `cockpit/deploy-web-next.sh`、`tools/release-cockpit-next.sh` | 保留 | 当前 Next 独立发布链 | 不删、不合并 |
-| `cockpit/operations/*cutover*`、`*legacy*` | 保留 | ADR 0132 要求 dormant、Founder-gated，仍是审计/回退集合 | 不拆散 |
-| `cockpit/web/ui-contract/**` | 保留/待迁移 | 在线 Legacy 产品回归面；部分仍被 CI 和 Provider Journey 使用 | 退役决策前不删 |
-| `tools/publish-cockpit.sh` | 待外部验证 | 默认硬停用，仓内无现役 caller；但历史兼容 remote 可能仍用于归档恢复 | 北京机与远端引用核清后再删 |
-| `tools/oc-cockpit-release.beijing-root.sh` | 待外部验证 | 已被 deploy 用户的 `release-remote.sh` 替代；曾安装到 `/usr/local/sbin` | systemd/cron/sudoers/安装副本核清后再删 |
+| `cockpit/release-remote.sh`、`tools/release-cockpit.sh` | 保留 | canonical Web + Gateway/Panel 唯一完整发布链 | 不删 |
+| `cockpit/deploy-web-next.sh` | 保留 | canonical Web 的不可变 revision 发布实现 | 不删 |
+| Legacy/cutover/rollback 脚本与 Nginx 配置 | 已删除 | ADR 0138 禁止回退到退役产品 | 已退役 |
+| `cockpit/web/ui-contract/**` | 已删除 | canonical UI contract 与 System E2E 已覆盖现役产品 | 已退役 |
+| `tools/release-cockpit-next.sh` | 已删除 | 与完整发布入口重复且无 caller | 已合并到唯一发布链 |
+| `tools/publish-cockpit.sh`、`tools/oc-cockpit-release.beijing-root.sh` | 已删除 | 无现役仓内 caller；现役发布由 deploy 用户执行 | 已退役 |
 
 当前工作站和 WSL 无法解析 `beijing-idea-factory`，故没有把“仓内无调用”误当成“外部无调用”。
 
@@ -97,7 +97,7 @@ Startup Catalog 自测现在要求每个登记路径都受 Git 跟踪；`depreca
 ### 4.1 保留的 lockfile
 
 - 根 `uv.lock`：Python 可复现环境，CI 使用 `uv sync --frozen`；已清除不再受支持的 Python 3.11 分支。
-- `cockpit/{gateway,panel,web,web-next}/package-lock.json`：四个独立 package/Docker build 输入，不是重复锁。
+- `cockpit/{gateway,panel,web-next}/package-lock.json`：三个独立 package/Docker build 输入，不是重复锁。
 - `experiments/*/package-lock.json`：对应两个不同且仍可构建的实验；退役整个实验前不能只删 lock。
 - Hermes、Omnigent、Happy 的 `source.lock.yaml`：锁定不同上游和构建目标，由 source manager 与运行布局门消费。
 
