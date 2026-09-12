@@ -109,6 +109,7 @@ Prefect ── Task Automation ─┘                    │
 | 文件 | 摘要 |
 |---|---|
 | [`50-delivery/delivery.md`](50-delivery/delivery.md) | Distribution 只安装 Hand 连接 OC App 所需的静态引导物；服务端自动化不下发到客户端。 |
+| &nbsp;&nbsp;↳ [`50-delivery/external-source-supply.md`](50-delivery/external-source-supply.md) | 外部来源按包依赖、固定源码、运行时工具和研究引用四种模式供给；上游正文不以普通 Git 文件混入 OC 自有源码。 |
 | &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | 一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。 |
 
 ### 60-data/ — 每类事实由谁解释、物理上放在哪里、怎样隔离、备份与恢复
@@ -132,13 +133,14 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`80-verification/verification.md`](80-verification/verification.md) | 验证从纯规则、模块边界、Contexture 编译和生成物漂移逐级扩展到 Kanboard、Omnigent、Prefect 与真实模型旅程。 |
 | &nbsp;&nbsp;↳ [`80-verification/documentation.md`](80-verification/documentation.md) | 设计文档只写当前系统，按九个读者分区组织；schema、canon、owns、活锚点、术语与生成索引共同防止遗漏、重复和漂移。 |
-| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | 系统 E2E 只从 Cockpit Next 进入，以真人可见操作贯穿真实 Panel、OC App 与权威存储，并按 contract/full 两种环境保真度留下可复核证据。 |
+| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | 系统 E2E 只从 Cockpit Next 进入；contract 是快速协议预检，Agent/Hand 语义只能由真实 Codex/Pi 的 Full Journey 裁决。 |
 
-### 未归枝(1 篇,待消化)
+### 未归枝(2 篇,待消化)
 
 > 这些章节还没有进入任何设计分区。它们不是现状的一部分,只是尚未重写完。
 
 | 文件 | 摘要 |
 |---|---|
+| [`contexture-process-members-adaptation.md`](contexture-process-members-adaptation.md) | Contexture 0.16 用 PreProcess/PostProcess 取代 Publication 并给框架指令加上固定强调标记；OC 保留自己的 Publication 业务命名，只换基类与关键字。 |
 | [`work-planning-two-stage-disclosure.md`](work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
 <!-- DOC-INDEX:END -->
