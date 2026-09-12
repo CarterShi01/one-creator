@@ -86,7 +86,7 @@ def main() -> int:
             assert b"--agent pi" in setup and base.encode() in setup
             assert b"https://studio.enjoyapier.cloud" in setup
             redirect = _request(base + "/setup-redirect.js").read()
-            assert b"oc-next.enjoyapier.cloud" in redirect
+            assert b"https://oc.enjoyapier.cloud/link" in redirect
             assert b'new URL("/setup"' in redirect
             try:
                 _request(base + "/v1/distribution/targets/claude-code/manifest")

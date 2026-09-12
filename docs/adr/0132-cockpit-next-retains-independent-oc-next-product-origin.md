@@ -1,7 +1,7 @@
 ---
 id: "0132"
 title: "Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名"
-status: accepted
+status: superseded
 date: 2026-09-04
 decision: "将 https://oc-next.enjoyapier.cloud 保持为 Cockpit Next 的独立产品入口；https://oc.enjoyapier.cloud 继续承载现有 Cockpit。本阶段取消 canonical 域名切换、oc-legacy 回退域名和 Legacy 退役，不把已暂存但未激活的 canonical artifact 视为线上版本。"
 why: "Founder 明确选择先保持当前 oc-next 形态。Next 已作为新产品完成桌面 Web 与可安装移动 Web 的功能和质量闭环；为一次不再需要的域名接管继续引入 DNS、证书、切换和观察窗口，只会增加运行风险而不增加当前产品价值。"
@@ -9,10 +9,14 @@ design_refs: [cockpit, delivery, verification]
 deciders: [founder]
 tags: [cockpit, web, pwa, delivery, origin, migration, legacy]
 project: "one-creator"
-superseded_by: null
+superseded_by: "0138"
 depends_on: ["0131"]
 related_to: ["0071", "0091", "0122"]
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0138](0138-cockpit-next-becomes-the-single-canonical-web.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0132. Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名
 

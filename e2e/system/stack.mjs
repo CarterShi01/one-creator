@@ -741,7 +741,6 @@ try {
     VITE_APP_CHANNEL: "next-system-e2e",
     VITE_BUILD_REVISION: "system-e2e",
     VITE_APP_VERSION: "system-e2e",
-    VITE_LEGACY_ORIGIN: "https://legacy.invalid",
     VITE_OMNIGENT_WORKBENCH_URL: "https://workbench.invalid/",
     VITE_OMNIGENT_SSO_ENABLED: "0",
   });

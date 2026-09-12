@@ -1,7 +1,7 @@
 # oc-cockpit 北京机(公网)部署 —— ADR 0072 隧道形态
 #
 # 拓扑:
-#   浏览器 → nginx(宿主,80/443)→ oc.enjoyapier.cloud  → / 静态(web-dist) + /api/ → panel:8787
+#   浏览器 → nginx(宿主,80/443)→ oc.enjoyapier.cloud  → / 静态(web-next-dist) + /api/ → panel:8787
 #   手     → nginx(宿主,80/443)→ mcp.enjoyapier.cloud → gateway:8790
 #                                                          │
 #                              tailscale gateway sidecar ─► OC App MCP facade
@@ -120,11 +120,12 @@ services:
   web:
     build:
       context: .
-      dockerfile: web/Dockerfile
+      dockerfile: web-next/Dockerfile
       args:
+        VITE_APP_ORIGIN: https://oc.enjoyapier.cloud
         VITE_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_WORKBENCH_URL:-}
         VITE_OMNIGENT_SSO_ENABLED: ${OC_OIDC_PROVIDER_ENABLED:-0}
     container_name: oc-web-build
     profiles: ["build"]
     volumes:
-      - ./web-dist:/out
+      - ./web-next-dist:/out

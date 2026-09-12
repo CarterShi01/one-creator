@@ -41,7 +41,7 @@ for (const oldPath of [
   if (await exists(resolve(repo, oldPath))) failures.push(`${oldPath}: retired E2E namespace still exists`);
 }
 
-for (const packagePath of ["cockpit/web/package.json", "cockpit/web-next/package.json"]) {
+for (const packagePath of ["cockpit/web-next/package.json"]) {
   const document = JSON.parse(await readFile(resolve(repo, packagePath), "utf8"));
   for (const name of Object.keys(document.scripts ?? {})) {
     if (/(^|:)e2e(?::|$)/i.test(name)) failures.push(`${packagePath}: secondary E2E script ${name}`);

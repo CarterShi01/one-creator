@@ -28,7 +28,7 @@ services:
     - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}
     - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for
       bootstrap stamping}
-    - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc-next.enjoyapier.cloud/link}
+    - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc.enjoyapier.cloud/link}
     - OC_RUNTIME_PUBLIC_URL=${OC_RUNTIME_PUBLIC_URL:-https://studio.enjoyapier.cloud}
     - OC_HERMES_SCHEDULE_URL=http://cron-hermes:8645
     - OC_HERMES_SCHEDULE_KEY=${OC_CRON_HERMES_KEY:-}

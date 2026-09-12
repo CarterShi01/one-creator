@@ -1,13 +1,10 @@
 schema_version: 1
 generated_from:
   - ../contract/surface.ts
-  - ../web/src/url.ts
-  - ../web/src/components/Shell.tsx
-  - ../web/scripts/capture-ui-baseline.mjs
+  - ../frontend-core/src/route.ts
+  - src/app/shell/CockpitNextApplication.tsx
 generated_at: "2026-09-01"
-legacy_origin: "https://oc.enjoyapier.cloud"
-next_origin: "https://oc-next.enjoyapier.cloud"
-default_origin: legacy
+canonical_origin: "https://oc.enjoyapier.cloud"
 
 support_states: [pending, skeleton, read, write-preview, complete, default-next, retired-legacy]
 

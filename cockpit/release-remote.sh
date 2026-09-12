@@ -58,15 +58,15 @@ need sha256sum
 
 cd "$APP_DIR"
 [ -f .env ] || die "missing $APP_DIR/.env"
-[ -x deploy-web.sh ] || die "missing executable deploy-web.sh"
+[ -x deploy-web-next.sh ] || die "missing executable deploy-web-next.sh"
 
 log "preflight"
 mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(tailscale|tailscale-panel|gateway|panel)$' || true)
 [ "${#RUNTIME_SERVICES[@]}" -gt 0 ] || die "no runtime services resolved from compose config"
 printf 'runtime services: %s\n' "${RUNTIME_SERVICES[*]}"
 
-log "build web + publish static"
-bash deploy-web.sh
+log "build and publish canonical web"
+bash deploy-web-next.sh
 
 log "recreate runtime services"
 # Tailscale auth keys may be one-shot. Their long-lived identity lives in the

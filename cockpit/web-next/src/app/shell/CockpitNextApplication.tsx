@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CockpitApiError, canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
-import { legacyHref } from "@/legacy-bridge";
 import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
@@ -15,7 +14,6 @@ import { activeDomain, activeNavigationLeaf, navigationBranches, type DomainId }
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 const M9WorkbenchSurface = lazy(() => import("@/surfaces/workbench").then((module) => ({ default: module.M9WorkbenchSurface })));
 
-const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
 
@@ -96,8 +94,7 @@ function SurfaceWorkspace({ route, active }: {
     <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
     {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>WORKBENCH</span><h1>正在载入工作台</h1><p>现场与 Agent 工作区只在进入工作台时载入。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : surface.surfaceId === "space.tasks" ? <SpaceTasksSurface route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
-      reason="这个产品面仍在 Next 的实施队列中。迁移期可携带当前位置继续使用现有 Cockpit。"
-      legacyHref={legacyHref(window.location.href, legacyOrigin)}
+      reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。"
     />}
   </div>;
 }
@@ -247,7 +244,7 @@ export function CockpitNextApplication() {
     return () => { window.removeEventListener("cockpit-authentication-required", refresh); window.removeEventListener("cockpit-platform-resume", refresh); document.removeEventListener("visibilitychange", resume); };
   }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button><a href={legacyHref(window.location.href, legacyOrigin)}>打开现有 Cockpit</a></main>;
+  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;
   const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
   return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => void principal.refetch()); }} /></WorkspaceUiProvider></PreferencesProvider>;

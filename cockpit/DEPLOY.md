@@ -31,11 +31,11 @@ curl -fsS http://127.0.0.1:8932/oc | head
 
 ```dotenv
 OC_APP_BASE_URL=http://<core-tailnet-ip>:8932
-OC_PANEL_PUBLIC_URL=https://oc-next.example.com
+OC_PANEL_PUBLIC_URL=https://oc.example.com
 OC_OMNIGENT_WORKBENCH_URL=https://runtime.example.com
 OC_COOKIE_SECURE=1
 OC_OIDC_PROVIDER_ENABLED=1
-OC_OIDC_ISSUER=https://oc-next.example.com/api/oidc
+OC_OIDC_ISSUER=https://oc.example.com/api/oidc
 OC_OMNIGENT_OIDC_CLIENT_ID=omnigent-cockpit
 OC_OMNIGENT_OIDC_CLIENT_SECRET=<server-only random secret>
 OC_OMNIGENT_OIDC_REDIRECT_URI=https://runtime.example.com/auth/callback
@@ -84,12 +84,11 @@ npm --prefix cockpit/gateway run build
 npm --prefix cockpit/gateway run smoke
 npm --prefix cockpit/panel run build
 npm --prefix cockpit/panel test
-OC_UI_CONTRACT_WORKBENCH_SSO=1 npm --prefix cockpit/web run test:ui-contract -- ui-contract/workbench-sso.spec.ts
+npm --prefix cockpit/web-next run test:ui-contract
 docker compose config
 docker compose -f cockpit/docker-compose.yml config
 python3 ops/generate_runtime.py --check
 ```
 
-`deploy-web.sh` 会幂等安装 `operations/performance.nginx.conf` 到公网 nginx 的 HTTPS
-`server`，以压缩 Vite 的 JS/CSS 以及 Panel JSON；不要把 `text/event-stream` 加进 gzip 类型。
-发布脚本会从公网读取当前 JS 并断言 `Content-Encoding: gzip`，避免配置存在但未生效。
+`deploy-web-next.sh` 将构建写入不可变 release 目录，原子更新 `current` 指针，并安装 canonical
+Nginx 配置。发布脚本会从公网读取当前 JS 并断言 `Content-Encoding: gzip`，避免配置存在但未生效。

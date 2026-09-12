@@ -10,12 +10,10 @@
 
 ## 全量盘点并清理仓库冗余实现
 
-- **状态**:▶ 非 `oc_app` 静态盘点与首批安全收敛已完成；外部运行态候选待验证 ·
+- **状态**:▶ Cockpit Legacy 已完成仓内退役；其余外部运行态候选待验证 ·
   **归属**:architect / repository-hygiene
-- **范围**:不改变当前线上行为地盘点并收敛仓库中的历史与重复实现，至少覆盖：① Cockpit
-  双产品链路：`cockpit/web-next` 已完成 Surface 功能迁移，但 ADR 0132 明确保留独立的
-  `oc-next` 与 Legacy `oc` 产品入口；Legacy 源码、发布、测试和 dormant 回退资产在新 Founder
-  决策前不得删除，只清理有停用证据的旧 helper 并修正文档/治理漂移；②
+- **范围**:盘点并收敛仓库中的历史与重复实现，至少覆盖：① Cockpit Web 已按 ADR 0138 收敛为
+  `cockpit/web-next` 单一 canonical 产品，删除 Legacy 源码、发布、测试和 dormant fallback；②
   `ops/`、`distribution/`、`tools/` 中约 4–5 万行配置/运维资产，逐项区分线上仍在用的
   部署/恢复/探针合同、仅测试或演练、生成物、依赖锁文件和已失效的历史实现；③ 线上
   `oc_app` 的模块、adapter、route、provider glue 与重复存储/兼容路径，核对真实 import、
@@ -25,10 +23,10 @@
   实现不纳入 OC 自有代码清理范围，除非确认是 OC 自己复制且已不再被组件运行链使用。
 - **当前结果**:逐组 inventory 已覆盖双 Web、生成物/lockfile、`ops/`、`distribution/`、`tools/`；
   已纠正双产品真相、收敛 Python 3.11 锁定冗余、修复 Infra 生成来源和断裂 MCP wire 工具。
-  Legacy Web、各 package lock、Ops/Distribution 投影与发布资产均有当前消费者，保留；六组 Hand
+  Cockpit Legacy Web 与专属运维资产已退役；现役 package lock、Ops/Distribution 投影与发布资产保留；六组 Hand
   runtime/architecture 发布包已按当前编译输入重建，并新增确定性 freshness 常驻门。
-- **下一步**:在可达核心/北京/Singapore 宿主核旧 Cockpit wrapper、两个 tunnel compat copy 和
-  一次性迁移的真实安装/完成状态；先迁移 Provider Journey/workflow seam 断言再删测试脚手架。
+- **下一步**:在可达核心/北京/Singapore 宿主核两个 tunnel compat copy 和一次性迁移的真实安装/完成状态；
+  继续迁移 workflow seam 断言再删其测试脚手架。
   `oc_app/**` 按本轮 Founder 指令排除，另行授权后审计。外部证据齐全前不删除上述候选。
 - **验收**:全量测试、生产启动/发布/回滚/恢复演练、核心 Founder E2E 和存储 Doctor
   通过；删除前后保留可追溯 commit 与可执行回退路径。

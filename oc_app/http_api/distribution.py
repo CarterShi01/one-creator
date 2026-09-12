@@ -107,7 +107,7 @@ class DistributionHttpApplication:
                 elif path == "/setup-redirect.js":
                     verification = __import__("os").environ.get(
                         "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc-next.enjoyapier.cloud/link",
+                        "https://oc.enjoyapier.cloud/link",
                     )
                     value = self.api.setup_redirect(verification)
                 else:

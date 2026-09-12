@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Independent preview release. It never deploys Legacy, restarts Panel/Gateway, or pulls Git.
+# Canonical web-only release. It does not restart Panel or Gateway.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,7 +33,7 @@ else
   printf '\n== local verification explicitly skipped; use only after the same revision passed verify ==\n'
 fi
 
-printf '\n== sync isolated Next payload ==\n'
+printf '\n== sync canonical web payload ==\n'
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR/contract' '$REMOTE_APP_DIR/frontend-core' '$REMOTE_APP_DIR/web-next' '$REMOTE_APP_DIR/operations'"
 rsync -az --delete \
   -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
@@ -48,26 +48,19 @@ rsync -az --delete \
 rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
   "$ROOT/cockpit/deploy-web-next.sh" "$BEIJING_HOST:$REMOTE_APP_DIR/deploy-web-next.sh"
 rsync -az -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
-  "$ROOT/cockpit/operations/cockpit-next.nginx.conf.example" \
-  "$ROOT/cockpit/operations/cockpit-next.nginx.tls.conf.example" \
+  "$ROOT/cockpit/operations/cockpit-canonical-next.nginx.conf" \
   "$ROOT/cockpit/operations/oc-cockpit-next-app.conf" \
   "$ROOT/cockpit/operations/oc-device-setup.conf" \
   "$ROOT/cockpit/operations/install-cockpit-next-nginx.sh" \
   "$BEIJING_HOST:$REMOTE_APP_DIR/operations/"
 
-printf '\n== publish only /var/www/oc-cockpit-next ==\n'
+printf '\n== publish canonical Cockpit web ==\n'
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
   "cd '$REMOTE_APP_DIR' && OC_NEXT_BUILD_REVISION='$REVISION' OC_NEXT_APP_VERSION='$APP_VERSION' bash deploy-web-next.sh"
 
-if [ "${OC_NEXT_INSTALL_NGINX:-0}" = "1" ]; then
-  printf '\n== first-install oc-next nginx + TLS ==\n'
-  ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
-    "cd '$REMOTE_APP_DIR' && bash operations/install-cockpit-next-nginx.sh"
-fi
-
 printf '\n== public smoke ==\n'
-curl -fsS https://oc-next.enjoyapier.cloud/ | grep -q 'Cockpit Next'
-curl -fsS https://oc-next.enjoyapier.cloud/ | grep -q "oc-build-revision.*$REVISION"
-curl -fsS https://oc-next.enjoyapier.cloud/api/health | grep -q '"ok":true'
-curl -fsS 'https://oc-next.enjoyapier.cloud/non-existent-spa-route?x=1' | grep -q 'Cockpit Next'
-printf 'Cockpit Next released revision=%s origin=https://oc-next.enjoyapier.cloud/\n' "$REVISION"
+curl -fsS https://oc.enjoyapier.cloud/ | grep -q 'Cockpit Next'
+curl -fsS https://oc.enjoyapier.cloud/ | grep -q "oc-build-revision.*$REVISION"
+curl -fsS https://oc.enjoyapier.cloud/api/health | grep -q '"ok":true'
+curl -fsS 'https://oc.enjoyapier.cloud/non-existent-spa-route?x=1' | grep -q 'Cockpit Next'
+printf 'Cockpit released revision=%s origin=https://oc.enjoyapier.cloud/\n' "$REVISION"

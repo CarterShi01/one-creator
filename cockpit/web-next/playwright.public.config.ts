@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.OC_NEXT_PUBLIC_BASE_URL ?? "https://oc-next.enjoyapier.cloud";
+const baseURL = process.env.OC_NEXT_PUBLIC_BASE_URL ?? "https://oc.enjoyapier.cloud";
 
 export default defineConfig({
   testDir: "./ui-contract",

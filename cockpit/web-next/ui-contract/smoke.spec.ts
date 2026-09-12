@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await mockM9WorkbenchApi(page);
 });
 
-test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ page }) => {
+test("M1 probe verifies bundle, API, principal and canonical release", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") consoleErrors.push(message.text());
@@ -23,10 +23,7 @@ test("M1 probe verifies bundle, API, principal and Legacy isolation", async ({ p
   await expect(page.getByText("已连接 · OC App facade")).toBeVisible();
   await expect(page.getByText("founder:e2e")).toBeVisible();
   await expect(page.getByText("通过", { exact: true })).toHaveCount(5);
-  await expect(page.getByRole("link", { name: /打开现有 Cockpit/ })).toHaveAttribute(
-    "href",
-    "https://oc.enjoyapier.cloud",
-  );
+  await expect(page.getByText("唯一 Cockpit Web 产物")).toBeVisible();
   await expect(page.getByRole("link", { name: "查看 M3 界面骨架" })).toHaveAttribute("href", "/milestones/m3");
   expect(consoleErrors).toEqual([]);
 });
@@ -955,8 +952,8 @@ test("390px layout remains usable and keyboard focus is visible", async ({ page 
   await page.goto("/milestones/m1");
   await expect(page.getByRole("main")).toBeVisible();
 
-  const legacy = page.getByRole("link", { name: /打开现有 Cockpit/ });
-  const box = await legacy.boundingBox();
+  const preview = page.getByRole("link", { name: "查看 M3 界面骨架" });
+  const box = await preview.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
 

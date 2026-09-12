@@ -9,13 +9,12 @@ const meta = {
     channel: "next",
     buildRevision: "3d1dac89",
     overallState: "passed",
-    legacyHref: "https://oc.enjoyapier.cloud",
     onRetry: () => undefined,
     lines: [
       { label: "Next bundle", state: "passed", detail: "revision 3d1dac89" },
       { label: "Panel API", state: "passed", detail: "已连接 · OC App facade" },
       { label: "Principal", state: "passed", detail: "founder:owner" },
-      { label: "Legacy isolation", state: "passed", detail: "独立 origin；没有导入 Legacy UI" },
+      { label: "Canonical release", state: "passed", detail: "唯一 Cockpit Web 产物" },
     ],
   },
 } satisfies Meta<typeof DeploymentProbeView>;
@@ -32,7 +31,7 @@ export const Failed: Story = {
       { label: "Next bundle", state: "passed", detail: "revision 3d1dac89" },
       { label: "Panel API", state: "failed", detail: "/health 返回 HTTP 502" },
       { label: "Principal", state: "failed", detail: "/me 返回 HTTP 502" },
-      { label: "Legacy isolation", state: "passed", detail: "独立 origin；没有导入 Legacy UI" },
+      { label: "Canonical release", state: "passed", detail: "唯一 Cockpit Web 产物" },
     ],
   },
 };
@@ -44,7 +43,7 @@ export const Checking: Story = {
       { label: "Next bundle", state: "passed", detail: "revision local" },
       { label: "Panel API", state: "checking", detail: "正在验证" },
       { label: "Principal", state: "checking", detail: "正在验证" },
-      { label: "Legacy isolation", state: "passed", detail: "独立 origin；没有导入 Legacy UI" },
+      { label: "Canonical release", state: "passed", detail: "唯一 Cockpit Web 产物" },
     ],
   },
 };

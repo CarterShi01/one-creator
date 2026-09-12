@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and atomically publish only Cockpit Next. Legacy static files and services are untouched.
+# Build and atomically publish the canonical Cockpit web application.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,8 +9,7 @@ ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 REVISION="${OC_NEXT_BUILD_REVISION:-$(date -u +%Y%m%dT%H%M%SZ)}"
 APP_VERSION="${OC_NEXT_APP_VERSION:-$(git -C "$HERE/.." describe --tags --abbrev=0 2>/dev/null || printf 'dev')}"
 APP_CHANNEL="${OC_NEXT_APP_CHANNEL:-next}"
-APP_ORIGIN="${OC_NEXT_APP_ORIGIN:-https://oc-next.enjoyapier.cloud}"
-LEGACY_ORIGIN="${OC_NEXT_LEGACY_ORIGIN:-https://oc.enjoyapier.cloud}"
+APP_ORIGIN="${OC_NEXT_APP_ORIGIN:-https://oc.enjoyapier.cloud}"
 ACTIVATE="${OC_NEXT_ACTIVATE:-1}"
 OMNIGENT_SSO_ENABLED="${OC_NEXT_OMNIGENT_SSO_ENABLED:-1}"
 
@@ -29,15 +28,9 @@ esac
 case "$APP_CHANNEL" in next) ;; *) echo "refusing unexpected OC_NEXT_APP_CHANNEL: $APP_CHANNEL" >&2; exit 2;; esac
 case "$ACTIVATE" in 0|1) ;; *) echo "OC_NEXT_ACTIVATE must be 0 or 1" >&2; exit 2;; esac
 case "$OMNIGENT_SSO_ENABLED" in 0|1) ;; *) echo "OC_NEXT_OMNIGENT_SSO_ENABLED must be 0 or 1" >&2; exit 2;; esac
-case "$APP_ORIGIN|$LEGACY_ORIGIN" in
-  https://oc-next.enjoyapier.cloud\|https://oc.enjoyapier.cloud) ;;
-  https://oc.enjoyapier.cloud\|https://oc-legacy.enjoyapier.cloud)
-    [ "$ACTIVATE" = 0 ] || {
-      echo "canonical artifacts must be staged with OC_NEXT_ACTIVATE=0 and activated only by cutover-cockpit-next.sh" >&2
-      exit 2
-    }
-    ;;
-  *) echo "refusing unsupported app/Legacy origin pair: $APP_ORIGIN | $LEGACY_ORIGIN" >&2; exit 2;;
+case "$APP_ORIGIN" in
+  https://oc.enjoyapier.cloud) ;;
+  *) echo "refusing unsupported canonical app origin: $APP_ORIGIN" >&2; exit 2;;
 esac
 
 can_sudo() {
@@ -55,7 +48,6 @@ docker build \
   --build-arg "VITE_APP_CHANNEL=$APP_CHANNEL" \
   --build-arg "VITE_APP_ORIGIN=$APP_ORIGIN" \
   --build-arg "VITE_APP_VERSION=$APP_VERSION" \
-  --build-arg "VITE_LEGACY_ORIGIN=$LEGACY_ORIGIN" \
   --build-arg VITE_API_BASE=/api \
   --build-arg "VITE_BUILD_REVISION=$REVISION" \
   --build-arg VITE_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud/ \
@@ -97,9 +89,10 @@ PUBLISHED_SHA="$(docker run --rm -e REVISION="$REVISION" -v "$DST:/target:ro" "$
 [ "$SOURCE_SHA" = "$PUBLISHED_SHA" ] || { echo "published index mismatch" >&2; exit 1; }
 
 if [ "$ACTIVATE" = 1 ]; then
-  printf 'Cockpit Next published revision=%s index_sha=%s root=%s/current app_origin=%s legacy_origin=%s\n' \
-    "$REVISION" "$SOURCE_SHA" "$DST" "$APP_ORIGIN" "$LEGACY_ORIGIN"
+  bash "$HERE/operations/install-cockpit-next-nginx.sh"
+  printf 'Cockpit published revision=%s index_sha=%s root=%s/current app_origin=%s\n' \
+    "$REVISION" "$SOURCE_SHA" "$DST" "$APP_ORIGIN"
 else
-  printf 'Cockpit Next staged revision=%s index_sha=%s root=%s/releases/%s app_origin=%s legacy_origin=%s\n' \
-    "$REVISION" "$SOURCE_SHA" "$DST" "$REVISION" "$APP_ORIGIN" "$LEGACY_ORIGIN"
+  printf 'Cockpit staged revision=%s index_sha=%s root=%s/releases/%s app_origin=%s\n' \
+    "$REVISION" "$SOURCE_SHA" "$DST" "$REVISION" "$APP_ORIGIN"
 fi

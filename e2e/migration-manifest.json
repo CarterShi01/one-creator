@@ -41,30 +41,6 @@
     { "source": "cockpit/web-next/e2e/release-quality.spec.ts", "current": "cockpit/web-next/ui-contract/release-quality.spec.ts", "classification": "release-contract", "targets": [] },
     { "source": "cockpit/web-next/e2e/smoke.spec.ts", "current": "cockpit/web-next/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "J09", "J10"] },
 
-    { "source": "cockpit/web/e2e/accessibility.spec.ts", "current": "cockpit/web/ui-contract/accessibility.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/assistant.spec.ts", "current": "cockpit/web/ui-contract/assistant.spec.ts", "classification": "legacy-ui-contract", "targets": ["J05"] },
-    { "source": "cockpit/web/e2e/breakpoints.spec.ts", "current": "cockpit/web/ui-contract/breakpoints.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/contracts.spec.ts", "current": "cockpit/web/ui-contract/contracts.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/create.spec.ts", "current": "cockpit/web/ui-contract/create.spec.ts", "classification": "legacy-ui-contract", "targets": ["J02"] },
-    { "source": "cockpit/web/e2e/cross-module-navigation.spec.ts", "current": "cockpit/web/ui-contract/cross-module-navigation.spec.ts", "classification": "legacy-ui-contract", "targets": ["J02", "J03", "J04", "J06"] },
-    { "source": "cockpit/web/e2e/deep-interaction.spec.ts", "current": "cockpit/web/ui-contract/deep-interaction.spec.ts", "classification": "legacy-ui-contract", "targets": ["J02", "J03", "J04", "J06"] },
-    { "source": "cockpit/web/e2e/design-system-migration.spec.ts", "current": "cockpit/web/ui-contract/design-system-migration.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/members-permissions.spec.ts", "current": "cockpit/web/ui-contract/members-permissions.spec.ts", "classification": "legacy-ui-contract", "targets": ["J01"] },
-    { "source": "cockpit/web/e2e/mock-authority-data.mjs", "current": "cockpit/web/ui-contract/mock-authority-data.mjs", "classification": "legacy-ui-contract-fixture", "targets": [] },
-    { "source": "cockpit/web/e2e/mock-partner-backend.mjs", "current": "cockpit/web/ui-contract/mock-partner-backend.mjs", "classification": "legacy-ui-contract-fixture", "targets": [] },
-    { "source": "cockpit/web/e2e/palette.spec.ts", "current": "cockpit/web/ui-contract/palette.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/partner-account-journey.spec.ts", "current": "cockpit/web/ui-contract/partner-account-journey.spec.ts", "classification": "legacy-ui-contract", "targets": ["J01"] },
-    { "source": "cockpit/web/e2e/performance-surfaces.spec.ts", "current": "cockpit/web/ui-contract/performance-surfaces.spec.ts", "classification": "legacy-ui-contract", "targets": ["J06", "J07", "J08"] },
-    { "source": "cockpit/web/e2e/project-tasks.spec.ts", "current": "cockpit/web/ui-contract/project-tasks.spec.ts", "classification": "legacy-ui-contract", "targets": ["J03", "J04"] },
-    { "source": "cockpit/web/e2e/ref-routing.spec.ts", "current": "cockpit/web/ui-contract/ref-routing.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/runtime-center.spec.ts", "current": "cockpit/web/ui-contract/runtime-center.spec.ts", "classification": "legacy-ui-contract", "targets": ["J04"] },
-    { "source": "cockpit/web/e2e/runtime-workbench.spec.ts", "current": "cockpit/web/ui-contract/runtime-workbench.spec.ts", "classification": "legacy-ui-contract", "targets": ["J01", "J04", "J05"] },
-    { "source": "cockpit/web/e2e/system-navigation.spec.ts", "current": "cockpit/web/ui-contract/system-navigation.spec.ts", "classification": "legacy-ui-contract", "targets": ["J09", "J10"] },
-    { "source": "cockpit/web/e2e/task-sessions.spec.ts", "current": "cockpit/web/ui-contract/task-sessions.spec.ts", "classification": "legacy-ui-contract", "targets": ["J03", "J04"] },
-    { "source": "cockpit/web/e2e/team-panorama.spec.ts", "current": "cockpit/web/ui-contract/team-panorama.spec.ts", "classification": "legacy-ui-contract", "targets": ["J07"] },
-    { "source": "cockpit/web/e2e/ui-actions.spec.ts", "current": "cockpit/web/ui-contract/ui-actions.spec.ts", "classification": "legacy-ui-contract", "targets": [] },
-    { "source": "cockpit/web/e2e/workbench-sso.spec.ts", "current": "cockpit/web/ui-contract/workbench-sso.spec.ts", "classification": "legacy-ui-contract", "targets": ["J01", "J04"] },
-
     { "source": "e2e/golden/automation.py", "current": "tools/verification/provider_journeys/automation.py", "classification": "provider-integration", "targets": ["J04"] },
     { "source": "e2e/golden/hand.py", "current": "tools/verification/provider_journeys/hand.py", "classification": "provider-integration", "targets": ["J03", "J04"] },
     { "source": "e2e/golden/resident.py", "current": "tools/verification/provider_journeys/resident.py", "classification": "provider-integration", "targets": ["J05"] },
@@ -77,12 +53,6 @@
       "path": "cockpit/web-next/ui-contract",
       "state": "retained",
       "reason": "browser-intercepted rendering, layout, accessibility and failure-state contracts"
-    },
-    {
-      "id": "legacy-ui-contract",
-      "path": "cockpit/web/ui-contract",
-      "state": "migration-inventory",
-      "reason": "Legacy UI parity evidence; delete each invariant only after its target Persona Journey is covered"
     },
     {
       "id": "provider-integration",

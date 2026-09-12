@@ -19,5 +19,5 @@ decisions:
     reason: "Aliases remain accepted by route codec and canonicalize with replace; they are not separate product surfaces."
   - scope: legacy-react-components-and-css
     decision: retire
-    reason: "Do not import into Next. ADR-0132 keeps the Legacy product live; retirement now requires a new Founder decision and cannot be inferred from Surface completion or M13."
+    reason: "ADR-0138 retires the first-generation Web after all product Surfaces reached complete; none of its source is imported here."
 open_unknowns: []

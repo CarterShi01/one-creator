@@ -231,7 +231,7 @@ class AccountHttpApplication:
                     )
                     verification = os.environ.get(
                         "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc-next.enjoyapier.cloud/link",
+                        "https://oc.enjoyapier.cloud/link",
                     ).rstrip("/")
                     result["verification_uri"] = verification
                     result["verification_uri_complete"] = (

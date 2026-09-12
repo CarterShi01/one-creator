@@ -7,7 +7,6 @@ import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
-const legacyOrigin = import.meta.env.VITE_LEGACY_ORIGIN ?? "https://oc.enjoyapier.cloud";
 
 function lineFromQuery(
   label: string,
@@ -47,7 +46,7 @@ function DeploymentProbe() {
       health.data?.facade ? "已连接 · OC App facade" : "已连接",
     ),
     lineFromQuery("Principal", principal.isPending, principal.error, principalDetail),
-    { label: "Legacy isolation", state: "passed", detail: "独立 origin；没有导入 Legacy UI" },
+    { label: "Canonical release", state: "passed", detail: "唯一 Cockpit Web 产物" },
   ];
 
   const checking = health.isPending || principal.isPending;
@@ -59,7 +58,6 @@ function DeploymentProbe() {
       buildRevision={buildRevision}
       overallState={checking ? "checking" : failed ? "failed" : "passed"}
       lines={lines}
-      legacyHref={legacyOrigin}
       previewHref="/milestones/m3"
       onRetry={() => {
         void health.refetch();

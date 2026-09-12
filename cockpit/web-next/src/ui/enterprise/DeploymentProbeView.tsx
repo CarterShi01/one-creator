@@ -13,7 +13,6 @@ export interface DeploymentProbeViewProps {
   buildRevision: string;
   overallState: ProbeState;
   lines: ProbeLine[];
-  legacyHref: string;
   previewHref?: string;
   onRetry: () => void;
 }
@@ -29,7 +28,6 @@ export function DeploymentProbeView({
   buildRevision,
   overallState,
   lines,
-  legacyHref,
   previewHref,
   onRetry,
 }: DeploymentProbeViewProps) {
@@ -53,7 +51,7 @@ export function DeploymentProbeView({
           <p className="oc-kicker">M1 · deployment checkpoint</p>
           <h1 id="probe-title">新座舱已经独立点亮。</h1>
           <p>
-            这一页只证明四件事：Next 产物、Panel API、当前身份和 Legacy 隔离。
+            这一页只证明四件事：Web 产物、Panel API、当前身份和 canonical 发布配置。
             业务页面将在后续 Milestone 逐面接入。
           </p>
         </div>
@@ -102,7 +100,6 @@ export function DeploymentProbeView({
         <div className="oc-probe-actions">
           {overallState === "failed" ? <Button variant="secondary" onClick={onRetry}>重新验证</Button> : null}
           {previewHref ? <a className="oc-preview-link" href={previewHref}>查看 M3 界面骨架</a> : null}
-          <a className="oc-legacy-link" href={legacyHref}>打开现有 Cockpit <span aria-hidden>↗</span></a>
         </div>
       </footer>
     </main>

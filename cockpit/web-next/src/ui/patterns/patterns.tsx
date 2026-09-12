@@ -143,13 +143,12 @@ export function EmbeddedWorkbenchBoundary({
   );
 }
 
-export function UnsupportedSurfaceHandoff({ title, reason, legacyHref }: { readonly title: string; readonly reason: string; readonly legacyHref: string }) {
+export function UnsupportedSurfaceHandoff({ title, reason }: { readonly title: string; readonly reason: string }) {
   return (
     <section className="oc-unsupported-handoff" aria-labelledby="unsupported-title">
       <p>Next 尚未接管</p>
       <h1 id="unsupported-title" tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
       <span>{reason}</span>
-      <a href={legacyHref}>在现有 Cockpit 中继续</a>
     </section>
   );
 }

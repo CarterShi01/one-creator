@@ -1,6 +1,6 @@
-# Cockpit Next Web
+# Cockpit Web
 
-Independent React/PatternFly application for the greenfield Cockpit migration.
+Canonical React/PatternFly application for Cockpit.
 
 ```bash
 npm install
@@ -23,8 +23,6 @@ a focused More sheet for Knowledge/System. Native iOS and Windows containers are
 Messages is the secretary-filtered attention surface. Assistant owns Chat, Automation, and Capabilities & Connections
 in that order; the last section reads the Information catalog rather than the Conversation Hermes inventory.
 
-Architecture rules are enforced by `scripts/check-architecture.mjs`; the migration control plane is validated by
-`scripts/validate-migration.mjs`. Frozen Legacy routes are golden-tested against the pure TypeScript package at
-`../frontend-core`. `npm run check:migration` validates the checked-in, reproducible migration metadata and its
-source files. Use `npm run check:migration:evidence` only on a release workstation provisioned with the frozen
-pre-Next screenshots, a11y report, Legacy test receipt, and Legacy bundle named in `migration/legacy-baseline.json`.
+Architecture rules are enforced by `scripts/check-architecture.mjs`; the route and action control plane is validated by
+`scripts/validate-migration.mjs`. Historical route aliases are golden-tested against the pure TypeScript package at
+`../frontend-core`. `npm run check:migration` validates the checked-in route and action metadata.

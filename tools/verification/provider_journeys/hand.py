@@ -2,7 +2,6 @@
 """GJ01 — one manual Task uses two Sessions owned by one registered Agent."""
 from __future__ import annotations
 
-import shutil
 import urllib.parse
 from pathlib import Path
 import sys
@@ -51,23 +50,6 @@ def run(h: Harness) -> None:
             h.command("gj01-task-context-contract", [sys.executable, "-m",
                       "oc_app.tests.check_work_context"], timeout=300).stdout[-500:],
         ))
-        project_playwright = (
-            REPO / "cockpit" / "web" / "node_modules" / ".bin" / "playwright"
-        )
-        # The system-wide `playwright` package is only the browser utility CLI
-        # on some developer hosts and has no `test` command.  Prefer this
-        # workspace's @playwright/test binary whenever dependencies are present.
-        playwright = (
-            str(project_playwright)
-            if project_playwright.is_file()
-            else (shutil.which("playwright") or str(project_playwright))
-        )
-        h.check("Cockpit embeds the direct Omnigent Workbench and deep-links Sessions", lambda: (
-            h.command("gj01-workbench-browser", [playwright, "test", "--config",
-                      "playwright.ui-contract.config.ts", "ui-contract/runtime-workbench.spec.ts"], cwd=REPO / "cockpit/web",
-                      timeout=1200).stdout[-500:]
-        ))
-
         if not h.full:
             h.check("real paid multi-Session phase", lambda: (_ for _ in ()).throw(
                 JourneySkip("contract mode stops before metered Omnigent turns")

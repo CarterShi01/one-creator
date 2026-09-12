@@ -9,7 +9,6 @@ import {
   resolveSurface,
   validateSurfaceManifest,
 } from "../../frontend-core/src/index";
-import { switchOrigin } from "../src/legacy-bridge/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
 import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
 import { mockM5Api, mockProbeApi } from "./fixtures";
@@ -120,12 +119,6 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   await expect(page).toHaveURL(/obj=project%3Aone$/);
 });
 
-test("origin switching preserves path, search and hash exactly", () => {
-  expect(switchOrigin("https://oc-next.example/surface?q=a%20b#detail", "https://oc.example")).toBe(
-    "https://oc.example/surface?q=a%20b#detail",
-  );
-});
-
 test("provider boundary accepts only a credential-free independent origin and opaque Session id", () => {
   expect(normalizeProviderOrigin("https://studio.example/", true, "https://oc.example")).toBe("https://studio.example/");
   expect(normalizeProviderOrigin("https://token@studio.example/", true, "https://oc.example")).toBeNull();
@@ -172,31 +165,19 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
-  expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud https://oc-next.enjoyapier.cloud");
-  expect(providerNginx).toContain("return 302 https://oc-next.enjoyapier.cloud/?omnigent_auth=complete");
+  expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud");
+  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/?omnigent_auth=complete");
   expect(deploy).toContain("OC_NEXT_OMNIGENT_SSO_ENABLED:-1");
   expect(deploy).toContain('VITE_OMNIGENT_SSO_ENABLED=$OMNIGENT_SSO_ENABLED');
 });
 
-test("canonical artifacts can only be staged and the gated cutover owns activation", async () => {
+test("canonical artifacts publish atomically without a Legacy fallback", async () => {
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
-  const cutover = await readFile(fileURLToPath(new URL("../../operations/cutover-cockpit-next.sh", import.meta.url)), "utf8");
-  const prepareLegacy = await readFile(fileURLToPath(new URL("../../operations/prepare-cockpit-legacy.sh", import.meta.url)), "utf8");
   expect(deploy).toContain("OC_NEXT_ACTIVATE:-1");
-  expect(deploy).toContain("canonical artifacts must be staged");
-  expect(deploy).toContain("https://oc-legacy.enjoyapier.cloud");
-  expect(cutover).toContain("--approve-canonical");
-  expect(cutover).toContain("locked candidate is not configured for the Legacy fallback origin");
-  expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.next" "$WEB_ROOT/current"');
-  expect(cutover).toContain('mv -Tf "$WEB_ROOT/current.rollback" "$WEB_ROOT/current"');
-  expect(cutover).toContain("local status=$?");
-  expect(cutover).toContain("trap - ERR");
-  expect(cutover).toContain('exit "$status"');
-  expect(prepareLegacy).toContain("must resolve to canonical ingress");
-  expect(prepareLegacy).toContain("refusing to overwrite immutable Legacy release");
-  expect(prepareLegacy).toContain("source is not the retained Legacy artifact");
-  expect(prepareLegacy).toContain("Legacy preparation failed; restored prior Nginx state and pointer");
-  expect(prepareLegacy.indexOf("certbot --nginx")).toBeLessThan(prepareLegacy.indexOf('mv -Tf "$ROOT/current.next" "$ROOT/current"'));
+  expect(deploy).toContain("https://oc.enjoyapier.cloud");
+  expect(deploy).toContain('mv -Tf "$DST/current.next" "$DST/current"');
+  expect(deploy).not.toContain("VITE_LEGACY_ORIGIN");
+  expect(deploy).not.toContain("oc-legacy.enjoyapier.cloud");
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {

@@ -1,9 +1,0 @@
-# Bootstrap HTTP site. The installer replaces this wrapper with the TLS wrapper
-# after the certificate exists; application rules live in one shared snippet.
-server {
-    listen 80;
-    listen [::]:80;
-    server_name oc-next.enjoyapier.cloud;
-
-    include /etc/nginx/snippets/oc-cockpit-next-app.conf;
-}
