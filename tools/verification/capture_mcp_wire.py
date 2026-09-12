@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "e2e" / "lib"))
+sys.path.insert(0, str(REPO / "tools" / "verification" / "deployment_contract"))
 import mcp_call  # noqa: E402
 
 

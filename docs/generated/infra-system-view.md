@@ -1,6 +1,6 @@
 # Infra — 系统跑在什么之上
 
-> ★下方全景自动生成★(`assets/views/gen_system_view.py`,勿手编)= 声明投影。
+> ★下方全景自动生成★(`tools/infra/gen_system_view.py`,勿手编)= 声明投影。
 > 模型见 [`docs/design/70-operations/operations.md`](../design/70-operations/operations.md);体检 `ops/observe/doctor.py`。
 
 <!-- SYSTEM-VIEW:START (auto, gen-system-view.py) -->

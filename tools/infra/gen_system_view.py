@@ -65,6 +65,7 @@ def main():
               "体检 `ops/observe/doctor.py`。\n")
     if os.path.isfile(readme):
         text = open(readme, encoding="utf-8").read()
+        text = text.replace("assets/views/gen_system_view.py", "tools/infra/gen_system_view.py")
         new = BLOCK_RE.sub(lambda _: wrapped, text) if BLOCK_RE.search(text) \
             else header + "\n" + wrapped + "\n"
     else:
