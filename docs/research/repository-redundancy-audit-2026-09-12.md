@@ -98,7 +98,7 @@ Startup Catalog 自测现在要求每个登记路径都受 Git 跟踪；`depreca
 
 - 根 `uv.lock`：Python 可复现环境，CI 使用 `uv sync --frozen`；已清除不再受支持的 Python 3.11 分支。
 - `cockpit/{gateway,panel,web-next}/package-lock.json`：三个独立 package/Docker build 输入，不是重复锁。
-- `experiments/*/package-lock.json`：对应两个不同且仍可构建的实验；退役整个实验前不能只删 lock。
+- 两个 Cockpit UI 隔离实验及其独立 `package-lock.json` 已在结论收录、生产路线确定且现役 caller 核清后整体退役。
 - Hermes、Omnigent、Happy 的 `source.lock.yaml`：锁定不同上游和构建目标，由 source manager 与运行布局门消费。
 
 ### 4.2 保留的生成/发布资产

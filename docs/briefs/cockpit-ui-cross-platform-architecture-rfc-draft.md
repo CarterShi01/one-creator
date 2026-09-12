@@ -77,7 +77,7 @@ related:
   custom slot 与 fit-content adapter；
 - PatternFly/UI5 app-specific gzip JS 分别约 54.47/166.08 kB；PatternFly/UI5 framework CSS 分别约
   66.38/14.60 kB。它们是未优化 PoC 数值，只用于决定下一轮拆包任务；
-- 详细证据：[`scenario-a-web-validation.md`](../../experiments/cockpit-enterprise-ui-poc/evidence/scenario-a-web-validation.md)；
+- 详细证据已收录在[历史研究报告](../research/cockpit-enterprise-ui-cross-platform-research-2026-09-01.md)第 14 节；原始 PoC 可从提交 `5c8d7bc752286c24671f8fa5340902d9ff59a463` 恢复；
 - 场景 B—F、真机/Windows 构建、完整 a11y、性能、许可与升级回归仍是最终 Decision 的必需条件。
 
 ## Rejected alternatives
@@ -123,12 +123,6 @@ related:
 | a11y 虚假通过 | axe + keyboard + VoiceOver/Narrator + high contrast + 200% scale |
 | 迁移风险 | production 继续冻结；未来逐 surface、双读截图/Contract、可回退，无 schema/data migration |
 
-## Remaining PoC scope
+## PoC scope closeout
 
-本轮研究授权已用于创建隔离实验并完成场景 A Web 子集。后续仍只允许：
-
-1. 在 `experiments/cockpit-enterprise-ui-poc/` 内完成场景 B—F；
-2. 为 PatternFly 与 UI5/Fiori 继续使用同一真实 fixture、route harness 和 scenario；
-3. 补齐 iOS/Windows、Omnigent、a11y、性能、升级与许可证据；
-4. 回填本 RFC 的最终分数、推荐/备选/否决理由；
-5. 再次 Founder Review 后才允许编写生产迁移计划。
+本轮研究授权创建了隔离实验并完成场景 A Web 子集。后续没有继续 B—F：生产实现选择了 PatternFly 并建立独立架构门，ADR-0131 又把当前产品范围收敛到桌面 Web 与可安装移动 Web，明确延期 Capacitor/iOS 与 Tauri/Windows。原型没有现役 CI、build、deploy 或 runtime caller，结论被收录后于 2026-09-12 退役。

@@ -13,7 +13,6 @@ related:
   - cockpit-next-frontend-implementation-standard.md
   - ../research/cockpit-enterprise-ui-cross-platform-research-2026-09-01.md
   - ../design/30-interfaces/cockpit-floorplan-system-v1.md
-  - ../../experiments/cockpit-enterprise-ui-poc/evidence/scenario-a-web-validation.md
 ---
 
 # Cockpit Next 全量前端迁移最终执行计划

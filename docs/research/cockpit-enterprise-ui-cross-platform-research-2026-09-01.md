@@ -386,10 +386,10 @@ packages/
 
 ## 12. Top 2 隔离 PoC 计划
 
-位置建议：
+当时的位置建议（原型已退役）：
 
 ```text
-experiments/cockpit-enterprise-ui-poc/
+[retired isolated PoC]
 ├── fixtures/algorithm-practice.ts
 ├── shared/route-harness.ts
 ├── patternfly/
@@ -428,8 +428,7 @@ experiments/cockpit-enterprise-ui-poc/
 
 ## 14. 第二阶段场景 A Web PoC 回填
 
-隔离原型已落在 [`experiments/cockpit-enterprise-ui-poc`](../../experiments/cockpit-enterprise-ui-poc/README.md)，
-实测详情见 [`scenario-a-web-validation.md`](../../experiments/cockpit-enterprise-ui-poc/evidence/scenario-a-web-validation.md)。
+隔离原型于 2026-09-01 随提交 `5c8d7bc752286c24671f8fa5340902d9ff59a463` 落地，并且之后没有独立修改。PatternFly 被生产 `web-next` 采用，UI5 保持研究备选；ADR-0131 关闭了当期 iOS/Windows 容器范围。原型在本节保留完整量化结论后于 2026-09-12 退役，原始源码和逐项证据仍可从该提交恢复。
 
 | 证据 | PatternFly | UI5/Fiori | 对判断的影响 |
 |---|---|---|---|

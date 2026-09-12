@@ -15,7 +15,7 @@ related:
 
 # Cockpit 前端专业化架构 RFC
 
-> 2026-08-31 决策记录：Founder 批准 A+B。架构路线、详细计划与在冻结边界内的生产迁移均获授权；无需逐阶段等待二次批准。隔离验证结果见 [`../../experiments/cockpit-ui-architecture-spike/VALIDATION.md`](../../experiments/cockpit-ui-architecture-spike/VALIDATION.md)。
+> 2026-08-31 决策记录：Founder 批准 A+B。架构路线、详细计划与在冻结边界内的生产迁移均获授权；无需逐阶段等待二次批准。隔离验证与生产迁移由提交 `61b31511277dec7c1f49847ea66454e8e49e0c9b` 一并落地；原型在结论进入本 RFC、生产迁移完成后于 2026-09-12 退役，完整源码仍可从该提交恢复。
 
 ## 0. Review 摘要
 
@@ -326,7 +326,7 @@ Omnigent 继续拥有 Terminal、Session、Files、Transcript、Diff、Agent 切
 
 ## 14. 隔离技术验证
 
-验证代码位于 `experiments/cockpit-ui-architecture-spike/`，不参与 Cockpit build、deploy 或 runtime。
+验证代码曾位于已退役的 `experiments/cockpit-ui-architecture-spike/`，从未参与 Cockpit build、deploy 或 runtime。该原型以 `master@9c0b3440` 为生产基线，在 2026-08-31 随提交 `61b31511277dec7c1f49847ea66454e8e49e0c9b` 引入且之后没有独立修改。
 
 ### 14.1 验证表面
 
@@ -353,7 +353,7 @@ Omnigent 继续拥有 Terminal、Session、Files、Transcript、Diff、Agent 切
 - 自动 a11y 无 blocker；Web Interface Guidelines 人工审查无未说明 blocker；
 - 所有限制和未验证项显式记录。
 
-验证结果在完成后填写到同目录 `VALIDATION.md`，不反向修改为“生产已验证”。
+历史结果：React/Vite 与 Storybook 构建通过；Standard、Tree、Workbench 在 1440×960、1024×820、390×844 以及 Light/Dark 下通过；三个代表页面的 axe 扫描均为 0 violation。该实验没有验证真实 API、Omnigent 登录/WS/Terminal/ACL、50+ 节点虚拟化、Team Graph、生产 bundle 或全站视觉基线，因此不构成生产验收。原始报告与源码可用上述提交恢复。
 
 ## 15. 风险与缓解
 

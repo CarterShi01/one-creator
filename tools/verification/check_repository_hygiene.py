@@ -17,6 +17,8 @@ RETIRED_PATHS = (
     "e2e/scenarios",
     "e2e/mock/mock_brain.py",
     "e2e/journeys/cmd-e2e.sh",
+    "experiments/cockpit-enterprise-ui-poc",
+    "experiments/cockpit-ui-architecture-spike",
     "oc_app/domains",
     "oc_app/read_models",
     "oc_app/tests/migration",
