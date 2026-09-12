@@ -74,7 +74,9 @@ def main() -> None:
         connections = {row["id"]: row for row in topology["connections"]}
         assert connections["oc-app"]["state"] == "connected"
         assert connections["lark-ingress"]["state"] == "declared"
-        assert connections["chubbyskills"]["state"] == "declared"
+        assert set(connections) == {
+            "lark-ingress", "feed-ingress", "oc-app", "web", "lark-outgress",
+        }
         first = app.ingest(source="lark", source_event_id="om_1", payload={"text": "需要回复"})
         duplicate = app.ingest(source="lark", source_event_id="om_1", payload={"text": "需要回复"})
         assert first["created"] is True and duplicate["created"] is False
