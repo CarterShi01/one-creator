@@ -20,8 +20,9 @@ delivery receipt。它的固定生命周期是：
 received → enriched → triaged → actioned → delivered → archived
 ```
 
-ContentIngress 与 ContentOutgress 是 Information 内部的富化和送达阶段，不是一级 Module。材料抽取实现位于
-`oc_app/modules/information/providers`，事务 Outbox 位于同一 Module 的 adapter 边界。
+ContentIngress 与 ContentOutgress 是 Information 内部的富化和送达阶段，不是一级 Module。材料抽取由
+Information Adapter 直接协调 VLM、可选文章提取器和显式 ASR command；未执行的第三方 Skill 源码不作为
+provider 能力展示。事务 Outbox 位于同一 Module 的 adapter 边界。
 
 外部 IM、RSS 和 webhook connector 位于 `hermes/instances/information/connectors`。它们只提交带传输幂等键的
 envelope，不持有 OC token，也不创建业务事件。Information Hermes 持久化 envelope 后启动固定

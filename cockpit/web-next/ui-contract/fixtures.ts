@@ -251,7 +251,6 @@ export async function mockM6TodayApi(page: Page) {
       { id: "lark-ingress", label: "飞书群消息", group: "inbound", kind: "connector", provider: "LangBot", description: "通过飞书长连接接收群消息。", state: "declared", source_ref: "hermes/instances/information/connectors/langbot/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
       { id: "feed-ingress", label: "新闻与订阅源", group: "inbound", kind: "connector", provider: "RSSHub", description: "周期采集异构新闻和订阅源。", state: "declared", source_ref: "hermes/instances/information/connectors/rsshub/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
       { id: "oc-app", label: "OC App · Contexture", group: "agent", kind: "tool-plane", provider: "OC MCP", description: "访问 One-Creator 权威业务对象。", state: "connected", source_ref: "hermes/instances/information/config.example.yaml", evidence: "Information Hermes tool plane: ready" },
-      { id: "chubbyskills", label: "多媒体内容工具", group: "processing", kind: "tool-bundle", provider: "ChubbySkills", description: "文章、视频和播客内容提取。", state: "declared", source_ref: "oc_app/modules/information/providers/chubbyskills/runtime.yaml", evidence: "本地声明存在；运行健康由系统页观测" },
       { id: "lark-outgress", label: "飞书回复与通知", group: "outbound", kind: "connector", provider: "Feishu OpenAPI", description: "消费 Information Outbox。", state: "declared", source_ref: "oc_app/modules/information/adapters/feishu_delivery.py", evidence: "本地声明存在；运行健康由系统页观测" },
     ],
   }) }));

@@ -66,17 +66,6 @@ components:
     migration_wave: W8
     status: migrated
 
-  - id: chubbyskills
-    class: product-adapter
-    lifecycle_owner: oc-app/information/providers/chubbyskills
-    authority: Material extraction implementation pinned for Content Ingress
-    consumers: [oc-app-information]
-    state_custody: [stateless-source-bundle]
-    current_paths: [oc_app/modules/information/providers/chubbyskills]
-    target_paths: [oc_app/modules/information/providers/chubbyskills]
-    migration_wave: W8
-    status: migrated
-
   - id: agentgateway
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/gateway

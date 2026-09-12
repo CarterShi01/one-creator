@@ -59,14 +59,6 @@ connections:
     description: 为 Officer 提供公网检索与来源读取能力。
     source_ref: hermes/instances/information/runtime.yaml
     toolset: web
-  - id: chubbyskills
-    label: 多媒体内容工具
-    group: processing
-    kind: tool-bundle
-    provider: ChubbySkills
-    description: 封装文章、视频、播客和社交媒体内容提取能力。
-    source_ref: oc_app/modules/information/providers/chubbyskills/runtime.yaml
-    presence_path: oc_app/modules/information/providers/chubbyskills/runtime.yaml
   - id: lark-outgress
     label: 飞书回复与通知
     group: outbound

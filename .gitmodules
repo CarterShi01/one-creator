@@ -1,6 +1,3 @@
-[submodule "external/tools/chubbyskills/upstream"]
-	path = external/tools/chubbyskills/upstream
-	url = https://github.com/chubbyguan/chubbyskills.git
 [submodule "docs/reference/team-sources/product-manager-skills"]
 	path = docs/reference/team-sources/product-manager-skills
 	url = https://github.com/deanpeters/Product-Manager-Skills.git
