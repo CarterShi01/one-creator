@@ -9,6 +9,8 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
+  let discoveredMachineRef = "";
+  let discoveredProject = "";
   observeTransport(page, transport);
 
   const confirm = async () => {
@@ -18,14 +20,29 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
   };
 
   try {
-    await test.step("C030 从运行配置创建一个默认停用的自动执行位", async () => {
+    await test.step("C030 Founder 先从机器与项目入口发现归属，再创建默认停用的自动执行位", async () => {
+      await enter(page, "/?v=onboarding", "机器与 Agent");
+      const machineRow = page.getByRole("row").filter({ hasText: "core-host" }).first();
+      await expect(machineRow).toBeVisible();
+      await expect(machineRow).toHaveAttribute("data-online", "true");
+      discoveredMachineRef = `machine://${(await machineRow.locator("[role=cell]").first().locator("small").textContent())?.trim() ?? ""}`;
+      expect(discoveredMachineRef).toBe("machine://core-host");
+
+      await enter(page, "/?v=map&kind=projects", "项目");
+      const projectLink = page.getByRole("link", { name: /系统端到端验证/ }).first();
+      await expect(projectLink).toBeVisible();
+      await projectLink.click();
+      await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
+      discoveredProject = new URL(page.url()).searchParams.get("obj")?.replace(/^project:/, "") ?? "";
+      expect(discoveredProject).toBe("system-e2e");
+
       await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
       await expect(page.getByText("Agent 运行服务：available")).toHaveCount(0);
       const create = page.locator("details").filter({ hasText: "新建自动执行位" });
       await create.getByText("＋ 新建自动执行位（高级）").click();
       await create.getByLabel("执行位 ID").fill("system-e2e-pi");
       await create.getByLabel("显示名称").fill("System E2E Pi");
-      await create.getByLabel("机器引用").fill("machine://core-host");
+      await create.getByLabel("机器引用").fill(discoveredMachineRef);
       await create.getByLabel("Agent 引用").fill("agent://system-e2e-pi");
       await create.getByLabel("兼容执行模板（高级）").fill("pi");
 
@@ -43,7 +60,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(runnerRow.getByRole("button", { name: /System E2E Pi.*system-e2e-pi/ })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C030", step: "runner-created-disabled", visible: "新自动执行位先以 disabled 状态出现，并显示 Machine → Hand → Agent 承载关系",
-        authority: { runner_ref: "system-e2e-pi", machine_ref: "machine://core-host", hand: "pi", agent_ref: "agent://system-e2e-pi", status: "disabled", revision: 1 },
+        authority: { runner_ref: "system-e2e-pi", machine_ref: discoveredMachineRef, project: discoveredProject, hand: "pi", agent_ref: "agent://system-e2e-pi", status: "disabled", revision: 1 },
         founder_review: "高级配置是否清楚表达执行位、机器、Agent 和模板的关系，以及默认停用的安全边界",
       });
     });

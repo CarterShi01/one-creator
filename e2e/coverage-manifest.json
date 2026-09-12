@@ -60,7 +60,7 @@
       "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts",
       "cases": [
-        { "id": "C030", "title": "configure runner, workspace and automation policy", "state": "covered" },
+        { "id": "C030", "title": "discover an available machine and project, then configure runner, workspace and automation policy", "state": "covered" },
         { "id": "C031", "title": "ready DAG dispatches exactly one attempt and Session", "state": "covered" },
         { "id": "C032", "title": "take over and return a paused attempt with CAS", "state": "covered" },
         { "id": "C033", "title": "deliver evidence and complete the root Task", "state": "covered" }
