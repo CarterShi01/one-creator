@@ -17,12 +17,21 @@ DISPOSITIONS = {
     "managed-entry", "generated-projection", "managed-fragment", "managed-optional",
     "external-role", "preview", "reference", "deprecated-copy",
 }
+DEPRECATED_COPY_OWNERS = {
+    "ops/deploy/omnigent-beijing-reverse-tunnel.service":
+        "hands/providers/omnigent/operations/omnigent-beijing-reverse-tunnel.service",
+    "ops/deploy/omnigent-singapore-reverse-tunnel.service":
+        "hands/providers/omnigent/operations/omnigent-singapore-reverse-tunnel.service",
+}
 
 
-def tracked_descriptors() -> set[str]:
-    tracked = subprocess.run(
+def tracked_files() -> set[str]:
+    return set(subprocess.run(
         ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
-    ).stdout.splitlines()
+    ).stdout.splitlines())
+
+
+def tracked_descriptors(tracked: set[str]) -> set[str]:
     descriptors: set[str] = set()
     for path in tracked:
         name = Path(path).name
@@ -35,6 +44,25 @@ def tracked_descriptors() -> set[str]:
         ):
             descriptors.add(path)
     return descriptors
+
+
+def normalized_unit(path: Path) -> list[tuple[str, str, str]]:
+    """Compare unit semantics while ignoring comments and directive ordering."""
+    section = ""
+    entries: list[tuple[str, str, str]] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            section = line
+            continue
+        key, separator, value = line.partition("=")
+        assert separator, f"invalid systemd directive in {path}: {line}"
+        if key in {"After", "Before", "Requires", "Wants"}:
+            value = " ".join(sorted(value.split()))
+        entries.append((section, key, value))
+    return sorted(entries)
 
 
 def environment_paths() -> set[str]:
@@ -54,6 +82,7 @@ def environment_paths() -> set[str]:
 def main() -> int:
     payload = yaml.safe_load(CATALOG.read_text(encoding="utf-8")) or {}
     assert payload.get("schema_version") == 1
+    tracked = tracked_files()
     items = payload.get("items") or []
     ids: set[str] = set()
     paths: set[str] = set()
@@ -64,14 +93,32 @@ def main() -> int:
         assert item_id and item_id not in ids, f"missing or duplicate startup id: {item_id!r}"
         assert path and path not in paths, f"missing or duplicate startup path: {path!r}"
         assert (ROOT / path).is_file(), f"startup path is missing: {path}"
+        assert path in tracked, f"startup path is not tracked: {path}"
         assert item.get("disposition") in DISPOSITIONS, f"invalid disposition for {item_id}"
         assert item.get("host_role") and item.get("managed_by"), f"incomplete catalog item: {item_id}"
         ids.add(item_id)
         paths.add(path)
         by_path[path] = item
 
-    missing = tracked_descriptors() - paths
+    missing = tracked_descriptors(tracked) - paths
     assert not missing, "unclassified startup descriptors: " + ", ".join(sorted(missing))
+    deprecated = {
+        path for path, item in by_path.items()
+        if item["disposition"] == "deprecated-copy"
+    }
+    unknown_deprecated = deprecated - DEPRECATED_COPY_OWNERS.keys()
+    assert not unknown_deprecated, (
+        "unapproved deprecated startup copies: " + ", ".join(sorted(unknown_deprecated))
+    )
+    for path in deprecated:
+        owner = DEPRECATED_COPY_OWNERS[path]
+        assert owner in by_path, f"deprecated copy owner is not catalogued: {owner}"
+        assert by_path[path]["managed_by"] == "owner-copy", (
+            f"deprecated copy must be managed by owner-copy: {path}"
+        )
+        assert normalized_unit(ROOT / path) == normalized_unit(ROOT / owner), (
+            f"deprecated copy drifted from owner: {path} != {owner}"
+        )
     for path in environment_paths():
         item = by_path.get(path)
         assert item, f"core environment path missing from startup catalog: {path}"

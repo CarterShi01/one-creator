@@ -70,6 +70,12 @@ last_reconciled: "2026-09-12"
 `build_release.py --check` 现在会在临时目录重建并逐字节比较，runtime 与 architecture 两个 profile
 都接入统一离线 gate。缺失产物反例会失败，runtime bootstrap 与三目标 architecture 安装/卸载自测通过。
 
+### 2.4 Ops deprecated copy 防漂移
+
+Startup Catalog 自测现在要求每个登记路径都受 Git 跟踪；`deprecated-copy` 只能来自两个已知 tunnel
+兼容副本，必须指向 catalog 中的 Hands owner unit，并在忽略注释和无语义的 directive 顺序后保持等价。
+这不是退役完成证明，但能在外部宿主核验前阻止兼容副本新增或悄悄分叉。
+
 ## 3. Cockpit inventory
 
 | 路径/组 | 分类 | 生产/测试证据 | 处理 |
