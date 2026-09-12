@@ -35,6 +35,6 @@ items:
   # Canonical Cockpit web is released to the public edge; core apply never starts it.
   - {id: cockpit-web-build, path: cockpit/deploy-web-next.sh, kind: host-release, host_role: public-edge, disposition: external-role, managed_by: cockpit/canonical-web}
   - {id: cockpit-web-nginx, path: cockpit/operations/install-cockpit-next-nginx.sh, kind: host-release, host_role: public-edge, disposition: external-role, managed_by: cockpit/canonical-web}
-  - {id: cockpit-web-remote-release, path: tools/release-cockpit-next.sh, kind: remote-release, host_role: operator, disposition: external-role, managed_by: cockpit/canonical-web}
+  - {id: cockpit-web-remote-release, path: tools/release-cockpit.sh, kind: remote-release, host_role: operator, disposition: external-role, managed_by: cockpit/canonical-web}
 
   - {id: oh-my-hermes-reference, path: docs/reference/team-sources/oh-my-hermes/docker-compose.yml, kind: compose-reference, host_role: none, disposition: reference, managed_by: documentation}

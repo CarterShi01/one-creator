@@ -51,7 +51,7 @@ Machine → Agent → Session → Project（可选）→ Task（可选）
 | `cockpit/web-next/src/surfaces/system/` | 机器/Agent 状态、原生 Agent 接入、程序访问和连接诊断 |
 | `cockpit/web-next/src/surfaces/workbench/` | 五维现场索引、项目筛选、执行台上下文和独立窗口入口 |
 | `cockpit/web-next/src/app/shell/` | 工作台延迟载入文案不暴露内部运行服务名 |
-| `oc_app/tests/`、`cockpit/web-next/ui-contract/`、`cockpit/web/ui-contract/` | 合同、双机器、路由、响应式和可访问性回归 |
+| `oc_app/tests/`、`cockpit/web-next/ui-contract/` | 合同、双机器、路由、响应式和可访问性回归 |
 
 本步没有修改 Contexture、Team、Prefect、Task 自动消费、Memory、Git 项目内容或 Agent 原生安装。
 

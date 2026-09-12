@@ -56,7 +56,7 @@ bash tools/release-cockpit.sh
 ```
 
 脚本先跑统一离线闸和 Hand release 编译，刷新核心机 OC App/Runner/Hermes，再以 `rsync --delete` 同步
-`cockpit/`，同时排除北京机 `.env`、override、tailnet state 与 web-dist，最后调用
+`cockpit/`，同时排除北京机 `.env`、override、tailnet state 与 web-next-dist，最后调用
 `cockpit/release-remote.sh` 重建 Gateway/Panel。
 
 需要只在北京机重放已同步版本时：
