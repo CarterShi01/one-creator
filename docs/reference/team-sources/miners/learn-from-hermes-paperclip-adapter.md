@@ -1,6 +1,6 @@
 ---
 name: learn-from-hermes-paperclip-adapter
-description: 从 docs/reference/team-sources/hermes-paperclip-adapter 挖 profile 装配/解析的 4 个模式(双源解析/config schema/home 隔离/stdout 解析)。当要设计 Agent Profile 编译、Distribution target adapter、手 home 隔离或输出解析时用。
+description: 从 registry 固定的 Hermes Paperclip Adapter 上游版本挖 profile 装配/解析的 4 个模式(双源解析/config schema/home 隔离/stdout 解析)。当要设计 Agent Profile 编译、Distribution target adapter、手 home 隔离或输出解析时用。
 license: MIT
 metadata:
   provenance: {derived_from: hermes-paperclip-adapter, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:单面 **materialize-method**(4 个 profile 装配/解析模式)。**status**:concepts-borrowed。**license**:MIT(官方 NousResearch、npm 发布,窄而实、可信)。
-- 上游:`github.com/NousResearch/hermes-paperclip-adapter`(镜像 `docs/reference/team-sources/hermes-paperclip-adapter/`,ref 937ea71)。
+- 上游:`github.com/NousResearch/hermes-paperclip-adapter`(registry ref `937ea71`)。
 - 一句话:把 Hermes Agent 封装成 Paperclip 编排面的 wrapper——**wrapper 架构本身 OC 不用**(OC 是 subsystem-internal 集成),但它的 **4 个物化/解析模式**可借。
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)

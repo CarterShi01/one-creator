@@ -1,6 +1,6 @@
 ---
 name: learn-from-product-manager-skills
-description: 从 docs/reference/team-sources/product-manager-skills 窄取填 OC pm 空白的深 PM skill(finance/AI-PM/discovery/career)的方法(每次学习沉淀于此)。当要给 OC pm 角色补深 skill 时用。
+description: 从 registry 固定的 Product Manager Skills 上游版本窄取填 OC pm 空白的深 PM skill(finance/AI-PM/discovery/career)的方法(每次学习沉淀于此)。当要给 OC pm 角色补深 skill 时用。
 license: CC-BY-NC-SA-4.0
 metadata:
   provenance: {derived_from: product-manager-skills, via: repo-learn}

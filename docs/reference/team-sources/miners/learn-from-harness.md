@@ -1,6 +1,6 @@
 ---
 name: learn-from-harness
-description: 从 docs/reference/team-sources/harness 挖 6 种团队拓扑模式 + with-skill/baseline A/B 技能测试法的方法(每次学习沉淀于此)。当要定 OC 团队拓扑决策、或深化 skill 评估门(A/B)时用。
+description: 从 registry 固定的 Harness 上游版本挖 6 种团队拓扑模式 + with-skill/baseline A/B 技能测试法的方法(每次学习沉淀于此)。当要定 OC 团队拓扑决策、或深化 skill 评估门(A/B)时用。
 license: Apache-2.0
 metadata:
   provenance: {derived_from: harness, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:双面 **team-ops-method**(6 团队拓扑)+ **eval-method**(A/B 技能测试)。**status**:concepts-borrowed。**license**:Apache-2.0。
-- 上游:`github.com/revfactory/harness`(镜像 `docs/reference/team-sources/harness/`,ref cceac68)。
+- 上游:`github.com/revfactory/harness`(registry ref `cceac68`)。
 - 一句话:从领域描述**自动生成**团队定义 + skill 的 CC 插件,用 6 种架构模式。⚠️**单作者 + 研究 n=15 作者自测 + 纯 CC-native**——借方法论,别信数字、别当权威。
 - ⚠️注意:OC 的 team-ops 本来就借 Anthropic「harness」方法论当操作面(见 team-ops-harness),此源是**深化**,非首次。
 

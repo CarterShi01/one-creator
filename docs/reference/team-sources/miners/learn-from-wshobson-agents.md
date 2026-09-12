@@ -1,6 +1,6 @@
 ---
 name: learn-from-wshobson-agents
-description: 从 docs/reference/team-sources/wshobson-agents 挖「一源多手物化」转译器 + 3 层校验 + model-tier + 深工程角色的方法(每次学习沉淀于此)。当要设计 OC 一源多手编译(materialize)、skill 校验门、或补深工程角色时用。
+description: 从 registry 固定的 Wshobson Agents 上游版本挖「一源多手物化」转译器 + 3 层校验 + model-tier + 深工程角色的方法(每次学习沉淀于此)。当要设计 OC 一源多手编译(materialize)、skill 校验门、或补深工程角色时用。
 license: MIT
 metadata:
   provenance: {derived_from: wshobson-agents, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:四面(命中最广)—— materialize-method(**佐证,非新建**)+ **eval-method⭐**(真差异化)+ team-ops-method + resource(role,skill)(窄)。**status**:concepts-borrowed。**license**:MIT(生产级、可信,非清单堆)。
-- 上游:`github.com/wshobson/agents`(镜像 `docs/reference/team-sources/wshobson-agents/`,ref cf6059d)。
+- 上游:`github.com/wshobson/agents`(registry ref `cf6059d`)。
 - 一句话:一份 Markdown 源(`plugins/`)→ 5 个 harness(Codex/Cursor/OpenCode/Gemini/Copilot)各自原生产物的**转译器框架**。**⚠️OC 已经是 IR+adapter(ADR 0036/0007),所以它对 OC 是「佐证架构对了」而非「照它建」;真正的增量在 eval-method(conformance),不在 materialize。**
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)

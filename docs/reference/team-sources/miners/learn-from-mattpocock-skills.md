@@ -1,6 +1,6 @@
 ---
 name: learn-from-mattpocock-skills
-description: 从 docs/reference/team-sources/mattpocock-skills 挖工程/生产力纪律 skill(角色无关→tier:0,领域相关→profile)+ invocation 分类学 + skill 质量规范的方法(每次学习沉淀于此)。当要填 tier:0 基础 skill、定 skill 组织/暴露方式、或收窄 skill 写作标准时用。
+description: 从 registry 固定的 Matt Pocock Skills 上游版本挖工程/生产力纪律 skill(角色无关→tier:0,领域相关→profile)+ invocation 分类学 + skill 质量规范的方法(每次学习沉淀于此)。当要填 tier:0 基础 skill、定 skill 组织/暴露方式、或收窄 skill 写作标准时用。
 license: MIT
 metadata:
   provenance: {derived_from: mattpocock-skills, via: repo-learn}
@@ -12,7 +12,7 @@ metadata:
 
 ## 源速览
 - **mined_for**:双面 —— **resource(skill)** + **team-ops-method**。**status**:concepts-borrowed。**license**:MIT(可直接 copy)。
-- 上游:`github.com/mattpocock/skills`(镜像 `docs/reference/team-sources/mattpocock-skills/`,ref ca85062)。36 skill,扎根 DDD/TDD/Ousterhout 深模块/XP。
+- 上游:`github.com/mattpocock/skills`(registry ref `ca85062`)。36 skill,扎根 DDD/TDD/Ousterhout 深模块/XP。
 - 一句话:『给真工程师的 skill』——小·可组合·反重流程(合 glue-only)。**⚠️非 CC 独有**(README:works with any model + `.agents/` 中性格式 + `skills.sh` 多 agent);**内容本就 L1 中性**,OC 的 IR+adapter 自动投到手。★真正的宝不是 36 个 skill,是**两个方法论**(见融合面②)。
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)

@@ -21,7 +21,7 @@
 - `miners/` 保存历史挖掘方法和评估记录；只有需要向 Agent 正式暴露的方法，才转化为 `oc_app/capabilities/team/skills/` 下的 Contexture Skill。
 - **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/20-modules/collaboration.md`](../../design/20-modules/collaboration.md) §2。
 - 研究来源只在 `sources.yaml` 登记不可变 ref、许可证与采纳结论；需要重挖时在临时目录按 ref 读取，不把
-	checkout 或 submodule 留在 OC Git。
+  checkout 或 submodule 留在 OC Git。
 - 新增研究源：① `sources.yaml` 登记出处；② 将评估过程记录在 `miners/`；③ 正式产物进入 owner 目录。
 
 ## 已登记源(真相在 `sources.yaml`;四面 · 只挖不跑)

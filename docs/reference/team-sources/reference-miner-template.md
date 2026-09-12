@@ -11,7 +11,7 @@
 ```markdown
 ---
 name: learn-from-<id>
-description: 从 docs/reference/team-sources/<id> 挖 <mined_for>、融进 OC team 协议的方法(每次学习沉淀于此)。<何时用>
+description: 从 registry 中 <id> 的固定上游版本挖 <mined_for>、融进 OC team 协议的方法(每次学习沉淀于此)。<何时用>
 license: MIT
 metadata:
   provenance: {derived_from: <id>, via: repo-learn}
@@ -54,6 +54,6 @@ metadata:
 ```
 
 ## 纪律(承 docs/reference/team-sources/README.md)
-- **引用不吞并**：产出进入正式所有者，不回写 `docs/reference/team-sources/<id>/`。
+- **引用不吞并**：产出进入正式所有者，不把临时 checkout 或上游正文写回 OC Git。
 - **只挖不跑**:不在 reference 跑任何服务;要跑某源 CLI 才进 `vendor/`(ADR 0049 D6)。
 - **promote 永远 HITL、一次一条**(0046):miner 只出候选 + provenance,放行靠创始人点头。

@@ -2,7 +2,7 @@
 #
 # docs/reference/team-sources/ = 第三类桶「只挖不跑」（vendor/=源码 checkout · owner-local provider=集成）。这里把 README 的散文清单
 # 结构化成机器可读 + CI 可校验:每条 = 一个被挖知识的 repo。
-#   `id`         = docs/reference/team-sources/<id>/ 镜像目录名 = provenance.derived_from 外键靶子(validate_roster 4e 校验)
+#   `id`         = provenance.derived_from 外键靶子(validate_roster 4e 校验)
 #   `mined_for`  = ★挖什么·落哪个平面 —— 每条 = 一个学习面 face(四面,ADR 0052 §入向学习):
 #                    resource=资源公民→core(数据·自助闭环) · team-ops-method / materialize-method / eval-method
 #                    =三条机制面→治理/编译器/验证(代码·只提案)。一源可多面;face 决定闭合(validate_roster 4f)。
