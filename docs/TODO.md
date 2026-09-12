@@ -10,7 +10,8 @@
 
 ## 全量盘点并清理仓库冗余实现
 
-- **状态**:▶ 执行中 · **归属**:architect / repository-hygiene
+- **状态**:▶ 非 `oc_app` 静态盘点与首批安全收敛已完成；外部运行态候选待验证 ·
+  **归属**:architect / repository-hygiene
 - **范围**:不改变当前线上行为地盘点并收敛仓库中的历史与重复实现，至少覆盖：① Cockpit
   双产品链路：`cockpit/web-next` 已完成 Surface 功能迁移，但 ADR 0132 明确保留独立的
   `oc-next` 与 Legacy `oc` 产品入口；Legacy 源码、发布、测试和 dormant 回退资产在新 Founder
@@ -22,11 +23,16 @@
 - **原则**:先做可审计 inventory 和引用/运行证据，再形成删除分批、回滚点和验收清单；
   不因为目录名像 legacy、文件没有近期修改或静态搜索无命中就直接删除。开源组件原始
   实现不纳入 OC 自有代码清理范围，除非确认是 OC 自己复制且已不再被组件运行链使用。
-- **下一步**:输出逐文件分类表（保留 / 合并 / 迁移 / 删除 / 待验证），标注生产引用、测试
-  覆盖、替代实现、删除风险和 owner；先对齐双 Web 产品真相并处理确定停用的发布 helper 与无引用生成冗余，
-  再处理运维和 `oc_app` 重复逻辑。此条完成前不做大规模删除。
+- **当前结果**:逐组 inventory 已覆盖双 Web、生成物/lockfile、`ops/`、`distribution/`、`tools/`；
+  已纠正双产品真相、收敛 Python 3.11 锁定冗余、修复 Infra 生成来源和断裂 MCP wire 工具。
+  Legacy Web、各 package lock、Ops/Distribution 投影与发布资产均有当前消费者，保留。六组 Hand
+  发布包存在 freshness 漂移，属于待重建安装资产，不得当冗余删除。
+- **下一步**:在可达核心/北京/Singapore 宿主核旧 Cockpit wrapper、两个 tunnel compat copy 和
+  一次性迁移的真实安装/完成状态；先迁移 Provider Journey/workflow seam 断言再删测试脚手架。
+  `oc_app/**` 按本轮 Founder 指令排除，另行授权后审计。外部证据齐全前不删除上述候选。
 - **验收**:全量测试、生产启动/发布/回滚/恢复演练、核心 Founder E2E 和存储 Doctor
   通过；删除前后保留可追溯 commit 与可执行回退路径。
+- **盘点**:[`docs/research/repository-redundancy-audit-2026-09-12.md`](research/repository-redundancy-audit-2026-09-12.md)
 
 ---
 
