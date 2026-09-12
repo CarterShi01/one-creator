@@ -9,6 +9,7 @@ import io
 import json
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 DIST = Path(__file__).resolve().parents[1]
@@ -87,9 +88,33 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
 def _sha(body): return "sha256:"+hashlib.sha256(body).hexdigest()
 
 
+def check(targets: list[str], out: Path, mcp_manifest: Path, *, profile: str) -> bool:
+    with tempfile.TemporaryDirectory(prefix=f"oc-{profile}-release-check-") as directory:
+        expected = Path(directory)
+        for target in targets:
+            build(target, expected, mcp_manifest, profile=profile)
+        for target in targets:
+            stem = target if profile == "runtime" else f"{target}-{profile}"
+            for suffix in ("tar.gz", "manifest.json"):
+                name = f"{stem}.{suffix}"
+                if not (out / name).is_file():
+                    return False
+                if (out / name).read_bytes() != (expected / name).read_bytes():
+                    return False
+        return True
+
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--profile",choices=("runtime","architecture"),default="runtime");p.add_argument("--out",default=str(DIST/".gen"/"releases"));a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--profile",choices=("runtime","architecture"),default="runtime");p.add_argument("--out",default=str(DIST/".gen"/"releases"));p.add_argument("--check",action="store_true");a=p.parse_args()
     targets=[a.target] if a.target else sorted(TARGET_HAND)
+    if a.check:
+        if not check(targets,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json",profile=a.profile):
+            raise SystemExit(
+                f"OC {a.profile} Hand releases are stale; run "
+                f"distribution/package/build_release.py --profile {a.profile}"
+            )
+        print(f"✓ OC {a.profile} Hand releases are fresh ({len(targets)} targets)")
+        return
     for target in targets:
         result=build(target,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json",profile=a.profile)
         print(f"✓ {target}: {result['version']} ({result['files']} files)")

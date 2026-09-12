@@ -64,6 +64,12 @@ last_reconciled: "2026-09-12"
 - 修复 `capture_mcp_wire.py` 对已删除 `e2e/lib` 的 import，改为复用现役
   `deployment_contract/mcp_call.py`。
 
+### 2.3 Distribution 发布资产
+
+六组 Hand runtime/architecture tar 和 manifest 已用当前能力 manifest 与编译器确定性重建；
+`build_release.py --check` 现在会在临时目录重建并逐字节比较，runtime 与 architecture 两个 profile
+都接入统一离线 gate。缺失产物反例会失败，runtime bootstrap 与三目标 architecture 安装/卸载自测通过。
+
 ## 3. Cockpit inventory
 
 | 路径/组 | 分类 | 生产/测试证据 | 处理 |
@@ -99,12 +105,12 @@ last_reconciled: "2026-09-12"
 - 自动生成的 ADR/Design/Work/Docs 索引与 Infra 视图：CI 采用“提交投影 + drift gate”策略；
 - E2E manifests、wire baseline、Cockpit release evidence：测试控制面或不可变发布证据。
 
-### 4.3 已发现但本轮不覆盖的发布漂移
+### 4.3 发布漂移已收敛
 
-在隔离临时 Storage 根中确定性重建后，六组 Hand runtime/architecture tar 和 manifest 均与提交版本不同；
-差异集中在 `package.json` digest 与 Claude/Codex plugin version，能力 manifest 本身通过 freshness check。
-这说明提交的发布制品落后于当前编译输入，但它们是安装输入，**不能以“生成物”名义删除**。
-应由一次明确 release rebuild 更新全部成对 tar/manifest，并先补 freshness gate；本轮不混入二进制发布更新。
+隔离重建曾发现六组 Hand runtime/architecture tar 和 manifest 落后于当前编译输入；差异集中在
+`package.json` digest 与 Claude/Codex plugin version，能力 manifest 本身一直通过 freshness check。
+本轮按完整 release pair 重建而没有删除这些安装输入，并把 runtime/architecture freshness 比较接入
+统一离线 gate，避免以后逻辑自测全绿但 `ReleaseCatalog` 仍提供旧包。
 
 ## 5. Ops inventory
 
@@ -161,6 +167,5 @@ last_reconciled: "2026-09-12"
 1. 在可解析 `beijing-idea-factory` 的核心机只读核旧 Cockpit wrapper；
 2. 在核心、北京、Singapore/public-edge 核 tunnel unit `FragmentPath` 和安装来源；
 3. 取得 host-path 与 Account admission 的 fleet completion receipt；
-4. 独立重建六组 Distribution 发布资产并增加 freshness gate；
-5. 先迁移 Provider Journey/workflow seam 断言，再删除迁移期测试；
-6. `oc_app/**` 留待另一个明确授权的审计轮次。
+4. 先迁移 Provider Journey/workflow seam 断言，再删除迁移期测试；
+5. `oc_app/**` 留待另一个明确授权的审计轮次。

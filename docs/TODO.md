@@ -25,8 +25,8 @@
   实现不纳入 OC 自有代码清理范围，除非确认是 OC 自己复制且已不再被组件运行链使用。
 - **当前结果**:逐组 inventory 已覆盖双 Web、生成物/lockfile、`ops/`、`distribution/`、`tools/`；
   已纠正双产品真相、收敛 Python 3.11 锁定冗余、修复 Infra 生成来源和断裂 MCP wire 工具。
-  Legacy Web、各 package lock、Ops/Distribution 投影与发布资产均有当前消费者，保留。六组 Hand
-  发布包存在 freshness 漂移，属于待重建安装资产，不得当冗余删除。
+  Legacy Web、各 package lock、Ops/Distribution 投影与发布资产均有当前消费者，保留；六组 Hand
+  runtime/architecture 发布包已按当前编译输入重建，并新增确定性 freshness 常驻门。
 - **下一步**:在可达核心/北京/Singapore 宿主核旧 Cockpit wrapper、两个 tunnel compat copy 和
   一次性迁移的真实安装/完成状态；先迁移 Provider Journey/workflow seam 断言再删测试脚手架。
   `oc_app/**` 按本轮 Founder 指令排除，另行授权后审计。外部证据齐全前不删除上述候选。

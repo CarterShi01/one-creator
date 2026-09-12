@@ -48,6 +48,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
         ("client-release-freshness", [py, "distribution/package/build_client.py", "--check"], 300),
+        ("runtime-release-freshness", [py, "distribution/package/build_release.py", "--profile", "runtime", "--check"], 600),
+        ("architecture-release-freshness", [py, "distribution/package/build_release.py", "--profile", "architecture", "--check"], 600),
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
         ("architecture-profile", [py, "distribution/tests/selftest_architecture_profile.py"], 600),
         ("client-mcp-bridge", [py, "distribution/tests/selftest_client_mcp_bridge.py"], 180),

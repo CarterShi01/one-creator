@@ -18,7 +18,7 @@ from release_resolver import resolve
 from planner import plan as compile_plan
 from renderer import render,TARGET_HAND
 from transaction import apply,doctor
-from build_release import build
+from build_release import build,check
 
 def chk(label,cond,detail=None):
     print(("  ✓ " if cond else "  ✗ ")+label+("" if cond else f" | {detail!r}"));assert cond
@@ -134,6 +134,12 @@ def main():
 
         out=base/"packages";build("claude-code",out,manifest);first=(out/"claude-code.tar.gz").read_bytes();build("claude-code",out,manifest)
         chk("package is deterministic",first==(out/"claude-code.tar.gz").read_bytes())
+        chk("release freshness accepts current package",
+            check(["claude-code"],out,manifest,profile="runtime"))
+        (out/"claude-code.manifest.json").write_text("{}\n")
+        chk("release freshness rejects drifted manifest",
+            not check(["claude-code"],out,manifest,profile="runtime"))
+        build("claude-code",out,manifest)
         cc_unpack=base/"unpack";unpack(out/"claude-code.tar.gz",cc_unpack)
         repo_less=base/"repo-less";repo_less.mkdir();state=base/"repo-less.json"
         run_applier(cc_unpack,repo_less,state)
