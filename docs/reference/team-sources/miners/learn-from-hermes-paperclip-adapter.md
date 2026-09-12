@@ -35,7 +35,7 @@ metadata:
 - 2026-07-01 首次建档(五手勘察):定 mined_for=单面 materialize-method(非 resource/team-ops);4 模式带 file 靶子;定「模式可借、wrapper 架构不借」(OC 内嵌 Hermes 非适配器封装)。官方 Nous、窄、低风险。
 
 ## 流程
-1. `docs/reference/team-sources/sync-source.sh hermes-paperclip-adapter` 刷镜像。
+1. 从 source registry 读取 repository/ref，在仓库外临时目录取得对应版本。
 2. 按【搜索方法】开那 4 个 src 文件看模式。
 3. 按【融合方法】→ 向 Agent Profile 或 Distribution 提 ADR(不自改 pipeline),带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

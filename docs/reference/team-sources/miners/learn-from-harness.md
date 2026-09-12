@@ -33,7 +33,7 @@ metadata:
 - 2026-07-01 首次建档(五手勘察):定 mined_for=team-ops-method + eval-method;两面均 proposal-only(改 team-ops/eval 代码=只提案)。批判点:prescriptive≠descriptive、n=15 作者自测别信数字、纯 CC-native。此源深化 OC 既有的 harness 方法论消费。
 
 ## 流程
-1. `docs/reference/team-sources/sync-source.sh harness` 刷镜像。
+1. 从 source registry 读取 Harness repository/ref，在仓库外临时目录取得对应版本。
 2. 按【搜索方法】读 references 两文件。
 3. 按【融合方法】→ 提 ADR(拓扑)+ 深化 skill-eval-gate(A/B),均不自改 pipeline,带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

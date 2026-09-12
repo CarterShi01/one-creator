@@ -85,13 +85,14 @@ sources:
 
 - id: oh-my-hermes
   repository: github.com/salomondiei08/oh-my-hermes
+  ref: one-creator:91b1c484e8816c47a3a77f004f5a4abf5c841bd6
   license: MIT
   stars: ""
   mined_for:
     - {face: resource, kinds: [role, skill]} # 23 skill/6 agent(深 Hermes 绑定)
     - {face: team-ops-method}                # 6 角色编排(mongolist 已提取)
   status: adopted
-  note: "vendored 历史快照(非 submodule)。OC 曾从中策展 role/skill/workflow，正式产物现已归 oc_app/capabilities/team。已基本挖净；原件深绑 Hermes(memory key/kanban/cron/telegram)，仅保留溯源，不参与构建或安装。"
+  note: "历史 snapshot 已退役为 provenance pointer。OC 曾从中策展 role/skill/workflow，正式产物现已归 oc_app/capabilities/team；原件深绑 Hermes memory key/kanban/cron/telegram，不参与构建或安装。原始 snapshot 可从 ref 指向的 One Creator 提交恢复。"
 
 - id: squad
   repository: github.com/bradygaster/squad
@@ -112,7 +113,7 @@ sources:
     - {face: resource, kinds: [skill]}       # 窄取:填 OC pm 空白的深 skill(finance/AI-PM/discovery/career)
   status: concepts-borrowed
   miner_skill: learn-from-product-manager-skills
-  note: "可信从业者(Dean Peters/Productside)。**许可 CC-BY-NC-SA 4.0=非商用,但对 OC 非阻断门**(OC 非商用产品可直接 copy,见记忆 oc-not-commercial-can-copy-any-skill)。resource(skill) 窄取 ~10-15 个填 OC pm 空白的深 skill:finance-for-PMs(7 skill/32 SaaS 指标)· AI-PM advisor(context-engineering/agent-orchestration)· discovery(problem-framing-canvas/interview-prep/stakeholder-mapping)· career(PM→Director→VP)。ADAPT 不 wholesale:user-story/PRD/prioritization 与 OC pm 现有(RICE/Given-When-Then)重叠→作 elaboration 融入,别起冲突。SKIP:positioning/roadmap/listicle(company-intel/eol-message)浅件。⚠️保留其教学型(explanation 是 load-bearing,别为省 token 剥掉)+ 解耦 Copilot-Chat facilitation。"
+  note: "可信从业者(Dean Peters/Productside)。研究来源只保留固定 ref，不在 OC Git 保存 submodule。**许可 CC-BY-NC-SA 4.0=非商用,但对 OC 非阻断门**(OC 非商用产品可直接 copy,见记忆 oc-not-commercial-can-copy-any-skill)。resource(skill) 窄取 ~10-15 个填 OC pm 空白的深 skill:finance-for-PMs(7 skill/32 SaaS 指标)· AI-PM advisor(context-engineering/agent-orchestration)· discovery(problem-framing-canvas/interview-prep/stakeholder-mapping)· career(PM→Director→VP)。ADAPT 不 wholesale:user-story/PRD/prioritization 与 OC pm 现有(RICE/Given-When-Then)重叠→作 elaboration 融入,别起冲突。SKIP:positioning/roadmap/listicle(company-intel/eol-message)浅件。⚠️保留其教学型(explanation 是 load-bearing,别为省 token 剥掉)+ 解耦 Copilot-Chat facilitation。"
 
 - id: mattpocock-skills
   repository: github.com/mattpocock/skills

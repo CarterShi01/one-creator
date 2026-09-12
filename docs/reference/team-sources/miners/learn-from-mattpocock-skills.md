@@ -39,7 +39,7 @@ metadata:
 - 2026-07-01 首次建档(深调研):纠正「CC 独有」——它 model-agnostic。定三条:① resource 按**角色相关性**分层(tier:0 角色无关 vs profile 领域专属,tdd≠tier:0);② invocation 分类学 → `invocation` **facet 非新 kind**,command=user-invoked skill 的每手投影面(归 materialize);③ writing-great-skills 作 yao **并行 rubric**待 A/B(创始人定)。研究实证:custom command 已近业界标准(CC/Codex/Gemini/Cursor/OpenCode 都有,格式各异 .md/.toml)→ 正好由 projector 吸收格式分歧;hook 不均(CC 最全 26 事件、Codex/Copilot/Kiro 有、Gemini/Cursor 弱)→ OC 的 ambient 降级路子对。
 
 ## 流程
-1. `docs/reference/team-sources/sync-source.sh mattpocock-skills` 刷镜像。
+1. 从 source registry 读取 repository/ref，在仓库外临时目录取得对应版本。
 2. 按【搜索方法】:resource 面按「角色无关?」分 tier:0/profile;team-ops 面读 README Reference + writing-great-skills。
 3. 按【融合方法】:tier:0/profile skill 走 0046 promote(人工评审,先审 oh-my-hermes 重叠);invocation facet + rubric 走提案。
 4. 追加【沉淀日志】。

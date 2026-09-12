@@ -20,8 +20,9 @@
 本 README 的散文清单已结构化进 **`sources.yaml`**(过 `sources.schema.json`):每源 = `id/repository/ref/license/mined_for/status/miner_skill`,`id` 是 `provenance.derived_from` 的**外键靶子**(`validate_roster` 4e 校验)。
 - `miners/` 保存历史挖掘方法和评估记录；只有需要向 Agent 正式暴露的方法，才转化为 `oc_app/capabilities/team/skills/` 下的 Contexture Skill。
 - **挖什么是异质的**(`mined_for` = 四面,ADR 0052 §入向学习):**resource**(资源公民 role/skill/mcp/cc-plugin→core,数据面·自助闭环)· **team-ops-method / materialize-method / eval-method**(方法论/物化抽象/真值预言机→治理/编译器/验证,代码面·只提案)。一源可多面(如 agency-agents=resource(role);yao-meta-skill=resource(skill)+team-ops-method)。**判据:webui 能完成=数据面(resource)· 只提案=机制面(三 `-method`)**。详见 [`docs/design/20-modules/collaboration.md`](../../design/20-modules/collaboration.md) §2。
-- 刷新已物化的 submodule：`./sync-source.sh <id>`；`--all` 只刷新 `.gitmodules` 中真实存在的研究镜像。
-- 新增研究源：① `sources.yaml` 登记出处；② 确需保留本地快照时才增加 submodule；③ 将评估过程记录在 `miners/`。
+- 研究来源只在 `sources.yaml` 登记不可变 ref、许可证与采纳结论；需要重挖时在临时目录按 ref 读取，不把
+	checkout 或 submodule 留在 OC Git。
+- 新增研究源：① `sources.yaml` 登记出处；② 将评估过程记录在 `miners/`；③ 正式产物进入 owner 目录。
 
 ## 已登记源(真相在 `sources.yaml`;四面 · 只挖不跑)
 > 详细「挖什么/SKIP 什么/坑」全在 `sources.yaml` 的 `mined_for`+`note`;下表仅速览。四面定义见 [`docs/design/20-modules/collaboration.md`](../../design/20-modules/collaboration.md) §2。
@@ -45,4 +46,6 @@
 - `SkillClaw`(AMAP-ML / 阿里高德,arXiv 2604.08377)—— **REJECTED-STANDS**:原生 `skill_manage`+`curator`+memory 已覆盖「自底向上技能进化」,拒绝仍成立(专文 [`docs/design/README.md`](../../design/README.md));唯 `v<N>_evidence` 历史审计结构可窄取。
 - `PAI` / Personal_AI_Infrastructure(danielmiessler,高星个人品牌)—— **SKIP**:剥掉个人品牌(DA/Telos)+ 属记忆 authority 的内容(out-of-scope,归 OC App Memory 模块)+ OC 已有的 tier(ADR 0051)/安全分区后,team 面 gap 太薄;protect-list 发布卫生概念可读作参考,不进 sources.yaml。
 
-> 当前只有 `oh-my-hermes` 是 vendored 历史快照，`product-manager-skills` 是固定 commit 的 submodule；其余条目仅保留来源与评估记录，需要重挖时再显式物化，避免仓库背负无消费者的 checkout。
+> 当前所有来源都只保留 registry 与评估记录。历史 Oh My Hermes snapshot 可从 One Creator 提交
+> `91b1c484e8816c47a3a77f004f5a4abf5c841bd6` 恢复；Product Manager Skills 由 registry 中的固定 ref
+> 定位，不要求本仓 submodule。

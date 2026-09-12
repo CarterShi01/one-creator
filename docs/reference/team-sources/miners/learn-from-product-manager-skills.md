@@ -13,7 +13,7 @@ metadata:
 ## 源速览
 - **mined_for**:单面 **resource(skill)**(窄取 ~10-15 个填 OC pm 空白的深 skill)。**status**:concepts-borrowed。**license**:CC-BY-NC-SA-4.0(非商用)。
 - **⚠️许可对 OC 非阻断门**:OC 非商用产品、可直接 copy 任何 skill(记忆 [[oc-not-commercial-can-copy-any-skill]])。许可只影响「若将来对外分发」的假设,不挡内部 copy/改。真 skip 理由是内容深浅,不是许可。
-- 上游:`github.com/deanpeters/Product-Manager-Skills`(镜像 `docs/reference/team-sources/product-manager-skills/`,ref 2fd5402)。可信从业者(Dean Peters/Productside)。
+- 上游:`github.com/deanpeters/Product-Manager-Skills`(registry ref `2fd5402`)。可信从业者(Dean Peters/Productside)；需要重挖时在临时目录按 ref 读取，不要求本仓镜像。
 - 一句话:52 个实战 PM skill(定位/发现/优先级/PRD/财务/职业/AI-PM),双使命=既执行又教学。**不是 drop-in 库**——窄取填空白的,别 wholesale。
 
 ## 🔍 搜索方法(怎么在这个 repo 里找)
@@ -33,7 +33,7 @@ metadata:
 - 2026-07-01 首次建档(五手勘察):**纠错**——曾据 CC-BY-NC-SA 非商用许可误判为 BLOCKED;创始人澄清 OC 非商用产品可直接 copy → 翻成真 resource(skill) 源。定窄取 ~10-15 深 skill(finance/AI-PM/discovery/career),ADAPT 不 wholesale,和谐 pm 角色、保教学型、解耦 Copilot-Chat。
 
 ## 流程
-1. `docs/reference/team-sources/sync-source.sh product-manager-skills` 刷镜像。
+1. 从 source registry 读取 Product Manager Skills repository/ref，在仓库外临时目录取得对应版本。
 2. 按【搜索方法】开真 skill 文件判深浅,挑填空白的 ~10-15 个。
 3. 按【融合方法】→ copy/改成 OC skill,走 0046 promote(人工评审),和谐 pm 角色、保教学型,带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。

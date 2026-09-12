@@ -19,6 +19,8 @@ RETIRED_PATHS = (
     "e2e/journeys/cmd-e2e.sh",
     "experiments/cockpit-enterprise-ui-poc",
     "experiments/cockpit-ui-architecture-spike",
+    "docs/reference/team-sources/oh-my-hermes",
+    "docs/reference/team-sources/product-manager-skills",
     "external/tools/chubbyskills/upstream",
     "oc_app/domains",
     "oc_app/modules/information/providers/chubbyskills",

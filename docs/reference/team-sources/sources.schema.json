@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Team 外部学习源注册表(docs/reference/team-sources · ADR 0052)",
-  "description": "Team 已评估外部来源的 provenance 注册表。登记来源不意味着必须保留 checkout；只有需要重复研究的来源才在 docs/reference/team-sources/<id>/ 物化固定 commit。这里的内容只挖不跑，实际运行的第三方依赖归 owner-local provider 或 Substrate。",
+  "description": "Team 已评估外部来源的 provenance 注册表。登记来源不保留仓内 checkout；需要重挖时在临时目录按固定 ref 获取。这里的内容只挖不跑，实际运行的第三方依赖归 owner-local provider 或 Substrate。",
   "type": "object",
   "required": ["sources"],
   "additionalProperties": false,
@@ -16,7 +16,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$",
-            "description": "学习源短 id，同时是 metadata.provenance.derived_from 的外键；物化镜像时也作为目录名。"
+            "description": "学习源短 id，同时是 metadata.provenance.derived_from 的外键。"
           },
           "repository": {
             "type": "string",
@@ -24,7 +24,7 @@
           },
           "ref": {
             "type": "string",
-            "description": "当前镜像锚定的上游点(commit/tag = SLSA source commit);sync 时回写。"
+            "description": "不可变上游 commit/tag；历史本仓 snapshot 可使用带 one-creator commit 的恢复指针。"
           },
           "license": {
             "type": "string",

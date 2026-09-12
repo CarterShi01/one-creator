@@ -3,7 +3,7 @@
 > **每个值得重复研究的学习源配一份 `miners/learn-from-<id>.md`。** 它是这个源的挖掘与评估记录；只有稳定、可调用的方法才进一步提升为 Contexture Skill。
 > 搜索方法(怎么在这个 repo 里找)+ 融合方法(怎么映进 OC team 协议)+ 历次决策/坑。**复制本模板,填两段方法。**
 >
-> 共享底座(都遵循、不从零):注册表 `docs/reference/team-sources/sources.yaml` · 镜像 `docs/reference/team-sources/<id>/` · `sync-source.sh <id>` ·
+> 共享底座(都遵循、不从零):注册表 `docs/reference/team-sources/sources.yaml` · 临时按 immutable ref 读取上游 ·
 > 0046 promote 管道 · provenance 溯源。per-source skill 只装**这个源特有**的方法。
 
 ## SKILL.md 必备结构(照填)
@@ -46,7 +46,7 @@ metadata:
 - <日期> <这次挖了哪面、定了什么映射、踩了什么坑>
 
 ## 流程
-1. `sync-source.sh <id>` 刷镜像(或确认已最新)
+1. 从 `sources.yaml` 读取 repository/ref，在仓库外临时目录取得对应版本
 2. 按【搜索方法】逐命中面定位候选
 3. 按【融合方法】抽取 + 转换
 4. 落正式所有者：resource 面→向 `oc_app/capabilities/team` 提候选；业务规则→向 `oc_app/modules/team` 提候选；机制面→提 ADR/设计建议。均记录 provenance。

@@ -44,7 +44,7 @@ metadata:
 - 2026-07-01 **纠错(创始人质疑→读码确认)**:OC **早已是 IR+adapter**——Manifest IR(`manifest.py`,ADR 0036)+ projector codegen + `dispatch.sh`→per-hand `apply.sh`(加一手=一个文件,ADR 0007)+ `hands.yaml` 转换目录 + guard 降级。**materialize 不是新建、是佐证**;误起的 ADR 0054 已撤。真正差异化的增量在 **eval-method(运行时 conformance,OC 只有结构校验)**——⭐移到 eval。教训:挖外部框架前**先读自己的码**,别拿人家的框架往自己系统上套。
 
 ## 流程
-1. `docs/reference/team-sources/sync-source.sh wshobson-agents` 刷镜像(或确认已最新)。
+1. 从 source registry 读取 repository/ref，在仓库外临时目录取得对应版本。
 2. 按【搜索方法】逐命中面定位(materialize 先看 tools/adapters + ARCHITECTURE)。
 3. 按【融合方法】:materialize/eval/team-ops 三面→提 ADR(不自改 pipeline);resource 面→提 roster 建议(人工评审,窄取深工程角色)。均带 provenance。
 4. 把新映射/坑追加进【沉淀日志】。
