@@ -84,7 +84,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | 现状 | 新定位 | 是否从 E2E 入口运行 | 迁移规则 |
 |---|---|---:|---|
 | `cockpit/web-next/ui-contract` 的 `page.route` 用例 | UI contract、布局、a11y、故障呈现 | 否 | 继续快速验证组件和页面合同，禁止由系统配置收集 |
-| `cockpit/web/ui-contract` 的 Legacy UI + mock backend | 迁移期回归库存 | 否 | 每条不变量被 Next System Journey 覆盖后删除；禁止新增业务旅程 |
+| `cockpit/web/ui-contract` 的 Legacy UI + mock backend | 在线 Legacy 产品的最小回归合同 | 否 | ADR 0132 保留 Legacy 产品期间不得因 Next 已覆盖而删除；禁止新增业务旅程，未来退役决策后再逐条收口 |
 | `tools/verification/provider_journeys` 与 `deployment_contract` | Provider/接口集成门与迁移素材 | 否 | 用户旅程迁入 Cockpit Next；剩余黑盒探针只按 integration/contract 命名 |
 | `cockpit/web-next/e2e-system` | 唯一 Persona Journey 套件 | 是 | 所有系统 E2E 从这里执行 |
 

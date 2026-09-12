@@ -15,15 +15,16 @@ All entries are evidence from the current Contract, `web/src`, Playwright suite 
 `web-next` existed. M0 does not declare Next feature parity.
 
 Current execution state: M0–M8 are released; M9, the revised mobile-Web M10 and M12 technical release gate are
-complete and released as the unified `m12-20260904a` candidate. All 25 product Surfaces are now `complete`; no
-product Surface retains a Legacy UI handoff. M13 canonical switching remains behind working Legacy fallback DNS/HTTPS
-and explicit Founder approval.
+complete and released as the unified `m12-20260904a` candidate. All 28 product Surfaces are now `complete`; no
+product Surface retains a Legacy UI handoff. ADR-0132 closed M13 by retaining Cockpit Next at the independent
+`oc-next` product origin and leaving the Legacy `oc` product unchanged. Canonical switching and Legacy retirement are
+cancelled for this phase; any future retirement requires a new Founder decision.
 
 ## Milestone status
 
 | Milestone | State | Executable evidence |
 |---|---|---|
-| M0 migration control plane | complete locally | `npm run check:migration`: 25 Surfaces, 55 actions, 37 routes |
+| M0 migration control plane | complete locally | `npm run check:migration`: 28 Surfaces, 61 actions, 54 routes |
 | M1 independent app/deployment probe | complete and retained | `npm run build`, `ui-contract/smoke.spec.ts`, `ui-contract/a11y.spec.ts` |
 | M2 core/query/route/platform/state contracts | complete locally | `ui-contract/core.spec.ts`, architecture checker, strict TypeScript build |
 | M3 design tokens and F0–F10 Floorplans | complete | full business-fixture catalogue, Chromium/Firefox visual review and desktop/mobile axe gate |
@@ -36,7 +37,7 @@ and explicit Founder approval.
 | M10 installable mobile Web | complete; unified candidate released | PWA shell, complete mobile navigation, fail-closed offline behavior, 42 smoke and 43 Axe scenarios |
 | M11 Tauri Windows | deferred by Founder scope decision | current product scope is desktop Web + installable mobile Web; no native container remains in the worktree |
 | M12 full release quality | technically complete; unified candidate released | 25 complete Surfaces, 55 actions, 37 routes, release audit/SBOM/budgets and injected-failure rollback |
-| M13 canonical switch + Legacy retirement | prepared; external/human gate remains | cutover scripts/runbook ready; `oc-legacy` DNS is absent and Founder approval has not been granted |
+| M13 independent-product closeout | complete; released | `m13-20260904b`; ADR-0132 keeps `oc-next` and Legacy `oc` independent, with cutover assets dormant and Founder-gated |
 
 Surface `status` remains `pending` until its visible product implementation starts. M5 upgrades seven Goals/Projects
 Surfaces, M6 upgrades Today plus five Knowledge/System Surfaces, M7 upgrades three Assistant Surfaces, M8 upgrades

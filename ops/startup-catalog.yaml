@@ -32,9 +32,9 @@ items:
   - {id: omnigent-tunnel-compat-beijing, path: ops/deploy/omnigent-beijing-reverse-tunnel.service, kind: systemd-template, host_role: core, disposition: deprecated-copy, managed_by: owner-copy}
   - {id: omnigent-tunnel-compat-singapore, path: ops/deploy/omnigent-singapore-reverse-tunnel.service, kind: systemd-template, host_role: public-edge, disposition: deprecated-copy, managed_by: owner-copy}
 
-  # origin/master explicitly labels Cockpit Next as an isolated preview, not production desired state.
-  - {id: cockpit-next-build, path: cockpit/deploy-web-next.sh, kind: host-release, host_role: public-edge, disposition: preview, managed_by: cockpit-migration}
-  - {id: cockpit-next-nginx, path: cockpit/operations/install-cockpit-next-nginx.sh, kind: host-release, host_role: public-edge, disposition: preview, managed_by: cockpit-migration}
-  - {id: cockpit-next-remote-release, path: tools/release-cockpit-next.sh, kind: remote-release, host_role: operator, disposition: preview, managed_by: cockpit-migration}
+  # ADR-0132 retains Cockpit Next as an independently released public product; core apply never starts it.
+  - {id: cockpit-next-build, path: cockpit/deploy-web-next.sh, kind: host-release, host_role: public-edge, disposition: external-role, managed_by: cockpit/independent-product}
+  - {id: cockpit-next-nginx, path: cockpit/operations/install-cockpit-next-nginx.sh, kind: host-release, host_role: public-edge, disposition: external-role, managed_by: cockpit/independent-product}
+  - {id: cockpit-next-remote-release, path: tools/release-cockpit-next.sh, kind: remote-release, host_role: operator, disposition: external-role, managed_by: cockpit/independent-product}
 
   - {id: oh-my-hermes-reference, path: docs/reference/team-sources/oh-my-hermes/docker-compose.yml, kind: compose-reference, host_role: none, disposition: reference, managed_by: documentation}

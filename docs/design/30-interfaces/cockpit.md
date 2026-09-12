@@ -107,8 +107,13 @@ Information 声明和实时 identity，不从 Conversation Hermes 或 Operations
 完整合同与迁移计划见
 [`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。
 
+ADR 0132 保留两个独立产品入口：Cockpit Next 在 `oc-next` 承载当前完整 Surface，Legacy Cockpit 继续在
+`oc` 运行。Surface 功能迁移完成不等于 Legacy 产品退役；其源码、发布链和最小回归合同只有在新的 Founder
+决策与退役计划批准后才能删除。
+
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
-`cockpit/web/src/query/experience.ts:1`、`cockpit/web/src/components/RuntimeWorkbench.tsx:1`、
-`cockpit/web/src/components/RoleMapDomain.tsx:1`、
-`cockpit/web/src/components/team/TeamCapabilityGraph.tsx:1`、
-`cockpit/web/src/components/team/TeamPortalView.tsx:1`、`cockpit/panel/src/role-map.ts:1`。
+`cockpit/web-next/src/query/api-client.ts:1`、
+`cockpit/web-next/src/surfaces/workbench/workbench-surface.tsx:1`、
+`cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
+`cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、
+`cockpit/web-next/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。

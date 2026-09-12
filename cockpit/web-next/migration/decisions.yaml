@@ -1,7 +1,7 @@
 schema_version: 1
 created: "2026-09-01"
 counts:
-  migrate: 24
+  migrate: 27
   provider: 1
   redirect: 0
   retire: 0
@@ -19,5 +19,5 @@ decisions:
     reason: "Aliases remain accepted by route codec and canonicalize with replace; they are not separate product surfaces."
   - scope: legacy-react-components-and-css
     decision: retire
-    reason: "Retire only after its owning Surface reaches default-next and M13 completes; never import into Next."
+    reason: "Do not import into Next. ADR-0132 keeps the Legacy product live; retirement now requires a new Founder decision and cannot be inferred from Surface completion or M13."
 open_unknowns: []
