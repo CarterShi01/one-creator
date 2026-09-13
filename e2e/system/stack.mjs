@@ -644,11 +644,21 @@ function kanboardWire() {
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
         residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: "notebook/capture" } });
-        const notebook = await captureResidentReceipt(`http://127.0.0.1:${ports.app}`);
-        residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
-        residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
-        residentEvent(run, "usage.final", { total_tokens: 128 });
-        finishResident(run, "completed", "已完成本次 Founder review 演练，并保留可追溯收据。");
+        // The panel's provider proxy has a bounded response timeout. A real
+        // provider acknowledges an approved action before its asynchronous
+        // tool completes, so keep that wire truth here too.
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ ok: true, status: run.status }));
+        void captureResidentReceipt(`http://127.0.0.1:${ports.app}`).then((notebook) => {
+          residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
+          residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
+          residentEvent(run, "usage.final", { total_tokens: 128 });
+          finishResident(run, "completed", "已完成本次 Founder review 演练，并保留可追溯收据。");
+        }).catch((error) => {
+          residentEvent(run, "run.failed", { error: String(error) });
+          finishResident(run, "failed", "");
+        });
+        return;
       } else if (operation === "steer" && run.pending_clarification_id) {
         run.pending_clarification_id = null;
         run.status = "running";
