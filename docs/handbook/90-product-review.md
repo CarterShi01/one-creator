@@ -88,7 +88,7 @@
 | H09 | 自动配置是 Project 内三步向导 | Project 内已有 Workspace → 默认 Agent → 启用向导 | candidate | 验证每步预览、revision 与刷新 |
 | H10 | 密码重置和设备丢失有用户闭环 | 已有中性申请、Owner 预览签发、一次性 grant、改密撤销全部旧会话 | candidate | 两个浏览器验证旧 session 真正失效 |
 | H11 | 材料落点由用途选择并完成一次单写入 | Task 结果已有六种用途选择器；仅 Notebook 能携带来源进入可提交表单，其余目标目前只导航到 owner 读页面 | partial / deferred | 本产品阶段不补其他 owner workflow；保留为后续阶段显式缺口，不用导航冒充完成 |
-| H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏帮助只指向本目录；旧材料不再承担产品入口 | candidate | 检查生产 handbook URL |
+| H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏只有一个“使用手册”，并按当前 Surface 深链到本目录的对应旅程章节；旧材料不再承担产品入口 | candidate | 在 Today、Project、Start Work、连接与运行中心抽查章节映射和章末下一步 |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
 | H14 | Resident 澄清后无损回到同一工作意图 | Project 往返已有 24 小时有界的 clarify → discussing → ready handoff；任意持久 Resident Session 也可选择 Project 后转入同一 Start Work。Conversation 是恢复来源，浏览器状态只负责字段保真；返回后不预选执行方式 | candidate | Founder 验证刷新/关闭预览后的原 Session 恢复、零 Task、来源可见，以及随后三种执行选择只写一次 |
 | H15 | Area、Goal 与 Focus 可按第 03 章在 Cockpit 治理 | 当前 Cockpit 只读 Area/Goal/Focus；Goal/Area upsert 与 Focus update 在 OC 模块存在，但没有完整 Panel/UI 旅程，Area budget/status 更是有意不允许普通 Tool 修改 | gap / deferred | 本产品阶段不实现；未来必须建立 Owner-only 协议，不能把 controller 字段塞进通用 intent |
@@ -143,7 +143,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 8. 回到“今天”，确认待办消失、结果与下一步出现；
 9. 将一条结果分别尝试保存，确认 destination chooser 能解释为什么去 Memory/Document/Knowledge/Team draft；
 10. 模拟机器离线、Provider 不可达和 CAS 冲突，确认状态与恢复动作可信；
-11. 打开帮助，只能从 handbook 索引进入完整旅程。
+11. 在 Today、Project、Start Work、连接与运行中心分别打开帮助，确认进入 handbook 对应章节，并能从章末“下一步”继续完整旅程。
 
 每步记录 `符合 / 有摩擦 / 错误`，并绑定上表 H-ID 与对应 E2E Case。一次性秘密只判断出现和消失，不截图。
 
@@ -156,7 +156,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 - **H01**：激活成功后回到“今天”，按 Account → Machine → Project → Workspace 显示由权威事实投影的首次使用进度；只突出一个下一步，四项确认后自动退出；任一来源不可用时显示未知并允许重试。
 - **H03**：机器 readiness 成功页沿用首次旅程投影：能消歧时直接继续到该 Project 的个人 Workspace，多个 Project 时选择，没有 Project 时创建；用户不再停在 Machine/Agent 库存页，也不被固定丢回列表。
 - **H04**：Project 首页以“开始工作”为唯一新工作入口；“继续已有现场 / 配置自动执行”明确为已有工作的快捷方式，并把 Project 带入目标页面。
-- **H12**：全局顶栏增加唯一“使用手册”入口，生产构建可覆盖 handbook URL。
+- **H12**：全局顶栏只有一个“使用手册”入口；它按当前 Surface 指向稳定 handbook 章节，生产构建只覆盖 handbook 根 URL。
 - **H07（部分）**：一级入口已从“消息”改名为“今天”；attention/resume/focus 的完整重组仍留在 P3。
 
 建议 Founder 先走下面这条短路径判断产品方向，再进入后续 P2：
@@ -166,7 +166,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 3. 打开一个 Project，确认“开始工作”是唯一的新工作入口，“继续已有现场 / 配置自动执行”不会与它争抢语义；
 4. 分别打开一个主入口和两个已有工作快捷方式，确认 Project 已预填，且取消/返回后仍回到同一 Project；
 5. 缩窄为手机宽度复做第 1、3 步，确认进度和入口保持顺序、无横向溢出；
-6. 点击顶栏帮助，确认只进入 `docs/handbook/` 索引。
+6. 分别在“今天”、接机、Project、“开始工作”和运行中心点击顶栏帮助，确认依次进入 06、02、04、05、08 章，并能从章末“下一步”继续，而不是回模块菜单猜路径。
 
 本批后端新增的只是只读 `/api/first-use` 投影：读取接机 readiness、可见 Project 和该 Project 的 Workspace 确认状态；不读取完整 Runtime Center 库存，不写入“用户做到第几步”。
 
@@ -223,7 +223,7 @@ Founder 短路径：打开任一完整 Task → 展开沉淀选择器 → 判断
 ### 当前 H16 线上候选体验
 
 Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision 为
-`review-h16-d5405937-20260913a`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
+`review-h16-f5ef9d68-20260913b`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
 实现代码尚未合入远端 `master`，这个 revision 只用于 Founder 体验与裁决。
 
 按同一个 Project 依次走两次“开始工作”：
@@ -311,7 +311,7 @@ Founder Review 分两段，且不要截取含 secret 的页面：
 | 12 Team | 能力全景、咨询、draft 审核、能力演进 | J07/C060–C064 | 从真实能力缺口进入 Team draft，拒绝一次、批准一次，确认都保留 receipt | 扩展 J07 从结果选择器进入 draft 的连续路径 |
 | 13 恢复 | 登录、Machine、Workspace、Session、自动 Task、CAS、来源不可达 | J01/J04/J10；fail-closed UI contract | 逐个断开来源，确认“未知/不可达”不冒充空或成功，恢复后回到原对象 | 扩展 J10 深链原位恢复与 CAS Case |
 | 14 Owner | 首建、邀请、能力权限、停用、重置、凭据台账 | J01 + J09；H02/H10 Account/UI contract | 空库首建，再完成邀请、收权、改密、停用、撤销凭据；新成员自动看到团队 Project，其他成员不受影响 | J01/J09 增加首建、shared-team、恢复和按账号撤销 |
-| 15 速查 | 页面、命令、术语和 authority 与真实产品一致 | migration inventory、route fixtures、Help link contract | 从页面帮助进入索引，抽查每个入口和术语，不出现第二套用户心智模型 | 将词汇/入口断言加入各 Journey，不单建功能字典测试 |
+| 15 速查 | 页面、命令、术语和 authority 与真实产品一致 | migration inventory、route fixtures、Help link contract | 从当前页面帮助进入对应旅程章节，再经章末下一步或索引抽查入口和术语，不出现第二套用户心智模型 | 将词汇/入口断言加入各 Journey，不单建功能字典测试 |
 
 Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`、`未演练`。自动测试通过不能代填前两项；`未演练` 不能视为接受。
 
@@ -332,3 +332,4 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | Handbook v1.2 | Handbook → 实现反向覆盖审计 | 逐章反查 Cockpit、Panel 与 OC authority：H11 仅 Notebook 具备来源 handoff 与可提交表单；H15 领域命令未形成安全的 Cockpit 旅程，Area controller 不能复用通用 intent；H16 Work 已有 validate/commit/digest 领域能力但尚无 HTTP/Panel/UI 合同 | 待裁决 | H11 `partial`；H15、H16 `gap`。Founder 先评审现有 candidate 心智模型，再按 H16 → H15 → H11 补齐并升级 system E2E |
 | 2026-09-13 | `review-h16-d5405937-20260913a`（线上 Review） | H16 L1/L2/L3 统一计划确认；本阶段范围裁决 | Work planning、HTTP 与应用根检查通过；Panel 35/35、Core 13/13、H16 浏览器 5/5、migration 28/71/57、生产 build/lint、公网桌面/手机发布合同 2/2、桌面/手机 a11y 67/67；全量 UI 行为/布局首轮 87/93，其中四项功能断言完成后仅耗时超阈值，另两项浏览器会话超时；确认遗留 system E2E 进程造成高负载并清理后，原六项保持原阈值定向 6/6；线上带鉴权 planning context 返回 `oc.planning-context/2`，Worker、Cron 与数据库 sidecar 复核稳定；服务器只启用 `oc-cockpit`，旧 `oc-next` 无 HTTP 响应；旧 system J01/J09 因仍定位“用户名”而停在已改名的“账号 ID”，按约定留待 review 后升级 | 待体验 | Founder 裁决 H16；H15 与 H11 非 Notebook owner workflow 延期，不阻断本阶段完成 |
 | 2026-09-13 | Handbook v1.3 | 顺序目录升级为可连续执行的闭环旅程 | 00–15 共 16 个旅程/速查章节的最后一个二级标题全部为“下一步”；每章给出一个推荐动作和少量条件分支；相对 Markdown 链接检查通过，18/18 文件具备唯一 H1 | 符合 | 后续新增章节必须同时满足“完成标准 + 下一步”，不能只把页面功能写成孤立说明 |
+| 2026-09-13 | `review-h16-f5ef9d68-20260913b`（当前线上 Review） | H12 上下文帮助 + H16 及此前候选 | Today、接机、Project、Start Work、运行中心的帮助链接映射行为 1/1；lint、架构边界、CSS token 与生产 build 通过；公网 revision 桌面/手机 2/2，Panel/Gateway local smoke 与 gzip 检查通过 | 待体验 | Founder 判断“当前页 → 对应手册章节 → 章末下一步”是否比固定目录入口更自然，并继续裁决 H16 |
