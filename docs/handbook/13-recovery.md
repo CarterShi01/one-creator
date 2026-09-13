@@ -27,7 +27,7 @@
 
 ### Session 暂不可达
 
-在运行中心用原 Session ref 重试。Provider 不可达不代表 Session 已删除；不要立即创建替代 Session。若确认已经 terminal，再结束关联并从 Task 创建新现场。
+在运行中心用原 Session ref 重试。Provider 不可达不代表 Session 已删除；不要立即创建替代 Session。若确认已经 terminal，有 Task 时从原 Task 创建新现场；直接 Project 现场则回到原 Project 重新开始。
 
 ### 自动 Task 卡住
 

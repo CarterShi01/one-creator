@@ -52,7 +52,7 @@ last_reviewed: 2026-09-13
 
 三种入口共享同一个账号范围和 OC App 业务规则。浏览器缓存、Agent 聊天记录、运行日志和本地文件都不能成为第二份 Project、Task 或权限事实。
 
-当前产品面向一个小型、互信的单组织团队：所有 active 成员共享 Area、Goal、Project、Task、团队 Notebook 与已绑定的工作现场，不需要逐 Project 申请访问。能力权限只决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Desk 和未绑定的个人 Session 仍各自隔离。`private/public` 描述 Project 是否允许向组织外出境，不是组织内成员 ACL。
+当前产品面向一个小型、互信的单组织团队：所有 active 成员共享 Area、Goal、Project、Task、团队 Notebook 与绑定到团队 Task 的工作现场，不需要逐 Project 申请访问。能力权限只决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Desk，以及尚未绑定团队 Task 的 Session（包括直接 Project 现场）仍各自隔离。`private/public` 描述 Project 是否允许向组织外出境，不是组织内成员 ACL。
 
 ## 文档约定
 

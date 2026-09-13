@@ -33,10 +33,11 @@
 
 完成工作后：
 
-1. 验收 Task 结果；
-2. 把会改变后续工作的结论沉淀到 Project Memory、Documents 或 Knowledge；
-3. 仅当形成跨项目可复用能力时创建 Team draft；
-4. 回到“今天”，确认没有遗留的阻塞或人工控制现场。
+1. 直接现场确认本次结果；若有关联 Task，再逐项验收 Task 结果；
+2. 如果直接现场已经演变为需要续做或交接的工作，先从原 Session 建立 Task，不靠 transcript 保存进度；
+3. 把会改变后续工作的结论沉淀到 Project Memory、Documents 或 Knowledge；
+4. 仅当形成跨项目可复用能力时创建 Team draft；
+5. 回到“今天”，确认没有遗留的阻塞或人工控制现场。
 
 ## 在本机 Agent 中做同一件事
 

@@ -38,7 +38,7 @@
 
 “工作台 → 运行中心 → 全部现场”按需要处理、运行中、可继续、最近完成组织。恢复时核对机器、Agent、Workspace、Project 和 Task。Session 的实时状态以运行 Provider 为准；OC 只保存关联引用。
 
-尚未绑定 Project/Task 的 Session 只属于创建它的账号，只会出现在该账号已接入 Host 的候选列表和运行中心。绑定到团队 Task 后，它才成为团队工作现场，其他 active 成员可从同一 Task 查看和恢复；解除绑定后恢复为个人现场。不能把同事未绑定的 Session 附加到自己的 Task，也不能用未知 Host 归属绕过这条边界。
+未绑定团队 Task 的 Session 只属于创建它的账号，包括已经带有 Project 上下文的直接现场；它只会出现在该账号已接入 Host 的候选列表和运行中心。绑定到团队 Task 后，它才成为团队工作现场，其他 active 成员可从同一 Task 查看和恢复；解除绑定后恢复为个人现场。不能把同事未绑定的 Session 附加到自己的 Task，也不能用未知 Host 归属绕过这条边界。
 
 如果 Provider 暂不可达，页面应显示“现场暂不可用”，不能把 Session 当作不存在。稍后重试同一 ref，不新建替代现场。
 
@@ -67,6 +67,7 @@ Codex 等不支持 slash 的客户端通过本地命令规范提供同一语义�
 ## 完成标准
 
 - 从项目目录和 Cockpit 进入时解析同一 Project/Workspace。
+- 直接 Project 现场不制造 Task，能返回原 Project，并只对创建者可见。
 - 从 Task 进入后能读取明确 Context，且结果回到同一 Task。
 - Session 可恢复、可结束，Provider 不可达时不制造假终态。
 - 代码和文件结果留在真实工作目录；OC 保存业务摘要与引用，不复制整个现场。
