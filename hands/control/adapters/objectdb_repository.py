@@ -6,14 +6,17 @@ import sqlite3
 from pathlib import Path
 
 from storage.relational import SQLiteFactory, SQLiteRepository
-from oc_app.bootstrap.storage import repository_factory
 from ..domain import RuntimeBindingConflict, RuntimeHostLink
 
 
 class ObjectDbHandsRepository(SQLiteRepository):
     def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
                  connection=None) -> None:
-        super().__init__(factory=repository_factory(path, factory=factory), connection=connection)
+        if factory is None:
+            raise ValueError('Hands repository requires an explicit SQLiteFactory')
+        if path is not None and Path(path).expanduser().resolve() != factory.path.resolve():
+            raise ValueError('repository path and factory disagree')
+        super().__init__(factory=factory, connection=connection)
 
     @staticmethod
     def _link(row) -> RuntimeHostLink:
