@@ -17,12 +17,12 @@
 从 Project 或 Task 选择“开始工作”。理想入口自动继承：
 
 - 当前 Project；
-- Project 已确认的默认 Workspace；
-- 最近使用或 Project 默认的可用 Agent；
+- 当前账号在该 Project 最近使用的已绑定 Workspace；
+- 该 Workspace 所在机器上最近使用或唯一可用的 Agent；
 - 从 Task 进入时的 Task Context；
 - 从原页面返回的路径。
 
-用户只在存在多个真实可用选项时选择机器、Workspace 或 Agent。进入后是上游原生响应式现场，terminal、chat、files、WebSocket/SSE 不经 Panel 复制；首次 Provider 登录需要在顶层页面完成。
+用户只在存在多个真实可用选项且最近使用事实不能消歧时选择机器、Workspace 或 Agent。Project 的共享自动执行路线不能代替当前账号的现场环境。进入后是上游原生响应式现场，terminal、chat、files、WebSocket/SSE 不经 Panel 复制；首次 Provider 登录需要在顶层页面完成。
 
 ## 三种 Session Context
 
@@ -37,6 +37,8 @@
 ## 恢复已有现场
 
 “工作台 → 运行中心 → 全部现场”按需要处理、运行中、可继续、最近完成组织。恢复时核对机器、Agent、Workspace、Project 和 Task。Session 的实时状态以运行 Provider 为准；OC 只保存关联引用。
+
+尚未绑定 Project/Task 的 Session 只属于创建它的账号，只会出现在该账号已接入 Host 的候选列表和运行中心。绑定到团队 Task 后，它才成为团队工作现场，其他 active 成员可从同一 Task 查看和恢复；解除绑定后恢复为个人现场。不能把同事未绑定的 Session 附加到自己的 Task，也不能用未知 Host 归属绕过这条边界。
 
 如果 Provider 暂不可达，页面应显示“现场暂不可用”，不能把 Session 当作不存在。稍后重试同一 ref，不新建替代现场。
 

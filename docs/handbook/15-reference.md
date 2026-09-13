@@ -69,6 +69,8 @@
 | Notebook 正文 | Notebook owner |
 | Git 代码和仓库文档 | Project Git |
 
+Session 的实时内容始终由 Hands Provider 持有；OC 只保存 Task 绑定。未绑定 Session 按当前账号的 Host 身份隔离，绑定团队 Task 后才在团队范围共享。
+
 ## 状态用语
 
 | 页面状态 | 含义 |

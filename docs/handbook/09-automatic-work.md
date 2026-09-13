@@ -2,6 +2,8 @@
 
 自动执行把一张材料完整、可验收的 Task 交给已确认的 Project 运行路线。第一次需要配置 Project；之后用户只选择“自动执行”，不再逐次拼装 Machine、Agent、Runner 和路径。
 
+这条路线属于团队 Project，不等于任何成员的个人现场 Workspace。修改它会影响之后的 automatic Task，因此需要独立权限、预览和 receipt；个人“现场做”既不读取它作为自己的目录，也不会顺手改写它。
+
 ## 一次性 Project 准备
 
 从 Project 首页选择“配置自动执行”，按顺序完成：

@@ -11,12 +11,12 @@ last_reviewed: 2026-09-13
 
 ## 先记住一句话
 
-**进入一个 Project，说清想完成什么，再选择由助理协助、由你与 Agent 现场完成，或由 OC 自动执行。**
+**进入一个 Project，说清想完成什么，再选择“先问清楚”“现场做”或“自动做”。**
 
 ```text
 获得账号 → 接入第一台机器 → 选择或创建 Project → 确认工作目录
                                               ↓
-                              问清楚 / 现场做 / 自动做
+                              先问清楚 / 现场做 / 自动做
                                               ↓
                               验收结果 → 沉淀项目知识 → 继续下一步
 ```
@@ -30,7 +30,7 @@ last_reviewed: 2026-09-13
 | 2 | [接入第一台机器和 Agent](02-connect-machine.md) | 让自己的开发环境在 OC 中可用 |
 | 3 | [方向：Area、Goal 与 Focus](03-direction.md) | 解释为什么现在做这个 Project；普通新成员可跳过 |
 | 4 | [打开、创建或接管 Project](04-project.md) | 建立 Project 身份并关联真实仓库目录 |
-| 5 | [选择正确的使用方式](05-choose-a-work-mode.md) | 在助理、交互式 Agent、自动执行之间做选择 |
+| 5 | [选择正确的使用方式](05-choose-a-work-mode.md) | 在“先问清楚、现场做、自动做”之间选择 |
 | 6 | [每天从“今天”开始](06-daily-loop.md) | 处理需要自己决定的事项并恢复上次现场 |
 | 7 | [从一句意图到可验收工作](07-plan-and-track-work.md) | 直接完成小事，或创建 Task / DAG |
 | 8 | [使用交互式 Agent](08-interactive-work.md) | 在本机 Agent 或 Cockpit 执行现场持续开发 |

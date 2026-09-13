@@ -10,7 +10,7 @@ OC 的 Team 不是每个 Project 临时复制的一支 Squad，而是一套可�
 - 有证据表明现有能力需要改进；
 - 需要审核 Team draft、评测结果或晋级候选。
 
-如果只是“我要完成 X”，从 Project 的“开始一件事”进入，让规划器按需选择最小能力组合。
+如果只是“我要完成 X”，从 Project 的“开始工作”进入，让规划器按需选择最小能力组合。
 
 ## 能力全景
 
@@ -52,6 +52,7 @@ advisor 只是当前规划会话中的视角，不是持久队伍，也不自动
 - Project 可以通过任务分配引用 Team Profile，但不复制 Profile 定义。
 - automatic Task 的能力分配与物理 placement 是两件事：Profile 回答“需要什么职责”，Project runtime policy 回答“在哪台机器由哪个 Agent 执行”。
 - 当前小型互信团队共享全部 Project；账号不是 Team Role，Project 也不复制成员 ACL。Team Role 只描述完成工作所需的可复用职责与能力。
+- Session 以是否绑定团队 Task 划边界：已绑定现场是团队工作，未绑定现场仍是创建账号的个人空间；共享 Project 不等于共享所有 Provider 会话。
 
 ## 完成标准
 
