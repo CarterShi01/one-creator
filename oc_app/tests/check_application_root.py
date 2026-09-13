@@ -95,6 +95,11 @@ async def check() -> None:
         previous = os.environ.get("OC_STORAGE_ROOT")
         os.environ["OC_STORAGE_ROOT"] = directory
         try:
+            # This contract intentionally compiles against a fresh root.  The
+            # read-only calls below still require the explicit SQLite lifecycle
+            # to have created the owner schema.
+            from oc_app.bootstrap.storage import storage_runtime
+            storage_runtime().initialize()
             compiled = compile_application(app)
             api = SystemAPI(compiled.disclosure)
             assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0

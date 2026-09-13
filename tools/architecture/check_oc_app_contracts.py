@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
+from contextlib import contextmanager
 from collections import defaultdict
 from pathlib import Path
 
@@ -26,6 +29,31 @@ def _load(name: str) -> dict:
     return value
 
 
+@contextmanager
+def _compiler_environment():
+    """Give Contexture inspection an initialized disposable root when needed."""
+    environment = os.environ.copy()
+    if environment.get("OC_STORAGE_ROOT"):
+        yield environment
+        return
+    with tempfile.TemporaryDirectory(prefix="oc-contract-compile-") as temporary:
+        from storage.activation import OBJECT_DB_SCOPE, activate_scope
+        from oc_app.bootstrap.storage import storage_runtime
+
+        environment["OC_STORAGE_ROOT"] = temporary
+        previous = os.environ.get("OC_STORAGE_ROOT")
+        os.environ["OC_STORAGE_ROOT"] = temporary
+        try:
+            activate_scope(OBJECT_DB_SCOPE, mode="fresh", source_digest="contract-compile")
+            storage_runtime().initialize()
+            yield environment
+        finally:
+            if previous is None:
+                os.environ.pop("OC_STORAGE_ROOT", None)
+            else:
+                os.environ["OC_STORAGE_ROOT"] = previous
+
+
 def _compiled_tools() -> dict[str, bool]:
     executable = Path(sys.executable).with_name("contexture")
     command = [
@@ -35,6 +63,7 @@ def _compiled_tools() -> dict[str, bool]:
     result = subprocess.run(
         command,
         cwd=REPO,
+        env=os.environ.copy(),
         text=True,
         capture_output=True,
     )
@@ -86,6 +115,11 @@ def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
 
 
 def main() -> int:
+    with _compiler_environment():
+        return _check_contracts()
+
+
+def _check_contracts() -> int:
     errors: list[str] = []
     capability = _load("capabilities.yaml")
     facts = _load("facts.yaml")
