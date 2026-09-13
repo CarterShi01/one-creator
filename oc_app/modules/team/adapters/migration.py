@@ -82,9 +82,9 @@ def convert(documents):
             if scope == 'team':
                 from .suggestion_projection import validate
             elif scope.startswith('project:'):
-                from oc_app.modules.project.application.suggestions import validate_suggestions as validate
-                from ..domain import project_slug
-                project_slug(scope.removeprefix('project:'))
+                from ..api import project_suggestion_scope, validate_project_suggestions as validate
+                if scope != project_suggestion_scope(scope.removeprefix('project:')):
+                    raise ValueError('invalid suggestion scope')
             else:
                 raise ValueError('invalid suggestion scope')
             add('suggestion', [{'scope':scope, 'document':validate(document)}], 'scope')

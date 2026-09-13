@@ -66,7 +66,6 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
     verifiers: list[TokenVerifier] = []
     if storage_catalog is not None or sql_runtime is not None:
         from .storage import configure_storage
-        from ..modules.project.adapters import ObjectDbProjectRepository
         from ..modules.account.adapters.sql_store import AccountStore
         from ..modules.account.adapters.project_view import SqlAccountProjects
         from storage.relational import SqlStorageError
@@ -79,7 +78,7 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
                 raise SqlStorageError('authentication Account store and SQL runtime disagree')
         else:
             if project_api is None:
-                project_api = SqlAccountProjects(ObjectDbProjectRepository(factory=runtime.relational))
+                project_api = SqlAccountProjects(runtime.relational)
             account_store = AccountStore(factory=runtime.relational, project_api=project_api)
     if account_store is not None:
         project_api = account_store.projects(project_api)
