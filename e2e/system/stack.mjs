@@ -876,6 +876,10 @@ try {
     env: safeEnvironment({
       ...common,
       OC_APP_BASE_URL: appBase,
+      // Keep the isolated Panel wire aligned with the production Compose
+      // contract: an evolution provider may need longer than the source-code
+      // fallback while it stages an accepted candidate.
+      OC_TUNNEL_TIMEOUT_MS: "120000",
       OC_PANEL_HOST: "127.0.0.1",
       OC_PANEL_PORT: String(ports.panel),
       OC_COOKIE_SECURE: "0",
