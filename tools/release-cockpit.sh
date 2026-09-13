@@ -131,6 +131,7 @@ load_required_env OC_KANBOARD_API_TOKEN
 load_required_env OC_APP_PUBLIC_URL
 
 log "core static gates"
+export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
 uv run python tools/verification/agent_interface_gate.py offline
 
 log "refresh hand bundles"

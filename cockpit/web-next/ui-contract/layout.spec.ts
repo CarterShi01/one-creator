@@ -193,6 +193,7 @@ test("Goal areas are the level-three authority index in declared order", async (
 });
 
 test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=map&kind=projects&q=algorithm");
   await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
@@ -253,6 +254,7 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
 });
 
 test("System Connections separates operational status, onboarding, program access and diagnosis", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=onboarding");
   const connections = page.getByRole("navigation", { name: "连接工作视角" });

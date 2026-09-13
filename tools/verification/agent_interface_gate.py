@@ -77,7 +77,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
                                        "--app-base", os.environ.get("OC_APP_BASE_URL", "http://127.0.0.1:8932"),
                                        "--out", str(report / "live-interface.json")], 600)]
     release = [
-        ("golden-journeys-full", ["bash", "e2e/run.sh", "golden", "--mode", "full"], 5400),
+        ("persona-journeys-full", ["bash", "e2e/run.sh", "full"], 5400),
     ]
     selected = list(offline)
     if mode in {"install", "live", "hand", "release"}:

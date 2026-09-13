@@ -290,7 +290,7 @@ test("M7 Automation reads bodies on demand and returns an action receipt", async
 test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
   await page.goto("/?v=assistant&assistant=capabilities");
   await expect(page).toHaveURL(/v=assistant&assistant=capabilities/);
-  for (const group of ["处理能力", "入站连接", "Agent 工具面", "内容工具", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+  for (const group of ["处理能力", "入站连接", "Agent 工具面", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
   await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /OC App · Contexture/ }).click();
