@@ -20,6 +20,7 @@ const panel = join(repo, "cockpit/panel");
 const webNext = join(repo, "cockpit/web-next");
 const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 15, 15, 120);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
+const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
 for (const name of readdirSync(tmpdir())) {
   if (/^oc-system-e2e-[A-Za-z0-9]+$/.test(name)) {
     const candidate = join(tmpdir(), name);
@@ -522,7 +523,14 @@ function kanboardWire() {
       session.updated_at = Math.floor(Date.now() / 1000);
       response.writeHead(202, { "content-type": "application/json" });
       response.end(JSON.stringify({ ok: true, session_id: session.id }));
-      if (body?.data?.role === "user") setImmediate(() => runAutomationTurn(session, `http://127.0.0.1:${ports.app}`));
+      // Keep the synthetic Agent turn asynchronous long enough for J04 to
+      // exercise the Founder takeover/return CAS path against the same live
+      // Attempt. Production Agents are asynchronous too; immediate completion
+      // made this contract race its own control assertion.
+      if (body?.data?.role === "user") setTimeout(
+        () => runAutomationTurn(session, `http://127.0.0.1:${ports.app}`),
+        automationTurnDelayMs,
+      );
       return;
     }
     const automationSession = /^\/v1\/sessions\/([^/]+)$/.exec(requestUrl.pathname);
