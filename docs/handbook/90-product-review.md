@@ -85,10 +85,12 @@
 | H08 | Task → 开始工作自动带入完整 Context | Task 详情已有单一开始/继续动作并继承 Project 路线 | candidate | 退出重登后恢复同一 Session |
 | H09 | 自动配置是 Project 内三步向导 | Project 内已有 Workspace → 默认 Agent → 启用向导 | candidate | 验证每步预览、revision 与刷新 |
 | H10 | 密码重置和设备丢失有用户闭环 | 已有中性申请、Owner 预览签发、一次性 grant、改密撤销全部旧会话 | candidate | 两个浏览器验证旧 session 真正失效 |
-| H11 | 材料落点由用途选择 | Task 结果已有六种用途选择器；仅 Notebook 直写且保留 provenance | candidate | Founder 判断六种说明能否作唯一选择 |
+| H11 | 材料落点由用途选择并完成一次单写入 | Task 结果已有六种用途选择器；仅 Notebook 能携带来源进入可提交表单，其余目标目前只导航到 owner 读页面 | partial | 为 Memory、Document、Knowledge candidate、Team draft 补齐带来源的创建/提交流程；Task Context 保持原位写入 |
 | H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏帮助只指向本目录；旧材料不再承担产品入口 | candidate | 检查生产 handbook URL |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
 | H14 | Resident 澄清后无损回到同一工作意图 | Project 往返已有 24 小时有界的 clarify → discussing → ready handoff；任意持久 Resident Session 也可选择 Project 后转入同一 Start Work。Conversation 是恢复来源，浏览器状态只负责字段保真；返回后不预选执行方式 | candidate | Founder 验证刷新/关闭预览后的原 Session 恢复、零 Task、来源可见，以及随后三种执行选择只写一次 |
+| H15 | Area、Goal 与 Focus 可按第 03 章在 Cockpit 治理 | 当前 Cockpit 只读 Area/Goal/Focus；Goal/Area upsert 与 Focus update 在 OC 模块存在，但没有完整 Panel/UI 旅程，Area budget/status 更是有意不允许普通 Tool 修改 | gap | 增加 Goal 创建/修改与 Focus 预览/CAS；为 Area 新建、整体预算重平衡和启停建立 Owner-only 协议，不能把 controller 字段塞进通用 intent |
+| H16 | L1/L2/L3 都经过同一计划预览后一次确认 | Work authority 已有 planning context、validate-plan、commit-plan、digest/receipt 和幂等 DAG 提交；Cockpit Start Work 目前只直接创建单 Root Task，没有计划预览与整图确认面 | gap | 暴露窄 HTTP/Panel planning contract，由规划 Agent 产出候选，Cockpit 展示完整 spec、Task、边、分配与缺口；确认 exact digest 后一次提交并打开 Root DAG |
 
 ## 实施顺序
 
@@ -117,6 +119,14 @@
 - H11 统一材料落点；
 - H02 首个 Owner Web bootstrap。
 
+### P4：仍待串接的权威写入
+
+- H15 方向治理：Goal/Focus 普通协作写入与 Area Owner-only 控制分离；
+- H16 计划治理：L1/L2/L3 共用 validate → preview → exact-digest commit；
+- H11 完整落点：选择用途后进入真正可提交的 owner workflow，而不是停在只读页面。
+
+P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、Work planning、Memory、Project Knowledge 与 Team authority，只补窄传输、确认边界、来源 handoff 和刷新回读。Area budget/status 属于 Owner 控制器，不能为了快速接 UI 而复用任何 active 成员都可提交的 `/api/intent`。
+
 ## Founder Review 路径
 
 实现批次完成后，在候选 Cockpit Next 只通过页面复做：
@@ -134,6 +144,8 @@
 11. 打开帮助，只能从 handbook 索引进入完整旅程。
 
 每步记录 `符合 / 有摩擦 / 错误`，并绑定上表 H-ID 与对应 E2E Case。一次性秘密只判断出现和消失，不截图。
+
+当前 Founder Review 只验收已标为 `candidate` 的 H01–H10、H12–H14。H11 的用途判断可以体验，但除 Notebook 外不要把“成功导航”记为完成写入；H15、H16 是已确认实现缺口，不要求 Founder 重复证明控件不存在。
 
 ### 当前 P1 候选体验（本地，尚未发布）
 
@@ -194,7 +206,7 @@ Founder 可用同一个 Project、同一句意图走下面的短路径：
 
 Founder 短路径：在“今天”依次打开第一项决定、第一条可恢复现场和方向依据；从现场返回后确认仍回到“今天”；断开 Runtime 来源后刷新，确认决定与主线仍可用，而继续栏只显示未知。
 
-### 当前 P3-H11 候选体验（本地，尚未发布）
+### 当前 P3-H11 部分体验（本地，尚未发布）
 
 完整任务详情新增“沉淀这件事的结果”，先问未来复用范围，再选择唯一正文 authority：Task Context、Notebook Source、Project Memory、Project Documents/Git、Knowledge candidate 或 Team draft。
 
@@ -204,7 +216,15 @@ Founder 短路径：在“今天”依次打开第一项决定、第一条可恢
 - Memory 先进入既有项目结论，Documents 进入文种/存储策略，Knowledge 进入候选审核，Team 进入 draft；这些位置继续遵守各自 authority，不用前端假装已有统一写接口；
 - 选择器在桌面任务详情窄栏和手机 split-detail 中保持单列，不产生横向溢出。
 
-Founder 短路径：打开任一完整 Task → 展开沉淀选择器 → 判断六种用途说明是否能做出唯一选择；进入 Notebook 后确认类型为“带出处的结论”、来源已预填且尚未写入；取消后 URL 与表单草稿退出。
+Founder 短路径：打开任一完整 Task → 展开沉淀选择器 → 判断六种用途说明是否能做出唯一选择；进入 Notebook 后确认类型为“带出处的结论”、来源已预填且尚未写入；取消后 URL 与表单草稿退出。其他落点目前只检查分类和返回路径，不把导航当作写入完成。
+
+### 当前 P4 已确认缺口（不要误记为 Founder 体验失败）
+
+- **H15**：空间目标页没有“新建 Goal / 新建 Area / 更新 Focus”动作。直接把现有 `/api/intent` 接成 Area 表单不合格，因为它不能安全调整 budget/status，也没有 Owner-only 身份裁决和全局 100% 预算预览。
+- **H16**：统一 Start Work 只能创建一个 L1 Root Task。虽然 Work Module 已能验证并幂等提交完整 DAG，Cockpit/Panel 还没有 planning context、preview、exact-digest commit 三段合同，也没有展示唯一 Root、真实依赖、Profile 分配和 capability gap 的预览面。
+- **H11**：结果选择器已经解决“应该去哪”，尚未完整解决“带着来源怎样在目的地只写一次”。Memory、Document、Knowledge candidate 与 Team draft 需要各自 owner 表单和 receipt；不得增加一个复制正文到六处的统一写接口。
+
+这些缺口的下一实现顺序是：先 H16（已有完整领域能力，主要缺 transport/UI），再 H15（需新增 Owner 控制协议），最后 H11（分别补 owner workflow）。在 Founder 对当前 Start Work、Today 和 destination choice 心智模型做出判断前，不开始这些较大交互面，避免同时更改 review 基线。
 
 ### 当前 P3-H02/H10 候选体验（本地，尚未发布）
 
@@ -241,11 +261,11 @@ Founder Review 分两段，且不要截取含 secret 的页面：
 | --- | --- | --- |
 | 账号激活与恢复 | J01 | UI contract 已覆盖 bootstrap/reset；J01 的“账号 ID”定位、bootstrap/reset 与真实双浏览器 system E2E 待 Founder review 后一起固化 |
 | 接机与程序授权 | J09、J10、J11 | 接机后连续 CTA；断点恢复 |
-| Project 与材料 | J02 | Project readiness；Workspace 连续绑定 |
-| 规划与人工 Task | J03 | Start Work 三分支；Task 一键进入现场 |
+| Project 与材料 | J02 | Project readiness；Workspace 连续绑定；H15 方向治理待补 |
+| 规划与人工 Task | J03 | Start Work 三分支；Task 一键进入现场；H16 完整计划预览/提交待补 |
 | 自动执行 | J04、J12 | Project 内向导；默认路线少一步 |
 | Resident 助理 | J05 | 对话转 Project work |
-| 信息与知识 | J06、J08 | destination chooser 单写不变量 |
+| 信息与知识 | J06、J08 | destination chooser 单写不变量；H11 非 Notebook owner workflow 待补 |
 | Team | J07 | 从工作能力缺口到 draft 的连续路径 |
 | 系统恢复 | J10 | unknown/unavailable 的就地修复与返回路径 |
 
@@ -260,15 +280,15 @@ Founder Review 分两段，且不要截取含 secret 的页面：
 | 00 从这里开始 | 账号 → Machine → Project → Workspace → 首件工作 → 今天 | H01/H03/H04/H05/H08 UI contract | 用全新 Partner 从邀请开始，不借助内部 ID 完成一次 manual Task，再从“今天”恢复 | J01 + J02 + J03 跨 Journey 首次闭环 |
 | 01 账号 | 邀请、登录、深链、退出、恢复 | J01；H02/H10 UI/Account contract | 两浏览器完成邀请、错误登录、深链恢复、退出、改密和旧会话撤销 | 扩展 J01 bootstrap/reset 双浏览器 Case |
 | 02 接入机器 | Agent 引导、设备批准、readiness、撤销 | J09/C083；H03 UI contract；J11 real-agent | 新机器按页面一句话完成接入，确认成功页只给 Project 下一步；撤销后不可调用 | 扩展 J09 接机完成/断点恢复；J11 保留真实 Agent 证明 |
-| 03 方向 | Area → Goal → Focus → Project 方向链 | J02/C010；Today focus contract | 新建 Goal、设置本周落点，再从 Project 回看完整方向链；普通 Partner 可跳过 | 扩展 J02 Focus 与返回路径 |
+| 03 方向 | Area → Goal → Focus → Project 方向链 | J02/C010；Today focus 只读 contract；H15 gap | 当前只判断既有方向链是否可读；新建 Goal、调整 Focus 与 Area Owner 治理待实现后再验收 | 扩展 J02 Goal/Focus 写入、Area Owner-only 预算与返回路径 |
 | 04 Project | 打开/创建/接管、Workspace、材料策略 | J02/C011–C012；H04/H09 UI contract | 新 Partner 无需分配即可打开团队 Project；创建与接管各走一次，刷新后目标、目录和文档策略仍唯一 | 扩展 J02 shared-team 可见性与 readiness/Workspace 连续绑定 |
 | 05 选择工作方式 | 同一意图选择问清楚/现场/自动 | H05/H06/H13 UI contract | 同一句意图依次走三条线，再比较“现场直接完成/启用跟踪”，确认不重复输入且不制造多余 Task | 扩展 J03/J04/J05 的统一 Start Work 起点 |
 | 06 每日循环 | 决定 → 继续 → 主线 → 新工作 → 收尾 | H07 UI/Panel contract | 制造一项 HITL、一个可恢复 Session 和一个 Focus，验证排序、返回与未知状态 | 扩展 J04/J05/J10 的 Today 汇合 Case |
-| 07 规划与 Task | 直接完成、Root Task、DAG、Context、验收 | J03/C020–C025；H13 UI/Hands contract | 先直接完成一件当前 Session 内工作并确认零 Task，再建一件含依赖的完整工作，跨登录恢复并核对 findings/acceptance | J03 加入 direct Project Session、统一 composer 与默认路线 |
+| 07 规划与 Task | 直接完成、Root Task、DAG、Context、验收 | J03/C020–C025；H13 UI/Hands contract；H16 gap | 当前验收直接 Session 与 L1 Task；L2/L3 需等完整计划预览/整图提交面实现，不能用专家逐卡创建代替 | J03 加入 direct Project Session、统一 composer、planning digest commit 与默认路线 |
 | 08 交互式工作 | 本机 Agent/Cockpit 启动、绑定、恢复、结束 | J03；J11 real-agent；H08/H13 UI contract | 从 Project 直接开始一次，再从 Task 开始一次；退出、重登、分别恢复，最后释放而不丢 Task | 扩展 J03；J11 保留真实 Session/模型/用量证明 |
 | 09 自动执行 | Project 路线、automatic Task、HITL、接管/归还、验收 | J04；J12 real-agent；H09 UI contract | 在 Project 内三步配置，执行一次 HITL 与接管归还；人工不能绕过自动验收 | 扩展 J04 新向导；J12 保留跨机真实完成证明 |
 | 10 Resident | 对话、批准、讨论转工作、Schedule、停止/恢复 | J05/C040–C043；H05 clarify contract | 从 Project 草稿进入对话，批准一次有后果动作，转成唯一 Project work 并恢复 Session | 扩展 J05 clarification handoff 与单写入 Case |
-| 11 信息与知识 | 分诊、Notebook/Desk、Task Context、知识晋级 | J06 + J08；H11 UI contract | 对同一结果逐项判断六种目的，只向选中的 authority 写一次，并刷新核对 provenance | 扩展 J06 destination chooser；J08 保留 Desk 生命周期 |
+| 11 信息与知识 | 分诊、Notebook/Desk、Task Context、知识晋级 | J06 + J08；H11 partial UI contract | 当前验证用途选择与 Notebook 单写；其余目的地等 owner workflow 补齐后再逐项验证 provenance/receipt | 扩展 J06 destination chooser 与各 owner 单写；J08 保留 Desk 生命周期 |
 | 12 Team | 能力全景、咨询、draft 审核、能力演进 | J07/C060–C064 | 从真实能力缺口进入 Team draft，拒绝一次、批准一次，确认都保留 receipt | 扩展 J07 从结果选择器进入 draft 的连续路径 |
 | 13 恢复 | 登录、Machine、Workspace、Session、自动 Task、CAS、来源不可达 | J01/J04/J10；fail-closed UI contract | 逐个断开来源，确认“未知/不可达”不冒充空或成功，恢复后回到原对象 | 扩展 J10 深链原位恢复与 CAS Case |
 | 14 Owner | 首建、邀请、能力权限、停用、重置、凭据台账 | J01 + J09；H02/H10 Account/UI contract | 空库首建，再完成邀请、收权、改密、停用、撤销凭据；新成员自动看到团队 Project，其他成员不受影响 | J01/J09 增加首建、shared-team、恢复和按账号撤销 |
@@ -290,3 +310,4 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | Handbook v1.1 | 账号与 Project 访问心智模型 | 反查 Account permission policy、session/credential project projection、Work shared-team contract 与既有三人协作终态；确认实现显式采用 `shared-team-v1`，并删除 Handbook 中误导性的逐 Project ACL/成员分配旅程 | 待裁决 | Founder 确认当前产品周期仍为小型互信团队；若否，应另立 `project-scoped-v2` 产品与数据迁移项目 |
 | 2026-09-13 | 工作树（未发布） | H01/H04/H06/H08 Workspace 语义收口 | Panel 30/30；Project Workspace、Task Session 与 Runtime Center 领域检查通过；生产 build/lint/CSS token 通过；Cockpit 完整流程 66/66；未绑定 Session 按账号 Host 隔离，Task-bound Session 保持团队可见 | 待体验 | Founder 分别用两位成员的机器核实个人 Workspace/未绑定 Session 互不冒用，并确认修改自动路线不影响另一人的 manual Session |
 | 2026-09-13 | 工作树（未发布） | H05/H06/H13 现场工作与 Task 分离 | Project Session、Task Session、Runtime Center、Project Workspace 契约通过；Panel 30/30、Owner module 18/18、应用根 270 个 Tool 编译且新 Tool 可发现；Core 13/13、迁移 28 Surface/67 action/55 route、生产 build/lint 通过；Cockpit 完整 smoke 67/67 | 待体验 | Founder 用同一句意图比较直接现场与跟踪 Task，并以两个兼容 Agent 验证必须明确选择；review 后再升级 J03 system E2E |
+| 2026-09-13 | Handbook v1.2 | Handbook → 实现反向覆盖审计 | 逐章反查 Cockpit、Panel 与 OC authority：H11 仅 Notebook 具备来源 handoff 与可提交表单；H15 领域命令未形成安全的 Cockpit 旅程，Area controller 不能复用通用 intent；H16 Work 已有 validate/commit/digest 领域能力但尚无 HTTP/Panel/UI 合同 | 待裁决 | H11 `partial`；H15、H16 `gap`。Founder 先评审现有 candidate 心智模型，再按 H16 → H15 → H11 补齐并升级 system E2E |
