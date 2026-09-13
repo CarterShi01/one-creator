@@ -225,7 +225,7 @@ Founder 短路径：打开任一完整 Task → 展开沉淀选择器 → 判断
 ### 当前 H16 线上候选体验
 
 Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision 为
-`review-handbook-ff55878a-20260914a`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
+`review-handbook-31f97762-20260914b`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
 实现代码尚未合入远端 `master`，这个 revision 只用于 Founder 体验与裁决。
 
 按同一个 Project 依次走两次“开始工作”：
@@ -347,4 +347,4 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | `review-h16-d5405937-20260913a`（线上 Review） | H16 L1/L2/L3 统一计划确认；本阶段范围裁决 | Work planning、HTTP 与应用根检查通过；Panel 35/35、Core 13/13、H16 浏览器 5/5、migration 28/71/57、生产 build/lint、公网桌面/手机发布合同 2/2、桌面/手机 a11y 67/67；全量 UI 行为/布局首轮 87/93，其中四项功能断言完成后仅耗时超阈值，另两项浏览器会话超时；确认遗留 system E2E 进程造成高负载并清理后，原六项保持原阈值定向 6/6；线上带鉴权 planning context 返回 `oc.planning-context/2`，Worker、Cron 与数据库 sidecar 复核稳定；服务器只启用 `oc-cockpit`，旧 `oc-next` 无 HTTP 响应；旧 system J01/J09 因仍定位“用户名”而停在已改名的“账号 ID”，按约定留待 review 后升级 | 待体验 | Founder 裁决 H16；H15 与 H11 非 Notebook owner workflow 延期，不阻断本阶段完成 |
 | 2026-09-13 | Handbook v1.3 | 顺序目录升级为可连续执行的闭环旅程 | 00–15 共 16 个旅程/速查章节的最后一个二级标题全部为“下一步”；每章给出一个推荐动作和少量条件分支；相对 Markdown 链接检查通过，18/18 文件具备唯一 H1 | 符合 | 后续新增章节必须同时满足“完成标准 + 下一步”，不能只把页面功能写成孤立说明 |
 | 2026-09-13 | `review-h16-f5ef9d68-20260913b`（已替代） | H12 上下文帮助 + H16 及此前候选 | Today、接机、Project、Start Work、运行中心的帮助链接映射行为 1/1；lint、架构边界、CSS token 与生产 build 通过；公网 revision 桌面/手机 2/2，Panel/Gateway local smoke 与 gzip 检查通过 | 待体验 | Founder 判断“当前页 → 对应手册章节 → 章末下一步”是否比固定目录入口更自然，并继续裁决 H16 |
-| 2026-09-14 | `review-handbook-ff55878a-20260914a`（当前线上 Review） | H12 同域唯一 Handbook + H16 及此前候选 | 18/18 Markdown 生成静态 HTML且不发布源文件；生成器 4/4、脚本单测总计 5/5、28 Surface 映射、Core 14/14、帮助旅程 1/1、production/Docker build、线上 PC public release 1/1；总览/06 章 marker、H1、revision、CSP 与 no-store 成立，缺失章节为 `404`；线上只启用 canonical `oc-cockpit`，`oc-next` 无 HTTP 响应 | 待体验 | Founder 按 PC 路径判断上下文直达、阅读信息密度与连续下一步，并继续裁决 H16；移动端不在本阶段范围 |
+| 2026-09-14 | `review-handbook-31f97762-20260914b`（当前线上 Review） | H12 同域唯一 Handbook + H16 及此前候选 | 18/18 Markdown 生成静态 HTML且不发布源文件；生成器 4/4、脚本单测总计 5/5、28 Surface 映射、Core 14/14、帮助旅程 1/1、production/Docker build、线上 PC public release 1/1；总览/06 章 marker、H1、revision、CSP 与 no-store 成立，缺失章节为 `404`；线上只启用 canonical `oc-cockpit`，`oc-next` 无 HTTP 响应 | 待体验 | Founder 按 PC 路径判断上下文直达、阅读信息密度与连续下一步，并继续裁决 H16；移动端不在本阶段范围 |
