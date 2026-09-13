@@ -29,6 +29,10 @@
 
 在运行中心用原 Session ref 重试。Provider 不可达不代表 Session 已删除；不要立即创建替代 Session。若确认已经 terminal，有 Task 时从原 Task 创建新现场；直接 Project 现场则回到原 Project 重新开始。
 
+### Resident 转工作预览丢失
+
+回到原 Resident Conversation，选择“转为 Project 工作”，重新选择目标 Project。Conversation 是讨论来源；短期浏览器 handoff 只帮助恢复字段，不是唯一 authority。重新进入预览不得创建第二个 Conversation、占位 Task 或重复业务写入。
+
 ### 自动 Task 卡住
 
 打开 Attempt，先读 outcome reason：

@@ -88,7 +88,7 @@
 | H11 | 材料落点由用途选择 | Task 结果已有六种用途选择器；仅 Notebook 直写且保留 provenance | candidate | Founder 判断六种说明能否作唯一选择 |
 | H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏帮助只指向本目录；旧材料不再承担产品入口 | candidate | 检查生产 handbook URL |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
-| H14 | Resident 澄清后无损回到同一工作意图 | 当前能把 Project 草稿带入 Resident，但发送后即清除草稿，缺少携带澄清摘要返回统一 Start Work 的动作 | gap | 保留有界结构化 handoff 和来源引用；从原 Assistant Session 返回后不重复输入，再选直接现场、Task 或 DAG |
+| H14 | Resident 澄清后无损回到同一工作意图 | Project 往返已有 24 小时有界的 clarify → discussing → ready handoff；任意持久 Resident Session 也可选择 Project 后转入同一 Start Work。Conversation 是恢复来源，浏览器状态只负责字段保真；返回后不预选执行方式 | candidate | Founder 验证刷新/关闭预览后的原 Session 恢复、零 Task、来源可见，以及随后三种执行选择只写一次 |
 
 ## 实施顺序
 
@@ -161,7 +161,8 @@
 P2 沿用现有 Project、Task、Task Context、Session 与 Runtime authority，没有建立新的工作对象：
 
 - **H05**：Project 的“开始工作”展开同一份意图表单；目标只输入一次，再选择“先问清楚 / 现场做 / 自动做”这一条执行深度轨。
-- **H05（澄清）**：选择“先问清楚”只把一份 24 小时内有效的浏览器会话草稿带入 Resident Hermes；用户真正发送前不创建 Task、不启动执行，发送成功后立即清除草稿。
+- **H05/H14（澄清往返）**：选择“先问清楚”只建立一份 24 小时内有效的浏览器会话 handoff；它依次记录 `clarify → discussing → ready`，Resident 回复后由用户明确带回原 Project。目标、完成标准、约束、澄清摘要与 Assistant Session 来源一并恢复；此时不预选执行方式，也没有创建 Task 或执行 Session。只有后续 Project 工作成功开始后才清除 handoff。浏览器 handoff 丢失时，原 Resident Conversation 仍可再次发起 Project 工作预览。
+- **H14（任意对话转工作）**：任何已有回复的 Resident Session 都提供“转为 Project 工作”；用户先明确目标 Project，再把最后一轮目标、回复摘要和 Session 来源带入统一 Start Work。Project 列表不可达时不得猜测目标，也不得先创建 Task。
 - **H05/H13（现场）**：“现场做”默认直接建立当前账号的个人 Project Session，不创建 Task；只有勾选“需要跨 Session 跟踪、交接或正式验收”时，才创建一个可恢复的根 Task，并把目标、完成标准与约束写入同一 Task Context。
 - **H05（自动）**：“自动做”始终创建一个可恢复的根 Task，并把目标、完成标准与约束写入同一 Task Context；写入成功后进入该 Task，而不是另建一条浏览器状态。
 - **H08**：完整任务详情只给“开始或继续工作”这一条主动作；进入人工执行 Task 后，Project、Task Context 和当前账号最近使用的 bound Workspace 自动继承。
@@ -171,12 +172,13 @@ P2 沿用现有 Project、Task、Task Context、Session 与 Runtime authority，
 Founder 可用同一个 Project、同一句意图走下面的短路径：
 
 1. 点“开始工作”，填写目标、逐行完成标准和约束，切换三个执行深度，确认输入不丢、路线预览随选择变化；
-2. 选择“先问清楚”，确认 Resident 已带入 Project 与草稿；刷新仍可恢复，未发送前 Task 数量不变；发送后进入同一 Assistant Session，草稿消失；
-3. 回到 Project，选择“现场做”但不启用跟踪，确认直接进入个人 Project Session，Task 数量不变；从现场返回后仍回到同一 Project；
+2. 选择“先问清楚”，确认 Resident 已带入 Project 与草稿；发送前刷新仍可恢复，Task 数量不变；发送后进入同一 Assistant Session，等待回复完成，再点击“回到 Project 选择执行方式”；
+3. 确认回到原 Project 的同一 Start Work：目标、完成标准和约束无需重输，Resident 摘要与 Assistant Session 来源可见，三个执行方式均未被默认选中，Task 数量仍不变；然后选择“现场做”但不启用跟踪，确认直接进入个人 Project Session，Task 数量不变；从现场返回后仍回到同一 Project；
 4. 用同一句意图再次选择“现场做”并启用跟踪，确认只新增一个 manual Task；即使团队自动路线未配置，打开它后仍使用当前账号的 Workspace；只有一个兼容 Agent 时直接开始，多个时必须明确选择；
 5. 开始 Session 后退出再进入该 Task，确认可打开同一 Session，Task Context 仍在；直接 Project Session 也能从运行中心恢复；
 6. 再创建一个 automatic Task：路线就绪时显示 Machine → Agent，未就绪时显示真实缺口和“创建，等待运行配置”；
-7. 用手机宽度复做第 1、3 步，确认执行深度与跟踪选择由上到下排列，表单无横向溢出。
+7. 用手机宽度复做第 1、2、3 步，确认 Resident 返回动作、澄清摘要、执行深度与跟踪选择由上到下排列，表单无横向溢出。
+8. 打开一条不是从 Project 发起的历史 Resident Session，选择“转为 Project 工作”，明确选 Project；确认最后一轮目标、回复摘要和 Session 来源进入同一预览，且此时 Task 数量不变。
 
 这批把“新工作从哪里开始”与“已有工作去哪里继续”分开，但没有删除任务看板里的专家级创建器；后者仍用于直接拆执行 Task，不作为新用户的主路径。
 
@@ -284,6 +286,7 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | 工作树（未发布） | P3 H11 | 单 authority 与 Notebook provenance 旅程 1/1；桌面/手机布局 1/1、a11y 2/2；Core 13/13、迁移清单通过、生产 build 通过 | 待体验 | H02、H10 |
 | 2026-09-13 | 工作树（未发布） | P3 H02/H10 | Account recovery 领域 1/1、真实 Account HTTP（含空库 bootstrap）通过；Owner module contracts 18/18；Panel 26/26（含精确撤销缓存覆盖）、Cockpit 行为 3/3、布局 2/2、桌面/手机 a11y 4/4；迁移 append/并发/备份抽检通过，生产 build/lint 通过 | 待体验 | Founder 实机体验；review 后升级 system E2E |
 | 2026-09-13 | 工作树（未发布） | P1–P3 浏览器收口与术语 | 本地适用 UI 场景 168 个：167 个在完整串行运行通过；唯一旧账号字段定位修正为“账号 ID”后定向 1/1，通过；release-quality 另行 4/4，Core 13/13。public-release 必须在已部署候选与期望 revision 上独立运行，不计入本地 UI server | 待体验 | Founder 按全章矩阵演练；随后升级 system E2E |
+| 2026-09-13 | 工作树（未发布） | P2 H13/H14 直接现场与 Resident 工作转换 | Task Session 合同通过；Panel 30/30、Owner module 18/18、Core 13/13、迁移清单 28/67/55、生产 lint/build 通过；完整 Smoke 68/68，后续新增的 Project authority 不可达恢复与两个 H14 主路径定向 3/3；另有 M7 桌面/手机 a11y 2/2 和 Start Work 桌面/手机布局 1/1 | 待体验 | Founder 验证真实 Resident 回复质量、历史 Session 转换与直接 Project Session；review 后升级 system E2E |
 | 2026-09-13 | Handbook v1.1 | 账号与 Project 访问心智模型 | 反查 Account permission policy、session/credential project projection、Work shared-team contract 与既有三人协作终态；确认实现显式采用 `shared-team-v1`，并删除 Handbook 中误导性的逐 Project ACL/成员分配旅程 | 待裁决 | Founder 确认当前产品周期仍为小型互信团队；若否，应另立 `project-scoped-v2` 产品与数据迁移项目 |
 | 2026-09-13 | 工作树（未发布） | H01/H04/H06/H08 Workspace 语义收口 | Panel 30/30；Project Workspace、Task Session 与 Runtime Center 领域检查通过；生产 build/lint/CSS token 通过；Cockpit 完整流程 66/66；未绑定 Session 按账号 Host 隔离，Task-bound Session 保持团队可见 | 待体验 | Founder 分别用两位成员的机器核实个人 Workspace/未绑定 Session 互不冒用，并确认修改自动路线不影响另一人的 manual Session |
 | 2026-09-13 | 工作树（未发布） | H05/H06/H13 现场工作与 Task 分离 | Project Session、Task Session、Runtime Center、Project Workspace 契约通过；Panel 30/30、Owner module 18/18、应用根 270 个 Tool 编译且新 Tool 可发现；Core 13/13、迁移 28 Surface/67 action/55 route、生产 build/lint 通过；Cockpit 完整 smoke 67/67 | 待体验 | Founder 用同一句意图比较直接现场与跟踪 Task，并以两个兼容 Agent 验证必须明确选择；review 后再升级 J03 system E2E |

@@ -36,11 +36,13 @@
 
 当讨论形成可行动目标时，选择“转为 Project 工作”：
 
-1. 选择目标 Project；
-2. 助理生成目标、边界、成功标准和来源引用摘要；
+1. 若讨论从 Project“开始工作”进入，沿用原 Project 和原表单；否则明确选择目标 Project；
+2. 助理生成目标、边界、成功标准和 Conversation 来源引用摘要；
 3. 进入与 Project“开始工作”相同的预览，选择直接现场、单 Task 或 Task DAG；
 4. 当前 Session 能完成时不创建 Task；需要续做、交接或正式验收时，用户确认后才创建 Task/DAG；
 5. 后续结果回到同一 Project；若创建了 Task，则写入其 Context，而不是只留在聊天中。
+
+转换必须是一次可恢复的预览，不是一次隐式写入。来自 Project 的目标、完成标准和约束应原字段恢复；Resident 摘要与 Conversation ref 单独可见。三个执行方式初始都不选中，用户明确确认后只向最终选中的 authority 写一次。浏览器可短期保留结构化 handoff，但它不是讨论的唯一来源；关闭页面、草稿失效或换入口后，仍可从原 Resident Session 再次选择“转为 Project 工作”。
 
 ## 自动化 Schedule
 
@@ -62,6 +64,7 @@ Schedule 的时钟和原生运行状态由 Resident Provider 持有；OC 管理�
 
 - 断线后恢复同一 Conversation ref 和有序事件，不创建第二个助理会话。
 - Provider 不可达时显示连接故障，保留输入和位置，不伪装成“没有历史”。
+- Project 工作预览丢失时回到原 Conversation，重新选择“转为 Project 工作”；不要重新讨论、复制 transcript 或先建一个占位 Task。
 - “停止”只停止当前活动 run，不删除 Conversation 或已写入的业务结果。
 - 页面重载后仍能从 owner 页面确认已经批准的写入。
 
