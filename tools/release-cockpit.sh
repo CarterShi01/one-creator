@@ -133,7 +133,26 @@ load_required_env OC_STORAGE_ROOT
 
 log "core static gates"
 export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
-uv run python tools/verification/agent_interface_gate.py offline
+# The contract compiler requires an activated Storage root, but the offline
+# module checks deliberately use fixed fixture IDs.  Never point those checks
+# at the live root: a prior release's receipts would make an otherwise isolated
+# append-only contract appear to fail.  Give the whole gate one disposable,
+# fully activated root; the live root is used only by the deployment steps
+# below.
+OFFLINE_GATE_STORAGE_ROOT="$(mktemp -d /tmp/oc-release-offline-gate.XXXXXX)"
+OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python - <<'PY'
+from storage.activation import (
+    CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
+    PROVIDER_HERMES_SCOPE, activate_scope,
+)
+
+for scope in (
+    CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
+    PROVIDER_HERMES_SCOPE,
+):
+    activate_scope(scope, mode="fresh", source_digest="release-offline-gate")
+PY
+OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python tools/verification/agent_interface_gate.py offline
 
 log "refresh hand bundles"
 uv run python distribution/package/build_release.py
