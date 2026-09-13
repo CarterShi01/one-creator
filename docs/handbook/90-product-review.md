@@ -69,6 +69,8 @@
 - 新的用户可达能力在发布前必须更新索引、对应章节、H-ID 和 Journey/Case 映射。
 - 旧顶层 runbook 若仍有运维价值，改为面向 operator，并在开头指向 handbook；不得继续充当平行用户手册。
 - 页面帮助深链使用稳定 handbook 章节，不链接 ADR、brief 或源码行。
+- 网页手册只能在发布时由本目录生成到同源 `/handbook/`；不得维护第二份网页正文，也不得把用户送到 GitHub 或第二个 OC 前端域名。
+- `/handbook/` 是独立静态文档边界；不存在的章节必须返回 `404`，不能由 Cockpit SPA fallback 伪装成成功页面。
 - 每个旅程章节必须以“下一步”结束，提供一个推荐动作和少量真实条件分支；不能让用户读完后回模块菜单猜接下来去哪。
 - 文档示例不含真实账号、Host、Workspace、token 或 Provider 原文。
 - 每次 Founder Review 后，把结果写入本页 Review 记录；正文只在产品裁决改变时修订。
@@ -88,7 +90,7 @@
 | H09 | 自动配置是 Project 内三步向导 | Project 内已有 Workspace → 默认 Agent → 启用向导 | candidate | 验证每步预览、revision 与刷新 |
 | H10 | 密码重置和设备丢失有用户闭环 | 已有中性申请、Owner 预览签发、一次性 grant、改密撤销全部旧会话 | candidate | 两个浏览器验证旧 session 真正失效 |
 | H11 | 材料落点由用途选择并完成一次单写入 | Task 结果已有六种用途选择器；仅 Notebook 能携带来源进入可提交表单，其余目标目前只导航到 owner 读页面 | partial / deferred | 本产品阶段不补其他 owner workflow；保留为后续阶段显式缺口，不用导航冒充完成 |
-| H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏只有一个“使用手册”，并按当前 Surface 深链到本目录的对应旅程章节；旧材料不再承担产品入口 | candidate | 在 Today、Project、Start Work、连接与运行中心抽查章节映射和章末下一步 |
+| H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏只有一个“使用手册”，按 28 个 Surface 深链到同源 `/handbook/*.html`；18 份页面由本目录随同一 immutable release 生成，旧材料和 GitHub 不再承担产品入口，缺失章节返回 `404` | candidate | 在 Today、Project、Start Work、连接与运行中心抽查章节映射、章末下一步与返回 Cockpit |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
 | H14 | Resident 澄清后无损回到同一工作意图 | Project 往返已有 24 小时有界的 clarify → discussing → ready handoff；任意持久 Resident Session 也可选择 Project 后转入同一 Start Work。Conversation 是恢复来源，浏览器状态只负责字段保真；返回后不预选执行方式 | candidate | Founder 验证刷新/关闭预览后的原 Session 恢复、零 Task、来源可见，以及随后三种执行选择只写一次 |
 | H15 | Area、Goal 与 Focus 可按第 03 章在 Cockpit 治理 | 当前 Cockpit 只读 Area/Goal/Focus；Goal/Area upsert 与 Focus update 在 OC 模块存在，但没有完整 Panel/UI 旅程，Area budget/status 更是有意不允许普通 Tool 修改 | gap / deferred | 本产品阶段不实现；未来必须建立 Owner-only 协议，不能把 controller 字段塞进通用 intent |
@@ -133,6 +135,8 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 
 实现批次完成后，在候选 Cockpit Next 只通过页面复做：
 
+本轮 Founder Review 只验收桌面 Web（建议 1440px 或更宽）；手机与移动端布局不在当前产品阶段范围内。
+
 1. 用新邀请激活账号，确认进入 setup journey；
 2. 接入一台从未注册的机器，批准设备授权，确认 readiness；
 3. 从完成页直接创建/选择 Project，并在真实仓库绑定 Workspace；
@@ -156,7 +160,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 - **H01**：激活成功后回到“今天”，按 Account → Machine → Project → Workspace 显示由权威事实投影的首次使用进度；只突出一个下一步，四项确认后自动退出；任一来源不可用时显示未知并允许重试。
 - **H03**：机器 readiness 成功页沿用首次旅程投影：能消歧时直接继续到该 Project 的个人 Workspace，多个 Project 时选择，没有 Project 时创建；用户不再停在 Machine/Agent 库存页，也不被固定丢回列表。
 - **H04**：Project 首页以“开始工作”为唯一新工作入口；“继续已有现场 / 配置自动执行”明确为已有工作的快捷方式，并把 Project 带入目标页面。
-- **H12**：全局顶栏只有一个“使用手册”入口；它按当前 Surface 指向稳定 handbook 章节，生产构建只覆盖 handbook 根 URL。
+- **H12**：全局顶栏只有一个“使用手册”入口；它按当前 Surface 指向同源 `/handbook/` 下的稳定 HTML 章节，网页由 `docs/handbook` 唯一源生成并随 Cockpit 原子发布。
 - **H07（部分）**：一级入口已从“消息”改名为“今天”；attention/resume/focus 的完整重组仍留在 P3。
 
 建议 Founder 先走下面这条短路径判断产品方向，再进入后续 P2：
@@ -165,8 +169,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 2. 在进度中进入接机，完成后直接继续到 Project；
 3. 打开一个 Project，确认“开始工作”是唯一的新工作入口，“继续已有现场 / 配置自动执行”不会与它争抢语义；
 4. 分别打开一个主入口和两个已有工作快捷方式，确认 Project 已预填，且取消/返回后仍回到同一 Project；
-5. 缩窄为手机宽度复做第 1、3 步，确认进度和入口保持顺序、无横向溢出；
-6. 分别在“今天”、接机、Project、“开始工作”和运行中心点击顶栏帮助，确认依次进入 06、02、04、05、08 章，并能从章末“下一步”继续，而不是回模块菜单猜路径。
+5. 分别在“今天”、接机、Project、“开始工作”和运行中心点击顶栏帮助，确认依次进入 06、02、04、05、08 章，并能从章末“下一步”继续，而不是回模块菜单猜路径。
 
 本批后端新增的只是只读 `/api/first-use` 投影：读取接机 readiness、可见 Project 和该 Project 的 Workspace 确认状态；不读取完整 Runtime Center 库存，不写入“用户做到第几步”。
 
@@ -191,8 +194,7 @@ Founder 可用同一个 Project、同一句意图走下面的短路径：
 4. 用同一句意图再次选择“现场做”并启用跟踪，确认只新增一个 manual Task；即使团队自动路线未配置，打开它后仍使用当前账号的 Workspace；只有一个兼容 Agent 时直接开始，多个时必须明确选择；
 5. 开始 Session 后退出再进入该 Task，确认可打开同一 Session，Task Context 仍在；直接 Project Session 也能从运行中心恢复；
 6. 再创建一个 automatic Task：路线就绪时显示 Machine → Agent，未就绪时显示真实缺口和“创建，等待运行配置”；
-7. 用手机宽度复做第 1、2、3 步，确认 Resident 返回动作、澄清摘要、执行深度与跟踪选择由上到下排列，表单无横向溢出。
-8. 打开一条不是从 Project 发起的历史 Resident Session，选择“转为 Project 工作”，明确选 Project；确认最后一轮目标、回复摘要和 Session 来源进入同一预览，且此时 Task 数量不变。
+7. 打开一条不是从 Project 发起的历史 Resident Session，选择“转为 Project 工作”，明确选 Project；确认最后一轮目标、回复摘要和 Session 来源进入同一预览，且此时 Task 数量不变。
 
 这批把“新工作从哪里开始”与“已有工作去哪里继续”分开，但没有删除任务看板里的专家级创建器；后者仍用于直接拆执行 Task，不作为新用户的主路径。
 
@@ -216,14 +218,14 @@ Founder 短路径：在“今天”依次打开第一项决定、第一条可恢
 - Task Context 直接回到本次执行记录；
 - Notebook 是当前唯一可从 chooser 直接写入的落点，并自动带入 `task://…` provenance；用户提交前仍为零写入，取消会清除 handoff URL；
 - Memory 先进入既有项目结论，Documents 进入文种/存储策略，Knowledge 进入候选审核，Team 进入 draft；这些位置继续遵守各自 authority，不用前端假装已有统一写接口；
-- 选择器在桌面任务详情窄栏和手机 split-detail 中保持单列，不产生横向溢出。
+- 选择器在桌面任务详情窄栏中保持单列，不产生横向溢出。
 
 Founder 短路径：打开任一完整 Task → 展开沉淀选择器 → 判断六种用途说明是否能做出唯一选择；进入 Notebook 后确认类型为“带出处的结论”、来源已预填且尚未写入；取消后 URL 与表单草稿退出。其他落点目前只检查分类和返回路径，不把导航当作写入完成。
 
 ### 当前 H16 线上候选体验
 
 Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision 为
-`review-h16-f5ef9d68-20260913b`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
+`review-handbook-ff55878a-20260914a`。`oc-next.enjoyapier.cloud` 已退出 Nginx，不是备用入口。
 实现代码尚未合入远端 `master`，这个 revision 只用于 Founder 体验与裁决。
 
 按同一个 Project 依次走两次“开始工作”：
@@ -237,6 +239,18 @@ Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision �
 7. 点击一次确认，Cockpit 必须提交预览中的 exact digest，并进入该计划唯一的 Root Task。若提交响应在网络中丢失，页面应先读取同 digest 的 immutable receipt，再恢复到原 Root，不制造第二组 Task。
 
 记录三类判断：单 Task 也先预览是否显得多余；复杂工作由 Resident 规划是否自然；完整 DAG 的信息密度是否足以确认、又没有变成专家配置表。自动证据不能替代这三个产品判断。
+
+### 当前 H12 同域 Handbook 候选体验
+
+直接打开 <https://oc.enjoyapier.cloud/handbook/>。它和 Cockpit 属于同一个 canonical origin、同一个 immutable revision；网页正文只由 `docs/handbook` 构建，不在前端维护副本。当前阶段只按 PC Web 体验：
+
+1. 在“今天”点击右上角“使用手册”，确认新标签直接进入“每天从‘今天’开始”，不是 GitHub、目录首页或第二个 OC 域名。
+2. 回到 Cockpit，依次进入接机、Project、Start Work 和运行中心，再打开帮助；应分别进入 02、04、05、08 章。
+3. 在任一章节确认左侧旅程轨道标出当前位置；右侧“本页内容”能跳到当前段落；章末“下一步”先给一个推荐动作，再给少量真实分支。
+4. 从“下一步”或底部上一章/下一章继续两次，确认仍在同一套顺序、术语和事实中；点击“回到 Cockpit”返回唯一产品入口。
+5. 把地址中的章节名改成不存在的值，确认得到 `404`，而不是看似成功的 Cockpit 登录页。
+
+记录两类产品判断：当前页面直接进入对应章节是否比固定目录更省决策；左侧完整顺序、右侧页内目录和章末下一步是否足够但不过载。页面样式、链接和自动测试通过不能代替这两个判断。
 
 ### 后续阶段缺口（不要误记为本轮 Founder 体验失败）
 
@@ -332,4 +346,5 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | Handbook v1.2 | Handbook → 实现反向覆盖审计 | 逐章反查 Cockpit、Panel 与 OC authority：H11 仅 Notebook 具备来源 handoff 与可提交表单；H15 领域命令未形成安全的 Cockpit 旅程，Area controller 不能复用通用 intent；H16 Work 已有 validate/commit/digest 领域能力但尚无 HTTP/Panel/UI 合同 | 待裁决 | H11 `partial`；H15、H16 `gap`。Founder 先评审现有 candidate 心智模型，再按 H16 → H15 → H11 补齐并升级 system E2E |
 | 2026-09-13 | `review-h16-d5405937-20260913a`（线上 Review） | H16 L1/L2/L3 统一计划确认；本阶段范围裁决 | Work planning、HTTP 与应用根检查通过；Panel 35/35、Core 13/13、H16 浏览器 5/5、migration 28/71/57、生产 build/lint、公网桌面/手机发布合同 2/2、桌面/手机 a11y 67/67；全量 UI 行为/布局首轮 87/93，其中四项功能断言完成后仅耗时超阈值，另两项浏览器会话超时；确认遗留 system E2E 进程造成高负载并清理后，原六项保持原阈值定向 6/6；线上带鉴权 planning context 返回 `oc.planning-context/2`，Worker、Cron 与数据库 sidecar 复核稳定；服务器只启用 `oc-cockpit`，旧 `oc-next` 无 HTTP 响应；旧 system J01/J09 因仍定位“用户名”而停在已改名的“账号 ID”，按约定留待 review 后升级 | 待体验 | Founder 裁决 H16；H15 与 H11 非 Notebook owner workflow 延期，不阻断本阶段完成 |
 | 2026-09-13 | Handbook v1.3 | 顺序目录升级为可连续执行的闭环旅程 | 00–15 共 16 个旅程/速查章节的最后一个二级标题全部为“下一步”；每章给出一个推荐动作和少量条件分支；相对 Markdown 链接检查通过，18/18 文件具备唯一 H1 | 符合 | 后续新增章节必须同时满足“完成标准 + 下一步”，不能只把页面功能写成孤立说明 |
-| 2026-09-13 | `review-h16-f5ef9d68-20260913b`（当前线上 Review） | H12 上下文帮助 + H16 及此前候选 | Today、接机、Project、Start Work、运行中心的帮助链接映射行为 1/1；lint、架构边界、CSS token 与生产 build 通过；公网 revision 桌面/手机 2/2，Panel/Gateway local smoke 与 gzip 检查通过 | 待体验 | Founder 判断“当前页 → 对应手册章节 → 章末下一步”是否比固定目录入口更自然，并继续裁决 H16 |
+| 2026-09-13 | `review-h16-f5ef9d68-20260913b`（已替代） | H12 上下文帮助 + H16 及此前候选 | Today、接机、Project、Start Work、运行中心的帮助链接映射行为 1/1；lint、架构边界、CSS token 与生产 build 通过；公网 revision 桌面/手机 2/2，Panel/Gateway local smoke 与 gzip 检查通过 | 待体验 | Founder 判断“当前页 → 对应手册章节 → 章末下一步”是否比固定目录入口更自然，并继续裁决 H16 |
+| 2026-09-14 | `review-handbook-ff55878a-20260914a`（当前线上 Review） | H12 同域唯一 Handbook + H16 及此前候选 | 18/18 Markdown 生成静态 HTML且不发布源文件；生成器 4/4、脚本单测总计 5/5、28 Surface 映射、Core 14/14、帮助旅程 1/1、production/Docker build、线上 PC public release 1/1；总览/06 章 marker、H1、revision、CSP 与 no-store 成立，缺失章节为 `404`；线上只启用 canonical `oc-cockpit`，`oc-next` 无 HTTP 响应 | 待体验 | Founder 按 PC 路径判断上下文直达、阅读信息密度与连续下一步，并继续裁决 H16；移动端不在本阶段范围 |

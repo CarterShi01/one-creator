@@ -2,7 +2,7 @@
 title: OC Handbook
 status: normative
 audience: user
-last_reviewed: 2026-09-13
+last_reviewed: 2026-09-14
 ---
 
 # OC Handbook
@@ -61,4 +61,5 @@ last_reviewed: 2026-09-13
 - 页面中出现“未知”“不可达”“尚未确认”时，按原样处理；OC 不把缺失信息显示成正常。
 - 主流程不要求复制密码、token 或内部 ID。一次性秘密只在签发当下显示一次。
 - 每个旅程章节末尾都给出一个推荐下一步和少量条件分支；沿链接继续，不需要返回模块菜单自行拼接流程。
+- 产品内唯一网页手册是 `https://oc.enjoyapier.cloud/handbook/`；它在发布时由本目录生成，不单独维护网页正文，也不跳转到第二个前端域名。
 - 文中的理想流程是产品目标。当前实现与目标的差距及体验 review 路径见 [产品差距与 Review](90-product-review.md)。
