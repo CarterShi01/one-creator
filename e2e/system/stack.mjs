@@ -224,6 +224,19 @@ function runResidentCapture(appBase) {
   });
 }
 
+async function captureResidentReceipt(appBase) {
+  let failure;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await runResidentCapture(appBase);
+    } catch (error) {
+      failure = error;
+      if (attempt < 3) await new Promise((done) => setTimeout(done, attempt * 500));
+    }
+  }
+  throw failure;
+}
+
 function runInformationTurn(eventId, appBase) {
   const name = `Information Officer ${eventId}`;
   const child = spawn(join(repo, ".venv/bin/python"), [
@@ -631,7 +644,7 @@ function kanboardWire() {
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
         residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: "notebook/capture" } });
-        const notebook = await runResidentCapture(`http://127.0.0.1:${ports.app}`);
+        const notebook = await captureResidentReceipt(`http://127.0.0.1:${ports.app}`);
         residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
         residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
         residentEvent(run, "usage.final", { total_tokens: 128 });
