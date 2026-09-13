@@ -29,7 +29,7 @@ last_reviewed: 2026-09-13
 | 1 | [账号、激活与登录恢复](01-account.md) | 建立身份，安全恢复或退出会话 |
 | 2 | [接入第一台机器和 Agent](02-connect-machine.md) | 让自己的开发环境在 OC 中可用 |
 | 3 | [方向：Area、Goal 与 Focus](03-direction.md) | 解释为什么现在做这个 Project；普通新成员可跳过 |
-| 4 | [创建、加入或接管 Project](04-project.md) | 建立 Project 身份并关联真实仓库目录 |
+| 4 | [打开、创建或接管 Project](04-project.md) | 建立 Project 身份并关联真实仓库目录 |
 | 5 | [选择正确的使用方式](05-choose-a-work-mode.md) | 在助理、交互式 Agent、自动执行之间做选择 |
 | 6 | [每天从“今天”开始](06-daily-loop.md) | 处理需要自己决定的事项并恢复上次现场 |
 | 7 | [从一句意图到可验收工作](07-plan-and-track-work.md) | 直接完成小事，或创建 Task / DAG |
@@ -51,6 +51,8 @@ last_reviewed: 2026-09-13
 | 外部程序或机器人 | 受限地调用 OC 能力 | “系统 → 连接 → 程序访问”签发独立凭据 |
 
 三种入口共享同一个账号范围和 OC App 业务规则。浏览器缓存、Agent 聊天记录、运行日志和本地文件都不能成为第二份 Project、Task 或权限事实。
+
+当前产品面向一个小型、互信的单组织团队：所有 active 成员共享 Area、Goal、Project、Task、团队 Notebook 与已绑定的工作现场，不需要逐 Project 申请访问。能力权限只决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Desk 和未绑定的个人 Session 仍各自隔离。`private/public` 描述 Project 是否允许向组织外出境，不是组织内成员 ACL。
 
 ## 文档约定
 

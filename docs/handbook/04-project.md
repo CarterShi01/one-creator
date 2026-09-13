@@ -1,12 +1,12 @@
-# 创建、加入或接管 Project
+# 打开、创建或接管 Project
 
-Project 是 OC 中所有长期工作的业务范围。它连接目标、成员、任务、知识和真实工作目录，但不复制 Git 仓库、Agent Session 或 Task 状态。
+Project 是 OC 中所有长期工作的业务范围。它连接目标、任务、知识和真实工作目录，但不复制 Git 仓库、Agent Session 或 Task 状态。当前小型互信团队中的 active 成员共享全部 Project；Project 不是一层额外账号 ACL。
 
 ## 先选择一种情况
 
-### 已经加入 Project
+### 已有团队 Project
 
-进入“空间 → 项目”，打开目标 Project。先读概览中的目标、领域、成员和当前工作，再确认是否已有可用工作目录。不要在本机用相似名称自行创建第二个 Project。
+进入“空间 → 项目”，打开目标 Project。先读概览中的目标、领域和当前工作，再确认是否已有可用工作目录。不要在本机用相似名称自行创建第二个 Project，也不需要先让 Owner 把账号加入 Project。
 
 ### 创建新 Project
 
@@ -67,6 +67,6 @@ Intent、Memory、Documents、Knowledge 和 Task DAG 按需进入，不应在首
 ## 完成标准
 
 - Project 列表和深链都能稳定恢复该 Project。
-- Project 目标、领域、成员和文档策略清楚。
+- Project 目标、领域和文档策略清楚；组织内访问不依赖一份额外成员清单。
 - 至少一个工作目录显示为已确认，并带机器身份。
 - 在该目录启动 Agent 时能解析同一个 Project；换账号不需要改 Project 锚。

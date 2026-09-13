@@ -51,7 +51,7 @@ advisor 只是当前规划会话中的视角，不是持久队伍，也不自动
 
 - Project 可以通过任务分配引用 Team Profile，但不复制 Profile 定义。
 - automatic Task 的能力分配与物理 placement 是两件事：Profile 回答“需要什么职责”，Project runtime policy 回答“在哪台机器由哪个 Agent 执行”。
-- Project 成员是可见性/协作范围，不等于 Team Role，也不自动获得额外能力权限。
+- 当前小型互信团队共享全部 Project；账号不是 Team Role，Project 也不复制成员 ACL。Team Role 只描述完成工作所需的可复用职责与能力。
 
 ## 完成标准
 
