@@ -129,6 +129,7 @@ load_required_env OC_ACCOUNT_OWNER_ID
 load_required_env OC_ACCOUNT_SESSION_SECRET
 load_required_env OC_KANBOARD_API_TOKEN
 load_required_env OC_APP_PUBLIC_URL
+load_required_env OC_STORAGE_ROOT
 
 log "core static gates"
 export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
@@ -142,8 +143,7 @@ test -f distribution/.gen/releases/hermes.tar.gz || die "missing hermes release"
 ls -la distribution/.gen/releases/
 
 log "apply Hermes provider profiles"
-STORAGE_ROOT="${OC_STORAGE_ROOT:-$(dotenv_value OC_STORAGE_ROOT)}"
-[ -n "$STORAGE_ROOT" ] || STORAGE_ROOT="$ROOT/oc-storage"
+STORAGE_ROOT="$OC_STORAGE_ROOT"
 case "$STORAGE_ROOT" in /*) ;; *) STORAGE_ROOT="$ROOT/$STORAGE_ROOT" ;; esac
 HERMES_ROOT="$STORAGE_ROOT/providers/hermes/home"
 [ -d "$HERMES_ROOT/profiles" ] || die "Hermes provider home not found: $HERMES_ROOT"
