@@ -133,9 +133,25 @@ load_required_env OC_STORAGE_ROOT
 
 log "core static gates"
 export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
-# Offline checks own their fixtures and must not inherit live data.  The
-# contract compiler provisions its own disposable root for its subprocess.
-env -u OC_STORAGE_ROOT uv run python tools/verification/agent_interface_gate.py offline
+# Offline checks require a configured root to compile the OC App, but must
+# never inherit live data.  Supply one fresh, fully initialized root for this
+# gate; individual tests can still create narrower fixtures within it.
+OFFLINE_GATE_STORAGE_ROOT="$(mktemp -d /tmp/oc-release-offline-gate.XXXXXX)"
+OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python - <<'PY'
+from storage.activation import (
+    CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
+    PROVIDER_HERMES_SCOPE, activate_scope,
+)
+from oc_app.bootstrap.storage import storage_runtime
+
+for scope in (
+    CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
+    PROVIDER_HERMES_SCOPE,
+):
+    activate_scope(scope, mode="fresh", source_digest="release-offline-gate")
+storage_runtime().initialize()
+PY
+OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python tools/verification/agent_interface_gate.py offline
 
 log "refresh hand bundles"
 uv run python distribution/package/build_release.py
