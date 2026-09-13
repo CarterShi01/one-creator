@@ -60,3 +60,9 @@ advisor 只是当前规划会话中的视角，不是持久队伍，也不自动
 - 规划能解释为什么选择某个 Profile，并揭示能力缺口。
 - 每个长期能力变更都有 draft、decision、PR/apply 和验证链路。
 - Provider 不可用、权限不足或 scheduler 缺失时失败关闭。
+
+## 下一步
+
+- **推荐**：咨询只读完成后回到原 [Project 工作规划](07-plan-and-track-work.md)，用最小 Profile 组合继续同一计划。
+- Draft 已应用后，用一个新 Session 和目标 Role 复核变化，再回到[“今天”](06-daily-loop.md)。
+- Provider、scheduler 或权限不成立时进入[诊断与恢复](13-recovery.md)，不通过前端假状态绕过。

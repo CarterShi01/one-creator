@@ -37,6 +37,7 @@
 | 方案 | 为什么否决 |
 | --- | --- |
 | 按后端模块编一本功能字典 | 用户仍要自己把 Account、Hands、Work、Automation、Memory 串起来，正是本轮要消除的问题 |
+| 只有编号目录，没有章间下一步 | 文件顺序正确仍会让用户每章读完回到模块菜单重新决策；旅程章节必须自己交接到一个推荐下一步和少量真实分支 |
 | 让所有人先学十个 Agent 命令 | 命令是客户端快捷方式，不是产品心智模型；换客户端还会暴露投影差异 |
 | 登录后先展示完整全景 | 首屏库存不能回答“现在该做什么”，还会把 partial/unavailable 混进注意力 |
 | 每次 Session 都手选 Machine/Agent/Workspace | 重复选择扩大误操作面；Project 已确认的路线应默认继承，仅在歧义时展开 |
@@ -68,6 +69,7 @@
 - 新的用户可达能力在发布前必须更新索引、对应章节、H-ID 和 Journey/Case 映射。
 - 旧顶层 runbook 若仍有运维价值，改为面向 operator，并在开头指向 handbook；不得继续充当平行用户手册。
 - 页面帮助深链使用稳定 handbook 章节，不链接 ADR、brief 或源码行。
+- 每个旅程章节必须以“下一步”结束，提供一个推荐动作和少量真实条件分支；不能让用户读完后回模块菜单猜接下来去哪。
 - 文档示例不含真实账号、Host、Workspace、token 或 Provider 原文。
 - 每次 Founder Review 后，把结果写入本页 Review 记录；正文只在产品裁决改变时修订。
 
@@ -329,3 +331,4 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | 工作树（未发布） | H05/H06/H13 现场工作与 Task 分离 | Project Session、Task Session、Runtime Center、Project Workspace 契约通过；Panel 30/30、Owner module 18/18、应用根 270 个 Tool 编译且新 Tool 可发现；Core 13/13、迁移 28 Surface/67 action/55 route、生产 build/lint 通过；Cockpit 完整 smoke 67/67 | 待体验 | Founder 用同一句意图比较直接现场与跟踪 Task，并以两个兼容 Agent 验证必须明确选择；review 后再升级 J03 system E2E |
 | 2026-09-13 | Handbook v1.2 | Handbook → 实现反向覆盖审计 | 逐章反查 Cockpit、Panel 与 OC authority：H11 仅 Notebook 具备来源 handoff 与可提交表单；H15 领域命令未形成安全的 Cockpit 旅程，Area controller 不能复用通用 intent；H16 Work 已有 validate/commit/digest 领域能力但尚无 HTTP/Panel/UI 合同 | 待裁决 | H11 `partial`；H15、H16 `gap`。Founder 先评审现有 candidate 心智模型，再按 H16 → H15 → H11 补齐并升级 system E2E |
 | 2026-09-13 | `review-h16-d5405937-20260913a`（线上 Review） | H16 L1/L2/L3 统一计划确认；本阶段范围裁决 | Work planning、HTTP 与应用根检查通过；Panel 35/35、Core 13/13、H16 浏览器 5/5、migration 28/71/57、生产 build/lint、公网桌面/手机发布合同 2/2、桌面/手机 a11y 67/67；全量 UI 行为/布局首轮 87/93，其中四项功能断言完成后仅耗时超阈值，另两项浏览器会话超时；确认遗留 system E2E 进程造成高负载并清理后，原六项保持原阈值定向 6/6；线上带鉴权 planning context 返回 `oc.planning-context/2`，Worker、Cron 与数据库 sidecar 复核稳定；服务器只启用 `oc-cockpit`，旧 `oc-next` 无 HTTP 响应；旧 system J01/J09 因仍定位“用户名”而停在已改名的“账号 ID”，按约定留待 review 后升级 | 待体验 | Founder 裁决 H16；H15 与 H11 非 Notebook owner workflow 延期，不阻断本阶段完成 |
+| 2026-09-13 | Handbook v1.3 | 顺序目录升级为可连续执行的闭环旅程 | 00–15 共 16 个旅程/速查章节的最后一个二级标题全部为“下一步”；每章给出一个推荐动作和少量条件分支；相对 Markdown 链接检查通过，18/18 文件具备唯一 H1 | 符合 | 后续新增章节必须同时满足“完成标准 + 下一步”，不能只把页面功能写成孤立说明 |

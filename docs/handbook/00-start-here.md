@@ -56,13 +56,6 @@
 
 完成标准：你能在一屏内回答“现在需要我做什么”和“上次工作从哪里继续”。
 
-## 第一次成功后的下一步
-
-- 仍想亲自与 Agent 协作：继续读[交互式工作](08-interactive-work.md)。
-- 想把明确任务交给 OC：继续读[自动执行](09-automatic-work.md)。
-- 想先讨论、整理或安排周期工作：继续读[常驻助理](10-resident-assistant.md)。
-- 找不到结果该放哪：读[信息、文件、记忆与知识](11-information-and-knowledge.md)。
-
 ## 最短失败恢复
 
 | 卡住的位置 | 先做什么 |
@@ -73,3 +66,11 @@
 | 找不到工作目录 | 在目标目录重新启动一次 OC Agent，再刷新 Project 设置 |
 | 现场工作开始变长 | 从原 Session 建立一个 Task 并附加现场，不复制整段对话或另开替代 Session |
 | Task 有结果但没有完成 | 打开 Task 的验收区，确认每条验收证据；自动 Task 不能由人直接绕过完成门 |
+
+## 下一步
+
+- **推荐**：下一次登录从[“今天”](06-daily-loop.md)恢复工作，不重复首次设置。
+- 仍想亲自与 Agent 协作：继续读[交互式工作](08-interactive-work.md)。
+- 想把明确任务交给 OC：继续读[自动执行](09-automatic-work.md)。
+- 想先讨论、整理或安排周期工作：继续读[常驻助理](10-resident-assistant.md)。
+- 找不到结果该放哪：读[信息、文件、记忆与知识](11-information-and-knowledge.md)。

@@ -74,3 +74,9 @@ Schedule 的时钟和原生运行状态由 Resident Provider 持有；OC 管理�
 - 对话、自动化和能力连接三面职责清楚。
 - 任何业务写入都有确认、receipt 和 owner 页面终态。
 - 需要代码现场或长期追踪时能无损转入 Project/Task 工作流。
+
+## 下一步
+
+- **推荐**：讨论已经形成行动时，转到目标 Project 的[工作方式选择](05-choose-a-work-mode.md)和[计划预览](07-plan-and-track-work.md)。
+- 只是周期提醒或个人协助：留在同一 Resident/Schedule，并从[“今天”](06-daily-loop.md)处理真正需要人的结果。
+- 对话产出形成长期材料时，按[信息与知识](11-information-and-knowledge.md)选择一个 authority，不把 transcript 当正文。

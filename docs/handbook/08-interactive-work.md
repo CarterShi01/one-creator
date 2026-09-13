@@ -71,3 +71,9 @@ Codex 等不支持 slash 的客户端通过本地命令规范提供同一语义�
 - 从 Task 进入后能读取明确 Context，且结果回到同一 Task。
 - Session 可恢复、可结束，Provider 不可达时不制造假终态。
 - 代码和文件结果留在真实工作目录；OC 保存业务摘要与引用，不复制整个现场。
+
+## 下一步
+
+- **推荐**：完成后先回到原 Project/Task 验收，再按[信息与知识](11-information-and-knowledge.md)判断是否需要沉淀。
+- 现场工作变成跨 Session、跨人或需正式验收时，从原 Session 升级为 Task，回到[规划与跟踪](07-plan-and-track-work.md)，不要另开一份工作。
+- 没有新的沉淀或阻塞时，回到[“今天”](06-daily-loop.md)继续日循环。

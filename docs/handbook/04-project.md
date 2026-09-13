@@ -73,3 +73,9 @@ Intent、Memory、Documents、Knowledge 和 Task DAG 按需进入，不应在首
 - 当前账号至少一个工作目录显示为已确认，并带机器身份；别人的绑定不能代替此项。
 - 个人现场与团队自动执行路线分别显示、分别恢复，不共享一个模糊的“Workspace 就绪”开关。
 - 在该目录启动 Agent 时能解析同一个 Project；换账号不需要改 Project 锚。
+
+## 下一步
+
+- **推荐**：Project 与个人工作目录确认后，[选择这件工作的使用方式](05-choose-a-work-mode.md)。
+- 只是回来续做：不要重新走设置，直接从 Project 的“继续已有现场”恢复。
+- 想交给后台执行但共享路线尚未就绪：先按[自动执行](09-automatic-work.md)完成一次 Project 配置，再回到同一工作意图。

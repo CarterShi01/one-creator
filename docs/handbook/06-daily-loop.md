@@ -61,3 +61,9 @@ Project 库存、Team 全景、系统健康、所有 Session 历史和所有外�
 - 每个待办都说明来源、影响对象、需要的决定和处理入口。
 - 处理后该项从待办消失，并可在 owner 页面找到结果。
 - 刷新或重登后，已处理/未处理状态不依赖浏览器缓存。
+
+## 下一步
+
+- **推荐**：有新工作时回到[选择工作方式](05-choose-a-work-mode.md)，再按[规划与跟踪](07-plan-and-track-work.md)形成最小工作形态。
+- 有已有现场：分别按[交互式工作](08-interactive-work.md)、[自动执行](09-automatic-work.md)或[常驻助理](10-resident-assistant.md)恢复原 identity。
+- 工作已经完成：按[信息与知识](11-information-and-knowledge.md)只沉淀真正会改变后续工作的结论，然后回到“今天”。

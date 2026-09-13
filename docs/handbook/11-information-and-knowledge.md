@@ -72,3 +72,9 @@ Task 完成时先保存执行发现和验收，不自动把所有输出污染长
 - 用户能根据归属、成熟度和复用范围选择落点。
 - 外部来源、处理动作和出站结果有完整 provenance/receipt。
 - 刷新后正文与索引一致，来源不可达不显示为“没有内容”。
+
+## 下一步
+
+- **推荐**：沉淀完成后回到[“今天”](06-daily-loop.md)，确认原工作已收尾且没有遗留阻塞。
+- 结论只影响当前 Project：留在 Memory/Document/Knowledge 生命周期，不创建 Team draft。
+- 有跨 Project 复用证据且确实需要改变 Role、Skill 或 Tool：进入[团队能力与治理](12-team.md)。

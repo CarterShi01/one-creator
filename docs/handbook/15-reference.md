@@ -88,3 +88,7 @@ Session 的实时内容始终由 Hands Provider 持有；OC 只保存恢复所�
 - 不手写 Project 锚、机器路径或运行 identity。
 - 不用浏览器缓存、日志、snapshot 或 transcript 代替业务 Authority。
 - 不在失败后盲目重试创建；先按 ref 回读，避免重复 Project、Task、Attempt 或 Session。
+
+## 下一步
+
+- 不确定从哪里开始时回到[手册索引](README.md)；第一次使用走[最短完整闭环](00-start-here.md)，日常使用回到[“今天”](06-daily-loop.md)。

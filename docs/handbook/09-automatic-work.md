@@ -79,3 +79,9 @@ Task 不保存机器路径或 Host claim。物理路线来自 Project Workspace�
 - 每次执行只有一个活动控制方、一个 Attempt 和一个 Session。
 - findings 与逐项 acceptance 支撑完成状态，且刷新后仍可查看。
 - 失败、HITL、接管、归还和重试均保留可追溯 receipt。
+
+## 下一步
+
+- **推荐**：自动任务完成后回到 Root Task 验收，再回到[“今天”](06-daily-loop.md)确认待办已经消失。
+- 结果会改变未来 Project 工作时，按[信息与知识](11-information-and-knowledge.md)建立唯一长期落点。
+- 自动路线或 Attempt 不成立时，沿原对象进入[诊断与恢复](13-recovery.md)，不要重新创建平行 Task。

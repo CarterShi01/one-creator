@@ -55,3 +55,9 @@ Area 是稀缺注意力预算的容器，不应为每个 Project 临时创建。
 - Goal 的成功条件可以被实际结果判断，不是口号。
 - Focus 足够短，能解释“现在做什么和不做什么”。
 - 方向变更有 revision/receipt，并在刷新后保持一致。
+
+## 下一步
+
+- **推荐**：方向链清楚后，[打开、创建或接管 Project](04-project.md)。
+- 普通成员若只是加入已有 Project，不需要先修改方向；直接进入 Project，并从其概览读取现有 Area/Goal。
+- 尚不能安全修改 Area/Goal/Focus 时，只读确认现状并记录缺口，不用临时 Project 或 Task 代替方向对象。

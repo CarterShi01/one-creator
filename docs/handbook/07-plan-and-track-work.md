@@ -84,3 +84,9 @@ OC 的工作入口不是“先建卡”，而是先理解一句意图，再决�
 - 所有节点都能沿依赖到达 Root，没有环和半提交状态。
 - 结果、findings 与 acceptance 能被后续 Task 和人复核。
 - 刷新、重登或换浏览器后，Task、DAG、Context 和归档状态一致。
+
+## 下一步
+
+- **推荐**：计划为 manual 时进入[交互式 Agent](08-interactive-work.md)，为 automatic 时进入[自动执行](09-automatic-work.md)。
+- 仍需澄清的 L3 不应先提交半张 DAG；继续在[常驻助理](10-resident-assistant.md)形成有效预览，再确认 exact digest。
+- 工作完成并验收后，按[信息与知识](11-information-and-knowledge.md)选择唯一沉淀位置。
