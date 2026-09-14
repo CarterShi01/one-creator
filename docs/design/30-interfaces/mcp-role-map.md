@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 267 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 269 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -161,7 +161,7 @@ owns: [mcp-role-map]
 | `notebook` | Read and safely manage the external Obsidian Markdown/Git Vault. | 0 | 0 | 8 |
 | `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
 | `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |
-| `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 11 |
+| `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 13 |
 | `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only, owner-scoped change receipts. | 0 | 0 | 1 |
 

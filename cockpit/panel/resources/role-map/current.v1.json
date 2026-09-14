@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:bb02dd63edf04f2351b396ab81dbea1e64497451c570509dd1ec95e8298c6f0e",
+  "content_digest": "sha256:6ffd8d11673f51e1586c4d30e1ee205240edee15b4cca4fe13d65fa1b7d20a76",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 66,
         "skill": 47,
-        "tool": 267
+        "tool": 269
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -8544,6 +8544,41 @@
               "name": "revoke-account-sessions",
               "read_only": false,
               "ref": "account/revoke-account-sessions",
+              "uses": []
+            },
+            {
+              "description": "List unexpired password-reset requests for account administration.",
+              "input_schema": {
+                "properties": {},
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "pending-password-resets",
+              "read_only": true,
+              "ref": "account/pending-password-resets",
+              "uses": []
+            },
+            {
+              "description": "Issue a one-time password-reset grant for an active account.",
+              "input_schema": {
+                "properties": {
+                  "ttl_minutes": {
+                    "default": 30,
+                    "type": "integer"
+                  },
+                  "user_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "issue-password-reset",
+              "read_only": false,
+              "ref": "account/issue-password-reset",
               "uses": []
             },
             {
