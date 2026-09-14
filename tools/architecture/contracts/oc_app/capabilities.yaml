@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-09-08
+as_of: 2026-09-14
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 267
+  expected_tool_count: 269
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -61,8 +61,10 @@ tools:
   - {ref: account/get-account-permissions, read_only: true}
   - {ref: account/get-my-account, read_only: true}
   - {ref: account/invite-account, read_only: false}
+  - {ref: account/issue-password-reset, read_only: false}
   - {ref: account/list-accounts, read_only: true}
   - {ref: account/my-projects, read_only: true}
+  - {ref: account/pending-password-resets, read_only: true}
   - {ref: account/permission-catalog, read_only: true}
   - {ref: account/revoke-account-sessions, read_only: false}
   - {ref: account/set-account-permissions, read_only: false}
