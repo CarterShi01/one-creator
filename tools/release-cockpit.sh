@@ -202,11 +202,11 @@ from oc_app.modules.account.adapters import credentials
 # The credential adapter resolves the owner's visible projects through the
 # injected ProjectAPI.  A standalone release process must compose that port
 # before registering the provisioned Hand token, just like the OC App host.
-OneCreatorChannels(
+channels = OneCreatorChannels(
     principal=os.environ["OC_ACCOUNT_OWNER_ID"],
     founder=True,
 )
-credentials.register_provisioned(
+channels.account_store.adapter(credentials).register_provisioned(
     os.environ["OC_COCKPIT_TOKEN"],
     label="founder-bootstrap",
     owner=os.environ["OC_ACCOUNT_OWNER_ID"],
