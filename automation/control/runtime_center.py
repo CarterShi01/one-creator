@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -14,7 +16,7 @@ from urllib.request import Request, urlopen
 
 from oc_app.platform.invocation.permissions import require_permission
 
-from hands.control.domain import RuntimeProviderError, RuntimeSessionQuery
+from hands.control.domain import RuntimeCreateIntent, RuntimeProviderError, RuntimeSessionQuery
 from hands.task_sessions.repository import TaskSessionRepository
 
 from ..repository import AutomationAttemptRepository
@@ -114,6 +116,102 @@ class RuntimeCenterApplication:
     prefect_probe: Callable[[], dict]
     clock: Callable[[], str] = _now
     project_slugs: Callable[[], tuple[str, ...]] | None = None
+
+    _project_session_lock = threading.Lock()
+
+    def start_project_session(
+        self, project: str, workspace_ref: str, provider_agent_ref: str,
+        idempotency_key: str,
+    ) -> dict:
+        """Start one founder-controlled Project Session without creating a Task."""
+
+        actor = self.control.actor()
+        require_permission(actor.permissions, "runtime.workbench")
+        slug = str(project or "").removeprefix("project://").strip()
+        workspace_key = str(workspace_ref or "").strip()
+        agent_key = str(provider_agent_ref or "").strip()
+        request_key = str(idempotency_key or "").strip()
+        if not slug or len(slug) > 128:
+            raise ValueError("Project is required")
+        if not workspace_key or len(workspace_key) > 256:
+            raise ValueError("workspace_ref is required")
+        if not agent_key or len(agent_key) > 256:
+            raise ValueError("provider_agent_ref is required")
+        if not request_key or len(request_key) > 256:
+            raise ValueError("idempotency_key is required")
+
+        workspace_page = self.project_workspaces.list_workspace_instances(
+            project=slug, limit=100,
+        )
+        workspace = next((
+            row for row in workspace_page.get("workspaces", [])
+            if str(row.get("workspace_ref") or "") == workspace_key
+        ), None)
+        if workspace is None:
+            raise KeyError(workspace_key)
+        if workspace.get("project") != slug or workspace.get("verification") != "bound":
+            raise PermissionError(
+                "Project Session requires a Workspace bound to this Project"
+            )
+
+        links = [
+            row for row in self._session_host_links(actor.principal_id)
+            if row.get("machine_ref") == workspace.get("machine_ref")
+        ]
+        if len(links) != 1:
+            raise RuntimeError(
+                "the selected Workspace must resolve to one machine owned by this account"
+            )
+        host_ref = str(links[0]["provider_host_ref"])
+        host = self.provider.get_host(host_ref)
+        if host.online is not True:
+            raise RuntimeError("the selected machine is offline")
+
+        agents = [row for row in self.provider.list_agents() if row.ref == agent_key]
+        if len(agents) != 1:
+            raise KeyError(agent_key)
+        agent = agents[0]
+        readiness = host.harness_readiness or {}
+        if not agent.harness or readiness.get(agent.harness) is not True:
+            raise RuntimeError("the selected Agent is not ready on this machine")
+
+        digest = hashlib.sha256(json.dumps({
+            "schema": "oc.project-session-intent/1",
+            "provider": self.provider.name,
+            "principal": actor.principal_id,
+            "project": slug,
+            "workspace_ref": workspace_key,
+            "provider_agent_ref": agent_key,
+            "idempotency_key": request_key,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        intent = RuntimeCreateIntent(
+            provider_agent_ref=agent.ref,
+            executor_kind=agent.harness,
+            title=slug,
+            provider_host_ref=host_ref,
+            workspace=str(workspace["workspace"]),
+            labels={
+                "oc.origin": "manual",
+                "oc.project": slug,
+                "oc.workspace": workspace_key,
+            },
+        )
+        with self._project_session_lock:
+            live = self.provider.find_session_by_intent(digest)
+            deduped = live is not None
+            if live is None:
+                live = self.provider.create_session(intent, digest)
+        return {
+            "schema_version": "oc.project-session-start/1",
+            "deduped": deduped,
+            "session": live.as_dict(),
+            "context": {
+                "kind": "project", "project": slug, "task_id": None,
+                "workspace_ref": workspace_key,
+                "machine_ref": workspace["machine_ref"],
+                "agent_ref": agent.ref,
+            },
+        }
 
     def runtime_center(self, session_limit: int = 50,
                        session_cursor: str | None = None) -> dict:

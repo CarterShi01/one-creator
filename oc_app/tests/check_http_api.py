@@ -78,6 +78,17 @@ class API:
         self.calls.append(("runtime_center", arguments))
         return {"schema_version": "oc.runtime-center/3", "partial": False}
 
+    def start_project_session(self, project: str, workspace_ref: str,
+                              provider_agent_ref: str, idempotency_key: str):
+        arguments = {
+            "project": project, "workspace_ref": workspace_ref,
+            "provider_agent_ref": provider_agent_ref,
+            "idempotency_key": idempotency_key,
+        }
+        self.calls.append(("start_project_session", arguments))
+        return {"schema_version": "oc.project-session-start/1",
+                "session": {"ref": "project-session-1"}}
+
     def task_execution(self, project: str, task_id: str, limit: int = 100):
         if self.parallel_barrier is not None:
             self.parallel_barrier.wait(timeout=2)
@@ -191,6 +202,16 @@ async def check() -> None:
     runtime = await request(app, "GET", "/v1/runtime-center?session_limit=25")
     assert runtime == (200, {"schema_version": "oc.runtime-center/3", "partial": False})
     assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
+    project_session = await request(app, "POST", "/v1/runtime-session/start", body={
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "provider_agent_ref": "pi", "idempotency_key": "founder-start-1",
+    })
+    assert project_session[0] == 201
+    assert project_session[1]["session"]["ref"] == "project-session-1"
+    assert api.calls[-1] == ("start_project_session", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "provider_agent_ref": "pi", "idempotency_key": "founder-start-1",
+    })
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"
     api.parallel_barrier = threading.Barrier(2)

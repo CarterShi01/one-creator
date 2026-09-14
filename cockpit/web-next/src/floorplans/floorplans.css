@@ -109,8 +109,10 @@
 .oc-floorplan__detail-controls button:hover { color: var(--oc-color-graphite); border-color: var(--oc-color-steel); }
 .oc-floorplan__detail-controls button svg { fill: none; stroke: currentcolor; stroke-linecap: round; stroke-width: 1.6; }
 
+.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__canvas { padding: 0; }
 .oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__main,
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__primary { min-height: calc(100dvh - 168px); }
+.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__primary { min-height: calc(100dvh - 120px); }
+.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__main { border: 0; border-radius: 0; box-shadow: none; }
 
 .oc-floorplan-state { display: grid; max-width: 38rem; place-self: center; grid-template-columns: 48px 1fr; gap: var(--oc-space-2) var(--oc-space-4); padding: var(--oc-space-12) var(--oc-page-gutter); }
 .oc-floorplan-state > span { display: grid; width: 44px; height: 44px; grid-row: 1 / 4; place-items: center; border: 1px solid currentcolor; color: var(--oc-color-steel); font: 700 1.2rem/1 var(--oc-font-data); }

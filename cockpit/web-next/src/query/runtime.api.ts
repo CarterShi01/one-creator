@@ -1,4 +1,4 @@
-import type { ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
+import type { ProjectSessionStartReceipt, ProjectSessionStartRequest, ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
 import { apiClient } from "./api-client";
 
 export const runtimeApi = {
@@ -8,6 +8,10 @@ export const runtimeApi = {
   archiveSession: (sessionRef: string, archived = true) => apiClient.request<Record<string, unknown>>(
     `/runtime/sessions/${encodeURIComponent(sessionRef)}/archive`,
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ archived }) },
+  ),
+  startProjectSession: (request: ProjectSessionStartRequest) => apiClient.request<ProjectSessionStartReceipt>(
+    "/runtime/project-sessions",
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) },
   ),
   workspaces: (project: string, signal?: AbortSignal) => apiClient.get<WorkspaceInstancePage>(
     `/runtime/workspaces?project=${encodeURIComponent(project)}`, signal,

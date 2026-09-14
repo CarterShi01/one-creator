@@ -229,6 +229,12 @@ export async function mockM9WorkbenchApi(page: Page) {
       workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound",
       observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" }],
   }) }));
+  await page.route("**/api/runtime/project-sessions", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+    schema_version: "oc.project-session-start/1", deduped: false,
+    session: { ref: "project-session-new", title: "algorithm_practice", status: "idle" },
+    context: { kind: "project", project: "algorithm_practice", task_id: null,
+      workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
+  }) }));
   await page.route("**/api/runtime/sessions/*/archive", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-session-archive" } }) }));
   await page.route("**/api/runtime/runners/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
   await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));

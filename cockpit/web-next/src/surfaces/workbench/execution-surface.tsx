@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F9EmbeddedWorkbench } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
+import { IdentityBand } from "@/ui";
 import { probeQueries, runtimeQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
@@ -72,7 +72,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
 primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>当前现场</span><strong>{context}</strong><small>{machine} · {agent}{sessionId ? ` · Session ${sessionId.slice(-8)}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{task} →</a> : null}</div><nav aria-label="执行现场操作"><button type="button" onClick={reload}>重新载入</button>{providerSsoEnabled() ? <button type="button" onClick={reconnect}>重新连接</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">在新窗口打开 ↗</a></nav></header>
       {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>可以重新载入或在新窗口打开，当前 OC 位置不会丢失。</p></aside> : null}
       {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新连接 Agent 工作区。</p></aside> : null}
-      <div className="oc-m9-provider-frame"><div className="oc-m9-provider-label"><span>AGENT WORKSPACE</span><small>终端、对话与文件</small></div><iframe key={`${providerUrl}:${frameKey}`} src={providerUrl} title="OC Agent 执行现场" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>
+      <div className="oc-m9-provider-frame"><iframe key={`${providerUrl}:${frameKey}`} src={providerUrl} title="OC Agent 执行现场" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>
     </section>}
-    evidence={<EvidenceFooter items={[{ label: "身份", value: "当前 OC 账号" }, { label: "连接", value: "浏览器安全直连" }, { label: "权限", value: "不借用后台账号" }]} />} />;
+  />;
 }

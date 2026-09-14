@@ -76,6 +76,14 @@ class ProjectWorkspaces:
     def resolve_confirmed(self, project):
         raise AssertionError("not used by Runtime Center projection")
 
+    def list_workspace_instances(self, *, machine_ref=None, project=None,
+                                 cursor=None, limit=50):
+        rows = [{
+            "workspace_ref": "workspace://demo", "machine_ref": "machine://beijing",
+            "workspace": "/srv/demo", "project": "demo", "verification": "bound",
+        }]
+        return {"count": len(rows), "workspaces": rows, "next_cursor": None}
+
     def workspace_for_root(self, machine_ref, root_fingerprint):
         if machine_ref == "machine://beijing" and root_fingerprint == "f" * 64:
             return {"workspace_ref": "workspace://" + "a" * 32,
@@ -138,7 +146,14 @@ class Provider:
     def list_hosts(self):
         return [RuntimeHostView(
             "omnigent", "host-bj", "Beijing", "online", True, None, ("pi",), NOW,
+            harness_readiness={"pi": True},
         )]
+
+    def get_host(self, ref):
+        row = self.list_hosts()[0]
+        if row.ref != ref:
+            raise KeyError(ref)
+        return row
 
     def list_harnesses(self):
         return [RuntimeHarnessView(
@@ -189,6 +204,26 @@ class ConcurrentProvider(Provider):
     def list_agents(self): self._together(); return super().list_agents()
     def list_hosts(self): self._together(); return super().list_hosts()
     def list_sessions(self, query): self._together(); return super().list_sessions(query)
+
+
+class ProjectSessionProvider(Provider):
+    def __init__(self):
+        self.created = 0
+        self.by_digest = {}
+
+    def find_session_by_intent(self, intent_digest):
+        return self.by_digest.get(intent_digest)
+
+    def create_session(self, intent, intent_digest):
+        self.created += 1
+        row = replace(
+            Provider().list_sessions(None)[0][1], ref=f"project-session-{self.created}",
+            title=intent.title, agent_ref=intent.provider_agent_ref,
+            host_ref=intent.provider_host_ref,
+            workspace_fingerprint=RuntimeSessionView.fingerprint_workspace(intent.workspace),
+        )
+        self.by_digest[intent_digest] = row
+        return row
 
 
 def application(provider=Provider(), prefect=None, *, session_repository=None,
@@ -349,6 +384,26 @@ def check() -> None:
         permissions=frozenset({"automation.manage", "runtime.workbench"}),
     )
     assert member.probe_runner("beijing-pi")["ready"]
+
+    project_provider = ProjectSessionProvider()
+    project_runtime = application(project_provider)
+    started = project_runtime.start_project_session(
+        "demo", "workspace://demo", "pi", "founder-start-1",
+    )
+    assert started["schema_version"] == "oc.project-session-start/1"
+    assert started["context"] == {
+        "kind": "project", "project": "demo", "task_id": None,
+        "workspace_ref": "workspace://demo", "machine_ref": "machine://beijing",
+        "agent_ref": "pi",
+    }
+    assert started["session"]["ref"] == "project-session-1"
+    assert started["deduped"] is False
+    retried = project_runtime.start_project_session(
+        "demo", "workspace://demo", "pi", "founder-start-1",
+    )
+    assert retried["session"]["ref"] == "project-session-1"
+    assert retried["deduped"] is True
+    assert project_provider.created == 1
 
 
 def main() -> int:

@@ -45,6 +45,34 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
+test("Workbench starts a Project Session without creating a Task", async ({ page }) => {
+  let request: Record<string, unknown> | null = null;
+  await page.unroute("**/api/runtime/project-sessions");
+  await page.route("**/api/runtime/project-sessions", async (route) => {
+    request = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+      schema_version: "oc.project-session-start/1", deduped: false,
+      session: { ref: "project-session-new", title: "algorithm_practice", status: "idle" },
+      context: { kind: "project", project: "algorithm_practice", task_id: null,
+        workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
+    }) });
+  });
+  await page.goto("/?v=workbench");
+  await page.getByRole("button", { name: "开始新工作" }).click();
+  const dialog = page.getByRole("dialog", { name: "开始新工作" });
+  await dialog.getByLabel("Project").selectOption("algorithm_practice");
+  await expect(dialog.getByLabel("工作位置")).toHaveValue("workspace://fixture");
+  await expect(dialog.getByLabel("Agent")).toHaveValue("agent://founder");
+  await expect(dialog.getByText("不创建 Task")).toBeVisible();
+  await dialog.getByRole("button", { name: "进入工作现场" }).click();
+  await expect(page).toHaveURL(/workbench=execution&session=project-session-new/);
+  expect(request).toMatchObject({
+    project: "algorithm_practice", workspace_ref: "workspace://fixture",
+    provider_agent_ref: "agent://founder",
+  });
+  expect(request).not.toHaveProperty("task_id");
+});
+
 test("Space Tasks shows one Root per affair and preserves the project-local affair board", async ({ page }) => {
   await page.goto("/?v=map&kind=tasks");
   await expect(page.getByRole("heading", { level: 1, name: "任务看板" })).toBeVisible();

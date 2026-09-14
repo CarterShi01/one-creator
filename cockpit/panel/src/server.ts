@@ -907,6 +907,41 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "POST" && path === "/api/runtime/project-sessions") {
+    const body = await readBody(req);
+    const row = body != null && typeof body === "object" && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const allowed = new Set([
+      "project", "workspace_ref", "provider_agent_ref", "idempotency_key",
+    ]);
+    const project = String(row.project ?? "");
+    const workspaceRef = String(row.workspace_ref ?? "");
+    const agentRef = String(row.provider_agent_ref ?? "");
+    const idempotencyKey = String(row.idempotency_key ?? "");
+    if (Object.keys(row).some((key) => !allowed.has(key))
+        || !/^[A-Za-z0-9._~-]{1,128}$/.test(project)
+        || !workspaceRef || workspaceRef.length > 256
+        || !agentRef || agentRef.length > 256
+        || !idempotencyKey || idempotencyKey.length > 256) {
+      return send(res, 400, { error: "invalid_project_session_start" });
+    }
+    try {
+      return send(res, 201, await postOcApp("/v1/runtime-session/start", {
+        project, workspace_ref: workspaceRef,
+        provider_agent_ref: agentRef, idempotency_key: idempotencyKey,
+      }, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, status === 404 ? 404 : status === 409 ? 409 : 422, {
+        error: "project_session_start_rejected",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   const runtimeSessionArchive = /^\/api\/runtime\/sessions\/([A-Za-z0-9][A-Za-z0-9._~-]{0,255})\/archive$/.exec(path);
   if (req.method === "POST" && runtimeSessionArchive) {
     const body = await readBody(req) as Record<string, unknown>;

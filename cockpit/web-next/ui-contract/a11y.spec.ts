@@ -47,7 +47,7 @@ for (const viewport of [
     { name: "M8 Infra", path: "/?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
     { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "Primary Runner" },
-    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "AGENT WORKSPACE" },
+    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "当前现场" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -64,6 +64,19 @@ for (const viewport of [
     });
   }
 }
+
+test("Workbench start dialog has no critical or serious axe violations", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/?v=workbench");
+  await page.getByRole("button", { name: "开始新工作" }).click();
+  await expect(page.getByRole("dialog", { name: "开始新工作" })).toBeVisible();
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
+    return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
+  });
+  expect(violations).toEqual([]);
+});
 
 test("mobile M10 More sheet has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

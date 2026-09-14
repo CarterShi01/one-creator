@@ -37,6 +37,31 @@ export interface WorkspaceInstancePage {
   next_cursor: string | null;
 }
 
+export interface ProjectSessionStartRequest {
+  project: string;
+  workspace_ref: string;
+  provider_agent_ref: string;
+  idempotency_key: string;
+}
+
+export interface ProjectSessionStartReceipt {
+  schema_version: "oc.project-session-start/1";
+  deduped: boolean;
+  session: {
+    ref: string;
+    title: string | null;
+    status: string;
+  };
+  context: {
+    kind: "project";
+    project: string;
+    task_id: null;
+    workspace_ref: string;
+    machine_ref: string;
+    agent_ref: string;
+  };
+}
+
 export interface AutomationRunnerView {
   runner_ref: string;
   name: string;
