@@ -44,7 +44,7 @@ function ConnectionLogin({ onDone }: { readonly onDone: () => void }) {
       <header><span>连接开发机</span><h1>登录并继续</h1></header>
       <p>使用你登录 OC 的同一个账号。密码只会提交给 OC，不会交给 Agent。</p>
       <form className="oc-device-setup__login" onSubmit={(event) => void submit(event)}>
-        <label>用户名<input value={user} onChange={(event) => setUser(event.target.value)} autoComplete="username" autoFocus /></label>
+        <label>账号 ID<input value={user} onChange={(event) => setUser(event.target.value)} autoComplete="username" autoFocus /></label>
         <label>密码<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label>
         {error ? <p className="oc-device-setup__error" role="alert">{error}</p> : null}
         <button type="submit" disabled={busy || !user.trim() || !password}>{busy ? "正在登录…" : "登录并继续"}</button>

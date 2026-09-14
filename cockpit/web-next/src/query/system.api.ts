@@ -8,7 +8,8 @@ export interface HandRecord {
 }
 export interface PermissionDefinition { readonly id: string; readonly label: string; readonly description: string; readonly risk: string; readonly default_profiles: readonly string[]; }
 export interface AccountMember { readonly id: string; readonly display_name: string; readonly role: "owner" | "member"; readonly status: "invited" | "active" | "suspended"; readonly permission_profile: string; readonly permission_overrides: Readonly<Record<string, boolean>>; readonly permission_revision: number; readonly effective_permissions: readonly string[]; }
-export interface MembersPage { readonly ok: true; readonly users: readonly AccountMember[]; readonly catalog: { readonly version: number; readonly permissions: readonly PermissionDefinition[] }; }
+export interface PasswordResetRequest { readonly user_id: string; readonly requested_at: string; readonly expires_at: string; }
+export interface MembersPage { readonly ok: true; readonly users: readonly AccountMember[]; readonly password_reset_requests: readonly PasswordResetRequest[]; readonly catalog: { readonly version: number; readonly permissions: readonly PermissionDefinition[] }; }
 export interface DeskEntry {
   readonly ref?: string; readonly path?: string; readonly name?: string; readonly kind?: "file" | "directory";
   readonly size?: number; readonly mtime_ns?: number; readonly mime_type?: string | null; readonly etag?: string | null;
@@ -36,6 +37,9 @@ export const systemApi = {
   }),
   updateMemberStatus: (userId: string, status: "active" | "suspended") => apiClient.request<{ ok: true; user: AccountMember }>("/members/status", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, status }),
+  }),
+  issuePasswordReset: (userId: string) => apiClient.request<{ ok: true; code: string; expires_in: number; user: AccountMember }>("/members/password-reset", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, ttl_minutes: 30 }),
   }),
   issueHand: (label: string, engine: string) => apiClient.request<{ ok: true; label: string; engine: string; install_command: string; token_shown_once: true }>("/hands", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label, engine }),

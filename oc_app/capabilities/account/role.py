@@ -82,6 +82,22 @@ class RevokeAccountSessions(Tool):
         return _api(self).revoke_account_sessions(user_id)
 
 
+class PendingPasswordResets(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="pending-password-resets", description="List unexpired password-reset requests for account administration.", read_only=True)
+
+    async def invoke(self) -> dict:
+        return _api(self).pending_password_resets()
+
+
+class IssuePasswordReset(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="issue-password-reset", description="Issue a one-time password-reset grant for an active account.")
+
+    async def invoke(self, user_id: str, ttl_minutes: int = 30) -> dict:
+        return _api(self).issue_password_reset(user_id, ttl_minutes)
+
+
 class PermissionCatalog(Tool):
     def __init__(self) -> None:
         super().__init__(name="permission-catalog", description="Read the versioned product-capability permission catalog.", read_only=True)
@@ -126,6 +142,7 @@ class AccountRole(Role):
             tools=[
                 GetMyAccount(), AuthenticateAccount(), AccountSessionEpoch(), MyProjects(),
                 ListAccounts(), InviteAccount(), SetAccountStatus(), RevokeAccountSessions(),
+                PendingPasswordResets(), IssuePasswordReset(),
                 PermissionCatalog(), GetAccountPermissions(), SetAccountPermissions(),
             ],
         )

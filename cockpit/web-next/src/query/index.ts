@@ -14,7 +14,7 @@ export { knowledgeApi } from "./knowledge.api";
 export { knowledgeQueries } from "./knowledge.queries";
 export { systemApi } from "./system.api";
 export { systemQueries } from "./system.queries";
-export type { AccountMember, DeskEntry, HandRecord, MembersPage } from "./system.api";
+export type { AccountMember, DeskEntry, HandRecord, MembersPage, PasswordResetRequest } from "./system.api";
 export { assistantApi, notebookAssistantApi, streamAssistantEvents } from "./assistant.api";
 export { assistantQueries, automationQueries } from "./assistant.queries";
 export type { AssistantCapabilities, CronActionResult } from "./assistant.api";

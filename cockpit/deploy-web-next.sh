@@ -13,6 +13,18 @@ APP_ORIGIN="${OC_NEXT_APP_ORIGIN:-https://oc.enjoyapier.cloud}"
 ACTIVATE="${OC_NEXT_ACTIVATE:-1}"
 OMNIGENT_SSO_ENABLED="${OC_NEXT_OMNIGENT_SSO_ENABLED:-1}"
 
+if [ -n "${OC_HANDBOOK_SOURCE_DIR:-}" ]; then
+  HANDBOOK_SOURCE="$OC_HANDBOOK_SOURCE_DIR"
+elif [ -f "$HERE/../docs/handbook/README.md" ]; then
+  HANDBOOK_SOURCE="$HERE/../docs/handbook"
+else
+  HANDBOOK_SOURCE="$HERE/.handbook-source"
+fi
+[ -f "$HANDBOOK_SOURCE/README.md" ] || {
+  echo "missing authoritative handbook source: $HANDBOOK_SOURCE/README.md" >&2
+  exit 2
+}
+
 case "$REVISION" in
   *[!A-Za-z0-9._-]*|'') echo "invalid OC_NEXT_BUILD_REVISION: $REVISION" >&2; exit 2 ;;
 esac
@@ -45,6 +57,7 @@ docker run --rm -v "$SRC:/target" "$ALPINE_IMAGE" sh -ec \
 
 docker build \
   -f "$HERE/web-next/Dockerfile" \
+  --build-context "handbook=$HANDBOOK_SOURCE" \
   --build-arg "VITE_APP_CHANNEL=$APP_CHANNEL" \
   --build-arg "VITE_APP_ORIGIN=$APP_ORIGIN" \
   --build-arg "VITE_APP_VERSION=$APP_VERSION" \
@@ -57,6 +70,16 @@ docker build \
 
 docker run --rm -v "$SRC:/out" "oc-cockpit-web-next:$REVISION"
 [ -f "$SRC/index.html" ] || { echo "web-next build produced no index.html" >&2; exit 1; }
+[ -f "$SRC/handbook/index.html" ] || { echo "web-next build produced no handbook index" >&2; exit 1; }
+[ -f "$SRC/handbook/06-daily-loop.html" ] || { echo "web-next build produced no daily-loop handbook chapter" >&2; exit 1; }
+[ -f "$SRC/handbook/manifest.json" ] || { echo "web-next build produced no handbook manifest" >&2; exit 1; }
+HANDBOOK_PAGE_COUNT="$(find "$SRC/handbook" -maxdepth 1 -type f -name '*.html' | wc -l | tr -d ' ')"
+[ "$HANDBOOK_PAGE_COUNT" = 18 ] || { echo "web-next build produced $HANDBOOK_PAGE_COUNT handbook pages, expected 18" >&2; exit 1; }
+if find "$SRC/handbook" -type f -name '*.md' -print -quit | grep -q .; then
+  echo "web-next build leaked Markdown source into the public release" >&2
+  exit 1
+fi
+grep -q 'data-oc-handbook="1"' "$SRC/handbook/index.html" || { echo "handbook index has no product marker" >&2; exit 1; }
 
 if can_sudo; then
   [ ! -e "$DST/releases/$REVISION" ] || { echo "refusing to overwrite immutable release: $REVISION" >&2; exit 2; }
@@ -84,15 +107,15 @@ else
   '
 fi
 
-SOURCE_SHA="$(sha256sum "$SRC/index.html" | cut -c1-12)"
-PUBLISHED_SHA="$(docker run --rm -e REVISION="$REVISION" -v "$DST:/target:ro" "$ALPINE_IMAGE" sh -ec 'sha256sum "/target/releases/$REVISION/index.html" | cut -c1-12')"
-[ "$SOURCE_SHA" = "$PUBLISHED_SHA" ] || { echo "published index mismatch" >&2; exit 1; }
+SOURCE_SHA="$(docker run --rm -v "$SRC:/tree:ro" "$ALPINE_IMAGE" sh -ec 'cd /tree && find . -type f -print | sort | xargs sha256sum | sha256sum | cut -c1-12')"
+PUBLISHED_SHA="$(docker run --rm -e REVISION="$REVISION" -v "$DST:/target:ro" "$ALPINE_IMAGE" sh -ec 'cd "/target/releases/$REVISION" && find . -type f -print | sort | xargs sha256sum | sha256sum | cut -c1-12')"
+[ "$SOURCE_SHA" = "$PUBLISHED_SHA" ] || { echo "published release tree mismatch" >&2; exit 1; }
 
 if [ "$ACTIVATE" = 1 ]; then
   bash "$HERE/operations/install-cockpit-next-nginx.sh"
-  printf 'Cockpit published revision=%s index_sha=%s root=%s/current app_origin=%s\n' \
-    "$REVISION" "$SOURCE_SHA" "$DST" "$APP_ORIGIN"
+  printf 'Cockpit published revision=%s tree_sha=%s root=%s/current app_origin=%s handbook_pages=%s\n' \
+    "$REVISION" "$SOURCE_SHA" "$DST" "$APP_ORIGIN" "$HANDBOOK_PAGE_COUNT"
 else
-  printf 'Cockpit staged revision=%s index_sha=%s root=%s/releases/%s app_origin=%s\n' \
-    "$REVISION" "$SOURCE_SHA" "$DST" "$REVISION" "$APP_ORIGIN"
+  printf 'Cockpit staged revision=%s tree_sha=%s root=%s/releases/%s app_origin=%s handbook_pages=%s\n' \
+    "$REVISION" "$SOURCE_SHA" "$DST" "$REVISION" "$APP_ORIGIN" "$HANDBOOK_PAGE_COUNT"
 fi

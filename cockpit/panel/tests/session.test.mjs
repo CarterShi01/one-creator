@@ -62,3 +62,18 @@ test("session cache is bounded and supports explicit logout eviction", async () 
   cache.delete("first");
   assert.equal(await cache.get("first", load), 4);
 });
+
+test("session cache evicts every projection for a reset account", async () => {
+  const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 4 });
+  let calls = 0;
+  const load = async (id) => ({ id, revision: ++calls });
+
+  await cache.get("carter-old", () => load("carter"));
+  await cache.get("carter-new", () => load("carter"));
+  await cache.get("river", () => load("river"));
+  cache.deleteWhere((principal) => principal.id === "carter");
+
+  assert.equal((await cache.get("carter-old", () => load("carter"))).revision, 4);
+  assert.equal((await cache.get("carter-new", () => load("carter"))).revision, 5);
+  assert.equal((await cache.get("river", () => load("river"))).revision, 3);
+});

@@ -121,6 +121,8 @@ services:
     build:
       context: .
       dockerfile: web-next/Dockerfile
+      additional_contexts:
+        handbook: ${OC_HANDBOOK_SOURCE_DIR:-../docs/handbook}
       args:
         VITE_APP_ORIGIN: https://oc.enjoyapier.cloud
         VITE_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_WORKBENCH_URL:-}

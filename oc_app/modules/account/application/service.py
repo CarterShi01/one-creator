@@ -25,23 +25,28 @@ class AccountApplication:
 
     def _audit_lifecycle(
         self, actor: AccountActor, action: str, target: str, revision: int,
+        *, owner_ref: str | None = None,
     ) -> object | None:
         if self.audit is None:
             return None
         return self.audit({
             "action": action, "actor": actor.principal_id,
             "target": target, "revision": int(revision),
+            **({"owner_ref": owner_ref} if owner_ref is not None else {}),
         })
 
     def _with_lifecycle_receipt(
         self, result: dict, actor: AccountActor, action: str, target: str,
+        *, owner_ref: str | None = None,
     ) -> dict:
         if result.get("ok") is not True:
             return result
         user = result.get("user") if isinstance(result.get("user"), dict) else {}
         revision_field = "permission_revision" if action == "permissions-updated" else "session_epoch"
         revision = int(user.get(revision_field) or 1)
-        receipt = self._audit_lifecycle(actor, action, target, revision)
+        receipt = self._audit_lifecycle(
+            actor, action, target, revision, owner_ref=owner_ref,
+        )
         return {**result, **({"lifecycle_receipt": receipt} if receipt is not None else {})}
 
     def _account_manager(self) -> AccountActor:
@@ -108,6 +113,48 @@ class AccountApplication:
         actor = self._account_manager()
         result = self.accounts.revoke_sessions(user_id)
         return self._with_lifecycle_receipt(result, actor, "sessions-revoked", user_id)
+
+    def request_password_reset(self, user_id: str) -> dict:
+        return self.accounts.request_password_reset(user_id)
+
+    def pending_password_resets(self) -> dict:
+        self._account_manager()
+        return self.accounts.pending_password_resets()
+
+    def issue_password_reset(self, user_id: str, ttl_minutes: int = 30) -> dict:
+        actor = self._account_manager()
+        result = self.accounts.issue_password_reset(
+            user_id, issued_by=actor.principal_id, ttl_minutes=ttl_minutes,
+        )
+        return self._with_lifecycle_receipt(result, actor, "password-reset-issued", user_id)
+
+    def reset_password(self, code: str, password: str) -> dict:
+        result = self.accounts.reset_password(code, password)
+        target = str((result.get("user") or {}).get("id") or "unknown")
+        return self._with_lifecycle_receipt(
+            result,
+            AccountActor(principal_id="recovery://password-reset"),
+            "password-reset-completed",
+            target,
+            owner_ref=f"principal://{target}",
+        )
+
+    def owner_bootstrap_status(self, code: str) -> dict:
+        return self.accounts.owner_bootstrap_status(code)
+
+    def activate_owner_bootstrap(
+        self, code: str, user_id: str, display_name: str, password: str,
+    ) -> dict:
+        result = self.accounts.activate_owner_bootstrap(
+            code, user_id, display_name, password,
+        )
+        return self._with_lifecycle_receipt(
+            result,
+            AccountActor(principal_id="bootstrap://install-session"),
+            "owner-bootstrapped",
+            user_id,
+            owner_ref=f"principal://{user_id}",
+        )
 
     def permission_catalog(self) -> dict:
         return {"ok": True, "catalog": catalog_projection()}

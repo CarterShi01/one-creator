@@ -78,6 +78,7 @@ async def check() -> None:
         "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
         "account/list-accounts", "account/invite-account",
+        "account/issue-password-reset", "account/pending-password-resets",
         "account/set-account-status", "account/revoke-account-sessions",
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
         "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",

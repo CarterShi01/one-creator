@@ -66,6 +66,8 @@ mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(t
 printf 'runtime services: %s\n' "${RUNTIME_SERVICES[*]}"
 
 log "build and publish canonical web"
+export OC_HANDBOOK_SOURCE_DIR="${OC_HANDBOOK_SOURCE_DIR:-$APP_DIR/.handbook-source}"
+[ -f "$OC_HANDBOOK_SOURCE_DIR/README.md" ] || die "missing authoritative handbook source at $OC_HANDBOOK_SOURCE_DIR"
 bash deploy-web-next.sh
 
 log "recreate runtime services"
@@ -107,6 +109,10 @@ printf '%s\n' "$me" | grep -q '"bypass":false' || die "panel login bypass is act
 printf '✓ panel login gate -> required, anonymous, no bypass\n'
 expect_code 401 "http://127.0.0.1:8790/mcp" POST
 expect_compressed_asset
+handbook="$(curl -fsS https://oc.enjoyapier.cloud/handbook/)"
+printf '%s' "$handbook" | grep -q 'data-oc-handbook="1"' || die "public handbook index has no product marker"
+printf '%s' "$handbook" | grep -q '<h1>OC Handbook</h1>' || die "public handbook index has no canonical title"
+expect_code 404 "https://oc.enjoyapier.cloud/handbook/__missing-release-page__.html"
 
 log "done"
 printf 'released cockpit workspace=%s\n' "$APP_DIR"

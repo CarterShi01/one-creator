@@ -12,7 +12,7 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   await expect(page.locator('meta[name="oc-build-revision"]')).toHaveAttribute("content", revision);
   await expect(page).toHaveURL(new RegExp("workbench=center&runtime_resource=runner-main$"));
   await expect(page.getByText("Cockpit Next", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("用户名")).toBeVisible();
+  await expect(page.getByLabel("账号 ID")).toBeVisible();
   expect(consoleErrors).toEqual([]);
 
   const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
@@ -26,4 +26,22 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   const manifest = await request.get("/manifest.webmanifest");
   expect(manifest.status()).toBe(200);
   expect(manifest.headers()["content-type"]).toContain("application/manifest+json");
+
+  const handbookIndex = await request.get("/handbook/");
+  expect(handbookIndex.status()).toBe(200);
+  expect(handbookIndex.headers()["content-type"]).toContain("text/html");
+  const handbookIndexHtml = await handbookIndex.text();
+  expect(handbookIndexHtml).toContain('data-oc-handbook="1"');
+  expect(handbookIndexHtml).toContain("<h1>OC Handbook</h1>");
+  expect(handbookIndexHtml).toContain(`name="oc-build-revision" content="${revision}"`);
+
+  const handbookChapter = await request.get("/handbook/06-daily-loop.html");
+  expect(handbookChapter.status()).toBe(200);
+  const handbookChapterHtml = await handbookChapter.text();
+  expect(handbookChapterHtml).toContain("<h1>每天从“今天”开始</h1>");
+  expect(handbookChapterHtml).toContain('class="continuation-heading"');
+  expect(handbookChapterHtml).toContain('href="05-choose-a-work-mode.html"');
+
+  const missingHandbookPage = await request.get("/handbook/__missing-public-release-page__.html");
+  expect(missingHandbookPage.status()).toBe(404);
 });

@@ -353,9 +353,38 @@ class CutoverTests(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, "founder-only"):
             app.workspace_api.read_desk("projects/demo/documents/design/中文 name.md")
 
-    def test_frozen_twenty_sql_migrations_unchanged(self):
+    def test_account_recovery_is_appended_after_frozen_twenty_sql_migrations(self):
         from oc_app.bootstrap.storage import registered_schemas
-        self.assertEqual(len(registered_schemas()), 20)
+        migrations = registered_schemas()
+        self.assertEqual(len(migrations), 21)
+        self.assertEqual(migrations[-1].migration_id, "account.v2")
+        self.assertEqual(migrations[-1].dependencies, ("usage.v1",))
+
+    def test_frozen_twenty_upgrade_preserves_checksums_and_adds_recovery_tables(self):
+        from storage.api import StorageRuntime
+        from oc_app.bootstrap.storage import registered_schemas, storage_runtime
+        path = self.root / "frozen-twenty.db"
+        old = StorageRuntime(path=path, migrations=registered_schemas()[:20])
+        old.initialize()
+        with old.relational.read() as connection:
+            before = dict(connection.execute(
+                "SELECT migration_id,checksum FROM oc_storage_migration"
+            ))
+        current = storage_runtime(path)
+        self.assertEqual(current.upgrade()["registered"], 1)
+        with current.relational.read() as connection:
+            after = dict(connection.execute(
+                "SELECT migration_id,checksum FROM oc_storage_migration"
+            ))
+            tables = {row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_schema WHERE type='table'"
+            )}
+        self.assertEqual({key: after[key] for key in before}, before)
+        self.assertTrue({
+            "oc_account_password_reset_request",
+            "oc_account_password_reset_grant",
+            "oc_account_bootstrap_grant",
+        } <= tables)
 
     def test_activated_missing_or_replaced_mount_not_recreated(self):
         self.fresh()

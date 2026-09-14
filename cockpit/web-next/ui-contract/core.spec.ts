@@ -13,6 +13,7 @@ import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type Ke
 import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
 import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
+import { handbookLink } from "../src/app/handbook";
 
 test("Provider handoff hints are scoped, expire and never authorize an external return", () => {
   const now = 1_000_000;
@@ -61,6 +62,48 @@ test("Surface manifest is complete, unique, portable and matches the control pla
   }))).toEqual(source.surfaces.map(({ id, floorplan, route_params, migration, status }) => ({
     id, floorplan, route_params, migration, status,
   })));
+});
+
+test("every product surface resolves to one same-origin handbook journey", () => {
+  const expected = new Map<string, string>([
+    ["today.attention", "06-daily-loop.html"],
+    ["assistant.chat", "10-resident-assistant.html"],
+    ["assistant.automation", "10-resident-assistant.html"],
+    ["assistant.capabilities", "10-resident-assistant.html"],
+    ["workbench.center", "08-interactive-work.html"],
+    ["workbench.execution", "08-interactive-work.html"],
+    ["space.goals.index", "03-direction.html"],
+    ["space.goal.object", "03-direction.html"],
+    ["space.projects.index", "04-project.html"],
+    ["space.project.overview", "04-project.html"],
+    ["space.project.intent", "04-project.html"],
+    ["space.project.memory", "11-information-and-knowledge.html"],
+    ["space.project.documents", "11-information-and-knowledge.html"],
+    ["space.project.knowledge", "11-information-and-knowledge.html"],
+    ["space.project.tasks", "07-plan-and-track-work.html"],
+    ["space.tasks", "07-plan-and-track-work.html"],
+    ["space.team.panorama", "12-team.html"],
+    ["space.team.build", "12-team.html"],
+    ["space.team.review", "12-team.html"],
+    ["space.team.run", "12-team.html"],
+    ["space.team.object", "12-team.html"],
+    ["space.memory", "11-information-and-knowledge.html"],
+    ["space.architecture", "12-team.html"],
+    ["knowledge.files", "11-information-and-knowledge.html"],
+    ["knowledge.notebook", "11-information-and-knowledge.html"],
+    ["system.connections", "02-connect-machine.html"],
+    ["system.health", "13-recovery.html"],
+    ["system.infrastructure", "13-recovery.html"],
+  ]);
+  const route = canonicalizeRoute("/").snapshot;
+  expect(expected.size).toBe(SURFACE_MANIFEST.length);
+  for (const surface of SURFACE_MANIFEST) {
+    const link = handbookLink(surface.id, route);
+    expect(link.href, surface.id).toBe(`/handbook/${expected.get(surface.id)}`);
+    expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
+  }
+  expect(handbookLink("workbench.center", canonicalizeRoute("/?v=workbench&runtime_view=schedules").snapshot).href).toBe("/handbook/09-automatic-work.html");
+  expect(handbookLink("system.connections", canonicalizeRoute("/?v=onboarding&connection_view=members").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 
 test("route patches apply the registered history policy", () => {
@@ -148,7 +191,7 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByRole("heading", { name: "登录并继续" })).toBeVisible();
   await expect(page.getByText("Cockpit Next")).toHaveCount(0);
   await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
-  await page.getByLabel("用户名").fill("founder");
+  await page.getByLabel("账号 ID").fill("founder");
   await page.getByLabel("密码").fill("secret-password");
   await page.getByRole("button", { name: "登录并继续" }).click();
   await expect(page.getByRole("heading", { name: "允许连接这台机器？" })).toBeVisible();

@@ -11,7 +11,7 @@
 - SQL 要求 **Python >=3.12 + SQLite setconfig/getconfig/NO_CKPT_ON_CLOSE**；不支持时打开 DB 前拒绝。
   主包声明同步为 >=3.12，添加实际使用的 jsonschema；不改变 vendored Contexture 的 >=3.11 支持范围。
   OC 与 Automation 的 3.12 镜像声明不是实测镜像证据，生产必须核验其 SQLite 编译能力。
-- 当前 20 migrations / 48 owner 表 + 独立 migration ledger；历史 SQL/checksum 未重写。
+- 当前 21 migrations / 51 owner 表 + 独立 migration ledger；历史 20 条 SQL/checksum 未重写，Account recovery 以 `account.v2` 追加。
   Account/Schedule/Team/Usage 逐 owner 表单主，schema init/upgrade 不隐式导入或激活。
 - [owner_storage](../oc_app/hosts/cli/owner_storage.py)：plan/apply/verify/activate；
   [storage_sql](../oc_app/hosts/cli/storage_sql.py)：init/upgrade/check/activate/checkpoint。

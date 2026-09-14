@@ -103,6 +103,7 @@ const interactionSecret = randomBytes(32);
 /** Login failure throttling. A password is brute-forceable in a way a token is
  * not, so it needs its own gate. */
 const loginThrottle = createLoginThrottle();
+const recoveryThrottle = createLoginThrottle();
 
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
@@ -459,7 +460,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       );
     }
     loginThrottle.fail(who);
-    return send(res, 401, { error: "bad_credentials", detail: "用户名或密码不对" });
+    return send(res, 401, { error: "bad_credentials", detail: "账号 ID 或密码不对" });
   }
 
   // Setting a password from an invite code deliberately requires no identity: a
@@ -507,6 +508,81 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 400, { error: error.code });
       }
       return send(res, 502, { error: "activate_failed" });
+    }
+  }
+
+  // Recovery secrets stay in request bodies. Browser links carry them in the
+  // URL fragment, which is removed by the admission UI before normal routing.
+  if (req.method === "POST" && path === "/api/password-reset/request") {
+    const source = req.socket.remoteAddress ?? "unknown";
+    const wait = recoveryThrottle.blockedFor(source);
+    if (wait > 0) return send(res, 429, { error: "too_many_attempts", retry_after_sec: wait }, { "retry-after": String(wait) });
+    try {
+      const body = await readBody(req) as { user_id?: unknown };
+      recoveryThrottle.fail(source);
+      await accountRequest("/v1/account/password-reset-requests", "POST", ACCOUNT_API, {
+        user_id: String(body.user_id ?? ""),
+      }, null);
+      return send(res, 202, { ok: true, accepted: true });
+    } catch (error) {
+      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
+      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: "password_reset_request_failed" });
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/bootstrap/status") {
+    try {
+      const body = await readBody(req) as { code?: unknown };
+      const value = await accountRequest("/v1/account/owner-bootstrap/status", "POST", ACCOUNT_API, {
+        code: String(body.code ?? ""),
+      }, null);
+      return send(res, 200, value);
+    } catch (error) {
+      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
+      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: "bootstrap_status_failed" });
+    }
+  }
+
+  if (req.method === "POST" && (path === "/api/password-reset" || path === "/api/bootstrap")) {
+    const source = req.socket.remoteAddress ?? "unknown";
+    const wait = recoveryThrottle.blockedFor(source);
+    if (wait > 0) return send(res, 429, { error: "too_many_attempts", retry_after_sec: wait }, { "retry-after": String(wait) });
+    const upstream = path === "/api/bootstrap"
+      ? "/v1/account/owner-bootstrap" : "/v1/account/password-reset";
+    try {
+      const body = await readBody(req) as Record<string, unknown>;
+      const doc = await accountRequest(upstream, "POST", ACCOUNT_API, path === "/api/bootstrap" ? {
+        code: String(body.code ?? ""),
+        user_id: String(body.user_id ?? ""),
+        display_name: String(body.display_name ?? ""),
+        password: String(body.password ?? ""),
+      } : {
+        code: String(body.code ?? ""), password: String(body.password ?? ""),
+      }, null);
+      const user = doc.account as AccountUser;
+      if (user == null || typeof user !== "object" || typeof user.id !== "string"
+        || (user.role !== "owner" && user.role !== "member")) {
+        return send(res, 502, { error: "account_response_invalid" });
+      }
+      if (typeof doc.session_token !== "string") return send(res, 502, { error: "account_session_missing" });
+      if (path === "/api/password-reset") {
+        accountPrincipalCache.deleteWhere((candidate) => candidate.id === user.id);
+      }
+      recoveryThrottle.reset(source);
+      const admitted = principalOf(user, [], doc.session_token);
+      return send(res, 200, {
+        ok: true, user: admitted.id, principal: publicPrincipal(admitted),
+      }, { "set-cookie": sessionCookie(doc.session_token, config.login) });
+    } catch (error) {
+      recoveryThrottle.fail(source);
+      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
+      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: path === "/api/bootstrap" ? "bootstrap_failed" : "password_reset_failed" });
     }
   }
 
@@ -635,6 +711,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 200, {
           ok: true,
           users: Array.isArray(accounts.users) ? accounts.users : [],
+          password_reset_requests: Array.isArray(accounts.password_reset_requests)
+            ? accounts.password_reset_requests : [],
           catalog: catalog.catalog ?? null,
         });
       }
@@ -655,13 +733,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         "/api/members/invite": "/v1/account/accounts/invite",
         "/api/members/status": "/v1/account/accounts/status",
         "/api/members/revoke-sessions": "/v1/account/accounts/revoke-sessions",
+        "/api/members/password-reset": "/v1/account/accounts/password-reset",
         "/api/members/permissions": "/v1/account/accounts/permissions",
         "/api/members/credentials/revoke": "/v1/account/accounts/credentials/revoke",
       };
       const target = upstream[path];
       if (!target) return send(res, 404, { error: "not_found" });
       const value = await accountRequest(target, "POST", ACCOUNT_API, body, bearer);
-      return send(res, path === "/api/members/invite" ? 201 : 200, value);
+      return send(res, path === "/api/members/invite" || path === "/api/members/password-reset" ? 201 : 200, value);
     } catch (error) {
       if (error instanceof AccountApiUnreachable) {
         return send(res, 503, { error: "account_api_unreachable", detail: error.detail });

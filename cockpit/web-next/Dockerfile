@@ -8,6 +8,7 @@ RUN npm ci
 COPY frontend-core/ /src/frontend-core/
 COPY contract/ /src/contract/
 COPY web-next/ ./
+COPY --from=handbook / /src/handbook/
 ARG VITE_APP_CHANNEL=next
 ARG VITE_APP_ORIGIN=https://oc.enjoyapier.cloud
 ARG VITE_APP_VERSION=dev
@@ -22,6 +23,7 @@ ENV VITE_API_BASE=${VITE_API_BASE}
 ENV VITE_BUILD_REVISION=${VITE_BUILD_REVISION}
 ENV VITE_OMNIGENT_WORKBENCH_URL=${VITE_OMNIGENT_WORKBENCH_URL}
 ENV VITE_OMNIGENT_SSO_ENABLED=${VITE_OMNIGENT_SSO_ENABLED}
+ENV OC_HANDBOOK_SOURCE_DIR=/src/handbook
 RUN npm run build
 
 FROM alpine:3.20

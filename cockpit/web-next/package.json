@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:handbook",
+    "build:handbook": "node scripts/build-handbook.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "lint": "oxlint src ui-contract e2e-system scripts && npm run check:architecture && npm run check:css-tokens",
     "check:architecture": "node scripts/check-architecture.mjs",
@@ -48,6 +49,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.3",
     "axe-core": "4.13.0",
+    "markdown-it": "14.1.0",
     "oxlint": "1.71.0",
     "storybook": "10.5.10",
     "typescript": "6.0.2",

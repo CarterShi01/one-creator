@@ -51,9 +51,32 @@ CREATE TABLE oc_account_device (
 );
 """
 
+RECOVERY_SQL = """
+CREATE TABLE oc_account_password_reset_request (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES oc_account_user(id),
+ requested_at TEXT NOT NULL, expires_at TEXT NOT NULL, resolved_at TEXT
+);
+CREATE INDEX oc_account_password_reset_request_user ON oc_account_password_reset_request(user_id, requested_at);
+CREATE TABLE oc_account_password_reset_grant (
+ hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES oc_account_user(id),
+ issued_by TEXT NOT NULL REFERENCES oc_account_user(id),
+ issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE UNIQUE INDEX oc_account_live_password_reset ON oc_account_password_reset_grant(user_id) WHERE used_at IS NULL;
+CREATE TABLE oc_account_bootstrap_grant (
+ id INTEGER PRIMARY KEY CHECK(id=1), hash TEXT NOT NULL UNIQUE,
+ issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+"""
+
 
 def schema_contributions():
     return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
+
+
+def recovery_schema_contributions():
+    """Append after the frozen twenty-migration prefix."""
+    return (Migration('account.v2', 'account', 2, RECOVERY_SQL, ('usage.v1',)),)
 
 
 _current: ContextVar[AccountStore | None] = ContextVar('oc_account_binding', default=None)
@@ -231,7 +254,9 @@ def decode(table, row):
 
 WRITES = frozenset({'invite','activate','touch_login','set_permissions','update_cockpit_triage',
                    'set_status','revoke_sessions','ensure_owner','issue','register_digest',
-                   'register_provisioned','revoke','start','approve','exchange'})
+                   'register_provisioned','revoke','start','approve','exchange',
+                   'request_password_reset','issue_password_reset','reset_password',
+                   'issue_owner_bootstrap','activate_owner_bootstrap'})
 
 
 class BoundAdapter:

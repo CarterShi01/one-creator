@@ -316,7 +316,7 @@ surfaces:
     route_params: [v, system, connection_view]
     floorplan: F10-settings-admission
     reads: [system, hands]
-    actions: [admission.activate, hand.issue, hand.revoke]
+    actions: [admission.activate, admission.bootstrap-owner, auth.request-reset, auth.reset-password, account.issue-password-reset, hand.issue, hand.revoke]
     priority: 23
     migration: migrate
     status: complete

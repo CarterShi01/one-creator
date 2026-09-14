@@ -99,6 +99,26 @@ export const admissionApi = {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code, password }),
   }),
+  requestPasswordReset: (userId: string) => apiClient.request<{ ok: true; accepted: true }>("/password-reset/request", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ user_id: userId }),
+  }),
+  resetPassword: (code: string, password: string) => apiClient.request<AdmissionResult>("/password-reset", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, password }),
+  }),
+  bootstrapStatus: (code: string) => apiClient.request<{ ok: true; state: "available" | "closed" }>("/bootstrap/status", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code }),
+  }),
+  bootstrapOwner: (code: string, userId: string, displayName: string, password: string) => apiClient.request<AdmissionResult>("/bootstrap", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, user_id: userId, display_name: displayName, password }),
+  }),
   logout: () => apiClient.request<{ ok: true }>("/logout", { method: "POST" }),
 };
 

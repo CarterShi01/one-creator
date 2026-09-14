@@ -240,7 +240,19 @@ rsync -az --delete \
   --exclude 'tailscale-state/' \
   --exclude 'tailscale-panel-state/' \
   --exclude 'web-next-dist/' \
+  --exclude 'web-dist/' \
+  --exclude 'web/' \
+  --exclude 'node_modules/' \
+  --exclude 'dist/' \
+  --exclude 'storybook-static/' \
+  --exclude 'test-results/' \
+  --exclude 'output/' \
+  --exclude '.handbook-source/' \
   "$ROOT/cockpit/" "$BEIJING_HOST:$REMOTE_APP_DIR/"
+
+rsync -az --delete \
+  -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
+  "$ROOT/docs/handbook/" "$BEIJING_HOST:$REMOTE_APP_DIR/.handbook-source/"
 
 log "release Beijing gateway"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "cd '$REMOTE_APP_DIR' && bash '$REMOTE_RELEASE_SCRIPT'"
@@ -254,6 +266,10 @@ gateway="$(curl -fsS https://mcp.enjoyapier.cloud/health)"
 [ "$gateway" = "ok" ] || die "gateway health returned: $gateway"
 printf '✓ gateway health -> ok\n'
 expect_code 401 "https://mcp.enjoyapier.cloud/mcp" POST
+handbook="$(curl -fsS https://oc.enjoyapier.cloud/handbook/)"
+printf '%s' "$handbook" | grep -q 'data-oc-handbook="1"' || die "public handbook index has no product marker"
+printf '%s' "$handbook" | grep -q '<h1>OC Handbook</h1>' || die "public handbook index has no canonical title"
+expect_code 404 "https://oc.enjoyapier.cloud/handbook/__missing-release-page__.html"
 curl -fsS https://oc.enjoyapier.cloud/ | grep -o 'assets/[^"]*\.js' | sed -n '1,3p'
 
 log "done"

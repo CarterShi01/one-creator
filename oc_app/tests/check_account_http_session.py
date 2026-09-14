@@ -364,12 +364,132 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/projects", token=token)
         assert status == 200 and isinstance(body.get("projects"), list)
 
+        status, unknown_request = _request(
+            base + "/v1/account/password-reset-requests", method="POST",
+            body={"user_id": "missing-user"},
+        )
+        assert status == 202
+        status, known_request = _request(
+            base + "/v1/account/password-reset-requests", method="POST",
+            body={"user_id": "member-b"},
+        )
+        assert status == 202 and known_request == unknown_request == {"ok": True, "accepted": True}
+        status, accounts = _request(base + "/v1/account/accounts", token=token)
+        assert status == 200 and [
+            row["user_id"] for row in accounts["password_reset_requests"]
+        ] == ["member-b"]
+        status, issued_reset = _request(
+            base + "/v1/account/accounts/password-reset", method="POST", token=token,
+            body={"user_id": "member-b", "ttl_minutes": 30},
+        )
+        assert status == 201 and issued_reset["code"].startswith("oc_reset_")
+        status, reset = _request(
+            base + "/v1/account/password-reset", method="POST",
+            body={"code": issued_reset["code"], "password": "member replacement password"},
+        )
+        assert status == 200 and reset["account"]["id"] == "member-b"
+        replacement_token = reset["session_token"]
+        status, body = _request(base + "/v1/account/self", token=member_token)
+        assert status == 401 and body["error"] == "unauthorized"
+        status, body = _request(base + "/v1/account/self", token=replacement_token)
+        assert status == 200 and body["account"]["id"] == "member-b"
+        status, closed = _request(
+            base + "/v1/account/owner-bootstrap/status", method="POST",
+            body={"code": "oc_bootstrap_unknown"},
+        )
+        assert status == 200 and closed["state"] == "closed"
+
         with bind(store):
             users.revoke_sessions("owner-b")
         status, body = _request(base + "/v1/account/self", token=token)
         assert status == 401 and body["error"] == "unauthorized"
     finally:
         writer.close()
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=10)
+        if process.stderr is not None:
+            process.stderr.close()
+
+
+def _bootstrap_http_contract(directory: str) -> None:
+    from storage.api import StorageCatalog
+    from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
+
+    store = account_store(StorageCatalog(storage_root=directory).location("oc.object-db").path)
+    catalog, runtime = configure_storage(storage_root=directory)
+    activate_sql_storage(
+        catalog=catalog, runtime=runtime, mode="fresh",
+        source_digest="account-bootstrap-http-fixture",
+    )
+    with bind(store):
+        bootstrap = users.issue_owner_bootstrap(15)
+    port = _port()
+    base = f"http://127.0.0.1:{port}"
+    environment = dict(os.environ)
+    environment.update({
+        "PYTHONPATH": os.pathsep.join((
+            str(REPO), str(REPO / "vendor/contexture"),
+            environment.get("PYTHONPATH", ""),
+        )),
+        "OC_APP_HOST": "127.0.0.1",
+        "OC_APP_PORT": str(port),
+        "OC_APP_AUTH_ISSUER": "https://issuer.test",
+        "OC_APP_AUTH_RESOURCE": base + "/mcp",
+        "OC_ACCOUNT_SESSION_SECRET": SECRET,
+        "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
+        "OC_PLATFORM_ROOT": directory,
+        "OC_STORAGE_ROOT": directory,
+    })
+    environment.pop("OC_APP_TOKEN_VERIFIER", None)
+    process = subprocess.Popen(
+        [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "20"))
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError(f"OC App exited: {process.stderr.read()}")
+            status, _ = _request(base + "/health/live")
+            if status == 200:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError("OC App did not become live")
+
+        status, available = _request(
+            base + "/v1/account/owner-bootstrap/status", method="POST",
+            body={"code": bootstrap["code"]},
+        )
+        assert status == 200 and available["state"] == "available"
+        status, created = _request(
+            base + "/v1/account/owner-bootstrap", method="POST",
+            body={
+                "code": bootstrap["code"], "user_id": "first-owner",
+                "display_name": "First Owner", "password": "correct horse battery staple",
+            },
+        )
+        assert status == 200 and created["account"]["role"] == "owner"
+        assert created["session_token"].startswith("oc1.")
+        assert created.get("lifecycle_receipt", {}).get("ok") is True
+        status, closed = _request(
+            base + "/v1/account/owner-bootstrap/status", method="POST",
+            body={"code": bootstrap["code"]},
+        )
+        assert status == 200 and closed["state"] == "closed"
+        status, repeated = _request(
+            base + "/v1/account/owner-bootstrap", method="POST",
+            body={
+                "code": bootstrap["code"], "user_id": "second-owner",
+                "display_name": "Second Owner", "password": "correct horse battery staple",
+            },
+        )
+        assert status == 400 and repeated["error"] == "invalid_bootstrap"
+    finally:
         process.terminate()
         try:
             process.wait(timeout=10)
@@ -392,11 +512,13 @@ def check() -> None:
         _token_contract(directory)
     with tempfile.TemporaryDirectory(prefix="oc-account-http-") as directory:
         _http_contract(directory)
+    with tempfile.TemporaryDirectory(prefix="oc-account-bootstrap-http-") as directory:
+        _bootstrap_http_contract(directory)
 
 
 def main() -> int:
     check()
-    print("oc_app Account HTTP: opaque session issue/self/revoke contract passes")
+    print("oc_app Account HTTP: session, recovery and first-Owner contracts pass")
     return 0
 
 

@@ -10,6 +10,7 @@ export const SESSION_COOKIE = "oc_session";
 export interface AsyncTtlCache<T> {
   get(key: string, load: () => Promise<T | null>): Promise<T | null>;
   delete(key: string): void;
+  deleteWhere(predicate: (value: T) => boolean): void;
 }
 
 /**
@@ -59,6 +60,11 @@ export function createAsyncTtlCache<T>(options: {
     },
     delete(key) {
       values.delete(key);
+    },
+    deleteWhere(predicate) {
+      for (const [key, entry] of values) {
+        if (predicate(entry.value)) values.delete(key);
+      }
     },
   };
 }

@@ -126,6 +126,7 @@ class AccountHttpApplication:
     account_api: AccountAPI
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
     device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
+    recovery_throttle: LoginThrottle = field(default_factory=LoginThrottle)
     session_secret: str = field(default_factory=secret_from_environment, repr=False)
     session_ttl: int = field(default_factory=ttl_from_environment)
 
@@ -140,6 +141,74 @@ class AccountHttpApplication:
         # it contains no plaintext credential and Account remains its owner.
         if method == "GET" and path in {"/admission", "/v1/account/admission"}:
             await _json(send, 200, self.account_api.public_admission())
+            return
+
+        recovery_paths = {
+            "/v1/account/password-reset-requests",
+            "/v1/account/password-reset",
+            "/v1/account/owner-bootstrap/status",
+            "/v1/account/owner-bootstrap",
+        }
+        if method == "POST" and path in recovery_paths:
+            now = time.monotonic()
+            wait = self.recovery_throttle.blocked_for(source, now)
+            if wait:
+                await _json(send, 429, {"error": "too_many_attempts", "retry_after_sec": wait},
+                            headers=((b"retry-after", str(wait).encode()),))
+                return
+            try:
+                body = await _body(receive)
+                if path.endswith("/password-reset-requests"):
+                    # Count every request so unknown IDs cannot be used for free
+                    # ledger/CPU amplification. The response remains neutral.
+                    self.recovery_throttle.fail(source, now)
+                    self.account_api.request_password_reset(str(body.get("user_id") or ""))
+                    await _json(send, 202, {"ok": True, "accepted": True})
+                    return
+                if path.endswith("/owner-bootstrap/status"):
+                    result = self.account_api.owner_bootstrap_status(str(body.get("code") or ""))
+                    await _json(send, 200, result)
+                    return
+                if not self.session_secret:
+                    await _json(send, 503, {"error": "account_session_not_configured"})
+                    return
+                if path.endswith("/owner-bootstrap"):
+                    result = self.account_api.activate_owner_bootstrap(
+                        str(body.get("code") or ""),
+                        str(body.get("user_id") or ""),
+                        str(body.get("display_name") or ""),
+                        str(body.get("password") or ""),
+                    )
+                else:
+                    result = self.account_api.reset_password(
+                        str(body.get("code") or ""), str(body.get("password") or "")
+                    )
+            except ValueError as error:
+                self.recovery_throttle.fail(source, now)
+                await _json(send, 413 if str(error) == "body_too_large" else 400,
+                            {"error": str(error)})
+                return
+            except RuntimeError as error:
+                self.recovery_throttle.fail(source, now)
+                await _json(send, 422, {"error": str(error)})
+                return
+            if result.get("ok") is not True:
+                self.recovery_throttle.fail(source, now)
+                await _json(send, 400, result)
+                return
+            account = result["user"]
+            token = self.account_api.issue_session(
+                account, secret=self.session_secret, ttl_seconds=self.session_ttl,
+            )
+            self.recovery_throttle.reset(source)
+            await _json(send, 200, {
+                "ok": True,
+                "account": account,
+                "session_token": token,
+                "expires_in": self.session_ttl,
+                **({"lifecycle_receipt": result["lifecycle_receipt"]}
+                   if "lifecycle_receipt" in result else {}),
+            })
             return
 
         if method == "POST" and path in {
@@ -442,7 +511,9 @@ class AccountHttpApplication:
                     "error": "permission_required", "permission": "account.manage",
                 })
                 return
-            await _json(send, 200, _invoke_as(principal, self.account_api.list_accounts))
+            accounts = _invoke_as(principal, self.account_api.list_accounts)
+            resets = _invoke_as(principal, self.account_api.pending_password_resets)
+            await _json(send, 200, {**accounts, "password_reset_requests": resets["requests"]})
             return
         if path.startswith(admin_prefix) and (not account_session or not account_manager):
             await _json(send, 403, {
@@ -478,6 +549,17 @@ class AccountHttpApplication:
                 str(body.get("user_id") or "")
             ))
             await _json(send, 200 if result.get("ok") else 404, result)
+            return
+        if path == admin_prefix + "/password-reset" and method == "POST":
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.account_api.issue_password_reset(
+                    str(body.get("user_id") or ""), int(body.get("ttl_minutes") or 30),
+                ))
+            except (ValueError, RuntimeError) as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201 if result.get("ok") else 409, result)
             return
         if path == admin_prefix + "/permissions" and method == "GET":
             user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]

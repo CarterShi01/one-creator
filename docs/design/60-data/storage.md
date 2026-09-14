@@ -16,7 +16,7 @@ owns: [storage]
 ## 当前机制与生命周期
 
 [StorageRuntime](../../../storage/runtime.py) 组合 Catalog、统一 SQLiteFactory/UoW、FileStore；
-[bootstrap](../../../oc_app/bootstrap/storage.py) 单次配置并注册 20 条 owner migration（48 表+ledger）。
+[bootstrap](../../../oc_app/bootstrap/storage.py) 单次配置并注册 21 条 owner migration（51 表+ledger）；Account recovery 使用追加的 `account.v2`，历史 20 条 checksum 不变。
 Storage 不反向 import 业务；schema/行映射/消息 lease 仍归 owner。SQL 冷装配无 DB/网络/DDL，
 显式 init/upgrade 后才允许正常连接，未知结构/版本失败关闭；没有构造时自动建库。
 运行要求 Python >=3.12 且 SQLite 支持 NO_CKPT_ON_CLOSE；短连接最后关闭保留 WAL/SHM，

@@ -588,7 +588,7 @@ class ApplicationServices(Channels):
         observed = {**event, "timestamp": self.clock()}
         canonical = json.dumps(observed, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         receipt_id = "account:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append({
+        payload = {
             "receipt_id": receipt_id,
             "type": "change",
             "timestamp": observed["timestamp"],
@@ -598,7 +598,12 @@ class ApplicationServices(Channels):
             "evidence_refs": [
                 f"oc-app://account-lifecycle/{event['action']}/{event['revision']}"
             ],
-        })
+        }
+        owner_ref = event.get("owner_ref")
+        return (
+            self.audit_api.append_owned(str(owner_ref), payload)
+            if owner_ref is not None else self.audit_api.append(payload)
+        )
 
     def _audit_automation_attempt_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

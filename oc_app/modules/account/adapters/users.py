@@ -68,6 +68,10 @@ ROLES = policies.ACCOUNT_ROLES
 STATUSES = policies.ACCOUNT_STATUSES
 
 DEFAULT_INVITE_TTL_DAYS = 7
+DEFAULT_RESET_REQUEST_TTL_HOURS = 24
+DEFAULT_RESET_TTL_MINUTES = 30
+DEFAULT_BOOTSTRAP_TTL_MINUTES = 15
+MAX_RECOVERY_TTL_MINUTES = 24 * 60
 MAX_USERS = policies.MAX_USERS
 MIN_PASSWORD_CHARS = policies.MIN_PASSWORD_CHARS
 
@@ -582,6 +586,197 @@ def session_epoch(user_id):
     return int(user.get("session_epoch", 1)) if user else None
 
 
+def _bounded_minutes(value, default):
+    try:
+        minutes = int(value if value is not None else default)
+    except (TypeError, ValueError):
+        raise UserStoreError("invalid_recovery_ttl") from None
+    if minutes < 5 or minutes > MAX_RECOVERY_TTL_MINUTES:
+        raise UserStoreError("invalid_recovery_ttl")
+    return minutes
+
+
+def request_password_reset(user_id, ttl_hours=DEFAULT_RESET_REQUEST_TTL_HOURS):
+    """Record an Owner-visible recovery request without becoming an account oracle."""
+    uid = str(user_id or "").strip()
+    try:
+        hours = int(ttl_hours)
+    except (TypeError, ValueError):
+        hours = DEFAULT_RESET_REQUEST_TTL_HOURS
+    hours = min(max(hours, 1), 72)
+    with file_lock(_lock_path()):
+        doc = _load()
+        user = _find(doc, uid) if USER_ID.fullmatch(uid) and uid not in RESERVED else None
+        if user is not None and user.get("status") == "active":
+            now = _now()
+            connection = current().connection
+            connection.execute(
+                "UPDATE oc_account_password_reset_request SET resolved_at=? "
+                "WHERE user_id=? AND resolved_at IS NULL",
+                (_iso(now), uid),
+            )
+            connection.execute(
+                "INSERT INTO oc_account_password_reset_request "
+                "(id,user_id,requested_at,expires_at,resolved_at) VALUES (?,?,?,?,NULL)",
+                (secrets.token_hex(16), uid, _iso(now), _iso(now + timedelta(hours=hours))),
+            )
+    # Always identical, including malformed, unknown, invited and suspended IDs.
+    return {"ok": True, "accepted": True}
+
+
+def pending_password_resets():
+    now = _iso(_now())
+    store = current()
+    with store._read() as connection:
+        store.require_active(connection)
+        rows = connection.execute(
+            "SELECT r.user_id,r.requested_at,r.expires_at FROM oc_account_password_reset_request r "
+            "JOIN oc_account_user u ON u.id=r.user_id "
+            "WHERE r.resolved_at IS NULL AND r.expires_at>? AND u.status='active' "
+            "ORDER BY r.requested_at DESC",
+            (now,),
+        ).fetchall()
+    return {"ok": True, "requests": [dict(row) for row in rows]}
+
+
+def issue_password_reset(user_id, *, issued_by, ttl_minutes=DEFAULT_RESET_TTL_MINUTES):
+    uid = str(user_id or "").strip()
+    issuer = str(issued_by or "").strip()
+    minutes = _bounded_minutes(ttl_minutes, DEFAULT_RESET_TTL_MINUTES)
+    with file_lock(_lock_path()):
+        doc = _load()
+        user = _find(doc, uid)
+        owner = _find(doc, issuer)
+        if user is None:
+            return {"ok": False, "error": "not_found"}
+        if user.get("status") != "active":
+            return {"ok": False, "error": "not_active"}
+        if owner is None or owner.get("status") != "active" or owner.get("role") != "owner":
+            return {"ok": False, "error": "issuer_not_active_owner"}
+        now = _now()
+        observed = _iso(now)
+        connection = current().connection
+        connection.execute(
+            "UPDATE oc_account_password_reset_grant SET used_at=? "
+            "WHERE user_id=? AND used_at IS NULL",
+            (observed, uid),
+        )
+        connection.execute(
+            "UPDATE oc_account_password_reset_request SET resolved_at=? "
+            "WHERE user_id=? AND resolved_at IS NULL",
+            (observed, uid),
+        )
+        code = "oc_reset_" + secrets.token_urlsafe(32)
+        connection.execute(
+            "INSERT INTO oc_account_password_reset_grant "
+            "(hash,user_id,issued_by,issued_at,expires_at,used_at) VALUES (?,?,?,?,?,NULL)",
+            (_sha256(code), uid, issuer, observed,
+             _iso(now + timedelta(minutes=minutes))),
+        )
+        return {"ok": True, "code": code, "expires_in": minutes * 60,
+                "user": _public(user)}
+
+
+def reset_password(code, new_password):
+    password = check_password(new_password)
+    digest = _sha256(str(code or ""))
+    with file_lock(_lock_path()):
+        now = _now()
+        observed = _iso(now)
+        connection = current().connection
+        grant = connection.execute(
+            "SELECT user_id,expires_at,used_at FROM oc_account_password_reset_grant WHERE hash=?",
+            (digest,),
+        ).fetchone()
+        if grant is None or grant["used_at"] is not None or grant["expires_at"] <= observed:
+            return {"ok": False, "error": "invalid_reset"}
+        doc = _load()
+        user = _find(doc, str(grant["user_id"]))
+        if user is None or user.get("status") != "active":
+            return {"ok": False, "error": "invalid_reset"}
+        user["password"] = PW.hash_password(password)
+        user["session_epoch"] = int(user.get("session_epoch", 1)) + 1
+        _save(doc)
+        connection.execute(
+            "UPDATE oc_account_password_reset_grant SET used_at=? "
+            "WHERE user_id=? AND used_at IS NULL",
+            (observed, user["id"]),
+        )
+        connection.execute(
+            "UPDATE oc_account_password_reset_request SET resolved_at=? "
+            "WHERE user_id=? AND resolved_at IS NULL",
+            (observed, user["id"]),
+        )
+        return {"ok": True, "user": _public(user)}
+
+
+def issue_owner_bootstrap(ttl_minutes=DEFAULT_BOOTSTRAP_TTL_MINUTES):
+    """Create a short-lived install-session secret; only valid while Account is empty."""
+    minutes = _bounded_minutes(ttl_minutes, DEFAULT_BOOTSTRAP_TTL_MINUTES)
+    with file_lock(_lock_path()):
+        if _load()["users"]:
+            return {"ok": False, "error": "bootstrap_closed"}
+        now = _now()
+        code = "oc_bootstrap_" + secrets.token_urlsafe(32)
+        current().connection.execute(
+            "INSERT INTO oc_account_bootstrap_grant (id,hash,issued_at,expires_at,used_at) "
+            "VALUES (1,?,?,?,NULL) ON CONFLICT(id) DO UPDATE SET "
+            "hash=excluded.hash,issued_at=excluded.issued_at,expires_at=excluded.expires_at,used_at=NULL",
+            (_sha256(code), _iso(now), _iso(now + timedelta(minutes=minutes))),
+        )
+        return {"ok": True, "code": code, "expires_in": minutes * 60}
+
+
+def owner_bootstrap_status(code):
+    digest = _sha256(str(code or ""))
+    now = _iso(_now())
+    store = current()
+    with store._read() as connection:
+        store.require_active(connection)
+        users_count = int(connection.execute("SELECT count(*) FROM oc_account_user").fetchone()[0])
+        grant = connection.execute(
+            "SELECT expires_at,used_at FROM oc_account_bootstrap_grant WHERE id=1 AND hash=?",
+            (digest,),
+        ).fetchone()
+    available = users_count == 0 and grant is not None and grant["used_at"] is None and grant["expires_at"] > now
+    return {"ok": True, "state": "available" if available else "closed"}
+
+
+def activate_owner_bootstrap(code, user_id, display_name, new_password):
+    uid = check_user_id(user_id)
+    password = check_password(new_password)
+    digest = _sha256(str(code or ""))
+    with file_lock(_lock_path()):
+        doc = _load()
+        now = _now()
+        observed = _iso(now)
+        connection = current().connection
+        grant = connection.execute(
+            "SELECT expires_at,used_at FROM oc_account_bootstrap_grant WHERE id=1 AND hash=?",
+            (digest,),
+        ).fetchone()
+        if doc["users"] or grant is None or grant["used_at"] is not None or grant["expires_at"] <= observed:
+            return {"ok": False, "error": "invalid_bootstrap"}
+        user = {
+            "id": uid,
+            "display_name": str(display_name or uid)[:80],
+            "role": "owner",
+            "status": "active",
+            "password": PW.hash_password(password),
+            "session_epoch": 1,
+            "permission_profile": permissions.FULL_COLLABORATOR,
+            "permission_overrides": {},
+            "permission_revision": 1,
+            "created_at": observed,
+            "activated_at": observed,
+            "last_login_at": None,
+        }
+        doc["users"].append(user)
+        _save(doc)
+        connection.execute("UPDATE oc_account_bootstrap_grant SET used_at=? WHERE id=1", (observed,))
+        return {"ok": True, "user": _public(user)}
+
+
 def ensure_owner(user_id, display_name="", plain=None):
     """Bootstrap: ensures an active owner exists. Idempotent.
 
@@ -669,6 +864,10 @@ def _main(argv=None):
     b.add_argument("--password", required=True)
     b.add_argument("--name", default="")
 
+    link = sub.add_parser("bootstrap-link", help="为首个 owner 签发短期、单次 Web 安装链接")
+    link.add_argument("--ttl-minutes", type=int, default=DEFAULT_BOOTSTRAP_TTL_MINUTES)
+    link.add_argument("--cockpit-url", default="http://127.0.0.1:4173/")
+
     i = sub.add_parser("invite", help="开账号并产出一次性邀请码")
     i.add_argument("id")
     i.add_argument("--name", default="")
@@ -699,6 +898,13 @@ def _run_command(args, ap):
     try:
         if args.cmd == "bootstrap":
             out = ensure_owner(args.id, args.name, args.password)
+        elif args.cmd == "bootstrap-link":
+            out = issue_owner_bootstrap(args.ttl_minutes)
+            if out.get("ok"):
+                print("首个 Owner 安装链接(仅此一次可见,请只在可信浏览器打开):")
+                print("  " + str(args.cockpit_url).rstrip("/#") + "/#bootstrap=" + out["code"])
+                print("链接 %d 分钟后过期；首个账号建立后入口永久关闭。" % args.ttl_minutes)
+                return 0
         elif args.cmd == "invite":
             out = invite(args.id, args.name, args.role, args.ttl_days)
             if out.get("ok"):

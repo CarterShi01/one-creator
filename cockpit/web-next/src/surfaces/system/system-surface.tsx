@@ -75,6 +75,8 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const members = useQuery(systemQueries.members());
   const [invite, setInvite] = useState({ userId: "", displayName: "" });
   const [oneTime, setOneTime] = useState<{ user: string; code: string } | null>(null);
+  const [oneTimeReset, setOneTimeReset] = useState<{ user: string; link: string } | null>(null);
+  const [resetPreview, setResetPreview] = useState<string | null>(null);
   const refresh = async () => client.invalidateQueries({ queryKey: queryKeys.system.members() });
   const inviteMutation = useMutation({
     mutationFn: () => systemApi.inviteMember(invite.userId.trim(), invite.displayName.trim()),
@@ -108,6 +110,14 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     onSettled: refresh,
   });
   const statusMutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" }) => systemApi.updateMemberStatus(id, status), onSuccess: refresh });
+  const resetMutation = useMutation({
+    mutationFn: (id: string) => systemApi.issuePasswordReset(id),
+    onSuccess: async (result) => {
+      setOneTimeReset({ user: result.user.id, link: `${window.location.origin}/#reset=${result.code}` });
+      setResetPreview(null);
+      await refresh();
+    },
+  });
   if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
   if (members.isError) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
   return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "members" }), restorationKey: "members-title" }}
@@ -118,10 +128,12 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
         {oneTime ? <div className="oc-m6-member-invite-code" role="status"><strong>{oneTime.user} 的邀请码</strong><p>请通过独立安全渠道发送；关闭后无法再次读取。</p><code>{oneTime.code}</code><button type="button" onClick={() => setOneTime(null)}>我已保存并清除</button></div> : null}
         {inviteMutation.isError ? <p role="alert">{textError(inviteMutation.error)}</p> : null}
       </section>
+      {resetPreview ? <section className="oc-m6-member-reset-preview" aria-label="密码重置签发预览"><div><strong>为 {resetPreview} 签发密码重置链接？</strong><p>新链接有效 30 分钟，并立即作废该账号此前未使用的重置链接；当前会话只会在用户成功设置新密码后失效。</p></div><span><button type="button" disabled={resetMutation.isPending} onClick={() => resetMutation.mutate(resetPreview)}>{resetMutation.isPending ? "正在签发…" : "确认签发"}</button><button type="button" onClick={() => setResetPreview(null)}>取消</button></span></section> : null}
+      {oneTimeReset ? <section className="oc-m6-member-invite-code" role="status"><strong>{oneTimeReset.user} 的密码重置链接</strong><p>30 分钟内单次有效；请通过独立安全渠道发送。关闭后无法再次读取。</p><code>{oneTimeReset.link}</code><button type="button" onClick={() => setOneTimeReset(null)}>我已发送并清除</button></section> : null}
       <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>能力矩阵</h2><p>勾选后立即生效；账号管理固定属于 Founder。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
         <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span>{members.data.catalog.permissions.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">操作</span></div>
-        {members.data.users.map((member) => <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · {member.role === "owner" ? "Founder" : "Partner"}</small></span><span role="cell">{member.status === "invited" ? "待激活" : member.status === "active" ? "使用中" : "已停用"}</span>{members.data.catalog.permissions.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || member.role === "owner" && permission.id === "account.manage"} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell">{member.role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : "—"}</span></div>)}
-      </div>{permissionMutation.isError || statusMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? statusMutation.error)}</p> : null}</section>
+        {members.data.users.map((member) => { const requested = (members.data.password_reset_requests ?? []).find((item) => item.user_id === member.id); return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · {member.role === "owner" ? "Founder" : "Partner"}</small></span><span role="cell">{member.status === "invited" ? "待激活" : member.status === "active" ? requested ? <><strong>请求恢复</strong><small>{new Date(requested.requested_at).toLocaleString()}</small></> : "使用中" : "已停用"}</span>{members.data.catalog.permissions.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || member.role === "owner" && permission.id === "account.manage"} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.status === "active" ? <button type="button" disabled={resetMutation.isPending} onClick={() => setResetPreview(member.id)}>{requested ? "签发重置" : "重置密码"}</button> : null}{member.role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.status === "invited" ? "—" : null}</span></span></div>; })}
+      </div>{permissionMutation.isError || statusMutation.isError || resetMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? statusMutation.error ?? resetMutation.error)}</p> : null}</section>
     </div>}
     evidence={<EvidenceFooter items={[{ label: "Authority", value: "Account ObjectDB" }, { label: "Invite", value: "one-time · hashed at rest" }, { label: "Permissions", value: "revision CAS · live sessions" }]} />} />;
 }
