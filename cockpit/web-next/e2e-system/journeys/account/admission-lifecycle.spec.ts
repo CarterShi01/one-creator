@@ -12,12 +12,12 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
   try {
     await test.step("C001 错误凭据不会建立假会话", async () => {
       await page.goto(`/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(persona.project)}`);
-      await page.getByLabel("用户名").fill(persona.user);
+      await page.getByLabel("账号 ID").fill(persona.user);
       await page.getByLabel("密码").fill("deliberately-wrong-fixture-password");
       const rejected = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/login");
       await page.getByRole("button", { name: "进入 Cockpit" }).click();
       expect((await rejected).status()).toBe(401);
-      await expect(page.getByRole("alert")).toHaveText("用户名或密码不正确。");
+      await expect(page.getByRole("alert")).toHaveText("账号 ID 或密码不正确。");
       await expect(page.getByLabel("密码")).toHaveValue("");
       await checkpoint(page, testInfo, timeline, { case_id: "C001", step: "credentials-rejected", visible: "错误凭据被 Account 明确拒绝，页面仍在准入门", authority: { session_created: false, status: 401 }, founder_review: "错误提示是否明确，又不会泄露账号是否存在" });
     });
@@ -36,14 +36,14 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       const loggedOut = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/logout");
       await page.getByRole("button", { name: "退出", exact: true }).click();
       expect((await loggedOut).status()).toBe(200);
-      await expect(page.getByLabel("用户名")).toBeVisible();
+      await expect(page.getByLabel("账号 ID")).toBeVisible();
       await page.reload();
-      await expect(page.getByLabel("用户名")).toBeVisible();
+      await expect(page.getByLabel("账号 ID")).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C003", step: "logout-persisted", visible: "退出后的服务端会话失效，刷新仍停留在准入门", authority: { session_valid: false }, founder_review: "退出反馈与刷新后的安全状态是否符合预期" });
     });
 
     await test.step("C003 同一 Persona 可以重新登录", async () => {
-      await page.getByLabel("用户名").fill(persona.user);
+      await page.getByLabel("账号 ID").fill(persona.user);
       await page.getByLabel("密码").fill(persona.password);
       await page.getByRole("button", { name: "进入 Cockpit" }).click();
       await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();

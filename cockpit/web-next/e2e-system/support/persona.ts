@@ -28,7 +28,7 @@ export async function authenticate(page: Page): Promise<void> {
   if (process.env.OC_E2E_SESSION_TOKEN) {
     throw new Error("Cockpit requested interactive login but Full was configured with session-token authentication");
   }
-  await page.getByLabel("用户名").fill(persona.user);
+  await page.getByLabel("账号 ID").fill(persona.user);
   await page.getByLabel("密码").fill(persona.password);
   await page.getByRole("button", { name: "进入 Cockpit" }).click();
   await expect(page.getByRole("navigation", { name: "业务导航" })).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
@@ -36,7 +36,7 @@ export async function authenticate(page: Page): Promise<void> {
 
 export async function enter(page: Page, href: string, ready: string | RegExp): Promise<void> {
   await installSession(page);
-  const admission = page.getByLabel("用户名");
+  const admission = page.getByLabel("账号 ID");
   const surface = page.getByRole("heading", { name: ready }).first();
   const reconnect = page.getByRole("button", { name: "重新连接" });
   const detectState = async (): Promise<"pending" | "surface" | "admission" | "connection"> => {
