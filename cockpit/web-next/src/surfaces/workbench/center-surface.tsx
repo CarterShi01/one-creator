@@ -245,6 +245,12 @@ function projectLabel(slug: string): string {
   return slug.split(/[-_]/).filter(Boolean).map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`).join(" ");
 }
 
+function sourceProblem(source: RuntimeCenterPage["sources"][string] | undefined): string | null {
+  if (!source || source.availability === "available") return null;
+  if (source.error?.message.includes("auth file has no usable credential")) return "运行凭证不可用，Agent 与历史现场暂时无法读取。";
+  return source.error?.message ?? `服务状态：${source.availability}`;
+}
+
 function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: boolean; readonly page: RuntimeCenterPage; readonly onClose: () => void; readonly onNavigate: (href: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [project, setProject] = useState("");
@@ -255,6 +261,8 @@ function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: b
   const bound = workspaces.data?.workspaces.filter((row) => row.verification === "bound") ?? [];
   const selectedWorkspace = bound.find((row) => row.workspace_ref === workspaceRef);
   const selectedAgent = page.resources.agents.find((row) => row.ref === agentRef);
+  const agentSourceProblem = sourceProblem(page.sources.omnigent);
+  const noAgents = page.resources.agents.length === 0;
   const machineName = page.sessions.find((row) => row.machine_ref === selectedWorkspace?.machine_ref)?.machine_name;
   const start = useMutation({
     mutationFn: () => runtimeApi.startProjectSession({
@@ -294,9 +302,10 @@ function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: b
       <div className="oc-m9-start-fields">
         <label><span>Project</span><select aria-label="Project" required value={project} onChange={(event) => { setProject(event.target.value); setWorkspaceRef(""); }}><option value="">选择要推进的项目</option>{page.projects.map((row) => <option value={row.project} key={row.project}>{projectLabel(row.project)}</option>)}</select></label>
         <label><span>工作位置</span><select aria-label="工作位置" required disabled={!project || workspaces.isPending || !bound.length} value={workspaceRef} onChange={(event) => setWorkspaceRef(event.target.value)}><option value="">{!project ? "先选择 Project" : workspaces.isPending ? "正在读取工作目录…" : bound.length ? "选择机器与目录" : "没有已绑定的工作目录"}</option>{bound.map((row) => <option value={row.workspace_ref} key={row.workspace_ref}>{row.workspace.split("/").filter(Boolean).at(-1) ?? "/"} · {shortMachine(row.machine_ref)}</option>)}</select></label>
-        <label><span>Agent</span><select aria-label="Agent" required value={agentRef} onChange={(event) => setAgentRef(event.target.value)}><option value="">选择协作 Agent</option>{page.resources.agents.map((row) => <option value={row.ref} key={row.ref}>{row.name ?? row.ref}{row.harness ? ` · ${row.harness}` : ""}</option>)}</select></label>
+        <label><span>Agent</span><select aria-label="Agent" required disabled={Boolean(agentSourceProblem) || noAgents} value={agentRef} onChange={(event) => setAgentRef(event.target.value)}><option value="">{agentSourceProblem ? "Agent 运行服务暂不可用" : noAgents ? "还没有可用 Agent" : "选择协作 Agent"}</option>{page.resources.agents.map((row) => <option value={row.ref} key={row.ref}>{row.name ?? row.ref}{row.harness ? ` · ${row.harness}` : ""}</option>)}</select></label>
       </div>
       {project && !workspaces.isPending && !bound.length ? <aside className="oc-m9-start-blocker" role="status"><strong>这个 Project 还没有可用的工作目录</strong><p>请先在目标机器的项目目录运行 <code>oc agent codex</code>，让 OC 识别并绑定 Workspace。</p><button type="button" onClick={() => { onClose(); onNavigate("/?v=onboarding&connection_view=add"); }}>查看机器接入</button></aside> : null}
+      {agentSourceProblem || noAgents ? <aside className="oc-m9-start-blocker" role="status"><strong>{agentSourceProblem ? "Agent 运行服务暂不可用" : "还没有可用 Agent"}</strong><p>{agentSourceProblem ?? "请先接入至少一个 Agent，再开始新的工作现场。"}</p></aside> : null}
       {selectedWorkspace && selectedAgent ? <div className="oc-m9-start-route" aria-label="即将创建的工作现场"><span>{projectLabel(project)}</span><i aria-hidden>→</i><span>{machineName ?? shortMachine(selectedWorkspace.machine_ref)}</span><i aria-hidden>→</i><span>{selectedAgent.name ?? selectedAgent.ref}</span><em>不创建 Task</em></div> : null}
       {start.isError ? <p className="oc-m9-start-error" role="alert">{start.error instanceof Error ? start.error.message : "无法创建工作现场"}</p> : null}
       <footer><button type="button" onClick={onClose}>取消</button><button type="submit" className="oc-m9-start-submit" disabled={start.isPending || !project || !workspaceRef || !agentRef}>{start.isPending ? "正在建立现场…" : "进入工作现场"}</button></footer>
@@ -328,7 +337,8 @@ function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }:
       && (workspace === "all" || (workspace === "unassigned" ? workspaceKey(session) === null : workspaceKey(session) === workspace))
       && (project === "all" || (project === "temporary" ? session.context.kind === "temporary" : session.context.project === project));
   }).sort((a, b) => (order[a.category] ?? 9) - (order[b.category] ?? 9) || (b.updated_at ?? 0) - (a.updated_at ?? 0));
-  const active = sessions.filter((session) => ["failed", "waiting_human", "running"].includes(session.category));
+  const needsTakeover = sessions.filter((session) => ["failed", "waiting_human"].includes(session.category));
+  const collaborating = sessions.filter((session) => session.category === "running");
   const resumable = sessions.filter((session) => session.category === "resumable");
   const recent = sessions.filter((session) => session.category === "completed");
   return <section className="oc-m9-live"><div className="oc-m9-session-filters"><label>查找现场<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="标题、机器、Agent、Workspace、Project…" /></label>
@@ -337,11 +347,12 @@ function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }:
       <label>Workspace<select value={workspace} onChange={(event) => setWorkspace(event.target.value)}><option value="all">全部 Workspace</option><option value="unassigned">未识别 Workspace</option>{workspaces.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
       <label>项目<select value={project} onChange={(event) => setProject(event.target.value)}><option value="all">全部项目</option><option value="temporary">未关联项目</option>{projects.map((value) => <option key={value}>{value}</option>)}</select></label>
     </div>
-    <SessionGroup title="运行中与需处理" label="NOW" entry="runtime.live" sessions={active} empty="当前没有运行中或需要处理的现场。" onNavigate={onNavigate} onEnd={onEnd} />
-    {resumable.length ? <SessionGroup title="可继续的现场" label="RESUMABLE" entry="runtime.live" sessions={resumable} empty="当前没有可继续现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
-    {recent.length ? <SessionGroup title="最近完成的现场" label="COMPLETED" entry="runtime.live" sessions={recent} empty="当前没有近期完成现场。" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {needsTakeover.length ? <SessionGroup title="需要接管" label="NEEDS YOU" entry="runtime.live" sessions={needsTakeover} empty="" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {collaborating.length ? <SessionGroup title="正在协作" label="IN PROGRESS" entry="runtime.live" sessions={collaborating} empty="" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {resumable.length ? <SessionGroup title="可以继续" label="RESUMABLE" entry="runtime.live" sessions={resumable} empty="" onNavigate={onNavigate} onEnd={onEnd} /> : null}
+    {recent.length ? <SessionGroup title="最近完成" label="COMPLETED" entry="runtime.live" sessions={recent} empty="" onNavigate={onNavigate} onEnd={onEnd} /> : null}
     {hasMore ? <button type="button" className="oc-m9-load-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : "加载更多历史现场"}</button> : null}
-    {!sessions.length ? <p className="oc-m9-filter-empty">没有符合当前筛选的现场。</p> : null}
+    {!sessions.length ? <p className="oc-m9-filter-empty">{page.sessions.length ? "没有符合当前筛选的现场。" : "还没有工作现场。可以从右上角开始新工作。"}</p> : null}
   </section>;
 }
 
@@ -359,7 +370,7 @@ export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: Ro
   const view = route.params.runtime_view ?? "live";
   const viewLabel = view === "schedules" ? "自动化现场" : view === "resources" ? "运行配置" : "全部现场";
   const sourceLabel = (name: string) => name === "omnigent" ? "Agent 运行服务" : name === "prefect" ? "自动执行服务" : name === "automation" ? "自动化配置" : name;
-  const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${source.availability}`).join(" · ")}；未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行操作"><strong>{pending.label}</strong><p>确认后会执行该操作；如果现场状态已经变化，本次操作会安全停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认执行</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "操作失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">操作完成 · {lastReceipt}</p> : null}</>;
+  const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${sourceProblem(source) ?? source.availability}`).join(" · ")} 未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行操作"><strong>{pending.label}</strong><p>确认后会执行该操作；如果现场状态已经变化，本次操作会安全停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认执行</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "操作失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">操作完成 · {lastReceipt}</p> : null}</>;
   const resourceRows = filtered;
   const configuredView = view === "schedules" ? <><RuntimeSummary page={page} /><AutomatedWork page={page} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "schedules", runtime_resource: row.ref }))} onNavigate={onNavigate} hasMore={Boolean(center.hasNextPage)} loadingMore={center.isFetchingNextPage} onMore={() => void center.fetchNextPage()} /></> : <><RuntimeSummary page={page} /><RuntimeTable rows={resourceRows} limit={limit} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "resources", runtime_resource: row.ref }))} onMore={() => setLimit((value) => value + 250)} /></>;
   return <F5DenseOperations label="Workbench Runtime Center" state={page.partial ? "partial" : "normal"} route={{ canonicalHref: "/?v=workbench", detailParam: "runtime_resource", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "runtime-center-title" }}

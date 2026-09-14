@@ -73,6 +73,26 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
   expect(request).not.toHaveProperty("task_id");
 });
 
+test("Workbench explains an unavailable Agent source instead of looking empty or inert", async ({ page }) => {
+  const unavailable = structuredClone(m9RuntimeCenterFixture);
+  unavailable.partial = true;
+  unavailable.sources.omnigent = {
+    availability: "unavailable", observed_at: unavailable.observed_at,
+    error: { code: "provider_unavailable", message: "Omnigent auth file has no usable credential" },
+  };
+  unavailable.resources.agents = [];
+  unavailable.resources.hosts = [];
+  unavailable.sessions = [];
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
+  await page.goto("/?v=workbench");
+  await expect(page.getByText("运行凭证不可用，Agent 与历史现场暂时无法读取。", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "开始新工作" }).click();
+  const dialog = page.getByRole("dialog", { name: "开始新工作" });
+  await expect(dialog.getByLabel("Agent")).toBeDisabled();
+  await expect(dialog.getByText("Agent 运行服务暂不可用", { exact: true }).last()).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
+});
+
 test("Space Tasks shows one Root per affair and preserves the project-local affair board", async ({ page }) => {
   await page.goto("/?v=map&kind=tasks");
   await expect(page.getByRole("heading", { level: 1, name: "任务看板" })).toBeVisible();
@@ -750,8 +770,8 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "可继续现场", status: "idle", category: "resumable", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
   await page.goto("/?v=workbench");
-  await expect(page.getByRole("heading", { name: "运行中与需处理" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "可继续的现场" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "正在协作" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "可以继续" })).toBeVisible();
   await expect(page.getByRole("link", { name: "查看 Task #305 →" })).toHaveAttribute("href", /task=305/);
   if (process.env.OC_CAPTURE_LAYOUT === "1") {
     await page.screenshot({ path: "test-results/layout-runtime-session-relations.png", fullPage: true });
