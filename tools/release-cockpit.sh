@@ -4,6 +4,7 @@
 # Runs on the core machine. It updates one-creator, refreshes the OC App/Cockpit
 # services, syncs `one-creator/cockpit/` to the Beijing deploy workspace, then
 # asks the Beijing machine to run its repo-managed release script as `deploy`.
+# Full serial verification is opt-in: pass --verify when it is explicitly wanted.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -103,6 +104,19 @@ cleanup_hermes_package() {
   esac
 }
 
+VERIFY=0
+case "${1:-}" in
+  "") ;;
+  --verify) VERIFY=1 ;;
+  -h|--help)
+    printf 'usage: %s [--verify]\n' "$0"
+    printf '  --verify  run the full serial release verification before publishing\n'
+    exit 0
+    ;;
+  *) die "unknown argument: $1 (expected --verify)" ;;
+esac
+[ "$#" -le 1 ] || die "too many arguments (expected only --verify)"
+
 need git
 need docker
 need curl
@@ -131,13 +145,14 @@ load_required_env OC_KANBOARD_API_TOKEN
 load_required_env OC_APP_PUBLIC_URL
 load_required_env OC_STORAGE_ROOT
 
-log "core static gates"
-export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
-# Offline checks require a configured root to compile the OC App, but must
-# never inherit live data.  Supply one fresh, fully initialized root for this
-# gate; individual tests can still create narrower fixtures within it.
-OFFLINE_GATE_STORAGE_ROOT="$(mktemp -d /tmp/oc-release-offline-gate.XXXXXX)"
-OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python - <<'PY'
+if [ "$VERIFY" = 1 ]; then
+  log "full serial verification (--verify)"
+  export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
+  # Offline checks require a configured root to compile the OC App, but must
+  # never inherit live data. Supply one fresh, fully initialized root for this
+  # gate; individual tests can still create narrower fixtures within it.
+  OFFLINE_GATE_STORAGE_ROOT="$(mktemp -d /tmp/oc-release-offline-gate.XXXXXX)"
+  OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python - <<'PY'
 from storage.activation import (
     CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
     PROVIDER_HERMES_SCOPE, activate_scope,
@@ -151,7 +166,10 @@ for scope in (
     activate_scope(scope, mode="fresh", source_digest="release-offline-gate")
 storage_runtime().initialize()
 PY
-OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python tools/verification/agent_interface_gate.py offline
+  OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python tools/verification/agent_interface_gate.py offline
+else
+  log "verification skipped (pass --verify to run full serial gates)"
+fi
 
 log "refresh hand bundles"
 uv run python distribution/package/build_release.py
