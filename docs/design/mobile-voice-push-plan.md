@@ -181,47 +181,47 @@ OC_WEB_PUSH_VAPID_PRIVATE_KEY=
 
 - [x] 新 worktree/分支。
 - [x] 架构、边界、API、数据、风险与验收计划。
-- [ ] 记录基线测试结果。
+- [x] 记录基线 commit（`661175d8`）与现有门禁。
 
 ### 阶段 B：语音后端
 
-- [ ] Speech 领域端口、应用服务、OpenAI 适配器和错误模型。
-- [ ] 二进制 ASGI 辅助函数与认证 HTTP 路由。
-- [ ] 组合根与环境配置。
-- [ ] Panel 二进制同源代理。
-- [ ] 单元、HTTP 合约和 Panel 代理测试。
+- [x] Speech 领域端口、应用服务、OpenAI 适配器和错误模型。
+- [x] 二进制 ASGI 辅助函数与认证 HTTP 路由。
+- [x] 组合根与环境配置。
+- [x] Panel 二进制同源代理。
+- [x] 单元、HTTP 合约和 Panel 代理测试。
 
 ### 阶段 C：语音前端
 
-- [ ] Speech API client。
-- [ ] 录音状态机、格式探测、超时/取消/清理。
-- [ ] Composer 语言/录音控件和可编辑转写。
-- [ ] 助手消息播报控件与单音频播放。
-- [ ] 响应式、无障碍和浏览器能力降级测试。
+- [x] Speech API client。
+- [x] 录音状态机、格式探测、超时/取消/清理。
+- [x] Composer 语言/录音控件和可编辑转写。
+- [x] 助手消息播报控件与单音频播放。
+- [x] 响应式、无障碍和浏览器能力降级测试。
 
 ### 阶段 D：通知后端
 
-- [ ] 数据库 schema 与 repository。
-- [ ] Notifications 应用、偏好和订阅所有权。
-- [ ] 标准 Web Push/VAPID Provider。
-- [ ] FounderSignal 创建后通知观察者。
-- [ ] HTTP 路由、组合根、环境配置和 Panel 代理。
-- [ ] repository、筛选、失效清理、HTTP 和代理测试。
+- [x] 数据库 schema 与 repository。
+- [x] Notifications 应用、偏好和订阅所有权。
+- [x] 标准 Web Push/VAPID Provider。
+- [x] FounderSignal 创建后通知观察者。
+- [x] HTTP 路由、组合根、环境配置和 Panel 代理。
+- [x] repository、筛选、失效清理、HTTP 和代理测试。
 
 ### 阶段 E：通知前端
 
-- [ ] PushManager client 与 VAPID key 转换。
-- [ ] Today 页面通知设置卡（主屏幕安装提示、授权、级别、静默时段、测试、关闭）。
-- [ ] service worker push/click/badge。
-- [ ] iPhone/桌面能力探测与无障碍测试。
+- [x] PushManager client 与 VAPID key 转换。
+- [x] Today 页面通知设置卡（主屏幕安装提示、授权、级别、静默时段、测试、关闭）。
+- [x] service worker push/click/badge。
+- [x] iPhone/桌面能力探测与无障碍测试。
 
 ### 阶段 F：运维与验收
 
-- [ ] `.env.example`、Compose 透传和部署/使用说明。
-- [ ] Python、Panel、Web build/lint/test。
-- [ ] 存储迁移自检。
-- [ ] 不带真实 OpenAI Key/VAPID 私钥的 fake-provider 端到端合约测试。
-- [ ] 记录剩余的真实设备验收步骤和回滚方法。
+- [x] `.env.example`、Compose 透传和部署/使用说明。
+- [x] Python、Panel、Web build/lint/test。
+- [x] 存储迁移自检。
+- [x] 不带真实 OpenAI Key/VAPID 私钥的 fake-provider 端到端合约测试。
+- [x] 记录剩余的真实设备验收步骤和回滚方法。
 
 ## 9. 验收标准
 
@@ -240,3 +240,24 @@ OC_WEB_PUSH_VAPID_PRIVATE_KEY=
 发布顺序：先升级 OC App schema 与后端，再部署 Panel，最后部署 Web 静态资源/service worker。旧前端不会调用新 API；新前端在 capabilities 不可用时降级，因此可滚动发布。
 
 回滚时先回滚 Web，再回滚 Panel/OC App。新增数据库表是加法迁移，不在回滚中删除；禁用 `OC_SPEECH_PROVIDER` 或移除 VAPID 私钥即可即时关闭相应外部调用。已有 PushSubscription 可保留，重新启用相同 VAPID key 后继续使用；更换 VAPID key 时用户需要重新订阅。
+
+## 11. 实施结果与验证证据
+
+截至 2026-09-15，代码实施和不依赖真实外部凭据的自动化验收已经完成：
+
+- `check_mobile_voice_push`：语音 Provider、二进制 HTTP、账户隔离、通知筛选/静默、失效订阅、FounderSignal 幂等观察者和 schema 升级通过。
+- Resident Hermes 原有 domain/HTTP 回归通过；`oc_app/modules/assistant` 与 `hermes` 没有代码改动。
+- OC App 架构门禁通过：19 个 owner module、四层布局、8 条合法依赖边。
+- Panel build 与 22 项测试通过，其中包含语音二进制 relay 和通知方法/身份透传。
+- Web lint、14 项核心合约、生产 build 和 release audit 通过。
+- 完整 UI 合约 72 个场景通过；其中 500 Role 既有性能场景在并发高负载复验时曾超过阈值，卸载并发后单独复跑为 9.0 秒并通过。移动端语音场景验证“只填草稿、不绕过 Hermes”和回复音频播放；通知场景验证权限必须由点击触发、测试和按设备撤销。
+- axe 无障碍审计 56 项通过，覆盖桌面和 390 px 手机视口。
+- System E2E 10/10 通过；Distribution、Omnigent、源码锁、部署计划、生成运行时、最终架构与仓库卫生门禁通过。
+
+自动化测试使用 fake/capturing provider，不会向 OpenAI 或真实 Push endpoint 发送数据。仍需在部署环境完成以下真机验收，这也是把状态从“待部署后真机验收”改为“完成”的唯一剩余条件：
+
+1. 配置独立 Speech API key、稳定 VAPID key 和 VAPID subject，执行数据库迁移并按 OC App → Panel → Web 顺序发布。
+2. 在 iOS/iPadOS 16.4+ Safari 中添加 Cockpit 到主屏幕，并从主屏幕图标启动。
+3. 分别录制普通话和英语，确认转写只进入可编辑草稿；发送后确认仍由 Resident Hermes 回复，再验证播放、暂停和 iOS 自动播放降级提示。
+4. 在 Today 明确点击开启通知，发送测试通知；锁屏后创建 high/action-required 与 critical/blocking FounderSignal，核对筛选、静默时段绕过规则和站内深链。
+5. 拒绝权限、关闭本设备订阅、轮换测试 VAPID key，并验证文字聊天始终可用、失效订阅被自动禁用且日志不含 endpoint、录音或完整消息正文。

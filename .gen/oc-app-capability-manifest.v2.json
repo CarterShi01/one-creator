@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:de509aa12ad292838dce077a4e5decbb2f3324a8ebfc4323892bdf9b3af9af81",
+  "content_digest": "sha256:58a4492c1264969a07ced13975215776a93d4d35ca9f488f0d9dd91f1340f73c",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -144,6 +144,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "account/issue-password-reset",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/account/issue-password-reset",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "account/list-accounts",
       "primitive": "tool",
       "read_only": true,
@@ -156,6 +164,14 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/account/my-projects",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "account/pending-password-resets",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/account/pending-password-resets",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -2501,5 +2517,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:6b37c931806571fe254ad76f337c66cfcbc0353d5da5fbbfc90b00df9391fda2"
+  "source_revision": "sha256:144529941de830caf5ac702d63f2469a8ec6f399a036a2cd8d1ad62cc08dda48"
 }

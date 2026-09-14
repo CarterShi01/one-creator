@@ -26,6 +26,30 @@ curl -fsS http://127.0.0.1:8932/health/live
 curl -fsS http://127.0.0.1:8932/oc | head
 ```
 
+## 手机语音与 iPhone 通知
+
+语音是 Hermes 外围的独立能力：录音先转成可编辑文字，再走原有 Hermes 文字消息；播报只读取
+Hermes 的最终文字回复。核心机 `.env` 配置独立 `OC_SPEECH_OPENAI_API_KEY`，以及可选的
+`OC_SPEECH_OPENAI_BASE_URL`、转写/TTS 模型与声音。不要复用或改写 Hermes 自己的模型变量。
+Base URL 可填写兼容服务的根地址或 `/v1` 地址；模型名也可独立替换。若目标服务不是 OpenAI Audio
+兼容协议，只需新增 `SpeechProvider` 适配器并在组合根选择它，Hermes 仍无需改动。
+
+Web Push 需要一对长期稳定的 VAPID key。在仓库根目录执行：
+
+```bash
+uv run python tools/notifications/generate_vapid_keys.py
+```
+
+将输出安全写入核心机 `.env`，并设置 `OC_WEB_PUSH_SUBJECT=mailto:<运维邮箱>`。私钥不得进入
+Panel、公网机、前端构建参数或 Git。更换这对 key 会使所有已订阅设备需要重新开启通知。
+
+部署后必须先执行 OC Storage 显式升级，再启动新 OC App。iPhone 端使用 Safari 打开 Cockpit，
+选择“分享 → 添加到主屏幕”，从主屏幕启动 Cockpit 后，在“今日 → 待我处理”点击
+“在这台 iPhone 开启通知”。iOS 16.4+ 才支持主屏幕 Web App Push，权限请求必须由这个点击触发。
+
+真实设备验收：录音转写只填草稿且不自动发送；Hermes 回复可播放/暂停；测试通知可在锁屏和通知中心出现；
+点击通知返回 Cockpit；普通状态更新不触发通知，阻塞/紧急事项会触发。
+
 公网机 `cockpit/.env` 需要 OC App 根地址、两个 Tailscale auth key、公开 Panel 地址、Omnigent 浏览器
 直达地址，以及仅由 Panel 使用的 OIDC Client/签名配置：
 

@@ -28,8 +28,13 @@
 .oc-m7-transcript .oc-m7-message { display: grid; max-width: min(78%, 58rem); grid-template-columns: 60px minmax(0, 1fr); gap: var(--oc-space-3); margin-bottom: var(--oc-space-5); }
 .oc-m7-transcript .oc-m7-message[data-role="user"] { margin-left: auto; }
 .oc-m7-transcript .oc-m7-message > span { padding-top: var(--oc-space-2); color: var(--oc-color-steel); font: 650 .64rem/1 var(--oc-font-data); }
+.oc-m7-transcript .oc-m7-message > div { min-width: 0; }
 .oc-m7-transcript .oc-m7-message p { margin: 0; padding: var(--oc-space-3) var(--oc-space-4); border-left: 3px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-small); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-surface); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .oc-m7-transcript .oc-m7-message[data-role="user"] p { border-left-color: var(--oc-color-trace); background: var(--oc-color-trace-soft); }
+.oc-m7-speak { display: inline-flex; min-height: 36px; align-items: center; gap: var(--oc-space-2); margin-top: var(--oc-space-2); padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: 999px; color: var(--oc-color-steel); background: transparent; font: 650 .65rem/1 var(--oc-font-data); cursor: pointer; }
+.oc-m7-speak:hover, .oc-m7-speak[aria-pressed="true"] { border-color: var(--oc-color-trace); color: var(--oc-color-trace); background: var(--oc-color-trace-soft); }
+.oc-m7-speak i { width: 1rem; color: var(--oc-color-trace); font-style: normal; text-align: center; }
+.oc-m7-speak:disabled { cursor: wait; opacity: .65; }
 .oc-m7-chat-empty { display: grid; width: min(100%, 44rem); min-height: 100%; align-content: center; justify-self: center; gap: var(--oc-space-5); padding: var(--oc-space-8) var(--oc-page-gutter) var(--oc-space-12); }
 .oc-m7-chat-empty h2 { margin: 0; font: 620 1.3rem/1.25 var(--oc-font-display); text-align: center; }
 .oc-m7-transcript > p { color: var(--oc-color-steel); }
@@ -85,6 +90,16 @@
 .oc-m7-composer button:last-child { border-color: var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
 .oc-m7-composer button:last-child:hover:not(:disabled) { filter: brightness(.92); }
 .oc-m7-composer button:disabled { cursor: not-allowed; opacity: .48; }
+.oc-m7-composer[data-recording="true"] { box-shadow: inset 4px 0 var(--oc-color-critical); }
+.oc-m7-speech-error { margin: var(--oc-space-2) var(--oc-page-gutter); color: var(--oc-color-critical); font-size: .78rem; }
+.oc-m7-conversation[data-notebook="true"] .oc-m7-speech-language,
+.oc-m7-conversation[data-notebook="true"] .oc-m7-microphone { display: none; }
+.oc-m7-speech-language { order: 1; }
+.oc-m7-microphone { order: 2; white-space: nowrap; }
+.oc-m7-recording-time { display: inline-flex; order: 1; align-items: center; gap: var(--oc-space-2); color: var(--oc-color-critical); font: 650 .7rem/1 var(--oc-font-data); white-space: nowrap; }
+.oc-m7-recording-time i { width: 8px; height: 8px; border-radius: 50%; background: var(--oc-color-critical); box-shadow: 0 0 0 0 color-mix(in srgb, var(--oc-color-critical) 42%, transparent); animation: oc-recording-pulse 1.4s ease-out infinite; }
+@keyframes oc-recording-pulse { 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .oc-m7-recording-time i { animation: none; } }
 .oc-m7-composer--empty { position: static; padding: 0; border-top: 0; background: transparent; }
 .oc-m7-composer--empty textarea { min-height: 84px; box-shadow: var(--oc-elevation-surface); }
 .oc-m7-composer--empty > div > span { display: none; }
@@ -207,6 +222,11 @@
   .oc-m7-tool-payload header { align-items: flex-start; flex-direction: column; justify-content: center; gap: var(--oc-space-1); padding-block: var(--oc-space-2); }
   .oc-m7-composer { bottom: calc(64px + env(safe-area-inset-bottom)); padding: var(--oc-space-3) var(--oc-space-4); }
   .oc-m7-composer span { display: none; }
+  .oc-m7-composer > div { flex-wrap: wrap; justify-content: stretch; }
+  .oc-m7-composer label { flex: 1 1 auto; }
+  .oc-m7-composer select { flex: 1; }
+  .oc-m7-composer button { min-height: 44px; }
+  .oc-m7-microphone { flex: 1 1 auto; }
   .oc-m7-job-index, .oc-m7-job-detail { min-height: 50dvh; }
   .oc-m7-job-detail > header > button { display: block; }
   .oc-m7-job-facts { grid-template-columns: 1fr 1fr; }

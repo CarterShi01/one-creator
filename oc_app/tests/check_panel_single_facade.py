@@ -72,10 +72,15 @@ def check() -> None:
     app_base = f"http://127.0.0.1:{app_port}"
     panel_base = f"http://127.0.0.1:{panel_port}"
     with tempfile.TemporaryDirectory(prefix="oc-panel-facade-") as directory:
-        from oc_app.bootstrap.storage import storage_runtime
+        from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
         from storage.api import StorageCatalog
         from oc_app.tests.account_sql_fixture import account_store, bind
         store = account_store(StorageCatalog(storage_root=directory).location('oc.object-db').path)
+        catalog, runtime = configure_storage(storage_root=directory)
+        activate_sql_storage(
+            catalog=catalog, runtime=runtime, mode="fresh",
+            source_digest="panel-facade-test",
+        )
         writer = store.factory.connect()
         with bind(store):
             users.ensure_owner("owner-c", plain="correct horse battery staple")

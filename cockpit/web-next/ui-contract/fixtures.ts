@@ -245,6 +245,8 @@ export async function mockM9WorkbenchApi(page: Page) {
 
 export async function mockM6TodayApi(page: Page) {
   const marks: Record<string, { state: "done" | "snoozed" }> = {};
+  await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
+  await page.route("**/api/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
   await page.route("**/api/information/connections", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ok: true, schema: "oc.information-connections/1", observed_at: "2026-09-06T09:30:00+08:00",
     owner: "information", provider: "information-hermes", officer: "info-interaction-officer",
@@ -387,6 +389,9 @@ export async function mockM7AssistantApi(page: Page) {
     { id: 7, role: "tool", tool_call_id: "tool-invoke", tool_name: "mcp_oc_app_contexture_invoke_read_only", content: "evidence-bound" },
     { id: 8, role: "assistant", content: "再触发自动化。" },
   ];
+  await page.route("**/api/speech/capabilities", (route) => route.fulfill({ json: { ok: true, configured: true, provider: "fake", transcription_model: "fake-stt", tts_model: "fake-tts", default_voice: "test", max_audio_bytes: 10485760, max_text_chars: 4096, media_types: ["audio/mp4", "audio/webm"] } }));
+  await page.route("**/api/speech/transcriptions?*", (route) => route.fulfill({ json: { ok: true, text: "来自语音的可编辑文字", language: "zh" } }));
+  await page.route("**/api/speech/synthesis", (route) => route.fulfill({ status: 200, contentType: "audio/aac", body: "fixture-audio" }));
   await page.route("**/api/assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [{ id: "session-m7", title: "M7 验证会话", preview: "核对流式回复和来源", updated_at: "2026-09-04T12:00:00+08:00" }] } }) }));
   await page.route("**/api/notebook-assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [] } }) }));
   await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? completedMessages : [{ role: "system", content: "INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER" }, { role: "user", content: "已有问题" }, { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" }, { role: "assistant", content: "已有回答保留在原生 Session。" }] } } }) }));

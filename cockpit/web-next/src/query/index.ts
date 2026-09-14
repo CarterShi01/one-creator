@@ -18,6 +18,10 @@ export type { AccountMember, DeskEntry, HandRecord, MembersPage, PasswordResetRe
 export { assistantApi, notebookAssistantApi, streamAssistantEvents } from "./assistant.api";
 export { assistantQueries, automationQueries } from "./assistant.queries";
 export type { AssistantCapabilities, CronActionResult } from "./assistant.api";
+export { speechApi } from "./speech.api";
+export type { SpeechCapabilities, TranscriptResult } from "./speech.api";
+export { notificationsApi } from "./notifications.api";
+export type { NotificationCapabilities, NotificationSubscriptionSummary } from "./notifications.api";
 export { operationsApi } from "./operations.api";
 export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";

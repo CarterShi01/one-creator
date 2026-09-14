@@ -27,6 +27,7 @@ TEST_MODULES = (
     "check_infra_domain",
     "check_memory_append_domain",
     "check_notebook_domain",
+    "check_mobile_voice_push",
     "check_operations_domain",
     "check_system_roles",
     "check_project_domain",

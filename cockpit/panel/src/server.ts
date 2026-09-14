@@ -70,6 +70,8 @@ import {
 } from "./experience.js";
 import { founderSignals, relatedFounderSignals } from "./founder-signals.js";
 import { relayAssistant } from "./assistant.js";
+import { relaySpeech } from "./speech.js";
+import { relayNotifications } from "./notifications.js";
 import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
 
 /**
@@ -753,6 +755,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (await relayAssistant(req, res, url, principal, TUNNEL)) return;
+  if (await relaySpeech(req, res, url, principal, TUNNEL)) return;
+  if (await relayNotifications(req, res, url, principal, TUNNEL)) return;
 
   if (req.method === "GET" && path === "/api/space-index") {
     const kind = url.searchParams.get("kind") ?? "";

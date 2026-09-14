@@ -62,6 +62,7 @@ from ..modules.schedule.adapters import FileScheduleOwnership, HermesSchedulePro
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
+from ..modules.speech import OpenAISpeechProvider, SpeechActor, SpeechApplication
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -83,6 +84,10 @@ from ..modules.founder_communication.adapters import (
 )
 from ..modules.founder_communication.api import FounderCommunicationActor
 from ..modules.founder_communication.application import FounderCommunicationApplication
+from ..modules.notifications import (
+    NotificationActor, NotificationApplication, NotificationPublisher,
+    ObjectDbNotificationRepository, PyWebPushProvider,
+)
 from ..capabilities.team import declarations as team_declarations
 from substrate.machines.adapters import MachineDeclarationRepository
 from substrate.machines.application import MachineCatalog
@@ -276,6 +281,14 @@ class ApplicationServices(Channels):
             catalog=InformationConnectionCatalog(),
             uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
         )
+        self.notification_repository = ObjectDbNotificationRepository(factory=self.relational)
+        self.notification_publisher = NotificationPublisher(
+            self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
+        )
+        self.notification_api = NotificationApplication(
+            self.notification_repository, self.notification_publisher,
+            actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
+        )
         self.founder_communication_repository = ObjectDbFounderSignalRepository(factory=self.relational)
         self.founder_communication_api = FounderCommunicationApplication(
             repository=self.founder_communication_repository,
@@ -285,6 +298,7 @@ class ApplicationServices(Channels):
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
+            notification_observer=self.notification_publisher.publish,
         )
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
@@ -450,6 +464,15 @@ class ApplicationServices(Channels):
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,
+                permissions=self.caller().permissions,
+            ),
+        )
+        # Speech wraps the text conversation boundary; it never replaces or
+        # configures the Resident Hermes provider above.
+        self.speech_api = SpeechApplication(
+            OpenAISpeechProvider.from_environment(),
+            actor=lambda: SpeechActor(
+                ref=self.caller().ref,
                 permissions=self.caller().permissions,
             ),
         )

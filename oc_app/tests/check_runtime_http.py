@@ -114,7 +114,16 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-app-http-") as directory:
         from oc_app.bootstrap.storage import storage_runtime
         from storage.api import StorageCatalog
-        storage_runtime(StorageCatalog(storage_root=directory).location("oc.object-db").path).initialize()
+        from storage.activation import OBJECT_DB_SCOPE, activate_scope
+        catalog = StorageCatalog(storage_root=directory)
+        activate_scope(
+            OBJECT_DB_SCOPE, mode="fresh", source_digest="runtime-http-test",
+            value=catalog,
+        )
+        runtime = storage_runtime(catalog=catalog)
+        runtime.initialize()
+        from oc_app.bootstrap.owner_import import initialize_empty
+        initialize_empty(dataset="account", factory=runtime.relational)
         environment = dict(os.environ)
         environment.update({
             "PYTHONPATH": os.pathsep.join((

@@ -8,6 +8,7 @@ import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
 import "./today-surface.css";
+import { NotificationSetup } from "./notification-setup";
 
 const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", external: "外部", infra: "基础设施", cost: "成本" };
 const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: "正常" } as const;
@@ -141,7 +142,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={group} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(groupLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => void overview.refetch()}>刷新</button></div>}
-    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达；相关待办数量未知，不会显示为“没有待办”。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
+    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达；相关待办数量未知，不会显示为“没有待办”。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{severityLabel[message.severity]} · {groupLabel[message.group]}</small><strong>{message.summary}</strong><p>{message.guide ?? message.origin?.label ?? "打开查看证据与下一步"}</p></div><em>{triage.data.marks[message.id]?.state ?? (message.action_ref ? "ACTION" : "READ")}</em></button>)}</div>}
     detail={detail}
     evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Triage revision", value: triage.data.revision }, { label: "Sources", value: `${Object.keys(overview.data.sources).length - unhealthySources}/${Object.keys(overview.data.sources).length} available` }]} />} />;

@@ -44,10 +44,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as storage:
         from storage.activation import OBJECT_DB_SCOPE, activate_scope
         from storage.api import StorageCatalog
+        catalog = StorageCatalog(storage_root=storage)
         activate_scope(OBJECT_DB_SCOPE, mode="fresh", source_digest="distribution-facade-test",
-                       value=StorageCatalog(storage_root=storage))
+                       value=catalog)
         from oc_app.bootstrap.storage import storage_runtime
-        storage_runtime(StorageCatalog(storage_root=storage).location("oc.object-db").path).initialize()
+        runtime = storage_runtime(catalog=catalog)
+        runtime.initialize()
+        from oc_app.bootstrap.owner_import import initialize_empty
+        initialize_empty(dataset="account", factory=runtime.relational)
         environment = {
             **os.environ,
             "OC_APP_HOST": "127.0.0.1",
@@ -62,6 +66,8 @@ def main() -> int:
             "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{port}",
             "OC_STORAGE_ROOT": storage,
+            "OC_DEVICE_VERIFICATION_URL": "https://oc.enjoyapier.cloud/link",
+            "OC_RUNTIME_PUBLIC_URL": "https://studio.enjoyapier.cloud",
         }
         process = subprocess.Popen(
             [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT, env=environment,
@@ -86,7 +92,7 @@ def main() -> int:
             assert b"--agent pi" in setup and base.encode() in setup
             assert b"https://studio.enjoyapier.cloud" in setup
             redirect = _request(base + "/setup-redirect.js").read()
-            assert b"https://oc.enjoyapier.cloud/link" in redirect
+            assert b'"https://oc.enjoyapier.cloud"' in redirect
             assert b'new URL("/setup"' in redirect
             try:
                 _request(base + "/v1/distribution/targets/claude-code/manifest")

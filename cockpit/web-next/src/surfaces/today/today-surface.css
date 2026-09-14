@@ -11,6 +11,24 @@
 .oc-m6-today-toolbar input { width: 18px; height: 18px; }
 .oc-m6-today-toolbar button { min-height: 40px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
 .oc-m6-attention-list { display: grid; align-content: start; }
+.oc-m6-notification-setup { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-4) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); box-shadow: inset 4px 0 var(--oc-color-attention); background: var(--oc-color-instrument); }
+.oc-m6-notification-setup[data-active="true"] { box-shadow: inset 4px 0 var(--oc-color-trace); }
+.oc-m6-notification-setup > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--oc-space-4); align-items: center; }
+.oc-m6-notification-setup > header > span { color: var(--oc-color-attention); font: 650 .65rem/1 var(--oc-font-data); letter-spacing: .1em; }
+.oc-m6-notification-setup[data-active="true"] > header > span { color: var(--oc-color-trace); }
+.oc-m6-notification-setup h2 { margin: 0; font: 620 1rem/1.25 var(--oc-font-display); }
+.oc-m6-notification-setup header p, .oc-m6-notification-guide, .oc-m6-notification-result { margin: var(--oc-space-1) 0 0; color: var(--oc-color-steel); font-size: .76rem; }
+.oc-m6-notification-setup header > strong { padding: var(--oc-space-2); border: 1px solid currentcolor; color: var(--oc-color-attention); font: 650 .65rem/1 var(--oc-font-data); white-space: nowrap; }
+.oc-m6-notification-setup[data-active="true"] header > strong { color: var(--oc-color-trace); }
+.oc-m6-notification-setup > button, .oc-m6-notification-controls button { min-height: 44px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); cursor: pointer; }
+.oc-m6-notification-setup > button { justify-self: start; border-color: var(--oc-color-trace); color: #fff; background: var(--oc-color-trace); }
+.oc-m6-notification-setup button:disabled { cursor: not-allowed; opacity: .5; }
+.oc-m6-notification-controls { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); align-items: end; }
+.oc-m6-notification-controls label { display: grid; gap: var(--oc-space-1); color: var(--oc-color-steel); font-size: .68rem; }
+.oc-m6-notification-controls select, .oc-m6-notification-controls input { min-height: 44px; padding: 0 var(--oc-space-2); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
+.oc-m6-notification-controls button:last-child { color: var(--oc-color-critical); }
+.oc-m6-notification-result { padding-left: var(--oc-space-3); border-left: 3px solid var(--oc-color-trace); }
+.oc-m6-notification-setup > small { color: var(--oc-color-steel); font-size: .66rem; line-height: 1.45; }
 .oc-m6-attention-list > button { position: relative; display: grid; min-height: 112px; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--oc-space-3); align-items: center; padding: var(--oc-space-4) var(--oc-page-gutter); border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
 .oc-m6-attention-list > button::before { position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--oc-color-line-strong); content: ""; }
 .oc-m6-attention-list > button[data-severity="critical"]::before { background: var(--oc-color-critical); }
@@ -98,6 +116,11 @@
   .oc-m6-today-toolbar label:first-child { margin-right: 0; }
   .oc-m6-attention-list > button { min-height: 96px; grid-template-columns: 26px minmax(0, 1fr); }
   .oc-m6-attention-list > button > em { grid-column: 2; }
+  .oc-m6-notification-setup > header { grid-template-columns: 1fr auto; gap: var(--oc-space-2); }
+  .oc-m6-notification-setup > header > span { grid-column: 1 / -1; }
+  .oc-m6-notification-controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .oc-m6-notification-controls label:first-child { grid-column: 1 / -1; }
+  .oc-m6-notification-controls button { grid-column: 1 / -1; }
   .oc-m6-direction { padding-block: var(--oc-space-4); }
   .oc-m6-direction__columns { grid-template-columns: 1fr; }
   .oc-m6-direction__columns section,

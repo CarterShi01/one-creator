@@ -15,6 +15,7 @@ class FounderCommunicationApplication:
     repository: FounderSignalRepository
     actor: Callable[[], FounderCommunicationActor]
     clock: Callable[[], str]
+    notification_observer: Callable[[dict], object] | None = None
 
     def _founder(self) -> None:
         if not self.actor().founder:
@@ -23,6 +24,13 @@ class FounderCommunicationApplication:
     def publish(self, producer_id: str, **command: object) -> dict:
         signal = canonical_signal(dict(command), producer_id=producer_id, now=self.clock())
         result = self.repository.put(signal)
+        if result["created"] and self.notification_observer is not None:
+            # Push is a derived, best-effort reminder and cannot change the
+            # FounderSignal transaction or authority.
+            try:
+                self.notification_observer(result["signal"])
+            except Exception:
+                pass
         return {
             "ok": True,
             "created": result["created"],

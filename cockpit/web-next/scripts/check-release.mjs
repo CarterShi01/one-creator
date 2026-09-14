@@ -31,7 +31,7 @@ if (new Set(routeIds).size !== routeIds.length) failures.push("route fixture ids
 if (new Set(canonicalPairs).size !== canonicalPairs.length) failures.push("route fixture pairs are not unique");
 
 const nginx = await read("../operations/oc-cockpit-next-app.conf");
-for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "frame-src https://studio.enjoyapier.cloud", "worker-src 'self'", "manifest-src 'self'", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "Permissions-Policy"]) {
+for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "frame-src https://studio.enjoyapier.cloud", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
   if (!nginx.includes(directive)) failures.push(`nginx security policy is missing: ${directive}`);
 }
 for (const policy of ["location = /sw.js", "Service-Worker-Allowed", "location = /manifest.webmanifest"]) {

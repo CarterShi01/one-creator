@@ -18,7 +18,11 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Cockpit Next root element is missing");
 
 await initializePlatformBridge();
-if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => { void navigator.serviceWorker.register("/sw.js", { scope: "/" }); });
+if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => {
+  void navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  const badge = navigator as Navigator & { clearAppBadge?: () => Promise<void> };
+  if (typeof badge.clearAppBadge === "function") void badge.clearAppBadge();
+});
 
 if (!resumeProviderOidcAuthorization() && !completeProviderSsoReturn()) createRoot(root).render(
   <StrictMode>

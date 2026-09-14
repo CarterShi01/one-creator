@@ -71,8 +71,8 @@ def _structure() -> None:
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
     assert facade.compiled.index.channels is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 142
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 142
+    assert len(HUMAN_ROUTES) == 143
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 143
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links"),
         ("POST", "/v1/workspaces/observe"),

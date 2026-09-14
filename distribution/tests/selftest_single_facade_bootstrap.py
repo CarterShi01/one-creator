@@ -42,10 +42,15 @@ def main() -> int:
         home, project, binary = temp / "home", temp / "project", temp / "bin"
         platform, storage = temp / "platform", temp / "storage"
         home.mkdir(); project.mkdir(); binary.mkdir(); platform.mkdir(); storage.mkdir()
-        from oc_app.bootstrap.storage import storage_runtime
+        from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
         from storage.api import StorageCatalog
         from oc_app.tests.account_sql_fixture import account_store, bind
         store = account_store(StorageCatalog(storage_root=storage).location('oc.object-db').path)
+        catalog, runtime = configure_storage(storage_root=storage)
+        activate_sql_storage(
+            catalog=catalog, runtime=runtime, mode="fresh",
+            source_digest="single-facade-bootstrap-test",
+        )
         writer = store.factory.connect()
         fake = binary / "claude"
         fake.write_text(
@@ -253,16 +258,16 @@ def main() -> int:
             )
             assert device_start.returncode == 0, device_start.stderr + device_start.stdout
             assert "oc join <验证码>" in device_start.stdout
-            grant_ledger = platform / "device-authorizations.json"
             deadline = time.monotonic() + 15
             pending = None
             while time.monotonic() < deadline:
-                if grant_ledger.is_file():
-                    rows = json.loads(grant_ledger.read_text())["authorizations"]
-                    candidates = [row for row in rows if not row.get("approved_by")]
-                    if candidates:
-                        pending = candidates[-1]
-                        break
+                candidates = [
+                    row for row in store.rows("oc_account_device")
+                    if not row.get("approved_by")
+                ]
+                if candidates:
+                    pending = candidates[-1]
+                    break
                 time.sleep(0.1)
             assert pending is not None, "native Agent did not start a device authorization"
             login_request = urllib.request.Request(

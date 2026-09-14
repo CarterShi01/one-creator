@@ -45,6 +45,56 @@ test("M6 shell exposes all six destinations and preserves browser history", asyn
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
+test("M6 mobile notification enrollment is user-triggered and revocable per device", async ({ page }) => {
+  await page.addInitScript(() => {
+    const originalMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query: string) => query === "(display-mode: standalone)"
+      ? { matches: true, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true } as MediaQueryList
+      : originalMatchMedia(query);
+    const subscription = {
+      endpoint: "https://web.push.apple.com/QPUSH/browser",
+      toJSON: () => ({ endpoint: "https://web.push.apple.com/QPUSH/browser", keys: { p256dh: "p256dh", auth: "auth" } }),
+      unsubscribe: async () => { (window as typeof window & { __pushUnsubscribed?: boolean }).__pushUnsubscribed = true; return true; },
+    };
+    let current: typeof subscription | null = null;
+    const manager = {
+      getSubscription: async () => current,
+      subscribe: async () => { (window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed = true; current = subscription; return subscription; },
+    };
+    Object.defineProperty(window, "PushManager", { configurable: true, value: class PushManager {} });
+    Object.defineProperty(window, "Notification", { configurable: true, value: class Notification {
+      static permission = "default";
+      static async requestPermission() { this.permission = "granted"; (window as typeof window & { __pushPermissionRequested?: boolean }).__pushPermissionRequested = true; return "granted" as NotificationPermission; }
+    } });
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve({ pushManager: manager }) } });
+  });
+  const id = `nsub_${"b".repeat(32)}`;
+  const summary = { subscription_id: id, enabled: true, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone: "Asia/Shanghai", created_at: "2026-09-15T00:00:00Z", updated_at: "2026-09-15T00:00:00Z", last_success_at: null, last_failure_at: null };
+  let rows: typeof summary[] = [];
+  await page.unroute("**/api/notifications/capabilities");
+  await page.unroute("**/api/notifications/subscriptions");
+  await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: true, public_key: "B" + "A".repeat(86), minimum_severities: ["high", "critical"] } }));
+  await page.route("**/api/notifications/subscriptions", async (route) => {
+    if (route.request().method() === "POST") { rows = [summary]; return route.fulfill({ status: 201, json: { ok: true, created: true, subscription: summary } }); }
+    return route.fulfill({ json: { ok: true, subscriptions: rows } });
+  });
+  await page.route(`**/api/notifications/subscriptions/${id}`, async (route) => { rows = []; return route.fulfill({ json: { ok: true, deleted: true } }); });
+  await page.route("**/api/notifications/test", (route) => route.fulfill({ json: { ok: true, delivered: true } }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "关键事项通知" })).toBeVisible();
+  expect(await page.evaluate(() => Boolean((window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed))).toBe(false);
+  await page.getByRole("button", { name: "在这台 iPhone 开启通知" }).click();
+  await expect(page.getByText("这台设备已连接关键事项通知。")).toBeVisible();
+  await expect(page.getByLabel("手机通知").getByText("已连接", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Boolean((window as typeof window & { __pushPermissionRequested?: boolean }).__pushPermissionRequested))).toBe(true);
+  expect(await page.evaluate(() => Boolean((window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed))).toBe(true);
+  await page.getByRole("button", { name: "发送测试通知" }).click();
+  await expect(page.getByText("测试通知已发出，请查看通知中心。")).toBeVisible();
+  await page.getByRole("button", { name: "关闭此设备通知" }).click();
+  await expect(page.getByText("这台设备的通知已关闭。")).toBeVisible();
+  expect(await page.evaluate(() => Boolean((window as typeof window & { __pushUnsubscribed?: boolean }).__pushUnsubscribed))).toBe(true);
+});
+
 test("Workbench starts a Project Session without creating a Task", async ({ page }) => {
   let request: Record<string, unknown> | null = null;
   await page.unroute("**/api/runtime/project-sessions");
@@ -286,6 +336,50 @@ test("M7 Chat restores a Session deep link and completes one cursor-bound SSE tu
   const restoredDiscover = page.getByLabel("历史执行步骤").first();
   await restoredDiscover.locator("summary").click();
   await expect(restoredDiscover.getByText("project → tasks", { exact: true })).toBeVisible();
+});
+
+test("M7 mobile speech fills an editable draft without bypassing Hermes and plays a completed reply", async ({ page }) => {
+  await page.addInitScript(() => {
+    class FixtureMediaRecorder {
+      static isTypeSupported() { return true; }
+      state = "inactive";
+      mimeType: string;
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_stream: MediaStream, options?: { mimeType?: string }) { this.mimeType = options?.mimeType ?? "audio/mp4"; }
+      start() { this.state = "recording"; }
+      stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["voice"], { type: this.mimeType }) }); this.onstop?.(); }
+    }
+    class FixtureAudio {
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) {}
+      play() { return Promise.resolve(); }
+      pause() {}
+    }
+    Object.defineProperty(window, "MediaRecorder", { configurable: true, value: FixtureMediaRecorder });
+    Object.defineProperty(window, "Audio", { configurable: true, value: FixtureAudio });
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
+  });
+  let hermesTurns = 0;
+  let synthesis = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/assistant/turns")) hermesTurns += 1;
+    if (request.url().endsWith("/api/speech/synthesis")) synthesis += 1;
+  });
+  await page.goto("/?v=assistant&assistant_session=session-m7");
+  await page.getByLabel("语音识别与播报语言").selectOption("zh");
+  await page.getByRole("button", { name: "● 语音" }).click();
+  await expect(page.getByText(/录音 0:00/)).toBeVisible();
+  await page.getByRole("button", { name: "停止录音" }).click();
+  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
+  await expect(composer).toHaveValue("来自语音的可编辑文字");
+  expect(hermesTurns).toBe(0);
+  const speak = page.getByRole("button", { name: "AI 播报这条 Hermes 回复" }).first();
+  await speak.click();
+  await expect(page.getByRole("button", { name: "暂停这条 Hermes 回复" }).first()).toBeVisible();
+  expect(synthesis).toBe(1);
 });
 
 test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its final reply", async ({ page }) => {

@@ -350,6 +350,33 @@ CREATE INDEX IF NOT EXISTS ix_founder_signal_producer
   ON founder_signal(producer_id, signal_type, state, occurred_at DESC);
 """
 
+# Notification owns browser delivery credentials and per-device preferences.
+# Message truth remains in Founder Communication; this table is not an inbox.
+NOTIFICATION_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS notification_subscription (
+  subscription_id   TEXT PRIMARY KEY,
+  principal_id      TEXT NOT NULL,
+  endpoint_digest   TEXT NOT NULL UNIQUE,
+  endpoint           TEXT NOT NULL,
+  p256dh             TEXT NOT NULL,
+  auth_secret        TEXT NOT NULL,
+  enabled            INTEGER NOT NULL,
+  minimum_severity   TEXT NOT NULL,
+  quiet_start        TEXT NOT NULL,
+  quiet_end          TEXT NOT NULL,
+  timezone           TEXT NOT NULL,
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL,
+  last_success_at    TEXT,
+  last_failure_at    TEXT,
+  doc                TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_notification_principal
+  ON notification_subscription(principal_id, enabled, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_notification_delivery
+  ON notification_subscription(enabled, minimum_severity, updated_at DESC);
+"""
+
 
 def object_db_path(path: str | Path | None = None) -> Path:
     """Resolve the declared DB location without opening or creating it.
@@ -386,4 +413,4 @@ def schema_contributions() -> tuple[Migration, ...]:
          for owner, sql, dependencies in definitions)
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]

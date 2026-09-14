@@ -232,6 +232,10 @@ test("mobile Web app is installable and never caches Authority API responses", a
   expect(manifest.start_url).toBe("/");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
   expect(worker).toContain('url.pathname.startsWith("/api/")');
+  expect(worker).toContain('addEventListener("push"');
+  expect(worker).toContain('addEventListener("notificationclick"');
+  expect(worker).toContain('addEventListener("notificationclose"');
+  expect(worker).toContain("showNotification");
   expect(worker).not.toMatch(/cache\.put\([^\n]*api/i);
   expect(html).toContain('rel="manifest"');
   expect(html).toContain("viewport-fit=cover");
