@@ -43,7 +43,7 @@ wait_body() {
 
 expect_compressed_asset() {
   local index asset encoding
-  index="$(curl -fsS -H 'Accept-Encoding: gzip' https://oc.enjoyapier.cloud/)"
+  index="$(curl -fsS https://oc.enjoyapier.cloud/)"
   asset="$(printf '%s' "$index" | grep -oE '/assets/[^" ]+\.js' | head -1)"
   [ -n "$asset" ] || die "public index has no JavaScript asset"
   encoding="$(curl -fsSI -H 'Accept-Encoding: gzip' "https://oc.enjoyapier.cloud$asset" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding" {print tolower($2)}')"
