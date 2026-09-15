@@ -28,4 +28,5 @@ export { operationsQueries } from "./operations.queries";
 export type { TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
 export { runtimeApi } from "./runtime.api";
 export { runtimeQueries } from "./runtime.queries";
+export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@cockpit/frontend-core";

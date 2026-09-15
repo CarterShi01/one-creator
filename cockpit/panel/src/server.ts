@@ -73,6 +73,7 @@ import { relayAssistant } from "./assistant.js";
 import { relaySpeech } from "./speech.js";
 import { relayNotifications } from "./notifications.js";
 import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
+import { mobileNextWorkPage } from "./mobile-next.js";
 
 /**
  * The cockpit panel service: one of two services, the other being `gateway/`, the
@@ -908,6 +909,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const status = error instanceof TunnelRejected ? error.status : 502;
       return send(res, status, { error: "runtime_center_unavailable",
         detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/mobile-next/work-items") {
+    try {
+      const runtime = await fetchOcApp("/v1/runtime-center?session_limit=100", tunnelAs(principal));
+      const page = await mobileNextWorkPage(runtime as import("../../contract/runtime-center.js").RuntimeCenterPage,
+        async (project, taskId) => taskDag(project, await fetchOcApp(
+          `/v1/work/dag?project=${encodeURIComponent(project)}&task_id=${encodeURIComponent(taskId)}&limit=100`,
+          tunnelAs(principal),
+        )));
+      return send(res, 200, page);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      return send(res, error instanceof TunnelRejected ? error.status : 502, {
+        error: "mobile_next_work_unavailable", detail: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

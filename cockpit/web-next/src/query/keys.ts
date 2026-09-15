@@ -82,4 +82,8 @@ export const queryKeys = {
     center: () => ["runtime", "center"] as const,
     workspaces: (project: string) => ["runtime", "workspaces", project] as const,
   },
+  mobileNext: {
+    all: ["mobile-next"] as const,
+    work: () => ["mobile-next", "work"] as const,
+  },
 };

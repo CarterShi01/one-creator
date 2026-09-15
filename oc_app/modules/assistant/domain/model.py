@@ -9,7 +9,7 @@ from oc_app.kernel.permissions import require_permission
 
 
 _TARGET = re.compile(
-    r"^(?:project|goal|area|task|memory|notebook|infra|team)://"
+    r"^(?:project|goal|area|task|memory|notebook|infra|team|message|information|session)://"
     r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,191}$"
 )
 

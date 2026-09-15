@@ -1,0 +1,39 @@
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
+import { AdmissionGate } from "@/app/shell/CockpitNextApplication";
+import { MobileContextProvider } from "./mobile-context";
+import { MobileMessagesSurface } from "./MobileMessagesSurface";
+import { MobileResidentChatSurface } from "./MobileResidentChatSurface";
+import { MobileWorkSurface } from "./MobileWorkSurface";
+import { mobileHref, navigateMobile, useMobileRoute, type MobileRoute } from "./mobile-router";
+
+function MobileNextShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
+  const route = useMobileRoute();
+  const scope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
+  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "对话" : "进行中"} · One Creator`; }, [route]);
+  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "对话", "Hermes"], ["work", "进行中", "Root"]];
+  return <MobileContextProvider scope={scope}><main className="oc-mobile-next">
+    <header className="oc-mobile-next__topbar"><a href="/m" aria-label="One Creator Mobile Next 首页">OC</a><div><strong>ONE CREATOR</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
+    <section className="oc-mobile-next__content" aria-live="polite">
+      {route === "messages" ? <MobileMessagesSurface onChat={() => navigateMobile("chat")} /> : null}
+      {route === "chat" ? <MobileResidentChatSurface /> : null}
+      {route === "work" ? <MobileWorkSurface onChat={() => navigateMobile("chat")} /> : null}
+    </section>
+    <nav className="oc-mobile-next__nav" aria-label="Mobile Next 导航">{tabs.map(([id, label, signal]) => <a key={id} href={mobileHref(id)} aria-current={route === id ? "page" : undefined} onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigateMobile(id); }}><small>{signal}</small><strong>{label}</strong></a>)}</nav>
+  </main></MobileContextProvider>;
+}
+
+export function MobileNextApplication() {
+  const principal = useQuery(probeQueries.principal());
+  const refetch = principal.refetch;
+  useEffect(() => {
+    const refresh = () => void refetch();
+    window.addEventListener("cockpit-authentication-required", refresh);
+    return () => window.removeEventListener("cockpit-authentication-required", refresh);
+  }, [refetch]);
+  if (principal.isPending) return <main className="oc-mobile-next__state" aria-busy="true"><span>IDENTITY</span><h1>正在恢复指令台</h1></main>;
+  if (principal.isError) return <main className="oc-mobile-next__state" role="alert"><span>CONNECTION</span><h1>无法确认当前会话</h1><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
+  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;
+  return <MobileNextShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => void principal.refetch()); }} />;
+}

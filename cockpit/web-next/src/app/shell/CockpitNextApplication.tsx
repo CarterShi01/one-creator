@@ -11,6 +11,7 @@ import { SystemTopBar } from "@/app/chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeDomain, activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
+import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 const M9WorkbenchSurface = lazy(() => import("@/surfaces/workbench").then((module) => ({ default: module.M9WorkbenchSurface })));
@@ -137,6 +138,9 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   const navigationCollapsed = usePreferences(selectContextNavCollapsed);
   const setNavigationCollapsed = usePreferences((state) => state.setContextNavCollapsed);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const principalScope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
+  const compatibilityReturn = readCompatibilityReturn(principalScope);
+  const showCompatibilityReturn = compatibilityReturn?.targetHref === currentHref();
   useEffect(() => {
     const platform = getPlatformBridge();
     const stopDeepLink = platform.handleDeepLink((url) => navigate(`${url.pathname}${url.search}${url.hash}`, false));
@@ -174,6 +178,7 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   const accountKind = principal.bypass ? "BYPASS" : principal.principal?.kind ?? "ACCOUNT";
   const accountName = principal.user ?? principal.principal?.id ?? "unknown";
   return <>
+    {showCompatibilityReturn ? <aside className="oc-mobile-compatibility" aria-label="Mobile Next 兼容返回"><a href="/m/chat">← 返回对话</a><span>兼容页面 · {compatibilityReturn.context?.label ?? "完整 Web 工作面"}</span></aside> : null}
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
       label="Cockpit Next 应用壳"

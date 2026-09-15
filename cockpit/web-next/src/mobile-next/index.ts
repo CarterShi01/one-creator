@@ -1,0 +1,1 @@
+export { MobileNextApplication } from "./MobileNextApplication";

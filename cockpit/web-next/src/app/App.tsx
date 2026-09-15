@@ -4,6 +4,7 @@ import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
 import { M3FloorplanPreview } from "@/surfaces";
 import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
+import { MobileNextApplication } from "@/mobile-next";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -24,6 +25,7 @@ export function App() {
       || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
   if (window.location.pathname === "/milestones/m3") return <M3FloorplanPreview />;
   if (window.location.pathname === "/milestones/m1") return <DeploymentProbe />;
+  if (window.location.pathname === "/m" || window.location.pathname.startsWith("/m/")) return <MobileNextApplication />;
   return <CockpitNextApplication />;
 }
 
