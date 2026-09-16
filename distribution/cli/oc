@@ -7,8 +7,7 @@
 #
 # 在项目目录启动 Agent：
 #   oc agent pi              新建一个受 OC 管理的 Pi Session
-#   oc agent codex           选择并继续已有的 Codex Session
-#   oc agent codex --new     显式新建受 OC 管理的 Codex Session
+#   oc agent codex           新建一个受 OC 管理的 Codex Session
 #   oc agent claude          新建一个受 OC 管理的 Claude Session
 #   oc agent pi --resume     继续已有的 Pi Session
 #   oc agent codex resume    继续已有的 Codex Session（兼容 codex resume 习惯）
@@ -1069,8 +1068,7 @@ cmd_agent() {
     ""|-h|--help)
       echo "用法:oc agent <pi|codex|claude> [Agent 参数]"
       echo "  oc agent pi             在当前目录新建受管 Pi 现场"
-      echo "  oc agent codex          选择并继续已有 Codex 现场"
-      echo "  oc agent codex --new    显式新建受管 Codex 现场"
+      echo "  oc agent codex          在当前目录新建受管 Codex 现场"
       echo "  oc agent claude         在当前目录新建受管 Claude 现场"
       echo "  oc agent pi --resume    选择并继续已有 Pi 现场"
       echo "  oc agent codex resume   选择并继续已有 Codex 现场"
@@ -1086,7 +1084,7 @@ cmd_agent() {
           echo "用法:oc agent $agent [Agent 参数]"
           echo "  在当前目录启动受 OC 管理的 $agent Session，并显示在 Cockpit。"
           if [ "$agent" = codex ]; then
-            echo "  默认选择并继续已有 Session；--new 显式新建 Session"
+            echo "  默认新建 Session；--new 是兼容别名"
             echo "  resume [SESSION] 与 --resume [SESSION] 也可显式恢复"
           else
             echo "  --resume [SESSION]      选择或继续已有 Session"
@@ -1095,10 +1093,10 @@ cmd_agent() {
           return 0
           ;;
       esac
-      # Codex resumes by default so reopening OC preserves the user's normal
-      # continuity.  `--new` is OC's explicit opt-in for a fresh session.  Both
-      # paths delegate to Omnigent's public CLI; OC never inspects its private
-      # CODEX_HOME session storage.
+      # Codex creates a fresh managed session by default, like the other
+      # harnesses.  Only an explicit `resume` / `--resume` selects Omnigent's
+      # resume path.  `--new` remains a compatibility alias and is stripped
+      # before delegation because fresh launch is already the default.
       if [ "$agent" = codex ] && [ "${1:-}" = resume ]; then
         shift
         set -- --resume "$@"
@@ -1119,10 +1117,6 @@ cmd_agent() {
       if [ "$agent" = codex ] && [ "$explicit_new" -eq 1 ] && [ "$resume" -eq 1 ]; then
         echo "✗ --new 与 resume/--resume 不能同时使用" >&2
         return 64
-      fi
-      if [ "$agent" = codex ] && [ "$explicit_new" -eq 0 ] && [ "$resume" -eq 0 ]; then
-        set -- --resume "$@"
-        resume=1
       fi
       if [ "$resume" -eq 0 ]; then
         local root
@@ -1163,8 +1157,7 @@ OC 命令行
 
 在项目目录启动 Agent：
   oc agent pi              新建一个受 OC 管理的 Pi Session
-  oc agent codex           选择并继续已有的 Codex Session
-  oc agent codex --new     显式新建受 OC 管理的 Codex Session
+  oc agent codex           新建一个受 OC 管理的 Codex Session
   oc agent claude          新建一个受 OC 管理的 Claude Session
   oc agent pi --resume     继续已有的 Pi Session
   oc agent codex resume    继续已有的 Codex Session（也支持 --resume）

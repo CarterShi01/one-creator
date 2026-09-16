@@ -16,7 +16,7 @@ OC = REPO_ROOT / "distribution" / "cli" / "oc"
 
 
 class OcAgentCliTests(unittest.TestCase):
-    def test_codex_resumes_by_default_and_new_is_explicit(self) -> None:
+    def test_codex_creates_by_default_and_resume_is_explicit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             fake_repo = root / "repo"
@@ -71,6 +71,20 @@ class OcAgentCliTests(unittest.TestCase):
 
             result = subprocess.run(
                 ["bash", str(OC), "agent", "codex"],
+                cwd=root,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(capture.read_text())[-4:],
+                ["launch", "--workspace", str(root), "codex"],
+            )
+
+            result = subprocess.run(
+                ["bash", str(OC), "agent", "codex", "--resume"],
                 cwd=root,
                 env=environment,
                 text=True,
