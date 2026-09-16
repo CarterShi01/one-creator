@@ -102,7 +102,7 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
     request = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
       schema_version: "oc.project-session-start/1", deduped: false,
-      session: { ref: "project-session-new", title: "algorithm_practice", status: "idle" },
+      session: { ref: "project-session-new", title: null, status: "idle" },
       context: { kind: "project", project: "algorithm_practice", task_id: null,
         workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
     }) });

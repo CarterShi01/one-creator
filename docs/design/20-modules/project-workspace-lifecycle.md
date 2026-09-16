@@ -16,6 +16,8 @@ Project 只能由 Agent 创建，并且创建时必须绑定至少一个目录�
 
 手动 Project Session 不被默认自动化路由锁死。Cockpit 列出该 Project 所有 `bound + active + available` Workspace，用户为本次 Session 选择一个；Cockpit 只消费现有绑定，不能创建、切换或撤销绑定。`project_execution_workspace` 继续服务自动化默认路由。
 
+新建的手动 Project Session 不把 Project 名称写成 Session 标题。OC 只用 `oc.project` label 和 Runtime Context 保存稳定归属；可变的展示标题由 Omnigent 在第一条用户消息到达时生成。这样同一 Project 下的多个现场按实际工作内容区分，标题修改也不会影响 Project、Workspace 或恢复关系。
+
 迁移兼容：receipt 机制上线前已经存在的 `confirmed + active` ProjectWorkspace，可作为其完全相同 Machine、路径、fingerprint 和 workspace ref 的导入绑定证据。只兼容这一条既有路由；新增 Workspace 仍必须走 Agent Project Binding。
 
 `oc workspace observe` 仍可用于刷新新鲜度，但新建主流程不要求用户单独运行它。`/project bind` 只用于既有 Project 的迁移、恢复或同步，不能绕过创建时的必填绑定。

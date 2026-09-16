@@ -216,12 +216,14 @@ class ProjectSessionProvider(Provider):
     def __init__(self):
         self.created = 0
         self.by_digest = {}
+        self.created_intents = []
 
     def find_session_by_intent(self, intent_digest):
         return self.by_digest.get(intent_digest)
 
     def create_session(self, intent, intent_digest):
         self.created += 1
+        self.created_intents.append(intent)
         row = replace(
             Provider().list_sessions(None)[0][1], ref=f"project-session-{self.created}",
             title=intent.title, agent_ref=intent.provider_agent_ref,
@@ -403,7 +405,10 @@ def check() -> None:
         "agent_ref": "pi",
     }
     assert started["session"]["ref"] == "project-session-1"
+    assert started["session"]["title"] is None
     assert started["deduped"] is False
+    assert project_provider.created_intents[0].title is None
+    assert project_provider.created_intents[0].labels["oc.project"] == "demo"
     retried = project_runtime.start_project_session(
         "demo", "workspace://alternate", "pi", "founder-start-1",
     )

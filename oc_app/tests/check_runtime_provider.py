@@ -118,6 +118,7 @@ def check() -> None:
     assert len(control.calls) == 1
     create_body = json.loads(control.calls[0][4])
     assert create_body["agent_id"] == "agent-1"
+    assert create_body["title"] == "Task"
     assert create_body["labels"] == {"oc.managed": "1", "oc.intent": digest}
     assert create_body["initial_items"] == [] and create_body["host_type"] == "external"
     assert creator.ensure_initial_message(
@@ -127,6 +128,15 @@ def check() -> None:
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
     assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
+
+    untitled_control = FakeControlTransport()
+    untitled = provider(FakeTransport({}), untitled_control)
+    untitled.create_session(RuntimeCreateIntent(
+        provider_agent_ref="agent-1", executor_kind="codex", title=None,
+        provider_host_ref="host-1", workspace="/workspace",
+    ), "b" * 64)
+    untitled_body = json.loads(untitled_control.calls[0][4])
+    assert "title" not in untitled_body
 
     pending = provider(FakeTransport({
         "/v1/sessions/session-created/items": {"data": [{

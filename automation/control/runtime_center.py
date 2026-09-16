@@ -195,7 +195,11 @@ class RuntimeCenterApplication:
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent.ref,
             executor_kind=agent.harness,
-            title=slug,
+            # Keep a new Project Session untitled. Omnigent seeds its display
+            # title from the first user message and may refine it in the
+            # background. Project identity belongs to labels/context, not the
+            # mutable human-facing Session title.
+            title=None,
             provider_host_ref=host_ref,
             workspace=str(workspace["workspace"]),
             labels={
