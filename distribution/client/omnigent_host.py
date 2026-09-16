@@ -457,7 +457,6 @@ class HostLifecycle:
         if any(value == "--server" or value.startswith("--server=") for value in forwarded):
             raise ValueError("OC owns the runtime address; run `oc connect` to change it")
         server = load_server(self.config_path)
-        self._refresh_login(server)
         launch_root = None
         if workspace is not None:
             launch_root = Path(workspace).expanduser().resolve(strict=True)
@@ -468,32 +467,6 @@ class HostLifecycle:
             self._call(command)
         else:
             self._call(command, cwd=launch_root)
-
-    def _refresh_login(self, server: str) -> None:
-        """Ask the pinned Provider to rotate its own stored login grant.
-
-        Omnigent keeps the token file and refresh protocol authoritative.  OC
-        invokes its installed auth implementation in the same isolated tool
-        environment, captures all output, and never reads or copies a token.
-        Missing/expired refresh material remains an upstream login concern and
-        is surfaced by the normal Agent launch that follows.
-        """
-        binary = self._binary()
-        assert binary is not None
-        provider_python = str(Path(binary).resolve().parent / "python")
-        refresh = (
-            "import sys;from omnigent.cli_auth import refresh_stored_token;"
-            "raise SystemExit(0 if refresh_stored_token(sys.argv[1]) else 1)"
-        )
-        try:
-            self.run(
-                [provider_python, "-c", refresh, server], check=False,
-                text=True, capture_output=True,
-            )
-        except OSError:
-            # A non-uv/system installation may not expose a sibling Python.
-            # Launch still follows and preserves Omnigent's native diagnosis.
-            return
 
     def connect(self, server: str, *, source: str | None = None,
                 non_interactive: bool = False, machine_ref: str | None = None,

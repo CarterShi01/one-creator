@@ -161,10 +161,9 @@ def main() -> int:
                 "/tools/omnigent", "login", "https://runtime.example.test"
             ]
 
+            calls_before_launch = len(fake.calls)
             lifecycle.launch_agent("pi", ["--resume"])
-            assert fake.calls[-2][0:2] == ["/tools/python", "-c"]
-            assert "refresh_stored_token" in fake.calls[-2][2]
-            assert fake.calls[-2][-1] == "https://runtime.example.test"
+            assert len(fake.calls) == calls_before_launch + 1
             assert fake.calls[-1] == [
                 "/tools/omnigent", "pi", "--server",
                 "https://runtime.example.test", "--resume",
