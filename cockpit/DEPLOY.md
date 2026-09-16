@@ -16,14 +16,16 @@ Gateway 不签发身份；Panel cookie 是 OC App Account 签发的 opaque sessi
 Workbench 的浏览器流量走独立 Omnigent origin，既不进 Panel API，也不进 OC App。公网边缘只做 TLS/WS/SSE
 反代，不持有 Omnigent 用户 token；Session ACL 由 Omnigent 自己校验。
 
-核心机 `.env` 至少设置 `OC_STORAGE_ROOT`、`OC_ACCOUNT_SESSION_SECRET`、
+核心机 `.env` 至少设置 `OC_TS_IP`、`OC_STORAGE_ROOT`、`OC_ACCOUNT_SESSION_SECRET`、
 `OC_KANBOARD_API_TOKEN`、`OC_APP_PUBLIC_URL` 与必要的 Account/Hand token，然后：
 
 ```bash
 docker compose config
 docker compose --profile omnigent --profile work-v1 up -d omnigent-server oc-app oc-work-automation
-curl -fsS http://127.0.0.1:8932/health/live
-curl -fsS http://127.0.0.1:8932/oc | head
+OC_TS_IP="$(sed -n 's/^OC_TS_IP=//p' .env | head -n 1)"
+test -n "$OC_TS_IP"
+curl -fsS "http://$OC_TS_IP:8932/health/live"
+curl -fsS "http://$OC_TS_IP:8932/oc" | head
 ```
 
 ## 手机语音与 iPhone 通知

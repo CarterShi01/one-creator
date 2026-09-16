@@ -58,6 +58,7 @@ deployment:
     source_ids: [hermes-agent, hermes-webui, omnigent, contexture]
     required_env:
       - API_SERVER_KEY
+      - OC_TS_IP
       - OC_STORAGE_ROOT
       - OC_NOTEBOOK_DIR
       - HANDS_WORKSPACE
@@ -100,8 +101,8 @@ deployment:
       compose_files: [hands/remote_access/bridges/compose.yaml]
       profiles: []
   functional_probes:
-    - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:-127.0.0.1}:8932/health/live", statuses: [200]}
-    - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:-127.0.0.1}:8933/health/ready", statuses: [200]}
+    - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live", statuses: [200]}
+    - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
     - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
     - {id: hermes-webui-health, project: one-creator, kind: http, url: "http://127.0.0.1:8787/health", statuses: [200]}
     - {id: team-hermes-health, project: team-hermes, kind: http, url: "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health", statuses: [200]}

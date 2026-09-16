@@ -46,7 +46,7 @@ def main() -> int:
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
-        "API_SERVER_KEY", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
+        "API_SERVER_KEY", "OC_TS_IP", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",

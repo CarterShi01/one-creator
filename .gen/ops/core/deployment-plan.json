@@ -31,6 +31,7 @@
     ],
     "required_env": [
       "API_SERVER_KEY",
+      "OC_TS_IP",
       "OC_STORAGE_ROOT",
       "OC_NOTEBOOK_DIR",
       "HANDS_WORKSPACE",
@@ -114,7 +115,7 @@
       "id": "oc-app-live",
       "project": "one-creator",
       "kind": "http",
-      "url": "http://${OC_TS_IP:-127.0.0.1}:8932/health/live",
+      "url": "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live",
       "statuses": [
         200
       ]
@@ -123,7 +124,7 @@
       "id": "architecture-ready",
       "project": "one-creator",
       "kind": "http",
-      "url": "http://${OC_TS_IP:-127.0.0.1}:8933/health/ready",
+      "url": "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready",
       "statuses": [
         200
       ]

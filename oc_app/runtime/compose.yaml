@@ -81,7 +81,7 @@ services:
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     ports:
-    - ${OC_TS_IP:-127.0.0.1}:8932:8932
+    - ${OC_TS_IP:?OC_TS_IP must be set to the core Tailnet address}:8932:8932
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8932/health/live', timeout=3).read()"]
       interval: 10s
@@ -164,7 +164,7 @@ services:
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage:ro
     ports:
-    - ${OC_TS_IP:-127.0.0.1}:8933:8933
+    - ${OC_TS_IP:?OC_TS_IP must be set to the core Tailnet address}:8933:8933
     healthcheck:
       test:
       - CMD

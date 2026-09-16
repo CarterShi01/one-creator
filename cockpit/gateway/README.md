@@ -19,7 +19,7 @@ Cockpit Backend；Backend 再用 Contexture 的共享 ApplicationRuntime 调用 
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `OC_APP_BASE_URL` | `http://127.0.0.1:8932` | OC App 唯一应用根 |
+| `OC_APP_BASE_URL` | 必填 | OC App 唯一私网应用根；生产使用核心机 Tailnet 地址 |
 | `OC_ADMISSION_URL` | Distribution URL | admission 根 |
 | `OC_GATEWAY_PORT` / `OC_GATEWAY_HOST` | `8790` / `0.0.0.0` | 监听地址 |
 | `OC_ACCESS_TOKENS` | 空 | 公网必须配置；逗号分隔 |

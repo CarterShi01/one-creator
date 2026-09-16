@@ -1,7 +1,8 @@
 param(
     [int]$WebPort = 5203,
     [int]$PanelPort = 8787,
-    [string]$OcAppBaseUrl = 'http://127.0.0.1:8932'
+    [Parameter(Mandatory = $true)]
+    [string]$OcAppBaseUrl
 )
 
 $ErrorActionPreference = 'Stop'

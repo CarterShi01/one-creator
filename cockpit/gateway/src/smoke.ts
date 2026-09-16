@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
-import { loadConfig } from "./config.js";
 import { identityOf } from "./proxy.js";
+
+// The production module constructs its process config at import time and must
+// fail closed without an upstream. The smoke imports it only after installing
+// an explicit inert fixture, so the test itself never relies on a localhost
+// fallback.
+process.env.OC_APP_BASE_URL = "http://oc-app.invalid:8932";
+const { loadConfig } = await import("./config.js");
 
 /**
  * Gateway smoke coverage — pure-function parts only, no service started, no
@@ -58,6 +64,9 @@ const cfg = loadConfig({
 } as NodeJS.ProcessEnv);
 
 chk("appUrl 去尾斜杠", cfg.appUrl === "http://127.0.0.1:8932", cfg.appUrl);
+let missingAppUrlRejected = false;
+try { loadConfig({} as NodeJS.ProcessEnv); } catch { missingAppUrlRejected = true; }
+chk("未配 OC_APP_BASE_URL 时拒绝启动", missingAppUrlRejected);
 chk("未映射 token → hash 前缀(不回明文)", /^hand-[0-9a-f]{8}$/.test(identityOf("tok-zzz", cfg).hand),
   identityOf("tok-zzz", cfg));
 chk("身份里绝不含明文 token", !identityOf("tok-zzz", cfg).hand.includes("tok-zzz"));
@@ -138,7 +147,7 @@ chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
   // happened to suggest the token was optional. The three checks below
   // pin the fix down, so nobody removes that flag again for local convenience
   const gwLike = (env: NodeJS.ProcessEnv) => {
-    const c = loadConfig(env);
+    const c = loadConfig({ OC_APP_BASE_URL: "http://127.0.0.1:8932", ...env });
     return {
       admissionUrl: c.appUrl,
       accessTokens: [],
