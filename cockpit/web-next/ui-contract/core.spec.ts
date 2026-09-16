@@ -167,6 +167,7 @@ test("provider boundary accepts only a credential-free independent origin and op
   expect(normalizeProviderOrigin("https://token@studio.example/", true, "https://oc.example")).toBeNull();
   expect(normalizeProviderOrigin("https://oc.example/", true, "https://oc.example")).toBeNull();
   expect(providerSessionId("omnigent-session://session-1")).toBe("session-1");
+  expect(providerSessionUrl("https://studio.example/", "session-1")).toBe("https://studio.example/__oc/workbench/c/session-1");
   expect(providerSessionUrl("https://studio.example/", "../escape")).toBe("https://studio.example/");
 });
 
@@ -210,6 +211,9 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
   expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud");
   expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/?omnigent_auth=complete");
+  expect(providerNginx).toContain("/__oc/workbench/c/");
+  expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
+  expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');
   expect(deploy).toContain("OC_NEXT_OMNIGENT_SSO_ENABLED:-1");
   expect(deploy).toContain('VITE_OMNIGENT_SSO_ENABLED=$OMNIGENT_SSO_ENABLED');
 });

@@ -860,7 +860,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
 test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
   const frame = page.getByTitle("OC Agent 执行现场");
-  await expect(frame).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(frame).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
   await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
   await expect(page.getByRole("link", { name: "在新窗口打开 ↗" })).toHaveAttribute("target", "_blank");
@@ -971,7 +971,7 @@ test("M9 service inventory failure does not block the personal Provider boundary
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/?v=workbench&workbench=execution&session=session-m9");
-  await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/c/session-m9");
+  await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
   await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
 

@@ -25,7 +25,7 @@ export function providerSessionId(raw: unknown): string | null {
 
 export function providerSessionUrl(origin: string, raw: unknown): string {
   const id = providerSessionId(raw);
-  return id ? new URL(`/c/${encodeURIComponent(id)}`, origin).toString() : origin;
+  return id ? new URL(`/__oc/workbench/c/${encodeURIComponent(id)}`, origin).toString() : origin;
 }
 
 export function providerSsoEnabled(): boolean { return import.meta.env.VITE_OMNIGENT_SSO_ENABLED === "1"; }
