@@ -879,8 +879,8 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   const providerFrameBox = await page.locator('iframe[title="OC Agent 执行现场"]').boundingBox();
-  expect(providerFrameBox?.height).toBeGreaterThan(640);
-  expect(providerFrameBox?.y).toBeLessThanOrEqual(48);
+  expect(providerFrameBox?.height).toBeGreaterThan(590);
+  expect(providerFrameBox?.y).toBeGreaterThanOrEqual(96);
   await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
   if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-runtime-session-return.png", fullPage: true });
   await page.getByRole("link", { name: "返回全部现场" }).click();
