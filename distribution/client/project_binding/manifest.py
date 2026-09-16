@@ -21,6 +21,7 @@ def digest(value: object) -> str:
 @dataclass(frozen=True, slots=True)
 class BindingManifest:
     schema_version: str
+    operation: str
     ticket_id: str
     request_digest: str
     workflow_ref: str | None
@@ -47,6 +48,8 @@ class BindingManifest:
         manifest = cls(**value)
         if manifest.schema_version != "oc.project-binding.manifest/1":
             raise ValueError("unsupported Project Binding manifest version")
+        if manifest.operation not in {"create", "bind"}:
+            raise ValueError("unsupported Project Binding operation")
         unsigned = asdict(manifest)
         unsigned.pop("manifest_digest")
         if digest(unsigned) != manifest.manifest_digest:

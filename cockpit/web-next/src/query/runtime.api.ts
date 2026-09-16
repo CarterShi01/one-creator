@@ -1,4 +1,4 @@
-import type { ProjectSessionStartReceipt, ProjectSessionStartRequest, ProjectWorkspaceMutation, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
+import type { ProjectSessionStartReceipt, ProjectSessionStartRequest, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
 import { apiClient } from "./api-client";
 
 export const runtimeApi = {
@@ -24,8 +24,4 @@ export const runtimeApi = {
     apiClient.request<Record<string, unknown>>(`/projects/${encodeURIComponent(project)}/automation`, {
       method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
     }),
-  workspace: (request: ProjectWorkspaceMutation) => apiClient.request<Record<string, unknown>>(
-    `/projects/${encodeURIComponent(request.project)}/workspace`,
-    { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(request) },
-  ),
 };

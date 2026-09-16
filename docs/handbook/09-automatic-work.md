@@ -2,18 +2,18 @@
 
 自动执行把一张材料完整、可验收的 Task 交给已确认的 Project 运行路线。第一次需要配置 Project；之后用户只选择“自动执行”，不再逐次拼装 Machine、Agent、Runner 和路径。
 
-这条路线属于团队 Project，不等于任何成员的个人现场 Workspace。修改它会影响之后的 automatic Task，因此需要独立权限、预览和 receipt；个人“现场做”既不读取它作为自己的目录，也不会顺手改写它。
+这条路线属于团队 Project。Project 固定目录由 Agent 创建/绑定流程确定；自动化只在其上补充默认 Agent、并发和启用状态。修改这些策略会影响之后的 automatic Task，因此需要独立权限、预览和 receipt。
 
 ## 一次性 Project 准备
 
 从 Project 首页选择“配置自动执行”，按顺序完成：
 
-1. **选择工作目录**：只列出已由该 Project 绑定、位于已接入机器上的目录；
+1. **核实固定目录**：只读显示创建 Project 时确认的 Workspace 与机器；
 2. **选择默认 Agent**：只列出目标机器上可用且与 Project policy 匹配的 Runner/Agent；
 3. **开启自动执行**：展示最终路线 `Project → Workspace → Machine → Agent` 和并发上限；
 4. **运行 readiness 检查**：Workspace confirmed、Host online、Agent harness usable、中心 worker ready 全部成立后才能标为可用。
 
-Runner 默认 disabled。创建、切换 Workspace、设置默认 Agent 和开启自动执行都是独立可审查写入；UI 可以把它们组织成一个向导，但不能在用户未确认时偷偷完成。
+Runner 默认 disabled。设置默认 Agent 和开启自动执行都是独立可审查写入。目录迁移回到 Agent 的 Project 生命周期完成，不在 Cockpit 自动化配置中切换。
 
 ## 创建自动 Task
 

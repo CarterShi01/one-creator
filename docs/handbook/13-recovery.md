@@ -23,7 +23,7 @@
 
 ### Project 找不到 Workspace
 
-在真实仓库根目录重新启动 OC Agent，让 Client 报告当前 Project 和绑定 receipt；个人现场回到 Project 的“你的工作环境”重新核实，自动路线才进入“配置自动执行”重新选择 bound Workspace。不要手填绝对路径。
+在真实仓库根目录重新启动 OC Agent，让 Client 报告当前 Project 和绑定 receipt，并刷新 Workspace 观察。绑定已撤销时由 Agent 重新走显式绑定；固定路由不会在 Cockpit 中靠手填绝对路径恢复。
 
 ### Session 暂不可达
 

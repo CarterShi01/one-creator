@@ -11,7 +11,7 @@ from ..domain.policies import (
     decide_transition,
     decide_upsert,
 )
-from ..domain import ProjectDocumentPolicy
+from ..domain import Project, ProjectDocumentPolicy
 from .ports import ProjectRepository
 
 
@@ -29,6 +29,31 @@ def _active_goal_refs(goal_api: GoalAPI) -> tuple[set[str], set[str]]:
     return active_areas, active_goals
 
 
+def prepare_project(
+    repository: ProjectRepository,
+    goal_api: GoalAPI,
+    *,
+    slug: str,
+    now: str,
+    expected_revision: int | None = None,
+    **changes: Any,
+) -> Project:
+    try:
+        current = repository.project(slug)
+    except KeyError:
+        current = None
+    active_areas, active_goals = _active_goal_refs(goal_api)
+    return decide_upsert(
+        current=current,
+        active_areas=active_areas,
+        active_goals=active_goals,
+        now=now,
+        slug=slug,
+        expected_revision=expected_revision,
+        changes=changes,
+    )
+
+
 def upsert_project(
     repository: ProjectRepository,
     goal_api: GoalAPI,
@@ -38,19 +63,9 @@ def upsert_project(
     expected_revision: int | None = None,
     **changes: Any,
 ) -> dict:
-    try:
-        current = repository.project(slug)
-    except KeyError:
-        current = None
-    active_areas, active_goals = _active_goal_refs(goal_api)
-    candidate = decide_upsert(
-        current=current,
-        active_areas=active_areas,
-        active_goals=active_goals,
-        now=now,
-        slug=slug,
-        expected_revision=expected_revision,
-        changes=changes,
+    candidate = prepare_project(
+        repository, goal_api, slug=slug, now=now,
+        expected_revision=expected_revision, **changes,
     )
     created = repository.put(candidate, expected_revision=expected_revision)
     return {
@@ -119,6 +134,7 @@ def replace_document_policy(
 
 
 __all__ = [
+    "prepare_project",
     "replace_components",
     "replace_document_policy",
     "transition_project",

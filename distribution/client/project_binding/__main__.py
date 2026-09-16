@@ -12,6 +12,7 @@ from pathlib import Path
 
 from distribution.client.connection import ConnectionRegistry
 from distribution.client.state import ClientLayout
+from distribution.client.workspace_observation import observe_current_workspace
 
 from .apply import ProjectBindingApplier
 from .manifest import inspect_local_state
@@ -62,11 +63,15 @@ def main(argv: list[str] | None = None) -> int:
     base = app_base.rstrip("/")
     envelope = _request(base + "/v1/project-binding?" + urllib.parse.urlencode({"ticket": args.ticket}), token)
     if envelope.get("state") == "applied":
-        print(json.dumps(envelope["receipt"], ensure_ascii=False, sort_keys=True))
-        return 0
-    receipt = ProjectBindingApplier(layout).apply(envelope["manifest"], root=args.root)
-    confirmed = _request(base + "/v1/project-binding/receipt", token,
-                         body={"ticket": args.ticket, "receipt": receipt})
+        confirmed = envelope["receipt"]
+    else:
+        receipt = ProjectBindingApplier(layout).apply(envelope["manifest"], root=args.root)
+        confirmed = _request(base + "/v1/project-binding/receipt", token,
+                             body={"ticket": args.ticket, "receipt": receipt})
+    # Applying a binding is the local completion boundary.  Registration and
+    # first-route selection are part of it, not a second command the human has
+    # to discover and run.
+    observe_current_workspace(args.root, client_root=layout.root)
     print(json.dumps(confirmed, ensure_ascii=False, sort_keys=True))
     return 0
 

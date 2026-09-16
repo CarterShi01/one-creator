@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 272 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 273 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -100,7 +100,7 @@ owns: [mcp-role-map]
 |---|---|---:|---:|---:|
 | `goal` | Set Areas, finite outcomes, and current Focus; not Projects or Tasks. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
-| `project` | Manage Project identity, owners, lifecycle and features; not outcomes or Tasks. | 1 | 0 | 11 |
+| `project` | Manage Project identity, owners, lifecycle and features; not outcomes or Tasks. | 1 | 0 | 12 |
 | `project/knowledge` | Govern a Project's curated documents and promotion queue. | 0 | 0 | 9 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |

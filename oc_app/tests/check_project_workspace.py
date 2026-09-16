@@ -19,18 +19,27 @@ def main() -> int:
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
+        projects.put(Project(
+            slug="fresh", title="Fresh", category="lab", area="build",
+            description="Agent-created project", owner_ref="principal://founder",
+            revision=1, created_at="2026-08-31T00:00:00Z",
+            updated_at="2026-08-31T00:00:00Z",
+        ), expected_revision=None)
         identity = {"founder": True, "allowed": (),
                     "permissions": {"runtime.infrastructure"}}
         current_time = ["2026-08-31T00:00:00Z"]
         bound_fingerprint = hashlib.sha256("/srv/demo".encode()).hexdigest()
+        fresh_fingerprint = hashlib.sha256("/srv/fresh".encode()).hexdigest()
         evidence_applied_at = ["2026-08-30T00:00:00Z"]
 
         def binding_evidence(**evidence: str) -> dict | None:
-            if evidence == {
-                "project_ref": "project://demo",
-                "machine_ref": "machine://beijing",
+            if evidence in ({
+                "project_ref": "project://demo", "machine_ref": "machine://beijing",
                 "root_fingerprint": bound_fingerprint,
-            }:
+            }, {
+                "project_ref": "project://fresh", "machine_ref": "machine://beijing",
+                "root_fingerprint": fresh_fingerprint,
+            }):
                 return {"applied_at": evidence_applied_at[0]}
             return None
 
@@ -40,7 +49,7 @@ def main() -> int:
                 "principal://founder", identity["founder"], identity["allowed"],
                 frozenset(identity["permissions"]),
             ),
-            project_exists=lambda slug: slug == "demo",
+            project_exists=lambda slug: slug in {"demo", "fresh"},
             machine_exists=lambda ref: ref in {"machine://beijing", "machine://singapore"},
             clock=lambda: current_time[0],
             binding_evidence=binding_evidence,
@@ -49,6 +58,13 @@ def main() -> int:
                 "beijing-host": "machine://beijing",
             }.get(host),
         )
+        first_binding = app.observe_workspace(
+            machine_ref="machine://beijing", workspace="/srv/fresh",
+            root_fingerprint=fresh_fingerprint, project="fresh",
+        )
+        assert first_binding["workspace"]["verification"] == "bound"
+        assert first_binding["project_workspace"]["verification"] == "confirmed"
+        assert app.resolve_confirmed("fresh").workspace == "/srv/fresh"
         created = app.set_workspace(
             project="demo", machine_ref="machine://beijing", workspace="/srv/demo",
         )

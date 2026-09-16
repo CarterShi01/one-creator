@@ -74,7 +74,8 @@ class ProjectWorkspaces:
         }]}
 
     def resolve_confirmed(self, project):
-        raise AssertionError("not used by Runtime Center projection")
+        assert project == "demo"
+        return SimpleNamespace(workspace_ref="workspace://demo")
 
     def list_workspace_instances(self, *, machine_ref=None, project=None,
                                  cursor=None, limit=50):
@@ -388,7 +389,7 @@ def check() -> None:
     project_provider = ProjectSessionProvider()
     project_runtime = application(project_provider)
     started = project_runtime.start_project_session(
-        "demo", "workspace://demo", "pi", "founder-start-1",
+        "demo", "pi", "founder-start-1",
     )
     assert started["schema_version"] == "oc.project-session-start/1"
     assert started["context"] == {
@@ -399,7 +400,7 @@ def check() -> None:
     assert started["session"]["ref"] == "project-session-1"
     assert started["deduped"] is False
     retried = project_runtime.start_project_session(
-        "demo", "workspace://demo", "pi", "founder-start-1",
+        "demo", "pi", "founder-start-1",
     )
     assert retried["session"]["ref"] == "project-session-1"
     assert retried["deduped"] is True
@@ -414,7 +415,7 @@ def check() -> None:
         }],
     }
     try:
-        stale_runtime.start_project_session("demo", "workspace://demo", "pi", "stale-1")
+        stale_runtime.start_project_session("demo", "pi", "stale-1")
     except PermissionError as error:
         assert "recently observed" in str(error)
     else:
@@ -423,7 +424,7 @@ def check() -> None:
     archived_runtime = application(ProjectSessionProvider())
     archived_runtime.project_allows_new_sessions = lambda project: False
     try:
-        archived_runtime.start_project_session("demo", "workspace://demo", "pi", "archived-1")
+        archived_runtime.start_project_session("demo", "pi", "archived-1")
     except PermissionError as error:
         assert "archived" in str(error)
     else:

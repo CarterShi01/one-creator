@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
-import type { ProjectAutomationPolicyView, RuntimeCenterPage, WorkspaceInstanceView } from "@oc/contract/runtime-center";
+import type { ProjectAutomationPolicyView, RuntimeCenterPage } from "@oc/contract/runtime-center";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, runtimeApi, runtimeQueries } from "@/query";
@@ -36,57 +36,15 @@ function CreateRunner({ busy, onQueue }: { readonly busy: boolean; readonly onQu
   </form></details>;
 }
 
-function workspaceEligible(row: WorkspaceInstanceView): boolean {
-  return row.eligible === true && row.verification === "bound"
-    && row.lifecycle_state === "active" && row.availability === "available";
-}
-
-function workspaceState(row: WorkspaceInstanceView): { label: string; detail: string } {
-  if (row.lifecycle_state === "revoked" || row.availability === "revoked") {
-    return { label: "已撤销", detail: row.revocation_reason ?? "需要重新绑定后才能使用" };
-  }
-  if (row.verification !== "bound") {
-    return { label: "已识别 · 未绑定", detail: "本机目录尚无匹配的 Project Binding receipt" };
-  }
-  if (row.availability === "stale") {
-    return { label: "已绑定 · 待刷新", detail: "重新登记目录后恢复可用" };
-  }
-  return { label: "可用", detail: "身份已绑定，目录登记仍在有效期内" };
-}
-
-function WorkspaceLifecycle({ project, rows }: { readonly project: string; readonly rows: readonly WorkspaceInstanceView[] }) {
-  const hasBound = rows.some((row) => row.verification === "bound" && row.lifecycle_state === "active");
-  const hasObserved = rows.some((row) => row.lifecycle_state === "active");
-  const hasAvailable = rows.some(workspaceEligible);
-  return <section className="oc-m9-workspace-lifecycle" aria-label="Workspace 接入生命周期">
-    <ol>
-      <li data-done={hasBound}><span>1</span><strong>绑定 Project</strong><small><code>/project bind {project}</code></small></li>
-      <li data-done={hasObserved}><span>2</span><strong>登记目录</strong><small><code>oc workspace observe</code></small></li>
-      <li data-done={hasAvailable}><span>3</span><strong>可用于现场</strong><small>{hasAvailable ? "身份与新鲜度均通过" : "等待前两步完成"}</small></li>
-    </ol>
-  </section>;
-}
-
 function ProjectControls({ policy, page, busy, onQueue }: { readonly policy: ProjectAutomationPolicyView; readonly page: RuntimeCenterPage; readonly busy: boolean; readonly onQueue: (action: PendingAction) => void }) {
-  const workspaces = useQuery(runtimeQueries.workspaces(policy.project));
-  const rows = workspaces.data?.workspaces ?? [];
-  const bound = rows.filter(workspaceEligible);
-  const [workspaceRef, setWorkspaceRef] = useState(policy.workspace?.workspace_ref ?? "");
   const [runnerRef, setRunnerRef] = useState(policy.default_runner_ref ?? "");
-  const selectedWorkspace = bound.find((row) => row.workspace_ref === workspaceRef);
-  const machine = selectedWorkspace?.machine_ref ?? policy.workspace?.machine_ref ?? "";
+  const machine = policy.workspace?.machine_ref ?? "";
   const candidates = page.runners.filter((runner) => runner.machine_ref === machine && runner.status === "enabled");
-  useEffect(() => { setWorkspaceRef(policy.workspace?.workspace_ref ?? ""); }, [policy.project, policy.workspace?.revision, policy.workspace?.workspace_ref]);
   useEffect(() => { setRunnerRef(policy.default_runner_ref ?? ""); }, [policy.project, policy.default_runner_ref]);
-  const submit = (event: FormEvent) => { event.preventDefault(); onQueue({ label: `${policy.workspace ? "切换" : "选择"} ${policy.project} 工作目录`, run: () => runtimeApi.workspace({ action: "select", project: policy.project, workspace_ref: workspaceRef, ...(policy.workspace ? { expected_revision: policy.workspace.revision } : {}) }) }); };
   const revision = policy.revision > 0 ? { expected_revision: policy.revision } : {};
   const readyToEnable = policy.workspace?.verification === "confirmed" && policy.workspace.lifecycle_state === "active" && Boolean(policy.default_runner_ref);
-  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={policy.workspace?.verification === "confirmed" && policy.workspace.lifecycle_state === "active"}>选择已接入的工作目录</li><li data-done={Boolean(policy.default_runner_ref)}>选择默认 Agent</li><li data-done={policy.enabled}>开启自动执行</li></ol>
-    <WorkspaceLifecycle project={policy.project} rows={rows} />
-    <form onSubmit={submit}><label>工作目录<select required value={workspaceRef} onChange={(event) => { setWorkspaceRef(event.target.value); setRunnerRef(""); }}><option value="">选择这个项目在哪个目录执行</option>{bound.map((row) => <option key={row.workspace_ref} value={row.workspace_ref}>{row.workspace.split("/").filter(Boolean).at(-1) ?? "/"} · {row.machine_ref.replace(/^machine:\/\//, "")}</option>)}</select></label><button disabled={busy || !workspaceRef || workspaceRef === policy.workspace?.workspace_ref}>{policy.workspace ? "预览切换工作目录" : "预览选择工作目录"}</button></form>
-    {!workspaces.isPending && !bound.length ? <p>还没有可选目录：先在 Agent 中执行 <code>/project bind {policy.project}</code>，再在目标目录运行 <code>oc workspace observe</code>。登记目录不需要启动新现场。</p> : null}
-    {policy.workspace?.verification === "unverified" ? <p>旧工作区尚未验证。先在 Agent 中执行 <code>/project bind {policy.project}</code>，再在对应目录运行 <code>oc workspace observe</code>，然后从上方选择工作目录。</p> : null}
-    {rows.length ? <ul className="oc-m9-workspace-ledger">{rows.map((row) => { const state = workspaceState(row); return <li key={row.workspace_ref} data-state={row.availability}><div><strong>{row.workspace.split("/").filter(Boolean).at(-1) ?? "/"}</strong><span>{state.label}</span><small>{state.detail} · {row.machine_ref.replace(/^machine:\/\//, "")}</small></div>{row.lifecycle_state === "active" && row.verification === "bound" ? <button type="button" disabled={busy} onClick={() => onQueue({ label: `撤销 ${policy.project} 的目录 ${row.workspace}`, run: () => runtimeApi.workspace({ action: "revoke", project: policy.project, workspace_ref: row.workspace_ref, expected_revision: row.revision, reason: "operator retired Workspace from Runtime Center" }) })}>撤销绑定</button> : null}</li>; })}</ul> : null}
+  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={Boolean(policy.default_runner_ref)}>选择默认 Agent</li><li data-done={policy.enabled}>开启自动执行</li></ol>
+    {policy.workspace ? <p>固定目录：<code>{policy.workspace.workspace}</code> · {policy.workspace.machine_ref.replace(/^machine:\/\//, "")}</p> : <p>这个旧 Project 尚无固定目录，请在 Agent 中完成绑定。</p>}
     <form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `设置 ${policy.project} 默认 Agent`, run: () => runtimeApi.automation(policy.project, { enabled: policy.enabled, max_concurrency: policy.max_concurrency, default_runner_ref: runnerRef, ...revision }) }); }}><label>默认 Agent<select required value={runnerRef} onChange={(event) => setRunnerRef(event.target.value)}><option value="">选择这个项目自动使用的 Agent</option>{candidates.map((runner) => <option key={runner.runner_ref} value={runner.runner_ref}>{runner.resolved_agent_harness ?? runner.name} · {runner.name}{runner.availability === "ready" ? " · 可用" : " · 当前不可用"}</option>)}</select></label><button disabled={busy || !runnerRef || runnerRef === policy.default_runner_ref}>预览设置默认 Agent</button></form>
     <button type="button" aria-label={policy.enabled ? "停用自动化" : "开启自动化"} disabled={busy || (!policy.enabled && !readyToEnable)} onClick={() => onQueue({ label: `${policy.enabled ? "停用" : "开启"} ${policy.project} 自动化`, run: () => runtimeApi.automation(policy.project, { enabled: !policy.enabled, max_concurrency: policy.max_concurrency, ...revision }) })}>{policy.enabled ? "停用自动执行" : "开启自动执行"}</button>
   </section>;
@@ -288,23 +246,19 @@ function sourceProblem(source: RuntimeCenterPage["sources"][string] | undefined)
 function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: boolean; readonly page: RuntimeCenterPage; readonly onClose: () => void; readonly onNavigate: (href: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [project, setProject] = useState("");
-  const [workspaceRef, setWorkspaceRef] = useState("");
   const [agentRef, setAgentRef] = useState("");
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const workspaces = useQuery({ ...runtimeQueries.workspaces(project), enabled: Boolean(project) });
-  const rows = workspaces.data?.workspaces ?? [];
-  const bound = rows.filter(workspaceEligible);
-  const selectedWorkspace = bound.find((row) => row.workspace_ref === workspaceRef);
+  const readyProjects = page.projects.filter((row) => row.session_ready);
+  const selectedProject = readyProjects.find((row) => row.project === project);
   const selectedAgent = page.resources.agents.find((row) => row.ref === agentRef);
   const agentSourceProblem = sourceProblem(page.sources.omnigent);
   const noAgents = page.resources.agents.length === 0;
-  const machineName = page.sessions.find((row) => row.machine_ref === selectedWorkspace?.machine_ref)?.machine_name;
+  const machineName = page.sessions.find((row) => row.machine_ref === selectedProject?.workspace?.machine_ref)?.machine_name;
   const start = useMutation({
     mutationFn: () => runtimeApi.startProjectSession({
-      project, workspace_ref: workspaceRef, provider_agent_ref: agentRef, idempotency_key: requestId,
+      project, provider_agent_ref: agentRef, idempotency_key: requestId,
     }),
     onSuccess: async (value) => {
-      await workspaces.refetch();
       onClose();
       onNavigate(`/?${new URLSearchParams({
         v: "workbench", workbench: "execution", session: value.session.ref,
@@ -323,10 +277,6 @@ function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: b
     } else if (!open && node.open) node.close();
   }, [open, resetStart]);
   useEffect(() => {
-    const eligible = workspaces.data?.workspaces.filter(workspaceEligible) ?? [];
-    setWorkspaceRef(eligible.length === 1 ? eligible[0]!.workspace_ref : "");
-  }, [project, workspaces.data]);
-  useEffect(() => {
     if (page.resources.agents.length === 1) setAgentRef(page.resources.agents[0]!.ref);
   }, [page.resources.agents]);
   const submit = (event: FormEvent) => { event.preventDefault(); start.mutate(); };
@@ -335,15 +285,14 @@ function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: b
     <form onSubmit={submit}>
       <header><div><span>PROJECT SESSION</span><h2 id="start-work-title">开始新工作</h2><p>先进入现场。需要持续追踪时，再从当前现场生成 Task。</p></div><button type="button" className="oc-m9-dialog-close" aria-label="关闭开始新工作" onClick={onClose}>×</button></header>
       <div className="oc-m9-start-fields">
-        <label><span>Project</span><select aria-label="Project" required value={project} onChange={(event) => { setProject(event.target.value); setWorkspaceRef(""); }}><option value="">选择要推进的项目</option>{page.projects.map((row) => <option value={row.project} key={row.project}>{projectLabel(row.project)}</option>)}</select></label>
-        <label><span>工作位置</span><select aria-label="工作位置" required disabled={!project || workspaces.isPending || !bound.length} value={workspaceRef} onChange={(event) => setWorkspaceRef(event.target.value)}><option value="">{!project ? "先选择 Project" : workspaces.isPending ? "正在读取工作目录…" : bound.length ? "选择机器与目录" : "没有已绑定的工作目录"}</option>{bound.map((row) => <option value={row.workspace_ref} key={row.workspace_ref}>{row.workspace.split("/").filter(Boolean).at(-1) ?? "/"} · {shortMachine(row.machine_ref)}</option>)}</select></label>
+        <label><span>Project</span><select aria-label="Project" required value={project} onChange={(event) => setProject(event.target.value)}><option value="">{readyProjects.length ? "选择要推进的项目" : "还没有可用 Project"}</option>{readyProjects.map((row) => <option value={row.project} key={row.project}>{projectLabel(row.project)}</option>)}</select></label>
         <label><span>Agent</span><select aria-label="Agent" required disabled={Boolean(agentSourceProblem) || noAgents} value={agentRef} onChange={(event) => setAgentRef(event.target.value)}><option value="">{agentSourceProblem ? "Agent 运行服务暂不可用" : noAgents ? "还没有可用 Agent" : "选择协作 Agent"}</option>{page.resources.agents.map((row) => <option value={row.ref} key={row.ref}>{row.name ?? row.ref}{row.harness ? ` · ${row.harness}` : ""}</option>)}</select></label>
       </div>
-      {project && !workspaces.isPending && !bound.length ? <aside className="oc-m9-start-blocker" role="status"><strong>这个 Project 还没有可用的工作目录</strong><p>目录绑定与 Agent Session 相互独立。先完成 Project Binding，再登记目录；仅运行 Agent 不会创建绑定授权。</p><WorkspaceLifecycle project={project} rows={rows} />{rows.length ? <ul className="oc-m9-workspace-observations">{rows.map((row) => { const state = workspaceState(row); return <li key={row.workspace_ref}><strong>{state.label}</strong><span>{row.workspace}</span><small>{state.detail}</small></li>; })}</ul> : null}<button type="button" onClick={() => { onClose(); onNavigate("/?v=onboarding&connection_view=add"); }}>查看机器接入</button></aside> : null}
+      {!readyProjects.length ? <aside className="oc-m9-start-blocker" role="status"><strong>还没有可启动的 Project</strong><p>请在目标机器的目录中通过 Agent 创建 Project。创建时确认一次目录，之后从这里直接选 Project 即可。</p></aside> : null}
       {agentSourceProblem || noAgents ? <aside className="oc-m9-start-blocker" role="status"><strong>{agentSourceProblem ? "Agent 运行服务暂不可用" : "还没有可用 Agent"}</strong><p>{agentSourceProblem ?? "请先接入至少一个 Agent，再开始新的工作现场。"}</p></aside> : null}
-      {selectedWorkspace && selectedAgent ? <div className="oc-m9-start-route" aria-label="即将创建的工作现场"><span>{projectLabel(project)}</span><i aria-hidden>→</i><span>{machineName ?? shortMachine(selectedWorkspace.machine_ref)}</span><i aria-hidden>→</i><span>{selectedAgent.name ?? selectedAgent.ref}</span><em>不创建 Task</em></div> : null}
+      {selectedProject?.workspace && selectedAgent ? <div className="oc-m9-start-route" aria-label="即将创建的工作现场"><span>{projectLabel(project)}</span><i aria-hidden>→</i><span>{machineName ?? shortMachine(selectedProject.workspace.machine_ref)}</span><i aria-hidden>→</i><span>{selectedAgent.name ?? selectedAgent.ref}</span><em>使用 Project 固定目录 · 不创建 Task</em></div> : null}
       {start.isError ? <p className="oc-m9-start-error" role="alert">{start.error instanceof Error ? start.error.message : "无法创建工作现场"}</p> : null}
-      <footer><button type="button" onClick={onClose}>取消</button><button type="submit" className="oc-m9-start-submit" disabled={start.isPending || !project || !workspaceRef || !agentRef}>{start.isPending ? "正在建立现场…" : "进入工作现场"}</button></footer>
+      <footer><button type="button" onClick={onClose}>取消</button><button type="submit" className="oc-m9-start-submit" disabled={start.isPending || !project || !agentRef}>{start.isPending ? "正在建立现场…" : "进入工作现场"}</button></footer>
     </form>
   </dialog>;
 }

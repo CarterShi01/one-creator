@@ -74,12 +74,12 @@ class ProjectWorkspaceApplication:
                           root_fingerprint: str, project: str | None = None,
                           observed_by: str = "oc-agent",
                           provider_host_ref: str | None = None) -> dict:
-        """Record the current explicit ``oc agent`` root without selecting it.
+        """Record the current explicit ``oc agent`` root.
 
         A client-device may observe its own path.  Project association becomes
         trusted only when the existing Project Binding receipt proves the same
-        Machine and root; this operation never changes the Project's selected
-        automation workspace.
+        Machine and root.  The first active bound root becomes the Project's
+        fixed execution route; later observations never switch that route.
         """
         actor = self._infrastructure_manager()
         machine = str(machine_ref).strip()
@@ -144,7 +144,18 @@ class ProjectWorkspaceApplication:
             row, expected_revision=current.revision if current else None,
         )
         self._audit_instance("workspace-observed", row, actor.principal_id)
-        return {"created": created, "workspace": self._public_instance(row, actor)}
+        route = None
+        if (slug and bound and lifecycle_state == "active"
+                and self.repository.workspace(slug) is None):
+            route = self.select_workspace(
+                project=slug, workspace_ref=row.workspace_ref,
+                expected_revision=None,
+            )["workspace"]
+        return {
+            "created": created,
+            "workspace": self._public_instance(row, actor),
+            "project_workspace": route,
+        }
 
     def get_workspace(self, project: str) -> dict:
         slug = self._authorize_project(project)

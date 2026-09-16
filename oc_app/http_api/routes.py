@@ -64,7 +64,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/hands/task-sessions/attach", "task_sessions_api", "attach", 201),
     ApiRoute("POST", "/v1/hands/task-sessions/activate", "task_sessions_api", "activate"),
     ApiRoute("POST", "/v1/hands/task-sessions/release", "task_sessions_api", "release"),
-    ApiRoute("POST", "/v1/projects", "project_api", "upsert_project", 201),
     ApiRoute("GET", "/v1/project-documents/policy", "project_api", "get_document_policy"),
     ApiRoute("POST", "/v1/project-documents/policy", "project_api", "replace_document_policy"),
     ApiRoute("GET", "/v1/project-documents/target", "project_api", "resolve_document_target"),

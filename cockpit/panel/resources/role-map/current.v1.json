@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:ed2a330976f8eacdb089596c6d10f634c0d7df7ad02f470bb3de64ea78de37c6",
+  "content_digest": "sha256:1a4714a7fd54e93a2ca89b71b4d02254e77d70dd6e38c24a85537e73a8279c52",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 66,
         "skill": 47,
-        "tool": 272
+        "tool": 273
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -537,7 +537,7 @@
         },
         {
           "description": "Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.",
-          "instructions": "Projects point to active Areas and Goals. Read first; updates require the revision read. Enter the `knowledge` child Role to read curated documents, govern six-genre policy, or process promotion review and receipts. Workspace binding, observation, and automation selection are separate lifecycle steps: issue binding evidence first, observe through the OC Client, then select a route. New candidates originate in a Root Task Publication.",
+          "instructions": "Projects point to active Areas and Goals. Read first; updates require the revision read. Enter the `knowledge` child Role to read curated documents, govern six-genre policy, or process promotion review and receipts. New Project creation requires Agent-inspected Workspace identity; the OC Client applies the binding, observes it, and fixes the first route as one completion flow. New candidates originate in a Root Task Publication.",
           "name": "project",
           "post_process": null,
           "pre_process": null,
@@ -838,7 +838,140 @@
               "uses": []
             },
             {
-              "description": "Create or revise a Project under CAS.",
+              "description": "Create a Project with a required Agent-inspected directory binding. The returned ticket must be applied locally to finish creation.",
+              "input_schema": {
+                "properties": {
+                  "area": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "category": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "division": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "expected_state_digest": {
+                    "type": "string"
+                  },
+                  "goals": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "machine_ref": {
+                    "type": "string"
+                  },
+                  "members": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "request_digest": {
+                    "type": "string"
+                  },
+                  "root_fingerprint": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "workflow_ref": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "slug",
+                  "root_fingerprint",
+                  "machine_ref",
+                  "target_id",
+                  "expected_state_digest",
+                  "request_digest"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "create-project",
+              "read_only": false,
+              "ref": "project/create-project",
+              "uses": []
+            },
+            {
+              "description": "Revise an existing Project declaration under CAS.",
               "input_schema": {
                 "properties": {
                   "area": {
@@ -886,15 +1019,7 @@
                     "default": null
                   },
                   "expected_revision": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "type": "integer"
                   },
                   "goals": {
                     "anyOf": [
@@ -940,14 +1065,15 @@
                   }
                 },
                 "required": [
-                  "slug"
+                  "slug",
+                  "expected_revision"
                 ],
                 "type": "object"
               },
               "kind": "tool",
-              "name": "upsert-project",
+              "name": "update-project",
               "read_only": false,
-              "ref": "project/upsert-project",
+              "ref": "project/update-project",
               "uses": []
             },
             {

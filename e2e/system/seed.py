@@ -26,7 +26,7 @@ from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectR
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
-from oc_app.modules.project.domain.workspace import WorkspaceInstance, workspace_ref
+from oc_app.modules.project.domain.workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.team.adapters.learning_filesystem import LearningRepository
@@ -121,15 +121,17 @@ def seed(root: Path) -> None:
     )
 
     # Runtime configuration begins with facts that are normally produced by
-    # `oc agent` plus Project Binding. The browser owns every control-plane
-    # decision under test: creating/enabling the Runner, selecting this bound
-    # Workspace and enabling the Project policy.
+    # `oc agent` plus the required Project Binding.  The completed Agent-side
+    # creation already fixed this Workspace; the browser only configures the
+    # default Runner and enables the automation policy.
     machine_ref = "machine://core-host"
     workspace = "/workspaces/system-e2e"
     root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
-    ObjectDbProjectWorkspaceRepository(factory=runtime.relational).put_instance(
+    workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)
+    ref = workspace_ref(machine_ref, workspace)
+    workspace_repository.put_instance(
         WorkspaceInstance(
-            workspace_ref=workspace_ref(machine_ref, workspace),
+            workspace_ref=ref,
             machine_ref=machine_ref,
             workspace=workspace,
             project=FIXTURE_PROJECT,
@@ -139,6 +141,17 @@ def seed(root: Path) -> None:
             revision=1,
             first_seen_at=timestamp,
             last_seen_at=timestamp,
+        ),
+        expected_revision=None,
+    )
+    workspace_repository.put(
+        ProjectWorkspace(
+            project=FIXTURE_PROJECT, workspace_ref=ref,
+            machine_ref=machine_ref, workspace=workspace,
+            verification="confirmed", root_fingerprint=root_fingerprint,
+            revision=1, created_by=f"principal://{FIXTURE_USER}",
+            updated_by=f"principal://{FIXTURE_USER}",
+            created_at=timestamp, updated_at=timestamp,
         ),
         expected_revision=None,
     )

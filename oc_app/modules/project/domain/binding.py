@@ -11,6 +11,7 @@ class ProjectBindingManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schema_version: Literal["oc.project-binding.manifest/1"] = "oc.project-binding.manifest/1"
+    operation: Literal["create", "bind"] = "bind"
     ticket_id: str = Field(pattern=r"^pbt_[a-f0-9]{32}$")
     request_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     workflow_ref: str | None = Field(default=None, max_length=300)

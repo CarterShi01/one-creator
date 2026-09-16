@@ -212,10 +212,10 @@ export const m9RuntimeCenterFixture = {
   schema_version: "oc.runtime-center/3",
   observed_at: "2026-09-04T14:00:00+08:00",
   partial: false,
-  summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 0, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
+  summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 1, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
   worker: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00", deployments: [{ name: "automation-scan", availability: "ready", paused: false }], last_scan: { state: "completed", started_at: "2026-09-04T13:59:00+08:00" } },
   sources: { omnigent: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, prefect: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, team: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" } },
-  projects: [{ project: "algorithm_practice", enabled: true, max_concurrency: 1, revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace: "/srv/projects/algorithm_practice", root_fingerprint: null, verification: "unverified", lifecycle_state: "active", revision: 3 } }],
+  projects: [{ project: "algorithm_practice", session_ready: true, enabled: true, max_concurrency: 1, revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace_ref: "workspace://fixture", workspace: "/srv/projects/algorithm_practice", root_fingerprint: "a".repeat(64), verification: "confirmed", lifecycle_state: "active", revision: 3 } }],
   runners: [{ runner_ref: "runner-main", name: "Primary Runner", machine_ref: "machine://core", hand: "claude-code", agent_ref: "agent://founder", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 2, active_count: 1, resolved_host_ref: "host://core", resolved_agent_harness: "claude-code", revision: 4 }],
   team: { profiles: [{ name: "operator", hand: "claude-code", project: "one-creator", description: "维护运行链路" }], hands: [{ name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] }] },
   resources: { agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code", registered: true, routable: true, active: true }], hosts: [{ ref: "host://core", name: "Core Host", status: "online", online: true, active_sessions: 1, waiting_human: 1 }], harnesses: [{ ref: "harness://claude-code", label: "Claude Code", auth: "account" }] },
@@ -239,7 +239,6 @@ export async function mockM9WorkbenchApi(page: Page) {
   await page.route("**/api/runtime/runners/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
   await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
   await page.route("**/api/projects/*/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));
-  await page.route("**/api/projects/*/workspace", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-workspace-write" } }) }));
   await page.route("https://runtime.example.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main><h1>Omnigent Provider Fixture</h1><nav>Terminal · Files · Transcript · Diff</nav><button>Download artifact</button></main></body></html>" }));
 }
 
