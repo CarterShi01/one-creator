@@ -229,7 +229,7 @@ _oc_app_base() {
 
 # ── 远端路:拉 bundle → 解包 → applier(repo-less;§2 client-server)────────────────
 _remote_apply() {
-  local hand="$1" base bundle_url tmp
+  local hand="$1" base bundle_url tmp status deadline retry_seconds
   base="$(_oc_app_base)" || return 1
   export OC_APP_BASE_URL="$base"
   export OC_VERIFY_MCP_AFTER_PREPARE=1
@@ -237,8 +237,26 @@ _remote_apply() {
   command -v curl >/dev/null 2>&1 || { echo "✗ 需要 curl 拉 bundle(装 curl 或用有 repo 的机)"; return 1; }
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   echo "· 连大脑 · 拉装备:$bundle_url"
-  if ! curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$bundle_url" -o "$tmp/bundle.tar.gz"; then
+  # A newly issued Hand credential may take up to the public gateway's
+  # admission-cache interval to appear. Retrying 401 here keeps one device
+  # authorization + one `oc join` transaction resumable instead of issuing a
+  # fresh Hand token on every manual retry.
+  retry_seconds="${OC_BUNDLE_ADMISSION_RETRY_SECONDS:-70}"
+  case "$retry_seconds" in ''|*[!0-9]*) retry_seconds=70;; esac
+  deadline=$(( $(date +%s) + retry_seconds ))
+  while :; do
+    status="$(curl -sS -o "$tmp/bundle.tar.gz" -w '%{http_code}' \
+      ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$bundle_url" || true)"
+    [ "$status" = 200 ] && break
+    if [ "$status" != 401 ] || [ -z "${OC_TOKEN:-}" ] || [ "$(date +%s)" -ge "$deadline" ]; then
+      break
+    fi
+    echo "· 等待公网准入同步（新 Hand 凭据最多约 60 秒）…"
+    sleep 2
+  done
+  if [ "$status" != 200 ]; then
     echo "✗ 拉 bundle 失败。按可能性排:"
+    [ "$status" = 401 ] && echo "    · 新 Hand 凭据未在公网准入窗口内同步"
     echo "    · 经公网网关但没设 OC_TOKEN(网关会 401)→ export OC_TOKEN=<准入 token>"
     echo "    · token 已被吊销(私域 admission.py revoke)→ 找创始人重发"
     echo "    · OC_APP_BASE_URL 不对 / OC App 未起 / 网络不可达"
