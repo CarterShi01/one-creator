@@ -12,6 +12,7 @@ RUN apt-get update \
        prefect==3.8.3 \
        pydantic==2.13.4 \
        PyYAML==6.0.3 \
+       'pywebpush>=2.5,<3' \
       'jsonschema>=4.18,<5' \
        uvicorn==0.52.4 \
        'git+https://github.com/microsoft/SkillOpt.git@db46cd9ae7ce12f1dbd73c945185816aa738751d'
