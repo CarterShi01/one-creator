@@ -18,8 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class Handler(BaseHTTPRequestHandler):
     seen: list[dict] = []
+    requests = 0
+    transient_initialize_failures = 1
 
     def do_POST(self) -> None:  # noqa: N802
+        Handler.requests += 1
         expected = {
             "/mcp": "private-hand-token",
             "/architecture/mcp": "private-architecture-token",
@@ -27,6 +30,16 @@ class Handler(BaseHTTPRequestHandler):
         assert self.path in expected
         assert self.headers.get("Authorization") == "Bearer " + expected[self.path]
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if (body.get("method") == "initialize"
+                and Handler.transient_initialize_failures > 0):
+            Handler.transient_initialize_failures -= 1
+            payload = b'{"error":"temporarily_unavailable"}'
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         Handler.seen.append({"body": body, "session": self.headers.get("Mcp-Session-Id")})
         response = {"jsonrpc": "2.0", "id": body.get("id"), "result": {"ok": True}}
         payload = json.dumps(response, separators=(",", ":")).encode()
@@ -48,6 +61,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> int:
     Handler.seen = []
+    Handler.requests = 0
+    Handler.transient_initialize_failures = 1
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -73,7 +88,10 @@ def main() -> int:
                 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
             ]
-            environment = {**os.environ, "HOME": str(home), "PYTHONPATH": str(ROOT)}
+            environment = {
+                **os.environ, "HOME": str(home), "PYTHONPATH": str(ROOT),
+                "OC_MCP_INITIALIZE_RETRY_DELAY": "0",
+            }
             environment.pop("OC_TOKEN", None)
             environment.pop("OC_APP_BASE_URL", None)
             result = subprocess.run(
@@ -86,7 +104,9 @@ def main() -> int:
             assert [row["id"] for row in replies] == [1, 2]
             assert Handler.seen[0]["session"] is None
             assert Handler.seen[1]["session"] == "session-1"
+            assert Handler.requests == 3, "initialize should retry one transient 503"
             Handler.seen = []
+            Handler.transient_initialize_failures = 0
             result = subprocess.run(
                 [sys.executable, "-m", "distribution.client.mcp_bridge",
                  "--surface", "architecture"], cwd=ROOT,

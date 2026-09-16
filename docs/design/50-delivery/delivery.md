@@ -4,7 +4,7 @@ title: "交付与分发架构"
 status: current
 summary: "Distribution 只安装 Hand 连接 OC App 所需的静态引导物；服务端自动化不下发到客户端。"
 canon: delivery
-last_reconciled: "2026-09-04"
+last_reconciled: "2026-09-16"
 owns: [distribution]
 acceptance_questions:
   - "Distribution 会安装哪些静态引导物，又不会复制哪些业务正文？"
@@ -19,8 +19,9 @@ acceptance_questions:
 术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)。
 
 Distribution 把 Claude Code、Codex、Hermes 等 Hand 连接到 OC App 的 live MCP endpoint。它只管理
-宿主无法在线获得的 MCP 注册、plugin/marketplace manifest 和必要 lifecycle hook，不打包业务 Role、
-Profile、Task 状态或服务端执行器。
+宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务
+Role、Profile、Task 状态或服务端执行器。Codex 直接写官方原生 MCP registry；OC 的五个 Contexture
+工具不依赖本地 plugin 或 marketplace。
 
 ```text
 capability manifest → resolve → plan → render → package

@@ -5,16 +5,12 @@ capabilities:
   mcp_registration: native
   lifecycle_bindings: emulated
 adapters:
-  lifecycle_bindings: codex-plugin-session-hook
+  lifecycle_bindings: oc-agent-managed-session-runtime
 project_context: {strategy: native}
 install:
   root_env: OC_CODEX_MARKETPLACE_ROOT
   default_root: .oc/marketplaces/one-creator
-  native_validator: [codex-plugin-validator]
-plugin:
-  manifest: plugins/one-creator/.codex-plugin/plugin.json
-  discovery: local-marketplace
-  marketplace_name: one-creator-local
+  native_validator: [codex, mcp, get]
 uninstall:
   # See claude-code.yaml for the root vocabulary and why runtime paths must be
   # declared: the ledger only knows what apply wrote.

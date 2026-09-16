@@ -67,14 +67,19 @@ def codex(temp: Path) -> None:
     assert apply(package, root, state) == "noop"
     (home / ".codex").mkdir(parents=True)
     env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
-    run(["codex", "plugin", "marketplace", "add", str(root), "--json"], env=env)
-    run(["codex", "plugin", "add", "one-creator@one-creator-local", "--json"], env=env)
-    listed = json.loads(run(["codex", "plugin", "list", "--json"], env=env).stdout)
-    assert "one-creator" in json.dumps(listed)
-    assert not (root / "plugins" / "one-creator" / "hooks").exists()
-    run(["codex", "plugin", "remove", "one-creator@one-creator-local", "--json"], env=env)
-    run(["codex", "plugin", "marketplace", "remove", "one-creator-local", "--json"], env=env)
-    print("✓ Codex: package apply/noop + local marketplace")
+    registration = json.loads((root / "mcp-registration.json").read_text())
+    server = registration["servers"]["oc-app"]
+    run(["codex", "mcp", "add", "oc-app", "--", server["command"], *server["args"]], env=env)
+    configured = json.loads(run(["codex", "mcp", "get", "oc-app", "--json"], env=env).stdout)
+    assert configured["enabled"] is True
+    assert configured["transport"] == {
+        "type": "stdio", "command": "oc", "args": ["mcp", "proxy", "--hand", "codex"],
+        "env": None, "env_vars": [], "cwd": None,
+    }
+    assert not (root / ".agents" / "plugins" / "marketplace.json").exists()
+    assert not (root / "plugins").exists()
+    run(["codex", "mcp", "remove", "oc-app"], env=env)
+    print("✓ Codex: package apply/noop + native MCP registry")
 
 
 def hermes(temp: Path) -> None:

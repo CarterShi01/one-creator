@@ -1,26 +1,17 @@
 """Deterministic per-target renderer for the bootstrap installation.
 
 The tree carries only what a host cannot get live from oc_app: the MCP
-registration, the plugin/marketplace manifest, the host-native lifecycle hooks,
-and the installation plan.  Agent interface content (profiles, commands, skills)
-is served live over MCP and is no longer rendered here.
+registration declaration, any host-native bootstrap manifest, and the
+installation plan. Agent interface content (profiles, commands, skills) is
+served live over MCP and is no longer rendered here.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import sys
-from pathlib import Path
-
 import yaml
 
 from model.rendered_tree import RenderedFile, RenderedTree
-
-
-DIST = Path(__file__).resolve().parents[1]
-if str(DIST / "targets") not in sys.path:
-    sys.path.insert(0, str(DIST / "targets"))
-from loader import load as load_target  # noqa:E402
 
 TARGET_HAND = {"claude-code": "claude-code", "codex": "codex", "hermes": "hermes"}
 
@@ -41,27 +32,19 @@ def render(plan, target: str | None = None) -> RenderedTree:
                                                         architecture=architecture)),
                                   "distribution://plugin"))
     elif target == "codex":
-        prefix = "plugins/one-creator"
         codex_mcp = {ref.split("/")[-1]: _codex_server_config(
             server, client_bridge=_client_bridge(server, "codex"))
                      for ref, server in server_map.items()}
-        files.append(RenderedFile(f"{prefix}/.mcp.json", _json({"mcp_servers": codex_mcp}),
-                                  "distribution://mcp"))
-        files.append(RenderedFile(f"{prefix}/.codex-plugin/plugin.json",
-                                  _json(_plugin_manifest(target, plan.release_digest,
-                                                        architecture=architecture)),
-                                  "distribution://plugin"))
-        marketplace = {
-            "name": load_target(target)["plugin"]["marketplace_name"],
-            "interface": {"displayName": "One Creator"},
-            "plugins": [{"name": "one-creator",
-                         "source": {"source": "local", "path": "./plugins/one-creator"},
-                         "policy": {"installation": "AVAILABLE",
-                                    "authentication": "ON_INSTALL"},
-                         "category": "Productivity"}],
-        }
-        files.append(RenderedFile(".agents/plugins/marketplace.json", _json(marketplace),
-                                  "distribution://marketplace"))
+        # Codex has a first-class global MCP registry. Keep the desired state in
+        # OC's owned tree, then let the CLI lifecycle adapter reconcile it with
+        # `codex mcp add`. A plugin/marketplace would only add a second discovery
+        # layer and makes the five Contexture tools disappear when that plugin
+        # is not selected or loaded.
+        files.append(RenderedFile(
+            "mcp-registration.json",
+            _json({"schema": "oc.native-mcp-registration/1", "servers": codex_mcp}),
+            "distribution://mcp",
+        ))
     else:  # hermes: register oc_app at a base config, not per-profile
         hermes_mcp = {ref.split("/")[-1]: _hermes_server_config(server)
                       for ref, server in server_map.items()}
@@ -110,22 +93,6 @@ def _plugin_manifest(
         "author": {"name": "One Creator"},
         "license": "Proprietary",
     }
-    if target == "codex":
-        manifest.update({
-            "mcpServers": "./.mcp.json",
-            "interface": {"displayName": "One Creator",
-                          "shortDescription": (
-                              "OC Architecture/Brain" if architecture else "OC agent interface"
-                          ),
-                          "longDescription": (
-                              "Read-only architecture decisions over the isolated OC disclosure endpoint."
-                              if architecture else
-                              "OC roles, workflows and tools served live over the oc_app MCP endpoint."
-                          ),
-                          "developerName": "One Creator", "category": "Productivity",
-                          "capabilities": (["Interactive", "Read"] if architecture
-                                           else ["Interactive", "Read", "Write"])},
-        })
     return manifest
 
 

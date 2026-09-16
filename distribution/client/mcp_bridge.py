@@ -11,6 +11,7 @@ import json
 import argparse
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -79,27 +80,68 @@ def run(hand: str = "claude-code", surface: str = "runtime") -> int:
         identifier = message.get("id")
         try:
             endpoint, token = _connection(hand, surface)
-            headers = {
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json, text/event-stream",
-                "Content-Type": "application/json",
-            }
-            if session_id:
-                headers["Mcp-Session-Id"] = session_id
-            request = urllib.request.Request(endpoint, method="POST", data=raw, headers=headers)
-            with urllib.request.urlopen(request, timeout=30) as response:
-                session_id = response.headers.get("Mcp-Session-Id", session_id)
-                values = _events(response.read(), response.headers.get("Content-Type", ""))
-        except urllib.error.HTTPError as error:
-            # Remote response bodies may contain private policy detail.  Keep the
-            # local protocol error bounded and never include credentials.
-            values = [_error(identifier, f"OC App MCP returned HTTP {error.code}")]
         except (OSError, RuntimeError) as error:
-            values = [_error(identifier, str(error))]
+            sys.stdout.buffer.write(_error(identifier, str(error)) + b"\n")
+            sys.stdout.buffer.flush()
+            continue
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        }
+        if session_id:
+            headers["Mcp-Session-Id"] = session_id
+        attempts = _initialize_attempts() if message.get("method") == "initialize" else 1
+        values = []
+        for attempt in range(attempts):
+            try:
+                request = urllib.request.Request(
+                    endpoint, method="POST", data=raw, headers=headers,
+                )
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    session_id = response.headers.get("Mcp-Session-Id", session_id)
+                    values = _events(
+                        response.read(), response.headers.get("Content-Type", ""),
+                    )
+                break
+            except urllib.error.HTTPError as error:
+                if error.code in {502, 503, 504} and attempt + 1 < attempts:
+                    time.sleep(_initialize_retry_delay(attempt))
+                    continue
+                # Remote response bodies may contain private policy detail. Keep
+                # the local protocol error bounded and never include credentials.
+                values = [_error(identifier, f"OC App MCP returned HTTP {error.code}")]
+                break
+            except OSError as error:
+                if attempt + 1 < attempts:
+                    time.sleep(_initialize_retry_delay(attempt))
+                    continue
+                values = [_error(identifier, str(error))]
+                break
+            except RuntimeError as error:
+                values = [_error(identifier, str(error))]
+                break
         for value in values:
             sys.stdout.buffer.write(value + b"\n")
         sys.stdout.buffer.flush()
     return 0
+
+
+def _initialize_attempts() -> int:
+    try:
+        return max(1, min(5, int(os.environ.get("OC_MCP_INITIALIZE_ATTEMPTS", "3"))))
+    except ValueError:
+        return 3
+
+
+def _initialize_retry_delay(attempt: int) -> float:
+    try:
+        base = max(0.0, min(2.0, float(
+            os.environ.get("OC_MCP_INITIALIZE_RETRY_DELAY", "0.2")
+        )))
+    except ValueError:
+        base = 0.2
+    return base * (attempt + 1)
 
 
 def main(argv: list[str] | None = None) -> int:

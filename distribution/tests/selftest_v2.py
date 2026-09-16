@@ -2,8 +2,8 @@
 """Distribution bootstrap-installer contract tests.
 
 distribution no longer compiles an agent interface; it registers the live oc_app
-MCP endpoint and manages the host-native bootstrap (MCP registration, plugin
-manifest) with a reversible owned-file transaction. These tests
+MCP endpoint and manages the host-native bootstrap with a reversible owned-file
+transaction. These tests
 pin the bootstrap surface per target and the transaction contract.
 """
 import hashlib,json,shutil,stat,subprocess,sys,tarfile,tempfile
@@ -67,18 +67,15 @@ def main():
                 chk("Claude ships only declarative Hand integration",
                     paths=={".claude-plugin/plugin.json",".mcp.json"})
             if target=="codex":
-                codex_mcp=json.loads(_body(tree,"plugins/one-creator/.mcp.json"))["mcp_servers"]["oc-app"]
+                registration=json.loads(_body(tree,"mcp-registration.json"))
+                codex_mcp=registration["servers"]["oc-app"]
                 chk("Codex delegates endpoint and credential loading to OC Client",
                     codex_mcp=={"command":"oc","args":[
                         "mcp","proxy","--hand","codex"]})
-                plugin=json.loads(_body(tree,"plugins/one-creator/.codex-plugin/plugin.json"))
-                chk("Codex plugin has no duplicate lifecycle telemetry hook",
-                    "hooks" not in plugin)
-                chk("Codex publishes a local marketplace",".agents/plugins/marketplace.json" in paths)
-                chk("Codex Hand payload contains declarations, not helper implementations",
-                    paths=={".agents/plugins/marketplace.json",
-                            "plugins/one-creator/.codex-plugin/plugin.json",
-                            "plugins/one-creator/.mcp.json"})
+                chk("Codex registration declaration has an explicit schema",
+                    registration["schema"]=="oc.native-mcp-registration/1")
+                chk("Codex Hand payload needs no plugin or marketplace",
+                    paths=={"mcp-registration.json"})
             if target=="hermes":
                 hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
                 chk("Hermes registers oc_app at a base config over authenticated HTTP",

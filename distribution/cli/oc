@@ -103,13 +103,66 @@ _local_apply() {
   _apply_unpacked "$target" "$tmp" "$root" "$state"
 }
 
-_codex_market_present() {
-  CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace list --json 2>/dev/null \
-    | python3 -c 'import json,sys; d=json.load(sys.stdin); raise SystemExit(0 if any(x.get("name")=="one-creator-local" for x in d.get("marketplaces",[])) else 1)'
+_codex_home() {
+  # Omnigent gives a running Codex session an isolated CODEX_HOME. Sync and
+  # leave manage the user's durable Codex installation, never that transient
+  # session clone. OC_CODEX_HOME is the explicit test/custom-install override.
+  printf '%s\n' "${OC_CODEX_HOME:-$HOME/.codex}"
+}
+
+_codex_registration_spec() { # root -> name, command, args (one value per line)
+  python3 - "$1/mcp-registration.json" <<'PY'
+import json,pathlib,sys
+path=pathlib.Path(sys.argv[1])
+doc=json.loads(path.read_text(encoding="utf-8"))
+if doc.get("schema") != "oc.native-mcp-registration/1":
+    raise SystemExit("invalid Codex MCP registration declaration")
+servers=doc.get("servers") or {}
+if len(servers) != 1:
+    raise SystemExit("Codex MCP registration must declare exactly one server")
+name,transport=next(iter(servers.items()))
+command=transport.get("command")
+args=transport.get("args") or []
+if not isinstance(name,str) or not name or not isinstance(command,str) or not command:
+    raise SystemExit("invalid Codex MCP stdio declaration")
+if not isinstance(args,list) or not all(isinstance(value,str) for value in args):
+    raise SystemExit("invalid Codex MCP stdio args")
+print(name); print(command); print(*args,sep="\n")
+PY
+}
+
+_codex_mcp_matches() { # root
+  local root="$1" codex_home name actual
+  local -a spec
+  mapfile -t spec < <(_codex_registration_spec "$root") || return 1
+  name="${spec[0]:-}"; [ -n "$name" ] || return 1
+  codex_home="$(_codex_home)"
+  actual="$(CODEX_HOME="$codex_home" codex mcp get "$name" --json 2>/dev/null)" || return 1
+  python3 - "$root/mcp-registration.json" "$name" "$actual" <<'PY'
+import json,pathlib,sys
+desired=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["servers"][sys.argv[2]]
+actual=json.loads(sys.argv[3])
+transport=actual.get("transport") or {}
+raise SystemExit(0 if (
+    actual.get("enabled") is True
+    and transport.get("type") == "stdio"
+    and transport.get("command") == desired.get("command")
+    and transport.get("args") == desired.get("args", [])
+) else 1)
+PY
+}
+
+_codex_legacy_cleanup() {
+  local codex_home
+  command -v codex >/dev/null 2>&1 || return 0
+  codex_home="$(_codex_home)"
+  CODEX_HOME="$codex_home" codex plugin remove one-creator@one-creator-local --json >/dev/null 2>&1 || true
+  CODEX_HOME="$codex_home" codex plugin marketplace remove one-creator-local --json >/dev/null 2>&1 || true
 }
 
 _native_reconcile() { # target root
-  local target="$1" root="$2"
+  local target="$1" root="$2" codex_home name
+  local -a spec command
   case "$target" in
     claude-code)
       command -v claude >/dev/null 2>&1 || { echo "✗ Claude Code CLI 不可达"; return 1; }
@@ -117,26 +170,41 @@ _native_reconcile() { # target root
       ;;
     codex)
       command -v codex >/dev/null 2>&1 || { echo "✗ Codex CLI 不可达"; return 1; }
-      mkdir -p "${CODEX_HOME:-$HOME/.codex}"
-      OC_NATIVE_MARKET_ADDED=0
-      if ! _codex_market_present; then OC_NATIVE_MARKET_ADDED=1; fi
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace add "$root" --json >/dev/null
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin add one-creator@one-creator-local --json >/dev/null
+      mapfile -t spec < <(_codex_registration_spec "$root") || return 1
+      name="${spec[0]:-}"; [ -n "$name" ] || return 1
+      command=("${spec[@]:1}")
+      codex_home="$(_codex_home)"; mkdir -p "$codex_home"
+      OC_NATIVE_MCP_ADDED=""
+      if CODEX_HOME="$codex_home" codex mcp get "$name" --json >/dev/null 2>&1; then
+        if ! _codex_mcp_matches "$root"; then
+          echo "✗ Codex 已有同名但非 OC 管理的 MCP 注册:$name；拒绝覆盖" >&2
+          return 1
+        fi
+      else
+        CODEX_HOME="$codex_home" codex mcp add "$name" -- "${command[@]}" >/dev/null
+        OC_NATIVE_MCP_ADDED="$name"
+      fi
+      _codex_mcp_matches "$root" || {
+        echo "✗ Codex MCP 原生注册校验失败:$name" >&2
+        return 1
+      }
       ;;
     *) echo "✗ 无原生 reconcile adapter:$target"; return 1 ;;
   esac
 }
 
 _native_rollback() { # target root; files have already been restored
-  local target="$1" root="$2"
-  if [ "$target" = codex ] && command -v codex >/dev/null 2>&1; then
-    if [ "${OC_NATIVE_MARKET_ADDED:-0}" = 1 ]; then
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin remove one-creator@one-creator-local --json >/dev/null 2>&1 || true
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace remove one-creator-local --json >/dev/null 2>&1 || true
-    elif [ -f "$root/.agents/plugins/marketplace.json" ]; then
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin add one-creator@one-creator-local --json >/dev/null 2>&1 || true
-    fi
+  local target="$1" root="$2" codex_home
+  if [ "$target" = codex ] && [ -n "${OC_NATIVE_MCP_ADDED:-}" ] \
+     && command -v codex >/dev/null 2>&1; then
+    codex_home="$(_codex_home)"
+    CODEX_HOME="$codex_home" codex mcp remove "$OC_NATIVE_MCP_ADDED" >/dev/null 2>&1 || true
+    OC_NATIVE_MCP_ADDED=""
   fi
+}
+
+_native_finalize() { # target
+  [ "$1" != codex ] || _codex_legacy_cleanup
 }
 
 _verify_mcp() {
@@ -172,6 +240,7 @@ _apply_unpacked() { # target unpack root state
         return 1
       fi
       [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase commit >/dev/null
+      _native_finalize "$target"
       echo "noop"
       ;;
     prepared)
@@ -190,6 +259,7 @@ _apply_unpacked() { # target unpack root state
           return 1
         fi
         [ "$migration_phase" != prepared ] || python3 "$unpack/migrate-v1.py" --config-root "$cc_root" --state "$state" --phase commit >/dev/null
+        _native_finalize "$target"
       else
         python3 "$unpack/apply.py" --root "$root" --state "$state" --phase rollback >/dev/null 2>&1 || true
         _native_rollback "$target" "$root"
@@ -801,8 +871,8 @@ cmd_doctor() {
   else
     echo "  装备 release:无(在 Agent 内运行 /oc repair)"
   fi
-  # MCP 声明属于插件/marketplace release，不再写用户全局注册表。这里同时验证
-  # 原生发现形态和实际 Brain 端点，避免“文件在但链路死”的假绿。
+  # 同时验证宿主原生发现形态和实际 OC App 端点，避免“声明文件在但
+  # Codex 注册表没有”或“注册存在但链路死”的假绿。
   if [ "$hand" = pi ]; then
     :
   elif [ -n "$root" ] && [ -f "$state" ]; then
@@ -811,9 +881,9 @@ cmd_doctor() {
             && claude plugin validate --strict "$root" >/dev/null 2>&1 \
             && echo "  Agent 接口:✓ Claude plugin 可发现" \
             || echo "  Agent 接口:✗ Claude plugin 校验失败" ;;
-      codex) [ -f "$root/.agents/plugins/marketplace.json" ] && _codex_market_present \
-            && echo "  Agent 接口:✓ Codex marketplace 可发现" \
-            || echo "  Agent 接口:✗ Codex marketplace 未注册" ;;
+      codex) [ -f "$root/mcp-registration.json" ] && _codex_mcp_matches "$root" \
+            && echo "  Agent 接口:✓ Codex 原生 MCP 已注册" \
+            || echo "  Agent 接口:✗ Codex 原生 MCP 缺失或漂移" ;;
     esac
   else
     echo "  Agent 接口:✗ 未安装或 ledger 缺失(在 Agent 内运行 /oc repair)"
@@ -861,13 +931,16 @@ EOF
     || echo "  legacy credential:⚠ account-session awaits online repair migration"
 }
 
-_native_deregister() { # target root —— 原生面的反向 adapter(_native_reconcile 的镜像)
-  local target="$1" root="$2"
+_native_deregister() { # target root registration —— 原生面的反向 adapter
+  local target="$1" root="$2" registration="${3:-}" codex_home
   case "$target" in
     codex)
       command -v codex >/dev/null 2>&1 || return 0
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin remove one-creator@one-creator-local --json >/dev/null 2>&1 || true
-      CODEX_HOME="${CODEX_HOME:-$HOME/.codex}" codex plugin marketplace remove one-creator-local --json >/dev/null 2>&1 || true
+      codex_home="$(_codex_home)"
+      if [ -n "$registration" ]; then
+        CODEX_HOME="$codex_home" codex mcp remove "$registration" >/dev/null 2>&1 || true
+      fi
+      _codex_legacy_cleanup
       ;;
     claude-code) : ;;   # skills-dir plugin:目录没了就不再被发现,无注册表可摘
   esac
@@ -893,7 +966,7 @@ cmd_leave() {
   # oc leave —— Client install 的逆动词。**只读账本**:装的时候写下什么就摘什么,
   # 外加 target 描述符声明的运行期路径(账本天然claim不到,因为不是 apply 写的)。
   # 三条底线由 uninstall.py 守:凭证不碰、目录空了才收、symlink 只摘链接。
-  local yes=0 all=0 hand target root state remover repo tmp rules="" proj=""
+  local yes=0 all=0 hand target root state remover repo tmp rules="" proj="" native_registration=""
   while [ $# -gt 0 ]; do case "$1" in
     --yes) yes=1; shift;;
     --dry-run) yes=0; shift;;
@@ -957,6 +1030,16 @@ EOF
   fi
   [ -f "$remover" ] || { echo "✗ 找不到卸载器(账本旁 / repo / bundle 都没有)" >&2; return 1; }
 
+  # Capture the exact still-matching native registration before the owned
+  # declaration is removed. A user-modified same-name registration is retained.
+  if [ "$target" = codex ] && [ -f "$root/mcp-registration.json" ]; then
+    if _codex_mcp_matches "$root"; then
+      native_registration="$(_codex_registration_spec "$root" | sed -n '1p')"
+    else
+      echo "⚠ Codex MCP 注册已被用户修改；leave 将保留该同名注册" >&2
+    fi
+  fi
+
   # Project binding/cache is durable project metadata, not a Hand runtime file.
   # It is touched only when the caller explicitly names --project.
   set -- --state "$state" --install-root "$root" --target "$target"
@@ -966,7 +1049,7 @@ EOF
     return
   fi
   python3 "$remover" "$@" --yes || return 1
-  _native_deregister "$target" "$root"
+  _native_deregister "$target" "$root" "$native_registration"
   if _revoke_subject "$target"; then
     _forget_target "$target"
   else

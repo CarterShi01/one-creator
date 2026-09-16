@@ -50,8 +50,8 @@ Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Pr
 
 | 引导物 | 为什么必须静态 |
 | --- | --- |
-| MCP server 注册(`.mcp.json` / Codex config / Hermes `config.overrides`) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
-| plugin / marketplace 清单 | 宿主发现插件所需 |
+| MCP server 注册(`.mcp.json` / Codex 原生 MCP registry / Hermes `config.overrides`) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
+| Claude plugin 清单 | Claude Code 从 skills-dir 发现 MCP 声明所需 |
 
 agent 接口内容(profiles、commands、skills、operation filter、披露)**全部 live**,不再进包。
 
@@ -77,8 +77,8 @@ rendered-tree digest,避免 renderer 变化被误记成上游业务变化。
 ## 三个目标形态(都只装引导)
 
 - **Claude Code**:`.claude-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；命令与能力 live 走 MCP;
-- **Codex**:本地 marketplace + `.codex-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；
-  Codex 暂不消费 MCP prompt,命令期间经 MCP tool 可达,等上游补 `prompts/get`;
+- **Codex**:`oc sync` 通过官方 `codex mcp add` 注册 Client stdio bridge；本地 plugin/marketplace
+  不再是 MCP 可用性的前置条件；
 - **Hermes**:home 级 `config.overrides.yaml` 注册 oc-app(合并进 `config.yaml`,保留用户 key、
   权威设 `mcp_servers`),用户 config/session/memory 分离。
 
