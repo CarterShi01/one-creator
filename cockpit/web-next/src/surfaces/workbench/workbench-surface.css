@@ -120,7 +120,7 @@
 .oc-m9-schedule-status > div { display: grid; min-height: 112px; align-content: center; gap: var(--oc-space-2); padding: var(--oc-space-4); border-right: 1px solid var(--oc-color-line); }
 .oc-m9-schedule-status strong { font: 650 1.15rem/1.2 var(--oc-font-display); overflow-wrap: anywhere; }
 .oc-m9-schedule-status small { color: var(--oc-color-steel); }
-.oc-m9-provider { display: grid; height: calc(100dvh - 120px); min-height: 600px; grid-template-rows: auto auto minmax(0, 1fr); background: var(--oc-color-workspace); }
+.oc-m9-provider { display: grid; height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); background: var(--oc-color-workspace); }
 .oc-m9-provider > header { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: var(--oc-space-4); padding: var(--oc-space-2) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); color: var(--oc-color-graphite); background: var(--oc-color-instrument); }
 .oc-m9-provider-context { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 4px var(--oc-space-3); }
 .oc-m9-provider-context > span { flex-basis: 100%; }
