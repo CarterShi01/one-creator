@@ -21,10 +21,7 @@ services:
     networks:
     - hermes-net
   omnigent-server:
-    build:
-      context: ./vendor/omnigent
-      dockerfile: deploy/docker/Dockerfile
-    image: one-creator/omnigent-server:8ad8c7bd7
+    image: ghcr.io/omnigent-ai/omnigent-server:v0.14.0@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
     container_name: oc-omnigent-server
     environment:
     - DATABASE_URL=postgresql+psycopg://omnigent:${OC_OMNIGENT_POSTGRES_PASSWORD:-}@omnigent-postgres:5432/omnigent

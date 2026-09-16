@@ -3,7 +3,7 @@ id: omnigent
 status: optional
 kind: execution
 upstream: https://github.com/omnigent-ai/omnigent.git
-version: 8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e
+version: fc89a3ba3c4698a7d742343b443a7b2bdc01120a
 deploy: hands/providers/omnigent/compose.yaml#omnigent-server
 health: GET http://omnigent-server:8000/health
 state: storage://provider.omnigent.data + storage://provider.omnigent.postgres

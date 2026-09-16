@@ -54,7 +54,7 @@ cat >"$stage/manifest.json" <<EOF
 {
   "schema": "oc.omnigent-backup/1",
   "created_at": "$stamp",
-  "upstream_commit": "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e",
+  "upstream_commit": "fc89a3ba3c4698a7d742343b443a7b2bdc01120a",
   "contents": ["postgres.dump", "artifacts.tar.gz", "SHA256SUMS"]
 }
 EOF

@@ -12,7 +12,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 
 
-COMMIT = "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e"
+COMMIT = "fc89a3ba3c4698a7d742343b443a7b2bdc01120a"
 CONTENTS = ("postgres.dump", "artifacts.tar.gz", "SHA256SUMS")
 _SUM = re.compile(r"^([0-9a-f]{64})  ([A-Za-z0-9._-]+)$")
 _MAX_ARCHIVE_ENTRIES = 1_000_000

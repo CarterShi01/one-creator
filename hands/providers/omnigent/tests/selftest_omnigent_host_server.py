@@ -30,8 +30,11 @@ from hands.providers.omnigent.provider import (  # noqa: E402
 )
 
 
-IMAGE = "one-creator/omnigent-server:8ad8c7bd7"
-LOCKED_SHORT = "8ad8c7bd"
+IMAGE = (
+    "ghcr.io/omnigent-ai/omnigent-server:v0.14.0@"
+    "sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f"
+)
+LOCKED_SHORT = "fc89a3ba"
 
 
 def free_port() -> int:

@@ -28,7 +28,7 @@ from .connection import ConnectionRegistry
 
 
 UPSTREAM_REPOSITORY = "https://github.com/omnigent-ai/omnigent.git"
-UPSTREAM_COMMIT = "8ad8c7bd7a81beff577d4a42c6d7d197155a9a7e"
+UPSTREAM_COMMIT = "fc89a3ba3c4698a7d742343b443a7b2bdc01120a"
 UPSTREAM_REQUIREMENT = f"git+{UPSTREAM_REPOSITORY}@{UPSTREAM_COMMIT}"
 RECEIPT_SCHEMA = "oc.omnigent-host-install/1"
 CONFIG_SCHEMA = "oc.omnigent-host-config/1"

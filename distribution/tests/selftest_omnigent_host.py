@@ -39,7 +39,7 @@ class FakeRun:
         elif command[-1:] == ["--version"]:
             stdout = (
                 self.node_version + "\n" if command[0] == "/tools/node"
-                else "omnigent 0.12.0.dev0\n"
+                else "omnigent 0.14.0\n"
             )
         elif "status" in command and "--json" in command:
             stdout = json.dumps({"daemons": [{
