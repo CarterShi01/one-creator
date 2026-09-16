@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,10 +21,22 @@ const webNext = join(repo, "cockpit/web-next");
 const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 15, 15, 120);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
 const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
+const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
+const retentionRecord = join(repo, "output/playwright/system/retained-fixture.json");
+let retainedRoot = "";
+try {
+  const previous = JSON.parse(readFileSync(retentionRecord, "utf8"));
+  retainedRoot = typeof previous.root === "string" ? resolve(previous.root) : "";
+} catch {
+  // No retained review fixture has been recorded.
+}
+if (retainedRoot && existsSync(retainedRoot)) {
+  throw new Error(`retained E2E fixture exists; review and run ${"node e2e/system/cleanup-retained.mjs"} before starting another stack`);
+}
 for (const name of readdirSync(tmpdir())) {
   if (/^oc-system-e2e-[A-Za-z0-9]+$/.test(name)) {
     const candidate = join(tmpdir(), name);
-    if (Date.now() - statSync(candidate).mtimeMs > 60 * 60 * 1000) {
+    if (candidate !== retainedRoot && Date.now() - statSync(candidate).mtimeMs > 60 * 60 * 1000) {
       rmSync(candidate, { recursive: true, force: true });
     }
   }
@@ -32,6 +44,15 @@ for (const name of readdirSync(tmpdir())) {
 const fixtureRoot = mkdtempSync(join(tmpdir(), "oc-system-e2e-"));
 const fixtureHome = join(fixtureRoot, "home");
 mkdirSync(fixtureHome, { recursive: true });
+if (retainFixture) {
+  mkdirSync(dirname(retentionRecord), { recursive: true });
+  writeFileSync(retentionRecord, `${JSON.stringify({
+    schema_version: "oc.system-e2e-retained-fixture/1",
+    root: fixtureRoot,
+    created_at: new Date().toISOString(),
+    cleanup: "node e2e/system/cleanup-retained.mjs",
+  }, null, 2)}\n`, { mode: 0o600 });
+}
 const handToken = randomBytes(32).toString("base64url");
 
 const ports = {
@@ -749,7 +770,7 @@ async function stop(exitCode = 0) {
     terminateProcess(child, "SIGKILL");
   }
   try { provider.close(); } catch { /* already closed */ }
-  rmSync(fixtureRoot, { recursive: true, force: true });
+  if (!retainFixture) rmSync(fixtureRoot, { recursive: true, force: true });
   process.exit(exitCode);
 }
 
@@ -763,7 +784,9 @@ process.on("unhandledRejection", (error) => fatal("unhandled rejection", error))
 process.on("SIGINT", () => void stop(130));
 process.on("SIGTERM", () => void stop(0));
 process.on("SIGHUP", () => void stop(0));
-process.on("exit", () => rmSync(fixtureRoot, { recursive: true, force: true }));
+process.on("exit", () => {
+  if (!retainFixture) rmSync(fixtureRoot, { recursive: true, force: true });
+});
 
 try {
   checked("npm", ["run", "build"], { cwd: panel, env: safeEnvironment() });

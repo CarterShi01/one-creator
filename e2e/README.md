@@ -14,6 +14,11 @@ MCP/Contexture publication，不直写 OC 存储。`full` 复用同一套 Person
 语义，连接显式指定的真实部署。contract 只作为快速协议预检；凡是 Agent/Hand 语义、模型输出或跨机路由，
 必须由 `evidence: real-agent` 的 Full Journey 裁决，不能用确定性角色或 mock 宣称通过。
 
+默认 contract E2E 在结束时删除隔离 fixture。需要把数据留给 Founder 人工 review 时，显式设置
+`OC_E2E_RETAIN_FIXTURE=1`；服务会停止但 fixture 会保留，并在
+`output/playwright/system/retained-fixture.json` 写入受限路径记录。确认 review 完成后，执行
+`node e2e/system/cleanup-retained.mjs` 清理；该命令只接受 `/tmp/oc-system-e2e-*` 的记录路径。
+
 ```bash
 OC_E2E_COCKPIT_ORIGIN=https://candidate.example \
 OC_E2E_SESSION_TOKEN='<short-lived, from secret store>' \
