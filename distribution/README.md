@@ -21,8 +21,13 @@ Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，�
 Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv；Windows 在 WSL 内接入。
 
 连接后，普通用户只使用 OC 入口显式启动受管现场：`oc agent pi`、`oc agent codex` 或
-`oc agent claude`；追加 Agent 原生参数即可，`oc agent <name> --resume` 恢复已有现场。Client
-从自己的私有配置读取已连接地址并固定传给底层 Omnigent，拒绝 Agent 参数中的 `--server` 覆盖，
+`oc agent claude`；追加 Agent 原生参数即可，`oc agent <name> --resume` 恢复已有现场。
+Codex 默认保持连续性：`oc agent codex` 打开已有受管现场的选择器，只有
+`oc agent codex --new` 才新建现场。用户也可沿用命令习惯执行
+`oc agent codex resume [SESSION]`。OC 只把这些入口转换成 Omnigent 公开的
+`--resume [SESSION]` 参数，不扫描或改写 Provider 的会话目录。裸 `codex resume` 只查询当前
+`CODEX_HOME`，因此不会列出 Omnigent 隔离管理的历史。
+Client 从自己的私有配置读取已连接地址并固定传给底层 Omnigent，拒绝 Agent 参数中的 `--server` 覆盖，
 避免误开一个没有进入 Cockpit 的本地 Session。映射使用显式 allow-list，Provider 返回的任意
 harness 名不能变成可执行命令。`oc omnigent ...` 仅保留为兼容的底层运维接口，不出现在普通用户
 接入流程。

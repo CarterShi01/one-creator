@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Focused CLI checks for managed Agent launch argument normalization."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OC = REPO_ROOT / "distribution" / "cli" / "oc"
+
+
+class OcAgentCliTests(unittest.TestCase):
+    def test_codex_resumes_by_default_and_new_is_explicit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_repo = root / "repo"
+            package = fake_repo / "distribution" / "client"
+            package.mkdir(parents=True)
+            (fake_repo / "distribution" / "__init__.py").write_text("")
+            (package / "__init__.py").write_text("")
+            capture = root / "arguments.json"
+            (package / "omnigent_host.py").write_text(
+                "import json, os, sys\n"
+                "open(os.environ['OC_TEST_CAPTURE'], 'w').write(json.dumps(sys.argv[1:]))\n"
+            )
+            (package / "workspace_observation.py").write_text(
+                "import sys\n"
+                "print(sys.argv[sys.argv.index('--cwd') + 1])\n"
+            )
+            marker = fake_repo / "distribution" / ".gen" / "releases"
+            marker.mkdir(parents=True)
+            (marker / "claude-code.tar.gz").write_bytes(b"")
+
+            environment = os.environ.copy()
+            environment.update({
+                "OC_REPO": str(fake_repo),
+                "OC_CLIENT_HOME": str(root / "client"),
+                "OC_OMNIGENT_INSTALL_STATE": str(
+                    root / "client/installations/omnigent-host/user.json"
+                ),
+                "OC_OMNIGENT_HOST_CONFIG": str(
+                    root / "client/components/omnigent-host/config.json"
+                ),
+                "OC_TEST_CAPTURE": str(capture),
+            })
+            result = subprocess.run(
+                ["bash", str(OC), "agent", "codex", "resume", "session-1"],
+                cwd=root,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(capture.read_text()),
+                [
+                    "--state", str(root / "client/installations/omnigent-host/user.json"),
+                    "--config", str(root / "client/components/omnigent-host/config.json"),
+                    "--client-root", str(root / "client"),
+                    "launch", "codex", "--resume", "session-1",
+                ],
+            )
+
+            result = subprocess.run(
+                ["bash", str(OC), "agent", "codex"],
+                cwd=root,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(capture.read_text())[-3:],
+                ["launch", "codex", "--resume"],
+            )
+
+            result = subprocess.run(
+                ["bash", str(OC), "agent", "codex", "--new"],
+                cwd=root,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(capture.read_text())[-4:],
+                ["launch", "--workspace", str(root), "codex"],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
