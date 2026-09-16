@@ -139,6 +139,7 @@ def check() -> None:
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
     assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
+    assert control.calls[1][2]["x-omnigent-background-session-titles"] == "off"
 
     untitled_control = FakeControlTransport()
     untitled = provider(FakeTransport({}), untitled_control)

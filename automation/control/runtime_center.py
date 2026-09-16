@@ -196,9 +196,8 @@ class RuntimeCenterApplication:
             provider_agent_ref=agent.ref,
             executor_kind=agent.harness,
             # Keep a new Project Session untitled. Omnigent seeds its display
-            # title from the first user message and may refine it in the
-            # background. Project identity belongs to labels/context, not the
-            # mutable human-facing Session title.
+            # title from the first user message. Project identity belongs to
+            # labels/context, not the mutable human-facing Session title.
             title=None,
             provider_host_ref=host_ref,
             workspace=str(workspace["workspace"]),
@@ -206,10 +205,6 @@ class RuntimeCenterApplication:
                 "oc.origin": "manual",
                 "oc.project": slug,
                 "oc.workspace": workspace_key,
-                # Project Sessions use the first user message as their stable
-                # title. Omnigent keeps explicit user/agent renames available,
-                # but must not replace this seed with a later semantic pass.
-                "oc.title_policy": "first_message",
             },
         )
         with self._project_session_lock:
