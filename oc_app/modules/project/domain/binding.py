@@ -36,11 +36,23 @@ class ProjectBindingTicket(BaseModel):
     ticket_id: str = Field(pattern=r"^pbt_[a-f0-9]{32}$")
     ticket_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     owner_ref: str
-    state: Literal["issued", "applied", "expired"] = "issued"
+    state: Literal["issued", "applied", "expired", "revoked"] = "issued"
     manifest: ProjectBindingManifest
     receipt: dict | None = None
     created_at: str
     updated_at: str
+    revoked_at: str | None = None
+    revoked_by: str | None = None
+    revocation_reason: str | None = None
+
+    @model_validator(mode="after")
+    def revocation_has_complete_evidence(self) -> "ProjectBindingTicket":
+        evidence = (self.revoked_at, self.revoked_by, self.revocation_reason)
+        if self.state == "revoked" and (self.receipt is None or not all(evidence)):
+            raise ValueError("a revoked binding ticket requires receipt and revocation evidence")
+        if self.state != "revoked" and any(evidence):
+            raise ValueError("only a revoked binding ticket may carry revocation evidence")
+        return self
 
 
 class ProjectBindingReceipt(BaseModel):

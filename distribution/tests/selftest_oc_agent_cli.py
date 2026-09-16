@@ -83,6 +83,17 @@ class OcAgentCliTests(unittest.TestCase):
                 ["launch", "--workspace", str(root), "codex"],
             )
 
+            observed = subprocess.run(
+                ["bash", str(OC), "workspace", "observe"],
+                cwd=root,
+                env=environment,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(observed.returncode, 0, observed.stderr)
+            self.assertEqual(observed.stdout.strip(), str(root))
+
             result = subprocess.run(
                 ["bash", str(OC), "agent", "codex", "--resume"],
                 cwd=root,

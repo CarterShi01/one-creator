@@ -1282,6 +1282,35 @@ cmd_agent() {
   esac
 }
 
+cmd_workspace() {
+  case "${1:-}" in
+    observe|register)
+      shift
+      [ $# -eq 0 ] || {
+        echo "用法:oc workspace observe" >&2
+        return 64
+      }
+      local root
+      root="$(_omnigent_client_root)" || {
+        echo "✗ OC Workspace 组件尚未就绪；先运行 oc sync" >&2
+        return 1
+      }
+      PATH="$HOME/.local/bin${PATH:+:$PATH}" \
+      PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+        python3 -m distribution.client.workspace_observation \
+          --cwd "$(pwd)" --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
+      ;;
+    ""|-h|--help)
+      echo "用法:oc workspace observe"
+      echo "  登记当前项目根目录，不启动 Agent。目录必须先通过 /project bind 绑定到 Project。"
+      ;;
+    *)
+      echo "未知 Workspace 动词:${1:-}" >&2
+      return 64
+      ;;
+  esac
+}
+
 cmd_chat() {
   # oc chat —— 跟大脑对话(= 旧 scripts/oc,ADR 0058 合并)。仅脑宿主可用:透传容器里的 hermes CLI。
   # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
@@ -1310,6 +1339,9 @@ OC 命令行
   oc agent pi --resume     继续已有的 Pi Session
   oc agent codex resume    继续已有的 Codex Session（也支持 --resume）
 
+登记当前项目目录：
+  oc workspace observe     登记 Workspace，不启动 Agent
+
 日常维护：
   oc sync                  更新本机 OC 组件
   oc doctor                检查本机连接和组件状态
@@ -1332,6 +1364,7 @@ case "${1:-}" in
   chat)   shift; cmd_chat "$@" ;;
   connect) shift; cmd_connect "$@" ;;
   agent) shift; cmd_agent "$@" ;;
+  workspace) shift; cmd_workspace "$@" ;;
   omnigent) shift; cmd_omnigent "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)

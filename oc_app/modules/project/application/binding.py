@@ -43,6 +43,10 @@ class ProjectBindingRepository(Protocol):
     def update_ticket(self, ticket: ProjectBindingTicket, *, expected_state: str) -> None: ...
     def has_applied_receipt(self, *, project_ref: str, machine_ref: str,
                             root_fingerprint: str) -> bool: ...
+    def revoke_applied_receipts(self, *, project_ref: str, machine_ref: str,
+                                root_fingerprint: str, revoked_at: str,
+                                revoked_by: str, reason: str,
+                                exclude_ticket_id: str | None = None) -> int: ...
 
 
 @dataclass(slots=True)
@@ -95,6 +99,10 @@ class ProjectBindingApplication:
         if row.state == "applied":
             return {"state": "applied", "manifest": row.manifest.model_dump(mode="json"),
                     "receipt": row.receipt}
+        if row.state == "revoked":
+            raise PermissionError("binding ticket was revoked")
+        if row.state == "expired":
+            raise PermissionError("binding ticket expired")
         if _parse(self.clock()) > _parse(row.manifest.expires_at):
             expired = row.model_copy(update={"state": "expired", "updated_at": self.clock()})
             self.binding_repository.update_ticket(expired, expected_state="issued")
@@ -108,6 +116,10 @@ class ProjectBindingApplication:
             if canonical_digest(row.receipt) != canonical_digest(receipt):
                 raise RuntimeError("binding ticket was already consumed with a different receipt")
             return dict(row.receipt or {})
+        if row.state == "revoked":
+            raise PermissionError("binding ticket was revoked")
+        if row.state == "expired":
+            raise PermissionError("binding ticket expired")
         expected = row.manifest
         validated = ProjectBindingReceipt.model_validate(receipt)
         normalized = validated.model_dump(mode="json", by_alias=True)
@@ -134,6 +146,15 @@ class ProjectBindingApplication:
         applied = row.model_copy(update={"state": "applied", "receipt": normalized,
                                          "updated_at": self.clock()})
         self.binding_repository.update_ticket(applied, expected_state="issued")
+        # One Machine/root pair can belong to only one active Project binding.
+        # Rebinding is explicit and leaves the previous receipt as revoked audit
+        # evidence instead of allowing an old local anchor to reactivate it.
+        self.binding_repository.revoke_applied_receipts(
+            project_ref="", machine_ref=expected.machine_ref,
+            root_fingerprint=expected.root_fingerprint, revoked_at=self.clock(),
+            revoked_by=owner, reason="superseded by a newer Project binding",
+            exclude_ticket_id=expected.ticket_id,
+        )
         return normalized
 
 

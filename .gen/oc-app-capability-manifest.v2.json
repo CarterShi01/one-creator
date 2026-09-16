@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:58a4492c1264969a07ced13975215776a93d4d35ca9f488f0d9dd91f1340f73c",
+  "content_digest": "sha256:cb0389e9612218794078ab4b1db7626cc19a222f83c1ef5e30977b97b952d9a5",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -904,6 +904,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "project/list-project-workspaces",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/list-project-workspaces",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "project/list-projects",
       "primitive": "tool",
       "read_only": true,
@@ -924,6 +932,22 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/project/resume-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/revoke-project-workspace",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/revoke-project-workspace",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/select-project-workspace",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/select-project-workspace",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2517,5 +2541,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:144529941de830caf5ac702d63f2469a8ec6f399a036a2cd8d1ad62cc08dda48"
+  "source_revision": "sha256:9446ace97cbad35eddc962536422579ae156768e64844b469f052d86a6ebac87"
 }

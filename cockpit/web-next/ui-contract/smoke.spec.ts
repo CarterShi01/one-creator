@@ -123,6 +123,31 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
   expect(request).not.toHaveProperty("task_id");
 });
 
+test("Workbench separates Project binding from Workspace observation", async ({ page }) => {
+  await page.unroute("**/api/runtime/workspaces?*");
+  await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({
+    contentType: "application/json", body: JSON.stringify({
+      count: 1, next_cursor: null, workspaces: [{
+        workspace_ref: "workspace://observed", machine_ref: "machine://core",
+        workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice",
+        verification: "observed", lifecycle_state: "active", availability: "available",
+        eligible: false, observed_by: "oc-agent", revision: 2,
+        first_seen_at: "2026-09-04T13:00:00+08:00",
+        last_seen_at: "2026-09-04T14:00:00+08:00",
+      }],
+    }),
+  }));
+  await page.goto("/?v=workbench");
+  await page.getByRole("button", { name: "开始新工作" }).click();
+  const dialog = page.getByRole("dialog", { name: "开始新工作" });
+  await dialog.getByLabel("Project").selectOption("algorithm_practice");
+  await expect(dialog.getByText("已识别 · 未绑定", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("/project bind algorithm_practice", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("oc workspace observe", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("仅运行 Agent 不会创建绑定授权。", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
+});
+
 test("Workbench explains an unavailable Agent source instead of looking empty or inert", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture);
   unavailable.partial = true;

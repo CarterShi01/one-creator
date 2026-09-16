@@ -116,6 +116,7 @@ class RuntimeCenterApplication:
     prefect_probe: Callable[[], dict]
     clock: Callable[[], str] = _now
     project_slugs: Callable[[], tuple[str, ...]] | None = None
+    project_allows_new_sessions: Callable[[str], bool] | None = None
 
     _project_session_lock = threading.Lock()
 
@@ -133,6 +134,9 @@ class RuntimeCenterApplication:
         request_key = str(idempotency_key or "").strip()
         if not slug or len(slug) > 128:
             raise ValueError("Project is required")
+        if (self.project_allows_new_sessions is not None
+                and not self.project_allows_new_sessions(slug)):
+            raise PermissionError("archived Project cannot start a new Session")
         if not workspace_key or len(workspace_key) > 256:
             raise ValueError("workspace_ref is required")
         if not agent_key or len(agent_key) > 256:
@@ -149,9 +153,13 @@ class RuntimeCenterApplication:
         ), None)
         if workspace is None:
             raise KeyError(workspace_key)
-        if workspace.get("project") != slug or workspace.get("verification") != "bound":
+        if (workspace.get("project") != slug or workspace.get("verification") != "bound"
+                or workspace.get("lifecycle_state", "active") != "active"
+                or workspace.get("availability", "available") != "available"
+                or workspace.get("eligible", True) is not True):
             raise PermissionError(
-                "Project Session requires a Workspace bound to this Project"
+                "Project Session requires an active, recently observed Workspace "
+                "bound to this Project"
             )
 
         links = [
@@ -212,6 +220,25 @@ class RuntimeCenterApplication:
                 "agent_ref": agent.ref,
             },
         }
+
+    def revoke_project_workspace(self, *, project: str, workspace_ref: str,
+                                 expected_revision: int, reason: str) -> dict:
+        """Revoke new-work admission and fail closed for Project automation."""
+        result = self.project_workspaces.revoke_workspace(
+            project=project, workspace_ref=workspace_ref,
+            expected_revision=expected_revision, reason=reason,
+        )
+        policy = self.control.repository.policy(str(project).removeprefix("project://"))
+        disabled = False
+        if policy is not None and policy.enabled:
+            self.control.set_project_policy(
+                project=policy.project, enabled=False,
+                max_concurrency=policy.max_concurrency,
+                default_runner_ref=policy.default_runner_ref,
+                expected_revision=policy.revision,
+            )
+            disabled = True
+        return {**result, "automation_disabled": disabled}
 
     def runtime_center(self, session_limit: int = 50,
                        session_cursor: str | None = None) -> dict:
@@ -456,7 +483,9 @@ class RuntimeCenterApplication:
             "prefect": prefect.get("availability", "unknown"),
             "automation_projects": sum(1 for row in policies["policies"] if row["enabled"]),
             "confirmed_workspaces": sum(
-                1 for row in workspaces.values() if row.get("verification") == "confirmed"
+                1 for row in workspaces.values()
+                if row.get("verification") == "confirmed"
+                and row.get("lifecycle_state", "active") == "active"
             ),
             "available_runners": sum(
                 1 for row in runner_views if row["availability"] == "ready"

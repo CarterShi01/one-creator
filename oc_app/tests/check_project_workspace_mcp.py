@@ -1,0 +1,87 @@
+"""Project Workspace MCP tools delegate to the same application services as Cockpit."""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+from contexture.core.model.system_api import SystemAPI
+from contexture.server.application import compile_parts
+
+from oc_app.capabilities.project import ProjectRole
+
+
+class WorkspaceAPI:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def list_workspace_instances(self, **query):
+        self.calls.append(("list_workspace_instances", query))
+        return {"count": 1, "next_cursor": None, "workspaces": [{
+            "workspace_ref": "workspace://demo", "project": "demo",
+            "verification": "bound", "lifecycle_state": "active",
+            "availability": "available", "eligible": True,
+        }]}
+
+    def select_workspace(self, **command):
+        self.calls.append(("select_workspace", command))
+        return {"created": True, "workspace": {"project": command["project"]}}
+
+
+class RuntimeAPI:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def revoke_project_workspace(self, **command):
+        self.calls.append(("revoke_project_workspace", command))
+        return {"changed": True, "automation_disabled": True}
+
+
+async def check() -> None:
+    workspace = WorkspaceAPI()
+    runtime = RuntimeAPI()
+    channels = SimpleNamespace(
+        project_api=SimpleNamespace(), project_workspace_api=workspace,
+        runtime_center_api=runtime,
+    )
+    api = SystemAPI(compile_parts(
+        name="project-workspace-mcp", roots=(ProjectRole,), channels=channels,
+    ).disclosure)
+
+    listed = await api.invoke_read_only(
+        "project/list-project-workspaces", {"project": "demo", "limit": 25},
+    )
+    assert listed["workspaces"][0]["eligible"] is True
+    assert workspace.calls[-1] == (
+        "list_workspace_instances", {"project": "demo", "cursor": None, "limit": 25},
+    )
+
+    selected = await api.invoke("project/select-project-workspace", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 3,
+    })
+    assert selected["workspace"]["project"] == "demo"
+    assert workspace.calls[-1] == ("select_workspace", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 3,
+    })
+
+    revoked = await api.invoke("project/revoke-project-workspace", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 4, "reason": "machine retired",
+    })
+    assert revoked == {"changed": True, "automation_disabled": True}
+    assert runtime.calls[-1] == ("revoke_project_workspace", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 4, "reason": "machine retired",
+    })
+
+
+def main() -> int:
+    asyncio.run(check())
+    print("Project Workspace MCP: shared list, select and revoke use cases pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

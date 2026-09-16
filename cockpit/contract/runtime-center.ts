@@ -15,6 +15,7 @@ export interface ProjectWorkspaceView {
   workspace?: string;
   root_fingerprint?: string;
   verification: "unverified" | "confirmed";
+  lifecycle_state: "active" | "retired";
   revision: number;
   workspace_ref?: string;
 }
@@ -25,10 +26,16 @@ export interface WorkspaceInstanceView {
   workspace: string;
   project: string | null;
   verification: "observed" | "bound";
+  lifecycle_state: "active" | "revoked";
+  availability: "available" | "stale" | "revoked";
+  eligible: boolean;
   observed_by: "oc-agent" | "project-binding" | "operator";
   revision: number;
   first_seen_at: string;
   last_seen_at: string;
+  revoked_at?: string | null;
+  revoked_by?: string | null;
+  revocation_reason?: string | null;
 }
 
 export interface WorkspaceInstancePage {
@@ -189,4 +196,6 @@ export type ProjectWorkspaceMutation =
   | { action: "set"; project: string; machine_ref: string; workspace: string;
       expected_revision?: number }
   | { action: "confirm"; project: string; expected_revision: number;
-      root_fingerprint: string };
+      root_fingerprint: string }
+  | { action: "revoke"; project: string; workspace_ref: string;
+      expected_revision: number; reason: string };

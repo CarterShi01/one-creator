@@ -405,6 +405,30 @@ def check() -> None:
     assert retried["deduped"] is True
     assert project_provider.created == 1
 
+    stale_runtime = application(ProjectSessionProvider())
+    stale_runtime.project_workspaces.list_workspace_instances = lambda **query: {
+        "count": 1, "next_cursor": None, "workspaces": [{
+            "workspace_ref": "workspace://demo", "machine_ref": "machine://beijing",
+            "workspace": "/srv/demo", "project": "demo", "verification": "bound",
+            "lifecycle_state": "active", "availability": "stale", "eligible": False,
+        }],
+    }
+    try:
+        stale_runtime.start_project_session("demo", "workspace://demo", "pi", "stale-1")
+    except PermissionError as error:
+        assert "recently observed" in str(error)
+    else:
+        raise AssertionError("stale Workspace started a new Project Session")
+
+    archived_runtime = application(ProjectSessionProvider())
+    archived_runtime.project_allows_new_sessions = lambda project: False
+    try:
+        archived_runtime.start_project_session("demo", "workspace://demo", "pi", "archived-1")
+    except PermissionError as error:
+        assert "archived" in str(error)
+    else:
+        raise AssertionError("archived Project started a new Session")
+
 
 def main() -> int:
     check()

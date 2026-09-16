@@ -66,7 +66,7 @@ def _project_workspaces(factory,
         ),
         project_exists=lambda slug: projects.project(slug) is not None,
         machine_exists=lambda ref: ref in machines.machine_refs(),
-        clock=lambda: "automation-runtime",
+        clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )
 
 

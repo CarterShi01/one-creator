@@ -51,6 +51,9 @@ acceptance_questions:
 `oc_app/capabilities/hands` 与 Infrastructure capability 是稳定 facade。Hands 的 provider adapter 连接
 Omnigent，Infrastructure 读取 `substrate/machines`；它们不复制 Provider 的实时状态。
 
+Project 与物理目录之间的身份、观察和自动化选择边界见
+[Project Workspace 生命周期](project-workspace-lifecycle.md)。
+
 ## 2. 模块内部形状
 
 OC App 模块遵循 `api / application / domain / adapters`：API 是跨模块入口，Application 组织用例，

@@ -89,6 +89,15 @@ class API:
         return {"schema_version": "oc.project-session-start/1",
                 "session": {"ref": "project-session-1"}}
 
+    def revoke_project_workspace(self, project: str, workspace_ref: str,
+                                 expected_revision: int, reason: str):
+        arguments = {
+            "project": project, "workspace_ref": workspace_ref,
+            "expected_revision": expected_revision, "reason": reason,
+        }
+        self.calls.append(("revoke_project_workspace", arguments))
+        return {"changed": True, "automation_disabled": True}
+
     def task_execution(self, project: str, task_id: str, limit: int = 100):
         if self.parallel_barrier is not None:
             self.parallel_barrier.wait(timeout=2)
@@ -211,6 +220,15 @@ async def check() -> None:
     assert api.calls[-1] == ("start_project_session", {
         "project": "demo", "workspace_ref": "workspace://demo",
         "provider_agent_ref": "pi", "idempotency_key": "founder-start-1",
+    })
+    revoked = await request(app, "POST", "/v1/runtime-workspace/revoke", body={
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 2, "reason": "machine retired",
+    })
+    assert revoked == (200, {"changed": True, "automation_disabled": True})
+    assert api.calls[-1] == ("revoke_project_workspace", {
+        "project": "demo", "workspace_ref": "workspace://demo",
+        "expected_revision": 2, "reason": "machine retired",
     })
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"

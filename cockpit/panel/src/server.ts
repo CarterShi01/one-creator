@@ -1051,8 +1051,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const allowed = new Set(action === "confirm"
       ? ["action", "project", "expected_revision", "root_fingerprint"]
       : action === "select" ? ["action", "project", "workspace_ref", "expected_revision"]
+      : action === "revoke" ? ["action", "project", "workspace_ref", "expected_revision", "reason"]
       : ["action", "project", "machine_ref", "workspace", "expected_revision"]);
-    if (!new Set(["set", "confirm", "select"]).has(action)
+    if (!new Set(["set", "confirm", "select", "revoke"]).has(action)
         || Object.keys(row).some((key) => !allowed.has(key))
         || (row.project != null && row.project !== project)) {
       return send(res, 400, { error: "invalid_project_workspace", detail: "invalid request" });
@@ -1062,7 +1063,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       return send(res, 200, await postOcApp(
         action === "confirm" ? "/v1/project-workspace/confirm"
-          : action === "select" ? "/v1/project-workspace/select" : "/v1/project-workspace",
+          : action === "select" ? "/v1/project-workspace/select"
+            : action === "revoke" ? "/v1/runtime-workspace/revoke"
+              : "/v1/project-workspace",
         payload, tunnelAs(principal),
       ));
     } catch (error) {

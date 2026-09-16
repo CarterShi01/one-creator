@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:6ffd8d11673f51e1586c4d30e1ee205240edee15b4cca4fe13d65fa1b7d20a76",
+  "content_digest": "sha256:4076e03417e80da2b69d487f98b74a1bf223d3e8001e46c517d7a7784c85685d",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 66,
         "skill": 47,
-        "tool": 269
+        "tool": 272
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -537,7 +537,7 @@
         },
         {
           "description": "Declare project identity, ownership, and capability scope.",
-          "instructions": "Projects point to active Areas and Goals. Read first; updates require the revision read. Enter the `knowledge` child Role to read curated documents, govern six-genre policy, or process promotion review and receipts. New candidates originate in a Root Task Publication.",
+          "instructions": "Projects point to active Areas and Goals. Read first; updates require the revision read. Enter the `knowledge` child Role to read curated documents, govern six-genre policy, or process promotion review and receipts. Workspace binding, observation, and automation selection are separate lifecycle steps: issue binding evidence first, observe through the OC Client, then select a route. New candidates originate in a Root Task Publication.",
           "name": "project",
           "post_process": null,
           "pre_process": null,
@@ -1095,6 +1095,105 @@
               "name": "issue-project-binding",
               "read_only": false,
               "ref": "project/issue-project-binding",
+              "uses": []
+            },
+            {
+              "description": "List observed, bound, stale, and revoked Workspace instances for one Project.",
+              "input_schema": {
+                "properties": {
+                  "cursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer"
+                  },
+                  "project": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "list-project-workspaces",
+              "read_only": true,
+              "ref": "project/list-project-workspaces",
+              "uses": []
+            },
+            {
+              "description": "Select one active bound Workspace as the Project automation route under CAS.",
+              "input_schema": {
+                "properties": {
+                  "expected_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "workspace_ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "workspace_ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "select-project-workspace",
+              "read_only": false,
+              "ref": "project/select-project-workspace",
+              "uses": []
+            },
+            {
+              "description": "Revoke a Project Workspace binding under CAS, retain audit history, retire its route, and disable new Project automation.",
+              "input_schema": {
+                "properties": {
+                  "expected_revision": {
+                    "type": "integer"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "workspace_ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "workspace_ref",
+                  "expected_revision",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "revoke-project-workspace",
+              "read_only": false,
+              "ref": "project/revoke-project-workspace",
               "uses": []
             }
           ],

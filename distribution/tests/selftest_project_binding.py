@@ -34,8 +34,9 @@ def check() -> None:
         project_api = ProjectApplication(project_repo, Goals(), clock=lambda: "2026-08-26T00:00:00Z")
         project_api.upsert_project(slug="demo", title="Demo", category="product", area="product",
                                    description="A shared Project binding test.")
+        binding_repo = ObjectDbProjectBindingRepository(db)
         binding = ProjectBindingApplication(
-            project_repo, ObjectDbProjectBindingRepository(db),
+            project_repo, binding_repo,
             actor_ref=lambda: "principal://founder", clock=lambda: "2026-08-26T00:00:00Z",
         )
         before = inspect_local_state(root)
@@ -88,6 +89,16 @@ def check() -> None:
         assert first_bytes == second_bytes
         assert receipt["project_payload_digest"] == second_receipt["project_payload_digest"]
         assert canonical_digest(second_manifest["project_payload"]) == second_receipt["project_payload_digest"]
+        assert binding.receipt(ticket=second["ticket"], receipt=second_receipt) == second_receipt
+        assert binding_repo.has_applied_receipt(
+            project_ref="project://demo", machine_ref="machine://hand-1",
+            root_fingerprint=refreshed["root_fingerprint"],
+        )
+        with binding_repo._read() as connection:
+            states = [row["state"] for row in connection.execute(
+                "SELECT state FROM project_binding_ticket ORDER BY updated_at,ticket_id"
+            ).fetchall()]
+        assert states.count("applied") == 1 and states.count("revoked") == 1
 
 
 def main() -> int:

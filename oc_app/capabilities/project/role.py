@@ -2,13 +2,22 @@
 
 from contexture import Role, Tool
 
-from oc_app.modules.project.api import ProjectAPI
+from automation.control.api import RuntimeWorkspaceLifecycleAPI
+from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
 from .knowledge_role import ProjectKnowledgeRole
 
 
 def _api(tool: Tool) -> ProjectAPI:
     return tool.channels.project_api
+
+
+def _workspace_api(tool: Tool) -> ProjectWorkspaceAPI:
+    return tool.channels.project_workspace_api
+
+
+def _runtime_api(tool: Tool) -> RuntimeWorkspaceLifecycleAPI:
+    return tool.channels.runtime_center_api
 
 
 class ListProjects(Tool):
@@ -78,16 +87,73 @@ class IssueProjectBinding(Tool):
         )
 
 
+class ListProjectWorkspaces(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="list-project-workspaces",
+            description=(
+                "List observed, bound, stale, and revoked Workspace instances for one Project."
+            ),
+            read_only=True,
+        )
+
+    async def invoke(self, project: str, cursor: str | None = None,
+                     limit: int = 50) -> dict:
+        return _workspace_api(self).list_workspace_instances(
+            project=project, cursor=cursor, limit=limit,
+        )
+
+
+class SelectProjectWorkspace(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="select-project-workspace",
+            description=(
+                "Select one active bound Workspace as the Project automation route under CAS."
+            ),
+        )
+
+    async def invoke(self, project: str, workspace_ref: str,
+                     expected_revision: int | None = None) -> dict:
+        return _workspace_api(self).select_workspace(
+            project=project, workspace_ref=workspace_ref,
+            expected_revision=expected_revision,
+        )
+
+
+class RevokeProjectWorkspace(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="revoke-project-workspace",
+            description=(
+                "Revoke a Project Workspace binding under CAS, retain audit history, "
+                "retire its route, and disable new Project automation."
+            ),
+        )
+
+    async def invoke(self, project: str, workspace_ref: str,
+                     expected_revision: int, reason: str) -> dict:
+        return _runtime_api(self).revoke_project_workspace(
+            project=project, workspace_ref=workspace_ref,
+            expected_revision=expected_revision, reason=reason,
+        )
+
+
 class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
                                        "revision read. Enter the `knowledge` child Role to read curated "
                                        "documents, govern six-genre policy, or process promotion review and "
-                                       "receipts. New candidates originate in a Root Task Publication."),
+                                       "receipts. Workspace binding, observation, and automation selection are "
+                                       "separate lifecycle steps: issue binding evidence first, observe through "
+                                       "the OC Client, then select a route. New candidates originate in a Root "
+                                       "Task Publication."),
                          children=[ProjectKnowledgeRole()],
                          tools=[ListProjects(), GetProject(), UpsertProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                UpdateProjectFeatures(), IssueProjectBinding()])
+                                UpdateProjectFeatures(), IssueProjectBinding(),
+                                ListProjectWorkspaces(), SelectProjectWorkspace(),
+                                RevokeProjectWorkspace()])

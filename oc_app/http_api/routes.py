@@ -37,6 +37,7 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/runtime-center", "runtime_center_api", "runtime_center"),
     ApiRoute("POST", "/v1/runtime-session/start", "runtime_center_api", "start_project_session", 201),
     ApiRoute("POST", "/v1/runtime-session/archive", "runtime_center_api", "set_session_archived"),
+    ApiRoute("POST", "/v1/runtime-workspace/revoke", "runtime_center_api", "revoke_project_workspace"),
     ApiRoute("GET", "/v1/automation/runner/probe", "runtime_center_api", "probe_runner"),
     ApiRoute("GET", "/v1/work/task-execution", "task_execution_api", "task_execution"),
     ApiRoute("POST", "/v1/work/attempts/takeover", "automation_api", "request_takeover"),

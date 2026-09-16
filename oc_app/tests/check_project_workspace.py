@@ -21,6 +21,19 @@ def main() -> int:
         ), expected_revision=None)
         identity = {"founder": True, "allowed": (),
                     "permissions": {"runtime.infrastructure"}}
+        current_time = ["2026-08-31T00:00:00Z"]
+        bound_fingerprint = hashlib.sha256("/srv/demo".encode()).hexdigest()
+        evidence_applied_at = ["2026-08-30T00:00:00Z"]
+
+        def binding_evidence(**evidence: str) -> dict | None:
+            if evidence == {
+                "project_ref": "project://demo",
+                "machine_ref": "machine://beijing",
+                "root_fingerprint": bound_fingerprint,
+            }:
+                return {"applied_at": evidence_applied_at[0]}
+            return None
+
         app = ProjectWorkspaceApplication(
             ObjectDbProjectWorkspaceRepository(database),
             actor=lambda: ProjectWorkspaceActor(
@@ -29,12 +42,9 @@ def main() -> int:
             ),
             project_exists=lambda slug: slug == "demo",
             machine_exists=lambda ref: ref in {"machine://beijing", "machine://singapore"},
-            clock=lambda: "2026-08-31T00:00:00Z",
-            binding_evidence=lambda **evidence: evidence == {
-                "project_ref": "project://demo",
-                "machine_ref": "machine://beijing",
-                "root_fingerprint": "a" * 64,
-            },
+            clock=lambda: current_time[0],
+            binding_evidence=binding_evidence,
+            revoke_binding_evidence=lambda **evidence: 1,
             runtime_machine_for_host=lambda principal, host: {
                 "beijing-host": "machine://beijing",
             }.get(host),
@@ -69,7 +79,7 @@ def main() -> int:
         else:
             raise AssertionError("unverified workspace was dispatched")
         confirmed = app.confirm_workspace(
-            project="demo", expected_revision=1, root_fingerprint="a" * 64,
+            project="demo", expected_revision=1, root_fingerprint=bound_fingerprint,
         )["workspace"]
         assert confirmed["verification"] == "confirmed"
         assert confirmed["workspace_ref"].startswith("workspace://")
@@ -85,9 +95,52 @@ def main() -> int:
         )["workspace"]
         assert selected["verification"] == "confirmed"
         assert selected["machine_ref"] == "machine://beijing" and selected["revision"] == 4
+        instance = app.list_workspace_instances(project="demo")["workspaces"][0]
+        assert instance["availability"] == "available" and instance["eligible"] is True
+        current_time[0] = "2026-10-02T00:00:00Z"
+        stale = app.list_workspace_instances(project="demo")["workspaces"][0]
+        assert stale["availability"] == "stale" and stale["eligible"] is False
+        try:
+            app.resolve_confirmed("demo")
+        except RuntimeError as error:
+            assert "not currently available" in str(error)
+        else:
+            raise AssertionError("stale workspace remained available to automation")
         identity.update(founder=False, allowed=("demo",))
         public = app.get_workspace("demo")["workspace"]
-        assert public["workspace"] == "/srv/demo" and public["root_fingerprint"] == "a" * 64
+        assert public["workspace"] == "/srv/demo"
+        assert public["root_fingerprint"] == bound_fingerprint
+        revoked = app.revoke_workspace(
+            project="demo", workspace_ref=confirmed["workspace_ref"],
+            expected_revision=stale["revision"], reason="machine retired",
+        )
+        assert revoked["workspace"]["lifecycle_state"] == "revoked"
+        assert revoked["workspace"]["availability"] == "revoked"
+        assert revoked["retired_project_workspace"] is True
+        try:
+            app.resolve_confirmed("demo")
+        except RuntimeError as error:
+            assert "retired" in str(error)
+        else:
+            raise AssertionError("revoked workspace remained available to automation")
+        still_revoked = app.observe_workspace(
+            machine_ref="machine://beijing", workspace="/srv/demo",
+            root_fingerprint=bound_fingerprint,
+        )["workspace"]
+        assert still_revoked["lifecycle_state"] == "revoked"
+        assert still_revoked["project"] == "demo"
+        assert still_revoked["eligible"] is False
+        current_time[0] = "2026-10-03T00:00:00Z"
+        evidence_applied_at[0] = "2026-10-03T00:00:00Z"
+        rebound = app.observe_workspace(
+            machine_ref="machine://beijing", workspace="/srv/demo",
+            root_fingerprint=bound_fingerprint,
+        )["workspace"]
+        assert rebound["lifecycle_state"] == "active" and rebound["eligible"] is True
+        reselected = app.select_workspace(
+            project="demo", workspace_ref=rebound["workspace_ref"], expected_revision=5,
+        )["workspace"]
+        assert reselected["lifecycle_state"] == "active" and reselected["revision"] == 6
         identity["permissions"].clear()
         try:
             app.set_workspace(

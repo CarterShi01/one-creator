@@ -377,7 +377,10 @@ class ApplicationServices(Channels):
             project_exists=self._project_exists,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             clock=self.clock,
-            binding_evidence=self.project_binding_repository.has_applied_receipt,
+            binding_evidence=self.project_binding_repository.applied_receipt,
+            revoke_binding_evidence=(
+                self.project_binding_repository.revoke_applied_receipts
+            ),
             runtime_machine_for_host=lambda principal_id, host_ref: (
                 link.machine_ref if (
                     link := self.hands_repository.host_link(
@@ -445,6 +448,10 @@ class ApplicationServices(Channels):
             self.task_sessions_repository, self.automation_repository,
             prefect_probe=PrefectRuntimeProbe(clock=self.clock), clock=self.clock,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
+            project_allows_new_sessions=lambda slug: (
+                (row := self.project_repository.project(slug)) is not None
+                and row.status != "archived"
+            ),
         )
         self.task_execution_api = TaskExecutionApplication(
             self.work_api, self.task_sessions_api, self.automation_api,
