@@ -206,6 +206,10 @@ class RuntimeCenterApplication:
                 "oc.origin": "manual",
                 "oc.project": slug,
                 "oc.workspace": workspace_key,
+                # Project Sessions use the first user message as their stable
+                # title. Omnigent keeps explicit user/agent renames available,
+                # but must not replace this seed with a later semantic pass.
+                "oc.title_policy": "first_message",
             },
         )
         with self._project_session_lock:
