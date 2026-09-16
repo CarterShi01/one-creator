@@ -9,7 +9,6 @@ import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentGenre,
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
-import { PROJECT_CATEGORY_VALUES, type ProjectCreateRequest } from "@oc/contract/creation";
 import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6BoardTaskObject } from "@/floorplans";
 import { AccessibleIndex, EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, runtimeQueries, spaceApi, spaceQueries } from "@/query";
@@ -135,28 +134,6 @@ function QueryInput({ value, onChange, label }: { readonly value: string; readon
   return <label className="oc-m5-query"><span>{label}</span><input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder="名称、说明或归属" /></label>;
 }
 
-function ProjectCreator({ page, onCreated }: { readonly page: SpaceIndexPage; readonly onCreated: (slug: string) => void }) {
-  const activeAreas = page.areas.filter((area) => area.status === "active");
-  const activeGoals = page.goals.filter((goal) => goal.status === "active");
-  const [draft, setDraft] = useState<ProjectCreateRequest>({ slug: "", title: "", content: "", area: activeAreas[0]?.slug ?? "", goals: [], category: "lab" });
-  const [reviewing, setReviewing] = useState(false);
-  const mutation = useMutation({ mutationFn: spaceApi.createProject, onSuccess: (value) => onCreated(value.slug) });
-  const update = <K extends keyof ProjectCreateRequest>(key: K, value: ProjectCreateRequest[K]) => { setDraft((current) => ({ ...current, [key]: value })); setReviewing(false); };
-  return <aside className="oc-m5-project-create"><header><span>NEW PROJECT</span><h2>建立能力落点</h2><p>先检查身份、归属与派活边界，再写入 Project Authority。</p></header>
-    <form onSubmit={(event) => { event.preventDefault(); setReviewing(true); }}>
-      <label>项目 ID<input required pattern="[a-z0-9][a-z0-9._~-]*" maxLength={64} value={draft.slug} onChange={(event) => update("slug", event.target.value.trimStart().toLowerCase())} /></label>
-      <label>项目名称<input required maxLength={80} value={draft.title} onChange={(event) => update("title", event.target.value.trimStart())} /></label>
-      <label>派活边界<textarea required maxLength={4000} rows={4} value={draft.content} onChange={(event) => update("content", event.target.value.trimStart())} /></label>
-      <label>长期领域<select required value={draft.area} onChange={(event) => update("area", event.target.value)}>{activeAreas.map((area) => <option key={area.slug} value={area.slug}>{area.title} · {area.slug}</option>)}</select></label>
-      <label>项目类别<select value={draft.category} onChange={(event) => update("category", event.target.value as ProjectCreateRequest["category"])}>{PROJECT_CATEGORY_VALUES.map((category) => <option key={category}>{category}</option>)}</select></label>
-      {activeGoals.length ? <fieldset><legend>阶段目标（可选）</legend>{activeGoals.map((goal) => <label key={goal.slug}><input type="checkbox" checked={draft.goals.includes(goal.slug)} onChange={(event) => update("goals", event.target.checked ? [...draft.goals, goal.slug] : draft.goals.filter((item) => item !== goal.slug))} />{goal.title}</label>)}</fieldset> : null}
-      <button type="submit" disabled={mutation.isPending}>预览创建</button>
-    </form>
-    {reviewing ? <section className="oc-m5-project-create-review" role="alertdialog" aria-label="确认创建项目"><strong>{draft.title}</strong><code>project:{draft.slug}</code><p>{draft.content}</p><dl><div><dt>领域</dt><dd>{draft.area}</dd></div><div><dt>类别</dt><dd>{draft.category}</dd></div><div><dt>目标</dt><dd>{draft.goals.length ? draft.goals.join(" · ") : "维护型项目"}</dd></div></dl><div><button type="button" onClick={() => setReviewing(false)}>返回修改</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(draft)}>{mutation.isPending ? "正在创建…" : "确认创建"}</button></div></section> : null}
-    {mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "项目创建失败"}</p> : null}
-  </aside>;
-}
-
 function ProjectIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }: { readonly page: SpaceIndexPage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly hasMore: boolean; readonly loadingMore: boolean; readonly onMore: () => void }) {
   const localQuery = route.params.q ?? "";
   const projects = page.projects;
@@ -173,7 +150,7 @@ function ProjectIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }:
           <p>{project.description ?? "项目声明暂时没有派活说明。"}</p></div><dl><div><dt>运行</dt><dd>{valueOrUnknown(project.running)}</dd></div>
           <div><dt>阻塞</dt><dd data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</dd></div><div><dt>就绪</dt><dd>{valueOrUnknown(project.ready)}</dd></div></dl></a>;
       })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多项目 · 已显示 ${projects.length} / ${page.total}`}</button> : null}</div>}
-    detail={<><ProjectCreator page={page} onCreated={(slug) => onNavigate(projectHref(slug))} /><DecisionLegend /></>}
+    detail={<><aside className="oc-m5-project-create"><header><span>PROJECT ORIGIN</span><h2>项目从 Agent 创建</h2><p>在目标机器打开项目目录，通过 Agent 新建 Project。默认绑定 Agent 当前目录，也可以在确认时改选同一机器上的其他目录。</p></header><p>创建完成后，Project 会自动出现在这里；Cockpit 只负责选择已有 Project 和开启新现场。</p></aside><DecisionLegend /></>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Project declarations + work authority" }, { label: "Unknown", value: "— 与 0 严格区分" }]} />} />;
 }
 

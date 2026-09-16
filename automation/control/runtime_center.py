@@ -121,15 +121,13 @@ class RuntimeCenterApplication:
     _project_session_lock = threading.Lock()
 
     def start_project_session(
-        self, project: str, workspace_ref: str, provider_agent_ref: str,
-        idempotency_key: str,
+        self, project: str, provider_agent_ref: str, idempotency_key: str,
     ) -> dict:
         """Start one founder-controlled Project Session without creating a Task."""
 
         actor = self.control.actor()
         require_permission(actor.permissions, "runtime.workbench")
         slug = str(project or "").removeprefix("project://").strip()
-        workspace_key = str(workspace_ref or "").strip()
         agent_key = str(provider_agent_ref or "").strip()
         request_key = str(idempotency_key or "").strip()
         if not slug or len(slug) > 128:
@@ -137,13 +135,13 @@ class RuntimeCenterApplication:
         if (self.project_allows_new_sessions is not None
                 and not self.project_allows_new_sessions(slug)):
             raise PermissionError("archived Project cannot start a new Session")
-        if not workspace_key or len(workspace_key) > 256:
-            raise ValueError("workspace_ref is required")
         if not agent_key or len(agent_key) > 256:
             raise ValueError("provider_agent_ref is required")
         if not request_key or len(request_key) > 256:
             raise ValueError("idempotency_key is required")
 
+        route = self.project_workspaces.resolve_confirmed(slug)
+        workspace_key = str(route.workspace_ref or "").strip()
         workspace_page = self.project_workspaces.list_workspace_instances(
             project=slug, limit=100,
         )
@@ -248,6 +246,12 @@ class RuntimeCenterApplication:
         policies = self.control.list_project_policies()
         workspace_page = self.project_workspaces.list_workspaces()
         workspaces = {row["project"]: row for row in workspace_page["workspaces"]}
+        def session_ready(project: str) -> bool:
+            try:
+                self.project_workspaces.resolve_confirmed(project)
+            except (KeyError, PermissionError, RuntimeError):
+                return False
+            return True
         if self.project_slugs is not None:
             configured_projects = {row["project"] for row in policies["policies"]}
             known_projects = self.project_slugs()
@@ -506,7 +510,8 @@ class RuntimeCenterApplication:
             "partial": any(row.get("availability") != "available" for row in sources.values()),
             "summary": summary, "worker": prefect, "sources": sources,
             "projects": [
-                {**policy, "workspace": workspaces.get(policy["project"])}
+                {**policy, "workspace": workspaces.get(policy["project"]),
+                 "session_ready": session_ready(policy["project"])}
                 for policy in policies["policies"]
             ],
             "runners": runner_views,

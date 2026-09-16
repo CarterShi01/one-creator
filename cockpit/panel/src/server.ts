@@ -35,7 +35,6 @@ import {
   isCronRunFilename,
 } from "./cron.js";
 import { accept } from "./intents.js";
-import { acceptProjectCreate } from "./project-create.js";
 import {
   acceptRecordSource,
   intentRecord,
@@ -320,12 +319,6 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
       ? { slug: intent.slug, why: intent.content, area: intent.area, title: intent.title, horizon: intent.horizon, success: intent.success }
       : { slug: intent.slug, why: intent.content, title: intent.title, standard: intent.standard, objects: intent.objects };
     return postOcApp(intent.target === "goal" ? "/v1/goals" : "/v1/areas", args, tunnelAs(principal));
-  }
-  if (intent.target === "project") {
-    return postOcApp("/v1/projects", {
-      slug: intent.slug, description: intent.content, title: intent.title, category: intent.category,
-      division: intent.division, area: intent.area, goals: intent.goals,
-    }, tunnelAs(principal));
   }
   if (intent.target === "memory") {
     return postOcApp("/v1/memory/append", {
@@ -933,24 +926,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const body = await readBody(req);
     const row = body != null && typeof body === "object" && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
-    const allowed = new Set([
-      "project", "workspace_ref", "provider_agent_ref", "idempotency_key",
-    ]);
+    const allowed = new Set(["project", "provider_agent_ref", "idempotency_key"]);
     const project = String(row.project ?? "");
-    const workspaceRef = String(row.workspace_ref ?? "");
     const agentRef = String(row.provider_agent_ref ?? "");
     const idempotencyKey = String(row.idempotency_key ?? "");
     if (Object.keys(row).some((key) => !allowed.has(key))
         || !/^[A-Za-z0-9._~-]{1,128}$/.test(project)
-        || !workspaceRef || workspaceRef.length > 256
         || !agentRef || agentRef.length > 256
         || !idempotencyKey || idempotencyKey.length > 256) {
       return send(res, 400, { error: "invalid_project_session_start" });
     }
     try {
       return send(res, 201, await postOcApp("/v1/runtime-session/start", {
-        project, workspace_ref: workspaceRef,
-        provider_agent_ref: agentRef, idempotency_key: idempotencyKey,
+        project, provider_agent_ref: agentRef, idempotency_key: idempotencyKey,
       }, tunnelAs(principal)));
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -1037,44 +1025,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const status = error instanceof TunnelRejected ? error.status : 422;
       return send(res, status === 404 ? 404 : status === 409 ? 409 : 422,
         { error: "project_automation_rejected",
-          detail: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  const projectWorkspace = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/workspace$/.exec(path);
-  if (projectWorkspace && req.method === "PUT") {
-    const project = projectWorkspace[1];
-    const body = await readBody(req);
-    const row = body != null && typeof body === "object" && !Array.isArray(body)
-      ? body as Record<string, unknown> : {};
-    const action = String(row.action ?? "");
-    const allowed = new Set(action === "confirm"
-      ? ["action", "project", "expected_revision", "root_fingerprint"]
-      : action === "select" ? ["action", "project", "workspace_ref", "expected_revision"]
-      : action === "revoke" ? ["action", "project", "workspace_ref", "expected_revision", "reason"]
-      : ["action", "project", "machine_ref", "workspace", "expected_revision"]);
-    if (!new Set(["set", "confirm", "select", "revoke"]).has(action)
-        || Object.keys(row).some((key) => !allowed.has(key))
-        || (row.project != null && row.project !== project)) {
-      return send(res, 400, { error: "invalid_project_workspace", detail: "invalid request" });
-    }
-    const payload: Record<string, unknown> = { ...row, project };
-    delete payload.action;
-    try {
-      return send(res, 200, await postOcApp(
-        action === "confirm" ? "/v1/project-workspace/confirm"
-          : action === "select" ? "/v1/project-workspace/select"
-            : action === "revoke" ? "/v1/runtime-workspace/revoke"
-              : "/v1/project-workspace",
-        payload, tunnelAs(principal),
-      ));
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      const status = error instanceof TunnelRejected ? error.status : 422;
-      return send(res, status === 404 ? 404 : status === 409 ? 409 : 422,
-        { error: "project_workspace_rejected",
           detail: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -1981,36 +1931,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (req.method === "POST" && path === "/api/projects") {
-    const options = createOptionsOf(await readAuthorityResources(
-      principal, ["projects", "areas", "goals", "team", "team_resources", "infra"],
-    ));
-    const checked = acceptProjectCreate(options, await readBody(req));
-    if (!checked.ok) return send(res, 400, { error: "invalid_project", detail: checked.reason });
-    try {
-      const result = await postOcApp("/v1/projects", {
-        slug: checked.value.slug, title: checked.value.title, description: checked.value.content,
-        area: checked.value.area, category: checked.value.category, division: checked.value.division,
-        ...(checked.value.goals?.length ? { goals: checked.value.goals } : {}),
-      }, tunnelAs(principal));
-      return send(res, 201, {
-        id: checked.value.id,
-        slug: checked.value.slug,
-        state: "applied",
-        result,
-        audit: null,
-      });
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 422, {
-        error: "rejected_by_authority",
-        detail: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
   const acquisitionReads: Record<string, string> = {
     "/api/team/ops/assistant/status": "/v1/team/ops/assistant/status",
     "/api/team/ops/assistant/session": "/v1/team/ops/assistant/session",
@@ -2142,6 +2062,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const body = (await readBody(req)) as Record<string, unknown>;
     const checked = accept(body);
     if (!checked.ok) return send(res, 400, { error: "rejected", detail: checked.reason });
+    if (checked.intent.target === "project") {
+      return send(res, 409, {
+        error: "agent_only_project_creation",
+        detail: "Project 必须由 Agent 在目标机器确认并绑定目录后创建。",
+      });
+    }
     const source = acceptRecordSource(body.source_ref);
     if (!source.ok) return send(res, 400, { error: "bad_source_ref", detail: source.reason });
     if (source.ref && checked.intent.target !== "memory") {

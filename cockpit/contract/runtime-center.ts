@@ -46,7 +46,6 @@ export interface WorkspaceInstancePage {
 
 export interface ProjectSessionStartRequest {
   project: string;
-  workspace_ref: string;
   provider_agent_ref: string;
   idempotency_key: string;
 }
@@ -87,6 +86,7 @@ export interface AutomationRunnerView {
 
 export interface ProjectAutomationPolicyView {
   project: string;
+  session_ready: boolean;
   enabled: boolean;
   max_concurrency: number;
   default_runner_ref: string | null;
@@ -189,13 +189,3 @@ export type RuntimeRunnerMutation =
   | { action: "update"; runner_ref: string; expected_revision: number;
       status?: "enabled" | "draining" | "disabled"; max_concurrency?: number;
       machine_ref?: string; hand?: string; agent_ref?: string; name?: string };
-
-export type ProjectWorkspaceMutation =
-  | { action: "select"; project: string; workspace_ref: string;
-      expected_revision?: number }
-  | { action: "set"; project: string; machine_ref: string; workspace: string;
-      expected_revision?: number }
-  | { action: "confirm"; project: string; expected_revision: number;
-      root_fingerprint: string }
-  | { action: "revoke"; project: string; workspace_ref: string;
-      expected_revision: number; reason: string };

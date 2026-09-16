@@ -26,9 +26,10 @@ Codex 也兼容 `oc agent codex resume [SESSION]`。OC 只把这些入口转换�
 `--resume [SESSION]` 参数，不扫描或改写 Provider 的会话目录。裸 `codex resume` 只查询当前
 `CODEX_HOME`，因此不会列出 Omnigent 隔离管理的历史。
 
-Project Binding 与 Agent Session 启动相互独立。先在 Agent 中用 `/project bind <slug>` 完成目录身份
-授权；需要只刷新目录登记、不创建现场时，在目标目录运行 `oc workspace observe`。Agent 新建现场会顺带
-执行同一 observation，但不会替代 Project Binding；无匹配 receipt 的目录只会登记为 `observed`。
+新建 Project 只能在 Agent 中完成，并且必须同时确认一个目录；默认是 Agent 当前目录，也可改选同机路径。
+Agent 取得 binding ticket 后调用 `oc project apply`，Client 会连续完成锚写入、receipt 回传和 Workspace
+登记，首次有效绑定自动成为固定路由。`/project bind <slug>` 保留给既有 Project 的迁移与恢复；
+`oc workspace observe` 只用于显式刷新新鲜度，不是新建主流程中的人工步骤。无匹配 receipt 的目录仍只会登记为 `observed`。
 Client 从自己的私有配置读取已连接地址并固定传给底层 Omnigent，拒绝 Agent 参数中的 `--server` 覆盖，
 避免误开一个没有进入 Cockpit 的本地 Session。映射使用显式 allow-list，Provider 返回的任意
 harness 名不能变成可执行命令。`oc omnigent ...` 仅保留为兼容的底层运维接口，不出现在普通用户

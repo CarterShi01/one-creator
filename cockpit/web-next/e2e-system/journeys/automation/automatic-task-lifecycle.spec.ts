@@ -86,20 +86,13 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       });
     });
 
-    await test.step("C030 为项目选择已绑定 Workspace 和默认 Agent", async () => {
+    await test.step("C030 核实 Agent 固定的 Workspace 并选择默认 Agent", async () => {
       await page.getByRole("button", { name: /system-e2e.*project:system-e2e/ }).click();
       await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
       const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
-      await actions.getByLabel("工作目录").selectOption({ label: "system-e2e · core-host" });
-      const selected = page.waitForResponse((response) => response.request().method() === "PUT"
-        && new URL(response.url()).pathname === "/api/projects/system-e2e/workspace");
-      await actions.getByRole("button", { name: "预览选择工作目录" }).click();
-      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("选择 system-e2e 工作目录");
-      await confirm();
-      const selectedResponse = await selected;
-      expect(selectedResponse.status()).toBe(200);
-      const selectedPayload = await selectedResponse.json() as { workspace?: { verification?: string; machine_ref?: string; revision?: number } };
-      expect(selectedPayload.workspace).toMatchObject({ verification: "confirmed", machine_ref: "machine://core-host", revision: 1 });
+      await expect(actions).toContainText("固定目录：");
+      await expect(actions).toContainText("/workspaces/system-e2e");
+      await expect(actions.getByLabel("工作目录")).toHaveCount(0);
 
       await expect(actions.getByLabel("默认 Agent").locator('option[value="system-e2e-pi"]')).toHaveCount(1);
       await actions.getByLabel("默认 Agent").selectOption("system-e2e-pi");
@@ -113,9 +106,9 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       const defaultedPayload = await defaultedResponse.json() as { policy?: { enabled?: boolean; default_runner_ref?: string; revision?: number } };
       expect(defaultedPayload.policy).toMatchObject({ enabled: false, default_runner_ref: "system-e2e-pi", revision: 1 });
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C030", step: "workspace-and-default-agent-selected", visible: "三步配置中 Workspace 与默认 Agent 已完成，开启自动执行仍需单独动作",
+        case_id: "C030", step: "fixed-workspace-and-default-agent", visible: "Agent 创建时固定的 Workspace 只读可见，默认 Agent 已设置，开启自动执行仍需单独动作",
         authority: { project: "system-e2e", workspace: "/workspaces/system-e2e", verification: "confirmed", default_runner_ref: "system-e2e-pi", enabled: false },
-        founder_review: "Workspace 与默认 Agent 的选择顺序、已完成状态和最后开启边界是否容易判断",
+        founder_review: "固定 Workspace、默认 Agent 和最后开启边界是否容易判断，且 Cockpit 是否没有重复选目录",
       });
     });
 
@@ -136,7 +129,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await page.reload();
       await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
       await expect(page.getByText("automation enabled", { exact: true })).toBeVisible();
-      await expect(actions.getByLabel("工作目录")).toHaveValue(/workspace:\/\//);
+      await expect(actions).toContainText("/workspaces/system-e2e");
       await expect(actions.getByLabel("默认 Agent")).toHaveValue("system-e2e-pi");
       await expect(actions.getByRole("button", { name: "停用自动化" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
@@ -250,7 +243,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
 
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/runtime/runners" && item.status === 201)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "PATCH" && item.path === "/api/runtime/runners/system-e2e-pi" && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/workspace" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/workspace")).toHaveLength(0);
     expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/automation" && item.status === 200)).toHaveLength(2);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/projects/system-e2e/tasks" && item.status === 201)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(item.path) && item.status === 200)).toHaveLength(1);

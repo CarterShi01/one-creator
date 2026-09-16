@@ -112,7 +112,7 @@ surfaces:
     route_params: [v, kind, dim, group, q, obj]
     floorplan: F3-list-object
     reads: [space, create.options]
-    actions: [project.create, ui.select-object]
+    actions: [ui.select-object]
     priority: 12
     migration: migrate
     status: complete

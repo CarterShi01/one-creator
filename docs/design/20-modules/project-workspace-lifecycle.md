@@ -10,9 +10,11 @@ Project、机器上的目录、运行现场和自动化路由是四个不同对�
 | 目录实例 | `workspace_instance` | 记录这个根目录最近何时被 OC Client 明确观察 |
 | 执行路由 | `project_execution_workspace` | 从可用实例中选择 Project 自动化的当前物理落点 |
 
-Project 创建不自动绑定调用者的当前目录。创建流程只有在用户明确选择“绑定当前目录”时才继续 Project Binding；之后也可以通过 `/project bind <slug>` 单独完成。
+Project 只能由 Agent 创建，并且创建时必须绑定一个目录。默认值是发起创建的 Agent 当前目录，用户也可以在确认时改选同一机器上的其他目录；“当前目录”只是默认输入，不是持续变化的隐式关系。
 
-`oc workspace observe` 只登记当前目录，不创建绑定授权，也不启动 Agent。`oc agent` 的新建现场路径可以顺带调用同一个 Client observation，但它不是绑定入口。
+`project/create-project` 先冻结 Project 草案和本机检查结果，但不公开提交 Project。OC Client 应用 ticket、回传 receipt 成功后才提交 Project；随后同一次 Client 操作登记 Workspace，首次有效绑定自动成为固定执行路由。因此中断的创建只留下可重试的短期 ticket，不产生可见的无目录 Project。
+
+`oc workspace observe` 仍可用于刷新新鲜度，但新建主流程不要求用户单独运行它。`/project bind` 只用于既有 Project 的迁移、恢复或同步，不能绕过创建时的必填绑定。
 
 ## 状态轴
 
@@ -30,10 +32,10 @@ ProjectWorkspace 使用 `lifecycle_state=active|retired`。撤销当前被选中
 
 ```text
 unbound
-  └─ Project Binding receipt applied
-       └─ oc workspace observe
-            └─ bound + active + available
-                 ├─ select → ProjectWorkspace(active)
+  └─ create review (Project draft + inspected root)
+       └─ Project Binding receipt applied → Project committed
+            └─ Client auto-observe → bound + active + available
+                 ├─ first binding auto-selects → ProjectWorkspace(active)
                  ├─ time passes → stale
                  │                  └─ observe → available
                  └─ revoke → Workspace(revoked)
@@ -50,11 +52,11 @@ Cockpit 和 Agent MCP 不能各自实现业务规则。
 
 | 能力 | Cockpit 入口 | Agent MCP 入口 | 共享应用用例 |
 | --- | --- | --- | --- |
-| 查看目录 | `GET /api/runtime/workspaces` | `project/list-project-workspaces` | `ProjectWorkspaceApplication.list_workspace_instances` |
-| 选择自动化目录 | `PUT /api/projects/{project}/workspace action=select` | `project/select-project-workspace` | `ProjectWorkspaceApplication.select_workspace` |
-| 撤销目录 | `PUT /api/projects/{project}/workspace action=revoke` | `project/revoke-project-workspace` | `RuntimeCenterApplication.revoke_project_workspace` |
+| 创建 Project + 必填绑定 | 不提供 | `project/create-project` | `ProjectApplication.create_project_with_binding` |
+| 查看目录 | Cockpit 读取固定路由 | `project/list-project-workspaces` | `ProjectWorkspaceApplication` 查询 |
+| 维护/撤销目录 | 不提供日常操作面 | `project/select-project-workspace` / `project/revoke-project-workspace` | `ProjectWorkspaceApplication` / `RuntimeCenterApplication` |
 | 签发绑定 | Agent 内 `/project bind` | `project/issue-project-binding` | `ProjectBindingApplication.issue` |
-| 本机登记 | `oc workspace observe` | OC Client 本机命令 | `ProjectWorkspaceApplication.observe_workspace` |
+| 本机登记 | 不提供 | `oc project apply` 自动触发 | `ProjectWorkspaceApplication.observe_workspace` |
 
 本机登记不做成远端 MCP tool：canonical cwd、Client Machine 身份和 Provider Host 映射必须由目标机器的 client-device credential 提供。Agent 可以触发本机命令，但不能向服务端自由填写绝对路径冒充观察。
 
@@ -67,7 +69,7 @@ Cockpit 和 Agent MCP 不能各自实现业务规则。
 - applied binding receipt 变为 `revoked`，保留 receipt 与撤销人、时间、原因；
 - 当前 ProjectWorkspace 变为 `retired`；
 - Project automation policy 关闭，阻止产生新 Attempt；
-- 重新启用必须重新绑定、重新观察、重新选择路由。
+- 重新启用必须由 Agent 重新绑定；Client 自动登记，路由迁移仍需显式生命周期操作。
 
 Project archived 时禁止创建新 Project Session。机器离线不撤销目录身份；实时 Session 创建会因 Host offline 失败，超过观察期限后目录另行显示为 stale。
 

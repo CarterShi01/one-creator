@@ -1,15 +1,16 @@
 ---
 description: "OC 项目域入口:看项目身份/归属/成员/路由面，起草、更新或绑定 Project"
-argument-hint: "[list | <project> | new <描述> | upsert <project> <变更> | check | bind <project> | sync]"
+argument-hint: "[list | <project> | new <描述> | update <project> <变更> | check | bind <project> | sync]"
 oc:
   schema: oc.entrypoint/1
   ref: entrypoint://oc/project
   requirements:
     profiles: []
     operations:
-    - oc-app://tool/project/upsert-project
+    - oc-app://tool/project/create-project
+    - oc-app://tool/project/update-project
     resources: []
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。写声明只走 project/upsert-project,且 exposure 不可由工具写。
+# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。新建 Project 必须同时产生目录绑定意图，且 exposure 不可由工具写。
 ---
 
 > `/project` 是显式 Project 域入口。普通“我要做 X”仍进 `/do`;当前轮到我什么仍进 `/next`;
@@ -23,7 +24,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 - **`/project` / `/project list`** → 看项目名册与当前项目身份(A)
 - **`/project <slug>`** → 看一个项目的声明(B)
 - **`/project new <描述>`** → 起草一个新 Project 声明(C)
-- **`/project upsert <slug> <变更>`** → 更新既有 Project 声明(C)
+- **`/project update <slug> <变更>`** → 更新既有 Project 声明(C)
 - **`/project check`** → 校验 Project/Goal 声明一致性(D)
 - **`/project bind <slug>`** → 把已存在 Project 绑定到当前目录(E)
 - **`/project sync`** → 用中央最新 revision 刷新当前目录绑定(E)
@@ -31,7 +32,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 ## 先加载项目真相
 
 1. 优先读 MCP Resources:`project://index`、`project://{project}`、`area://index`、`goal://index`。
-2. 需要写 Project 声明时才调用 `contexture_invoke(ref="project/upsert-project", ...)`。
+2. 新建调用 `project/create-project`；更新既有声明调用 `project/update-project`。
 3. 只有 MCP resource/tool 都不可用、且你确认当前目录就是 one-creator repo 时,才读
    `project/.gen/views/projects.v1.json`、`goal/.gen/views/goals.v1.json` 与对应 `core/*.yaml`。
 
@@ -61,7 +62,7 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 如果找不到,先读 `project://index` 给最接近的 2-3 个候选;不要自动新建。
 `list`、无 slug 的查看和新建草案阶段没有已选 Project subject,不得创建假 Context。
 
-## C. `new` / `upsert` — 起草并写 Project 声明
+## C. `new` / `update` — 在 Agent 中创建或更新 Project
 
 先用 `area://index` 与 `goal://index` 校验可选值,再从用户描述起草:
 
@@ -70,22 +71,25 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 
 红线:
 
-- `area` 是新项目必填;推不出就问一个问题。
+- `area` 和绑定目录都是新项目必填。目录默认是 Agent 当前目录；用户明确指定时，可以选择同一机器上的另一个目录。
 - `goals` 如填写,必须引用已存在 active goal;推不出可以先留空,但要明说。
-- `exposure` 不能通过 `project/upsert-project` 写。用户要 public/private 时,解释这是单向门,
+- `exposure` 不能通过 Project 创建或更新工具写。用户要 public/private 时,解释这是单向门,
   需要创始人在声明文件里显式改并理解 public 后收不回已发布数据。
 - 不要把 `local_workdir`、`git_remote`、`remote_host`、`note` 写进 Project 声明。
 
-流程:
+新建流程（一次确认完成创建与绑定）:
 
-1. 摊出草案 YAML 形状,列“会写什么 / 不会写什么”。
-2. 等用户明确点头。
-3. 调 `contexture_invoke(ref="project/upsert-project", arguments={slug, description, title, category, division, area, goals, members, expected_revision})`。
-   新建时不传 `expected_revision`，更新时必须传刚读到的 revision；确认由 Contexture 宿主边界统一处理，
-   不另传 approval 参数。若网络结果不确定，先回读 Project 并与确认草案逐字段比较，不能盲目重放 upsert。
-4. 回读 `project://{slug}` 或提示运行校验,报告最终声明。
-5. 如果本轮预演包含“绑定当前目录”，继续走 E 的同一 ticket/manifest/applier 链；Project 创建成功不授权
-   Agent 自己补写锚。未选择绑定时只创建中央 Project。
+1. 选定目录。没有额外说明时使用当前目录；用户指定其他路径时使用该路径。通过已安装 Client 运行
+   `~/.local/bin/oc project inspect --root "<选定目录>"`，绝不能由模型猜 Machine、fingerprint 或 state digest。
+2. 摊出 Project 草案，同时单列“绑定目录 = <canonical root>”；只要求一次明确确认。
+3. 以这份确认内容的 canonical digest 作为 `request_digest`，调用
+   `contexture_invoke(ref="project/create-project", arguments={slug, description, title, category, division, area, goals, members, root_fingerprint, machine_ref, target_id, expected_state_digest, request_digest})`。
+   所有目录身份字段必须原样来自第 1 步。工具返回 binding ticket 才算进入本地完成阶段。
+4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --root "<选定目录>"`。Client 会事务写入锚、回传 receipt、登记 Workspace，并在首次绑定时设为 Project 固定执行目录；不再运行独立 observe/select 命令。
+5. 回读 `project://{slug}` 并报告最终声明和固定目录。网络结果不确定时先回读与重试同一 ticket，不得再次创建 Project。
+
+更新流程：回读 revision，确认变更后调用
+`contexture_invoke(ref="project/update-project", arguments={slug, ..., expected_revision})`。更新声明不会隐式改变固定目录。
 
 ## D. `/project check`
 
@@ -100,9 +104,10 @@ uv run python oc_app/modules/goal/adapters/declarations/validate.py
 不在 repo 或没有 shell 权限时,用 `project://index` + `area://index` + `goal://index`
 做只读一致性检查,并说明这是轻量检查。
 
-## E. `/project bind <slug>` / `/project sync`
+## E. `/project bind <slug>` / `/project sync`（既有项目维护）
 
-两者与 `/adopt` 共用唯一 Project Binding：`bind` 明确关联已有 Project，`sync` 从当前目录最近祖先锚
+新项目不得走这里规避 C 的必填绑定。两者只用于迁移旧 Project、恢复已撤销绑定或刷新当前锚，
+并与 `/adopt` 共用唯一 Project Binding：`bind` 明确关联已有 Project，`sync` 从当前目录最近祖先锚
 解析 Project 并刷新中央 revision。不得直接写 `.oc/project`、`.oc/project.json`，不得调用旧 materialize
 脚本，也不得修改 `CLAUDE.md`、`AGENTS.md`、`SOUL.md`。
 
@@ -124,4 +129,5 @@ uv run python oc_app/modules/goal/adapters/declarations/validate.py
    ```
 
    ticket 不打印给用户、不写项目文件。Client 直连 OC App 拉 immutable manifest、事务落盘并回传 receipt。
-5. 回报最终 Project ref/revision。失败时保留 ticket/journal 供相同请求恢复，绝不能用裸 slug fallback。
+5. Client 会同时登记 Workspace。若 Project 已有 active 固定目录，本流程不会静默切换；迁移必须先显式撤销旧绑定。
+   回报最终 Project ref/revision。失败时保留 ticket/journal 供相同请求恢复，绝不能用裸 slug fallback。

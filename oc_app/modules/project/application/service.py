@@ -47,6 +47,54 @@ class ProjectApplication:
             **changes,
         )
 
+    def create_project_with_binding(
+        self, *, slug: str, root_fingerprint: str, machine_ref: str,
+        target_id: str, expected_state_digest: str, request_digest: str,
+        workflow_ref: str | None = None, **changes: Any,
+    ) -> dict:
+        """Create a Project and its required local binding intent together.
+
+        The absolute path deliberately stays on the Agent machine.  Its
+        inspected identity is required here, so a supported create operation
+        can never produce a Project without a directory-binding workflow.
+        """
+        try:
+            self.repository.project(slug)
+        except KeyError:
+            pass
+        else:
+            raise ValueError(f"Project {slug!r} already exists; revise it under CAS")
+        binding = self._binding()
+        binding.validate_intent(
+            root_fingerprint=root_fingerprint, machine_ref=machine_ref,
+            target_id=target_id, expected_state_digest=expected_state_digest,
+            request_digest=request_digest, workflow_ref=workflow_ref,
+        )
+        candidate = commands.prepare_project(
+            self.repository, self.goal_api, slug=slug, now=self.clock(),
+            expected_revision=None, **changes,
+        )
+        ticket = binding.issue_create(
+            project=candidate, root_fingerprint=root_fingerprint,
+            machine_ref=machine_ref, target_id=target_id,
+            expected_state_digest=expected_state_digest,
+            request_digest=request_digest, workflow_ref=workflow_ref,
+        )
+        return {
+            "ok": True, "slug": slug, "created": False,
+            "state": "awaiting_local_binding", "revision": candidate.revision,
+            "binding": ticket,
+        }
+
+    def revise_project(
+        self, *, slug: str, expected_revision: int, **changes: Any
+    ) -> dict:
+        """Revise an existing Project; this boundary never creates one."""
+        self.repository.project(slug)
+        return self.upsert_project(
+            slug=slug, expected_revision=expected_revision, **changes,
+        )
+
     def transition_project(
         self, *, slug: str, expected_revision: int, to: str
     ) -> dict:

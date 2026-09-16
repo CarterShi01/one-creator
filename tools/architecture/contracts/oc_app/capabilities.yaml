@@ -3,7 +3,7 @@ as_of: 2026-09-14
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 269
+  expected_tool_count: 273
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -145,6 +145,7 @@ tools:
   - {ref: project-intent/supersede-intent-node, read_only: false}
   - {ref: project-intent/validate-intent-graph, read_only: true}
   - {ref: project/archive-project, read_only: false}
+  - {ref: project/create-project, read_only: false}
   - {ref: project/knowledge/decide-knowledge-promotion, read_only: false}
   - {ref: project/knowledge/document-policy, read_only: true}
   - {ref: project/knowledge/get-knowledge-promotion, read_only: true}
@@ -156,11 +157,14 @@ tools:
   - {ref: project/knowledge/update-document-policy, read_only: false}
   - {ref: project/get-project, read_only: true}
   - {ref: project/issue-project-binding, read_only: false}
+  - {ref: project/list-project-workspaces, read_only: true}
   - {ref: project/list-projects, read_only: true}
   - {ref: project/pause-project, read_only: false}
   - {ref: project/resume-project, read_only: false}
+  - {ref: project/revoke-project-workspace, read_only: false}
+  - {ref: project/select-project-workspace, read_only: false}
+  - {ref: project/update-project, read_only: false}
   - {ref: project/update-project-components, read_only: false}
-  - {ref: project/upsert-project, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}

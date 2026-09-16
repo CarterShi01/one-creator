@@ -15,6 +15,8 @@ from oc_app.capabilities.goal import GoalRole
 from oc_app.capabilities.project import ProjectRole
 from oc_app.modules.goal.adapters import ObjectDbGoalRepository
 from oc_app.modules.goal.domain import Area, Goal
+from distribution.client.project_binding import ProjectBindingApplier, inspect_local_state
+from distribution.client.state import ClientLayout
 
 
 def seed_goal_truth(path: Path) -> None:
@@ -53,11 +55,38 @@ async def check() -> None:
                                  channels=channels,
                                  resources=(ProjectIndexResource,))
         api = SystemAPI(compiled.disclosure)
-        created = await api.invoke("project/upsert-project", {
+        root = Path(directory) / "work"
+        (root / ".git" / "info").mkdir(parents=True)
+        inspected = inspect_local_state(root)
+        try:
+            await api.invoke("project/create-project", {
+                "slug": "invalid", "title": "Invalid", "category": "lab",
+                "area": "product", "root_fingerprint": "not-inspected",
+                "machine_ref": "machine://workstation", "target_id": "codex",
+                "expected_state_digest": inspected["state_digest"],
+                "request_digest": "c" * 64,
+            })
+        except Exception as error:
+            assert "root_fingerprint" in error_chain(error)
+        else:
+            raise AssertionError("Project creation accepted an invalid binding identity")
+        assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
+        created = await api.invoke("project/create-project", {
             "slug": "one-creator", "title": "One Creator", "category": "product", "area": "product",
             "goals": ["ship"], "description": "A product for creating and operating projects.",
+            "root_fingerprint": inspected["root_fingerprint"], "machine_ref": "machine://workstation",
+            "target_id": "codex", "expected_state_digest": inspected["state_digest"],
+            "request_digest": "c" * 64,
         })
-        assert created["created"] and created["revision"] == 1
+        assert not created["created"] and created["state"] == "awaiting_local_binding"
+        assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
+        ticket = created["binding"]["ticket"]
+        manifest = channels.project_api.get_binding_manifest(ticket=ticket)["manifest"]
+        receipt = ProjectBindingApplier(
+            ClientLayout.resolve(Path(directory) / "client"),
+            machine_ref="machine://workstation", target_ids={"codex"},
+        ).apply(manifest, root=root)
+        channels.project_api.record_binding_receipt(ticket=ticket, receipt=receipt)
         assert (await api.invoke_read_only("project/list-projects"))["count"] == 1
         assert (await api.read_for_a_host("project/list-projects"))["count"] == 1
         assert (await api.invoke_read_only("project/get-project", {"slug": "one-creator"}))["area"] == "product"

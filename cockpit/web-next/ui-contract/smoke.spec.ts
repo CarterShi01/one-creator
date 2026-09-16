@@ -111,40 +111,31 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
   await dialog.getByLabel("Project").selectOption("algorithm_practice");
-  await expect(dialog.getByLabel("工作位置")).toHaveValue("workspace://fixture");
+  await expect(dialog.getByLabel("工作位置")).toHaveCount(0);
   await expect(dialog.getByLabel("Agent")).toHaveValue("agent://founder");
-  await expect(dialog.getByText("不创建 Task")).toBeVisible();
+  await expect(dialog.getByText("使用 Project 固定目录 · 不创建 Task")).toBeVisible();
   await dialog.getByRole("button", { name: "进入工作现场" }).click();
   await expect(page).toHaveURL(/workbench=execution&session=project-session-new/);
   expect(request).toMatchObject({
-    project: "algorithm_practice", workspace_ref: "workspace://fixture",
-    provider_agent_ref: "agent://founder",
+    project: "algorithm_practice", provider_agent_ref: "agent://founder",
   });
+  expect(request).not.toHaveProperty("workspace_ref");
   expect(request).not.toHaveProperty("task_id");
 });
 
-test("Workbench separates Project binding from Workspace observation", async ({ page }) => {
-  await page.unroute("**/api/runtime/workspaces?*");
-  await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({
-    contentType: "application/json", body: JSON.stringify({
-      count: 1, next_cursor: null, workspaces: [{
-        workspace_ref: "workspace://observed", machine_ref: "machine://core",
-        workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice",
-        verification: "observed", lifecycle_state: "active", availability: "available",
-        eligible: false, observed_by: "oc-agent", revision: 2,
-        first_seen_at: "2026-09-04T13:00:00+08:00",
-        last_seen_at: "2026-09-04T14:00:00+08:00",
-      }],
-    }),
+test("Workbench only offers Projects completed by the Agent binding flow", async ({ page }) => {
+  const pending = structuredClone(m9RuntimeCenterFixture);
+  pending.projects[0]!.workspace = null as never;
+  pending.projects[0]!.session_ready = false;
+  await page.route("**/api/runtime-center?*", (route) => route.fulfill({
+    contentType: "application/json", body: JSON.stringify(pending),
   }));
   await page.goto("/?v=workbench");
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
-  await dialog.getByLabel("Project").selectOption("algorithm_practice");
-  await expect(dialog.getByText("已识别 · 未绑定", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("/project bind algorithm_practice", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("oc workspace observe", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("仅运行 Agent 不会创建绑定授权。", { exact: false })).toBeVisible();
+  await expect(dialog.getByLabel("Project").locator('option[value="algorithm_practice"]')).toHaveCount(0);
+  await expect(dialog.getByText("还没有可启动的 Project", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("请在目标机器的目录中通过 Agent 创建 Project", { exact: false })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
 });
 
@@ -825,9 +816,12 @@ test("M9 Runtime Center locates a typed resource and confirms exactly one Author
   expect(writes).toBe(1);
 });
 
-test("M9 Project runtime controls keep workspace and automation behind confirmation", async ({ page }) => {
+test("M9 Project runtime keeps its fixed workspace read-only and confirms automation", async ({ page }) => {
   await page.goto("/?v=workbench&runtime_view=schedules");
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
+  const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
+  await expect(actions).toContainText("固定目录：");
+  await expect(actions.getByLabel("工作目录")).toHaveCount(0);
   await page.getByRole("button", { name: "停用自动化" }).click();
   await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
   await page.getByRole("button", { name: "确认执行" }).click();
@@ -976,7 +970,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
-  await expect(page.getByRole("heading", { name: "执行现场" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "OC Agent 执行现场" })).toBeVisible();
   await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
@@ -1028,7 +1022,7 @@ test("M5 intent index keeps a 1000-node authority graph responsive", async ({ pa
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=map&kind=projects");
-  await expect(page.getByRole("heading", { name: "项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const dialog = page.getByRole("dialog", { name: "业务导航" });
   await expect(dialog).toBeVisible();

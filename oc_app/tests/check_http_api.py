@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from contexture import Principal, current_principal
 
 from oc_app.http_api.application import build_module_route_api
+from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.work import WorkHttpQuery
 
 
@@ -78,10 +79,10 @@ class API:
         self.calls.append(("runtime_center", arguments))
         return {"schema_version": "oc.runtime-center/3", "partial": False}
 
-    def start_project_session(self, project: str, workspace_ref: str,
-                              provider_agent_ref: str, idempotency_key: str):
+    def start_project_session(self, project: str, provider_agent_ref: str,
+                              idempotency_key: str):
         arguments = {
-            "project": project, "workspace_ref": workspace_ref,
+            "project": project,
             "provider_agent_ref": provider_agent_ref,
             "idempotency_key": idempotency_key,
         }
@@ -160,6 +161,8 @@ async def request(app, method, target, *, token="human", body=None):
 
 
 async def check() -> None:
+    assert not any(route.method == "POST" and route.path == "/v1/projects"
+                   for route in HUMAN_ROUTES), "human HTTP must not create Projects"
     api = API()
     channels = SimpleNamespace(
         work_api=api, workspace_api=api, schedule_api=api, audit_api=api,
@@ -212,14 +215,14 @@ async def check() -> None:
     assert runtime == (200, {"schema_version": "oc.runtime-center/3", "partial": False})
     assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
     project_session = await request(app, "POST", "/v1/runtime-session/start", body={
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "provider_agent_ref": "pi", "idempotency_key": "founder-start-1",
+        "project": "demo", "provider_agent_ref": "pi",
+        "idempotency_key": "founder-start-1",
     })
     assert project_session[0] == 201
     assert project_session[1]["session"]["ref"] == "project-session-1"
     assert api.calls[-1] == ("start_project_session", {
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "provider_agent_ref": "pi", "idempotency_key": "founder-start-1",
+        "project": "demo", "provider_agent_ref": "pi",
+        "idempotency_key": "founder-start-1",
     })
     revoked = await request(app, "POST", "/v1/runtime-workspace/revoke", body={
         "project": "demo", "workspace_ref": "workspace://demo",

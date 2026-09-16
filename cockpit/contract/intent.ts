@@ -16,9 +16,9 @@
  *
  * `exposure` is deliberately absent from this contract: it is a controller on
  * data scope and a one-way door — what left cannot be recalled — changed only
- * by the founder on the private side. A project created from the public side
- * always lands private. The private side's constructive allowlist blocks it
- * naturally; leaving it out here just avoids the illusion that it is settable.
+ * by the founder on the private side. Project intents are retained only for
+ * wire compatibility; the Panel rejects their application because Project
+ * creation now requires an Agent-local directory binding.
  *
  * `budget`/`status` are the same, and stricter: they are the denominator the
  * learner is measured against, and a metric must not be changeable by the

@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:cb0389e9612218794078ab4b1db7626cc19a222f83c1ef5e30977b97b952d9a5",
+  "content_digest": "sha256:f4be0e4a294d2c45778ccdfa8b5ba71889a3b7d5ac5ed6dec2aa4fc6221515e8",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -816,6 +816,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "project/create-project",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/project/create-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "project/get-project",
       "primitive": "tool",
       "read_only": true,
@@ -952,18 +960,18 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "project/update-project-components",
+      "contexture_ref": "project/update-project",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/project/update-project-components",
+      "ref": "oc-app://tool/project/update-project",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "project/upsert-project",
+      "contexture_ref": "project/update-project-components",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/project/upsert-project",
+      "ref": "oc-app://tool/project/update-project-components",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2541,5 +2549,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:9446ace97cbad35eddc962536422579ae156768e64844b469f052d86a6ebac87"
+  "source_revision": "sha256:e0bc576161fa9f44022629e07ff91a7c1485d9c91aa8ddfafe22bd4be7267c94"
 }

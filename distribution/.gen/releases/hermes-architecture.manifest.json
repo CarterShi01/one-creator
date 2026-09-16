@@ -1,9 +1,9 @@
 {
   "files": 4,
-  "installation_plan_digest": "sha256:693ff8e2c40a234d0bd46b074c08e1629cd16c83027f41e8ea8a5da85ae61f8f",
+  "installation_plan_digest": "sha256:28ee70c9107574366265364b821fa2d37adf49a2851842bfa36cfce84eda720f",
   "schema": "oc.bundle/2",
   "tar": "hermes-architecture.tar.gz",
-  "tar_digest": "sha256:a597b2bf1c2daa05273100eb1ec00ad46cc36fc387bbb1cf59b91bf9cb0d073b",
+  "tar_digest": "sha256:4cda31dd2c082685af09145d28ae9d492faacc8adf32b17e0c28b56bb66547b3",
   "target": "hermes",
-  "version": "sha256:5750d879351e7b31f2d862081c784fc137d047a95c80f986cfc6ca7ab975782d"
+  "version": "sha256:da5833db3d39aff84ce415274a4abb76937abe2debdc25634239fcafc4762ca3"
 }

@@ -36,18 +36,48 @@ class GetProject(Tool):
         return _api(self).get_project(slug)
 
 
-class UpsertProject(Tool):
+class CreateProject(Tool):
     def __init__(self) -> None:
-        super().__init__(name="upsert-project", description="Create or revise a Project under CAS.")
+        super().__init__(
+            name="create-project",
+            description=(
+                "Create a Project with a required Agent-inspected directory binding. "
+                "The returned ticket must be applied locally to finish creation."
+            ),
+        )
 
-    async def invoke(self, slug: str, description: str | None = None, title: str | None = None,
-                     category: str | None = None, area: str | None = None, division: str | None = None,
+    async def invoke(self, slug: str, root_fingerprint: str, machine_ref: str,
+                     target_id: str, expected_state_digest: str,
+                     request_digest: str, description: str | None = None,
+                     title: str | None = None, category: str | None = None,
+                     area: str | None = None, division: str | None = None,
                      goals: list[str] | None = None, members: list[str] | None = None,
-                     expected_revision: int | None = None) -> dict:
-        return _api(self).upsert_project(
+                     workflow_ref: str | None = None) -> dict:
+        return _api(self).create_project_with_binding(
             slug=slug, description=description, title=title, category=category,
             area=area, division=division, goals=goals, members=members,
-            expected_revision=expected_revision,
+            root_fingerprint=root_fingerprint, machine_ref=machine_ref,
+            target_id=target_id, expected_state_digest=expected_state_digest,
+            request_digest=request_digest, workflow_ref=workflow_ref,
+        )
+
+
+class UpdateProject(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="update-project",
+            description="Revise an existing Project declaration under CAS.",
+        )
+
+    async def invoke(self, slug: str, expected_revision: int,
+                     description: str | None = None, title: str | None = None,
+                     category: str | None = None, area: str | None = None,
+                     division: str | None = None, goals: list[str] | None = None,
+                     members: list[str] | None = None) -> dict:
+        return _api(self).revise_project(
+            slug=slug, expected_revision=expected_revision,
+            description=description, title=title, category=category, area=area,
+            division=division, goals=goals, members=members,
         )
 
 
@@ -145,12 +175,12 @@ class ProjectRole(Role):
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
                                        "revision read. Enter the `knowledge` child Role to read curated "
                                        "documents, govern six-genre policy, or process promotion review and "
-                                       "receipts. Workspace binding, observation, and automation selection are "
-                                       "separate lifecycle steps: issue binding evidence first, observe through "
-                                       "the OC Client, then select a route. New candidates originate in a Root "
+                                       "receipts. New Project creation requires Agent-inspected Workspace identity; "
+                                       "the OC Client applies the binding, observes it, and fixes the first route "
+                                       "as one completion flow. New candidates originate in a Root "
                                        "Task Publication."),
                          children=[ProjectKnowledgeRole()],
-                         tools=[ListProjects(), GetProject(), UpsertProject(),
+                         tools=[ListProjects(), GetProject(), CreateProject(), UpdateProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),

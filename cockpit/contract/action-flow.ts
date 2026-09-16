@@ -263,34 +263,6 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     direct_commit: true,
   },
 
-  // ── Create a project ───────────────────────────────────────────────────
-  //
-  // The write path already exists; this action is only a guided shell around
-  // it, turning "I want to do X" into a structured proposal with slug/title/
-  // content/area/category/goals filled in.
-  //
-  // exposure/budget/status are deliberately absent from the intent contract,
-  // and the guidance flow must not "helpfully remind the user" of them either.
-  //
-  // Clarification discipline: never ask what can be inferred from the
-  // create-options response — area/category/related goal should all be pre-filled dropdowns.
-  // Question count is this surface's friction, and friction decides whether
-  // it gets used.
-  {
-    schema_version: 1,
-    id: "project.create",
-    label: "新建项目",
-    domain: "project",
-    affinity: ["act", "projects", "goals", "map"],
-    when: "有一件要持续投入的事,需要在 OC 里立成项目并归到某个领域。",
-    // zero model: area/category/related goal are all pre-filled dropdowns from
-    // the create-options response, with no field needing the model to think
-    runtime: "deterministic",
-    tools: ["resource.read", "declaration.upsert"],
-    commits: ["declaration.upsert"],
-    audiences: ["founder", "partner"],
-  },
-
   // ── Idea appraisal (must branch) ───────────────────────────────────────
   //
   //   appraise ─┬─ qualifies     → upsert a project, or create a Project Task

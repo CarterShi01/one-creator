@@ -37,16 +37,51 @@ class RuntimeAPI:
         return {"changed": True, "automation_disabled": True}
 
 
+class ProjectAPI:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+
+    def create_project_with_binding(self, **command):
+        self.calls.append(("create_project_with_binding", command))
+        return {"created": True, "slug": command["slug"],
+                "binding": {"ticket": "opaque"}}
+
+    def revise_project(self, **command):
+        self.calls.append(("revise_project", command))
+        return {"created": False, "slug": command["slug"], "revision": 2}
+
+
 async def check() -> None:
     workspace = WorkspaceAPI()
     runtime = RuntimeAPI()
+    project = ProjectAPI()
     channels = SimpleNamespace(
-        project_api=SimpleNamespace(), project_workspace_api=workspace,
+        project_api=project, project_workspace_api=workspace,
         runtime_center_api=runtime,
     )
     api = SystemAPI(compile_parts(
         name="project-workspace-mcp", roots=(ProjectRole,), channels=channels,
     ).disclosure)
+
+    created = await api.invoke("project/create-project", {
+        "slug": "demo", "title": "Demo", "area": "product",
+        "root_fingerprint": "a" * 64, "machine_ref": "machine://workstation",
+        "target_id": "codex", "expected_state_digest": "b" * 64,
+        "request_digest": "c" * 64,
+    })
+    assert created["binding"]["ticket"] == "opaque"
+    assert project.calls[-1][0] == "create_project_with_binding"
+    assert project.calls[-1][1]["root_fingerprint"] == "a" * 64
+
+    revised = await api.invoke("project/update-project", {
+        "slug": "demo", "title": "Revised", "expected_revision": 1,
+    })
+    assert revised["revision"] == 2
+    assert project.calls[-1] == ("revise_project", {
+        "slug": "demo", "expected_revision": 1, "description": None,
+        "title": "Revised", "category": None, "area": None,
+        "division": None, "goals": None, "members": None,
+    })
 
     listed = await api.invoke_read_only(
         "project/list-project-workspaces", {"project": "demo", "limit": 25},
