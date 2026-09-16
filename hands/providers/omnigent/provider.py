@@ -262,13 +262,10 @@ class OmnigentHandsProvider:
         return token
 
     def _request(self, path: str, params: dict[str, object] | None = None, *,
-                 method: str = "GET", body: dict | None = None,
-                 extra_headers: dict[str, str] | None = None) -> Any:
+                 method: str = "GET", body: dict | None = None) -> Any:
         query = urlencode({key: value for key, value in (params or {}).items() if value is not None})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         headers = {"Accept": "application/json", "User-Agent": "one-creator-runtime/1"}
-        if extra_headers:
-            headers.update(extra_headers)
         token = self._bearer()
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -830,10 +827,6 @@ class OmnigentHandsProvider:
             body={"type": "message", "data": {"role": "user", "content": [
                 {"type": "input_text", "text": marker + "\n" + body_text}
             ]}},
-            # Keep OC-created Sessions on Omnigent's native first-user-message
-            # title.  This is an existing request-level switch; no Omnigent
-            # fork or session-specific label is required.
-            extra_headers={"x-omnigent-background-session-titles": "off"},
         )
         return "posted"
 
