@@ -229,7 +229,7 @@ test("mobile Web app is installable and never caches Authority API responses", a
   const worker = await readFile(new URL("public/sw.js", root), "utf8");
   const html = await readFile(new URL("index.html", root), "utf8");
   expect(manifest.display).toBe("standalone");
-  expect(manifest.start_url).toBe("/");
+  expect(manifest.start_url).toBe("/m");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
   expect(worker).toContain('url.pathname.startsWith("/api/")');
   expect(worker).toContain('addEventListener("push"');

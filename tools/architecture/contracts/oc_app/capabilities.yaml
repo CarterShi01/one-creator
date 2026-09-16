@@ -3,7 +3,7 @@ as_of: 2026-09-14
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 273
+  expected_tool_count: 279
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -41,10 +41,10 @@ policy_exceptions:
   - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
-  - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/activate-task-session, hands/release-task-session]
+  - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/activate-task-session, hands/release-task-session, hands/send-session-message, hands/answer-elicitation, hands/interrupt-session, hands/stop-session]
     scope: founder-only; Task Session controls additionally require an authorized Project Task
     approval: privileged command policy
-  - refs: [hands/capabilities, hands/hosts, hands/host-get, hands/harnesses, hands/sessions, hands/session-get, hands/host-links]
+  - refs: [hands/capabilities, hands/hosts, hands/host-get, hands/harnesses, hands/sessions, hands/session-get, hands/session-progress, hands/pending-elicitations, hands/host-links]
     scope: founder-only global Provider inventory
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
@@ -100,9 +100,15 @@ tools:
   - {ref: hands/hosts, read_only: true}
   - {ref: hands/link-host, read_only: false}
   - {ref: hands/release-task-session, read_only: false}
+  - {ref: hands/answer-elicitation, read_only: false}
+  - {ref: hands/interrupt-session, read_only: false}
+  - {ref: hands/pending-elicitations, read_only: true}
   - {ref: hands/session-get, read_only: true}
+  - {ref: hands/session-progress, read_only: true}
   - {ref: hands/sessions, read_only: true}
+  - {ref: hands/send-session-message, read_only: false}
   - {ref: hands/start-task-session, read_only: false}
+  - {ref: hands/stop-session, read_only: false}
   - {ref: hands/task-session-get, read_only: true}
   - {ref: hands/task-sessions, read_only: true}
   - {ref: information/enrich-event, read_only: false}

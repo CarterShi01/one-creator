@@ -34,6 +34,10 @@ class FakeControlTransport:
 
     def __call__(self, method, url, headers, timeout, body):
         self.calls.append((method, url, headers, timeout, body))
+        if url.endswith("/events"):
+            return 200, b'{"queued": true, "item_id": "event-1"}'
+        if url.endswith("/resolve"):
+            return 200, b'{"queued": true, "item_id": "elicitation-1"}'
         archived = bool(json.loads(body or b"{}").get("archived")) if method == "PATCH" else False
         return 201, json.dumps({
             "id": "session-created", "agent_id": "agent-1", "agent_name": "Worker",
@@ -82,10 +86,13 @@ def check() -> None:
                                              "total_tokens": 12}},
             "workspace": "/private", "items": [{"content": "private"}],
         },
+        "/v1/sessions/session-1/items": {"data": [], "has_more": False},
     })
     adapter = provider(transport)
     capabilities = adapter.capabilities()
-    assert capabilities.control == ("create",)
+    assert capabilities.control == (
+        "create", "message", "elicitation", "interrupt", "stop", "archive",
+    )
     host = adapter.list_hosts()[0]
     assert host.configured_harnesses == ("codex",)
     assert "must-not-leak" not in json.dumps(host.as_dict())
@@ -101,6 +108,10 @@ def check() -> None:
     assert "include_items=false" in transport.calls[-1][1]
     usage = adapter.get_session_usage("session-1")
     assert usage.total_tokens == 12 and usage.total_cost_usd == 0.25
+    items, cursor = adapter.get_session_items("session-1")
+    assert cursor is None and items == []
+    questions = adapter.get_pending_elicitations("session-1")
+    assert questions[0].ref == "elicit-1" and questions[0].message == "private"
 
     control = FakeControlTransport()
     creator = provider(FakeTransport({
@@ -157,6 +168,42 @@ def check() -> None:
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}
+
+    interactive = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [], "has_more": False},
+        "/v1/sessions/session-created": {
+            "id": "session-created", "status": "idle", "archived": False,
+            "pending_elicitations": [{
+                "elicitation_id": "elicit-1", "params": {"message": "Proceed?"},
+            }],
+        },
+    }), control)
+    assert interactive.send_session_message(
+        "session-created", "Continue", delivery_key=digest,
+    )["delivery_state"] == "posted"
+    assert interactive.resolve_elicitation(
+        "session-created", "elicit-1", action="accept", content={"approved": True},
+    )["queued"] is True
+    assert interactive.interrupt_session("session-created")["item_id"] == "event-1"
+    assert interactive.stop_session("session-created")["item_id"] == "event-1"
+    event_types = [json.loads(call[4]).get("type") for call in control.calls if call[1].endswith("/events")]
+    assert event_types[-2:] == ["interrupt", "stop_session"]
+
+    workbench = HandsApplication(
+        interactive,
+        actor=lambda: HandsActor("founder", founder=True,
+                                 permissions=frozenset({"runtime.workbench"})),
+        clock=lambda: NOW,
+    )
+    progress = workbench.session_progress("session-created")
+    assert progress["schema_version"] == "oc.runtime-session-progress/1"
+    assert workbench.pending_elicitations("session-created")["elicitations"][0]["ref"] == "elicit-1"
+    sent = workbench.send_session_message("session-created", "Continue", idempotency_key="message-1")
+    assert sent["delivery_state"] == "posted"
+    answered = workbench.answer_elicitation(
+        "session-created", "elicit-1", action="accept", content={"approved": True},
+    )
+    assert answered["result"]["queued"] is True
 
     down = HandsApplication(
         provider(FakeTransport({"/v1/hosts": URLError("down")})),

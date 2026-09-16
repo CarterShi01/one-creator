@@ -9,6 +9,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
+import { assistantHref } from "../assistant/assistant-surface";
 
 const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", external: "外部", infra: "基础设施", cost: "成本" };
 const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: "正常" } as const;
@@ -82,13 +83,13 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
     evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
 }
 
-function MessageDetail({ message, mark, busy, marked }: { readonly message: MessageItem | undefined; readonly mark: (state: "done" | "snoozed" | "restore") => void; readonly busy: boolean; readonly marked: "done" | "snoozed" | undefined }) {
+function MessageDetail({ message, mark, busy, marked, onChat }: { readonly message: MessageItem | undefined; readonly mark: (state: "done" | "snoozed" | "restore") => void; readonly busy: boolean; readonly marked: "done" | "snoozed" | undefined; readonly onChat: () => void }) {
   if (!message) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、证据、行动入口与完成标准。</p></aside>;
   return <aside className="oc-m6-message-detail" data-severity={message.severity}><span>{severityLabel[message.severity]} · {groupLabel[message.group]}</span><h2>{message.summary}</h2>
     {message.guide ? <section><strong>到了做什么</strong><p>{message.guide}</p></section> : null}
     <dl><div><dt>来源</dt><dd>{message.origin?.label ?? message.origin?.slug ?? "跨域组合"}</dd></div><div><dt>证据</dt><dd><a href={message.evidence_ref.href}>{message.evidence_ref.label}</a></dd></div></dl>
     {message.resolution === "source" ? <p>这项工作必须在原位置解决；事实恢复后会自动从这里消失。</p> : null}
-    <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>进入行动位置</a> : null}
+    <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>去现场</a> : null}<button type="button" onClick={onChat}>去聊天</button>
       {marked ? <button type="button" disabled={busy} onClick={() => mark("restore")}>撤销{marked === "done" ? "完成" : "稍后"}</button> : <>{message.resolution !== "source" ? <button type="button" disabled={busy} onClick={() => mark("done")}>完成判断</button> : null}<button type="button" disabled={busy} onClick={() => mark("snoozed")}>稍后处理</button></>}</div>
   </aside>;
 }
@@ -126,7 +127,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const unavailableLabels = Object.entries(overview.data.sources)
     .filter(([, source]) => !source.ok)
     .map(([name]) => name === "founder_communication" ? "Founder 通信" : name);
-  const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} />;
+  const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, `message://founder-signal/${selected.id.replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 128)}`))} />;
   const tabs = messageTabs(route, onNavigate, view);
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}

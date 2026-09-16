@@ -1,5 +1,5 @@
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_session", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
+  "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "area", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "promotion", "memory_view", "root", "genre", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
@@ -10,7 +10,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
-  v: "push", assistant: "replace", assistant_session: "push", job: "push", capability: "push", workbench: "replace", session: "push",
+  v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", area: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", memory_view: "replace", root: "push", genre: "replace", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
@@ -53,7 +53,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "assistant") {
     if (params.assistant === "automation") return ["v", "assistant", "job"];
     if (params.assistant === "capabilities") return ["v", "assistant", "capability"];
-    return ["v", "assistant", "assistant_session"];
+    return ["v", "assistant", "assistant_session", "assistant_target"];
   }
   if (v === "workbench") {
     return params.workbench === "execution"

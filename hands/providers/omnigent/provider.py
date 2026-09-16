@@ -1,9 +1,9 @@
 """Omnigent public HTTP API anti-corruption adapter.
 
-The inventory adapter deliberately never requests transcript/items, filesystem,
-terminal, credentials, or absolute workspace data. One bounded item read is
-allowed only while reconciling OC's own initial-message delivery marker; item
-content is neither returned nor persisted. Omnigent remains the authority.
+The adapter never persists transcript/items, filesystem, terminal, credentials,
+or absolute workspace data.  A caller may explicitly request a bounded,
+sanitized live progress projection; Omnigent remains the authority for every
+item and elicitation.
 """
 
 from __future__ import annotations
@@ -34,8 +34,10 @@ from ...control.domain import (
     RuntimeProviderUnauthorized,
     RuntimeProviderUnavailable,
     RuntimeSessionQuery,
+    RuntimeSessionItemView,
     RuntimeSessionUsageView,
     RuntimeSessionView,
+    RuntimeElicitationView,
 )
 
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -200,6 +202,27 @@ class DisabledHandsProvider:
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
+    def get_session_items(self, ref: str, *, after: str | None = None,
+                          limit: int = 20) -> tuple[list[RuntimeSessionItemView], str | None]:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def get_pending_elicitations(self, ref: str) -> list[RuntimeElicitationView]:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def send_session_message(self, ref: str, message: str, *, delivery_key: str,
+                             interrupt: bool = False) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def resolve_elicitation(self, ref: str, elicitation_ref: str, *, action: str,
+                            content: dict | None = None) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def interrupt_session(self, ref: str) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
+    def stop_session(self, ref: str) -> dict:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
     def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
@@ -302,7 +325,7 @@ class OmnigentHandsProvider:
             # Upstream also has fork, but OC does not advertise it as a safe
             # managed control until the fork path has the same durable
             # idempotency/orphan-adoption fence as create.
-            control=("create",),
+            control=("create", "message", "elicitation", "interrupt", "stop", "archive"),
             stream=("sse-session", "websocket-host", "websocket-terminal"),
             upstream_version=None,
             detail="OC creates registered-Agent Sessions; Omnigent owns their lifecycle",
@@ -543,6 +566,148 @@ class OmnigentHandsProvider:
             total_cost_usd=_usage_cost(payload.get("total_cost_usd")),
             reported_models=len(models), observed_at=self._clock(),
         )
+
+    @staticmethod
+    def _item_text(raw: dict) -> str | None:
+        """Extract one safe, bounded text summary without serializing item JSON."""
+        data = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+        candidates: list[object] = [data.get("text"), data.get("message"), data.get("content")]
+        content = data.get("content")
+        if isinstance(content, list):
+            candidates.extend(
+                item.get("text") for item in content[:32] if isinstance(item, dict)
+            )
+        chunks: list[str] = []
+        for candidate in candidates:
+            if not isinstance(candidate, str):
+                continue
+            text = candidate.strip()
+            if text and text not in chunks:
+                chunks.append(text)
+        if not chunks:
+            return None
+        return "\n".join(chunks)[:4096]
+
+    def get_session_items(self, ref: str, *, after: str | None = None,
+                          limit: int = 20) -> tuple[list[RuntimeSessionItemView], str | None]:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        if after is not None and not _OPAQUE_REF.fullmatch(after):
+            raise ValueError("runtime item cursor is invalid")
+        bounded = max(1, min(int(limit), 20))
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}/items",
+            {"limit": bounded, "after": after, "order": "desc"},
+        )
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or len(rows) > bounded:
+            raise RuntimeProviderInvalidResponse("Omnigent Session item page is invalid")
+        observed_at = self._clock()
+        items: list[RuntimeSessionItemView] = []
+        for raw in rows:
+            if not isinstance(raw, dict):
+                raise RuntimeProviderInvalidResponse("Omnigent Session item is invalid")
+            data = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+            item_type = _text(raw.get("type") or data.get("type"), maximum=96) or "unknown"
+            role = _text(data.get("role"), maximum=32)
+            items.append(RuntimeSessionItemView(
+                provider=self.name, session_ref=ref,
+                ref=_opaque_ref(raw.get("id") or raw.get("item_id")),
+                type=item_type, role=role, text=self._item_text(raw),
+                created_at=_integer(raw.get("created_at") or data.get("created_at")),
+                observed_at=observed_at,
+            ))
+        has_more = payload.get("has_more")
+        if has_more is not False and has_more is not True:
+            raise RuntimeProviderInvalidResponse("Omnigent Session item pagination is invalid")
+        cursor = _opaque_ref(payload.get("last_id")) if has_more else None
+        if has_more and cursor is None:
+            raise RuntimeProviderInvalidResponse("Omnigent Session item cursor is missing")
+        return items, cursor
+
+    def get_pending_elicitations(self, ref: str) -> list[RuntimeElicitationView]:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        payload = self._request(f"/v1/sessions/{quote(ref, safe='')}", {
+            "include_items": "false", "include_liveness": "true", "refresh_state": "false",
+        })
+        if not isinstance(payload, dict) or _opaque_ref(payload.get("id")) != ref:
+            raise RuntimeProviderInvalidResponse("Omnigent Session elicitation id did not match")
+        pending = payload.get("pending_elicitations")
+        if pending is None:
+            return []
+        if not isinstance(pending, list) or len(pending) > 64:
+            raise RuntimeProviderInvalidResponse("Omnigent pending elicitation list is invalid")
+        observed_at = self._clock()
+        result: list[RuntimeElicitationView] = []
+        for raw in pending:
+            if not isinstance(raw, dict):
+                raise RuntimeProviderInvalidResponse("Omnigent pending elicitation is invalid")
+            elicitation_ref = _opaque_ref(raw.get("elicitation_id") or raw.get("id"))
+            if elicitation_ref is None:
+                raise RuntimeProviderInvalidResponse("Omnigent pending elicitation id is invalid")
+            params = raw.get("params") if isinstance(raw.get("params"), dict) else {}
+            raw_choices = params.get("choices") or params.get("options") or raw.get("choices")
+            choices = tuple(
+                value for value in (
+                    _text(item, maximum=512) for item in raw_choices[:32]
+                ) if value is not None
+            ) if isinstance(raw_choices, list) else ()
+            result.append(RuntimeElicitationView(
+                provider=self.name, session_ref=ref, ref=elicitation_ref,
+                message=_text(params.get("message") or params.get("question") or raw.get("message"),
+                              maximum=4096),
+                choices=choices,
+                input_mode=_text(params.get("input_mode") or raw.get("input_mode"), maximum=64),
+                observed_at=observed_at,
+            ))
+        return result
+
+    def _session_event(self, ref: str, body: dict) -> dict:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        response = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}/events", method="POST", body=body,
+        )
+        if not isinstance(response, dict):
+            raise RuntimeProviderInvalidResponse("Omnigent Session control acknowledgement is invalid")
+        return response
+
+    def send_session_message(self, ref: str, message: str, *, delivery_key: str,
+                             interrupt: bool = False) -> dict:
+        if interrupt:
+            self.interrupt_session(ref)
+        state = self.ensure_message(ref, message, delivery_key)
+        return {"delivery_state": state, "interrupted": bool(interrupt)}
+
+    def resolve_elicitation(self, ref: str, elicitation_ref: str, *, action: str,
+                            content: dict | None = None) -> dict:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        if not elicitation_ref or not _OPAQUE_REF.fullmatch(elicitation_ref):
+            raise ValueError("runtime elicitation ref is invalid")
+        if action not in {"accept", "decline", "cancel"}:
+            raise ValueError("runtime elicitation action is invalid")
+        body: dict[str, object] = {"action": action}
+        if content is not None:
+            encoded = json.dumps(content, ensure_ascii=False, separators=(",", ":"))
+            if len(encoded.encode()) > 16_384:
+                raise ValueError("runtime elicitation content exceeds the bound")
+            body["content"] = content
+        response = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}/elicitations/"
+            f"{quote(elicitation_ref, safe='')}/resolve",
+            method="POST", body=body,
+        )
+        if not isinstance(response, dict):
+            raise RuntimeProviderInvalidResponse("Omnigent elicitation acknowledgement is invalid")
+        return response
+
+    def interrupt_session(self, ref: str) -> dict:
+        return self._session_event(ref, {"type": "interrupt"})
+
+    def stop_session(self, ref: str) -> dict:
+        return self._session_event(ref, {"type": "stop_session"})
 
     def find_session_by_intent(self, intent_digest: str) -> RuntimeSessionView | None:
         if len(intent_digest) != 64 or any(char not in "0123456789abcdef" for char in intent_digest):

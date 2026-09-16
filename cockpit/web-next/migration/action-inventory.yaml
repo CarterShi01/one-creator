@@ -37,6 +37,7 @@ actions:
   - { id: project.knowledge-decision, surface: space.project.knowledge, kind: write, method: POST, endpoint: "/api/projects/{project}/knowledge/promotions/{promotionId}/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
   - { id: project.automation-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/automation", authority: runtime-center, risk: high, migration: migrate }
+  - { id: project.workspace-select, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: project-workspace, risk: high, migration: migrate }
 
   - { id: runtime.runner-create, surface: workbench.center, kind: write, method: POST, endpoint: /api/runtime/runners, authority: runtime-center, risk: high, migration: migrate }
   - { id: runtime.runner-update, surface: workbench.center, kind: write, method: PATCH, endpoint: "/api/runtime/runners/{runnerRef}", authority: runtime-center, risk: high, migration: migrate }

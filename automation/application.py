@@ -46,6 +46,7 @@ class TaskAutomationApplication:
     agent_resolver: Callable[[str], object] | None = None
     suspend_flow: Callable[[str, str], None] | None = None
     resume_flow: Callable[[str], None] | None = None
+    cancel_flow: Callable[[str, str], None] | None = None
     audit: Callable[[dict], object] | None = None
     founder_signals: AutomationOutcomeReporter | None = None
 
@@ -445,6 +446,57 @@ class TaskAutomationApplication:
         )
         self._audit_control("return", controlled)
         return {"ok": True, "attempt": controlled.model_dump(mode="json")}
+
+    def stop(self, attempt_id: str, expected_revision: int, *, reason: str = "Stopped by operator") -> dict:
+        """Cancel Prefect before marking the Kanboard Task blocked.
+
+        The caller still stops the live Omnigent Session separately.  These are
+        independent authorities, so a failed cancellation never leaves a Task
+        looking terminal while Prefect can continue dispatching it.
+        """
+        attempt = self._authorized_attempt(attempt_id)
+        if attempt.control_mode != "automation_control":
+            raise RuntimeError("Attempt is not under automation control")
+        if self.cancel_flow is None:
+            raise RuntimeError("Prefect stop control is unavailable")
+        requested = self.repository.update_control(
+            attempt, mode="takeover_requested", expected_revision=expected_revision,
+            updated_at=self.clock(),
+        )
+        try:
+            self.cancel_flow(attempt.prefect_flow_run_ref, attempt.attempt_id)
+        except Exception:
+            self.repository.update_control(
+                requested, mode="automation_control",
+                expected_revision=requested.control_revision, updated_at=self.clock(),
+            )
+            raise
+        controlled = self.repository.update_control(
+            requested, mode="human_control", expected_revision=requested.control_revision,
+            updated_at=self.clock(),
+        )
+        task = self.work.get_task(controlled.project, controlled.task_id)
+        if task.get("status") not in {"done", "archived", "blocked"}:
+            task = self.work.move_task(
+                controlled.project, controlled.task_id, "blocked",
+                expected_revision=str(task.get("revision")),
+            )["task"]
+            self.work.add_comment(
+                controlled.project, controlled.task_id,
+                f"Automatic execution stopped by operator: {str(reason)[:500]}\n"
+                f"Prefect run: {controlled.prefect_flow_run_ref}\n"
+                f"Session binding: {controlled.task_session_binding_id}",
+            )
+        updated = self.repository.update_outcome(
+            controlled.attempt_id, outcome="blocked", reason=str(reason)[:1000],
+            updated_at=self.clock(),
+        )
+        result = {"ok": True, "signal": "stopped", "task": task,
+                  "attempt": updated.model_dump(mode="json")}
+        if self.founder_signals is not None:
+            self.founder_signals.blocked(result, reason=reason)
+        self._audit_control("stop", updated)
+        return result
 
     def _authorized_attempt(self, attempt_id: str) -> AutomationAttemptBinding:
         attempt = self._attempt(attempt_id)

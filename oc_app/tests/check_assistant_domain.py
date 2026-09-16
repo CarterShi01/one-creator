@@ -90,6 +90,13 @@ async def _checks() -> None:
     }
     assert "profile" not in metadata and "toolsets" not in metadata
 
+    execution = await app.start_turn(
+        "Take over this execution and report its current state.",
+        action_target_ref="execution://demo/task-2/session-1",
+    )
+    assert execution["session_id"] == "session-1"
+    assert provider.calls[1][3]["action_target_ref"] == "execution://demo/task-2/session-1"
+
     continued = await app.start_turn("Continue", session_id="session-1")
     assert continued["session_id"] == "session-1"
     status = await app.get_run("run-1")

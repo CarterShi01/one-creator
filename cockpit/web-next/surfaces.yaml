@@ -25,7 +25,7 @@ surfaces:
     title: 助理 / 对话
     canonical_route: "/?v=assistant&assistant=chat"
     legacy_match: "v=assistant&assistant=chat"
-    route_params: [v, assistant, assistant_session]
+    route_params: [v, assistant, assistant_session, assistant_target]
     floorplan: F8-conversation
     reads: [assistant.capabilities, assistant.sessions, assistant.session, assistant.run, assistant.events]
     actions: [assistant.turn, assistant.message, assistant.stop, assistant.approve, assistant.clarify]

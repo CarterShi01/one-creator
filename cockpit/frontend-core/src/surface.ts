@@ -17,7 +17,7 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session"]],
+  ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session", "assistant_target"]],
   ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
   ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant", "capability"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],

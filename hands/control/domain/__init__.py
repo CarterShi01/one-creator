@@ -9,7 +9,8 @@ from .errors import (
 from .model import (
     RuntimeAgentView, RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView,
     RuntimeHostView, RuntimeHostLink,
-    RuntimeSessionQuery, RuntimeSessionUsageView,
+    RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionItemView,
+    RuntimeElicitationView,
     RuntimeSessionView,
 )
 from .permissions import HandsPermissionRequired, require_permission
@@ -20,6 +21,7 @@ __all__ = [
     "RuntimeProviderError", "RuntimeProviderInvalidResponse",
     "RuntimeProviderNotFound", "RuntimeProviderUnauthorized",
     "RuntimeProviderRejected", "RuntimeProviderUnavailable", "RuntimeSessionQuery",
-    "RuntimeSessionUsageView", "RuntimeSessionView",
+    "RuntimeSessionUsageView", "RuntimeSessionView", "RuntimeSessionItemView",
+    "RuntimeElicitationView",
     "HandsPermissionRequired", "require_permission",
 ]

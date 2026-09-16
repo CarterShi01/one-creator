@@ -427,7 +427,7 @@ class ApplicationServices(Channels):
         self.automation_api = TaskAutomationApplication(
             self.work_api, self.task_sessions_api, self.automation_repository,
             clock=self.clock, suspend_flow=prefect_control.suspend,
-            resume_flow=prefect_control.resume,
+            resume_flow=prefect_control.resume, cancel_flow=prefect_control.cancel,
             audit=self._audit_automation_attempt_control,
         )
         self.hands_api = HandsApplication(
@@ -455,7 +455,7 @@ class ApplicationServices(Channels):
         )
         self.task_execution_api = TaskExecutionApplication(
             self.work_api, self.task_sessions_api, self.automation_api,
-            self.hands_provider, clock=self.clock,
+            self.hands_provider, hands=self.hands_api, clock=self.clock,
         )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),

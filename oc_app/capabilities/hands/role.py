@@ -56,6 +56,74 @@ class RuntimeSessionGet(Tool):
         return self.channels.hands_api.session(ref)
 
 
+class RuntimeSessionProgress(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="session-progress",
+            description="Read bounded live progress for one Omnigent Session.",
+            read_only=True,
+        )
+
+    async def invoke(self, ref: str, after: str | None = None, limit: int = 20):
+        return self.channels.hands_api.session_progress(ref, after=after, limit=limit)
+
+
+class RuntimePendingElicitations(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="pending-elicitations",
+            description="Read pending human questions for one Omnigent Session.",
+            read_only=True,
+        )
+
+    async def invoke(self, ref: str):
+        return self.channels.hands_api.pending_elicitations(ref)
+
+
+class RuntimeSendSessionMessage(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="send-session-message",
+            description="Deliver an idempotent message to a manually controlled Session.",
+        )
+
+    async def invoke(self, ref: str, message: str, idempotency_key: str,
+                     interrupt: bool = False):
+        return self.channels.hands_api.send_session_message(
+            ref, message, idempotency_key=idempotency_key, interrupt=interrupt,
+        )
+
+
+class RuntimeAnswerElicitation(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="answer-elicitation",
+            description="Resolve a pending Omnigent human question.",
+        )
+
+    async def invoke(self, ref: str, elicitation_ref: str, action: str,
+                     content: dict | None = None):
+        return self.channels.hands_api.answer_elicitation(
+            ref, elicitation_ref, action=action, content=content,
+        )
+
+
+class RuntimeInterruptSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="interrupt-session", description="Interrupt the active Session turn.")
+
+    async def invoke(self, ref: str):
+        return self.channels.hands_api.interrupt_session(ref)
+
+
+class RuntimeStopSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="stop-session", description="Stop a manually controlled Session.")
+
+    async def invoke(self, ref: str):
+        return self.channels.hands_api.stop_session(ref)
+
+
 class RuntimeHostLinks(Tool):
     def __init__(self) -> None:
         super().__init__(name="host-links", description="List Omnigent Host to OC Machine links.", read_only=True)
@@ -160,7 +228,10 @@ class HandsRole(Role):
             ),
             tools=[
                 RuntimeCapabilities(), RuntimeHosts(), RuntimeHostGet(), RuntimeHarnesses(),
-                RuntimeSessions(), RuntimeSessionGet(), RuntimeHostLinks(), RuntimeLinkHost(),
+                RuntimeSessions(), RuntimeSessionGet(), RuntimeSessionProgress(),
+                RuntimePendingElicitations(), RuntimeSendSessionMessage(),
+                RuntimeAnswerElicitation(), RuntimeInterruptSession(), RuntimeStopSession(),
+                RuntimeHostLinks(), RuntimeLinkHost(),
                 TaskSessions(), TaskSessionGet(), StartTaskSession(), AttachTaskSession(),
                 ActivateTaskSession(), ReleaseTaskSession(),
             ],

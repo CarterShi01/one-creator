@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import hashlib
 
 from ..domain import (
     RuntimeBindingConflict, RuntimeHostLink, RuntimeProviderError,
@@ -179,6 +180,97 @@ class HandsApplication:
             return self.provider.get_session(ref).as_dict()
         except RuntimeProviderError as error:
             return self._failure(error, data={})
+
+    def _authorize_workbench(self) -> HandsActor:
+        actor = self.actor()
+        require_permission(actor.permissions, "runtime.workbench")
+        return actor
+
+    @staticmethod
+    def _command_digest(idempotency_key: str) -> str:
+        key = str(idempotency_key or "").strip()
+        if not key or len(key) > 256:
+            raise ValueError("execution command idempotency_key is invalid")
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _control_ack(value: object) -> dict:
+        row = value if isinstance(value, dict) else {}
+        return {
+            "queued": row.get("queued") is True,
+            **({"item_ref": str(row["item_id"])} if isinstance(row.get("item_id"), str) else {}),
+        }
+
+    def session_progress(self, ref: str, *, after: str | None = None,
+                         limit: int = 20) -> dict:
+        self._authorize_workbench()
+        session = self.provider.get_session(ref)
+        items, next_cursor = self.provider.get_session_items(ref, after=after, limit=limit)
+        usage = self.provider.get_session_usage(ref)
+        return {
+            "schema_version": "oc.runtime-session-progress/1",
+            "session": session.as_dict(),
+            "items": [item.as_dict() for item in items],
+            "next_cursor": next_cursor,
+            "usage": usage.as_dict(),
+            "observed_at": self.clock(),
+        }
+
+    def pending_elicitations(self, ref: str) -> dict:
+        self._authorize_workbench()
+        rows = self.provider.get_pending_elicitations(ref)
+        return {
+            "schema_version": "oc.runtime-session-elicitations/1",
+            "session_ref": ref, "elicitations": [row.as_dict() for row in rows],
+            "observed_at": self.clock(),
+        }
+
+    def send_session_message(self, ref: str, message: str, *, idempotency_key: str,
+                             interrupt: bool = False) -> dict:
+        self._authorize_workbench()
+        body = str(message or "").strip()
+        if not body or len(body.encode("utf-8")) > 65_536:
+            raise ValueError("execution command message is invalid")
+        result = self.provider.send_session_message(
+            ref, body, delivery_key=self._command_digest(idempotency_key), interrupt=bool(interrupt),
+        )
+        return {
+            "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
+            "action": "send_message", "result": self._control_ack(result),
+            "delivery_state": str(result.get("delivery_state") or "unknown"),
+            "observed_at": self.clock(),
+        }
+
+    def answer_elicitation(self, ref: str, elicitation_ref: str, *, action: str,
+                           content: dict | None = None) -> dict:
+        self._authorize_workbench()
+        pending = {row.ref for row in self.provider.get_pending_elicitations(ref)}
+        if elicitation_ref not in pending:
+            raise RuntimeError("elicitation is no longer pending for this Session")
+        result = self.provider.resolve_elicitation(
+            ref, elicitation_ref, action=action, content=content,
+        )
+        return {
+            "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
+            "elicitation_ref": elicitation_ref, "action": "answer_elicitation",
+            "result": self._control_ack(result), "observed_at": self.clock(),
+        }
+
+    def interrupt_session(self, ref: str) -> dict:
+        self._authorize_workbench()
+        return {
+            "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
+            "action": "interrupt", "result": self._control_ack(self.provider.interrupt_session(ref)),
+            "observed_at": self.clock(),
+        }
+
+    def stop_session(self, ref: str) -> dict:
+        self._authorize_workbench()
+        return {
+            "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
+            "action": "stop", "result": self._control_ack(self.provider.stop_session(ref)),
+            "observed_at": self.clock(),
+        }
 
     def host_links(self) -> dict:
         actor = self.actor()

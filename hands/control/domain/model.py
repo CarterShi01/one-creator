@@ -117,6 +117,39 @@ class RuntimeSessionUsageView(_JsonValue):
 
 
 @dataclass(frozen=True, slots=True)
+class RuntimeSessionItemView(_JsonValue):
+    """One bounded, sanitized live item read from the Session authority.
+
+    This is deliberately a request-scoped projection, not an OC transcript
+    record.  The adapter exposes only progress-relevant text and identifiers.
+    """
+
+    provider: str
+    session_ref: str
+    ref: str | None
+    type: str
+    role: str | None
+    text: str | None
+    created_at: int | None
+    observed_at: str
+    availability: Availability = "available"
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeElicitationView(_JsonValue):
+    """A pending human request projected live from Omnigent."""
+
+    provider: str
+    session_ref: str
+    ref: str
+    message: str | None
+    choices: tuple[str, ...]
+    input_mode: str | None
+    observed_at: str
+    availability: Availability = "available"
+
+
+@dataclass(frozen=True, slots=True)
 class RuntimeSessionQuery:
     limit: int = 100
     cursor: str | None = None
@@ -191,4 +224,5 @@ __all__ = [
     "Availability", "RuntimeAgentView", "RuntimeCapabilities", "RuntimeCreateIntent",
     "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
     "RuntimeSessionQuery", "RuntimeSessionUsageView", "RuntimeSessionView",
+    "RuntimeSessionItemView", "RuntimeElicitationView",
 ]

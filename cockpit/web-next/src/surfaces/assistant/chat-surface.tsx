@@ -104,9 +104,10 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
   const notebook = variant === "notebook";
   const api = notebook ? notebookAssistantApi : assistantApi;
   const sessionParam = notebook ? "notebook_session" : "assistant_session";
+  const actionTarget = route.params.assistant_target;
   const chatHref = (session?: string) => notebook
     ? `/?${new URLSearchParams({ v: "memory", knowledge: "notebook", notebook: "agent", ...(session ? { notebook_session: session } : {}) }).toString()}`
-    : assistantHref("chat", session ? { key: "assistant_session", value: session } : undefined);
+    : assistantHref("chat", session ? { key: "assistant_session", value: session } : undefined, actionTarget);
   const client = useQueryClient();
   const sessionsQuery = useQuery({ queryKey: [variant, "sessions"] as const, queryFn: ({ signal }) => api.sessions(signal), staleTime: 10_000 });
   const sessionId = route.params[sessionParam] ?? "";
@@ -190,7 +191,7 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
     }
     setTurnHistoryIds(history.map((item) => item.id));
     try {
-      const run = await api.start(message, sessionId || undefined);
+      const run = await api.start(message, sessionId || undefined, actionTarget);
       if (!sessionId) {
         startedSession.current = run.session_id;
         setNewSessionOpen(false);
