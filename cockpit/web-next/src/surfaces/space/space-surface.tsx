@@ -150,7 +150,7 @@ function ProjectIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }:
           <p>{project.description ?? "项目声明暂时没有派活说明。"}</p></div><dl><div><dt>运行</dt><dd>{valueOrUnknown(project.running)}</dd></div>
           <div><dt>阻塞</dt><dd data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</dd></div><div><dt>就绪</dt><dd>{valueOrUnknown(project.ready)}</dd></div></dl></a>;
       })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多项目 · 已显示 ${projects.length} / ${page.total}`}</button> : null}</div>}
-    detail={<><aside className="oc-m5-project-create"><header><span>PROJECT ORIGIN</span><h2>项目从 Agent 创建</h2><p>在目标机器打开项目目录，通过 Agent 新建 Project。默认绑定 Agent 当前目录，也可以在确认时改选同一机器上的其他目录。</p></header><p>创建完成后，Project 会自动出现在这里；Cockpit 只负责选择已有 Project 和开启新现场。</p></aside><DecisionLegend /></>}
+    detail={<><aside className="oc-m5-project-create"><header><span>PROJECT ORIGIN</span><h2>项目从 Agent 创建</h2><p>在目标机器打开项目目录，通过 Agent 新建 Project。默认绑定 Agent 当前目录，也可以在确认时改选同一机器上的其他目录。</p></header><p>创建完成后，Project 会自动出现在这里；Cockpit 开始新现场时，只允许从 Agent 已绑定的 Workspace 中选择。</p></aside><DecisionLegend /></>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Project declarations + work authority" }, { label: "Unknown", value: "— 与 0 严格区分" }]} />} />;
 }
 

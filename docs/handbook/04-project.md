@@ -18,9 +18,9 @@ Project 是 OC 中所有长期工作的业务范围。它连接目标、任务�
 4. 可选的现有 Goal；没有合适 Goal 时允许先建立维护型 Project，之后补齐；
 5. 绑定目录，默认就是 Agent 当前目录。
 
-Agent 生成 slug、Project ref 和默认文档策略，并用本机 Client 检查目录身份。创建前只展示一屏预览；一次确认后完成 Project 提交、目录绑定、Workspace 登记和固定路由。绝对路径只留在受权的 Workspace 记录中，不进入 Project 声明；token 和私有备注也不会写入声明。
+Agent 生成 slug、Project ref 和默认文档策略，并用本机 Client 检查目录身份。创建前只展示一屏预览；一次确认后完成 Project 提交、首个目录绑定、Workspace 登记和默认自动化路由。绝对路径只留在受权的 Workspace 记录中，不进入 Project 声明；token 和私有备注也不会写入声明。
 
-Cockpit 不提供 Project 创建表单。它只列出 Agent 已完成创建和绑定的 Project，供你选择并开启现场。
+Cockpit 不提供 Project 创建表单。它列出已有 Project；开始现场时，再列出这个 Project 由 Agent 绑定且当前可用的 Workspace。
 
 ### 接管已有仓库或历史 Agent 工作
 
@@ -42,11 +42,11 @@ Cockpit 不提供 Project 创建表单。它只列出 Agent 已完成创建和�
 2. 启动已接入的 OC Agent，或告诉 Agent“将当前目录绑定到 `<project>`”。
 3. Client 先执行只读检查，展示 canonical root、当前锚、目标 Project revision 和将写入的文件。
 4. 确认后由 OC 签发短期、不透明 ticket，Client 事务性应用绑定并回传 receipt。
-5. Client 在同一步登记目录。既有固定路由不会被新观察静默切换；迁移时先明确撤销旧绑定，再确认新目录。
+5. Client 在同一步登记目录。新增 Workspace 不会静默切换默认自动化路由；手动现场可直接选择任一可用绑定。
 
 不要手写 `.oc/project` 或 `.oc/project.json`，不要把一个目录复制到多个 Project 身份，也不要用目录名猜 Project slug。
 
-Project 的固定目录同时为新 Project Session 提供确定路由；Cockpit 开始新工作时只需选择 Project 和 Agent，不再重复选择 Workspace。自动执行仍需配置默认 Agent 和启用策略，详见[自动执行](09-automatic-work.md)。
+一个 Project 可以绑定多个 Workspace。Cockpit 开始新工作时选择 Project、本次使用的可用 Workspace 和 Agent；它只使用 Agent 已完成的绑定，不在浏览器中创建或管理绑定。自动执行使用单独的默认 Workspace 路由，并仍需配置默认 Agent 和启用策略，详见[自动执行](09-automatic-work.md)。
 
 ## Project 首页应回答什么
 
@@ -74,7 +74,7 @@ Intent、Memory、Documents、Knowledge 和 Task DAG 按需进入，不应在首
 - Project 列表和深链都能稳定恢复该 Project。
 - Project 目标、领域和文档策略清楚；组织内访问不依赖一份额外成员清单。
 - Project 至少一个工作目录显示为已确认，并带机器身份；没有绑定的草案不会作为已创建 Project 出现在 Cockpit。
-- Cockpit 开始新工作只选择已有 Project 与 Agent，后端解析 Project 固定目录。
+- Cockpit 开始新工作选择已有 Project、已绑定 Workspace 与 Agent，不提供目录绑定管理。
 - 在该目录启动 Agent 时能解析同一个 Project；换账号不需要改 Project 锚。
 
 ## 下一步

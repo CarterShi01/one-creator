@@ -10,9 +10,13 @@ Project、机器上的目录、运行现场和自动化路由是四个不同对�
 | 目录实例 | `workspace_instance` | 记录这个根目录最近何时被 OC Client 明确观察 |
 | 执行路由 | `project_execution_workspace` | 从可用实例中选择 Project 自动化的当前物理落点 |
 
-Project 只能由 Agent 创建，并且创建时必须绑定一个目录。默认值是发起创建的 Agent 当前目录，用户也可以在确认时改选同一机器上的其他目录；“当前目录”只是默认输入，不是持续变化的隐式关系。
+Project 只能由 Agent 创建，并且创建时必须绑定至少一个目录。默认值是发起创建的 Agent 当前目录，用户也可以在确认时改选同一机器上的其他目录；“当前目录”只是默认输入，不是持续变化的隐式关系。一个 Project 可以在不同机器上拥有多个已绑定 Workspace。
 
-`project/create-project` 先冻结 Project 草案和本机检查结果，但不公开提交 Project。OC Client 应用 ticket、回传 receipt 成功后才提交 Project；随后同一次 Client 操作登记 Workspace，首次有效绑定自动成为固定执行路由。因此中断的创建只留下可重试的短期 ticket，不产生可见的无目录 Project。
+`project/create-project` 先冻结 Project 草案和本机检查结果，但不公开提交 Project。OC Client 应用 ticket、回传 receipt 成功后才提交 Project；随后同一次 Client 操作登记 Workspace，首次有效绑定自动成为默认自动化路由。因此中断的创建只留下可重试的短期 ticket，不产生可见的无目录 Project。
+
+手动 Project Session 不被默认自动化路由锁死。Cockpit 列出该 Project 所有 `bound + active + available` Workspace，用户为本次 Session 选择一个；Cockpit 只消费现有绑定，不能创建、切换或撤销绑定。`project_execution_workspace` 继续服务自动化默认路由。
+
+迁移兼容：receipt 机制上线前已经存在的 `confirmed + active` ProjectWorkspace，可作为其完全相同 Machine、路径、fingerprint 和 workspace ref 的导入绑定证据。只兼容这一条既有路由；新增 Workspace 仍必须走 Agent Project Binding。
 
 `oc workspace observe` 仍可用于刷新新鲜度，但新建主流程不要求用户单独运行它。`/project bind` 只用于既有 Project 的迁移、恢复或同步，不能绕过创建时的必填绑定。
 
@@ -53,7 +57,7 @@ Cockpit 和 Agent MCP 不能各自实现业务规则。
 | 能力 | Cockpit 入口 | Agent MCP 入口 | 共享应用用例 |
 | --- | --- | --- | --- |
 | 创建 Project + 必填绑定 | 不提供 | `project/create-project` | `ProjectApplication.create_project_with_binding` |
-| 查看目录 | Cockpit 读取固定路由 | `project/list-project-workspaces` | `ProjectWorkspaceApplication` 查询 |
+| 查看目录 | Cockpit 为本次 Session 列出已有可用 Workspace | `project/list-project-workspaces` | `ProjectWorkspaceApplication.list_workspace_instances` |
 | 维护/撤销目录 | 不提供日常操作面 | `project/select-project-workspace` / `project/revoke-project-workspace` | `ProjectWorkspaceApplication` / `RuntimeCenterApplication` |
 | 签发绑定 | Agent 内 `/project bind` | `project/issue-project-binding` | `ProjectBindingApplication.issue` |
 | 本机登记 | 不提供 | `oc project apply` 自动触发 | `ProjectWorkspaceApplication.observe_workspace` |

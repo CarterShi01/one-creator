@@ -85,11 +85,11 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 3. 以这份确认内容的 canonical digest 作为 `request_digest`，调用
    `contexture_invoke(ref="project/create-project", arguments={slug, description, title, category, division, area, goals, members, root_fingerprint, machine_ref, target_id, expected_state_digest, request_digest})`。
    所有目录身份字段必须原样来自第 1 步。工具返回 binding ticket 才算进入本地完成阶段。
-4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --root "<选定目录>"`。Client 会事务写入锚、回传 receipt、登记 Workspace，并在首次绑定时设为 Project 固定执行目录；不再运行独立 observe/select 命令。
-5. 回读 `project://{slug}` 并报告最终声明和固定目录。网络结果不确定时先回读与重试同一 ticket，不得再次创建 Project。
+4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --root "<选定目录>"`。Client 会事务写入锚、回传 receipt、登记 Workspace，并在首次绑定时设为 Project 默认自动化目录；不再运行独立 observe/select 命令。
+5. 回读 `project://{slug}` 并报告最终声明和首个绑定目录。网络结果不确定时先回读与重试同一 ticket，不得再次创建 Project。
 
 更新流程：回读 revision，确认变更后调用
-`contexture_invoke(ref="project/update-project", arguments={slug, ..., expected_revision})`。更新声明不会隐式改变固定目录。
+`contexture_invoke(ref="project/update-project", arguments={slug, ..., expected_revision})`。更新声明不会隐式改变已有 Workspace 或默认自动化路由。
 
 ## D. `/project check`
 
@@ -129,5 +129,5 @@ uv run python oc_app/modules/goal/adapters/declarations/validate.py
    ```
 
    ticket 不打印给用户、不写项目文件。Client 直连 OC App 拉 immutable manifest、事务落盘并回传 receipt。
-5. Client 会同时登记 Workspace。若 Project 已有 active 固定目录，本流程不会静默切换；迁移必须先显式撤销旧绑定。
+5. Client 会同时登记 Workspace。新增绑定不会静默切换默认自动化路由；手动 Session 可在 Cockpit 选择任一可用绑定。
    回报最终 Project ref/revision。失败时保留 ticket/journal 供相同请求恢复，绝不能用裸 slug fallback。

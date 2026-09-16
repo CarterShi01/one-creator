@@ -28,7 +28,7 @@ Codex 也兼容 `oc agent codex resume [SESSION]`。OC 只把这些入口转换�
 
 新建 Project 只能在 Agent 中完成，并且必须同时确认一个目录；默认是 Agent 当前目录，也可改选同机路径。
 Agent 取得 binding ticket 后调用 `oc project apply`，Client 会连续完成锚写入、receipt 回传和 Workspace
-登记，首次有效绑定自动成为固定路由。`/project bind <slug>` 保留给既有 Project 的迁移与恢复；
+登记，首次有效绑定自动成为默认自动化路由。Project 可以继续绑定多个 Workspace，供手动 Session 选择；`/project bind <slug>` 保留给既有 Project 的迁移、恢复与新增运行位置；
 `oc workspace observe` 只用于显式刷新新鲜度，不是新建主流程中的人工步骤。无匹配 receipt 的目录仍只会登记为 `observed`。
 Client 从自己的私有配置读取已连接地址并固定传给底层 Omnigent，拒绝 Agent 参数中的 `--server` 覆盖，
 避免误开一个没有进入 Cockpit 的本地 Session。映射使用显式 allow-list，Provider 返回的任意

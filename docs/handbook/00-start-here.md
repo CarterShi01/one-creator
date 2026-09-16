@@ -34,7 +34,7 @@
 
 如果刚创建 Project，Agent 已在同一步绑定并登记目录。接管旧 Project 时，在刚接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
 
-回到 Project 页核实固定目录。Cockpit 开始新工作时只选择 Project 和 Agent；工作目录由 Project 固定路由解析，不再重复询问。
+回到 Project 页核实首个绑定。Cockpit 开始新工作时选择 Project、本次使用的已绑定 Workspace 和 Agent；浏览器不会创建新的目录绑定。
 
 完成标准：页面同时显示 Project、机器和工作目录为“已确认”；目录中的 `.oc` 锚只负责 Project 身份，不保存账号秘密。
 
@@ -46,7 +46,7 @@
 - 需要跨时间或恢复：创建一个 Task；
 - 有独立产物、可并行部分或交接边界：预览一个 Task DAG。
 
-先选“现场做”。如果这次能在当前 Session 完成，直接进入个人 Project 现场，不创建 Task；如果需要跨 Session 跟踪、交接或正式验收，再启用跟踪并创建一个 Task。两条路径都自动带入 Project 固定目录；从 Task 进入时额外带入 Task Context。
+先选“现场做”。如果这次能在当前 Session 完成，选择一个 Project Workspace 后直接进入现场，不创建 Task；如果需要跨 Session 跟踪、交接或正式验收，再启用跟踪并创建一个 Task。从 Task 进入时额外带入 Task Context。
 
 完成标准：直接完成时能从现场返回同一 Project，并可从运行中心恢复该个人 Session；启用跟踪时，结果和验收结论出现在唯一 Task 中，刷新后 Task 状态与材料仍存在。
 

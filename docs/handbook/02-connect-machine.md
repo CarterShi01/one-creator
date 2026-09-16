@@ -44,7 +44,7 @@
 - 目标 Agent 为可用；
 - 最近检查时间是本次操作之后。
 
-接入成功不代表已经有 Project。要新建时，在目标目录启动 Agent 并确认创建；Agent 会把目录绑定作为必填步骤。之后 Cockpit 只列出已完成创建与绑定的 Project。
+接入成功不代表已经有 Project。要新建时，在目标目录启动 Agent 并确认创建；Agent 会把首个目录绑定作为必填步骤。之后 Cockpit 会列出已有 Project，并在开始现场时显示它的可用 Workspace。
 
 ## 常见状态
 

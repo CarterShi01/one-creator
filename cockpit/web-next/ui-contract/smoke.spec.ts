@@ -111,31 +111,49 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
   await dialog.getByLabel("Project").selectOption("algorithm_practice");
-  await expect(dialog.getByLabel("工作位置")).toHaveCount(0);
+  await expect(dialog.getByLabel("Workspace").locator("option")).toHaveCount(3);
+  await dialog.getByLabel("Workspace").selectOption("workspace://fixture-alt");
   await expect(dialog.getByLabel("Agent")).toHaveValue("agent://founder");
-  await expect(dialog.getByText("使用 Project 固定目录 · 不创建 Task")).toBeVisible();
+  await expect(dialog.getByText("本次使用所选 Workspace · 不创建 Task")).toBeVisible();
   await dialog.getByRole("button", { name: "进入工作现场" }).click();
   await expect(page).toHaveURL(/workbench=execution&session=project-session-new/);
   expect(request).toMatchObject({
-    project: "algorithm_practice", provider_agent_ref: "agent://founder",
+    project: "algorithm_practice", workspace_ref: "workspace://fixture-alt",
+    provider_agent_ref: "agent://founder",
   });
-  expect(request).not.toHaveProperty("workspace_ref");
   expect(request).not.toHaveProperty("task_id");
 });
 
-test("Workbench only offers Projects completed by the Agent binding flow", async ({ page }) => {
+test("Workbench keeps every Project visible and explains unavailable Workspace bindings", async ({ page }) => {
   const pending = structuredClone(m9RuntimeCenterFixture);
-  pending.projects[0]!.workspace = null as never;
-  pending.projects[0]!.session_ready = false;
+  (pending.projects as unknown as Array<Record<string, unknown>>).push({
+    project: "one-creator", session_ready: false, enabled: false,
+    max_concurrency: 1, default_runner_ref: null, revision: 0, workspace: null,
+  });
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({
     contentType: "application/json", body: JSON.stringify(pending),
   }));
+  await page.unroute("**/api/runtime/workspaces?*");
+  await page.route("**/api/runtime/workspaces?*", (route) => {
+    const selected = new URL(route.request().url()).searchParams.get("project");
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      count: 1, next_cursor: null, workspaces: selected === "one-creator" ? [{
+        workspace_ref: "workspace://one-creator", machine_ref: "machine://core",
+        workspace: "/srv/projects/one-creator", project: "one-creator",
+        verification: "observed", lifecycle_state: "active", availability: "available",
+        eligible: false, observed_by: "oc-agent", revision: 1,
+        first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00",
+      }] : [],
+    }) });
+  });
   await page.goto("/?v=workbench");
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
-  await expect(dialog.getByLabel("Project").locator('option[value="algorithm_practice"]')).toHaveCount(0);
-  await expect(dialog.getByText("还没有可启动的 Project", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("请在目标机器的目录中通过 Agent 创建 Project", { exact: false })).toBeVisible();
+  await expect(dialog.getByLabel("Project").locator('option[value="one-creator"]')).toHaveCount(1);
+  await dialog.getByLabel("Project").selectOption("one-creator");
+  await expect(dialog.getByText("这个 Project 暂无可用 Workspace", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("已登记，尚未完成绑定", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Workspace")).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
 });
 

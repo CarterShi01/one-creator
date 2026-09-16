@@ -46,6 +46,7 @@ export interface WorkspaceInstancePage {
 
 export interface ProjectSessionStartRequest {
   project: string;
+  workspace_ref: string;
   provider_agent_ref: string;
   idempotency_key: string;
 }

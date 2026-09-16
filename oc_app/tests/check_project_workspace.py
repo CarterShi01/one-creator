@@ -4,7 +4,7 @@ from pathlib import Path
 
 from oc_app.modules.project.adapters import ObjectDbProjectRepository, ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.application.workspace import ProjectWorkspaceActor, ProjectWorkspaceApplication
-from oc_app.modules.project.domain import Project
+from oc_app.modules.project.domain import Project, ProjectWorkspace, WorkspaceInstance, workspace_ref
 
 
 def main() -> int:
@@ -22,6 +22,12 @@ def main() -> int:
         projects.put(Project(
             slug="fresh", title="Fresh", category="lab", area="build",
             description="Agent-created project", owner_ref="principal://founder",
+            revision=1, created_at="2026-08-31T00:00:00Z",
+            updated_at="2026-08-31T00:00:00Z",
+        ), expected_revision=None)
+        projects.put(Project(
+            slug="legacy", title="Legacy", category="lab", area="build",
+            description="Pre-binding project", owner_ref="principal://founder",
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
@@ -49,7 +55,7 @@ def main() -> int:
                 "principal://founder", identity["founder"], identity["allowed"],
                 frozenset(identity["permissions"]),
             ),
-            project_exists=lambda slug: slug in {"demo", "fresh"},
+            project_exists=lambda slug: slug in {"demo", "fresh", "legacy"},
             machine_exists=lambda ref: ref in {"machine://beijing", "machine://singapore"},
             clock=lambda: current_time[0],
             binding_evidence=binding_evidence,
@@ -65,6 +71,26 @@ def main() -> int:
         assert first_binding["workspace"]["verification"] == "bound"
         assert first_binding["project_workspace"]["verification"] == "confirmed"
         assert app.resolve_confirmed("fresh").workspace == "/srv/fresh"
+        legacy_path = "/srv/legacy"
+        legacy_fingerprint = hashlib.sha256(legacy_path.encode()).hexdigest()
+        legacy_ref = workspace_ref("machine://beijing", legacy_path)
+        app.repository.put(ProjectWorkspace(
+            project="legacy", workspace_ref=legacy_ref,
+            machine_ref="machine://beijing", workspace=legacy_path,
+            verification="confirmed", root_fingerprint=legacy_fingerprint,
+            revision=1, created_by="founder", updated_by="founder",
+            created_at=current_time[0], updated_at=current_time[0],
+        ), expected_revision=None)
+        app.repository.put_instance(WorkspaceInstance(
+            workspace_ref=legacy_ref, machine_ref="machine://beijing",
+            workspace=legacy_path, project="legacy",
+            root_fingerprint=legacy_fingerprint, verification="observed",
+            lifecycle_state="active", observed_by="oc-agent", revision=1,
+            first_seen_at=current_time[0], last_seen_at=current_time[0],
+        ), expected_revision=None)
+        legacy = app.list_workspace_instances(project="legacy")["workspaces"][0]
+        assert legacy["verification"] == "bound" and legacy["eligible"] is True
+        assert app.resolve_confirmed("legacy").workspace == legacy_path
         created = app.set_workspace(
             project="demo", machine_ref="machine://beijing", workspace="/srv/demo",
         )

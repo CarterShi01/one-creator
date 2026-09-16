@@ -341,7 +341,8 @@ class ProjectWorkspaceApplication:
             project_ref=f"project://{slug}", machine_ref=current.machine_ref,
             root_fingerprint=current.root_fingerprint,
         )
-        if evidence is None:
+        legacy_confirmed = self._confirmed_route_matches(current)
+        if evidence is None and not legacy_confirmed:
             raise RuntimeError("Workspace has no active Project Binding receipt")
         # Make admission fail closed before invalidating the receipt.  If the
         # durable evidence write fails, the revoked instance still cannot be
@@ -367,11 +368,13 @@ class ProjectWorkspaceApplication:
             self.repository.put(retired, expected_revision=route.revision)
             self._audit("project-workspace-retired", retired)
             retired_route = True
-        revoked_receipts = self.revoke_binding_evidence(
-            project_ref=f"project://{slug}", machine_ref=current.machine_ref,
-            root_fingerprint=current.root_fingerprint, revoked_at=stamp,
-            revoked_by=actor.principal_id, reason=explanation,
-        )
+        revoked_receipts = 0
+        if evidence is not None:
+            revoked_receipts = self.revoke_binding_evidence(
+                project_ref=f"project://{slug}", machine_ref=current.machine_ref,
+                root_fingerprint=current.root_fingerprint, revoked_at=stamp,
+                revoked_by=actor.principal_id, reason=explanation,
+            )
         self._audit_instance("workspace-revoked", revoked, actor.principal_id)
         return {
             "changed": True, "workspace": self._public_instance(revoked, actor),
@@ -411,6 +414,11 @@ class ProjectWorkspaceApplication:
         # Human operators may inspect paths; provider/session projections only
         # exchange workspace_ref and never copy an absolute path.
         value = row.model_dump(mode="json")
+        verification = (
+            "bound" if row.verification == "bound" or self._confirmed_route_matches(row)
+            else row.verification
+        )
+        value["verification"] = verification
         if row.lifecycle_state == "revoked":
             availability = "revoked"
         else:
@@ -425,10 +433,31 @@ class ProjectWorkspaceApplication:
             )
         value["availability"] = availability
         value["eligible"] = (
-            row.verification == "bound" and row.lifecycle_state == "active"
+            verification == "bound" and row.lifecycle_state == "active"
             and availability == "available"
         )
         return value
+
+    def _confirmed_route_matches(self, row: WorkspaceInstance) -> bool:
+        """Honor pre-binding confirmed routes as imported binding evidence.
+
+        Projects that predate receipt-backed binding already have a reviewed,
+        durable ProjectWorkspace record.  Only that exact active route is
+        grandfathered; new and additional Workspace instances still require a
+        Project Binding receipt.
+        """
+        if not row.project or row.lifecycle_state != "active":
+            return False
+        route = self.repository.workspace(row.project)
+        return bool(
+            route is not None
+            and route.verification == "confirmed"
+            and route.lifecycle_state == "active"
+            and route.workspace_ref == row.workspace_ref
+            and route.machine_ref == row.machine_ref
+            and route.workspace == row.workspace
+            and route.root_fingerprint == row.root_fingerprint
+        )
 
     def _binding_evidence(self, **identity: str) -> dict[str, Any] | None:
         if self.binding_evidence is None:

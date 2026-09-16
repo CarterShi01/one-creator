@@ -225,8 +225,11 @@ export const m9RuntimeCenterFixture = {
 export async function mockM9WorkbenchApi(page: Page) {
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
   await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    count: 1, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
+    count: 2, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
       workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
+      observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" },
+    { workspace_ref: "workspace://fixture-alt", machine_ref: "machine://beijing",
+      workspace: "/home/deploy/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
       observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" }],
   }) }));
   await page.route("**/api/runtime/project-sessions", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({

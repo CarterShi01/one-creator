@@ -82,6 +82,11 @@ class ProjectWorkspaces:
         rows = [{
             "workspace_ref": "workspace://demo", "machine_ref": "machine://beijing",
             "workspace": "/srv/demo", "project": "demo", "verification": "bound",
+            "lifecycle_state": "active", "availability": "available", "eligible": True,
+        }, {
+            "workspace_ref": "workspace://alternate", "machine_ref": "machine://beijing",
+            "workspace": "/srv/demo-alternate", "project": "demo", "verification": "bound",
+            "lifecycle_state": "active", "availability": "available", "eligible": True,
         }]
         return {"count": len(rows), "workspaces": rows, "next_cursor": None}
 
@@ -389,18 +394,18 @@ def check() -> None:
     project_provider = ProjectSessionProvider()
     project_runtime = application(project_provider)
     started = project_runtime.start_project_session(
-        "demo", "pi", "founder-start-1",
+        "demo", "workspace://alternate", "pi", "founder-start-1",
     )
     assert started["schema_version"] == "oc.project-session-start/1"
     assert started["context"] == {
         "kind": "project", "project": "demo", "task_id": None,
-        "workspace_ref": "workspace://demo", "machine_ref": "machine://beijing",
+        "workspace_ref": "workspace://alternate", "machine_ref": "machine://beijing",
         "agent_ref": "pi",
     }
     assert started["session"]["ref"] == "project-session-1"
     assert started["deduped"] is False
     retried = project_runtime.start_project_session(
-        "demo", "pi", "founder-start-1",
+        "demo", "workspace://alternate", "pi", "founder-start-1",
     )
     assert retried["session"]["ref"] == "project-session-1"
     assert retried["deduped"] is True
@@ -415,7 +420,9 @@ def check() -> None:
         }],
     }
     try:
-        stale_runtime.start_project_session("demo", "pi", "stale-1")
+        stale_runtime.start_project_session(
+            "demo", "workspace://demo", "pi", "stale-1",
+        )
     except PermissionError as error:
         assert "recently observed" in str(error)
     else:
@@ -424,7 +431,9 @@ def check() -> None:
     archived_runtime = application(ProjectSessionProvider())
     archived_runtime.project_allows_new_sessions = lambda project: False
     try:
-        archived_runtime.start_project_session("demo", "pi", "archived-1")
+        archived_runtime.start_project_session(
+            "demo", "workspace://demo", "pi", "archived-1",
+        )
     except PermissionError as error:
         assert "archived" in str(error)
     else:
