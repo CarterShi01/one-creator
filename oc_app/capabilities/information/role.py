@@ -10,7 +10,7 @@ class InformationRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="information",
-            description="Own external information intake, judgment, action and delivery.",
+            description="Ingest, enrich, triage and deliver connector events; not document storage.",
             instructions=(
                 "This capability is operated by InfoInteractionOfficer in Information Hermes. "
                 "Every transport envelope enters ingest first; Information enrichment only adds evidence; "

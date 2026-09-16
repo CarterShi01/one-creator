@@ -28,6 +28,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("architecture-auth", [py, "-m", "oc_app.tests.check_architecture_auth"], 180),
         ("mcp-role-map", [py, "tools/architecture/generate_mcp_role_map.py", "--check"], 180),
         ("oc-app-root", [py, "-m", "oc_app.tests.check_application_root"], 180),
+        ("oc-routing-surface", [py, "-m", "oc_app.tests.check_routing_surface"], 180),
+        ("oc-routing-evaluator", [py, "tools/verification/evaluate_oc_routing.py", "--selftest"], 60),
         ("oc-app-runtime-http", [py, "-m", "oc_app.tests.check_runtime_http"], 180),
         ("oc-app-runtime-provider", [py, "-m", "oc_app.tests.check_runtime_provider"], 180),
         ("oc-app-runtime-host-http", [py, "-m", "oc_app.tests.check_runtime_host_http"], 180),

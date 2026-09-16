@@ -12,7 +12,7 @@ class GoalRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="goal",
-            description="Declare attention through enduring areas, finite goals, and one current focus.",
+            description="Set Areas, finite outcomes, and current Focus; not Projects or Tasks.",
             instructions="""Treat stored declarations as structured authority. Read before changing and pass the revision read
 when updating an Area or Goal. An Area never ends and owns budget/standard; a Goal is finite and
 belongs to one active Area. Budget and status are human-owned judgement fields and no Tool accepts them.

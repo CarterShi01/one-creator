@@ -98,6 +98,7 @@ def main() -> int:
                 **os.environ,
                 "HOME": str(home),
                 "PATH": isolated_path,
+                "CODEX_HOME": str(home / ".codex"),
                 "OC_USER": "owner-bootstrap", "OC_PASSWORD": PASSWORD,
                 "OC_HAND": "cc", "CLAUDE_CONFIG_DIR": str(home / ".claude"),
             }

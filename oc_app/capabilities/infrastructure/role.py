@@ -42,7 +42,7 @@ class InfrastructureRole(Role):
     def __init__(self):
         super().__init__(
             name="infrastructure",
-            description="Expose stable Substrate Machine declarations to people and agents.",
+            description="Read Machine identity, platform, trust and recovery; live Hosts are hands.",
             instructions="Machine identity is declared by Substrate; live Hand Host state remains in Hands.",
             children=[Machines()],
         )

@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:4076e03417e80da2b69d487f98b74a1bf223d3e8001e46c517d7a7784c85685d",
+  "content_digest": "sha256:ed2a330976f8eacdb089596c6d10f634c0d7df7ad02f470bb3de64ea78de37c6",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
@@ -35,7 +35,7 @@
       ],
       "roots": [
         {
-          "description": "Declare attention through enduring areas, finite goals, and one current focus.",
+          "description": "Set Areas, finite outcomes, and current Focus; not Projects or Tasks.",
           "instructions": "Treat stored declarations as structured authority. Read before changing and pass the revision read\nwhen updating an Area or Goal. An Area never ends and owns budget/standard; a Goal is finite and\nbelongs to one active Area. Budget and status are human-owned judgement fields and no Tool accepts them.\nEnter the `context` child Role for long-lived summaries, decisions, evidence, or cross-project coordination.",
           "name": "goal",
           "post_process": null,
@@ -536,7 +536,7 @@
           "uses": []
         },
         {
-          "description": "Declare project identity, ownership, and capability scope.",
+          "description": "Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.",
           "instructions": "Projects point to active Areas and Goals. Read first; updates require the revision read. Enter the `knowledge` child Role to read curated documents, govern six-genre policy, or process promotion review and receipts. Workspace binding, observation, and automation selection are separate lifecycle steps: issue binding evidence first, observe through the OC Client, then select a route. New candidates originate in a Root Task Publication.",
           "name": "project",
           "post_process": null,
@@ -1200,7 +1200,7 @@
           "uses": []
         },
         {
-          "description": "Own the typed normative intent graph within a Project.",
+          "description": "Manage a Project's normative decisions, constraints, links and review states.",
           "instructions": "Treat graph errors as evidence, never silently repair graph truth. Writes require approval and the revision read.",
           "name": "project-intent",
           "post_process": null,
@@ -1967,7 +1967,7 @@
           "uses": []
         },
         {
-          "description": "Own Project Tasks and their Kanboard dependency DAG.",
+          "description": "Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity.",
           "instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
           "name": "work",
           "post_process": null,
@@ -3891,7 +3891,7 @@
           "uses": []
         },
         {
-          "description": "Expose stable Substrate Machine declarations to people and agents.",
+          "description": "Read Machine identity, platform, trust and recovery; live Hosts are hands.",
           "instructions": "Machine identity is declared by Substrate; live Hand Host state remains in Hands.",
           "name": "infrastructure",
           "post_process": null,
@@ -7710,7 +7710,7 @@
           "uses": []
         },
         {
-          "description": "Own external information intake, judgment, action and delivery.",
+          "description": "Ingest, enrich, triage and deliver connector events; not document storage.",
           "instructions": "This capability is operated by InfoInteractionOfficer in Information Hermes. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
           "name": "information",
           "post_process": null,
@@ -7901,7 +7901,7 @@
           "uses": []
         },
         {
-          "description": "Read and safely manage the external Obsidian Markdown/Git Vault.",
+          "description": "Manage Obsidian Vault notes; not Desk or OC Memory.",
           "instructions": "Notebook content remains external. Use stable notebook:// refs; read before editing, pass mtime_ns for optimistic concurrency, preserve Obsidian Markdown semantics, and never trigger Git sync from a note mutation. Delete is recoverable and requires an exact repeated ref.",
           "name": "notebook",
           "post_process": null,
@@ -8193,7 +8193,7 @@
           "uses": []
         },
         {
-          "description": "Operate the authenticated principal's Central Desk through Storage.",
+          "description": "Manage the principal's Central Desk files; Obsidian Vault is notebook.",
           "instructions": "The host binds identity to WorkspaceAPI. Read etags before CAS mutations.",
           "name": "desk",
           "post_process": null,
@@ -8394,7 +8394,7 @@
           "uses": []
         },
         {
-          "description": "Operate durable project/global Markdown Memory.",
+          "description": "Manage durable Memory; not Goal Context or Project knowledge.",
           "instructions": "The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory refs.",
           "name": "memory",
           "post_process": null,

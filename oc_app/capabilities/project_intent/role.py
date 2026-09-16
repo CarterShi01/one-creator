@@ -173,7 +173,7 @@ class ProjectIntentRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="project-intent",
-            description="Own the typed normative intent graph within a Project.",
+            description="Manage a Project's normative decisions, constraints, links and review states.",
             instructions=(
                 "Treat graph errors as evidence, never silently repair graph truth. "
                 "Writes require approval and the revision read."

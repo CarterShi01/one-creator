@@ -139,7 +139,7 @@ class WorkRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="work",
-            description="Own Project Tasks and their Kanboard dependency DAG.",
+            description="Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity.",
             instructions=(
                 "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "

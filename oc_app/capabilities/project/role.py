@@ -141,7 +141,7 @@ class RevokeProjectWorkspace(Tool):
 
 class ProjectRole(Role):
     def __init__(self) -> None:
-        super().__init__(name="project", description="Declare project identity, ownership, and capability scope.",
+        super().__init__(name="project", description="Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.",
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
                                        "revision read. Enter the `knowledge` child Role to read curated "
                                        "documents, govern six-genre policy, or process promotion review and "

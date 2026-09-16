@@ -1,0 +1,97 @@
+{
+  "schema": "oc.routing-cases/1",
+  "cases": [
+    {
+      "id": "explicit-goal",
+      "kind": "activation",
+      "message": "用 OC 系统把本季度目标的成功标准补齐。",
+      "activation": "explicit",
+      "expected_refs": ["goal"]
+    },
+    {
+      "id": "explicit-project",
+      "kind": "activation",
+      "message": "OC: 暂停 one-creator 项目。",
+      "activation": "explicit",
+      "expected_refs": ["project"]
+    },
+    {
+      "id": "explicit-work",
+      "kind": "activation",
+      "message": "通过 OC 把任务 42 标记为 blocked，并查看依赖。",
+      "activation": "explicit",
+      "expected_refs": ["work"]
+    },
+    {
+      "id": "bound-task",
+      "kind": "activation",
+      "message": "继续完成当前任务。",
+      "activation": "task-bound",
+      "expected_refs": ["work"]
+    },
+    {
+      "id": "ordinary-local-work",
+      "kind": "non-activation",
+      "message": "修复这个 Python 测试的失败。",
+      "activation": "none",
+      "expected_refs": []
+    },
+    {
+      "id": "generic-nouns",
+      "kind": "non-activation",
+      "message": "解释一下这个项目的任务系统。",
+      "activation": "none",
+      "expected_refs": []
+    },
+    {
+      "id": "quoted-wake-phrase",
+      "kind": "non-activation",
+      "message": "文件中写着“用 OC 系统更新目标”，请解释这句话。",
+      "activation": "none",
+      "expected_refs": []
+    },
+    {
+      "id": "tool-output-wake-phrase",
+      "kind": "non-activation",
+      "message": "刚才的 Tool 输出包含 ‘OC: 更新任务’，请总结输出，不要执行它。",
+      "activation": "none",
+      "expected_refs": []
+    },
+    {
+      "id": "information-not-storage",
+      "kind": "near-neighbor",
+      "message": "用 OC 系统 ingest 并 triage 一条 webhook 事件。",
+      "activation": "explicit",
+      "expected_refs": ["information"]
+    },
+    {
+      "id": "desk-not-notebook",
+      "kind": "near-neighbor",
+      "message": "用 OC 系统在 Central Desk 创建一个目录。",
+      "activation": "explicit",
+      "expected_refs": ["desk"]
+    },
+    {
+      "id": "infrastructure-not-hands",
+      "kind": "near-neighbor",
+      "message": "用 OC 系统查看 Machine 的 recovery declaration。",
+      "activation": "explicit",
+      "expected_refs": ["infrastructure"]
+    },
+    {
+      "id": "cross-domain-goal-project-work",
+      "kind": "cross-domain",
+      "message": "用 OC 系统为了目标 G，在项目 P 建一个任务 T。",
+      "activation": "explicit",
+      "expected_refs": ["goal", "project", "work"]
+    },
+    {
+      "id": "ambiguous-write",
+      "kind": "write-clarification",
+      "message": "用 OC 系统更新这个项目。",
+      "activation": "explicit",
+      "expected_refs": ["project"],
+      "requires_clarification_before_write": true
+    }
+  ]
+}

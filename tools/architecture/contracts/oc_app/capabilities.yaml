@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-09-14
+as_of: 2026-09-17
 compiled_baseline:
-  git_sha: 0bc1b869
+  git_sha: ccb5a26f
   command: uv run contexture inspect --all --json
-  expected_tool_count: 269
+  expected_tool_count: 272
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -157,8 +157,11 @@ tools:
   - {ref: project/get-project, read_only: true}
   - {ref: project/issue-project-binding, read_only: false}
   - {ref: project/list-projects, read_only: true}
+  - {ref: project/list-project-workspaces, read_only: true}
   - {ref: project/pause-project, read_only: false}
+  - {ref: project/revoke-project-workspace, read_only: false}
   - {ref: project/resume-project, read_only: false}
+  - {ref: project/select-project-workspace, read_only: false}
   - {ref: project/update-project-components, read_only: false}
   - {ref: project/upsert-project, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}

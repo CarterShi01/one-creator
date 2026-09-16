@@ -23,7 +23,7 @@ class IngestMemoryAdr(Tool):
 class ProjectMemoryRole(Role):
     def __init__(self):
         super().__init__(name="memory",
-            description="Operate durable project/global Markdown Memory.",
+            description="Manage durable Memory; not Goal Context or Project knowledge.",
             instructions="The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory refs.",
             tools=[ReadMemory(), AppendMemory(), IngestMemoryAdr()])
 

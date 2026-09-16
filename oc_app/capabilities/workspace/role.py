@@ -82,7 +82,7 @@ class DeskRole(Role):
     def __init__(self):
         super().__init__(
             name="desk",
-            description="Operate the authenticated principal's Central Desk through Storage.",
+            description="Manage the principal's Central Desk files; Obsidian Vault is notebook.",
             instructions="The host binds identity to WorkspaceAPI. Read etags before CAS mutations.",
             tools=[ListDesk(), StatDesk(), ReadDesk(), WriteDesk(), MakeDeskDirectory(),
                    MoveDeskEntry(), TrashDeskEntry(), RestoreDeskEntry()],

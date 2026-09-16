@@ -28,13 +28,13 @@ owns: [mcp-role-map]
 ## 2. Runtime MCP
 
 ```text
-├── `goal` — Declare attention through enduring areas, finite goals, and one current focus.
+├── `goal` — Set Areas, finite outcomes, and current Focus; not Projects or Tasks.
 │   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
-├── `project` — Declare project identity, ownership, and capability scope.
+├── `project` — Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.
 │   └── `project/knowledge` — Govern a Project's curated documents and promotion queue.
-├── `project-intent` — Own the typed normative intent graph within a Project.
+├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
 ├── `project-adoption` — Reconcile one local project's historical Agent evidence into a reviewable OC plan.
-├── `work` — Own Project Tasks and their Kanboard dependency DAG.
+├── `work` — Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
 │   │   └── `work/task-execution/task-result` — Publish reviewable Task findings and acceptance evidence.
@@ -43,7 +43,7 @@ owns: [mcp-role-map]
 │           ├── `work/root-task-execution/root-task-result/task-result` — Publish reviewable Task findings and acceptance evidence.
 │           └── `work/root-task-execution/root-task-result/project-knowledge` — Contribute selected Root findings to curated Project knowledge.
 ├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
-├── `infrastructure` — Expose stable Substrate Machine declarations to people and agents.
+├── `infrastructure` — Read Machine identity, platform, trust and recovery; live Hosts are hands.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
 │   ├── `team/ambient-officer` — 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…
@@ -87,10 +87,10 @@ owns: [mcp-role-map]
 │       ├── `team/ops/develop` — Build and evaluate Team candidates without applying them.
 │       ├── `team/ops/govern` — Promote, review, and decide Team changes.
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
-├── `information` — Own external information intake, judgment, action and delivery.
-├── `notebook` — Read and safely manage the external Obsidian Markdown/Git Vault.
-├── `desk` — Operate the authenticated principal's Central Desk through Storage.
-├── `memory` — Operate durable project/global Markdown Memory.
+├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
+├── `notebook` — Manage Obsidian Vault notes; not Desk or OC Memory.
+├── `desk` — Manage the principal's Central Desk files; Obsidian Vault is notebook.
+├── `memory` — Manage durable Memory; not Goal Context or Project knowledge.
 ├── `account` — Own platform account truth, session epoch, and admission credentials.
 ├── `schedule` — Own scheduled-work semantics and provider-job ownership.
 └── `audit` — Maintain metadata-only, owner-scoped change receipts.
@@ -98,13 +98,13 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `goal` | Declare attention through enduring areas, finite goals, and one current focus. | 1 | 1 | 9 |
+| `goal` | Set Areas, finite outcomes, and current Focus; not Projects or Tasks. | 1 | 1 | 9 |
 | `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
-| `project` | Declare project identity, ownership, and capability scope. | 1 | 0 | 11 |
+| `project` | Manage Project identity, owners, lifecycle and features; not outcomes or Tasks. | 1 | 0 | 11 |
 | `project/knowledge` | Govern a Project's curated documents and promotion queue. | 0 | 0 | 9 |
-| `project-intent` | Own the typed normative intent graph within a Project. | 0 | 0 | 13 |
+| `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Reconcile one local project's historical Agent evidence into a reviewable OC plan. | 0 | 0 | 6 |
-| `work` | Own Project Tasks and their Kanboard dependency DAG. | 3 | 0 | 12 |
+| `work` | Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity. | 3 | 0 | 12 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
@@ -113,7 +113,7 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
 | `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 14 |
-| `infrastructure` | Expose stable Substrate Machine declarations to people and agents. | 1 | 0 | 0 |
+| `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
 | `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 36 | 0 | 0 |
 | `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
@@ -157,10 +157,10 @@ owns: [mcp-role-map]
 | `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
-| `information` | Own external information intake, judgment, action and delivery. | 0 | 0 | 6 |
-| `notebook` | Read and safely manage the external Obsidian Markdown/Git Vault. | 0 | 0 | 8 |
-| `desk` | Operate the authenticated principal's Central Desk through Storage. | 0 | 0 | 8 |
-| `memory` | Operate durable project/global Markdown Memory. | 0 | 0 | 3 |
+| `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
+| `notebook` | Manage Obsidian Vault notes; not Desk or OC Memory. | 0 | 0 | 8 |
+| `desk` | Manage the principal's Central Desk files; Obsidian Vault is notebook. | 0 | 0 | 8 |
+| `memory` | Manage durable Memory; not Goal Context or Project knowledge. | 0 | 0 | 3 |
 | `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 13 |
 | `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only, owner-scoped change receipts. | 0 | 0 | 1 |
