@@ -186,7 +186,7 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
     const replacesSettledTurn = Boolean(turn.runId) && terminal(turn.status);
     setDraft(""); setLastSent(message); setError(""); setOptimistic((items) => replacesSettledTurn ? [{ kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }] : [...items, { kind: "message", id: `optimistic:${Date.now()}`, role: "user", text: message }]);
     if (turn.runId && !terminal(turn.status)) {
-      try { await api.message(turn.runId, message, messageMode); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
+      try { await api.message(turn.runId, message, messageMode, actionTarget); } catch (caught) { setError(caught instanceof Error ? caught.message : "补充消息没有送达运行"); }
       return;
     }
     setTurnHistoryIds(history.map((item) => item.id));

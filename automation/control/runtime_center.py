@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -117,6 +118,10 @@ class RuntimeCenterApplication:
     clock: Callable[[], str] = _now
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     project_allows_new_sessions: Callable[[str], bool] | None = None
+    message_getter: Callable[[str], dict] | None = None
+    task_getter: Callable[[str, str], dict] | None = None
+    progress_getter: Callable[..., dict] | None = None
+    questions_getter: Callable[[str], dict] | None = None
 
     _project_session_lock = threading.Lock()
 
@@ -248,7 +253,7 @@ class RuntimeCenterApplication:
         actor = self.control.actor()
         require_permission(actor.permissions, "runtime.workbench")
         observed_at = self.clock()
-        policies = self.control.list_project_policies()
+        policies = self.control.observe_project_policies()
         workspace_page = self.project_workspaces.list_workspaces()
         workspaces = {row["project"]: row for row in workspace_page["workspaces"]}
         def session_ready(project: str) -> bool:
@@ -268,9 +273,10 @@ class RuntimeCenterApplication:
                     })
             policies["policies"].sort(key=lambda row: row["project"])
             policies["count"] = len(policies["policies"])
-        runners = self.control.list_runners()
+        runners = self.control.observe_runners()
         agents: list[dict] = []
         hosts: list[dict] = []
+        harnesses: list[dict] = []
         sessions: list[dict] = []
         provider_errors: dict[str, dict[str, str]] = {}
         successful_resources: list[str] = []
@@ -298,23 +304,27 @@ class RuntimeCenterApplication:
         )
         # These are federated read-only inventories. Run them together so
         # one slow upstream endpoint costs one timeout window, not six.
-        with ThreadPoolExecutor(max_workers=5, thread_name_prefix="runtime-center") as pool:
+        with ThreadPoolExecutor(max_workers=6, thread_name_prefix="runtime-center") as pool:
             futures = {
                 "capabilities": pool.submit(self.provider.capabilities),
                 "agents": pool.submit(self.provider.list_agents),
                 "hosts": pool.submit(self.provider.list_hosts),
+                "harnesses": pool.submit(self.provider.list_harnesses),
                 "sessions": pool.submit(self.provider.list_sessions, query),
             }
             prefect_future = pool.submit(self.prefect_probe)
             capture("capabilities", futures["capabilities"])
             agent_rows = capture("agents", futures["agents"])
             host_rows = capture("hosts", futures["hosts"])
+            harness_rows = capture("harnesses", futures["harnesses"])
             session_result = capture("sessions", futures["sessions"])
             prefect = prefect_future.result()
         if agent_rows is not None:
             agents = [row.as_dict() for row in agent_rows]  # type: ignore[union-attr]
         if host_rows is not None:
             hosts = [row.as_dict() for row in host_rows]  # type: ignore[union-attr]
+        if harness_rows is not None:
+            harnesses = [row.as_dict() for row in harness_rows]  # type: ignore[union-attr]
         if session_result is not None:
             values, session_next_cursor = session_result  # type: ignore[misc]
             sessions = [row.as_dict() for row in values]
@@ -348,7 +358,7 @@ class RuntimeCenterApplication:
                 "errors": provider_errors,
             }
 
-        visible_projects = None
+        visible_projects = None if actor.founder else actor.allowed_projects
         bindings = self.task_sessions.active(visible_projects, limit=200)
         attempt_rows = self.attempts.recent(visible_projects, limit=200)
         binding_by_session = {row.provider_session_ref: row for row in bindings}
@@ -389,11 +399,14 @@ class RuntimeCenterApplication:
             for row in agents
             if str(row.get("ref") or "")
         }
+        harness_by_ref = {
+            str(row.get("ref") or ""): row
+            for row in harnesses
+            if str(row.get("ref") or "")
+        }
         active_sessions = []
         recent_idle = 0
         for session in sessions:
-            status = str(session.get("status") or "unknown").lower()
-            pending = int(session.get("pending_elicitations") or 0)
             binding = binding_by_session.get(str(session.get("ref") or ""))
             attempt = attempt_by_binding.get(binding.binding_id) if binding else None
             historical_attempt = bool(
@@ -401,23 +414,17 @@ class RuntimeCenterApplication:
                     (attempt.project, str(attempt.task_id))
                 ) != attempt.attempt_id
             )
-            if historical_attempt or attempt and attempt.outcome == "succeeded":
-                category = "completed"
-            elif pending or attempt and attempt.outcome == "waiting_human":
-                category = "waiting_human"
-            elif status in {"failed", "cancelled", "canceled", "error"} or attempt and attempt.outcome == "blocked":
-                category = "failed"
-            elif status == "idle":
+            category = self._category(
+                session, attempt, historical=historical_attempt,
+            )
+            if category == "resumable":
                 if recent_idle >= 20:
                     continue
                 recent_idle += 1
-                # Idle is not completion evidence for a manual Session, and
-                # automatic completion additionally requires non-zero usage.
-                category = "resumable"
-            else:
-                category = "running"
             host_ref = str(session.get("host_ref") or "")
             agent = agent_by_ref.get(str(session.get("agent_ref") or ""), {})
+            harness_ref = str(session.get("harness") or agent.get("harness") or "")
+            harness = harness_by_ref.get(harness_ref, {})
             machine_ref = machine_by_host.get(host_ref)
             workspace = (
                 self.project_workspaces.workspace_for_root(
@@ -436,6 +443,9 @@ class RuntimeCenterApplication:
                     "project": workspace.get("project") if workspace else None,
                     "task_id": None, "origin": "manual",
                 }
+            if (not actor.founder and actor.allowed_projects
+                    and context.get("project") not in actor.allowed_projects):
+                continue
             active_sessions.append({
                 **session, "category": category,
                 # Omnigent's bounded Session list can omit fields that remain
@@ -443,6 +453,10 @@ class RuntimeCenterApplication:
                 # read.  Preserve explicit Session values and only fill gaps.
                 "agent_name": session.get("agent_name") or agent.get("name"),
                 "harness": session.get("harness") or agent.get("harness"),
+                "runtime_capabilities": {
+                    "interrupt": harness.get("interrupt")
+                    if isinstance(harness.get("interrupt"), bool) else None,
+                },
                 "machine_ref": machine_ref,
                 "machine_name": host_name_by_ref.get(host_ref) if machine_ref else None,
                 "workspace_ref": workspace.get("workspace_ref") if workspace else None,
@@ -530,6 +544,437 @@ class RuntimeCenterApplication:
             "attempts": [row.model_dump(mode="json") for row in current_attempt_rows],
             "sessions": active_sessions,
             "session_next_cursor": session_next_cursor,
+        }
+
+    @staticmethod
+    def _session_ref(site_ref: str) -> str:
+        value = str(site_ref or "").strip()
+        matched = re.fullmatch(
+            r"session://omnigent/([A-Za-z0-9][A-Za-z0-9._~-]{0,255})", value,
+        )
+        if matched is None:
+            raise ValueError("site_ref must be a canonical Omnigent Session reference")
+        return matched.group(1)
+
+    @staticmethod
+    def session_ref(site_ref: str) -> str:
+        """Return the Provider Session id from one canonical execution-site ref."""
+
+        return RuntimeCenterApplication._session_ref(site_ref)
+
+    @staticmethod
+    def _value(row: object | None, field: str, default=None):
+        if isinstance(row, dict):
+            return row.get(field, default)
+        return getattr(row, field, default)
+
+    @staticmethod
+    def _category(session: dict, attempt: object | None, *, historical: bool = False) -> str:
+        status = str(session.get("status") or "unknown").lower()
+        pending = int(session.get("pending_elicitations") or 0)
+        outcome = str(RuntimeCenterApplication._value(attempt, "outcome", "") or "")
+        if historical or outcome == "succeeded":
+            return "completed"
+        if pending or outcome == "waiting_human":
+            return "waiting_human"
+        if status in {"failed", "cancelled", "canceled", "error"} or outcome == "blocked":
+            return "failed"
+        if status in {"stopped", "completed", "complete", "succeeded"}:
+            return "completed"
+        if status == "idle":
+            return "resumable"
+        if status in {"running", "active", "queued", "starting"}:
+            return "running"
+        return "unknown"
+
+    @staticmethod
+    def _supported_actions(session: dict, attempt: object | None,
+                           category: str) -> tuple[str, ...]:
+        actions = ["inspect", "progress"]
+        archived = session.get("archived") is True
+        pending = int(session.get("pending_elicitations") or 0)
+        status = str(session.get("status") or "unknown").lower()
+        session_active = status in {"running", "active", "queued", "starting"}
+        if archived:
+            return (*actions, "unarchive")
+        if attempt is None:
+            if pending:
+                actions.append("answer")
+            if category not in {"completed", "failed"}:
+                actions.extend(("send", "stop"))
+                if (session.get("runtime_capabilities") or {}).get("interrupt") is True:
+                    actions.append("interrupt")
+            if category not in {"running", "waiting_human"}:
+                actions.append("archive")
+            return tuple(dict.fromkeys(actions))
+        mode = str(RuntimeCenterApplication._value(attempt, "control_mode", "") or "")
+        outcome = str(RuntimeCenterApplication._value(attempt, "outcome", "") or "")
+        # A pending elicitation is not terminal even though the automation
+        # Attempt is temporarily marked blocked while Prefect is suspended.
+        # Keep answer/takeover/stop available and never expose archive/retry
+        # until that human wait has actually cleared.
+        if pending:
+            actions.append("answer")
+            if mode == "automation_control":
+                actions.extend(("takeover", "stop"))
+            elif mode == "human_control":
+                actions.extend(("send", "stop"))
+                if (session.get("runtime_capabilities") or {}).get("interrupt") is True:
+                    actions.append("interrupt")
+            return tuple(dict.fromkeys(actions))
+        if outcome == "blocked":
+            # A blocked Attempt can precede the asynchronous Session stop.
+            # Neither archive nor retry may masquerade as stop or start a new
+            # Attempt while the old Session is still live.
+            if session_active:
+                actions.append("stop")
+            else:
+                actions.extend(("retry", "archive"))
+            return tuple(dict.fromkeys(actions))
+        if outcome == "succeeded" or category == "completed":
+            if not session_active:
+                actions.append("archive")
+            return tuple(dict.fromkeys(actions))
+        if mode == "automation_control":
+            actions.extend(("takeover", "stop"))
+        elif mode == "human_control":
+            actions.extend(("send", "stop", "return"))
+            if (session.get("runtime_capabilities") or {}).get("interrupt") is True:
+                actions.append("interrupt")
+        return tuple(dict.fromkeys(actions))
+
+    def _execution_site(self, session: dict, *, binding=None, attempt=None,
+                        historical: bool = False, project: str | None = None,
+                        workspace_ref: str | None = None) -> dict:
+        session_ref = str(session.get("ref") or "").strip()
+        if not session_ref:
+            raise RuntimeError("Provider Session has no stable reference")
+        category = self._category(session, attempt, historical=historical)
+        kind = "task_automatic" if attempt is not None else (
+            "task_manual" if binding is not None else "project_manual"
+        )
+        selected_project = (
+            str(self._value(binding, "project", "") or "")
+            or str(self._value(attempt, "project", "") or "")
+            or str(project or "")
+            or None
+        )
+        task_id = (
+            str(self._value(binding, "task_id", "") or "")
+            or str(self._value(attempt, "task_id", "") or "")
+            or None
+        )
+        control_mode = (
+            str(self._value(attempt, "control_mode", "") or "manual_control")
+        )
+        control_revision = int(self._value(attempt, "control_revision", 0) or 0)
+        task_revision = None
+        work_source = {
+            "availability": "available" if task_id else "not_applicable",
+            "observed_at": self.clock() if task_id else None,
+        }
+        if selected_project and task_id and self.task_getter is not None:
+            try:
+                task = self.task_getter(selected_project, task_id)
+                task_revision = (
+                    str(task.get("revision")) if task.get("revision") is not None else None
+                )
+            except (KeyError, PermissionError):
+                raise
+            except Exception as error:
+                work_source = {
+                    "availability": "unavailable", "observed_at": self.clock(),
+                    "error": {"code": "work_unavailable", "message": type(error).__name__},
+                }
+        return {
+            "schema_version": "oc.execution-site/1",
+            "site_ref": f"session://omnigent/{session_ref}",
+            "kind": kind,
+            "title": session.get("title") or (
+                f"Task #{task_id}" if task_id else f"Session {session_ref}"
+            ),
+            "category": category,
+            "control": {
+                "mode": control_mode,
+                "revision": control_revision,
+                "supported_actions": list(
+                    self._supported_actions(session, attempt, category)
+                ),
+            },
+            "context": {
+                "project_ref": f"project://{selected_project}" if selected_project else None,
+                "task_ref": (
+                    f"kanban://{selected_project}/_work/{task_id}"
+                    if selected_project and task_id else None
+                ),
+                "task_revision": task_revision,
+                "attempt_ref": (
+                    f"automation://attempt/{self._value(attempt, 'attempt_id')}"
+                    if attempt is not None else None
+                ),
+                "binding_ref": self._value(binding, "binding_id"),
+                "workspace_ref": workspace_ref,
+            },
+            "session": session,
+            "sources": {
+                "omnigent": {
+                    "availability": session.get("availability", "available"),
+                    "observed_at": session.get("observed_at") or self.clock(),
+                },
+                "automation": {
+                    "availability": "available" if attempt is not None else "not_applicable",
+                    "observed_at": self._value(attempt, "updated_at"),
+                },
+                "work": work_source,
+            },
+        }
+
+    def _attempt_for_binding(self, binding) -> tuple[object | None, bool]:
+        if binding is None:
+            return None, False
+        rows = self.attempts.list(binding.project, str(binding.task_id), limit=200)
+        selected = next(
+            (row for row in rows if row.task_session_binding_id == binding.binding_id),
+            None,
+        )
+        return selected, bool(selected is not None and rows and rows[0].attempt_id != selected.attempt_id)
+
+    def list_execution_sites(self, *, project: str | None = None,
+                             category: str | None = None, limit: int = 50,
+                             cursor: str | None = None) -> dict:
+        bounded = max(1, min(int(limit), 100))
+        projection = self.runtime_center(
+            session_limit=bounded, session_cursor=str(cursor) if cursor else None,
+        )
+        selected_project = str(project or "").removeprefix("project://").strip()
+        selected_category = str(category or "").strip().lower()
+        sites = []
+        for row in projection.get("sessions", []):
+            context = row.get("context") if isinstance(row.get("context"), dict) else {}
+            if selected_project and context.get("project") != selected_project:
+                continue
+            if selected_category and row.get("category") != selected_category:
+                continue
+            binding_row = row.get("binding") if isinstance(row.get("binding"), dict) else None
+            attempt_row = row.get("attempt") if isinstance(row.get("attempt"), dict) else None
+            session_ref = str(row.get("ref") or "")
+            sites.append({
+                "schema_version": "oc.execution-site/1",
+                "site_ref": f"session://omnigent/{session_ref}",
+                "kind": "task_automatic" if attempt_row else (
+                    "task_manual" if binding_row else "project_manual"
+                ),
+                "title": row.get("title") or row.get("agent_name") or session_ref,
+                "category": row.get("category", "unknown"),
+                "control": {
+                    "mode": (attempt_row or {}).get("control_mode", "manual_control"),
+                    "revision": int((attempt_row or {}).get("control_revision") or 0),
+                    "supported_actions": list(self._supported_actions(
+                        row,
+                        attempt_row,
+                        str(row.get("category") or "unknown"),
+                    )),
+                },
+                "context": {
+                    "project_ref": (
+                        f"project://{context['project']}" if context.get("project") else None
+                    ),
+                    "task_ref": (
+                        f"kanban://{context['project']}/_work/{context['task_id']}"
+                        if context.get("project") and context.get("task_id") else None
+                    ),
+                    "attempt_ref": (
+                        f"automation://attempt/{attempt_row['attempt_id']}"
+                        if attempt_row and attempt_row.get("attempt_id") else None
+                    ),
+                    "binding_ref": (binding_row or {}).get("binding_id"),
+                    "workspace_ref": row.get("workspace_ref"),
+                },
+            })
+        return {
+            "schema_version": "oc.execution-sites/1",
+            "observed_at": projection.get("observed_at"),
+            "partial": projection.get("partial", False),
+            "sites": sites,
+            "next_cursor": projection.get("session_next_cursor"),
+            "sources": projection.get("sources", {}),
+        }
+
+    def get_execution_site(self, site_ref: str) -> dict:
+        actor = self.control.actor()
+        require_permission(actor.permissions, "runtime.workbench")
+        ref = self._session_ref(site_ref)
+        session = self.provider.get_session(ref).as_dict()
+        try:
+            harnesses = self.provider.list_harnesses()
+            harness = next((row for row in harnesses if row.ref == session.get("harness")), None)
+            session["runtime_capabilities"] = {
+                "interrupt": harness.interrupt if harness is not None else None,
+            }
+        except RuntimeProviderError:
+            session["runtime_capabilities"] = {"interrupt": None}
+        binding = self.task_sessions.by_session(self.provider.name, ref)
+        attempt, historical = self._attempt_for_binding(binding)
+        project = None
+        workspace_ref = None
+        if binding is None:
+            machine_by_host = {
+                str(row["provider_host_ref"]): str(row["machine_ref"])
+                for row in self._session_host_links(actor.principal_id)
+            }
+            machine_ref = machine_by_host.get(str(session.get("host_ref") or ""))
+            workspace = (
+                self.project_workspaces.workspace_for_root(
+                    machine_ref, str(session.get("workspace_fingerprint") or ""),
+                )
+                if machine_ref and session.get("workspace_fingerprint") else None
+            )
+            if workspace:
+                project = str(workspace.get("project") or "") or None
+                workspace_ref = str(workspace.get("workspace_ref") or "") or None
+        if (binding is not None and actor.allowed_projects
+                and binding.project not in actor.allowed_projects and not actor.founder):
+            raise PermissionError("execution site is outside the authorized Project scope")
+        if (binding is None and project and actor.allowed_projects
+                and project not in actor.allowed_projects and not actor.founder):
+            raise PermissionError("execution site is outside the authorized Project scope")
+        return self._execution_site(
+            session, binding=binding, attempt=attempt, historical=historical,
+            project=project, workspace_ref=workspace_ref,
+        )
+
+    def resolve_control_context(self, context_ref: str) -> dict:
+        value = str(context_ref or "").strip()
+        if not value or len(value) > 512:
+            raise ValueError("context_ref is required and must be bounded")
+        refs = [value]
+        signal = None
+        if value.startswith("message://founder-signal/"):
+            if self.message_getter is None:
+                raise RuntimeError("Founder message context resolution is unavailable")
+            signal_id = value.removeprefix("message://founder-signal/")
+            if not re.fullmatch(r"fs_[a-f0-9]{24}", signal_id):
+                raise ValueError("Founder message reference is invalid")
+            signal_result = self.message_getter(signal_id)
+            signal = signal_result.get("signal") if isinstance(signal_result, dict) else None
+            if not isinstance(signal, dict):
+                raise RuntimeError("Founder message context returned no signal")
+            refs.extend(str(item) for item in signal.get("subject_refs") or ())
+
+        sites: list[dict] = []
+        unresolved: list[str] = []
+        seen: set[str] = set()
+        has_specific_ref = any(
+            ref.startswith(("session://", "execution://", "automation://attempt/", "kanban://"))
+            for ref in refs
+        )
+        for ref_value in refs:
+            if ref_value in seen or ref_value.startswith("message://"):
+                continue
+            seen.add(ref_value)
+            try:
+                if ref_value.startswith("session://omnigent/"):
+                    site = self.get_execution_site(ref_value)
+                elif ref_value.startswith("execution://"):
+                    # Compatibility for the first Cockpit deep-link shape.
+                    # Canonical responses always return session:// site refs.
+                    legacy_session = ref_value.rstrip("/").rsplit("/", 1)[-1]
+                    site = self.get_execution_site(
+                        f"session://omnigent/{legacy_session}"
+                    )
+                elif ref_value.startswith("project://"):
+                    # A Signal commonly carries its Project as ancestry plus a
+                    # concrete Task/Attempt/Session.  Do not turn that ancestry
+                    # into permission to fan out across every Project Session.
+                    if signal is not None and has_specific_ref:
+                        continue
+                    project = ref_value.removeprefix("project://")
+                    page = self.list_execution_sites(project=project, limit=100)
+                    for candidate in page.get("sites", []):
+                        if candidate["site_ref"] not in {row["site_ref"] for row in sites}:
+                            sites.append(candidate)
+                    continue
+                elif ref_value.startswith("automation://attempt/"):
+                    attempt_id = ref_value.removeprefix("automation://attempt/")
+                    attempt = self.attempts.get(attempt_id)
+                    if attempt is None or not attempt.task_session_binding_id:
+                        unresolved.append(ref_value)
+                        continue
+                    binding = self.task_sessions.get(attempt.task_session_binding_id)
+                    if binding is None:
+                        unresolved.append(ref_value)
+                        continue
+                    site = self.get_execution_site(
+                        f"session://omnigent/{binding.provider_session_ref}"
+                    )
+                elif ref_value.startswith("kanban://"):
+                    matched = re.fullmatch(
+                        r"kanban://([A-Za-z0-9._~-]{1,128})/_work/([0-9]+)", ref_value,
+                    )
+                    if matched is None:
+                        raise ValueError("Task reference is invalid")
+                    project, task_id = matched.groups()
+                    if self.task_getter is not None:
+                        self.task_getter(project, task_id)
+                    bindings = self.task_sessions.list(project, task_id, limit=20)
+                    active = next((row for row in bindings if row.released_at is None), None)
+                    if active is None:
+                        unresolved.append(ref_value)
+                        continue
+                    site = self.get_execution_site(
+                        f"session://omnigent/{active.provider_session_ref}"
+                    )
+                else:
+                    continue
+            except KeyError:
+                unresolved.append(ref_value)
+                continue
+            if site["site_ref"] not in {row["site_ref"] for row in sites}:
+                sites.append(site)
+        return {
+            "schema_version": "oc.control-context/1",
+            "context_ref": value,
+            "resolved_refs": refs[1:] if signal is not None else refs,
+            "signal": signal,
+            "sites": sites,
+            "unresolved_refs": unresolved,
+            "observed_at": self.clock(),
+        }
+
+    def get_execution_progress(self, site_ref: str, *, after: str | None = None,
+                               limit: int = 20) -> dict:
+        site = self.get_execution_site(site_ref)
+        if self.progress_getter is None or self.questions_getter is None:
+            raise RuntimeError("execution progress projection is unavailable")
+        session_ref = self._session_ref(site_ref)
+        partial = False
+        try:
+            progress = self.progress_getter(
+                session_ref, after=after, limit=max(1, min(int(limit), 20)),
+            )
+        except RuntimeProviderError as error:
+            partial = True
+            progress = {
+                "availability": error.availability,
+                "error": {"code": error.code, "message": str(error)},
+                "items": [], "next_cursor": None,
+            }
+        try:
+            questions = self.questions_getter(session_ref)
+        except RuntimeProviderError as error:
+            partial = True
+            questions = {
+                "availability": error.availability,
+                "error": {"code": error.code, "message": str(error)},
+                "elicitations": [],
+            }
+        return {
+            "schema_version": "oc.execution-progress/1",
+            "site": site,
+            "partial": partial,
+            "progress": progress,
+            "questions": questions,
+            "observed_at": self.clock(),
         }
 
     def set_session_archived(self, session_ref: str, archived: bool = True) -> dict:

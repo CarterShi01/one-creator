@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:1a4714a7fd54e93a2ca89b71b4d02254e77d70dd6e38c24a85537e73a8279c52",
+  "content_digest": "sha256:d53af371e86dc6c7ce82ce6e21d0a174dc8750598f96a69f6c57a68f8c88143e",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 66,
+        "role": 67,
         "skill": 47,
-        "tool": 273
+        "tool": 291
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -3604,13 +3604,434 @@
           "uses": []
         },
         {
-          "description": "Observe Omnigent execution and connect Sessions to Project Tasks.",
-          "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships.",
+          "description": "Control existing Hand Sessions and Task links; never offload this chat's work.",
+          "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships. Any authorized Hand may use this Role; Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Use Session progress and control tools only to handle an explicit actionable message or to inspect and remotely operate an existing work site. They are not normal task tools: when this conversation is responsible for doing the work, continue through its own tools and execution workflow. Never offload that work to another Session, recurse through remote control, or bypass an unavailable local capability. Resolve and inspect the exact target before any command; never guess Task, Attempt, and Session relationships. Automatic execution must use the coordinated takeover, return, and stop policies rather than direct Session commands. Re-read owner truth after every command receipt.",
           "name": "hands",
           "post_process": null,
           "pre_process": null,
           "ref": "hands",
-          "roles": [],
+          "roles": [
+            {
+              "description": "Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism.",
+              "instructions": "Any authorized Hand may use this Role. Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Open this Role only for an explicit actionable message or a user request to inspect or control an existing remote work site. When the current conversation is responsible for doing the work, continue through its own tools and workflow: never offload that task to another Session, recurse through remote control, or bypass a missing local capability. Resolve the supplied context and inspect current owner truth before any command. Never guess Task, Attempt, or Session links. Automatic execution requires coordinated takeover, return, stop, and revision policies. High-impact actions require clear confirmation, and every command receipt must be followed by a fresh read of owner truth.",
+              "name": "execution-control",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "hands/execution-control",
+              "roles": [],
+              "skills": [],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "Resolve an explicit message, Task, Attempt, or Session reference into current authorized remote execution sites. Always use this before remote control; never guess or combine Task, Attempt, and Session identities.",
+                  "input_schema": {
+                    "properties": {
+                      "context_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "context_ref"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "resolve-control-context",
+                  "read_only": true,
+                  "ref": "hands/execution-control/resolve-control-context",
+                  "uses": []
+                },
+                {
+                  "description": "List authorized existing remote work sites for an explicit message or operations request. Do not enumerate sites to offload or perform the current conversation's own task.",
+                  "input_schema": {
+                    "properties": {
+                      "category": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "cursor": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "limit": {
+                        "default": 50,
+                        "type": "integer"
+                      },
+                      "project": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "list-execution-sites",
+                  "read_only": true,
+                  "ref": "hands/execution-control/list-execution-sites",
+                  "uses": []
+                },
+                {
+                  "description": "Inspect one explicitly targeted existing remote execution site, including its current control mode and supported actions. This is not a route for the current conversation to delegate its own task.",
+                  "input_schema": {
+                    "properties": {
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "get-execution-site",
+                  "read_only": true,
+                  "ref": "hands/execution-control/get-execution-site",
+                  "uses": []
+                },
+                {
+                  "description": "Read bounded progress and pending questions from one resolved remote work site. Use it to handle a message or supervise existing work, never as a substitute for the current conversation's normal execution workflow.",
+                  "input_schema": {
+                    "properties": {
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "limit": {
+                        "default": 20,
+                        "type": "integer"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "get-execution-progress",
+                  "read_only": true,
+                  "ref": "hands/execution-control/get-execution-progress",
+                  "uses": []
+                },
+                {
+                  "description": "Send an operator instruction to one resolved existing remote work site. Do not use it to perform or offload the current conversation's own task. Read the site first; automatic execution requires explicit takeover and revision.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "interrupt": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "message",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "send-execution-command",
+                  "read_only": false,
+                  "ref": "hands/execution-control/send-execution-command",
+                  "uses": []
+                },
+                {
+                  "description": "Answer one still-pending question at a resolved remote work site while handling an explicit message or control request. Re-read the exact question first; this is not a general task execution or delegation tool.",
+                  "input_schema": {
+                    "properties": {
+                      "action": {
+                        "type": "string"
+                      },
+                      "content": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "elicitation_ref": {
+                        "type": "string"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "elicitation_ref",
+                      "action",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "answer-execution-question",
+                  "read_only": false,
+                  "ref": "hands/execution-control/answer-execution-question",
+                  "uses": []
+                },
+                {
+                  "description": "Interrupt the active turn at one resolved remote work site after inspecting current state. Never use it to redirect the current conversation's own task; automatic execution requires human control and the latest revision.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "interrupt-execution",
+                  "read_only": false,
+                  "ref": "hands/execution-control/interrupt-execution",
+                  "uses": []
+                },
+                {
+                  "description": "Stop one resolved remote work site only after showing target, current state, cross-system impact, and obtaining clear confirmation. Never use stop as a shortcut for the current conversation's own task.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "expected_task_revision": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "default": "Stopped by operator",
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "stop-execution",
+                  "read_only": false,
+                  "ref": "hands/execution-control/stop-execution",
+                  "uses": []
+                },
+                {
+                  "description": "Archive or unarchive one resolved remote work site only when its current supported actions allow it and after clear confirmation. Archive never means stop, release Task binding, or archive the Task.",
+                  "input_schema": {
+                    "properties": {
+                      "archived": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "archive-execution",
+                  "read_only": false,
+                  "ref": "hands/execution-control/archive-execution",
+                  "uses": []
+                },
+                {
+                  "description": "Pause Prefect and take human control of one resolved automatic work site. Inspect the latest control revision, show the impact, and obtain clear confirmation; do not use takeover to offload the current task.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "type": "integer"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "expected_control_revision",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "take-over-automation",
+                  "read_only": false,
+                  "ref": "hands/execution-control/take-over-automation",
+                  "uses": []
+                },
+                {
+                  "description": "Return one human-controlled automatic work site to Prefect only after reading current state, confirming no pending question, presenting the impact, and obtaining clear confirmation with the latest revision.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "type": "integer"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "expected_control_revision",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "return-to-automation",
+                  "read_only": false,
+                  "ref": "hands/execution-control/return-to-automation",
+                  "uses": []
+                },
+                {
+                  "description": "Request a new Attempt for the latest blocked automatic work site after showing the cause and obtaining clear confirmation. Requires current control and Task revisions; it never resumes the failed Flow or reuses its Session.",
+                  "input_schema": {
+                    "properties": {
+                      "expected_control_revision": {
+                        "type": "integer"
+                      },
+                      "expected_task_revision": {
+                        "type": "string"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "default": "Retry requested by operator",
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "expected_control_revision",
+                      "expected_task_revision",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "retry-execution",
+                  "read_only": false,
+                  "ref": "hands/execution-control/retry-execution",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            }
+          ],
           "skills": [],
           "sources": [],
           "tools": [
@@ -3745,6 +4166,167 @@
               "name": "session-get",
               "read_only": true,
               "ref": "hands/session-get",
+              "uses": []
+            },
+            {
+              "description": "Read bounded live progress from an existing remote execution site while handling an explicit message or work-site control request. Do not use it as a substitute for the current conversation's normal task workflow.",
+              "input_schema": {
+                "properties": {
+                  "after": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "limit": {
+                    "default": 20,
+                    "type": "integer"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "session-progress",
+              "read_only": true,
+              "ref": "hands/session-progress",
+              "uses": []
+            },
+            {
+              "description": "Read pending human questions from an existing remote execution site. Use only for an explicit message or work-site control request, not to route the current conversation's own task through another Session.",
+              "input_schema": {
+                "properties": {
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "pending-elicitations",
+              "read_only": true,
+              "ref": "hands/pending-elicitations",
+              "uses": []
+            },
+            {
+              "description": "Send an idempotent operator instruction to an existing, manually controlled remote Session named by an explicit message or work-site request. Never use this to perform, offload, or bypass the current conversation's own task.",
+              "input_schema": {
+                "properties": {
+                  "idempotency_key": {
+                    "type": "string"
+                  },
+                  "interrupt": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "message",
+                  "idempotency_key"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "send-session-message",
+              "read_only": false,
+              "ref": "hands/send-session-message",
+              "uses": []
+            },
+            {
+              "description": "Answer a still-pending human question at an explicitly targeted remote execution site. Re-read the question first; do not use this as a general execution or delegation mechanism for the current conversation.",
+              "input_schema": {
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "elicitation_ref": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "elicitation_ref",
+                  "action"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "answer-elicitation",
+              "read_only": false,
+              "ref": "hands/answer-elicitation",
+              "uses": []
+            },
+            {
+              "description": "Interrupt the active turn at an explicitly targeted remote execution site after inspecting its current state. Never interrupt another Session merely to redirect or perform the current conversation's own task.",
+              "input_schema": {
+                "properties": {
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "interrupt-session",
+              "read_only": false,
+              "ref": "hands/interrupt-session",
+              "uses": []
+            },
+            {
+              "description": "Stop an explicitly targeted, manually controlled remote Session after showing its current state and impact and obtaining clear confirmation. Never use stop as a shortcut for the current conversation's own task.",
+              "input_schema": {
+                "properties": {
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ref"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "stop-session",
+              "read_only": false,
+              "ref": "hands/stop-session",
               "uses": []
             },
             {

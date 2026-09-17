@@ -99,7 +99,6 @@ class ProjectWorkspaces:
 
 class HostLinks:
     def host_links(self, owner_ref):
-        assert owner_ref == "principal://founder"
         return [RuntimeHostLink(
             owner_ref=owner_ref, provider_host_ref="host-bj",
             machine_ref="machine://beijing", paired_by=owner_ref,
@@ -115,6 +114,9 @@ class HostLinks:
 
 
 class SessionRepository:
+    def _rows(self):
+        return self.active()
+
     def active(self, projects=None, *, limit=200):
         return [TaskSessionBinding(
             binding_id="tsb_00000000000000000000000000000001",
@@ -124,8 +126,23 @@ class SessionRepository:
             origin="automation", runner_ref="beijing-pi", runner_revision=1,
         )]
 
+    def by_session(self, provider, session_ref):
+        return next((row for row in self._rows()
+                     if row.provider == provider
+                     and row.provider_session_ref == session_ref), None)
+
+    def get(self, binding_id):
+        return next((row for row in self._rows() if row.binding_id == binding_id), None)
+
+    def list(self, project, task_id, *, include_released=False, limit=100):
+        return [row for row in self._rows()
+                if row.project == project and row.task_id == task_id]
+
 
 class AttemptRepository:
+    def _rows(self):
+        return self.recent()
+
     def recent(self, projects=None, *, limit=100):
         return [AutomationAttemptBinding(
             attempt_id="pat_00000000000000000000000000000001",
@@ -138,6 +155,13 @@ class AttemptRepository:
             resolved_hand="pi", resolved_host_ref="host-bj",
             created_at=NOW, updated_at=NOW,
         )]
+
+    def get(self, attempt_id):
+        return next((row for row in self._rows() if row.attempt_id == attempt_id), None)
+
+    def list(self, project, task_id, *, limit=100):
+        return [row for row in self._rows()
+                if row.project == project and row.task_id == task_id]
 
 
 class Provider:
@@ -183,6 +207,9 @@ class Provider:
             workspace_fingerprint="f" * 64,
         )], None)
 
+    def get_session(self, ref):
+        return next(row for row in self.list_sessions(None)[0] if row.ref == ref)
+
 
 class UnavailableProvider(Provider):
     def capabilities(self): raise RuntimeProviderUnavailable("offline")
@@ -201,7 +228,7 @@ class ConcurrentProvider(Provider):
     """Every provider read must have started before any one can finish."""
 
     def __init__(self):
-        self.started = Barrier(4, timeout=2)
+        self.started = Barrier(5, timeout=2)
 
     def _together(self):
         self.started.wait()
@@ -209,6 +236,7 @@ class ConcurrentProvider(Provider):
     def capabilities(self): self._together(); return super().capabilities()
     def list_agents(self): self._together(); return super().list_agents()
     def list_hosts(self): self._together(); return super().list_hosts()
+    def list_harnesses(self): self._together(); return super().list_harnesses()
     def list_sessions(self, query): self._together(); return super().list_sessions(query)
 
 
@@ -253,6 +281,21 @@ def application(provider=Provider(), prefect=None, *, session_repository=None,
             "availability": "available", "observed_at": NOW,
             "deployments": [], "last_scan": None,
         }), clock=lambda: NOW,
+        message_getter=lambda signal_id: {"ok": True, "signal": {
+            "signal_id": signal_id,
+            "subject_refs": [
+                "project://demo", "kanban://demo/_work/2",
+                "automation://attempt/pat_00000000000000000000000000000001",
+                "session://omnigent/session-1",
+            ],
+        }},
+        task_getter=lambda project, task_id: {
+            "project": project, "id": task_id, "status": "running", "revision": "7",
+        },
+        progress_getter=lambda ref, **query: {
+            "session_ref": ref, "items": [], "next_cursor": None,
+        },
+        questions_getter=lambda ref: {"session_ref": ref, "elicitations": []},
     )
 
 
@@ -302,6 +345,75 @@ def check() -> None:
     }
     assert page["sessions"][1]["category"] == "resumable"
     assert page["sessions"][1]["workspace_name"] == "demo"
+
+    sites = application().list_execution_sites(project="demo")
+    assert sites["schema_version"] == "oc.execution-sites/1"
+    assert [site["kind"] for site in sites["sites"]] == [
+        "task_automatic", "project_manual",
+    ]
+    assert sites["sites"][0]["control"]["supported_actions"] == [
+        "inspect", "progress", "takeover", "stop",
+    ]
+    assert application()._supported_actions(
+        {"status": "running", "pending_elicitations": 1,
+         "runtime_capabilities": {"interrupt": True}},
+        {"control_mode": "automation_control", "outcome": "blocked"},
+        "waiting_human",
+    ) == ("inspect", "progress", "answer", "takeover", "stop")
+    assert application()._supported_actions(
+        {"status": "running", "pending_elicitations": 0},
+        {"control_mode": "human_control", "outcome": "blocked"},
+        "failed",
+    ) == ("inspect", "progress", "stop")
+    assert application()._supported_actions(
+        {"status": "stopped", "pending_elicitations": 0},
+        {"control_mode": "human_control", "outcome": "blocked"},
+        "failed",
+    ) == ("inspect", "progress", "retry", "archive")
+    automatic_site = application().get_execution_site(
+        "session://omnigent/session-1",
+    )
+    assert automatic_site["kind"] == "task_automatic"
+    assert automatic_site["context"]["task_ref"] == "kanban://demo/_work/2"
+    assert automatic_site["context"]["task_revision"] == "7"
+    assert automatic_site["control"]["mode"] == "automation_control"
+    manual_site = application().get_execution_site(
+        "session://omnigent/session-manual",
+    )
+    assert manual_site["kind"] == "project_manual"
+    assert manual_site["context"]["project_ref"] == "project://demo"
+    progress = application().get_execution_progress(
+        "session://omnigent/session-1", limit=10,
+    )
+    assert progress["site"]["site_ref"] == "session://omnigent/session-1"
+    assert progress["progress"]["session_ref"] == "session-1"
+    partial_progress_app = application()
+    partial_progress_app.questions_getter = lambda ref: (_ for _ in ()).throw(
+        RuntimeProviderUnavailable("offline")
+    )
+    partial_progress = partial_progress_app.get_execution_progress(
+        "session://omnigent/session-1",
+    )
+    assert partial_progress["partial"] is True
+    assert partial_progress["progress"]["session_ref"] == "session-1"
+    assert partial_progress["questions"]["availability"] == "unavailable"
+
+    work_partial_app = application()
+    work_partial_app.task_getter = lambda project, task_id: (_ for _ in ()).throw(
+        RuntimeError("Kanboard down")
+    )
+    work_partial = work_partial_app.get_execution_site(
+        "session://omnigent/session-1",
+    )
+    assert work_partial["sources"]["work"]["availability"] == "unavailable"
+    assert work_partial["context"]["task_revision"] is None
+    context = application().resolve_control_context(
+        "message://founder-signal/fs_000000000000000000000000",
+    )
+    assert context["schema_version"] == "oc.control-context/1"
+    assert [site["site_ref"] for site in context["sites"]] == [
+        "session://omnigent/session-1",
+    ]
 
     degraded = application(UnavailableProvider()).runtime_center()
     assert degraded["partial"] is True
@@ -392,6 +504,14 @@ def check() -> None:
         permissions=frozenset({"automation.manage", "runtime.workbench"}),
     )
     assert member.probe_runner("beijing-pi")["ready"]
+
+    observer = application()
+    observer.control.actor = lambda: AutomationControlActor(
+        "principal://member", founder=False, allowed_projects=("demo",),
+        permissions=frozenset({"runtime.workbench"}),
+    )
+    observed = observer.list_execution_sites(project="demo")
+    assert observed["sites"][0]["kind"] == "task_automatic"
 
     project_provider = ProjectSessionProvider()
     project_runtime = application(project_provider)

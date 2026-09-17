@@ -13,12 +13,12 @@ function conversationApi(prefix: "/assistant" | "/notebook-assistant") {
     capabilities: (signal?: AbortSignal) => apiClient.get<AssistantCapabilities>(`${prefix}/capabilities`, signal),
     sessions: (signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`${prefix}/sessions`, signal),
     session: (id: string, signal?: AbortSignal) => apiClient.get<Record<string, unknown>>(`${prefix}/sessions/${encodeURIComponent(id)}`, signal),
-    start: (message: string, sessionId?: string, actionTargetRef?: string) => apiClient.request<AssistantRun>(`${prefix}/turns`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, ...(sessionId ? { session_id: sessionId } : {}), ...(actionTargetRef ? { action_target_ref: actionTargetRef } : {}) }) }),
+    start: (message: string, sessionId?: string, contextRef?: string) => apiClient.request<AssistantRun>(`${prefix}/turns`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, ...(sessionId ? { session_id: sessionId } : {}), ...(contextRef ? { context_ref: contextRef } : {}) }) }),
     run: (id: string, signal?: AbortSignal) => apiClient.get<AssistantRun>(`${prefix}/runs/${encodeURIComponent(id)}`, signal),
     stop: (id: string) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }),
     approve: (id: string, approvalId: string, choice: AssistantApprovalChoice) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/approval`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approval_id: approvalId, choice }) }),
     clarify: (id: string, clarificationId: string, response: string) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/clarification`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clarification_id: clarificationId, response }) }),
-    message: (id: string, message: string, mode: AssistantMessageMode) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, mode }) }),
+    message: (id: string, message: string, mode: AssistantMessageMode, contextRef?: string) => apiClient.request<Record<string, unknown>>(`${prefix}/runs/${encodeURIComponent(id)}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, mode, ...(contextRef ? { context_ref: contextRef } : {}) }) }),
   };
 }
 

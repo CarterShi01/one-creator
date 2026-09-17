@@ -40,6 +40,7 @@ export function MobileResidentChatSurface() {
   const sessionsQuery = useQuery({ queryKey: ["mobile-next", "assistant", "sessions"] as const, queryFn: ({ signal }) => assistantApi.sessions(signal), staleTime: 10_000 });
   const sessions = sessionsOf(sessionsQuery.data);
   const [sessionId, setSessionId] = useState("");
+  const [activeContext, setActiveContext] = useState("");
   useEffect(() => { if (!sessionId && sessions[0]?.id) setSessionId(sessions[0].id); }, [sessionId, sessions]);
   const historyQuery = useQuery({ queryKey: ["mobile-next", "assistant", "session", sessionId] as const, queryFn: ({ signal }) => assistantApi.session(sessionId, signal), staleTime: 5_000, enabled: Boolean(sessionId) });
   const [turn, setTurn] = useState<TurnState>(() => emptyTurn());
@@ -61,7 +62,11 @@ export function MobileResidentChatSurface() {
       if (current.signal.aborted) return;
       const latest = await assistantApi.run(run.run_id, current.signal);
       setTurn((state) => ({ ...state, status: latest.status, cursor: latest.last_event_id ?? state.cursor }));
-      if (terminal(String(latest.status))) { setNetwork("idle"); await reload(run.session_id); }
+      if (terminal(String(latest.status))) {
+        setNetwork("idle");
+        setActiveContext("");
+        await reload(run.session_id);
+      }
     } catch (caught) { if (!current.signal.aborted) { setNetwork("interrupted"); setError(caught instanceof Error ? caught.message : "对话连接中断"); } }
   }, [reload]);
   const submit = async () => {
@@ -75,10 +80,16 @@ export function MobileResidentChatSurface() {
       setDraft(""); await assistantApi.clarify(turn.runId, turn.clarification.id, message).then(() => setTurn((state) => ({ ...state, clarification: null, status: "running" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "澄清没有送达")); return;
     }
     setDraft(""); setError(""); setOptimistic((items) => [...items, { kind: "message", id: `mobile:${Date.now()}`, role: "user", text: message }]);
-    if (turn.runId && !terminal(turn.status)) { await assistantApi.message(turn.runId, message, "queue").catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "补充消息没有送达")); return; }
+    const contextRef = (pending?.ref ?? activeContext) || undefined;
+    if (turn.runId && !terminal(turn.status)) {
+      await assistantApi.message(turn.runId, message, "queue", contextRef).then(() => {
+        if (pending?.ref) { setActiveContext(pending.ref); clearPending(); }
+      }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "补充消息没有送达")); return;
+    }
     try {
-      const run = await assistantApi.start(message, sessionId || undefined, pending?.ref);
+      const run = await assistantApi.start(message, sessionId || undefined, contextRef);
       if (!sessionId) setSessionId(run.session_id);
+      if (contextRef) setActiveContext(contextRef);
       clearPending(); const next = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null }; setTurn(next); void listen(run);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "无法启动对话"); }
   };

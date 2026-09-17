@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { MessageItem } from "@oc/contract/cockpit";
 import { todayQueries } from "@/query";
 import { useMobileContext } from "./mobile-context";
-import { prepareCompatibilityReturn } from "./mobile-compat";
 
 function actionable(message: MessageItem): boolean {
   return message.mode === "action_required" || message.blocking === true || message.severity === "critical" || message.severity === "high" || Boolean(message.action_ref);
@@ -14,7 +13,7 @@ function messageRef(message: MessageItem): string {
 
 export function MobileMessagesSurface({ onChat }: { readonly onChat: () => void }) {
   const overview = useQuery(todayQueries.overview());
-  const { setPending, scope } = useMobileContext();
+  const { setPending } = useMobileContext();
   if (overview.isPending) return <section className="oc-mobile-next__state" aria-busy="true"><span>MESSAGES</span><h1>正在恢复消息</h1></section>;
   if (overview.isError) return <section className="oc-mobile-next__state" role="alert"><span>SOURCE</span><h1>消息暂时不可达</h1><button type="button" onClick={() => void overview.refetch()}>重新读取</button></section>;
   const unavailable = Object.entries(overview.data.sources).filter(([, source]) => !source.ok).map(([name]) => name);
@@ -29,8 +28,7 @@ export function MobileMessagesSurface({ onChat }: { readonly onChat: () => void 
       <header><span>{message.severity.toUpperCase()}</span><small>{message.origin?.label ?? message.group}</small></header>
       <h2>{message.summary}</h2>
       <p>{message.guide ?? "带着这条消息问 OC 下一步该怎么处理。"}</p>
-      <footer><button type="button" onClick={() => { setPending({ ref: messageRef(message), kind: "message", label: message.summary, ...(message.action_ref ? { legacyHref: message.action_ref.href } : {}) }); onChat(); }}>处理这条消息</button>
-        {message.action_ref ? <a href={message.action_ref.href} onClick={(event) => { const context = { ref: messageRef(message), kind: "message" as const, label: message.summary, legacyHref: message.action_ref!.href }; setPending(context); const href = prepareCompatibilityReturn(scope, context, message.action_ref!.href, "/m"); if (!href) event.preventDefault(); }}>查看完整页面</a> : null}</footer>
+      <footer><button type="button" onClick={() => { setPending({ ref: messageRef(message), kind: "message", label: message.summary }); onChat(); }}>处理这条消息</button></footer>
     </article>)}</div>}
   </section>;
 }

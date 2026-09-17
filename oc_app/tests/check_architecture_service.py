@@ -82,7 +82,9 @@ async def check() -> None:
     )
     deployed = compose["services"]["oc-architecture"]
     assert deployed["command"] == ["-m", "oc_app.hosts.architecture.main"]
-    assert deployed["ports"] == ["${OC_TS_IP:-127.0.0.1}:8933:8933"]
+    assert deployed["ports"] == [
+        "${OC_TS_IP:?OC_TS_IP must be set to the core Tailnet address}:8933:8933"
+    ]
     assert "profiles" not in deployed and "depends_on" not in deployed
 
 

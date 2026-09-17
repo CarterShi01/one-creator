@@ -172,6 +172,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         host_resolver=lambda machine: _host_for_machine(host_links, machine),
         host_probe=provider.get_host,
         agent_resolver=lambda ref: _agent(provider, ref),
+        session_stopper=provider.stop_session,
         founder_signals=founder_signals,
     )
 

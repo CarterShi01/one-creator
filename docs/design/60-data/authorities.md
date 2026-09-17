@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-09-11"
+last_reconciled: "2026-09-17"
 owns: [object-db, external-authorities]
 ---
 
@@ -51,6 +51,11 @@ Memory、Desk、Notebook、Provider Home 等按各自 owner 与 Storage Catalog 
 
 Founder Communication 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_id` 唯一且
 不可覆写；Task、Session、健康、Notebook 与外部内容仍必须回各 owner 查询。即使以后评估 V2，这个边界也不变。
+
+`ExecutionSite` 和 `oc.assistant-context/1` 都是请求期投影，不对应 Object DB 表。远程控制可以保存
+metadata-only Audit receipt 和既有 Attempt 控制协调字段，但不得保存 Omnigent item 正文、完整 elicitation
+payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Assistant envelope 只含经服务端授权解析的
+稳定 refs；Signal 摘要与 ref 不能升级为第二份执行现场事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
 `automation/repository.py:1`、`oc_app/modules/memory/adapters/task_context.py:1`、

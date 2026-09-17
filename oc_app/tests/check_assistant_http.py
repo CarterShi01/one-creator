@@ -57,7 +57,7 @@ class API:
     async def clarify(self, run_id, clarification_id, response):
         return {"ok": True}
 
-    async def message(self, run_id, message, mode):
+    async def message(self, run_id, message, mode, context_ref=None):
         return {"ok": True}
 
 
@@ -97,12 +97,12 @@ async def _checks() -> None:
 
     status, sent = await _request(
         app, "POST", "/v1/assistant/turns",
-        body={"message": "hello", "action_target_ref": "project://one-creator"},
+        body={"message": "hello", "context_ref": "project://one-creator"},
     )
     assert status == 201
     assert api.turns == [{
         "message": "hello", "session_id": None,
-        "action_target_ref": "project://one-creator",
+        "action_target_ref": None, "context_ref": "project://one-creator",
     }]
     payload = json.loads(next(item["body"] for item in sent if item["type"] == "http.response.body"))
     assert payload["session_id"] == "session-1"

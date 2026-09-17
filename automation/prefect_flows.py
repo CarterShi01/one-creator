@@ -24,7 +24,7 @@ from prefect.client.schemas.objects import (
 from prefect.context import get_run_context
 from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
-from prefect.states import Cancelled
+from prefect.states import Cancelled, Paused
 
 from .repository import AutomationAttemptRepository
 from .runtime import build_automation_application, build_automation_control_application
@@ -83,6 +83,98 @@ def active_dispatch_counts() -> tuple[dict[str, int], dict[str, int]]:
         if runner:
             runners[runner] = runners.get(runner, 0) + 1
     return projects, runners
+
+
+def reconcile_control_transitions(repository, client) -> dict:
+    """Repair takeover/return transitions left between Prefect and OC CAS writes."""
+
+    checked = repaired = rolled_back = errors = 0
+    for attempt in repository.recent(limit=200):
+        if attempt.control_mode not in {"takeover_requested", "return_requested"}:
+            continue
+        checked += 1
+        try:
+            run = client.read_flow_run(UUID(str(attempt.prefect_flow_run_ref)))
+            raw_type = getattr(getattr(run, "state", None), "type", "")
+            state_type = str(getattr(raw_type, "value", raw_type)).upper()
+            if attempt.control_mode == "takeover_requested":
+                # stop() deliberately uses the same fail-closed transition
+                # before cancellation.  A cancelling/cancelled Prefect run is
+                # authoritative proof that the stop leg landed, so finish the
+                # durable blocked marker; the normal operator-stop reconciler
+                # will repair Kanboard and Omnigent afterwards.
+                if state_type in {"CANCELLING", "CANCELLED"}:
+                    controlled = repository.update_control(
+                        attempt, mode="human_control",
+                        expected_revision=attempt.control_revision,
+                        updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    )
+                    repository.update_outcome(
+                        controlled.attempt_id, outcome="blocked",
+                        reason="Stopped by operator; Prefect cancellation reconciled",
+                        updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    )
+                    repaired += 1
+                    continue
+                if state_type in {"COMPLETED", "FAILED", "CRASHED"}:
+                    repository.update_control(
+                        attempt, mode="automation_control",
+                        expected_revision=attempt.control_revision,
+                        updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    )
+                    rolled_back += 1
+                    continue
+                if state_type != "PAUSED":
+                    result = client.set_flow_run_state(
+                        UUID(str(attempt.prefect_flow_run_ref)),
+                        Paused(
+                            reschedule=False,
+                            pause_key=f"oc-takeover-{attempt.attempt_id}",
+                        ),
+                        force=True,
+                    )
+                    status = getattr(result, "status", "")
+                    accepted = str(getattr(status, "value", status)).upper()
+                    if accepted not in {"ACCEPT", "ACCEPTED"}:
+                        continue
+                repository.update_control(
+                    attempt, mode="human_control",
+                    expected_revision=attempt.control_revision,
+                    updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                )
+                repaired += 1
+                continue
+
+            # return_requested: a paused run still needs resume; active states
+            # prove the resume landed before the OC CAS write. Terminal states
+            # can never be returned, so fail closed to human_control.
+            if state_type == "PAUSED":
+                result = client.resume_flow_run(UUID(str(attempt.prefect_flow_run_ref)))
+                status = getattr(result, "status", "")
+                accepted = str(getattr(status, "value", status)).upper()
+                if accepted not in {"ACCEPT", "ACCEPTED"}:
+                    continue
+                state_type = "RUNNING"
+            target = (
+                "automation_control"
+                if state_type in {"SCHEDULED", "PENDING", "RUNNING"}
+                else "human_control"
+            )
+            repository.update_control(
+                attempt, mode=target, expected_revision=attempt.control_revision,
+                updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            )
+            repaired += int(target == "automation_control")
+            rolled_back += int(target == "human_control")
+        except Exception:
+            # A deleted/unreachable historical Flow or a racing CAS must not
+            # prevent independent transitions from being reconciled.  The
+            # durable mode remains transitional and is retried next scan.
+            errors += 1
+    return {
+        "checked": checked, "repaired": repaired,
+        "rolled_back": rolled_back, "errors": errors,
+    }
 
 
 def reap_stale_maintenance_runs(*, max_age_seconds: int = 300,
@@ -309,6 +401,7 @@ def reconcile_human_waits() -> dict:
     app = build_automation_application(storage_catalog=catalog, sql_runtime=runtime)
     repository = app.repository
     with get_client(sync_client=True) as client:
+        transitions = reconcile_control_transitions(repository, client)
         paused = client.read_flow_runs(
             flow_run_filter=FlowRunFilter(
                 state=FlowRunFilterState(type=FlowRunFilterStateType(any_=["PAUSED"])),
@@ -347,6 +440,9 @@ def reconcile_human_waits() -> dict:
                 task = app.work.get_task(attempt.project, attempt.task_id)
             except KeyError:
                 task = {"id": attempt.task_id, "status": "archived"}
+        if attempt.outcome == "blocked" and attempt.control_mode == "human_control":
+            repaired = app.reconcile_operator_stop(attempt.attempt_id)
+            task = repaired.get("task", task)
         observed = {"attempt": attempt.model_dump(mode="json"), "task": task}
         if attempt.outcome == "blocked" and task.get("status") == "blocked":
             result = _founder_signals(app).blocked(
@@ -355,7 +451,7 @@ def reconcile_human_waits() -> dict:
             blocked_published += int(bool(result and result.get("created")))
         else:
             blocked_resolved += len(_founder_signals(app).resolve_blocked(observed))
-    return {"checked": checked, "resumed": resumed,
+    return {"checked": checked, "resumed": resumed, "transitions": transitions,
             "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
 
 
@@ -423,5 +519,6 @@ if __name__ == "__main__":
 
 __all__ = [
     "active_dispatch_counts", "attempt_key", "configured_projects", "deployments", "dispatch_ready",
-    "execute_task", "reap_stale_maintenance_runs", "reconcile_human_waits",
+    "execute_task", "reap_stale_maintenance_runs", "reconcile_control_transitions",
+    "reconcile_human_waits",
 ]

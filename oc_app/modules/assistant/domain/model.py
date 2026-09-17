@@ -9,7 +9,7 @@ from oc_app.kernel.permissions import require_permission
 
 
 _TARGET = re.compile(
-    r"^(?:project|goal|area|task|memory|notebook|infra|team|message|information|session|execution|automation)://"
+    r"^(?:project|goal|area|task|kanban|memory|notebook|infra|team|message|information|session|execution|automation)://"
     r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,191}$"
 )
 
@@ -43,7 +43,7 @@ def authorize_target(value: object) -> str | None:
     if not text:
         return None
     if not _TARGET.fullmatch(text):
-        raise ValueError("action_target_ref has an invalid shape")
+        raise ValueError("context_ref has an invalid shape")
     return text
 
 

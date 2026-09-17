@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:f4be0e4a294d2c45778ccdfa8b5ba71889a3b7d5ac5ed6dec2aa4fc6221515e8",
+  "content_digest": "sha256:14a7c22773411f0b937fd753d24837e515d9d4716f924bb7f958a846ab601d7d",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -392,6 +392,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "hands/answer-elicitation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/answer-elicitation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "hands/attach-task-session",
       "primitive": "tool",
       "read_only": false,
@@ -406,6 +414,102 @@
       "ref": "oc-app://tool/hands/capabilities",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/execution-control/answer-execution-question",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/answer-execution-question",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/archive-execution",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/archive-execution",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/get-execution-progress",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/execution-control/get-execution-progress",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/execution-control/get-execution-site",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/execution-control/get-execution-site",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/execution-control/interrupt-execution",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/interrupt-execution",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/list-execution-sites",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/execution-control/list-execution-sites",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/execution-control/resolve-control-context",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/execution-control/resolve-control-context",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/execution-control/retry-execution",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/retry-execution",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/return-to-automation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/return-to-automation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/send-execution-command",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/send-execution-command",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/stop-execution",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/stop-execution",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/take-over-automation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/take-over-automation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "hands/harnesses",
@@ -440,12 +544,28 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "hands/interrupt-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/interrupt-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "hands/link-host",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/hands/link-host",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/pending-elicitations",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/pending-elicitations",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "hands/release-task-session",
@@ -456,10 +576,26 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "hands/send-session-message",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/send-session-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "hands/session-get",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/hands/session-get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "hands/session-progress",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/session-progress",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -476,6 +612,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/hands/start-task-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/stop-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/stop-session",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2549,5 +2693,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e0bc576161fa9f44022629e07ff91a7c1485d9c91aa8ddfafe22bd4be7267c94"
+  "source_revision": "sha256:62b3a31d0425949a6f79afd74f987da3fb034bed568eaee4951d0e13386cdddc"
 }

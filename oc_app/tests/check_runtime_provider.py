@@ -170,7 +170,14 @@ def check() -> None:
     assert json.loads(control.calls[-1][4]) == {"archived": True}
 
     interactive = provider(FakeTransport({
-        "/v1/sessions/session-created/items": {"data": [], "has_more": False},
+        "/v1/sessions/session-created/items": {
+            "data": [
+                {"id": f"item-{index}", "type": "message", "role": "assistant",
+                 "content": [{"type": "output_text", "text": "x" * 4096}]}
+                for index in range(9)
+            ],
+            "has_more": False,
+        },
         "/v1/sessions/session-created": {
             "id": "session-created", "status": "idle", "archived": False,
             "pending_elicitations": [{
@@ -197,6 +204,8 @@ def check() -> None:
     )
     progress = workbench.session_progress("session-created")
     assert progress["schema_version"] == "oc.runtime-session-progress/1"
+    assert sum(len((row.get("text") or "").encode()) for row in progress["items"]) <= 32 * 1024
+    assert progress["text_truncated"] is True
     assert workbench.pending_elicitations("session-created")["elicitations"][0]["ref"] == "elicit-1"
     sent = workbench.send_session_message("session-created", "Continue", idempotency_key="message-1")
     assert sent["delivery_state"] == "posted"
@@ -204,6 +213,24 @@ def check() -> None:
         "session-created", "elicit-1", action="accept", content={"approved": True},
     )
     assert answered["result"]["queued"] is True
+    for invalid_action in ("approve", "", "ACCEPT_ALL"):
+        try:
+            workbench.answer_elicitation(
+                "session-created", "elicit-1", action=invalid_action,
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("arbitrary elicitation action was accepted")
+    try:
+        workbench.answer_elicitation(
+            "session-created", "elicit-1", action="accept",
+            content={"answer": "x" * 16_384},
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("oversized elicitation content was accepted")
 
     down = HandsApplication(
         provider(FakeTransport({"/v1/hosts": URLError("down")})),

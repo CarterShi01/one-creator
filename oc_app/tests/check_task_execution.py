@@ -21,7 +21,7 @@ class Work:
 class Sessions:
     class Actor:
         founder = True
-        permissions = frozenset({"runtime.workbench"})
+        permissions = frozenset({"runtime.workbench", "automation.manage"})
 
     def actor(self):
         return self.Actor()
@@ -63,9 +63,15 @@ class LiveAutomation(Automation):
     def request_takeover(self, attempt_id, revision):
         self.calls.append(("takeover", attempt_id, revision))
         return {"ok": True, "attempt": {"control_mode": "human_control", "control_revision": 3}}
-    def stop(self, attempt_id, revision, *, reason):
-        self.calls.append(("stop", attempt_id, revision, reason))
+    def stop(self, attempt_id, revision, *, expected_task_revision=None, reason):
+        self.calls.append(("stop", attempt_id, revision, expected_task_revision, reason))
         return {"ok": True, "signal": "stopped"}
+    def return_control(self, attempt_id, revision):
+        self.calls.append(("return", attempt_id, revision))
+        return {"ok": True, "attempt": {"control_mode": "automation_control"}}
+    def retry(self, attempt_id, control_revision, task_revision, *, reason):
+        self.calls.append(("retry", attempt_id, control_revision, task_revision, reason))
+        return {"ok": True, "signal": "retry_requested"}
 
 
 class Hands:
@@ -78,7 +84,49 @@ class Hands:
         self.calls.append(("message", ref, message, idempotency_key, interrupt)); return {"delivery_state": "posted"}
     def answer_elicitation(self, ref, elicitation_ref, *, action, content=None):
         self.calls.append(("answer", ref, elicitation_ref, action, content)); return {"result": {"queued": True}}
+    def interrupt_session(self, ref):
+        self.calls.append(("interrupt", ref)); return {"result": {"queued": True}}
     def stop_session(self, ref): self.calls.append(("stop", ref)); return {"result": {"queued": True}}
+    def set_session_archived(self, ref, archived=True):
+        self.calls.append(("archive", ref, archived))
+        return {"changed": True, "session": {"ref": ref, "archived": archived}}
+
+
+class Runtime:
+    def __init__(self, mode="automation_control", category="running"):
+        self.mode = mode
+        self.category = category
+        self.archived = []
+
+    @staticmethod
+    def _session_ref(site_ref):
+        return site_ref.removeprefix("session://omnigent/")
+
+    session_ref = _session_ref
+
+    def get_execution_site(self, site_ref):
+        automatic = site_ref.endswith("session-1")
+        actions = ["inspect", "progress"]
+        if automatic:
+            if self.mode == "automation_control": actions += ["takeover", "stop"]
+            if self.mode == "human_control": actions += ["send", "interrupt", "stop", "return"]
+            if self.category == "failed": actions += ["archive", "retry"]
+        else:
+            actions += ["send", "interrupt", "stop", "archive"]
+        return {
+            "site_ref": site_ref,
+            "kind": "task_automatic" if automatic else "project_manual",
+            "category": self.category,
+            "control": {"mode": self.mode if automatic else "manual_control",
+                        "revision": 3 if automatic else 0,
+                        "supported_actions": actions},
+            "context": {"attempt_ref": "automation://attempt/pat_" + "a" * 32
+                        if automatic else None},
+        }
+
+    def set_session_archived(self, ref, archived):
+        self.archived.append((ref, archived))
+        return {"changed": True, "session": {"ref": ref, "archived": archived}}
 
 
 def main() -> int:
@@ -93,11 +141,62 @@ def main() -> int:
     live_automation, hands = LiveAutomation(), Hands()
     live = TaskExecutionApplication(work, LiveSessions(), live_automation, Provider(), hands=hands, clock=lambda: NOW)
     assert live.execution_progress("demo", "2")["progress"]["items"][0]["text"] == "working"
-    command = live.send_execution_command("demo", "2", "continue", idempotency_key="m-1", expected_control_revision=1)
-    assert command["takeover"]["changed"] is True and hands.calls[-1][0] == "message"
-    assert live_automation.calls[0] == ("takeover", "pat_" + "a" * 32, 1)
+    try:
+        live.send_execution_command(
+            "demo", "2", "continue", idempotency_key="m-1",
+            expected_control_revision=1,
+        )
+    except RuntimeError as error:
+        assert "take over" in str(error)
+    else:
+        raise AssertionError("automatic command bypassed explicit takeover")
+    answer = live.answer_execution_question(
+        "demo", "2", "ask-1", action="accept",
+        expected_control_revision=1,
+    )
+    assert answer["takeover"] is None and hands.calls[-1][0] == "answer"
     stopped = live.stop_execution("demo", "2", expected_control_revision=1)
     assert stopped["automation"]["signal"] == "stopped" and hands.calls[-1] == ("stop", "session-1")
+
+    runtime = Runtime(mode="human_control")
+    unified = TaskExecutionApplication(
+        work, LiveSessions(), live_automation, Provider(), hands=hands,
+        runtime_center=runtime, clock=lambda: NOW,
+    )
+    command = unified.send_site_command(
+        "session://omnigent/session-1", "continue", idempotency_key="m-2",
+        expected_control_revision=3,
+    )
+    assert command["state"] == "accepted" and command["command"] == "send"
+    interrupted = unified.interrupt_site(
+        "session://omnigent/session-1", idempotency_key="i-1",
+        expected_control_revision=3,
+    )
+    assert interrupted["state"] == "accepted" and hands.calls[-1][0] == "interrupt"
+    returned = unified.return_site(
+        "session://omnigent/session-1", idempotency_key="return-1",
+        expected_control_revision=3,
+    )
+    assert returned["state"] == "applied"
+    stopped_site = unified.stop_site(
+        "session://omnigent/session-1", idempotency_key="stop-1",
+        expected_control_revision=3, expected_task_revision="7", reason="operator stop",
+    )
+    assert stopped_site["state"] == "applied"
+    assert live_automation.calls[-1] == (
+        "stop", "pat_" + "a" * 32, 3, "7", "operator stop",
+    )
+    runtime.category = "failed"
+    retried = unified.retry_site(
+        "session://omnigent/session-1", idempotency_key="retry-1",
+        expected_control_revision=3,
+        expected_task_revision="7", reason="fixed",
+    )
+    assert retried["state"] == "accepted"
+    manual = unified.archive_site(
+        "session://omnigent/session-manual", idempotency_key="archive-1",
+    )
+    assert manual["state"] == "applied"
     print("Task Execution: Task, Session partial state and resources pass")
     return 0
 

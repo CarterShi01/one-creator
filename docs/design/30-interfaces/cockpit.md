@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-09-07"
+last_reconciled: "2026-09-17"
 owns: [cockpit]
 ---
 
@@ -93,6 +93,12 @@ Cockpit 有两个不冲突的 Agent 入口：
 - 「工作台」包含「运行中心」与「执行现场」两个子页；执行现场仍由浏览器直连 Omnigent，用于任意交互式
   Hand、Agent 切换、多 Session、terminal 和 files。Omnigent Session 也可以通过 OC MCP 询问和操作 OC，
   但不因此成为 Cockpit 的常驻助理；产品导航与页面标题不外显 Provider 品牌名。
+
+FounderSignal 的“去聊天”只向 Assistant 提交 `message://founder-signal/{id}`。OC App 在服务端解析该 ref，
+只把有界稳定引用放入 `oc.assistant-context/1` envelope；浏览器不能上传 Task/Attempt/Session 组合关系。
+桌面在 subject refs 能证明真实 Session 时显示“去现场”，否则显示“去任务/检查配置”。Mobile 消息卡只显示
+对话入口，不暴露 Workbench 快捷按钮；pending context 直到用户实际发送文字或语音才进入同一个 Resident
+Session，active run 的后续 queue 消息继续携带该 context。
 
 「系统与设置」收口「连接 / 文件 / 健康 / 系统架构」四个子页。文件不再占用一级导航；系统架构包含
 Runtime 与 Architecture 两个 MCP Role 图谱命令面。

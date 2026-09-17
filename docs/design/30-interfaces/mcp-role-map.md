@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 66 / 47 / 273 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 67 / 47 / 291 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -42,7 +42,8 @@ owns: [mcp-role-map]
 │       └── `work/root-task-execution/root-task-result` — Consolidate one complete affair and consider long-term Project knowledge.
 │           ├── `work/root-task-execution/root-task-result/task-result` — Publish reviewable Task findings and acceptance evidence.
 │           └── `work/root-task-execution/root-task-result/project-knowledge` — Contribute selected Root findings to curated Project knowledge.
-├── `hands` — Observe Omnigent execution and connect Sessions to Project Tasks.
+├── `hands` — Control existing Hand Sessions and Task links; never offload this chat's work.
+│   └── `hands/execution-control` — Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism.
 ├── `infrastructure` — Read Machine identity, platform, trust and recovery; live Hosts are hands.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
@@ -112,7 +113,8 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result` | Consolidate one complete affair and consider long-term Project knowledge. | 2 | 0 | 0 |
 | `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
-| `hands` | Observe Omnigent execution and connect Sessions to Project Tasks. | 0 | 0 | 14 |
+| `hands` | Control existing Hand Sessions and Task links; never offload this chat's work. | 1 | 0 | 20 |
+| `hands/execution-control` | Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 12 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
 | `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 36 | 0 | 0 |

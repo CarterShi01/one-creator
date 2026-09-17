@@ -10,8 +10,9 @@ from automation import TaskAutomationApplication
 from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
     execute_task, reap_stale_maintenance_runs,
-    reconcile_human_waits,
+    reconcile_control_transitions, reconcile_human_waits,
 )
+from automation.domain import AutomationAttemptBinding
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -140,6 +141,12 @@ class Repository:
         return [row for row in self.rows.values()
                 if row.project == project and row.task_id == task_id][:limit]
 
+    def recent(self, projects=None, *, limit=100):
+        rows = list(self.rows.values())
+        if projects is not None:
+            rows = [row for row in rows if row.project in projects]
+        return rows[:limit]
+
     def update_control(self, attempt, *, mode, expected_revision, updated_at):
         if attempt.control_revision != expected_revision:
             raise RuntimeError("conflict")
@@ -240,6 +247,20 @@ def check() -> None:
     assert returned["attempt"]["control_mode"] == "automation_control"
     assert [row[0] for row in controls] == ["suspend", "resume"]
 
+    # A stale Task revision is rejected before Prefect receives a terminal
+    # cancellation, even when the Attempt control revision is current.
+    app.cancel_flow = lambda flow, attempt: controls.append(("cancel", flow, attempt))
+    try:
+        app.stop(
+            attempt_id, returned["attempt"]["control_revision"],
+            expected_task_revision="stale",
+        )
+    except RuntimeError as error:
+        assert "Task revision conflict" in str(error)
+    else:
+        raise AssertionError("automatic stop accepted a stale Task revision")
+    assert [row[0] for row in controls] == ["suspend", "resume"]
+
     sessions.status = "idle"
     assert app.observe(attempt_id)["signal"] == "running"
     sessions.total_tokens = 12
@@ -270,6 +291,52 @@ def check() -> None:
         "findings_published": True, "acceptance_passed": True,
     }
     assert completed["context"]["policy_id"] == "oc.work.task-collaboration"
+
+    # Once Prefect accepts a stop, an unavailable Work leg is represented by
+    # the blocked Attempt and repaired by the existing automation reconciler.
+    repair_work, repair_sessions, repair_repository = Work(), Sessions(), Repository()
+    repaired_sessions: list[str] = []
+    repair_app = TaskAutomationApplication(
+        repair_work, repair_sessions, repair_repository,
+        clock=lambda: "2026-08-30T00:00:00Z",
+        resource_resolver=lambda project, assignee, hand: {
+            "runner_ref": "beijing-pi", "revision": 3,
+            "machine_ref": "machine://beijing", "agent_ref": "agent://worker",
+            "resolved_assignee": assignee, "resolved_hand": hand,
+            "compatible_harnesses": ["pi"],
+            "project_workspace": {
+                "project": project, "machine_ref": "machine://beijing",
+                "workspace": "/srv/demo", "verification": "confirmed",
+                "root_fingerprint": "a" * 64, "revision": 2,
+            },
+            "resolved_host_ref": "host-1", "resolved_agent_harness": "pi",
+        },
+        agent_resolver=lambda ref: {"ref": ref, "harness": "pi"},
+        host_resolver=lambda machine: "host-1",
+        host_probe=lambda ref: {"ref": ref, "online": True,
+                                "configured_harnesses": ["pi"]},
+        cancel_flow=lambda flow, attempt: controls.append(("cancel", flow, attempt)),
+        session_stopper=lambda ref: repaired_sessions.append(ref),
+    )
+    repair_begun = repair_app.begin(
+        "demo", "2", "7", flow_run_ref="flow-repair",
+        idempotency_key=attempt_key("demo", "2", "7"),
+    )
+    repair_attempt = repair_begun["attempt"]
+    original_move = repair_work.move_task
+    repair_work.move_task = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("down"))
+    stopped = repair_app.stop(
+        repair_attempt["attempt_id"], repair_attempt["control_revision"],
+        expected_task_revision=repair_work.task["revision"], reason="operator stop",
+    )
+    assert stopped["partial"] is True
+    assert stopped["attempt"]["outcome"] == "blocked"
+    assert stopped["attempt"]["control_mode"] == "human_control"
+    repair_work.move_task = original_move
+    repaired = repair_app.reconcile_operator_stop(repair_attempt["attempt_id"])
+    assert repaired["task"]["status"] == "blocked"
+    assert repaired["session_state"] == "stop_accepted"
+    assert repaired_sessions == ["session-2"]
 
     host_state["online"] = False
     try:
@@ -325,6 +392,63 @@ def check() -> None:
     assert MAINTENANCE_TAGS == {"oc-work-dispatcher", "oc-work-reconciler"}
     assert recovery == {"checked": 3, "cancelled": 1}
     assert retired == [("00000000-0000-0000-0000-000000000010", "CANCELLED", True)]
+
+    # Durable transitional modes close both crash windows: the reconciler can
+    # finish a takeover after Prefect was paused and finish a return after
+    # Prefect was resumed, without inventing another owner or execution fact.
+    transition_repository = Repository()
+    transition_rows = (
+        AutomationAttemptBinding(
+            attempt_id="pat_" + "a" * 32, project="demo", task_id="2",
+            task_revision="7",
+            prefect_flow_run_ref="00000000-0000-0000-0000-000000000021",
+            control_mode="takeover_requested", control_revision=2,
+            idempotency_key="transition-takeover", created_at="now", updated_at="now",
+        ),
+        AutomationAttemptBinding(
+            attempt_id="pat_" + "b" * 32, project="demo", task_id="2",
+            task_revision="7",
+            prefect_flow_run_ref="00000000-0000-0000-0000-000000000022",
+            control_mode="return_requested", control_revision=4,
+            idempotency_key="transition-return", created_at="now", updated_at="now",
+        ),
+        AutomationAttemptBinding(
+            attempt_id="pat_" + "c" * 32, project="demo", task_id="2",
+            task_revision="7",
+            prefect_flow_run_ref="00000000-0000-0000-0000-000000000023",
+            control_mode="takeover_requested", control_revision=6,
+            idempotency_key="transition-stop", created_at="now", updated_at="now",
+        ),
+    )
+    transition_repository.rows = {row.attempt_id: row for row in transition_rows}
+
+    class TransitionClient:
+        states = {
+            transition_rows[0].prefect_flow_run_ref: "PAUSED",
+            transition_rows[1].prefect_flow_run_ref: "RUNNING",
+            transition_rows[2].prefect_flow_run_ref: "CANCELLED",
+        }
+
+        def read_flow_run(self, ref):
+            return SimpleNamespace(state=SimpleNamespace(type=self.states[str(ref)]))
+
+        def set_flow_run_state(self, *_args, **_kwargs):
+            raise AssertionError("already-paused takeover must not pause twice")
+
+        def resume_flow_run(self, *_args, **_kwargs):
+            raise AssertionError("already-running return must not resume twice")
+
+    transitions = reconcile_control_transitions(
+        transition_repository, TransitionClient(),
+    )
+    assert transitions == {
+        "checked": 3, "repaired": 3, "rolled_back": 0, "errors": 0,
+    }
+    assert transition_repository.rows[transition_rows[0].attempt_id].control_mode == "human_control"
+    assert transition_repository.rows[transition_rows[1].attempt_id].control_mode == "automation_control"
+    recovered_stop = transition_repository.rows[transition_rows[2].attempt_id]
+    assert recovered_stop.control_mode == "human_control"
+    assert recovered_stop.outcome == "blocked"
 
     class TransientFailureApp:
         def __init__(self):

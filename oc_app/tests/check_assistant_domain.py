@@ -70,14 +70,23 @@ async def _checks() -> None:
         ref="principal://founder", founder=True,
         permissions=frozenset({"assistant.use"}),
     )
-    app = ResidentAssistantApplication(provider, actor=lambda: actor)
+    app = ResidentAssistantApplication(
+        provider, actor=lambda: actor,
+        context_resolver=lambda ref: {
+            "context_ref": ref,
+            "resolved_refs": [ref, "project://one-creator"],
+            "sites": ([{"site_ref": "session://omnigent/session-1"}]
+                      if ref.startswith("execution://") else []),
+            "observed_at": "2026-09-17T06:00:00Z",
+        },
+    )
 
     capabilities = await app.capabilities()
     assert capabilities["resident"] is True
     assert capabilities["capabilities"]["features"]["session_resources"] is True
 
     started = await app.start_turn(
-        "What is the current focus?", action_target_ref="project://one-creator"
+        "What is the current focus?", context_ref="project://one-creator"
     )
     assert started["run_id"] == "run-1"
     assert started["session_id"] == "session-1"
@@ -87,15 +96,36 @@ async def _checks() -> None:
         "surface": "cockpit",
         "owner_ref": "principal://founder",
         "action_target_ref": "project://one-creator",
+        "context_ref": "project://one-creator",
+        "context": {
+            "schema": "oc.assistant-context/1",
+            "context_ref": "project://one-creator",
+            "resolved_refs": ["project://one-creator"],
+            "site_refs": [],
+            "principal_ref": "principal://founder",
+            "resolved_at": "2026-09-17T06:00:00Z",
+        },
     }
     assert "profile" not in metadata and "toolsets" not in metadata
 
     execution = await app.start_turn(
         "Take over this execution and report its current state.",
-        action_target_ref="execution://demo/task-2/session-1",
+        context_ref="execution://demo/task-2/session-1",
     )
     assert execution["session_id"] == "session-1"
     assert provider.calls[1][3]["action_target_ref"] == "execution://demo/task-2/session-1"
+    assert provider.calls[1][3]["context"]["site_refs"] == [
+        "session://omnigent/session-1",
+    ]
+
+    await app.message(
+        "run-1", "Continue", "queue",
+        context_ref="execution://demo/task-2/session-1",
+    )
+    delivered = provider.calls[-1]
+    assert delivered[0] == "message" and delivered[3] == "queue"
+    assert delivered[2].startswith("<oc-control-context>")
+    assert delivered[2].endswith("\nContinue")
 
     continued = await app.start_turn("Continue", session_id="session-1")
     assert continued["session_id"] == "session-1"

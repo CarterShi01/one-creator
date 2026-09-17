@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+import json
 
 from ..domain import (
     AssistantActor,
@@ -22,6 +23,7 @@ from .ports import ResidentAssistantProvider
 class ResidentAssistantApplication:
     provider: ResidentAssistantProvider
     actor: Callable[[], AssistantActor]
+    context_resolver: Callable[[str], dict] | None = None
 
     def _actor(self) -> AssistantActor:
         value = self.actor()
@@ -57,15 +59,23 @@ class ResidentAssistantApplication:
         message: str,
         session_id: str | None = None,
         action_target_ref: str | None = None,
+        context_ref: str | None = None,
     ) -> dict:
         actor = self._actor()
-        target = authorize_target(action_target_ref)
+        if context_ref and action_target_ref and context_ref != action_target_ref:
+            raise ValueError("context_ref conflicts with legacy action_target_ref")
+        target = authorize_target(context_ref or action_target_ref)
         metadata = {
             "schema": "oc.resident-assistant-entry/1",
             "surface": "cockpit",
             "owner_ref": actor.ref,
         }
         if target is not None:
+            envelope = await self._context_envelope(actor, target)
+            metadata["context"] = envelope
+            metadata["context_ref"] = target
+            # Keep the old metadata key during the Provider migration; it is
+            # the same server-authorized reference, never a second context.
             metadata["action_target_ref"] = target
         value = await self._provider(
             self.provider.start_turn,
@@ -77,6 +87,37 @@ class ResidentAssistantApplication:
         if not shaped["run_id"] or not shaped["session_id"]:
             raise RuntimeError("Resident Hermes returned no native run/session id")
         return {"ok": True, **shaped}
+
+    async def _context_envelope(self, actor: AssistantActor, context_ref: str) -> dict:
+        if self.context_resolver is None:
+            resolved = {"resolved_refs": [context_ref], "sites": []}
+        else:
+            resolved = await self._provider(self.context_resolver, context_ref)
+        refs = [str(item)[:512] for item in resolved.get("resolved_refs", [])
+                if isinstance(item, str)][:16]
+        if context_ref not in refs:
+            refs.insert(0, context_ref)
+        sites = [str(row.get("site_ref"))[:512]
+                 for row in resolved.get("sites", [])
+                 if isinstance(row, dict) and row.get("site_ref")][:16]
+        return {
+            "schema": "oc.assistant-context/1",
+            "context_ref": context_ref,
+            "resolved_refs": list(dict.fromkeys(refs)),
+            "site_refs": list(dict.fromkeys(sites)),
+            "principal_ref": actor.ref,
+            "resolved_at": str(resolved.get("observed_at") or "")[:64] or None,
+        }
+
+    @staticmethod
+    def _message_with_context(message: str, envelope: dict | None) -> str:
+        body = str(message or "").strip()
+        if not body:
+            raise ValueError("assistant message is required")
+        if envelope is None:
+            return body
+        context = json.dumps(envelope, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return f"<oc-control-context>{context}</oc-control-context>\n{body}"
 
     async def _owned_run(self, run_id: str) -> tuple[AssistantActor, dict]:
         actor = self._actor()
@@ -121,9 +162,15 @@ class ResidentAssistantApplication:
             self.provider.clarify, run_id, clarification_id, response,
         )
 
-    async def message(self, run_id: str, message: str, mode: str) -> dict:
-        await self._owned_run(run_id)
-        return await self._provider(self.provider.message, run_id, message, mode)
+    async def message(self, run_id: str, message: str, mode: str,
+                      context_ref: str | None = None) -> dict:
+        actor, _run = await self._owned_run(run_id)
+        target = authorize_target(context_ref)
+        envelope = await self._context_envelope(actor, target) if target else None
+        return await self._provider(
+            self.provider.message, run_id,
+            self._message_with_context(message, envelope), mode,
+        )
 
 
 __all__ = ["ResidentAssistantApplication"]

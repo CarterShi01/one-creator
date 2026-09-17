@@ -4,7 +4,7 @@ title: "运行时架构"
 status: current
 summary: "Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。"
 canon: runtime
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-09-17"
 owns: [runtime]
 acceptance_questions:
   - "Kanboard、Prefect、Omnigent 与 OC App 分别拥有哪些运行事实？"
@@ -57,11 +57,25 @@ Omnigent 能问 OC 问题与 Cockpit 固定进入 Resident Hermes 不冲突：�
 Session authority 和生命周期。故障时各线路明确返回 unavailable，不扫描 Provider Home、不导入私有包，
 也不启动本地替代 Agent。
 
-## 4. 证据纪律
+## 4. 对话远程控制
+
+`hands/execution-control` 是现有 Hands 与 Automation Application 的 Agent 入口，不是新的运行时 owner。
+任何获授权 Hand 都可以在处理一条明确消息或一个明确既有现场时打开它；Resident Hermes 只是 Cockpit 与
+Mobile 的常驻入口。Role 卡明确禁止把当前对话本应完成的任务绕道投递给另一个 Session，也禁止用远程控制
+弥补当前会话缺失的本地能力。
+
+Runtime Center 按请求把 Session、TaskSessionBinding、最新 Attempt 与 Task ref 联合成非持久化
+`ExecutionSite`。命令只接受 canonical `site_ref`，服务端重新解析关系；automatic 普通指令必须先 takeover，
+stop 同时校验 control revision 与 Task revision。最近进展总正文不超过 32 KiB，OC 不保存 transcript。
+Harness 没有明确声明 interrupt 能力时不披露该动作。回答 automatic HITL 后，由既有 reconciler 观察 pending
+消失并恢复 Prefect/Task；retry 创建新 Attempt，不复用失败 Flow。
+
+## 5. 证据纪律
 
 Kanboard 状态、Omnigent Session、Prefect Flow Run 与 Audit receipt 分别回答不同
 问题，不能互相推导。实时 Provider 状态按需读取；OC 数据库只保存业务引用，不镜像 live state。
 
 代码锚点：`automation/prefect_flows.py:1`、`automation/application.py:1`、
 `hands/task_sessions/application.py:1`、`hands/providers/omnigent/provider.py:1`、
+`automation/control/runtime_center.py:1`、`automation/task_execution.py:1`、
 `oc_app/modules/work/application/service.py:1`。

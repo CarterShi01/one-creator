@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import json
 
 from ..domain import (
     RuntimeBindingConflict, RuntimeHostLink, RuntimeProviderError,
@@ -35,6 +36,7 @@ class HandsApplication:
     repository: HandsRepository | None = None
     clock: Callable[[], str] = _now
     machine_exists: Callable[[str], bool] | None = None
+    audit: Callable[[dict], object] | None = None
 
     @staticmethod
     def _owner_ref(actor: HandsActor) -> str:
@@ -186,6 +188,18 @@ class HandsApplication:
         require_permission(actor.permissions, "runtime.workbench")
         return actor
 
+    def _audit_command(self, action: str, ref: str, *, command_ref: str | None = None) -> None:
+        if self.audit is None:
+            return
+        actor = self.actor()
+        self.audit({
+            "action": action,
+            "actor": actor.principal_id,
+            "target_ref": f"session://{self.provider.name}/{ref}",
+            "command_ref": command_ref,
+            "timestamp": self.clock(),
+        })
+
     @staticmethod
     def _command_digest(idempotency_key: str) -> str:
         key = str(idempotency_key or "").strip()
@@ -207,12 +221,32 @@ class HandsApplication:
         session = self.provider.get_session(ref)
         items, next_cursor = self.provider.get_session_items(ref, after=after, limit=limit)
         usage = self.provider.get_session_usage(ref)
+        # Progress is a request-scoped window, not a transcript export.  Keep
+        # the aggregate text budget stable even when every Provider item is at
+        # its individual maximum.  Metadata is retained after the budget is
+        # exhausted so pagination and item identity remain truthful.
+        text_budget = 32 * 1024
+        bounded_items = []
+        truncated = False
+        for item in items:
+            row = item.as_dict()
+            raw_text = row.get("text")
+            if isinstance(raw_text, str):
+                encoded = raw_text.encode("utf-8")
+                if len(encoded) > text_budget:
+                    row["text"] = encoded[:text_budget].decode("utf-8", errors="ignore")
+                    truncated = True
+                    text_budget = 0
+                else:
+                    text_budget -= len(encoded)
+            bounded_items.append(row)
         return {
             "schema_version": "oc.runtime-session-progress/1",
             "session": session.as_dict(),
-            "items": [item.as_dict() for item in items],
+            "items": bounded_items,
             "next_cursor": next_cursor,
             "usage": usage.as_dict(),
+            "text_truncated": truncated,
             "observed_at": self.clock(),
         }
 
@@ -231,9 +265,11 @@ class HandsApplication:
         body = str(message or "").strip()
         if not body or len(body.encode("utf-8")) > 65_536:
             raise ValueError("execution command message is invalid")
+        delivery_key = self._command_digest(idempotency_key)
         result = self.provider.send_session_message(
-            ref, body, delivery_key=self._command_digest(idempotency_key), interrupt=bool(interrupt),
+            ref, body, delivery_key=delivery_key, interrupt=bool(interrupt),
         )
+        self._audit_command("send_message", ref, command_ref=delivery_key)
         return {
             "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
             "action": "send_message", "result": self._control_ack(result),
@@ -244,11 +280,28 @@ class HandsApplication:
     def answer_elicitation(self, ref: str, elicitation_ref: str, *, action: str,
                            content: dict | None = None) -> dict:
         self._authorize_workbench()
+        selected_action = str(action or "").strip().lower()
+        if selected_action not in {"accept", "decline", "cancel"}:
+            raise ValueError("elicitation action must be accept, decline, or cancel")
+        if content is not None:
+            if not isinstance(content, dict):
+                raise ValueError("elicitation content must be a structured object")
+            try:
+                encoded = json.dumps(
+                    content, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                ).encode("utf-8")
+            except (TypeError, ValueError) as error:
+                raise ValueError("elicitation content must be JSON-compatible") from error
+            if len(encoded) > 16_384:
+                raise ValueError("elicitation content exceeds the 16 KiB bound")
         pending = {row.ref for row in self.provider.get_pending_elicitations(ref)}
         if elicitation_ref not in pending:
             raise RuntimeError("elicitation is no longer pending for this Session")
         result = self.provider.resolve_elicitation(
-            ref, elicitation_ref, action=action, content=content,
+            ref, elicitation_ref, action=selected_action, content=content,
+        )
+        self._audit_command(
+            "answer_elicitation", ref, command_ref=str(elicitation_ref),
         )
         return {
             "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
@@ -258,19 +311,32 @@ class HandsApplication:
 
     def interrupt_session(self, ref: str) -> dict:
         self._authorize_workbench()
+        result = self.provider.interrupt_session(ref)
+        self._audit_command("interrupt", ref)
         return {
             "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
-            "action": "interrupt", "result": self._control_ack(self.provider.interrupt_session(ref)),
+            "action": "interrupt", "result": self._control_ack(result),
             "observed_at": self.clock(),
         }
 
     def stop_session(self, ref: str) -> dict:
         self._authorize_workbench()
+        result = self.provider.stop_session(ref)
+        self._audit_command("stop", ref)
         return {
             "schema_version": "oc.runtime-session-command/1", "session_ref": ref,
-            "action": "stop", "result": self._control_ack(self.provider.stop_session(ref)),
+            "action": "stop", "result": self._control_ack(result),
             "observed_at": self.clock(),
         }
+
+    def set_session_archived(self, ref: str, archived: bool = True) -> dict:
+        self._authorize_workbench()
+        current = self.provider.get_session(ref)
+        if current.archived is bool(archived):
+            return {"changed": False, "session": current.as_dict()}
+        updated = self.provider.set_session_archived(ref, bool(archived))
+        self._audit_command("archive" if archived else "unarchive", ref)
+        return {"changed": True, "session": updated.as_dict()}
 
     def host_links(self) -> dict:
         actor = self.actor()

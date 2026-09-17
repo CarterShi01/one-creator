@@ -15,7 +15,7 @@ test("J02 Founder 从 Agent 创建的项目进入材料与策略闭环", journey
       const origin = page.locator("aside.oc-m5-project-create");
       await expect(origin.getByRole("heading", { name: "项目从 Agent 创建" })).toBeVisible();
       await expect(origin).toContainText("默认绑定 Agent 当前目录");
-      await expect(origin).toContainText("Cockpit 只负责选择已有 Project");
+      await expect(origin).toContainText("只允许从 Agent 已绑定的 Workspace 中选择");
       await expect(origin.locator("form")).toHaveCount(0);
       await expect(page.getByRole("link", { name: /系统端到端验证/ })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {

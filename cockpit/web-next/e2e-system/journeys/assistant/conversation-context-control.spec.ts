@@ -95,12 +95,12 @@ test("J13 Founder 从 PC 对话携带消息或执行现场上下文进入同一 
         && new URL(response.url()).pathname === "/api/assistant/turns");
       await page.getByRole("button", { name: "发送" }).click();
       const request = (await sent).request();
-      const body = request.postDataJSON() as { action_target_ref?: string };
-      expect(body.action_target_ref).toBe(target);
+      const body = request.postDataJSON() as { context_ref?: string };
+      expect(body.context_ref).toBe(target);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C121", step: "target-delivered-to-shared-resident-command-path",
         visible: "首轮对话请求携带 execution context，后续控制由 Resident 经 OC MCP 处理。",
-        authority: { transport: "/api/assistant/turns", action_target_ref: target, command_owner: "OC MCP / Hands" },
+        authority: { transport: "/api/assistant/turns", context_ref: target, command_owner: "OC MCP / Hands" },
         founder_review: "PC 与手机是否共享同一对话控制路径，而非各自拼接一套现场操作。",
       });
     });

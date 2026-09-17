@@ -89,7 +89,7 @@ function MessageDetail({ message, mark, busy, marked, onChat }: { readonly messa
     {message.guide ? <section><strong>到了做什么</strong><p>{message.guide}</p></section> : null}
     <dl><div><dt>来源</dt><dd>{message.origin?.label ?? message.origin?.slug ?? "跨域组合"}</dd></div><div><dt>证据</dt><dd><a href={message.evidence_ref.href}>{message.evidence_ref.label}</a></dd></div></dl>
     {message.resolution === "source" ? <p>这项工作必须在原位置解决；事实恢复后会自动从这里消失。</p> : null}
-    <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>去现场</a> : null}<button type="button" onClick={onChat}>去聊天</button>
+    <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>{message.subject_refs?.some((ref) => ref.startsWith("session://")) || message.action_ref.href.includes("workbench=execution") ? "去现场" : "去任务/检查配置"}</a> : null}<button type="button" onClick={onChat}>去聊天</button>
       {marked ? <button type="button" disabled={busy} onClick={() => mark("restore")}>撤销{marked === "done" ? "完成" : "稍后"}</button> : <>{message.resolution !== "source" ? <button type="button" disabled={busy} onClick={() => mark("done")}>完成判断</button> : null}<button type="button" disabled={busy} onClick={() => mark("snoozed")}>稍后处理</button></>}</div>
   </aside>;
 }

@@ -42,6 +42,12 @@ class AutomationControlApplication:
         rows = self.repository.runners()
         return {"count": len(rows), "runners": [self._runner(row) for row in rows]}
 
+    def observe_runners(self) -> dict:
+        """Read Runner placement for Runtime Center without granting mutation."""
+        require_permission(self.actor().permissions, "runtime.workbench")
+        rows = self.repository.runners()
+        return {"count": len(rows), "runners": [self._runner(row) for row in rows]}
+
     def get_runner(self, runner_ref: str) -> dict:
         row = self._required_runner(runner_ref)
         require_permission(self.actor().permissions, "automation.manage")
@@ -118,6 +124,12 @@ class AutomationControlApplication:
     def list_project_policies(self) -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "automation.manage")
+        rows = self.repository.policies()
+        return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
+
+    def observe_project_policies(self) -> dict:
+        """Read Project automation admission without granting policy mutation."""
+        require_permission(self.actor().permissions, "runtime.workbench")
         rows = self.repository.policies()
         return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
 

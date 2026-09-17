@@ -1,11 +1,11 @@
 ---
 doc: plan
 title: "对话优先的统一执行控制面：消息、Resident Hermes 与执行现场详细设计"
-status: proposed-for-founder-review
+status: implemented
 owner: architect
 created: "2026-09-17"
-source_commit: "641fcaddc91d618344a6bd5bc609771251f2502c"
-summary: "在不修改 Kanboard、Prefect、Omnigent、Hermes 上游源码且不新增 OC owner Module 的前提下，让桌面与手机通过同一个 Resident Hermes 对话读取、控制并追溯人工和自动执行现场。"
+source_commit: "d6f2ad38af6ce10804932556bc1073da5c2ef0d9"
+summary: "在不修改上游源码且不新增 OC owner Module 的前提下，让任何获授权 Hand 处理明确消息和既有执行现场；Resident Hermes 作为桌面与手机的常驻入口。"
 related:
   - ../adr/0120-three-usage-lines-and-resident-hermes-terminal-position.md
   - ../adr/0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md
@@ -19,8 +19,9 @@ related:
 
 # 对话优先的统一执行控制面
 
-> 本文描述尚未落地的目标与实施合同，不代表当前系统已经具备这些能力。稳定实现完成后，现状应分别回写
-> `docs/design/20-modules/`、`30-interfaces/`、`40-runtime/` 和 `60-data/` 的既有 canon；本文转为完成记录。
+> 本文现为实施完成记录。稳定合同已回写 `docs/design/30-interfaces/`、`40-runtime/` 和 `60-data/` 的既有
+> canon；代码实现基于上述 `origin/master`。`implemented` 表示代码与本地自动化验收完成，不表示已经替目标生产
+> 环境执行部署，也不把当前 founder-only Resident credential 宣称为多用户 delegation。
 >
 > 本文不授权新增顶层包、`oc_app/modules/*` owner Module、数据库 authority 或开源 Provider patch。
 > 若实施发现现有边界无法承载，必须停止并向 Founder 单独申请架构变更，不能以“先写一个新模块”为默认解法。
@@ -42,6 +43,21 @@ OC 的最终控制模式是**对话优先、现场可穿透、消息负责唤醒
    和 OC 自有 Adapter；不读写 Provider 数据库，不 import 私有实现，不用 shell/tmux 旁路控制。
 7. 不新增 OC owner Module。现有 `hands/control`、`hands/task_sessions`、`automation`、`work`、`assistant`、
    `founder_communication` 各自扩展自己的合同；`HandsRole` 只是面向 Agent 的组合能力入口，不成为三方状态 owner。
+
+### 0.1 实施结果（2026-09-17）
+
+- `hands/control` 已提供有界 progress、pending elicitation、message、answer、interrupt、stop 和 archive Port，输入限制、
+  Provider capability downgrade 与 metadata-only Audit 均在 owner Application 内执行；
+- `automation/control` 已提供非持久化 `oc.execution-site/1` 联合投影与 message/Task/Attempt/Session context resolver，
+  不新增 ExecutionSite 表或 transcript 副本；
+- `ExecutionControlRole` 已组合四个只读与八个写入 Tool；协调命令由 `automation/task_execution.py` 执行 CAS、幂等
+  command receipt、automatic takeover/return/stop/retry，并由 reconciler 修复 partial stop 与控制权过渡；
+- `assistant` 已在 start/queue/steer 路径服务端解析并附着 `oc.assistant-context/1`，浏览器不能自行拼装关联；
+- Desktop Message 已区分“去现场”与“去任务/检查配置”，Mobile Message 只进入对话且不携带 Workbench 入口；
+- `HandsRole` 与子 `ExecutionControlRole` 已明确：任何获授权 Hand 都可处理消息和既有现场，Resident 只是常驻入口；
+  当前对话负责的工作不得借远程控制递归委派、绕开正常 Tool 或规避缺失能力；
+- capability/dependency contracts、Role map、release artifacts、架构门禁、Provider/Prefect contract tests、前端测试与
+  Desktop/Mobile system journeys 已同步验证；未新增顶层目录、owner Module、权限 ID 或上游 patch。
 
 目标拓扑：
 
@@ -91,7 +107,29 @@ OC App Assistant facade ──► Resident Hermes native Session
 
 对话是最终的**控制入口**，不是新的状态权威。
 
-## 2. 当前基线与缺口
+### 1.3 谁可以控制，以及远程控制不得做什么
+
+远程控制能力不专属于 Resident Hermes。任何拥有对应 OC 权限的 Hand 都可以从一条明确消息或一个明确工作现场
+进入同一个 `hands/execution-control` Role。Resident 的特殊性只有常驻，以及为 Mobile/Cockpit 提供稳定入口；它不
+拥有更高一层的业务 authority，也不是唯一 controller。
+
+这个能力按**用途**收口，而不是按调用者种类收口：
+
+- 允许处理 actionable message，查询、监督、纠正或停止一个已经存在的远程执行现场；
+- 允许用户明确要求一个 Hand 操作另一个 Hand 的现场；
+- 当前对话本身负责完成任务时，必须继续使用当前对话的正常 Tool 与执行合同；
+- 禁止为了省事、递归委派、规避缺失本地能力或绕开当前执行合同，把当前任务转发给另一个 Session；
+- 必须先解析明确 context、读取 owner truth，再执行控制命令；不得由模型拼装 Task、Attempt、Session 关系；
+- automatic execution 的人工普通指令必须显式 takeover；回答当前 pending elicitation 是恢复自动流程的一部分。
+
+首阶段由 Role instructions、每个 Tool description 和行为门禁测试共同约束这个语义。当前不要求识别调用方 Hand 的
+Provider Session，也不增加“controller Session 不得等于 target Session”的协议字段；只有真实误用证据证明提示面
+不足时，才另行设计更强的调用上下文约束。
+
+## 2. 实施前基线与缺口（历史）
+
+以下内容保留为本次设计的输入基线；其中 1–6 已由本次实现关闭，第 7 仍是如实保留的 founder-only 发布边界，
+不属于通过代码假装解决的缺口。
 
 当前系统已经具备以下可复用基座：
 
@@ -105,7 +143,7 @@ OC App Assistant facade ──► Resident Hermes native Session
   clarification、queue/steer；
 - Assistant 首轮已经可携带 `action_target_ref`，Mobile Next 设计已确定演进为类型化 `context_ref`。
 
-当前缺口是：
+当时缺口是：
 
 1. Hands Provider Port 尚未正式暴露最近进展、普通命令、elicitation 读取/回答、interrupt/stop 等窄控制；
 2. Resident Hermes 的 Contexture 能力面没有完整的 execution-site 查询和控制 Tools；
@@ -178,7 +216,7 @@ OC 不持久化额外 `execution_site`、`conversation`、`progress` 或 transcr
 | `automation/application.py` | automatic Attempt takeover/return/stop/retry 的三方编排 | 手动无 Task Session 的生命周期 |
 | `automation/control/runtime_center.py` | ExecutionSite 联合查询、target 解析、命令前置判断 | 新 authority、transcript 存储 |
 | `automation/task_execution.py` | 单 Task 的进展、历史、证据联合投影 | 第二份 Task 状态 |
-| `oc_app/capabilities/hands/role.py` | 下文九个 execution-site Agent Tools | 业务逻辑和 Provider token |
+| `oc_app/capabilities/hands/role.py` | 下文十二个 execution-site Agent Tools | 业务逻辑和 Provider token |
 | `oc_app/http_api/routes.py` | 需要给 Human UI 的显式闭集路由 | 通用 Tool RPC |
 | `oc_app/modules/assistant` | 类型化 context、run ownership、server-side envelope | 执行状态、Task 状态、Provider credential |
 | `oc_app/modules/founder_communication` | 保持 Signal 与 source-resolution；不必复制新正文 | command 执行和现场详情 |
@@ -384,7 +422,7 @@ owner 写入点带 Task revision。服务端重新解析 site，不接受浏览�
 
 ```json
 {
-  "schema": "oc.execution-command-receipt/1",
+  "schema_version": "oc.execution-command-receipt/1",
   "command_id": "ecmd_...",
   "action": "answer_execution_question",
   "site_ref": "session://omnigent/conv_xyz",
@@ -799,7 +837,7 @@ idempotency key 和 owner CAS 共同保证。
 
 ### 15.1 MCP 是对话主路径
 
-九个 execution Tools 进入现有 `HandsRole`，由 Resident Hermes 和其他获授权 Hand 使用。工具描述必须明确：
+十二个 execution Tools 进入现有 `HandsRole`，由 Resident Hermes 和其他获授权 Hand 使用。工具描述必须明确：
 
 - 先 query 再 command；
 - automatic 普通指令需要 takeover；
@@ -820,8 +858,7 @@ idempotency key 和 owner CAS 共同保证。
 ### 15.3 Workbench 仍是现场主界面
 
 聊天控制新增的是“有界远程命令与进展读取”，不是完整 Workbench proxy。需要连续看日志、终端、diff、文件树或
-复杂批准时，桌面仍通过“去现场”进入官方 Workbench；手机则可以继续通过对话发令，或在用户明确选择兼容深链时
-临时打开完整页面。
+复杂批准时，桌面仍通过“去现场”进入官方 Workbench；手机执行消息只通过对话发令，不提供 Workbench 快捷入口。
 
 ## 16. 实施波次
 

@@ -441,6 +441,7 @@ class ApplicationServices(Channels):
             repository=self.hands_repository,
             clock=self.clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
+            audit=self._audit_execution_session_control,
         )
         self.runtime_center_api = RuntimeCenterApplication(
             self.automation_control_api, self.project_workspace_api,
@@ -452,10 +453,15 @@ class ApplicationServices(Channels):
                 (row := self.project_repository.project(slug)) is not None
                 and row.status != "archived"
             ),
+            message_getter=self.founder_communication_api.get_signal,
+            task_getter=self.work_api.get_task,
+            progress_getter=self.hands_api.session_progress,
+            questions_getter=self.hands_api.pending_elicitations,
         )
         self.task_execution_api = TaskExecutionApplication(
             self.work_api, self.task_sessions_api, self.automation_api,
-            self.hands_provider, hands=self.hands_api, clock=self.clock,
+            self.hands_provider, hands=self.hands_api,
+            runtime_center=self.runtime_center_api, clock=self.clock,
         )
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
@@ -473,6 +479,7 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
+            context_resolver=self.runtime_center_api.resolve_control_context,
         )
         # Speech wraps the text conversation boundary; it never replaces or
         # configures the Resident Hermes provider above.
@@ -644,6 +651,17 @@ class ApplicationServices(Channels):
             "target_refs": [f"automation://attempt/{event['attempt_id']}"],
             "outcome": "applied",
             "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+        })
+
+    def _audit_execution_session_control(self, event: dict) -> object:
+        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "execution-control:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        evidence = str(event.get("command_ref") or event["action"])
+        return self.audit_api.append({
+            "receipt_id": receipt_id, "type": "change",
+            "timestamp": event["timestamp"], "actor": event["actor"],
+            "target_refs": [event["target_ref"]], "outcome": "applied",
+            "evidence_refs": [f"oc-app://execution-control/{event['action']}/{evidence}"],
         })
 
     def _authorize_goal_context(self, slug: str, write: bool) -> None:
