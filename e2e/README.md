@@ -3,30 +3,42 @@
 E2E 只有一个真人入口：Playwright 像用户一样操作 Cockpit Next，业务请求真实经过 Panel 和 OC App。
 
 ```bash
-bash e2e/run.sh contract
-bash e2e/run.sh full
+# 日常：只验证当前改动影响的功能
+bash e2e/run.sh check
+
+# 候选发布、线上人工验收、查看和清理验收现场
+bash e2e/run.sh release
+bash e2e/run.sh review
+bash e2e/run.sh status
+bash e2e/run.sh cleanup <run-id>
 ```
 
-`contract` 会先构建并提供生产版 Cockpit Next，再启动完全隔离的本机 stack，使用临时 Storage/Account 数据、
+E2E 是意图式测试产品：`check` 默认从 Git 改动选择最小完整用户旅程并自动清理隔离数据；`release` 验证
+已绑定的候选环境并自动清理；`review` 在线上准备真实体验数据，直到 Founder 显式执行 `cleanup <run-id>`。
+`check --all` 是显式全量隔离回归，`check --feature <feature>` 可主动验证一个用户功能，`--plan` 只展示选择理由。
+
+内部 isolated phase 会先构建并提供生产版 Cockpit Next，再启动完全隔离的本机 stack，使用临时 Storage/Account 数据、
 真实 Prefect Server/Worker、真实 Information Delivery Worker 和 wire-level 外部 Provider，不读取仓库 `.env`，
 不调用真实模型。自动 Task、Resident 与 Information Officer 的确定性外部角色仍通过运行时 Hand 凭据调用认证
-MCP/Contexture publication，不直写 OC 存储。`full` 复用同一套 Persona Journey/Case/Checkpoint
-语义，连接显式指定的真实部署。contract 只作为快速协议预检；凡是 Agent/Hand 语义、模型输出或跨机路由，
+MCP/Contexture publication，不直写 OC 存储。内部 live phase 复用同一套 Persona Journey/Case/Checkpoint
+语义，连接显式指定的真实部署。isolated 只作为快速协议预检；凡是 Agent/Hand 语义、模型输出或跨机路由，
 必须由 `evidence: real-agent` 的 Full Journey 裁决，不能用确定性角色或 mock 宣称通过。
 
-默认 contract E2E 在结束时删除隔离 fixture。需要把数据留给 Founder 人工 review 时，显式设置
-`OC_E2E_RETAIN_FIXTURE=1`；服务会停止但 fixture 会保留，并在
-`output/playwright/system/retained-fixture.json` 写入受限路径记录。确认 review 完成后，执行
-`node e2e/system/cleanup-retained.mjs` 清理；该命令只接受 `/tmp/oc-system-e2e-*` 的记录路径。
+默认 isolated E2E 在结束时删除 fixture。`OC_E2E_RETAIN_FIXTURE=1` 与
+`node e2e/system/cleanup-retained.mjs` 仅是维护者诊断工具：它保留本地文件但服务仍会停止，不能替代线上
+`review` 的人工验收生命周期。
 
 ```bash
+# 默认验收入口是 https://oc.enjoyapier.cloud；候选环境才覆盖此变量
 OC_E2E_COCKPIT_ORIGIN=https://candidate.example \
 OC_E2E_SESSION_TOKEN='<short-lived, from secret store>' \
 OC_E2E_PROJECT='<dedicated test project>' \
-bash e2e/run.sh full
+bash e2e/run.sh review
 ```
 
-若不使用短期 Session，可以改用 `OC_E2E_USER` + `OC_E2E_PASSWORD`。J11/J12 还要求仅在进程环境注入：
+这些是验收环境的一次性维护绑定，不是日常命令参数。`release` 和 `review` 必须使用将亲自体验结果的同一
+Founder browser Session；runner 会请求 `/api/me` 并拒绝非 `founder` principal。`OC_E2E_USER` +
+`OC_E2E_PASSWORD` 只保留给迁移期维护者执行旧 `full`，不能替代公开线上动作。J11/J12 还要求仅在进程环境注入：
 `OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
 `OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
 北京 Pi、新加坡 Pi Session 和两条真实自动 Task；任一落点不符、模型回执不符或 token 为零都会失败。
@@ -49,8 +61,8 @@ bash e2e/pack-remote-source.sh HEAD \
 `npm run report:bundle` 是 Cockpit Next 生产构建门：总 gzip、最大 JS 和最大 CSS 分别受
 `cockpit/web-next/bundle-budget.json` 约束。预算保护页面体验，但不替代 Full 的真人功能闭环。
 
-`full` 只收集 manifest 中已经证明能生成唯一测试数据并完成清理的 Journey；当前为 J03、J08、J10、J11、J12。
-显式选择不具备 `full` 资格的 Journey 会在启动浏览器前失败，不会静默 skip 或产生 0-test 假绿。
+live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包括 J03、J08、J10、J11、J12、J13。
+`review` 对没有 live-qualified Journey 的功能会在创建任何线上数据前失败，不会静默 skip 或产生 0-test 假绿。
 
 不要把真实值写进 shell history、仓库文件或 CI artifact。成功与失败证据都写到 gitignored 的
 `output/playwright/system/`。
@@ -62,7 +74,7 @@ bash e2e/pack-remote-source.sh HEAD \
 - `cockpit/web-next/ui-contract/`：快速浏览器 mock、布局与 a11y，不称作 E2E；
 - `tools/verification/provider_journeys/`：迁移期 Provider 验证素材，不再是公开 E2E 命令；
 - `tools/verification/deployment_contract/`：部署态 MCP 能力/边界检查，不称作 E2E；
-- `coverage-manifest.json`：Cockpit Next 的 Journey、Case、风险与增量回归路径。
+- `coverage-manifest.json`：用户 capability、Journey、Case、风险与变更影响路径。
 - `migration-manifest.json`：旧测试不变量到 J01–J10 的退役账本。
 
 详细定义、断言和退役门见

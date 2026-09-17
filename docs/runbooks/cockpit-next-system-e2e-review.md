@@ -8,19 +8,22 @@
 
 ```bash
 # 日常开发：根据 Git diff 选择最小完整 Journey 集
-bash e2e/run.sh contract affected
+bash e2e/run.sh check
 
 # 最低关键链路
-bash e2e/run.sh contract smoke
+bash e2e/run.sh check --feature manual-work
 
-# 指定业务域、Journey 或 Case；Case 仍会运行完整 Journey
-bash e2e/run.sh contract area automation
-bash e2e/run.sh contract journey J04
-bash e2e/run.sh contract case C033
+# 主动验证一个用户功能，或先查看 planner 为什么会选择它
+bash e2e/run.sh check --feature automation-control
+bash e2e/run.sh check --plan
 
 # 当前可执行的全部 Journey
-bash e2e/run.sh contract regression
+bash e2e/run.sh check --all
 ```
+
+候选环境真人验收使用 `bash e2e/run.sh review`；它保留线上数据，并通过
+`bash e2e/run.sh status` 找到 run-id，确认后执行 `bash e2e/run.sh cleanup <run-id>`。`contract/full`、
+area/Journey/Case 选择是迁移期维护者接口，不是日常 Founder 流程。
 
 `contract` 构建并提供生产版 Cockpit Next，启动隔离的 Panel、OC App、Prefect Server/Worker、Information Delivery Worker 和确定性外部 Provider wire。自动 Task、Resident 与 Information Officer 的外部动作都使用运行时 Hand 凭据经认证 MCP 进入产品边界。它使用临时数据根和合成凭据，不读取仓库 `.env`，也不调用付费模型；浏览器不拦截产品 API。
 
@@ -40,6 +43,7 @@ bash e2e/run.sh contract regression
 | J10 | 查看来源/存储健康、连接诊断和双 Role Map | unknown/unreachable 不冒充健康，声明与运行面不混淆 |
 | J11 | 从执行现场进入核心 Codex、北京 Pi、新加坡 Pi | 三台机器精确落点、真实语义回复、模型标识与非零 token |
 | J12 | 在两个项目分别发起北京/新加坡 Pi 自动 Task | Project→Runner→Machine 不回退；findings、PASS、Attempt、Session 构成闭环 |
+| J13 | 从消息进入真实执行现场的 Resident 对话 | 同一 Founder、PC/手机深链、Task/Session 上下文与后续控制路径一致 |
 
 机器清单以 `e2e/coverage-manifest.json` 为准；不要用页面点击数或一个笼统百分比代替 Case 的业务义务。
 
@@ -72,14 +76,16 @@ output/playwright/system/
 
 ## 4. Founder 在 Cockpit Next 亲自复做
 
-使用专用测试账号和项目。先在 `founder-review.md` 选择本轮 Journey，然后只通过页面操作：
+使用 Founder 本人的正常 Cockpit 身份和专用验收项目。`release` 与 `review` 必须是同一个 Founder principal；二者
+只在数据是否自动清理上不同。先在 `founder-review.md` 选择本轮 Journey，然后只通过页面操作：
 
 1. 从正常登录入口进入，确认当前身份、项目范围和构建版本；
 2. 按清单中的“自动可见结论”复做业务动作，不调用 API/MCP/数据库捷径；
 3. 每个关键写入后整页刷新；涉及身份恢复时退出并重新登录；
 4. 对每个 Checkpoint 填写 `符合 / 有摩擦 / 错误` 和一句原因；
 5. 一次性秘密只判断呈现和消失，不截图、不复制进 Receipt；
-6. 将问题写回对应 Case ID。修复后用 `bash e2e/run.sh contract case <CID>` 重跑完整 Journey；
+6. 将问题写回对应 Case ID，并回填到其所属用户功能。修复后用 `bash e2e/run.sh check --feature <feature>`
+   重跑完整 Journey；维护者仍可在迁移期使用精确 Case 选择定位。
 7. 最后填写 Founder Acceptance Receipt 的总结、阻断项、非阻断摩擦、Review 人和时间。
 
 J04 人工 Review 特别检查：
@@ -115,11 +121,12 @@ export OC_E2E_BEIJING_PROJECT='<Beijing canary project>'
 export OC_E2E_SINGAPORE_PROJECT='<Singapore canary project>'
 export OC_E2E_BEIJING_RUNNER='<Beijing Pi runner>'
 export OC_E2E_SINGAPORE_RUNNER='<Singapore Pi runner>'
-bash e2e/run.sh full affected
+bash e2e/run.sh release
 ```
 
-也可用 `OC_E2E_USER` + `OC_E2E_PASSWORD` 代替短期 Session。不要把真实值放进命令参数、仓库文件、截图或
-CI 日志。`full` 中创建的资源必须带本轮唯一标识并可归档/释放；清理失败就是测试失败。Contract 产生的
+公开的 `release/review` 不接受普通测试账号替代 Founder Session；`OC_E2E_USER` + `OC_E2E_PASSWORD` 仅供迁移期
+旧 `full` 维护命令。不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一
+标识并可归档/释放；清理失败就是测试失败。Contract 产生的
 确定性 Agent 回执只证明协议装配，不得用于签署 J11/J12 或任何模型语义验收。
 
 ## 6. 发布接受标准

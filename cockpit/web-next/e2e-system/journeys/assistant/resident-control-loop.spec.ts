@@ -12,6 +12,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
   observeTransport(page, transport);
   const composer = () => page.getByLabel("给 Resident Hermes 发消息");
   let residentSessionUrl = "";
+  let residentSessionId = "";
 
   try {
     await test.step("C040 新建一条 Provider-native Resident Session", async () => {
@@ -27,6 +28,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       const payload = await response.json() as { run_id?: string; session_id?: string };
       expect(payload.run_id).toBe("run_resident_01");
       expect(payload.session_id).toMatch(/^oc_cockpit_[a-f0-9]{32}$/);
+      residentSessionId = payload.session_id ?? "";
       await expect(page).toHaveURL(/assistant_session=oc_cockpit_/);
       await expect(page.getByText(payload.session_id ?? "missing", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
@@ -90,7 +92,11 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       const transcript = page.locator(".oc-m7-transcript");
       await expect(transcript.getByText("请演练一次需要 Founder 批准的 review，并保留收据", { exact: true })).toBeVisible();
       await expect(transcript.getByText("已完成本次 Founder review 演练，并保留可追溯收据。", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: /Cockpit 助理/ })).toBeVisible();
+      // A preceding Journey may have created another valid Assistant session.
+      // Recover the session selected by this Persona rather than assuming the
+      // sidebar contains exactly one broadly named button.
+      await expect(page.getByRole("button", { name: /Cockpit 助理/ })
+        .filter({ hasText: residentSessionId.slice(-8) })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C040", step: "session-history-recovered", visible: "整页刷新后同一深链恢复用户消息、助理回复和会话索引",
         authority: { provider: "Resident Hermes", history_owner: "Hermes SessionDB", copied_to_oc_storage: false },

@@ -1,6 +1,79 @@
 {
-  "schema_version": "oc.system-e2e-coverage/3",
-  "measurement": "User-reachable business obligations, not source lines. Contract evidence is a fast protocol preflight; Agent/Hand semantics pass only with metered real-agent Full evidence. Every selected case reruns its containing Journey.",
+  "schema_version": "oc.system-e2e-coverage/4",
+  "measurement": "User-reachable business obligations, not source lines. The public E2E product selects user capabilities; every selected Case still reruns its containing Journey. Isolated evidence is a fast protocol preflight; Agent/Hand semantics pass only with metered real-agent live evidence.",
+  "capabilities": [
+    {
+      "id": "account-access",
+      "title": "账号准入与成员访问",
+      "paths": ["oc_app/modules/account/**", "cockpit/panel/src/session.ts", "cockpit/panel/src/account-api.ts", "cockpit/web-next/src/app/**"],
+      "journeys": ["J01", "J09"],
+      "review_journeys": []
+    },
+    {
+      "id": "project-materials",
+      "title": "项目与长期材料",
+      "paths": ["oc_app/modules/goal/**", "oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"],
+      "journeys": ["J02"],
+      "review_journeys": []
+    },
+    {
+      "id": "manual-work",
+      "title": "人工任务与执行 DAG",
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/memory/adapters/task_context.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"],
+      "journeys": ["J03"],
+      "review_journeys": ["J03"]
+    },
+    {
+      "id": "automation-control",
+      "title": "自动任务与执行控制",
+      "paths": ["automation/**", "hands/task_sessions/**", "hands/control/**", "cockpit/panel/src/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"],
+      "journeys": ["J04", "J11", "J12"],
+      "review_journeys": ["J11", "J12"]
+    },
+    {
+      "id": "resident-assistant",
+      "title": "Resident 助理连续工作",
+      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**"],
+      "journeys": ["J05"],
+      "review_journeys": []
+    },
+    {
+      "id": "conversation-control",
+      "title": "通过对话控制执行现场",
+      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"],
+      "journeys": ["J05", "J13"],
+      "review_journeys": ["J13"],
+      "depends_on": ["automation-control"]
+    },
+    {
+      "id": "information-lifecycle",
+      "title": "信息分诊与知识沉淀",
+      "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/memory/**", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"],
+      "journeys": ["J06"],
+      "review_journeys": []
+    },
+    {
+      "id": "team-governance",
+      "title": "团队治理与能力演进",
+      "paths": ["oc_app/modules/team/**", "cockpit/web-next/src/surfaces/operations/team-*.tsx"],
+      "journeys": ["J07"],
+      "review_journeys": []
+    },
+    {
+      "id": "personal-desk",
+      "title": "个人 Desk 文件",
+      "paths": ["oc_app/modules/workspace/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"],
+      "journeys": ["J08"],
+      "review_journeys": ["J08"]
+    },
+    {
+      "id": "system-diagnosis",
+      "title": "系统健康与连接诊断",
+      "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "cockpit/web-next/src/surfaces/operations/**", "cockpit/web-next/src/surfaces/system/**"],
+      "journeys": ["J10"],
+      "review_journeys": ["J10"]
+    }
+  ],
   "journeys": [
     {
       "id": "J01",
@@ -200,6 +273,20 @@
         { "id": "C113", "title": "each Task has one succeeded Attempt and one Session without cross-machine fallback", "state": "covered", "requires_real_agent": true }
       ],
       "paths": ["automation/**", "hands/task_sessions/**", "hands/providers/omnigent/**", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/src/surfaces/workbench/**"]
+    },
+    {
+      "id": "J13",
+      "area": "assistant",
+      "title": "Conversation-first execution control",
+      "risk": "critical",
+      "modes": ["contract", "full"],
+      "evidence": "deployed",
+      "spec": "cockpit/web-next/e2e-system/journeys/assistant/conversation-context-control.spec.ts",
+      "cases": [
+        { "id": "C120", "title": "execution context enters the shared Resident conversation", "state": "covered" },
+        { "id": "C121", "title": "the shared Resident turn carries the execution target", "state": "covered" }
+      ],
+      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"]
     }
   ]
 }

@@ -10,6 +10,16 @@ export const persona = {
   project: process.env.OC_E2E_PROJECT ?? "system-e2e",
 } as const;
 
+async function assertFounderSession(page: Page): Promise<void> {
+  if (mode !== "full" || process.env.OC_E2E_REQUIRE_FOUNDER !== "1") return;
+  const response = await page.context().request.get("/api/me");
+  expect(response.ok(), "Founder session must reach the acceptance environment").toBeTruthy();
+  const value = await response.json() as { authed?: boolean; principal?: { kind?: string; id?: string } | null };
+  expect(value.authed, "online E2E requires an authenticated Founder").toBeTruthy();
+  expect(value.principal?.kind, "online E2E must run as the Founder").toBe("founder");
+  if (process.env.OC_E2E_FOUNDER_ID) expect(value.principal?.id).toBe(process.env.OC_E2E_FOUNDER_ID);
+}
+
 async function installSession(page: Page): Promise<void> {
   const token = process.env.OC_E2E_SESSION_TOKEN;
   const origin = process.env.OC_E2E_COCKPIT_ORIGIN;
@@ -36,6 +46,7 @@ export async function authenticate(page: Page): Promise<void> {
 
 export async function enter(page: Page, href: string, ready: string | RegExp): Promise<void> {
   await installSession(page);
+  await assertFounderSession(page);
   const admission = page.getByLabel("账号 ID");
   const surface = page.getByRole("heading", { name: ready }).first();
   const reconnect = page.getByRole("button", { name: "重新连接" });

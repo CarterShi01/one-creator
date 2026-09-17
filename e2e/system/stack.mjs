@@ -333,6 +333,7 @@ function kanboardWire() {
   const automationSessions = new Map();
   const residentRuns = new Map();
   let nextResidentRun = 1;
+  let nextExecutionContextRun = 1;
   let nextAutomationSession = 1;
 
   const residentEvent = (run, event, payload) => {
@@ -698,7 +699,13 @@ function kanboardWire() {
     if (requestUrl.pathname === "/v1/runs" && request.method === "POST") {
       const body = await jsonBody();
       if (body?.metadata?.schema === "oc.resident-assistant-entry/1") {
-        const run_id = `run_resident_${String(nextResidentRun++).padStart(2, "0")}`;
+        // Execution-context entry is a distinct Persona flow. Keep its
+        // deterministic fixture namespace separate from the Resident control
+        // loop so selecting J13 alongside J05 cannot change J05's semantic
+        // run identities merely because Playwright orders files differently.
+        const run_id = body.metadata?.action_target_ref
+          ? `run_execution_context_${String(nextExecutionContextRun++).padStart(2, "0")}`
+          : `run_resident_${String(nextResidentRun++).padStart(2, "0")}`;
         const message = String(body.input ?? "");
         const scenario = message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
         const run = {

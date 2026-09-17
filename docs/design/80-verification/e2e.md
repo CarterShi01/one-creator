@@ -2,7 +2,7 @@
 doc: design
 title: "Cockpit Next 系统端到端验证"
 status: current
-summary: "系统 E2E 只从 Cockpit Next 进入；contract 是快速协议预检，Agent/Hand 语义只能由真实 Codex/Pi 的 Full Journey 裁决。"
+summary: "系统 E2E 只从 Cockpit Next 进入；对外按检查改动、发布验证、线上验收、查看和清理操作，内部才选择 isolated/live 证据。"
 canon_ref: verification
 last_reconciled: "2026-09-10"
 owns: [e2e]
@@ -19,16 +19,22 @@ owns: [e2e]
 系统 E2E 回答的不是“某个接口能否返回 200”，而是：**一个人坐在 Cockpit Next 前，只使用页面上可见的
 入口，能否完成一件真实工作，并在刷新、重登或新浏览器上下文后看到与权威一致的结果。**
 
-仓库只保留一个对操作者公开的 E2E 入口：
+仓库只保留一个对操作者公开的 E2E 产品入口：
 
 ```bash
-bash e2e/run.sh contract
-bash e2e/run.sh full
-bash e2e/run.sh contract affected
-bash e2e/run.sh contract area work
-bash e2e/run.sh contract journey J03
-bash e2e/run.sh contract case C023
+bash e2e/run.sh check
+bash e2e/run.sh check --all
+bash e2e/run.sh release
+bash e2e/run.sh review
+bash e2e/run.sh status
+bash e2e/run.sh cleanup <run-id>
 ```
+
+`check` 默认将当前 Git 改动映射到用户 capability，并运行最小完整 Journey 集；`--all` 才要求全量隔离
+回归。`release` 自动组装候选发布门并自动清理，`review` 在已绑定的线上验收环境保留数据直到明确
+`cleanup <run-id>`。Journey、Case、Checkpoint、isolated/live、证据等级和 Provider 拓扑是内部合同；普通
+操作者不需要按它们拼装命令。详细产品接口和迁移门见
+[`e2e-product-interface-redesign.md`](../briefs/e2e-product-interface-redesign.md)。
 
 两种模式使用同一种 Cockpit Next Persona 语义、同一套 Playwright 断言风格和证据格式。`contract` 使用本机
 隔离数据与确定性 wire-level Provider，只证明 UI、Panel、OC App、调度和 publication 合同能正确组装；它是
@@ -123,6 +129,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | J10 | 系统健康与双 Role Map | System/Architecture → Operations | 空、异常、未知不冒充健康；声明与运行命令面分离 | contract/full |
 | J11 | 三机真实 Agent 现场 | Cockpit Execution → Studio → Host → Codex/Pi → Model | 核心 Codex、北京 Pi、新加坡 Pi 各有语义结果、精确落点与非零 token | full/real-agent |
 | J12 | 双项目真实自动执行 | Project Task → Prefect → Runner → Pi Hand → OC MCP | 两台 Pi 各自完成 findings/acceptance；每 Task 恰好 1 Attempt/1 Session 且不换机 | full/real-agent |
+| J13 | 对话优先的执行现场控制 | Message/Execution context → Resident → OC MCP/Hands | 执行上下文进入同一 Resident 对话；首轮命令携带 target 且不由浏览器本地处理 | isolated/live |
 
 contract 的最低 smoke 为 J01、J03、J08、J09；Full smoke 额外以 J11 的三机真实模型链作为发布硬门。
 其余可按代码路径和风险逐步加入，但仍从同一个命令选择，不形成新的入口。桌面 Chromium 是最低持续门；

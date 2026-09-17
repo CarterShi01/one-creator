@@ -31,5 +31,5 @@ Plane 计划只保留在 Git 历史，不在本目录维持第二套设计。
 npm --prefix cockpit/panel run build
 npm --prefix cockpit/web-next run verify
 npm --prefix cockpit/web-next run check:release
-bash e2e/run.sh contract
+bash e2e/run.sh check
 ```

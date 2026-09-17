@@ -75,15 +75,18 @@ for (const journey of migration.journeys ?? []) {
 }
 
 const coverage = JSON.parse(await readFile(resolve(repo, "e2e/coverage-manifest.json"), "utf8"));
-if (coverage.schema_version !== "oc.system-e2e-coverage/3") failures.push("coverage manifest schema is not supported");
+if (coverage.schema_version !== "oc.system-e2e-coverage/4") failures.push("coverage manifest schema is not supported");
 const coverageJourneyIds = new Set();
 const coverageCaseIds = new Set();
 const coverageState = new Map();
+const manifestSpecs = new Map();
 for (const journey of coverage.journeys ?? []) {
   if (!/^J\d+$/.test(String(journey.id ?? "")) || coverageJourneyIds.has(journey.id)) {
     failures.push(`invalid or duplicate coverage Journey: ${journey.id}`);
   }
   coverageJourneyIds.add(journey.id);
+  if (manifestSpecs.has(journey.spec)) failures.push(`${journey.id}: duplicate Journey spec ${journey.spec}`);
+  manifestSpecs.set(journey.spec, journey.id);
   if (!journey.area || !journey.risk || !Array.isArray(journey.paths) || !journey.paths.length) {
     failures.push(`${journey.id}: coverage metadata is incomplete`);
   }
@@ -133,6 +136,61 @@ for (const journey of coverage.journeys ?? []) {
   }
 }
 
+const capabilityIds = new Set();
+const capabilityJourneys = new Map();
+for (const capability of coverage.capabilities ?? []) {
+  if (!/^[a-z][a-z0-9-]+$/.test(String(capability.id ?? "")) || capabilityIds.has(capability.id)) {
+    failures.push(`invalid or duplicate capability: ${capability.id}`);
+  }
+  capabilityIds.add(capability.id);
+  if (!capability.title || !Array.isArray(capability.paths) || !capability.paths.length
+      || !Array.isArray(capability.journeys) || !capability.journeys.length
+      || !Array.isArray(capability.review_journeys)) {
+    failures.push(`${capability.id}: capability metadata is incomplete`);
+  }
+  for (const id of capability.journeys ?? []) {
+    if (!coverageJourneyIds.has(id)) failures.push(`${capability.id}: unknown Journey ${id}`);
+    const owners = capabilityJourneys.get(id) ?? [];
+    owners.push(capability.id);
+    capabilityJourneys.set(id, owners);
+  }
+  for (const id of capability.review_journeys ?? []) {
+    if (!coverageJourneyIds.has(id)) failures.push(`${capability.id}: unknown review Journey ${id}`);
+    const target = (coverage.journeys ?? []).find((journey) => journey.id === id);
+    if (target && !(target.modes ?? []).includes("full")) {
+      failures.push(`${capability.id}: review Journey ${id} must be full-qualified`);
+    }
+    if (!(capability.journeys ?? []).includes(id)) failures.push(`${capability.id}: review Journey ${id} is not owned by capability`);
+  }
+  for (const dependency of capability.depends_on ?? []) {
+    if (dependency === capability.id || !coverage.capabilities?.some((item) => item.id === dependency)) {
+      failures.push(`${capability.id}: unknown or cyclic direct dependency ${dependency}`);
+    }
+  }
+}
+for (const id of coverageJourneyIds) {
+  if (!capabilityJourneys.has(id)) failures.push(`${id}: Journey belongs to no capability`);
+}
+
+// Manifest coverage must be bidirectional. A runnable Journey that is absent
+// from the catalog can never be selected by changed-code planning, which is a
+// silent coverage loss even if its spec still happens to run manually.
+const discoveredJourneySpecs = new Map();
+for (const path of systemFiles) {
+  const source = await readFile(path, "utf8");
+  const match = /journey\(\{[\s\S]{0,800}?\bid:\s*"(J\d+)"/.exec(source);
+  if (!match) continue;
+  const id = match[1];
+  const previous = discoveredJourneySpecs.get(id);
+  if (previous) failures.push(`${relative(repo, path)}: duplicate executable Journey ${id} (also ${relative(repo, previous)})`);
+  discoveredJourneySpecs.set(id, path);
+  const expected = manifestSpecs.get(relative(repo, path));
+  if (expected !== id) failures.push(`${relative(repo, path)}: executable Journey ${id} is not uniquely registered in coverage manifest`);
+}
+for (const [spec, id] of manifestSpecs) {
+  if (!discoveredJourneySpecs.has(id)) failures.push(`${spec}: manifest Journey ${id} has no executable system spec`);
+}
+
 for (const journey of migration.journeys ?? []) {
   const expected = coverageState.get(journey.id);
   if (expected && journey.state !== expected) failures.push(`${journey.id}: migration state ${journey.state} must be ${expected}`);
@@ -143,6 +201,8 @@ for (const path of [
   ...systemFiles,
   ...systemHarnessFiles,
   resolve(repo, "e2e/run.sh"),
+  resolve(repo, "e2e/plan.mjs"),
+  resolve(repo, "e2e/run-receipt.mjs"),
   resolve(repo, "e2e/migration-manifest.json"),
 ]) {
   if (sensitivePattern.test(await readFile(path, "utf8"))) failures.push(`${relative(repo, path)}: credential-shaped literal`);
