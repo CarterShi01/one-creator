@@ -16,7 +16,7 @@ DOCTOR = Path(__file__).with_name("doctor.py")
 SNAPSHOT = Path(__file__).with_name("backup_snapshot.py")
 BACKUP_GIT = Path(__file__).with_name("backup_git.py")
 sys.path.insert(0, str(REPO))
-from storage import (Desk, MEMORY_WORK_SCOPE, OC_CORE_SCOPE,  # noqa: E402
+from storage import (FileStore, MEMORY_WORK_SCOPE, OC_CORE_SCOPE,  # noqa: E402
                      PROVIDER_HERMES_SCOPE, activate_scope)
 from storage.api import StorageCatalog  # noqa: E402
 
@@ -60,9 +60,8 @@ def main():
         with sqlite3.connect(db) as connection:
             connection.execute("CREATE TABLE workitem(id TEXT PRIMARY KEY)")
 
-        desk = Desk(catalog.location("desk.files", purpose="admin").path,
-                    "carter", free_reserve_bytes=0)
-        desk.write("readme.txt", b"desk")
+        files = FileStore(catalog.location("desk.files", purpose="recovery").path)
+        files.write("readme.txt", b"archived desk fixture")
 
         home = catalog.provider_home("hermes").path
         for directory in ("cron", "memories", "profiles", "sessions", "scripts",

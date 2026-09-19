@@ -33,6 +33,10 @@
       "API_SERVER_KEY",
       "OC_TS_IP",
       "OC_STORAGE_ROOT",
+      "OC_OPENVIKING_URL",
+      "OC_OPENVIKING_API_KEY",
+      "OC_OPENVIKING_ROOT_URI",
+      "OC_DESK_OWNER",
       "OC_NOTEBOOK_DIR",
       "HANDS_WORKSPACE",
       "OC_OMNIGENT_POSTGRES_PASSWORD",
@@ -108,6 +112,30 @@
         "hands/remote_access/bridges/compose.yaml"
       ],
       "profiles": []
+    },
+    {
+      "id": "openviking",
+      "compose_files": [
+        "storage/providers/openviking/compose.yaml"
+      ],
+      "profiles": [],
+      "recovery": {
+        "recipe": "storage/providers/openviking/recovery.json",
+        "enabled": true,
+        "required": true
+      },
+      "required_env": [
+        "OC_STORAGE_ROOT",
+        "OC_OPENVIKING_CONFIG_FILE",
+        "OC_OPENVIKING_UID",
+        "OC_OPENVIKING_GID"
+      ],
+      "required_files": [
+        "${OC_OPENVIKING_CONFIG_FILE}"
+      ],
+      "required_paths": [
+        "${OC_STORAGE_ROOT}/providers/openviking/home"
+      ]
     }
   ],
   "functional_probes": [
@@ -284,6 +312,15 @@
         200,
         302,
         401
+      ]
+    },
+    {
+      "id": "openviking-ready",
+      "project": "openviking",
+      "kind": "http",
+      "url": "http://${OC_OPENVIKING_BIND_IP:-127.0.0.1}:${OC_OPENVIKING_PORT:-1933}/ready",
+      "statuses": [
+        200
       ]
     },
     {

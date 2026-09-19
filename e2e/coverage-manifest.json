@@ -62,7 +62,7 @@
     {
       "id": "personal-desk",
       "title": "个人 Desk 文件",
-      "paths": ["oc_app/modules/workspace/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"],
+      "paths": ["oc_app/modules/desk/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"],
       "journeys": ["J08"],
       "review_journeys": ["J08"]
     },
@@ -206,7 +206,7 @@
         { "id": "C073", "title": "trash and restore with a receipt", "state": "covered" },
         { "id": "C074", "title": "file result survives reload", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/workspace/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"]
+      "paths": ["oc_app/modules/desk/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"]
     },
     {
       "id": "J09",

@@ -83,21 +83,22 @@ stores:
     scope: project
     path: durable/git/projects/{project}/memory
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    # Retained read-only migration source; runtime bodies live in OpenViking.
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: goal.context
     authority: goal
     scope: goal
     path: durable/git/goals/{goal}
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: memory.task-context
     authority: memory
     scope: project
     path: durable/git/projects/{project}/tasks
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: project.docs
     authority: resources
@@ -111,21 +112,21 @@ stores:
     scope: project
     path: durable/git/projects/{project}/notes
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: project.resources
     authority: resources
     scope: project
     path: durable/git/projects/{project}/resources
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: memory.global
     authority: memory
     scope: global
     path: durable/git/global/memory
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: resource.common
     authority: resources
@@ -174,8 +175,24 @@ stores:
     scope: global
     path: durable/git/desk
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
-    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
+    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
+  - id: provider.openviking.home
+    authority: provider-openviking
+    scope: provider
+    path: providers/openviking/home
+    backend: {kind: filesystem, format: provider-native, versioning: provider}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: contains-secrets}
+    recovery: {strategy: provider-policy}
+    provider: openviking
+  - id: provider.openviking.coordination
+    authority: storage
+    scope: provider
+    path: providers/openviking/coordination
+    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
+    recovery: {strategy: provider-policy}
+    provider: openviking
   - id: provider.hermes.home
     authority: provider-hermes
     scope: provider

@@ -14,12 +14,49 @@
 ## O1 已实现的数据灾备 CLI
 
 [cli.py](cli.py) 是手工隔离入口；`--help` 可执行。
-[orchestrator.py](orchestrator.py) 仅从 [core units](../environments/core.yaml) 选择
+[orchestrator.py](orchestrator.py) 仅从 [core 声明](../environments/core.yaml) 的 units 与现有 required projects 选择
 代码白名单中的 [OC recipe](../../storage/storage-ops/recovery.json) 与
-[Notebook recipe](../../oc_app/modules/notebook/operations/recovery.json)。没有扫描目录执行任意脚本、
+[Notebook recipe](../../oc_app/modules/notebook/operations/recovery.json)，以及
+[OpenViking recipe](../../storage/providers/openviking/recovery.json)。没有扫描目录执行任意脚本、
 动态 plugin、第二份 service catalog 或 provider 私有 DB 接口。
 Omnigent 只公开引用其 owner wrapper，manual/partial（PG dump/artifacts 不等于完整恢复）；
 无完整合同的 provider 为 not-configured，不以全覆盖名义补内部耦合。
+
+### 2026-09-18 增量：OpenViking OC 正文子树恢复
+
+自动化 OC 子树 backup/verify/restore **已实现并 local-tested**，不是完整 Provider 灾备。
+[recovery.py](../../storage/providers/openviking/recovery.py) 为 owner，[pack.py](../../storage/providers/openviking/pack.py)
+负责包处理；固定 handler/job 为 `openviking-content`。recipe 声明在现有
+`core.deployment.required_projects.openviking` 下，**不向 generated core stack 增加重复 unit**。
+既有 GPG、file Git、显式 pinned SSH、create-only ref、兼容审批与累计 deadline 合同保持不变；
+未新增 LFS/HTTPS 支持，未改变原 OC/Notebook recipe 或 bundle v1 的恢复语义。
+
+Project notes/resources 与 Goal Context 已分别唯一位于 `content/projects/{slug}/{notes|resources}`、
+`content/goals/{slug}/context`，与 Desk/Memory/Task 共用 store；七个本地正文 ID recovery-only，
+Notebook/native Project Git 不变。旧 OC bundle v1/SQL/Notebook 仍可恢复；旧本地正文只恢复到离线
+source staging，显式 reimport 到 OV 后当前应用才可读取，不是恢复本地 fallback。
+
+- 整棵配置 Resource 子树由主 OVPack + 上游过滤 `tasks`/`_system` 补充包 + 保留文件及
+  `.oc-meta` 下保留目录 raw companion 材料联合覆盖。备份阶段发现 tasks 漏导出后已修复，未删除测试。
+  源字节、空目录、Desk metadata/trash 全量前后 union 与 verify；公开 stat 探测 `.relations.json`
+  存在即拒绝。生成 `.abstract.md`/`.overview.md` 包内校验，恢复可重建、不承诺字节相等。
+- 私有 envelope/hash 锚定材料及来源；不要求源服务、源数据或源 API key 尚存，仍需解密与目标凭据。
+  目标不同 endpoint、同名 root 叶节点，远端 root 必须不存在；本地目标不存在且父目录私密。
+- import 前写 `PENDING`；失败保留本地/远端结果，不自动删目标、清 pending 或重试。
+  全部公开 readback 前不写 active binding，不自动启动业务。
+- Provider Home/auth/模型/watch/queue 灾备仍在范围外。已提供 [sources 模板](../../storage/providers/openviking/recovery-sources.example.json)
+  与 [Ops 配置模板](../../storage/providers/openviking/recovery-config.example.json)；须合并保留原有 jobs，不代表生产配置或 keys 已就绪。
+
+最新 **208 combined PASS / 126.344s**、真实 **4 unittest PASS / 241.453s**；后者包含双服务
+Ops 源丢失恢复 304 checks（Project/Goal owner 路由、binary、trash、保留名称 raw）、七来源迁移、
+原 content 14 scenarios + HTTP 5。模型仅 loopback、无付费 tokens、无质量声明。
+既有 Ops **37 PASS / 102.492s**、final recovery **10 PASS / 78.681s**、owned backup **40 PASS / 19.314s**；
+SSH **13 PASS / 46.132s** 使用 netns loopback 和临时 AsyncSSH 依赖，不是生产远端验证。
+其余回归及完整边界见[执行计划](../../docs/briefs/openviking-content-backup-parity-execution-plan.md)。
+B0/B1/B2/C1/C2 local-tested；generator、registry覆盖、SQL旧基线兼容已修复并验证。
+原full的Account匿名密码重置路由401阻塞仍保留，后续8组已独立通过，不声明全量PASS；
+最新分层结果见[本轮证据](../../docs/evidence/openviking-content-backup-parity-2026-09-18.md)。
+9/10、9/17 与早期 9/18 证据保留；未配置生产/keys、迁移、部署、删除真实数据或 commit/push。
 
 ### 配置与命令合同
 
@@ -133,7 +170,7 @@ run 三项审批缺一拒绝；不自动停止服务，不自动 resume。restor
 [process.py](process.py) 使用净化环境、固定 argv、无 shell，绝不执行 receipt 的 command 字段；
 每个 job 有累计子进程 deadline，进程组 SIGKILL + Linux subreaper 回收子/孙进程，成功 wrapper
 留下的同组子进程也会清理。可信 owner 不得 daemonize/setsid 逃逸，未来此类 owner 需 cgroup 托管；
-当前两个 owner CLI 不启动 daemon。GPG 禁止 autostart，显式 S2K count，不触碰个人 GPG home。
+当前 OC、Notebook 与 OV recovery owner CLI 不启动 daemon。GPG 禁止 autostart，显式 S2K count，不触碰个人 GPG home。
 纯 Python tar/quota/文件 I/O 不具备内核硬截止 SLA；磁盘阻塞和断电仍是 production gate。
 
 ### P5 receipt 身份与解密级验证
@@ -156,11 +193,39 @@ publication 对打包得到的确切 tar 隔离解包并执行真实 owner verif
 校验，设置 `decrypted_verified`，不设置 `restored`。restore 完成同级校验后再执行 owner restore，
 仅成功后设置 `restored` 与 `isolated-owner-restore`。后续失败保留已完成阶段但总状态为 failed/partial。
 
+### OpenViking 灾后恢复目标重定位
+
+旧 sources 内预填的 restore 地址可能随机器丢失。不要修改原 sources 或借 compatibility approval
+改变来源集合；仅 `openviking-content` 的显式 restore 支持独立 `--restore-destination`。
+[目标模板](../../storage/providers/openviking/recovery-destination.example.json) 使用
+`oc.openviking-restore-destination/1`，字段仅 schema、endpoint、root_uri、api_key_file，
+无凭据值；替换 fixture 定位后以0600保存在私密运维目录，新 key 单独安全提供。
+
+1. 保留原 sources/config 和可信捕获 run ID。向现有 restore 命令增加
+`--restore-destination <private-json>`，仍需单一 `--job openviking-content`、
+`--run-id <original-run>`、不存在的 `--target`、`--apply --approved-window`。
+2. 首次预期 non-success，job 回执返回 `reason=destination-approval-required` 与
+`required_destination_approval_sha256`。这一步只验证声明和身份、写审查回执，
+不取回远端包、不读取源/目标 API key、不创建恢复目标。
+3. 人工复核原 manifest/来源身份、旧目标声明和新目标后，在同一请求增加
+`--approve-destination <exact-sha256>`；继续使用**原可信捕获 run ID**，不是失败挑战回执的 ID。
+目标任一字段变化必须重新审批。摘要不是签名，也不代替可信操作员和私密配置边界。
+4. Ops 冻结已批准目标为0600临时文件；owner 再次核验同一审批。原 sources hash、manifest、
+publication 和解密 key_ref 不变。新目标仍须不同于源 endpoint、相同根叶名、远端根不存在，
+旧/新凭据定位均受本地 overlap 保护；只读取实际新目标 key。
+
+Ops 回执记录 `restore_destination_sha256` / `destination_approval_sha256`，owner 标记记录
+`destination_sha256` / `destination_approval_sha256`，不披露原始目标定位或凭据。
+不自动启用生产，不覆盖失败后的部分目标，不绕过现有版本/配置的独立 compatibility gate。
+旧 `oc-owned` / `notebook-tree` 不接受这些参数；不指定时原默认恢复合同不变。
+
 ### 互斥和生产边界
 
 [recovery_locks.py](../../storage/recovery_locks.py) 复用 DB 的 `.migration.lock` 和
 FileStore 的 `.oc-storage/write.lock` 物理文件。schema migrate、owner import apply/activate
-与备份交叉互斥；Context cutover/Desk/Notebook FileStore 写者使用同一个 tree lock。
+与备份交叉互斥；Notebook 及仍适用的 FileStore 写者使用同一个 tree lock。
+历史 Context cutover/本地 Desk writer 已退役；OV owner 使用其 coordination 稳定锁，
+不能以旧本地树锁替代远端停写，也不能把 recovery PENDING 当 operations unknown 自动清掉。
 锁按 parent device/inode/name 固定排序、跨进程、有限等待、永不删除；restore 还锁目标父目录。
 **tree resource 必须是 owner lock root，不能把共享祖先锁的任意子树当独立资源。**
 sources 应只排除 `.oc-storage/write.lock`（附 reason），不能排除整个 owner metadata。

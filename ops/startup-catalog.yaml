@@ -1,5 +1,6 @@
 schema_version: 1
 items:
+  - {id: openviking-runtime, path: storage/providers/openviking/compose.yaml, kind: compose-project, host_role: core, disposition: managed-required, managed_by: core/openviking}
   - {id: core-entry, path: docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
   - {id: core-generated-stack, path: ops/compose/stack.yml, kind: compose-projection, host_role: core, disposition: generated-projection, managed_by: core/default}
   - {id: automation-runtime, path: automation/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}

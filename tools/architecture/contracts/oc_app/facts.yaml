@@ -138,11 +138,11 @@ facts:
     cas/idempotency: revision and capture id
     projection: notebook metadata and search index
     recovery: upstream Git history
-  - fact: workspace
-    owner_module: workspace
+  - fact: desk
+    owner_module: desk
     authority_kind: oc-authority
     authority_location: storage://desk-and-work-unit
-    writer: workspace application
+    writer: desk application
     readers: [distribution, cockpit-read-models]
     transaction: atomic filesystem operation
     cas/idempotency: path policy revision and content digest

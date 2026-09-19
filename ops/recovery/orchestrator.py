@@ -28,9 +28,52 @@ TRUSTED = {
     'storage/storage-ops/recovery.json': ('oc-owned', 'oc-app'),
     'oc_app/modules/notebook/operations/recovery.json':
         ('notebook-tree', 'oc-app/notebook/silverbullet'),
+    'storage/providers/openviking/recovery.json': ('openviking-content', 'openviking'),
 }
 OWNER_CLI = ROOT / 'storage/storage-ops/backup_oc_owned.py'
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
+
+
+def load_openviking_sources(path):
+    # Lazy, static import: cold plan never imports the provider or opens its
+    # source declaration. This loader must validate shape only, not live paths,
+    # endpoint credentials or connectivity (including after source loss).
+    from storage.providers.openviking.recovery import load_sources as provider_load_sources
+    return provider_load_sources(path)
+
+
+def load_openviking_destination(path):
+    # Private shape-only declaration: never open the referenced API key or probe
+    # the destination. Lazy imports also allow cold planning without the provider.
+    from storage.providers.openviking.recovery import load_destination
+    return load_destination(path)
+
+
+def openviking_destination_challenge(sources, manifest_sha256, destination):
+    from storage.providers.openviking.recovery import destination_challenge
+    return destination_challenge(sources, manifest_sha256, destination)
+
+
+# Reviewed code owns BOTH executable and loader selection. Neither configs nor
+# receipts supply a program/module name. Keep OWNER_CLI and load_sources public
+# for existing OC/Notebook callers; the wrapper preserves that loader API too.
+HANDLERS = {
+    'oc-owned': (OWNER_CLI, lambda path: load_sources(path)),
+    'notebook-tree': (OWNER_CLI, lambda path: load_sources(path)),
+    'openviking-content': (ROOT / 'storage/providers/openviking/recovery.py',
+                          load_openviking_sources),
+}
+OWNER_IDENTITIES = {
+    'oc-owned': ('oc-owned', 'storage'),
+    'notebook-tree': ('notebook-dr', 'oc_app/modules/notebook'),
+    'openviking-content': ('openviking-content', 'storage/providers/openviking'),
+}
+
+
+def trusted_handler(handler):
+    if not isinstance(handler, str) or handler not in HANDLERS:
+        raise RecoveryError('untrusted-owner-handler')
+    return HANDLERS[handler]
 
 
 def now():
@@ -113,16 +156,24 @@ def plan(config, selected=(), *, environment=None):
     env = environment or yaml.safe_load((ROOT / 'ops/environments/core.yaml').read_text())
     rows = []
     known = set()
-    for unit in env['units']:
+    # Independent deployment projects remain outside the generated core stack.
+    # Read their owner recipes from the existing declaration, not duplicate units.
+    independent = [project for project in env.get('deployment', {}).get('required_projects', [])
+                   if project.get('recovery')]
+    for unit in [*env['units'], *independent]:
         declaration = unit.get('recovery', {})
         recipe_path = declaration.get('recipe')
         if recipe_path:
             if recipe_path not in TRUSTED:
                 raise RecoveryError('untrusted-owner-recipe')
             recipe = read_json(ROOT / recipe_path)
+            handler, expected_unit = TRUSTED[recipe_path]
+            owner_cli, _ = trusted_handler(handler)
             if ((recipe['handler'], unit['id']) != TRUSTED[recipe_path]
-                    or recipe['unit'] != unit['id']
-                    or recipe['entrypoint'] != OWNER_CLI.relative_to(ROOT).as_posix()
+                    or recipe['unit'] != expected_unit
+                    or (recipe['job_id'], recipe['owner']) != OWNER_IDENTITIES[handler]
+                    or recipe['entrypoint'] != owner_cli.relative_to(ROOT).as_posix()
+                    or recipe.get('verify') != 'verify' or recipe.get('restore') != 'restore'
                     or recipe['schema'] != 'oc.ops-owner-recovery/1'):
                 raise RecoveryError('owner-recipe-mismatch')
             job_id = recipe['job_id']
@@ -146,7 +197,7 @@ def plan(config, selected=(), *, environment=None):
                     state = 'not-configured'
             row = {**recipe, 'required': declaration.get('required', False),
                      'enabled': enabled, 'status': state,
-                     'owner_entry_sha256': payload.digest(OWNER_CLI),
+                     'owner_entry_sha256': payload.digest(owner_cli),
                      'recipe_sha256': payload.digest(ROOT / recipe_path)}
         else:
             row = {'unit': unit['id'], 'required': declaration.get('required', False),
@@ -290,7 +341,10 @@ def previous_job(previous, job_id, current, *, approval=None):
 
 
 def owner(commands, action, settings, bundle, *, manifest=None, target=None):
-    argv = [sys.executable, '-B', str(OWNER_CLI), action, '--root',
+    # Only execute() injects this internal selector after validating the recipe;
+    # load_config rejects it as a user job field. Default retains the old API.
+    owner_cli, _ = trusted_handler(settings.get('_trusted_handler', 'oc-owned'))
+    argv = [sys.executable, '-B', str(owner_cli), action, '--root',
             str(settings['root'] if action == 'backup' else bundle),
             '--sources', str(settings['sources'])]
     if manifest:
@@ -301,13 +355,23 @@ def owner(commands, action, settings, bundle, *, manifest=None, target=None):
         argv += ['--target', str(bundle), '--apply', '--source-stopped']
     if action == 'restore':
         argv += ['--target', str(target), '--apply']
-    result = json.loads(commands.run(argv))
-    if result.get('ok') is not True or result.get('action') != action:
+        if settings.get('_restore_destination') is not None:
+            if settings.get('_trusted_handler') != 'openviking-content':
+                raise RecoveryError('destination-requires-openviking-restore')
+            argv += ['--restore-destination', str(settings['_restore_destination']),
+                     '--approve-destination', settings['_destination_approval']]
+    try:
+        result = json.loads(commands.run(argv))
+    except (ValueError, UnicodeError):
+        raise RecoveryError('invalid-owner-receipt') from None
+    if not isinstance(result, dict) or result.get('ok') is not True or result.get('action') != action:
         raise RecoveryError('invalid-owner-receipt')
     # Never persist arbitrary stdout, owner errors, paths or executable argv.
-    if (not re.fullmatch(r'[0-9a-f]{64}', result.get('manifest_sha256', ''))
+    if (not isinstance(result.get('manifest_sha256'), str)
+            or not re.fullmatch(r'[0-9a-f]{64}', result['manifest_sha256'])
             or type(result.get('payload_bytes')) is not int or result['payload_bytes'] < 0
-            or not re.fullmatch(r'[0-9a-f]{32}', result.get('backup_id', ''))
+            or not isinstance(result.get('backup_id'), str)
+            or not re.fullmatch(r'[0-9a-f]{32}', result['backup_id'])
             or (manifest is not None and result['manifest_sha256'] != manifest)):
         raise RecoveryError('invalid-owner-evidence')
     return {k: result[k] for k in ('manifest_sha256', 'payload_bytes', 'backup_id')}
@@ -315,9 +379,16 @@ def owner(commands, action, settings, bundle, *, manifest=None, target=None):
 
 def resources(settings, recipe, state):
     root = absolute(settings['root'])
-    sources = load_sources(settings['sources'])
+    _, sources_loader = trusted_handler(recipe['handler'])
+    sources = sources_loader(settings['sources'])
     if state == root or state.is_relative_to(root) or root.is_relative_to(state):
         raise RecoveryError('state-source-overlap')
+    if recipe['handler'] == 'openviking-content':
+        # Remote content is NOT a local tree resource. The owner backup checks
+        # root/providers/openviking/coordination and holds its shared FileStore
+        # lock itself. Taking that lock here would deadlock the subprocess.
+        # Ops still holds its job lock and the isolated restore-parent lock.
+        return [], sources
     if recipe['handler'] == 'notebook-tree' and any(r['kind'] != 'tree' for r in sources['resources']):
         raise RecoveryError('notebook-tree-only')
     locks = []
@@ -348,7 +419,8 @@ def private_work(state):
 
 def execute(config, selected=(), *, action='run', run_id=None, target=None,
             apply=False, source_stopped=False, approved_window=False,
-            approve_compatibility=None, verification_level='remote-payload'):
+            approve_compatibility=None, verification_level='remote-payload',
+            restore_destination=None, approve_destination=None):
     if action not in ('run', 'verify', 'restore'):
         raise RecoveryError('invalid-action')
     if verification_level not in ('remote-payload', 'decrypted-owner-verify'):
@@ -356,7 +428,17 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
     if approve_compatibility and (action != 'restore' or not apply or not approved_window
                                   or not re.fullmatch(r'[0-9a-f]{64}', approve_compatibility)):
         raise RecoveryError('compatibility-requires-approved-restore')
+    relocating = restore_destination is not None or approve_destination is not None
+    if relocating and (action != 'restore' or not apply or not approved_window
+                       or restore_destination is None):
+        raise RecoveryError('destination-requires-approved-restore')
+    if relocating and (len(selected) != 1 or selected[0] != 'openviking-content'):
+        raise RecoveryError('destination-requires-openviking-restore')
     declaration = plan(config, selected)
+    if relocating and (len(declaration['jobs']) != 1
+                       or declaration['jobs'][0].get('job_id') != 'openviking-content'
+                       or declaration['jobs'][0].get('handler') != 'openviking-content'):
+        raise RecoveryError('destination-requires-openviking-restore')
     if action in ('run', 'restore') and not (apply and approved_window):
         raise RecoveryError('apply-and-approved-window-required')
     if action == 'run' and not source_stopped:
@@ -413,7 +495,8 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                     lock_paths, sources = resources(settings, recipe, state)
                 else:
                     # Do not touch live paths to validate/restore remote material.
-                    sources = load_sources(settings['sources'])
+                    _, sources_loader = trusted_handler(recipe['handler'])
+                    sources = sources_loader(settings['sources'])
                     lock_paths = []
                 current_identity = identity(config, settings, recipe, sources)
                 pin = None
@@ -426,7 +509,12 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                 frozen_sources = work / 'sources.json'
                 frozen_sources.write_text(json.dumps(sources))
                 frozen_sources.chmod(0o600)
-                owner_settings = {**settings, 'sources': str(frozen_sources)}
+                owner_settings = {**settings, 'sources': str(frozen_sources),
+                                  '_trusted_handler': recipe['handler']}
+                # Internal relocation selectors can only originate below, even
+                # for direct API callers that did not go through load_config().
+                owner_settings.pop('_restore_destination', None)
+                owner_settings.pop('_destination_approval', None)
                 if action != 'run':
                     stage = 'identity'
                     old = previous_job(previous, job_id, current_identity, approval=approve_compatibility)
@@ -435,6 +523,27 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                                capture_run_id=old['capture_run_id'], exported=True, published=True)
                     if approve_compatibility:
                         row['compatibility_approval_sha256'] = approve_compatibility
+                    if relocating:
+                        # Validate the old immutable sources/publication FIRST.
+                        # Relocation is independent of compatibility approval and
+                        # uses precisely the challenge enforced by the owner.
+                        stage = 'destination-approval'
+                        destination = load_openviking_destination(restore_destination)
+                        challenge = openviking_destination_challenge(
+                            sources, evidence['manifest_sha256'], destination)
+                        row['restore_destination_sha256'] = fingerprint(destination)
+                        if approve_destination != challenge:
+                            error = RecoveryError('destination-approval-required')
+                            error.destination_approval_sha256 = challenge
+                            raise error
+                        # Freeze the validated object, never forward the mutable
+                        # operator path or rewrite the original source identity.
+                        with DirectoryBoundary(work).open_dir() as fd:
+                            atomic_replace_at(fd, 'destination.json',
+                                              json.dumps(destination).encode(), mode=0o600)
+                        owner_settings['_restore_destination'] = str(work / 'destination.json')
+                        owner_settings['_destination_approval'] = challenge
+                        row['destination_approval_sha256'] = challenge
                 if pin is not None:
                     stage = 'ssh-preflight'
                     prepare_ssh(commands, config, pub, pin)
@@ -510,6 +619,8 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                        error_type=type(exc).__name__)
             if getattr(exc, 'approval_sha256', None):
                 row['required_compatibility_approval_sha256'] = exc.approval_sha256
+            if getattr(exc, 'destination_approval_sha256', None):
+                row['required_destination_approval_sha256'] = exc.destination_approval_sha256
             if isinstance(exc, KeyboardInterrupt) or (isinstance(exc, RecoveryError) and str(exc) == 'interrupted'):
                 receipt['status'] = 'interrupted'
                 break

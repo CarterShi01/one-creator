@@ -19,6 +19,7 @@ from contexture.server import compile_application
 from oc_app.bootstrap.service import build_service_host
 from oc_app.http_api.routes import HUMAN_ROUTES, HANDS_CONTROL_ROUTES
 from oc_app.hosts.service.main import options_from_environment
+from oc_app.tests.content_fixture import content_fixture
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -61,6 +62,11 @@ def _structure() -> None:
     }
     with tempfile.TemporaryDirectory(prefix="oc-facade-cold-", dir="/tmp") as directory:
         environment["OC_STORAGE_ROOT"] = directory
+        environment.update(OC_OPENVIKING_URL="http://127.0.0.1:1",
+                           OC_OPENVIKING_API_KEY="cold-fixture-no-server",
+                           OC_OPENVIKING_ROOT_URI="viking://resources/oc-content",
+                           OC_OPENVIKING_COORDINATION_DIR=directory + "/coordination",
+                           OC_DESK_OWNER="founder")
         with patch.dict(os.environ, environment, clear=True):
             with patch(
                 "oc_app.bootstrap.service.compile_application",
@@ -71,8 +77,8 @@ def _structure() -> None:
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels is facade.http.module_routes.channels
     assert facade.compiled.index.channels is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 148
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 148
+    assert len(HUMAN_ROUTES) == 150
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 150
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links"),
         ("POST", "/v1/workspaces/observe"),
@@ -82,7 +88,7 @@ def _structure() -> None:
 def _real_process() -> None:
     port = _port()
     base = f"http://127.0.0.1:{port}"
-    with tempfile.TemporaryDirectory(prefix="oc-app-facade-") as directory:
+    with tempfile.TemporaryDirectory(prefix="oc-app-facade-") as directory, content_fixture(directory) as content:
         from oc_app.bootstrap.storage import storage_runtime
         from storage.api import StorageCatalog
         from oc_app.tests.account_sql_fixture import account_store
@@ -95,6 +101,7 @@ def _real_process() -> None:
         writer = store.factory.connect()
         writer.close()  # explicitly exercise startup without a keeper
         environment = dict(os.environ)
+        environment.update(content.environment)
         environment.update({
             "PYTHONPATH": os.pathsep.join((
                 str(REPO), str(REPO / "vendor/contexture"),

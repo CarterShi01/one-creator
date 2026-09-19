@@ -1,0 +1,6 @@
+{
+  "schema": "oc.openviking-restore-destination/1",
+  "endpoint": "http://127.0.0.1:3933",
+  "root_uri": "viking://resources/oc-content",
+  "api_key_file": "/fixture/private/new-restore-api-key"
+}

@@ -17,7 +17,7 @@ from oc_app.modules.founder_communication.adapters import ObjectDbFounderSignalR
 from oc_app.modules.founder_communication.domain import canonical_signal
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.modules.memory.adapters import OpenVikingTaskContextStorage
 from oc_app.modules.goal.adapters import ObjectDbGoalRepository
 from oc_app.modules.goal.domain import Area, Goal
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
@@ -46,7 +46,17 @@ def seed(root: Path) -> None:
     from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
-    from storage.context_cutover import initialize_fresh as initialize_fresh_context
+    from storage import OpenVikingConfig, OpenVikingStore
+    from storage.providers.openviking.operations import BASE_BRANCHES
+
+    config = OpenVikingConfig.from_env()
+    if os.environ.get("OC_DESK_OWNER") != FIXTURE_USER:
+        raise ValueError("system E2E requires its explicit fixture Desk owner")
+    store = OpenVikingStore(config)
+    store.initialize()
+    for branch in BASE_BRANCHES:
+        store.mkdir(branch)
+
     catalog, runtime = configure_storage(storage_root=resolved)
     runtime.initialize()
     activate_sql_storage(
@@ -55,7 +65,8 @@ def seed(root: Path) -> None:
         mode="fresh",
         source_digest="system-e2e-fixture",
     )
-    initialize_fresh_context(catalog, owner=FIXTURE_USER)
+    # Managed content uses the HTTP Store; Notebook initializes its independent
+    # native FileStore below. Project resolve-only discovery needs no file gate.
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
@@ -168,7 +179,7 @@ def seed(root: Path) -> None:
     # Seed the Task-owned evidence and pending metadata that precede a Founder
     # knowledge decision. The browser performs the approval and then reads the
     # resulting durable Project document from its owner surface.
-    task_storage = TaskContextStorage(catalog)
+    task_storage = OpenVikingTaskContextStorage(store)
     findings = task_storage.write(
         FIXTURE_PROJECT,
         "9001",
@@ -190,7 +201,6 @@ def seed(root: Path) -> None:
         return FIXTURE_USER
 
     project_context = ProjectContextStorage(
-        catalog,
         policy=lambda slug: project_repository.project(slug).document_policy,
         authorize=authorize_fixture_project,
     )

@@ -94,12 +94,15 @@ class P3aTests(unittest.TestCase):
         return runtime.relational
 
     def test_schema_upgrade_frozen_v1_v2(self):
-        old=StorageRuntime(path=self.root/'old.db',migrations=registered_schemas()[:16])
+        schemas = registered_schemas()
+        boundary = next(i for i, m in enumerate(schemas) if m.migration_id == 'account.v1')
+        self.assertEqual(boundary, 16)
+        old=StorageRuntime(path=self.root/'old.db',migrations=schemas[:boundary])
         old.initialize()
         with old.relational.read() as c:
             before=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current=storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],4)
+        self.assertEqual(current.upgrade()['registered'],6)
         with current.relational.read() as c:
             after=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).with_name("backup_snapshot.py")
 sys.path.insert(0, str(REPO))
-from storage import Desk  # noqa: E402
+from storage import FileStore  # noqa: E402
 
 
 def main():
@@ -42,11 +42,16 @@ def main():
         base = Path(temporary)
         storage = base / "storage"
         desk_root = storage / "durable/git/desk"
-        desk = Desk(desk_root, "carter", free_reserve_bytes=0)
-        desk.mkdir("notes")
-        written = desk.write("notes/a.txt", b"hello")
-        desk.write("keep.txt", b"keep")
-        desk.trash("notes/a.txt", expected_etag=written["etag"])
+        files = FileStore(desk_root)
+        files.write("keep.txt", b"keep")
+        # Frozen historical payload, not a runtime Desk writer/restore engine.
+        trash = desk_root / ".oc-storage/trash" / ("a" * 32)
+        trash.mkdir(parents=True)
+        (trash / "payload").write_bytes(b"hello")
+        (trash / "meta.json").write_text(json.dumps({
+            "original_path": "notes/a.txt",
+            "etag": "sha256:" + hashlib.sha256(b"hello").hexdigest(),
+        }), encoding="utf-8")
         snapshot = base / "backups/desk-1"
         created, payload = run("--storage-root", storage, "--channel", "desk",
                                "--principal", "carter", "--output", snapshot, "--create")
@@ -106,9 +111,8 @@ def main():
               tampered_payload)
 
         unsafe_root = base / "unsafe-storage"
-        unsafe_desk = Desk(unsafe_root / "durable/git/desk", "carter",
-                           free_reserve_bytes=0)
-        unsafe_desk.write(".env", b"TOKEN=not-real")
+        unsafe_files = FileStore(unsafe_root / "durable/git/desk")
+        unsafe_files.write(".env", b"TOKEN=not-real")
         rejected, rejected_payload = run("--storage-root", unsafe_root, "--channel", "desk",
                                          "--principal", "carter", "--output",
                                          base / "backups/desk-secret", "--create")

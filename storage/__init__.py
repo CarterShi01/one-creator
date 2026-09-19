@@ -6,7 +6,9 @@ from .api import (catalog, collection_path, configured, container_path, describe
                   SchemaMismatch, SqlStorageError, StorageBusy, TransactionError,
                   FileStore, FileConflict, FileTooLarge, FileDurabilityError,
                   FileLockOrderError, FileLockUnavailable, DirectoryBoundary,
-                  UnsafePath, normalize_relative_path)
+                  UnsafePath, normalize_relative_path,
+                  OpenVikingConfig, OpenVikingStore, OpenVikingError,
+                  OpenVikingNotReady, OpenVikingUnknownOutcome)
 from .model import (Backend, BackendFormat, BackendKind, BackendVersioning,
                     Custody, CustodyRole, Durability, Location, Recovery,
                     RecoveryStrategy, Scope, StorageError, StorageLocationError,
@@ -16,10 +18,12 @@ from .activation import (MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
                          StorageActivationError, activate_scope, read_activation,
                          require_activation, revoke_scope, temporary_activated_root,
                          upgrade_v1_activation)
-from .desk import (Desk, DeskAuditError, DeskConflict, DeskError, DeskNotFound,
+from .desk_contract import (DeskAuditError, DeskConflict, DeskError, DeskNotFound,
                    DeskQuotaExceeded, DeskTypeError, desk_ref, parse_desk_ref)
 
 __all__ = [
+    "OpenVikingConfig", "OpenVikingStore", "OpenVikingError",
+    "OpenVikingNotReady", "OpenVikingUnknownOutcome",
     "FileStore", "FileConflict", "FileTooLarge", "FileDurabilityError",
     "FileLockOrderError", "FileLockUnavailable", "DirectoryBoundary",
     "UnsafePath", "normalize_relative_path",
@@ -33,7 +37,7 @@ __all__ = [
     "StorageRootMissing", "StoreSpec", "MEMORY_WORK_SCOPE", "OBJECT_DB_SCOPE", "OC_CORE_SCOPE",
     "PROVIDER_HERMES_SCOPE", "activate_scope", "revoke_scope",
     "temporary_activated_root", "upgrade_v1_activation",
-    "Desk", "DeskAuditError", "DeskConflict", "DeskError", "DeskNotFound",
+    "DeskAuditError", "DeskConflict", "DeskError", "DeskNotFound",
     "DeskQuotaExceeded", "DeskTypeError", "desk_ref", "parse_desk_ref",
     "catalog", "collection_path", "configured", "container_path", "describe", "inventory", "location",
     "provider_home", "read_activation", "require_activation", "root", "spec",

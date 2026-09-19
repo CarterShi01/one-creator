@@ -6,8 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import yaml
-from storage.api import FileStore, StorageCatalog
-from storage.activation import CONTEXT_FILES_SCOPE, require_activation
+from storage.api import OpenVikingNotReady
 from storage.model import validate_scope_value
 
 from oc_app.platform.context_storage import ContextTree
@@ -42,25 +41,32 @@ COLLECTIONS = (*GENRES, "memory", "notes", "resources")
 
 
 class ProjectContextStorage:
-    def __init__(self, catalog: StorageCatalog, *,
+    def __init__(self, *,
                  policy: Callable[[str], ProjectDocumentPolicy] | None = None,
                  workspace: Callable[[str], dict | None] | None = None,
                  authorize: Callable[[str, bool], str] | None = None,
-                 desks=None) -> None:
-        self._catalog = catalog
+                 context_factory: Callable[[str, str, str], ContextTree | None] | None = None,
+                 require_content_ready: Callable[[], None] | None = None) -> None:
         self._genres = {row["id"]: row for row in GENRE_REGISTRY}
         self._policy = policy or (lambda _slug: default_document_policy())
         self._workspace = workspace
         self._authorize = authorize
-        self._desks = desks
+        if context_factory is not None and require_content_ready is None:
+            raise ValueError("injected context factory requires a readiness gate")
+        self._context_factory = context_factory
+        self._require_content_ready = require_content_ready
 
     def _access(self, slug, write=False, *, require_files=True):
         validate_scope_value("project", slug)
-        if require_files:
-            require_activation(CONTEXT_FILES_SCOPE, self._catalog)
         if self._authorize is None:
             raise PermissionError("Project context requires a trusted application authorization callback")
-        return validate_scope_value("principal", self._authorize(slug, write))
+        principal = validate_scope_value("principal", self._authorize(slug, write))
+        if require_files:
+            if self._require_content_ready is not None:
+                self._require_content_ready()
+            else:
+                raise OpenVikingNotReady("Project content requires the OpenViking provider")
+        return principal
 
     def list(self, slug: str, path: str = "", *, limit: int = 200) -> dict:
         principal = self._access(slug)
@@ -137,19 +143,11 @@ class ProjectContextStorage:
                     "Project document is routed to project Git; use native workspace path "
                     + str(target["relative_path"])
                 )
-            location = self._catalog.location("desk.files")
-            root = (location.root / location.relative_path / "projects" / slug
-                    / "documents" / self._genres[collection]["path"])
-            from .desk_context import DeskContextFiles
-            if self._desks is None:
-                raise PermissionError("central Project requires an injected Desk policy factory")
-            files = DeskContextFiles(self._desks.for_principal(principal),
-                                     f"projects/{slug}/documents/{collection}")
-        else:
-            location = self._catalog.location(f"project.{collection}", project=slug)
-            root = location.root / location.relative_path
-            files = FileStore(root)
-        tree = ContextTree(root, ref_prefix=f"project://{slug}/context/{collection}", files=files)
+        if self._context_factory is None:
+            raise OpenVikingNotReady("Project content requires the OpenViking provider")
+        tree = self._context_factory(principal, slug, collection)
+        if tree is None:
+            raise OpenVikingNotReady("remote content route is unavailable; local backend is retired")
         return tree, tail if separator else ""
 
     def _genre_policy(self, slug: str, genre: str):
@@ -163,17 +161,11 @@ class ProjectContextStorage:
 
     def trash(self, slug: str, path: str, *, expected_etag: str) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
-        from .desk_context import DeskContextFiles
-        if not isinstance(tree._files, DeskContextFiles):
-            raise ValueError("only central Project documents support Desk trash")
-        return tree._files.trash(tree._document(relative), expected_etag="sha256:" + expected_etag)
+        return tree.trash(relative, expected_etag=expected_etag)
 
     def restore(self, slug: str, collection: str, trash_id: str) -> dict:
         tree, _ = self._route(slug, collection, principal=self._access(slug, True))
-        from .desk_context import DeskContextFiles
-        if not isinstance(tree._files, DeskContextFiles):
-            raise ValueError("only central Project documents support Desk restore")
-        return tree._files.restore(trash_id)
+        return tree.restore(trash_id)
 
     def _collection_entry(self, slug: str, name: str) -> dict:
         entry = {"ref": f"project://{slug}/context/{name}",

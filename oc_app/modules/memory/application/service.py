@@ -26,6 +26,17 @@ class MemoryApplication:
         )
         return {"entries": rows, "count": len(rows)}
 
+    def search(self, query: str, limit: int = 20) -> dict:
+        actor = self.actor()
+        if not isinstance(query, str) or not query.strip() or len(query) > 2000 or any(ord(c) < 32 for c in query):
+            raise ValueError("query must contain 1..2000 characters without control characters")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        # Even founder never grants enumeration of the mixed-permission parent.
+        hits = self.documents.find(query.strip(), projects=sorted(set(actor.allowed_projects)),
+                                   include_global=True, limit=limit)
+        return dict(query=query.strip(), mode="semantic", hits=hits, count=len(hits))
+
     def read(self, uri: str, byte_budget: int = 256 * 1024) -> dict:
         actor = self.actor()
         try:

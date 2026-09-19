@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 67 / 47 / 291 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 67 / 47 / 293 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -161,8 +161,8 @@ owns: [mcp-role-map]
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `notebook` | Manage Obsidian Vault notes; not Desk or OC Memory. | 0 | 0 | 8 |
-| `desk` | Manage the principal's Central Desk files; Obsidian Vault is notebook. | 0 | 0 | 8 |
-| `memory` | Manage durable Memory; not Goal Context or Project knowledge. | 0 | 0 | 3 |
+| `desk` | Manage the principal's Central Desk files; Obsidian Vault is notebook. | 0 | 0 | 9 |
+| `memory` | Manage durable Memory; not Goal Context or Project knowledge. | 0 | 0 | 4 |
 | `account` | Own platform account truth, session epoch, and admission credentials. | 0 | 0 | 13 |
 | `schedule` | Own scheduled-work semantics and provider-job ownership. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only, owner-scoped change receipts. | 0 | 0 | 1 |

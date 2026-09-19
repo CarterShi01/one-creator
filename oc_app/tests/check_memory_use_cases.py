@@ -1,17 +1,14 @@
 """Memory adapter preserves scoped authorization and append-only Markdown output."""
 
 import tempfile
-from pathlib import Path
-
-from storage.api import StorageCatalog
-
-from oc_app.modules.memory.adapters import MarkdownMemoryRepository
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.memory.application import append, list_metadata, read
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="oc-app-memory-") as directory:
-        repository = MarkdownMemoryRepository(StorageCatalog(storage_root=Path(directory)))
+    with (tempfile.TemporaryDirectory(prefix="oc-app-memory-") as directory,
+          content_fixture(directory) as content):
+        repository = content.memory
         append(repository, "memory://project/one-creator", "remember scope", title="Migration", allowed_projects=("one-creator",))
         assert "remember scope" in read(repository, "memory://project/one-creator", allowed_projects=("one-creator",))["body"]
         append(repository, "memory://global/global-notes.md", "team note")

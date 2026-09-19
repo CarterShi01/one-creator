@@ -12,6 +12,16 @@ CHECKS = (
     "check_memory_use_cases", "check_memory_append_domain", "check_notebook_adapter",
     "check_notebook_domain", "check_notebook_surface", "check_platform_boundaries",
 )
+CONTENT_CHECKS = (
+    "storage.providers.openviking.test_openviking",
+    "storage.providers.openviking.test_operations",
+    "storage.providers.openviking.test_pack",
+    "storage.providers.openviking.test_recovery",
+    "oc_app.tests.check_openviking_content",
+    "oc_app.tests.check_content_retirement",
+    "oc_app.tests.check_managed_content",
+    "oc_app.tests.check_content_search",
+)
 
 
 def main():
@@ -23,21 +33,22 @@ def main():
         env.update(OC_STORAGE_ROOT=temporary, OC_PLATFORM_ROOT=temporary + "/platform",
                    OC_NOTEBOOK_DIR=temporary + "/vault", HOME=temporary + "/home",
                    TMPDIR="/tmp", PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1")
-        for name in CHECKS:
-            result = subprocess.run([sys.executable, "-B", "-m", "oc_app.tests." + name],
+        modules = tuple("oc_app.tests." + name for name in CHECKS) + CONTENT_CHECKS
+        for name in modules:
+            result = subprocess.run([sys.executable, "-B", "-m", name],
                                     cwd=REPO, env=env, text=True, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT)
             print(("PASS " if result.returncode == 0 else "FAIL ") + name, flush=True)
             if result.returncode:
                 failed.append(name)
                 print(result.stdout, flush=True)
-        # The existing dynamic batch includes selftest_files without removing
-        # any of the 47 pre-P2c cases. Its count should increase, never decrease.
+        # General FileStore and recovery coverage remains in the dynamic batch;
+        # content authority contracts run above against OpenViking, not local Desk.
         result = subprocess.run([sys.executable, "-B", "storage/storage-ops/verify_oc_sql_batch.py"],
                                 cwd=REPO, env=env)
         if result.returncode:
             failed.append("complete SQL/storage batch")
-    print(f"FILE BUSINESS {len(CHECKS)}; FAILED {failed}", flush=True)
+    print(f"FILE BUSINESS {len(CHECKS)}; CONTENT {len(CONTENT_CHECKS)}; FAILED {failed}", flush=True)
     return int(bool(failed))
 
 

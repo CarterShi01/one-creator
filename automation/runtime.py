@@ -19,13 +19,13 @@ from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepo
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.modules.memory.adapters import OpenVikingTaskContextStorage
 from oc_app.modules.founder_communication.adapters import (
     BoundFounderSignalSink, ObjectDbFounderSignalRepository,
 )
 from oc_app.modules.founder_communication.api import FounderCommunicationActor
 from oc_app.modules.founder_communication.application import FounderCommunicationApplication
-from storage.api import StorageCatalog
+from storage.api import StorageCatalog, OpenVikingConfig, OpenVikingStore
 from oc_app.bootstrap.storage import configure_storage
 from substrate.machines.adapters import MachineDeclarationRepository
 
@@ -125,7 +125,7 @@ def build_automation_control_application(
 def build_automation_application(*, object_db_path: str | Path | None = None,
                                  principal: str = "automation://prefect",
                                  storage_catalog=None, sql_runtime=None,
-                                 storage_root=None) -> TaskAutomationApplication:
+                                 storage_root=None, content_store=None) -> TaskAutomationApplication:
     """Build only the authorities needed by the resident Prefect worker."""
 
     catalog, runtime = configure_storage(path=object_db_path, storage_root=storage_root,
@@ -133,11 +133,12 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     factory = runtime.relational
     projects = ObjectDbProjectRepository(factory=factory)
     team = _team(principal, factory)
+    content = content_store if content_store is not None else OpenVikingStore(OpenVikingConfig.from_env())
     work = WorkApplication(
         KanboardWorkStore(),
         actor=lambda: WorkActor(principal_id=principal, founder=True),
         project_lookup=projects.project, team=team,
-        context_storage=TaskContextStorage(catalog),
+        context_storage=OpenVikingTaskContextStorage(content),
         plan_receipts=ObjectDbPlanReceiptRepository(factory=factory),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )

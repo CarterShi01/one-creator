@@ -5,9 +5,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from storage.api import StorageCatalog
-
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.memory.domain import task_context_ref
 from oc_app.modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
@@ -43,7 +41,8 @@ class Signals:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="oc-project-knowledge-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-project-knowledge-") as directory,
+          content_fixture(directory) as content):
         root = Path(directory)
         db = root / "oc.db"
         from oc_app.bootstrap.storage import storage_runtime
@@ -57,11 +56,7 @@ def main() -> int:
             description="Knowledge promotion contract test.",
             area="product", goals=["ship"],
         )
-        catalog = StorageCatalog(storage_root=root)
-        from storage.context_cutover import initialize_fresh
-        from oc_app.modules.workspace.adapters import DeskFactory
-        initialize_fresh(catalog, owner="founder")
-        task_storage = TaskContextStorage(catalog)
+        task_storage = content.tasks
         work = WorkApplication(
             MemoryStore(),
             actor=lambda: WorkActor("agent", allowed_projects=("demo",)),
@@ -83,8 +78,10 @@ def main() -> int:
             body="The stable API uses one reviewed entry point.\n",
         )
         project_context = ProjectContextStorage(
-            catalog, policy=lambda slug: project_repository.project(slug).document_policy,
-            desks=DeskFactory(catalog), authorize=lambda slug, write: actor[0].principal_id,
+            policy=lambda slug: project_repository.project(slug).document_policy,
+            context_factory=content.project_context_factory,
+            require_content_ready=content.store.require_ready,
+            authorize=lambda slug, write: actor[0].principal_id,
             workspace=lambda _slug: {
                 "workspace_ref": "workspace://demo", "machine_ref": "machine://sg2",
                 "workspace": "/srv/demo", "verification": "confirmed",

@@ -393,13 +393,15 @@ class TransactionTests(unittest.TestCase):
             services = ApplicationServices(storage_catalog=self.catalog, sql_runtime=self.runtime)
             worker = build_information_delivery_worker(worker_id="test", batch_size=1,
                                                        storage_catalog=self.catalog, sql_runtime=self.runtime)
-            automation = build_automation_application(storage_catalog=self.catalog, sql_runtime=self.runtime)
+            from storage import OpenVikingStore
+            automation = build_automation_application(storage_catalog=self.catalog, sql_runtime=self.runtime,
+                                                      content_store=OpenVikingStore())
             self.assertIs(worker.store._factory, self.factory)
             self.assertIs(automation.repository.factory, self.factory)
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.work_api.plan_receipts, services.audit_api.repository,
                              services.information_api.repository]
-            self.assertEqual(len(repositories), 16)  # existing 15 plus Account binding
+            self.assertEqual(len(repositories), 17)  # existing 15 plus Account and Notifications
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):
@@ -415,8 +417,13 @@ class TransactionTests(unittest.TestCase):
 
     def test_v1_frozen_upgrade_requeues_only_claims(self):
         legacy_path = Path(self.temp.name) / "legacy.db"
-        frozen = tuple(m for m in registered_schemas() if m.baseline)
+        # The historical v1 image ends at messaging.v1. Later baseline-capable
+        # migrations are not part of that old image or a valid ledger prefix.
+        schemas = registered_schemas()
+        boundary = next(i for i, m in enumerate(schemas) if m.migration_id == "messaging.v2")
+        frozen = schemas[:boundary]
         self.assertEqual(len(frozen), 15)
+        self.assertTrue(all(m.baseline for m in frozen))
         old = StorageRuntime(path=legacy_path, migrations=frozen)
         old.initialize()
         with old.relational.transaction() as conn:
@@ -426,7 +433,7 @@ class TransactionTests(unittest.TestCase):
         current = storage_runtime(legacy_path)
         with self.assertRaises(SchemaMismatch):
             current.check()
-        self.assertEqual(current.upgrade()["registered"], 5)
+        self.assertEqual(current.upgrade()["registered"], 7)  # Includes Account recovery and Notifications.
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)
@@ -471,7 +478,7 @@ class TransactionTests(unittest.TestCase):
         verifiers = auth.verifier.verifiers
         self.assertEqual(len(verifiers), 2)
         for verifier in verifiers:
-            self.assertIs(verifier.project_api.repository.factory, self.factory)
+            self.assertIs(verifier.project_api.factory, self.factory)
         # A second assembly cannot retarget an existing verifier's Project view.
         other = AccountStore(factory=self.factory)
         for verifier in verifiers:
@@ -481,7 +488,13 @@ class TransactionTests(unittest.TestCase):
     def test_service_compile_uses_supplied_runtime_without_io(self):
         from contexture.server import ContextureOptions
         from oc_app.bootstrap.service import build_service_host
-        with patch("sqlite3.connect", side_effect=AssertionError("cold service DB")), \
+        environment = {"OC_OPENVIKING_URL": "http://127.0.0.1:1",
+                   "OC_OPENVIKING_API_KEY": "cold-contract-fixture",
+                   "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
+                   "OC_OPENVIKING_COORDINATION_DIR": str(Path(self.temp.name) / "coord"),
+                   "OC_DESK_OWNER": "founder", "OC_CONTENT_PROVIDER": "openviking"}
+        with patch.dict(os.environ, environment), \
+            patch("sqlite3.connect", side_effect=AssertionError("cold service DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold service network")):
             host = build_service_host(
                 ContextureOptions(transport="streamable-http", host="127.0.0.1", port=8932),

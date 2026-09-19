@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import copy
 import io
@@ -51,11 +52,74 @@ class PreflightTests(unittest.TestCase):
             tables.update(re.findall(r"CREATE TABLE (?:IF NOT EXISTS\s+)?(\w+)", text))
         declared = {table for row in self.document["datasets"] if row["dataset_id"].startswith("sql.")
                     for table in row["schema_or_format"]}
-        from oc_app.modules.team.adapters.sql_state import SQL as team_sql
-        from oc_app.modules.team.adapters.sql_usage import SQL as usage_sql
-        tables.update(re.findall(r"CREATE TABLE (\w+)", team_sql + usage_sql))
+        # Inspect declarations only: do not import business/provider modules.
+        team_text = (p.REPO / "oc_app/modules/team/adapters/sql_state.py").read_text(encoding="utf-8")
+        team_tree = ast.parse(team_text)
+        kinds = next(node.value for node in team_tree.body if isinstance(node, ast.Assign)
+                     and any(isinstance(target, ast.Name) and target.id == "KINDS"
+                             for target in node.targets))
+        self.assertIn("CREATE TABLE oc_team_{kind} (", team_text)
+        self.assertIn("for kind in KINDS", team_text)
+        team_sql = team_text
+        for kind in ast.literal_eval(kinds):
+            team_sql += team_text.replace("{kind}", kind)
+        usage_sql = (p.REPO / "oc_app/modules/team/adapters/sql_usage.py").read_text(encoding="utf-8")
+        tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", team_sql + usage_sql))
         self.assertEqual(declared, tables)
-        self.assertEqual(len(declared), 48)
+        # Source inventory: ObjectDB 24 + Hands 1 + Messaging 2 + Account 8
+        # + Schedule 2 + Team 11 + Usage 4; no Storage migration ledger.
+        self.assertEqual(len(tables), 52)
+        self.assertEqual(len(declared), 52)
+
+    def test_account_recovery_keeps_original_rows_in_shared_sqlite_backup(self):
+        account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")
+        self.assertTrue({"oc_account_bootstrap_grant", "oc_account_password_reset_grant",
+                         "oc_account_password_reset_request"} <= set(account["schema_or_format"]))
+        self.assertEqual(account["owner"], "account")
+        self.assertEqual(account["sensitivity"], "credential-digests")
+        self.assertEqual(account["backup_recipe"], "sqlite")
+        self.assertEqual(account["resource_ids"], ["store:oc.object-db"])
+        for access in ("readers", "writers"):
+            self.assertIn("oc_app/modules/account/adapters/users.py", account[access])
+
+    def test_notification_owner_registration_and_whole_db_backup(self):
+        row = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.notifications")
+        adapter = "oc_app/modules/notifications/adapters/push.py"
+        for key, expected in {
+            "owner": "notification", "schema_or_format": ["notification_subscription"],
+            "store_ids": ["oc.object-db"], "resource_ids": ["store:oc.object-db"],
+            "authority_kind": "authority", "media": "sqlite", "backup_recipe": "sqlite",
+            "sensitivity": "secret", "evidence_refs": ["app"],
+            "readers": [adapter], "writers": [adapter], "migration_batch": "notification.v1",
+        }.items():
+            with self.subTest(field=key):
+                self.assertEqual(row[key], expected)
+        # Static wiring checks: never import push/pywebpush, call bootstrap,
+        # instantiate repositories, connect to SQLite or inspect live data.
+        bootstrap = ast.parse((p.REPO / "oc_app/bootstrap/storage.py").read_text(encoding="utf-8"))
+        registration = next(node for node in bootstrap.body if isinstance(node, ast.FunctionDef)
+                            and node.name == "registered_schemas")
+        self.assertTrue(any(isinstance(node, ast.ImportFrom)
+                            and node.module == "oc_app.modules.notifications.adapters"
+                            and any(alias.name == "schema_contributions" and alias.asname == "notification_schemas"
+                                    for alias in node.names) for node in registration.body))
+        returned = next(node.value for node in registration.body if isinstance(node, ast.Return))
+        self.assertTrue(any(isinstance(node, ast.Starred) and isinstance(node.value, ast.Call)
+                            and isinstance(node.value.func, ast.Name)
+                            and node.value.func.id == "notification_schemas" for node in returned.elts))
+        exports = ast.parse((p.REPO / "oc_app/modules/notifications/adapters/__init__.py").read_text(encoding="utf-8"))
+        self.assertTrue(any(isinstance(node, ast.ImportFrom) and node.module == "push" and node.level == 1
+                            and any(alias.name == "schema_contributions" and alias.asname is None
+                                    for alias in node.names) for node in exports.body))
+        source = ast.parse((p.REPO / adapter).read_text(encoding="utf-8"))
+        contribution = next(node for node in source.body if isinstance(node, ast.FunctionDef)
+                            and node.name == "schema_contributions")
+        migrations = [node for node in ast.walk(contribution) if isinstance(node, ast.Call)
+                      and isinstance(node.func, ast.Name) and node.func.id == "Migration"]
+        self.assertEqual(len(migrations), 1)
+        self.assertEqual([ast.literal_eval(arg) for arg in migrations[0].args[:3]],
+                         [row["migration_batch"], row["owner"], 1])
+        self.assertEqual(migrations[0].args[3].id, "NOTIFICATION_SCHEMA_SQL")
 
     def test_duplicate_dataset_rejected(self):
         document = copy.deepcopy(self.document)
@@ -66,6 +130,8 @@ class PreflightTests(unittest.TestCase):
     def test_only_explicit_json_recipe_references_allowed(self):
         p.source_reference("oc_app/modules/notebook/operations/recovery.json")
         p.source_reference("storage/storage-ops/recovery.json")
+        p.source_reference("storage/providers/openviking/recovery.json")
+        p.source_reference("storage/providers/openviking/recovery.py")
         for ref in ("storage/core/oc-owned-resources.json", "oc_app/providers/private.json"):
             with self.assertRaises(p.Invalid):
                 p.source_reference(ref)
@@ -95,6 +161,16 @@ class PreflightTests(unittest.TestCase):
         document["datasets"][0]["store_ids"] = ["provider.hermes.home"]
         with self.assertRaisesRegex(p.Invalid, "excluded_store"):
             p.validate_registry(document)
+
+    def test_only_public_oc_owned_provider_operation_references_allowed(self):
+        for ref in p.PROVIDER_SOURCE_REFS:
+            p.source_reference(ref)
+        for ref in ("storage/providers/openviking/store.py", "storage/providers/openviking/config.example.json",
+                    "oc_app/providers/private.py"):
+            with self.assertRaises(p.Invalid):
+                p.source_reference(ref)
+        with self.assertRaises(p.Invalid):
+            p.source_bindings(self.document, ["store:desk.files=providers/openviking/home"])
 
     def test_no_default_root_or_environment_lookup(self):
         poison = {"OC_STORAGE_ROOT": str(self.root / "secret-live"),

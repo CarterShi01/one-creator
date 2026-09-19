@@ -96,12 +96,15 @@ class Tests(unittest.TestCase):
         return plan
 
     def test_frozen_eighteen_upgrade(self):
-        old = StorageRuntime(path=self.root/'old.db',migrations=registered_schemas()[:18])
+        schemas = registered_schemas()
+        boundary = next(i for i, m in enumerate(schemas) if m.migration_id == 'team.v1')
+        self.assertEqual(boundary, 18)
+        old = StorageRuntime(path=self.root/'old.db',migrations=schemas[:boundary])
         old.initialize()
         with old.relational.read() as c:
             before = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current = storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],2)
+        self.assertEqual(current.upgrade()['registered'],4)
         with current.relational.read() as c:
             after = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

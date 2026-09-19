@@ -128,7 +128,7 @@ Outbox/Inbox 模型和投递/租约逻辑继续归 [oc_app/platform/messaging/](
 | Work/Memory Task 上下文 | [task_context.py](../../oc_app/modules/memory/adapters/task_context.py) | 统一文件访问；它不是 ProjectContextStorage 的同一条目录路由 |
 | Memory 正文 | [markdown_repository.py](../../oc_app/modules/memory/adapters/markdown_repository.py) | append、按 heading 编辑、锁/CAS 统一，内容不迁 SQL |
 | Notebook | [markdown_git.py](../../oc_app/modules/notebook/adapters/markdown_git.py) | 注入 native root 和文件能力，保留 Markdown/mtime-CAS 兼容、移动、trash、capture |
-| Workspace / Desk | [desk.py](../../oc_app/modules/workspace/adapters/desk.py)、[Workspace service](../../oc_app/modules/workspace/application/service.py) | 主要是 factory 接线与保证回归；不改变 founder-only 权限规则 |
+| Desk | [desk.py](../../oc_app/modules/desk/adapters/desk.py)、[Desk service](../../oc_app/modules/desk/application/service.py) | 主要是 factory 接线与保证回归；不改变 founder-only 权限规则 |
 
 修改的是 OC 读写这些内容的实现，不要求 Obsidian、SilverBullet 或外部编辑器遵循 OC 私有锁。
 原生直接编辑的内容仍有明确的并发/备份边界；不以统一之名关闭这项能力。

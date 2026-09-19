@@ -38,7 +38,7 @@ def _refs(value: object, field: str, schemes: frozenset[str]) -> list[str]:
         if ref.startswith("desk://") and "desk" in schemes:
             # Desk paths are percent-encoded (including Unicode and spaces).
             # Validate with its own strict semantic parser, not a relaxed regex.
-            from storage.desk import parse_desk_ref, desk_ref
+            from storage.desk_contract import parse_desk_ref, desk_ref
             try:
                 principal, path = parse_desk_ref(ref)
                 if desk_ref(principal, path) != ref:

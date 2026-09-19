@@ -11,7 +11,7 @@ from ..capabilities.project_intent import ProjectIntentRole
 from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.team import Team
 from ..capabilities.notebook import NotebookRole
-from ..capabilities.workspace import DeskRole
+from ..capabilities.desk import DeskRole
 from ..capabilities.memory import ProjectMemoryRole
 from ..capabilities.account import AccountRole
 from ..capabilities.schedule import ScheduleRole

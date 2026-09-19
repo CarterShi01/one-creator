@@ -53,7 +53,7 @@ provider/native 内部或 owner 归属，没有创建 source/service registry。
    writer `initialize()` 显式预置；根不存在保持 FileNotFound/Context 空树，已初始化空树为空，
    已存在无锁根报 capability error，绝不无锁读。真实 UID chmod 与独立 bind-ro mount 中
    Notebook、ProjectContext 和 Workspace Desk 普通 read/list 成功，写入被 OS 拒绝；缺锁不创建。
-   [DeskFactory](../../oc_app/modules/workspace/adapters/desk.py) 对已激活根用不初始化构造，
+   [DeskFactory](../../oc_app/modules/desk/adapters/desk.py) 对已激活根用不初始化构造，
    不在读请求 chmod/mkdir；root identity/private owner 检查保留。普通 writer 首次需要 trash 时才创建。
 
 6. **move 双名不是 bug，不改 link/unlink 合同。**

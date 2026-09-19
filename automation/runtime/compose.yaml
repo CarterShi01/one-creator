@@ -74,6 +74,13 @@ services:
       - PYTHONUNBUFFERED=1
       - PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture
       - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+      # Same sole body runtime and coordination lock as oc-app; never local.
+      - OC_CONTENT_PROVIDER=openviking
+      - OC_OPENVIKING_URL=${OC_OPENVIKING_URL:?explicit OpenViking endpoint required}
+      - OC_OPENVIKING_API_KEY=${OC_OPENVIKING_API_KEY:?OpenViking API key required}
+      - OC_OPENVIKING_ROOT_URI=${OC_OPENVIKING_ROOT_URI:?explicit OpenViking resource root required}
+      - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
+      - OC_DESK_OWNER=${OC_DESK_OWNER:?explicit Desk owner required}
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
       - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
       - OC_HANDS_PROVIDER=omnigent

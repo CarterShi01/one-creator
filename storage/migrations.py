@@ -223,9 +223,14 @@ def migrate(factory: SQLiteFactory, *, initialize: bool = False) -> dict:
                     pending = factory.registry.migrations
                     baseline = bool(objects)
                     if baseline:
-                        baseline_migrations = tuple(m for m in pending if m.baseline)
-                        if pending[:len(baseline_migrations)] != baseline_migrations:
-                            raise SchemaMismatch("baseline must be a frozen migration prefix")
+                        # Only the initial contiguous baseline belongs to the
+                        # ledgerless historical image. Later baseline-capable
+                        # owners cannot extend that image across versioned DDL.
+                        # Preserve every existing migration identity/checksum.
+                        boundary = next((i for i, m in enumerate(pending) if not m.baseline), len(pending))
+                        baseline_migrations = pending[:boundary]
+                        if not baseline_migrations:
+                            raise SchemaMismatch("no frozen baseline prefix for existing database")
                         known = factory.registry.validate_schema(connection, baseline_migrations)
                         protected = set(objects) - set(known)
                         baseline_ids = {m.migration_id for m in baseline_migrations}

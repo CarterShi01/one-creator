@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "ops" / "startup-catalog.yaml"
 ENVIRONMENT = ROOT / "ops" / "environments" / "core.yaml"
 DISPOSITIONS = {
-    "managed-entry", "generated-projection", "managed-fragment", "managed-optional",
+    "managed-entry", "generated-projection", "managed-fragment", "managed-optional", "managed-required",
     "external-role", "preview", "reference", "deprecated-copy",
 }
 DEPRECATED_COPY_OWNERS = {
@@ -124,6 +124,11 @@ def main() -> int:
         assert item, f"core environment path missing from startup catalog: {path}"
         assert item["disposition"].startswith("managed") or item["disposition"] == "generated-projection"
         assert item["host_role"] == "core"
+    provider = by_path["storage/providers/openviking/compose.yaml"]
+    assert provider["disposition"] == "managed-required"
+    deployment = yaml.safe_load(ENVIRONMENT.read_text(encoding="utf-8"))["deployment"]
+    assert "openviking" not in deployment.get("optional_features", {})
+    assert any(project["id"] == "openviking" for project in deployment["required_projects"])
     print(f"Startup catalog selftest: PASS ({len(items)} items)")
     return 0
 

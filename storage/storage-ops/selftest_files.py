@@ -19,7 +19,6 @@ sys.path.insert(0, str(REPO))
 
 from storage import (DirectoryBoundary, FileConflict, FileDurabilityError,
                      FileLockOrderError, FileStore, FileTooLarge, UnsafePath)
-from storage.desk import Desk
 from storage.files import lock_at
 
 
@@ -71,7 +70,7 @@ class FilesTests(unittest.TestCase):
         runtime = StorageRuntime.from_catalog(catalog, migrations=[])
         with mock.patch("os.open", side_effect=AssertionError("cold file I/O")):
             self.assertIs(runtime.catalog, catalog)
-            capability = runtime.files("desk.files")
+            capability = runtime.files("desk.files", purpose="recovery")
         self.assertFalse(absent.exists())
         self.assertIsInstance(capability, FileStore)
         with self.assertRaises(ValueError):
@@ -79,7 +78,7 @@ class FilesTests(unittest.TestCase):
         from oc_app.bootstrap.storage import configure_storage
         selected, assembled = configure_storage(storage_root=absent)
         self.assertIs(assembled.catalog, selected)
-        self.assertIsInstance(assembled.files("desk.files"), FileStore)
+        self.assertIsInstance(assembled.files("desk.files", purpose="recovery"), FileStore)
         self.assertFalse(absent.exists())
 
     def test_cas_and_mtime_compatibility(self):
@@ -148,31 +147,12 @@ class FilesTests(unittest.TestCase):
             with lock_at(fd, "a.lock"), lock_at(fd, "b.lock"):
                 pass
 
-    def test_desk_project_subtree_same_process_lock_protocol(self):
-        from storage.api import StorageCatalog
-        from oc_app.modules.project.context_storage import ProjectContextStorage
-        catalog = StorageCatalog(storage_root=Path(self.tmp.name))
-        from storage.context_cutover import initialize_fresh
-        from oc_app.modules.workspace.adapters import DeskFactory
-        initialize_fresh(catalog, owner="founder")
-        central = catalog.location("desk.files").path
-        desk = Desk(central, "founder", free_reserve_bytes=0)
-        project = ProjectContextStorage(catalog, desks=DeskFactory(catalog),
-                        authorize=lambda slug, write: "founder")
-        with desk._locked():
-            project.write("demo", "design/test.md", "project", expected_etag=None)
-            row = desk.read("projects/demo/documents/design/test.md")
-            self.assertEqual(row["data"], b"project")
-            self.assertEqual(project.read("demo", "design/test.md", byte_budget=100)["etag"],
-                             row["etag"].removeprefix("sha256:"))
-
-    def test_desk_blocks_cross_process_capability_and_fork_reset(self):
-        desk = Desk(self.root, "founder", free_reserve_bytes=0)
+    def test_files_blocks_cross_process_capability_and_fork_reset(self):
         # fork while holding lock: child drops inherited fd/registry, must wait.
         context = multiprocessing.get_context("fork")
         attempted, acquired = context.Event(), context.Event()
         child = context.Process(target=lock_worker, args=(str(self.root), attempted, acquired))
-        with desk._locked():
+        with self.files.locked():
             child.start()
             self.assertTrue(attempted.wait(5))
             self.assertFalse(acquired.wait(0.15))
@@ -379,39 +359,6 @@ class FilesTests(unittest.TestCase):
         self.assertEqual((self.root / "body.md").read_bytes(), b"old")
         self.assertEqual((self.root / "target.md").read_bytes(), b"old")
 
-    def test_desk_trash_post_move_failure_keeps_metadata_and_quota(self):
-        desk = Desk(self.root, "founder", free_reserve_bytes=0)
-        original = desk.stat("body.md")
-        real_rename = os.rename
-        moved = False
-        def rename(*args, **kwargs):
-            nonlocal moved
-            result = real_rename(*args, **kwargs)
-            moved = True
-            return result
-        real_sync = DirectoryBoundary.fsync_dir
-        def sync(fd):
-            if moved: raise OSError(errno.EIO, "after trash rename")
-            real_sync(fd)
-        with (mock.patch("storage.desk.os.rename", side_effect=rename),
-              mock.patch.object(DirectoryBoundary, "fsync_dir", side_effect=sync)):
-            with self.assertRaises(FileDurabilityError) as caught:
-                desk.trash("body.md", expected_etag=original["etag"])
-        trash_id = caught.exception.trash_id
-        item = self.root / ".oc-storage/trash" / trash_id
-        self.assertTrue((item / "meta.json").exists())
-        self.assertEqual((item / "payload").read_bytes(), b"old")
-        self.assertEqual(desk._usage_locked(), 3)
-        self.assertEqual(desk.restore(trash_id)["etag"], original["etag"])
-
-    def test_desk_trash_pre_move_failure_retains_original(self):
-        desk = Desk(self.root, "founder", free_reserve_bytes=0)
-        with mock.patch("storage.desk.os.rename", side_effect=OSError(errno.EACCES, "rename")):
-            with self.assertRaises(OSError):
-                desk.trash("body.md", expected_etag=desk.stat("body.md")["etag"])
-        self.assert_old_clean()
-        self.assertEqual(list((self.root / ".oc-storage/trash").iterdir()), [])
-
     def test_legacy_forwarders_share_implementation_and_reentrant_lock(self):
         import importlib.util
         import storage
@@ -453,7 +400,6 @@ class FilesTests(unittest.TestCase):
     def test_retired_mechanics_and_bounded_listing(self):
         import ast
         for relative in ("oc_app/platform/context_storage.py",
-                         "oc_app/modules/memory/adapters/markdown_repository.py",
                          "oc_app/modules/notebook/adapters/markdown_git.py"):
             source = (REPO / relative).read_text()
             tree = ast.parse(source)
@@ -468,49 +414,46 @@ class FilesTests(unittest.TestCase):
         with mock.patch.object(self.files, "read", side_effect=read):
             self.assertEqual(len(self.files.list(limit=1, hash_content=True)), 1)
 
-    def test_memory_heading_and_plain_append_share_lock(self):
-        from concurrent.futures import ThreadPoolExecutor
+    def test_scope7_local_sources_require_explicit_recovery_purpose(self):
+        from storage import StorageRuntime
         from storage.api import StorageCatalog
-        from oc_app.modules.memory.adapters.markdown_repository import MarkdownMemoryRepository
-        from oc_app.modules.memory.domain import MemoryRef
-        catalog = StorageCatalog(storage_root=Path(self.tmp.name))
-        repo = MarkdownMemoryRepository(catalog)
-        ref = MemoryRef("project", "demo")
-        def append(index):
-            if index % 2:
-                return repo.append_under_heading(ref, "## Heading", "- unique-heading-entry")
-            return repo.append(ref, f"plain-entry-{index}")
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(append, range(16)))
-        body = repo.read(ref, byte_budget=10000)["body"]
-        self.assertEqual(body.count("- unique-heading-entry"), 1)
-        self.assertEqual(body.count("## Heading"), 1)
-        for index in range(0, 16, 2): self.assertIn(f"plain-entry-{index}", body)
+        from storage.model import StorageLocationError
+        absent = Path(self.tmp.name) / "recovery-only"
+        catalog = StorageCatalog(storage_root=absent)
+        runtime = StorageRuntime.from_catalog(catalog, migrations=[])
+        scopes = (("desk.files", {}), ("memory.global", {}),
+                  ("project.memory", {"project": "demo"}),
+                  ("memory.task-context", {"project": "demo"}),
+                  ("project.notes", {"project": "demo"}),
+                  ("project.resources", {"project": "demo"}),
+                  ("goal.context", {"goal": "demo"}))
+        for store_id, scope in scopes:
+            with self.subTest(store_id=store_id):
+                with self.assertRaises(StorageLocationError):
+                    catalog.location(store_id, **scope)
+                with self.assertRaises(StorageLocationError):
+                    runtime.files(store_id, **scope)
+                location = catalog.location(store_id, purpose="recovery", **scope)
+                files = runtime.files(store_id, purpose="recovery", **scope)
+                self.assertIsInstance(files, FileStore)
+                self.assertEqual(files.root, location.path)
+                self.assertFalse(location.custody.normal_read)
+        self.assertFalse(absent.exists(), "recovery addressing must remain cold")
 
-    def test_context_catalog_does_not_resolve_away_symlinks(self):
+    def test_recovery_context_does_not_resolve_away_symlinks(self):
         from storage.api import StorageCatalog
-        from oc_app.modules.goal.context_storage import GoalContextStorage
+        from storage import StorageRuntime
+        from oc_app.platform.context_storage import ContextTree
         catalog = StorageCatalog(storage_root=Path(self.tmp.name))
-        location = catalog.location("goal.context", goal="demo")
+        runtime = StorageRuntime.from_catalog(catalog, migrations=[])
+        location = catalog.location("goal.context", goal="demo", purpose="recovery")
         location.path.parent.mkdir(parents=True)
         location.path.symlink_to(self.root, target_is_directory=True)
         with self.assertRaises(UnsafePath):
-            GoalContextStorage(catalog).write("demo", "body.md", "unsafe", expected_etag=None)
+            files = runtime.files("goal.context", goal="demo", purpose="recovery")
+            ContextTree(location.path, ref_prefix="context://fixture", files=files).write(
+                "body.md", "unsafe", expected_etag=None)
         self.assert_old_clean()
-
-    def test_restore_post_move_failure_keeps_receipt(self):
-        desk = Desk(self.root, "founder", free_reserve_bytes=0)
-        receipt = desk.trash("body.md", expected_etag=desk.stat("body.md")["etag"])
-        real_sync = DirectoryBoundary.fsync_dir
-        def fail_after_move(fd):
-            if (self.root / "body.md").exists():
-                raise OSError(errno.EIO, "restore sync")
-            real_sync(fd)
-        with mock.patch.object(DirectoryBoundary, "fsync_dir", side_effect=fail_after_move):
-            with self.assertRaises(FileDurabilityError): desk.restore(receipt["trash_id"])
-        self.assertEqual((self.root / "body.md").read_bytes(), b"old")
-        self.assertTrue((self.root / ".oc-storage/trash" / receipt["trash_id"] / "meta.json").exists())
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

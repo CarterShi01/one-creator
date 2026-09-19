@@ -9,6 +9,12 @@ class ReadMemory(Tool):
         return self.channels.memory_api.read(uri, byte_budget)
 
 
+class SearchMemory(Tool):
+    def __init__(self): super().__init__(name="search", description="Semantic search of host-authorized global/project/task Memory.", read_only=True)
+    async def invoke(self, query: str, limit: int = 20):
+        return self.channels.memory_api.search(query, limit)
+
+
 class AppendMemory(Tool):
     def __init__(self): super().__init__(name="append", description="Append one note to a host-authorized project or global Memory document.")
     async def invoke(self, uri: str, body: str, title: str | None = None):
@@ -25,7 +31,7 @@ class ProjectMemoryRole(Role):
         super().__init__(name="memory",
             description="Manage durable Memory; not Goal Context or Project knowledge.",
             instructions="The host determines project visibility, founder status, Storage authority, and writer identity; callers only name stable Memory refs.",
-            tools=[ReadMemory(), AppendMemory(), IngestMemoryAdr()])
+            tools=[ReadMemory(), SearchMemory(), AppendMemory(), IngestMemoryAdr()])
 
 
 __all__ = ["ProjectMemoryRole"]

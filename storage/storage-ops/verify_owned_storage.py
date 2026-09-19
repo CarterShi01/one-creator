@@ -21,7 +21,7 @@ import tempfile
 import time
 
 from verify_oc_sql_batch import BUSINESS_CHECKS
-from verify_oc_files_batch import CHECKS as FILE_CHECKS
+from verify_oc_files_batch import CHECKS as FILE_CHECKS, CONTENT_CHECKS
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_ROOTS = ("storage", "oc_app", "automation", "hands/control", "hands/task_sessions",
@@ -54,7 +54,9 @@ def snapshot(root=REPO):
         if not (root / name).exists():
             continue
         for directory, dirs, files in os.walk(root / name):
-            dirs[:] = sorted(d for d in dirs if d not in PRUNE and not d.startswith("."))
+            dirs[:] = sorted(d for d in dirs if (d not in PRUNE or
+                             (Path(directory) == root / "storage" and d == "providers"))
+                             and not d.startswith("."))
             paths.extend(Path(directory) / f for f in sorted(files)
                          if not f.startswith(".") and (Path(f).suffix in SOURCE_SUFFIXES or f == "Dockerfile"))
     result = {}
@@ -97,6 +99,8 @@ def cases(tier="full"):
     add("SQL/storage", "-m", "distribution.tests.selftest_project_binding")
     for name in FILE_CHECKS:
         add("file-business", "-m", "oc_app.tests." + name)
+    for name in CONTENT_CHECKS:
+        add("OpenViking/content", "-m", name)
     for name in TEAM_CHECKS:
         add("TeamUsage", "-m", "oc_app.tests." + name)
     for filename in ("selftest_team_usage.py", "selftest_suggestion_writers.py"):
@@ -107,11 +111,11 @@ def cases(tier="full"):
         add("Account/HTTP", "-m", "oc_app.tests." + name)
     for name in ("check_runtime_center", "check_task_automation"):
         add("upstream-integration", "-m", "oc_app.tests." + name)
-    for name in ("selftest_recovery", "selftest_final_recovery_review", "selftest_host_cron",
+    for name in ("selftest_recovery", "selftest_final_recovery_review", "selftest_openviking_recovery_dispatch", "selftest_host_cron",
                  "selftest_deploy_plan", "selftest_startup_catalog"):
         add("Ops", "ops/tests/" + name + ".py")
     add("Ops/SSH loopback", "ops/tests/ssh_loopback.py")
-    # P4 20, P5 SQL 9, P5 File 8 are already included as Storage selftests.
+    # General file/SQL/recovery suites remain dynamically included above.
     return result
 
 

@@ -22,6 +22,7 @@ from oc_app.capabilities.goal import GoalRole
 from oc_app.modules.goal.adapters import ObjectDbGoalRepository
 from oc_app.modules.goal.domain import Area, ConflictError, Focus, Goal, GoalDomainError
 from oc_app.platform.persistence.object_db import object_db_path
+from oc_app.tests.content_fixture import content_fixture
 
 
 def _seed(repository: ObjectDbGoalRepository) -> None:
@@ -52,7 +53,8 @@ def _seed(repository: ObjectDbGoalRepository) -> None:
 
 
 async def check() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-app-goal-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-app-goal-") as directory,
+          content_fixture(directory, owner="founder") as content):
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(Path(directory) / "oc.db").initialize()
         repository = ObjectDbGoalRepository(Path(directory) / "oc.db")
@@ -69,7 +71,8 @@ async def check() -> None:
         compiled = compile_parts(
             name="one-creator-test", roots=(GoalRole,),
             channels=OneCreatorChannels(goal_db_path=Path(directory) / "oc.db",
-                                        storage_root=directory, principal="founder", founder=True),
+                                        storage_root=directory, principal="founder", founder=True,
+                                        content_store=content.store, content_owner=content.desks.owner),
             resources=(AreasResource, GoalsResource, CurrentFocusResource, GoalObjectShapesResource),
         )
         compiled.server()
@@ -131,6 +134,7 @@ async def check() -> None:
             "subject_ref": "goal://ship-release", "ref": written["ref"],
         })
         assert read["content"] == "Release evidence summary.\n"
+        assert read["etag"] == written["etag"]
         try:
             await api.invoke("goal/context/write", {
                 "subject_ref": "goal://ship-release", "ref": "summary.md",
@@ -140,6 +144,32 @@ async def check() -> None:
             assert "etag mismatch" in str(error.__cause__)
         else:
             raise AssertionError("a stale context write was accepted")
+
+        assert content.store.read(
+            "content/goals/ship-release/context/summary.md"
+        )["data"] == b"Release evidence summary.\n"
+        terminal = repository.goal("ship-release").model_copy(
+            update={"status": "done", "revision": 2})
+        repository.save_goal(terminal, expected_revision=1)
+        for operation, arguments in (
+            ("write", {"ref": "summary.md", "body": "forbidden", "expected_etag": written["etag"]}),
+            ("append", {"destination": "summary.md", "body": "forbidden", "expected_etag": written["etag"]}),
+        ):
+            try:
+                await api.invoke(f"goal/context/{operation}", {
+                    "subject_ref": "goal://ship-release", **arguments,
+                })
+            except Exception as error:
+                assert isinstance(error.__cause__, PermissionError)
+                assert "terminal Goal" in str(error.__cause__)
+            else:
+                raise AssertionError("terminal Goal context accepted a mutation")
+        terminal_read = await api.invoke_read_only("goal/context/read", {
+            "subject_ref": "goal://ship-release", "ref": written["ref"],
+        })
+        assert terminal_read == read
+        assert repository.goal("ship-release").status == "done"
+        assert not (Path(directory) / "durable/git/goals/ship-release").exists()
 
         try:
             await api.invoke_read_only("goal/upsert-area", {

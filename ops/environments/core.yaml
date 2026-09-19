@@ -60,6 +60,10 @@ deployment:
       - API_SERVER_KEY
       - OC_TS_IP
       - OC_STORAGE_ROOT
+      - OC_OPENVIKING_URL
+      - OC_OPENVIKING_API_KEY
+      - OC_OPENVIKING_ROOT_URI
+      - OC_DESK_OWNER
       - OC_NOTEBOOK_DIR
       - HANDS_WORKSPACE
       - OC_OMNIGENT_POSTGRES_PASSWORD
@@ -100,6 +104,14 @@ deployment:
     - id: windows-bridges
       compose_files: [hands/remote_access/bridges/compose.yaml]
       profiles: []
+    # Sole Desk/Memory body runtime; independent provider project, never optional.
+    - id: openviking
+      compose_files: [storage/providers/openviking/compose.yaml]
+      profiles: []
+      recovery: {recipe: storage/providers/openviking/recovery.json, enabled: true, required: true}
+      required_env: [OC_STORAGE_ROOT, OC_OPENVIKING_CONFIG_FILE, OC_OPENVIKING_UID, OC_OPENVIKING_GID]
+      required_files: ["${OC_OPENVIKING_CONFIG_FILE}"]
+      required_paths: ["${OC_STORAGE_ROOT}/providers/openviking/home"]
   functional_probes:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live", statuses: [200]}
     - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
@@ -119,6 +131,7 @@ deployment:
     - {id: langbot-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
     - {id: rsshub-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
     - {id: happy-health, project: happy, feature: happy-relay, kind: http, url: "http://127.0.0.1:3005/", statuses: [200, 302, 401]}
+    - {id: openviking-ready, project: openviking, kind: http, url: "http://${OC_OPENVIKING_BIND_IP:-127.0.0.1}:${OC_OPENVIKING_PORT:-1933}/ready", statuses: [200]}
     - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
     - {id: l3-dmz-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 8100}
     - {id: windows-browser-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8931}

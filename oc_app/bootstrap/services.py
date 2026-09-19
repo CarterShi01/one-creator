@@ -28,6 +28,7 @@ from ..modules.project.application import (
 from ..modules.project.knowledge_founder_signals import ProjectKnowledgeFounderSignals
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
+from ..modules.project.adapters.openviking import OpenVikingProjectContextStorage
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
@@ -42,7 +43,6 @@ from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
-from ..modules.memory.adapters import TaskContextStorage
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
 from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
@@ -99,10 +99,12 @@ from ..modules.operations.application import OperationsApplication
 from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
-from ..modules.workspace.adapters import DeskFactory
-from ..modules.workspace.application import WorkspaceApplication
-from ..modules.workspace.api import WorkspaceActor
-from ..modules.memory.adapters import MarkdownMemoryRepository
+from ..modules.desk.adapters import OpenVikingDeskFactory
+from ..modules.desk.application import DeskApplication
+from ..modules.desk.api import DeskActor
+from ..modules.memory.adapters import (
+    OpenVikingMemoryRepository, OpenVikingTaskContextStorage,
+)
 from ..modules.memory.application import MemoryApplication
 from ..modules.memory.api import MemoryActor
 from hands.control.adapters import ObjectDbHandsRepository
@@ -121,7 +123,7 @@ from automation import (
     TaskAutomationApplication,
 )
 from automation.prefect_control import PrefectAttemptControl
-from storage.api import StorageCatalog
+from storage.api import OpenVikingStore
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
@@ -135,6 +137,7 @@ class ApplicationServices(Channels):
                  memory_project: str | None = None, project_intent_clock=None,
                  permissions: frozenset[str] | None = None,
                  storage_catalog=None, sql_runtime=None,
+                 content_store=None, content_owner: str | None = None,
                  account_session_secret=None, account_session_ttl=None) -> None:
         self.account_session_secret = (account_session_tokens.secret_from_environment()
                                        if account_session_secret is None else account_session_secret)
@@ -153,10 +156,22 @@ class ApplicationServices(Channels):
         )
         self.relational = self.storage_runtime.relational
         self._storage_catalog = catalog
-        desks = DeskFactory(catalog, audit=self._record_desk_mutation)
-        self.workspace_api = WorkspaceApplication(
+        self.content_store = content_store if content_store is not None else OpenVikingStore()
+        desks = OpenVikingDeskFactory(self.content_store, content_owner, audit=self._record_desk_mutation)
+        self.memory_repository = OpenVikingMemoryRepository(self.content_store)
+        task_context = OpenVikingTaskContextStorage(self.content_store)
+        self.project_content_repository = OpenVikingProjectContextStorage(self.content_store)
+
+        def context_factory(principal, slug, collection):
+            if collection == "memory":
+                return self.memory_repository.project_context(principal, slug, collection)
+            if collection in {"notes", "resources"}:
+                return self.project_content_repository.project_context(principal, slug, collection)
+            return desks.project_context(principal, slug, collection)
+
+        self.desk_api = DeskApplication(
             desks,
-            actor=lambda: WorkspaceActor(
+            actor=lambda: DeskActor(
                 principal_id=self.caller().principal_id,
                 allowed_projects=self.caller().allowed_projects,
                 founder=self.caller().founder,
@@ -166,7 +181,7 @@ class ApplicationServices(Channels):
         self.goal_repository = ObjectDbGoalRepository(factory=self.relational)
         self.goal_api = GoalApplication(
             self.goal_repository,
-            context_storage=GoalContextStorage(catalog),
+            context_storage=GoalContextStorage(self.content_store),
             context_authorize=self._authorize_goal_context,
         )
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
@@ -177,8 +192,9 @@ class ApplicationServices(Channels):
             clock=self.clock,
         )
         self.project_context_storage = ProjectContextStorage(
-            catalog,
-            desks=desks, authorize=self._project_context_actor,
+            authorize=self._project_context_actor,
+            context_factory=context_factory,
+            require_content_ready=self.content_store.require_ready,
             policy=lambda slug: self.project_repository.project(slug).document_policy,
             workspace=lambda slug: (
                 self.project_workspace_api.get_workspace(slug).get("workspace")
@@ -254,7 +270,7 @@ class ApplicationServices(Channels):
                 allowed_projects=self.caller().allowed_projects,
             ),
             project_lookup=self.project_api.get_project,
-            context_storage=TaskContextStorage(catalog),
+            context_storage=task_context,
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             planning_context_reader=self._planning_context_closure,
@@ -510,7 +526,6 @@ class ApplicationServices(Channels):
         # Content authorities remain Storage-owned.  Request identity is read
         # from Contexture at invocation time; these explicit values exist only
         # for isolated controller tests that do not stand up an MCP server.
-        self.memory_repository = MarkdownMemoryRepository(catalog)
         self.memory_api = MemoryApplication(
             self.memory_repository,
             actor=lambda: MemoryActor(
@@ -519,7 +534,7 @@ class ApplicationServices(Channels):
                 founder=self.caller().founder,
                 selected_project=self.caller().memory_project,
             ),
-            task_context=TaskContextStorage(catalog),
+            task_context=task_context,
         )
         self.project_adoption_api.memory_api = self.memory_api
 

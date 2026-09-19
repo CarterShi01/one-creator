@@ -1,5 +1,5 @@
-from .markdown_repository import MarkdownMemoryRepository
 from .resources import MemoryResources, templates
-from .task_context import TaskContextStorage
+from .openviking import OpenVikingMemoryRepository, OpenVikingTaskContextStorage
 
-__all__ = ["MarkdownMemoryRepository", "MemoryResources", "TaskContextStorage", "templates"]
+__all__ = ["MemoryResources", "templates",
+		   "OpenVikingMemoryRepository", "OpenVikingTaskContextStorage"]

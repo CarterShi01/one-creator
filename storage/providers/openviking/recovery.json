@@ -1,0 +1,12 @@
+{
+  "schema": "oc.ops-owner-recovery/1",
+  "job_id": "openviking-content",
+  "owner": "storage/providers/openviking",
+  "unit": "openviking",
+  "handler": "openviking-content",
+  "entrypoint": "storage/providers/openviking/recovery.py",
+  "verify": "verify",
+  "restore": "restore",
+  "coverage": "Explicit OC OpenViking root OVPack content and owner metadata; restore to an isolated remote endpoint/root with a new local receipt and coordination folder; production business probes remain required",
+  "exclusions": ["provider credentials and model configuration", "provider Home, watch and queue state", "derived dense vectors", "other accounts and unselected roots", "ACL/xattr and native external Git objects"]
+}

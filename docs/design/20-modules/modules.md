@@ -35,7 +35,7 @@ acceptance_questions:
 | 工作 | Work / Kanboard | Project Task、生命周期与唯一依赖 DAG |
 | 工作 | Task Sessions / Omnigent | Task↔Session 引用；Session 实时状态归 Omnigent |
 | 工作 | Automation / Prefect | Task revision↔Flow Run↔Session binding 引用；重试和暂停归 Prefect |
-| 工作 | Workspace | principal Desk 文件生命周期 |
+| 工作 | Desk | principal Desk 文件生命周期 |
 | 协作 | Account | 账户、会话和 credential 生命周期 |
 | 协作 | Team | Profile/Skill/Tool/Hand 投影与 DraftDecision |
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |

@@ -9,17 +9,20 @@ from contexture import Principal
 from contexture.core.principal import bound
 
 from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.tests.content_fixture import content_fixture
 
 
 def check() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-app-principal-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-app-principal-") as directory,
+          content_fixture(directory) as content):
         from storage.api import StorageCatalog
-        from storage.context_cutover import initialize_fresh
         from oc_app.bootstrap.storage import storage_runtime
         catalog = StorageCatalog(storage_root=Path(directory))
         storage_runtime(catalog=catalog).initialize()
-        initialize_fresh(catalog, owner="founder")
-        channels = OneCreatorChannels(storage_root=Path(directory))
+        channels = OneCreatorChannels(
+            storage_root=Path(directory), content_store=content.store,
+            content_owner="founder",
+        )
         try:
             channels.caller()
         except PermissionError:
@@ -32,8 +35,8 @@ def check() -> None:
             assert channels.memory_allowed_projects == ("alpha",)
             assert not channels.memory_founder
             for operation in (
-                lambda: channels.workspace_api.write_desk("scope.txt", b"member"),
-                lambda: channels.workspace_api.read_desk("scope.txt"),
+                lambda: channels.desk_api.write_desk("scope.txt", b"member"),
+                lambda: channels.desk_api.read_desk("scope.txt"),
             ):
                 try:
                     operation()
@@ -46,8 +49,8 @@ def check() -> None:
                              claims={"projects": ["beta"]})):
             assert channels.memory_principal == "founder"
             assert channels.memory_founder
-            channels.workspace_api.write_desk("scope.txt", b"founder")
-            assert channels.workspace_api.read_desk("scope.txt")["data"] == b"founder"
+            channels.desk_api.write_desk("scope.txt", b"founder")
+            assert channels.desk_api.read_desk("scope.txt")["data"] == b"founder"
 
         fixture = OneCreatorChannels(storage_root=Path(directory), principal="fixture",
                                      allowed_projects=("fixture-project",), founder=True)

@@ -90,6 +90,7 @@ async def check() -> None:
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "notebook/create", "notebook/edit", "notebook/move", "notebook/delete",
         "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
+        "desk/search", "memory/search",
         "memory/read", "memory/append", "memory/ingest-adr",
         "audit/append",
         "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",

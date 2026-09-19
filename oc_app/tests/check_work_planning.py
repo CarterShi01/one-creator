@@ -12,11 +12,10 @@ from types import SimpleNamespace
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
-from storage.api import StorageCatalog
 
 from oc_app.capabilities.work import WorkRole
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.work.adapters import ObjectDbPlanReceiptRepository
 from oc_app.tests.check_work import MemoryStore
 
@@ -78,7 +77,8 @@ class Team:
 
 
 async def check() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-work-plan-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-work-plan-") as directory,
+          content_fixture(directory) as content):
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(Path(directory) / "object.db").initialize()
         store = IdempotentMemoryStore()
@@ -86,9 +86,7 @@ async def check() -> None:
             store,
             actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
             project_lookup=lambda slug: {"slug": slug},
-            context_storage=TaskContextStorage(StorageCatalog(
-                storage_root=Path(directory),
-            )),
+            context_storage=content.tasks,
             team=Team(),
             plan_receipts=ObjectDbPlanReceiptRepository(Path(directory) / "object.db"),
             clock=lambda: "2026-09-08T00:00:00Z",

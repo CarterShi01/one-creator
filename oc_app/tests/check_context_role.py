@@ -6,12 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
-from storage.api import StorageCatalog
-
 from oc_app.capabilities.goal.context_role import GoalContextRole
 from oc_app.modules.goal.application import GoalApplication
-from oc_app.modules.goal.context_storage import GoalContextStorage
 from oc_app.modules.goal.domain import Goal
+from oc_app.tests.content_fixture import content_fixture
 
 
 def _goal(status: str = "active") -> Goal:
@@ -23,11 +21,12 @@ def _goal(status: str = "active") -> Goal:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="oc-context-role-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-context-role-") as directory,
+          content_fixture(directory) as content):
         state = {"goal": _goal()}
         application = GoalApplication(
             SimpleNamespace(goal=lambda _key: state["goal"]),
-            context_storage=GoalContextStorage(StorageCatalog(storage_root=Path(directory))),
+            context_storage=content.goals,
         )
         role = GoalContextRole()
         tools = {tool.name: tool for tool in role.tools}
@@ -57,7 +56,8 @@ def main() -> int:
         journal = application.read_context(
             "goal://ship-release", ref="journal.md", byte_budget=262_144)["content"]
         assert all(f"Concurrent entry {index}." in journal for index in range(12))
-        for unsafe in ("../escape.md", "project://other/context/summary.md"):
+        for unsafe in ("../escape.md", "project://other/context/summary.md",
+                   ".oc-meta/private.md", "nested/.abstract.md"):
             try:
                 asyncio.run(tools["write"].invoke(
                     "goal://ship-release", unsafe, "should fail"))
@@ -66,14 +66,9 @@ def main() -> int:
             else:
                 raise AssertionError(f"unsafe context ref was accepted: {unsafe}")
         goal_root = Path(directory) / "durable/git/goals/ship-release"
-        (goal_root / "linked").symlink_to(Path(directory))
-        try:
-            application.write_context(
-                "goal://ship-release", ref="linked/escape.md", body="should fail")
-        except ValueError as error:
-            assert "symlink" in str(error)
-        else:
-            raise AssertionError("a symlinked context path was accepted")
+        assert not goal_root.exists(), "Goal Context created a legacy local tree"
+        assert content.store.read(
+            "content/goals/ship-release/context/summary.md")["data"] == b"Current summary.\n"
 
         state["goal"] = _goal("done")
         try:

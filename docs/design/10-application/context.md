@@ -225,4 +225,4 @@ policy id/version，不能把策略散落回 HTTP、MCP、Prefect 或前端。
 `oc_app/capabilities/project/publication.py`、`hands/task_sessions/application.py`、
 `oc_app/modules/project/context_storage.py`、`oc_app/modules/project/domain/document_policy.py`、
 `oc_app/modules/project/application/knowledge_promotion.py`、`oc_app/modules/project/policies/knowledge_promotion.py`、
-`oc_app/modules/workspace/adapters/desk.py`。
+`oc_app/modules/desk/adapters/desk.py`。

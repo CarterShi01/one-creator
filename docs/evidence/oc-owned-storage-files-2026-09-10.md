@@ -29,7 +29,7 @@ last_reconciled: "2026-09-10"
 | [ContextTree](../../oc_app/platform/context_storage.py) | 删除旧 resolve 检查后绝对打开、独立 flock、mkstemp/fsync/replace；保留文本格式/ref、append/title、大小限制、裸 SHA-256 和旧错误语义 |
 | [Memory](../../oc_app/modules/memory/adapters/markdown_repository.py) | 普通 append 与 heading 去重共用一个 root 锁；旧内容流式复制到原子替换，不再分别无锁 append/侧锁 append；heading、时间戳、去重和 receipt 留在 Memory |
 | [Notebook](../../oc_app/modules/notebook/adapters/markdown_git.py) | native root、读/列/搜索、create/edit/move/delete/capture 使用共同安全能力；不保留独立临时写；classification、frontmatter、capture 命名及 `.trash` 路由留在 Notebook |
-| [Project](../../oc_app/modules/project/context_storage.py)、[Goal](../../oc_app/modules/goal/context_storage.py)、[Task](../../oc_app/modules/memory/adapters/task_context.py)、[Desk factory](../../oc_app/modules/workspace/adapters/desk.py) | 将 Catalog 的 root + relative_path 交给安全遍历，避免已 resolve 的业务路径隐藏 symlink；中央 Project 显式共享 Desk lock_root |
+| [Project](../../oc_app/modules/project/context_storage.py)、[Goal](../../oc_app/modules/goal/context_storage.py)、[Task](../../oc_app/modules/memory/adapters/task_context.py)、[Desk factory](../../oc_app/modules/desk/adapters/desk.py) | 将 Catalog 的 root + relative_path 交给安全遍历，避免已 resolve 的业务路径隐藏 symlink；中央 Project 显式共享 Desk lock_root |
 | 旧 atomic_file（后续 P5 退役，见 [FileStore](../../storage/files.py)） | 本批当时仅 import 转发机械函数；YAML entry 格式化留在应用；Account users/credentials/device 与 Schedule 已直接 import Storage 锁，JSON authority 当时未迁 |
 
 没有新增一级目录。没有把 Notebook 分类或 Memory heading 放入 Storage；没有修改 SQL schema/migration checksum。资源清单只修正已实施的机制/锁说明，所有 P1/P4 关闭条件保留。

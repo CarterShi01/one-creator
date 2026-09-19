@@ -11,6 +11,7 @@ from contexture.server.application import compile_parts
 
 from oc_app.app import ProjectIndexResource
 from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.capabilities.goal import GoalRole
 from oc_app.capabilities.project import ProjectRole
 from oc_app.modules.goal.adapters import ObjectDbGoalRepository
@@ -41,15 +42,14 @@ def error_chain(error: BaseException) -> str:
 
 
 async def check() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-app-project-domain-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-app-project-domain-") as directory,
+          content_fixture(directory) as content):
         path = Path(directory) / "oc.db"
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(path).initialize()
         seed_goal_truth(path)
-        from storage.context_cutover import initialize_fresh
-        from storage.api import StorageCatalog
-        initialize_fresh(StorageCatalog(storage_root=Path(directory)), owner="founder")
         channels = OneCreatorChannels(goal_db_path=path, storage_root=directory,
+                                     content_store=content.store, content_owner="founder",
                                      principal="founder", founder=True)
         compiled = compile_parts(name="project-domain", roots=(GoalRole, ProjectRole),
                                  channels=channels,
@@ -98,7 +98,19 @@ async def check() -> None:
             body="# Context Role\n\nCurrent design.\n",
         )
         assert document["ref"] == "project://one-creator/context/design/context-role.md"
-        assert (Path(directory) / "durable/git/desk/projects/one-creator/documents/design/context-role.md").is_file()
+        assert content.store.read(
+            "content/desk/projects/one-creator/documents/design/context-role.md",
+            byte_budget=10000,
+        )["data"] == b"# Context Role\n\nCurrent design.\n"
+        for collection in ("notes", "resources"):
+            managed = channels.project_api.write_context(
+                "project://one-creator", ref=f"{collection}/context.md", body="Remote text.\n",
+            )
+            assert managed["ref"] == f"project://one-creator/context/{collection}/context.md"
+            assert content.store.read(
+                f"content/projects/one-creator/{collection}/context.md")["data"] == b"Remote text.\n"
+            assert not channels._storage_catalog.location(
+                f"project.{collection}", project="one-creator", purpose="recovery").path.exists()
         genres = await api.invoke_read_only("project/knowledge/list", {
             "subject_ref": "project://one-creator"})
         assert genres["entries"][0]["name"] == "product"
@@ -141,6 +153,17 @@ async def check() -> None:
             assert "read-only" in error_chain(error)
         else:
             raise AssertionError("archived Project context accepted a write")
+        for collection in ("notes", "resources"):
+            assert channels.project_api.read_context(
+                "project://one-creator", ref=f"{collection}/context.md")["content"] == "Remote text.\n"
+            try:
+                channels.project_api.append_context(
+                    "project://one-creator", destination=f"{collection}/context.md", body="late",
+                )
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("archived Project managed content accepted an append")
         try:
             await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 7})
         except Exception as error:

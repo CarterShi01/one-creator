@@ -42,6 +42,13 @@ DATASET_FIELDS = {
     "legacy_entries", "retirement_gate",
 }
 EXCLUDED_STORE = "recovery.legacy-provider"
+# OC-owned declarations/operator boundary only, never upstream/private state.
+PROVIDER_SOURCE_REFS = {
+    "storage/providers/openviking/runtime.yaml",
+    "storage/providers/openviking/operations.py",
+    "storage/providers/openviking/recovery.py",
+    "storage/providers/openviking/recovery.json",
+}
 
 
 class Invalid(ValueError):
@@ -58,10 +65,11 @@ def source_reference(value):
     require(isinstance(value, str) and ":" not in value)
     relative = normalize_relative_path(value)
     require(relative.split("/")[0] in {"storage", "oc_app", "automation", "hands", "ops"})
-    require("providers" not in relative.split("/"))
+    require("providers" not in relative.split("/") or relative in PROVIDER_SOURCE_REFS)
     require(Path(relative).suffix in {".py", ".sh", ".yaml"} or relative in {
         "storage/storage-ops/recovery.json",
         "oc_app/modules/notebook/operations/recovery.json",
+        "storage/providers/openviking/recovery.json",
     })
     # Trusted repository references; even their final symlink is not followed.
     current = REPO

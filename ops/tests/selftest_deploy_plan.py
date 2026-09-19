@@ -42,7 +42,7 @@ def main() -> int:
     assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "team-hermes", "notebook-hermes", "agentgateway", "windows-bridges"
+        "one-creator", "team-hermes", "notebook-hermes", "agentgateway", "windows-bridges", "openviking"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
@@ -55,6 +55,8 @@ def main() -> int:
         "OC_NOTEBOOK_HERMES_STATE_ROOT",
         "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN",
         "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
+        "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
+        "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID", "OC_DESK_OWNER",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("cron-schedules", "host-cron")
@@ -65,7 +67,11 @@ def main() -> int:
     },)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
     assert len(base.managed_paths) == 6
-    assert base.required_files == ("substrate/inference/router/config.yaml",)
+    assert base.required_files == ("substrate/inference/router/config.yaml", "${OC_OPENVIKING_CONFIG_FILE}")
+    assert "${OC_STORAGE_ROOT}/providers/openviking/home" in base.required_paths
+    assert "${OC_STORAGE_ROOT}/providers/openviking/home" not in base.managed_paths
+    provider_probe = next(probe for probe in base.functional_probes if probe["id"] == "openviking-ready")
+    assert "feature" not in provider_probe
     assert all("test" not in project.profiles for project in base.projects)
 
     content = oc.build_plan("core", ["information-connectors"])
@@ -74,7 +80,7 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "team-hermes", "notebook-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges"
+        "one-creator", "team-hermes", "notebook-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges", "openviking"
     }
     assert "n8n" in complete.projects[0].profiles
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
@@ -147,7 +153,15 @@ def main() -> int:
             "OC_NOTEBOOK_TOKEN": "notebook-token-long-enough-for-policy",
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
             "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
+            "OC_OPENVIKING_CONFIG_FILE": str(fixture / "openviking.json"),
+            "OC_OPENVIKING_UID": "1000",
+            "OC_OPENVIKING_GID": "1000",
+            "OC_OPENVIKING_URL": "http://127.0.0.1:1933",
+            "OC_OPENVIKING_ROOT_URI": "viking://resources/test",
+            "OC_DESK_OWNER": "selftest-owner",
         })
+        (fixture / "openviking.json").write_text("{}", encoding="utf-8")
+        (fixture / "storage/providers/openviking/home").mkdir(parents=True)
         values["OC_APP_TOKENS_JSON"] = json.dumps({values["OC_TEAM_TOKEN"]: {
             "subject": "team-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "team_ops": True,
@@ -248,7 +262,7 @@ def main() -> int:
             ] = ["notebook", "team/notebook-editor"]
             values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_notebook_entry)
 
-            values["OC_STORAGE_ROOT"] = "relative/storage"
+            values["HANDS_WORKSPACE"] = "relative/hands"
             env_file.write_text(
                 "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
                 encoding="utf-8",

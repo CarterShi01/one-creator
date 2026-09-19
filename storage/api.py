@@ -18,6 +18,10 @@ from .runtime import StorageRuntime
 from .files import (FileStore, FileConflict, FileTooLarge, FileDurabilityError,
                     FileLockOrderError, FileLockUnavailable)
 from .adapters.filesystem import DirectoryBoundary, UnsafePath, normalize_relative_path
+from .providers.openviking import OpenVikingConfig, OpenVikingStore
+from .providers.openviking.errors import (
+    OpenVikingError, OpenVikingNotReady, OpenVikingUnknownOutcome,
+)
 
 
 _REPO = Path(__file__).resolve().parent.parent

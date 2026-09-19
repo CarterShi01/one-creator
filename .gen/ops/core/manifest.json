@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:c52885d99e1254aa98188ef6edd0700d210fe5b5aa16bc8a1b820bd6a82cf6a1",
+  "content_digest": "sha256:6f3c0dddd58dfed849870bb727fcc0238f16a65426945d8c1cfa5b6114495f15",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -12,7 +12,7 @@
     {
       "unit": "automation/work",
       "fragment": "automation/runtime/compose.yaml",
-      "sha256": "6300d1a0badb7ba37ab747f71290685c607b378e9709acdbd9e041f1883d1454"
+      "sha256": "95f77d41f88e93b8e9f8e9004a904dbacaf7b4439b7db31aa404408cb811a7b9"
     },
     {
       "unit": "hermes/instances/conversation",
@@ -52,7 +52,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "5784ec5adb77fadf132b6a409e8bcb1ae2cad6cbfb525c31c7194145d74ee635"
+      "sha256": "659de0aa97ae802d74a1f0f1d59080ff9a87051813e6013d09de09e14ed4cb34"
     },
     {
       "unit": "hermes/providers/n8n",

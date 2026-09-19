@@ -204,7 +204,7 @@ Contexture 语义。
 - `oc_app/capabilities/work/role.py`：只改 `WorkRole.description`；
 - `oc_app/capabilities/infrastructure/role.py`：只改 `InfrastructureRole.description`；
 - `oc_app/capabilities/information/role.py`：只改 `InformationRole.description`；
-- `oc_app/capabilities/workspace/role.py`：只改 `DeskRole.description`。
+- `oc_app/capabilities/desk/role.py`：只改 `DeskRole.description`。
 
 新增：
 

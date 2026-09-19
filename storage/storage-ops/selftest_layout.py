@@ -45,21 +45,37 @@ def main():
         b = catalog.location("recovery.legacy-runtime-db", principal="tseme",
                              purpose="recovery")
         check("恢复工具仍可区分不同 principal 的旧 DB", a.path != b.path)
-        da = catalog.location("desk.files")
-        check("Desk 是 OC 实例唯一中央目录",
+        for store_id, scope in (("desk.files", {}), ("memory.global", {}),
+                                ("project.memory", {"project": "one-creator"}),
+                                ("memory.task-context", {"project": "one-creator"}),
+                                ("project.notes", {"project": "one-creator"}),
+                                ("project.resources", {"project": "one-creator"}),
+                                ("goal.context", {"goal": "ship-release"})):
+            rejects(f"{store_id} 禁止普通运行读取", lambda sid=store_id, s=scope: catalog.location(sid, **s))
+            recovery = catalog.location(store_id, purpose="recovery", **scope)
+            check(f"{store_id} 保留 recovery-only custody",
+                  recovery.custody.role.value == "recovery"
+                  and recovery.custody.durability.value == "recoverable"
+                  and not recovery.custody.normal_read)
+        da = catalog.location("desk.files", purpose="recovery")
+        check("旧 Desk 地址仅供离线恢复读取",
               da.relative_path == "durable/git/desk")
 
-        m1 = catalog.location("project.memory", project="one-creator")
+        m1 = catalog.location("project.memory", project="one-creator", purpose="recovery")
         check("Project Memory 不落 principal 子树",
               "tenants" not in m1.relative_path and "desks" not in m1.relative_path,
               m1.relative_path)
         check("Global Memory 有独立显式地址、不拿空 project 冒充",
-              catalog.location("memory.global").relative_path ==
+              catalog.location("memory.global", purpose="recovery").relative_path ==
               "durable/git/global/memory")
-        goal_context = catalog.location("goal.context", goal="ship-release")
+        goal_context = catalog.location("goal.context", goal="ship-release", purpose="recovery")
         check("Goal Context 有独立 goal scope、不拿 project 冒充",
               goal_context.relative_path == "durable/git/goals/ship-release")
-        task_context = catalog.location("memory.task-context", project="one-creator")
+        for collection in ("notes", "resources"):
+            check(f"Project {collection} 保留原恢复地址",
+                  catalog.location("project." + collection, project="one-creator", purpose="recovery").relative_path ==
+                  "durable/git/projects/one-creator/" + collection)
+        task_context = catalog.location("memory.task-context", project="one-creator", purpose="recovery")
         check("Task Context 归属于 Project 下的 Task 树",
               task_context.relative_path == "durable/git/projects/one-creator/tasks")
         check("Catalog v2 将 backend/format/versioning 与 custody 正交分类",
@@ -67,7 +83,7 @@ def main():
               and m1.backend.kind == BackendKind.FILESYSTEM
               and m1.backend.format == BackendFormat.MARKDOWN_TREE
               and m1.recovery.strategy == RecoveryStrategy.GIT_PUSH
-              and m1.custody.normal_read)
+              and not m1.custody.normal_read)
         rejects("旧用户 JSON 只能显式恢复访问", lambda: catalog.location("platform.users"))
         platform = catalog.location("platform.users", purpose="recovery")
         check("平台表在所有 principal 之外", "tenants" not in platform.relative_path,
@@ -76,7 +92,7 @@ def main():
               catalog.location("storage.activation", purpose="admin").relative_path ==
               "durable/git/_storage/activation.json")
         check("project 集合根由同一份 layout 推导",
-              catalog.collection_path("project.memory") ==
+              catalog.collection_path("project.memory", purpose="recovery") ==
               (Path(tmp) / "durable/git/projects").resolve())
         check("文件 store 的容器由 Catalog 显式给出",
               catalog.container_path("platform.users", purpose="recovery") ==
@@ -105,11 +121,11 @@ def main():
                 lambda: catalog.location("provider.omnigent.agents"))
 
         rejects("非法 project 不能逃根",
-                lambda: catalog.location("project.memory", project="../../etc"))
+                lambda: catalog.location("project.memory", project="../../etc", purpose="recovery"))
         rejects("非法 goal 不能逃根",
-                lambda: catalog.location("goal.context", goal="../../etc"))
+            lambda: catalog.location("goal.context", goal="../../etc", purpose="recovery"))
         rejects("非法 Task Context project 不能逃根",
-                lambda: catalog.location("memory.task-context", project="../../etc"))
+                lambda: catalog.location("memory.task-context", project="../../etc", purpose="recovery"))
         quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
         check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
               quarantine.relative_path == "recovery/legacy/providers/hermes"

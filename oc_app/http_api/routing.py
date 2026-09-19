@@ -7,6 +7,7 @@ import base64
 import binascii
 import inspect
 import json
+from urllib.parse import parse_qsl
 from dataclasses import dataclass
 from typing import Any
 
@@ -120,6 +121,11 @@ class ModuleRouteHttpApplication:
         try:
             api = getattr(self.channels, route.channel)
             operation = getattr(api, route.operation)
+            if route.path in {"/v1/desk/search", "/v1/memory/search"}:
+                pairs = parse_qsl(bytes(scope.get("query_string") or b"").decode("utf-8"),
+                                  keep_blank_values=True, max_num_fields=3)
+                if len({name for name, _ in pairs}) != len(pairs):
+                    raise ValueError("duplicate search parameter")
             arguments = (
                 _coerce_query(operation, query_values(scope))
                 if route.method == "GET"
@@ -155,6 +161,10 @@ class ModuleRouteHttpApplication:
             await send_json(send, 404, {"error": "not_found"})
         except (TypeError, ValueError) as error:
             await send_json(send, 422, {"error": str(error)})
+        except NotImplementedError:
+            await send_json(send, 501, {
+                "error": "unsupported", "detail": "The current backend does not support this operation",
+            })
         except RuntimeError as error:
             # Object repositories use CAS and raise a stable *ConflictError on
             # stale revisions.  A conflict is a user-recoverable refresh, not

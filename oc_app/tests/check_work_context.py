@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
-from pathlib import Path
 from types import SimpleNamespace
 
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
-from storage.api import StorageCatalog
 
 from oc_app.capabilities.work import WorkRole
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.memory.api import MemoryActor
 from oc_app.modules.memory.application import MemoryApplication
 from oc_app.modules.memory.domain import task_context_ref
@@ -21,9 +19,10 @@ from oc_app.tests.check_work import MemoryStore
 
 
 async def check() -> None:
-    with tempfile.TemporaryDirectory(prefix="oc-task-context-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-task-context-") as directory,
+          content_fixture(directory) as content):
         store = MemoryStore()
-        task_context = TaskContextStorage(StorageCatalog(storage_root=Path(directory)))
+        task_context = content.tasks
         application = WorkApplication(
             store,
             actor=lambda: WorkActor("alice", allowed_projects=("demo",)),
@@ -187,9 +186,8 @@ async def check() -> None:
         else:
             raise AssertionError("archived Task Context accepted a write")
 
-        expected = (Path(directory) / "durable/git/projects/demo/tasks"
-                    / task_id / "context/notes.md")
-        assert "Task context body." in expected.read_text(encoding="utf-8")
+        expected = f"content/memory/projects/demo/tasks/{task_id}/context/notes.md"
+        assert b"Task context body." in content.store.read(expected, byte_budget=10000)["data"]
 
 
 def main() -> int:

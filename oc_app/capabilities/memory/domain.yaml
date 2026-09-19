@@ -28,4 +28,4 @@ disclosure:
   l1: {command_bundle: null}
   l2: {resources: ['memory://global/{name}', 'memory://project/{project}', 'memory://project/{project}/tasks/{task}/context/{path}']}
   l3:
-    tools: [read, append, ingest-adr]
+    tools: [read, search, append, ingest-adr]

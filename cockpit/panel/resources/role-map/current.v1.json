@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:d53af371e86dc6c7ce82ce6e21d0a174dc8750598f96a69f6c57a68f8c88143e",
+  "content_digest": "sha256:72365f287f03a5de755823464437e8b1ceb85e44776df164c2369c73c1df327b",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 67,
         "skill": 47,
-        "tool": 291
+        "tool": 293
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -8902,7 +8902,7 @@
         },
         {
           "description": "Manage the principal's Central Desk files; Obsidian Vault is notebook.",
-          "instructions": "The host binds identity to WorkspaceAPI. Read etags before CAS mutations.",
+          "instructions": "The host binds identity to DeskAPI. Read etags before CAS mutations.",
           "name": "desk",
           "post_process": null,
           "pre_process": null,
@@ -8930,6 +8930,33 @@
               "name": "list",
               "read_only": true,
               "ref": "desk/list",
+              "uses": []
+            },
+            {
+              "description": "Semantic search of visible Desk files in one authorized branch.",
+              "input_schema": {
+                "properties": {
+                  "limit": {
+                    "default": 20,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "query": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "search",
+              "read_only": true,
+              "ref": "desk/search",
               "uses": []
             },
             {
@@ -9133,6 +9160,29 @@
               "name": "read",
               "read_only": true,
               "ref": "memory/read",
+              "uses": []
+            },
+            {
+              "description": "Semantic search of host-authorized global/project/task Memory.",
+              "input_schema": {
+                "properties": {
+                  "limit": {
+                    "default": 20,
+                    "type": "integer"
+                  },
+                  "query": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "search",
+              "read_only": true,
+              "ref": "memory/search",
               "uses": []
             },
             {

@@ -6,7 +6,7 @@ either value from an untrusted tool argument.
 
 import re
 
-from .ports import DocumentRepository, MemorySearchRepository
+from .ports import DocumentRepository
 from ..domain import memory_ref, parse_memory_ref
 
 
@@ -42,13 +42,6 @@ def append(repository: DocumentRepository, uri: str, body: str, *, title: str | 
     ref = parse_memory_ref(uri)
     _authorize(ref, allowed_projects=allowed_projects, founder=founder)
     return repository.append(ref, body, title=title)
-
-
-def search_work_memory(repository: MemorySearchRepository, query: str, *, projects: list[str],
-                       limit: int = 20) -> dict:
-    """Search only host-authorized projects; index selection stays adapter-owned."""
-    return {"query": query,
-            "hits": repository.search(query, sorted(set(projects)), limit=limit)}
 
 
 _ADR_HEADING = "## ADRs(从 repo 吸收)"

@@ -75,6 +75,7 @@ function writeDiagnostics(exitCode) {
   writeFileSync(join(output, "stack-process-tail.json"), `${JSON.stringify({
     captured_at: new Date().toISOString(),
     exit_code: exitCode,
+    content_provider_evidence: "fake-openviking-http-contract-not-live",
     processes: Object.fromEntries([...processTails].map(([name, tail]) => [name, tail.slice(-80)])),
   }, null, 2)}\n`, { mode: 0o600 });
 }
@@ -300,6 +301,56 @@ async function waitFor(url, name, child, timeoutMs = 45_000) {
     await new Promise((done) => setTimeout(done, 100));
   }
   throw new Error(`${name} did not become ready at ${url}`);
+}
+
+async function startContentFixture() {
+  // One HTTP authority, just like the external Provider wire below. No SDK
+  // mock, local body mirror, real credentials or fallback to a live endpoint.
+  const child = start("Fake OpenViking (contract only)", join(repo, ".venv/bin/python"), [
+    join(here, "openviking_fixture.py"),
+  ], { cwd: repo, env: safeEnvironment({ PYTHONPATH: repo }) });
+  const receipt = await new Promise((done, reject) => {
+    let pending = "";
+    const finish = (error, value) => {
+      clearTimeout(timer);
+      child.stdout.off("data", onData);
+      child.off("error", onError);
+      child.off("exit", onExit);
+      if (error) reject(error);
+      else done(value);
+    };
+    const onError = () => finish(new Error("OpenViking protocol fixture failed to start"));
+    const onExit = () => finish(new Error("OpenViking protocol fixture exited before readiness"));
+    const onData = (chunk) => {
+      pending += String(chunk);
+      if (pending.length > 8192) return finish(new Error("Invalid OpenViking fixture receipt size"));
+      const end = pending.indexOf("\n");
+      if (end < 0) return;
+      try { finish(null, JSON.parse(pending.slice(0, end))); }
+      catch { finish(new Error("Invalid OpenViking fixture receipt")); }
+    };
+    const timer = setTimeout(() => finish(new Error("OpenViking protocol fixture startup timed out")), 15_000);
+    child.stdout.on("data", onData);
+    child.once("error", onError);
+    child.once("exit", onExit);
+  });
+  if (receipt.fixture !== "fake-openviking-http-contract-not-live"
+      || !/^http:\/\/127\.0\.0\.1:\d+$/.test(receipt.endpoint ?? "")
+      || receipt.root_uri !== "viking://resources/oc-content"
+      || receipt.api_key !== "isolated-test-key-not-a-secret") {
+    throw new Error("Unexpected OpenViking protocol fixture identity");
+  }
+  await waitFor(`${receipt.endpoint}/api/v1/fs/stat?uri=${encodeURIComponent("viking://resources")}`,
+    "Fake OpenViking (contract only)", child);
+  process.stdout.write("[system-e2e] OpenViking HTTP protocol double: NOT real OV/live evidence\n");
+  return {
+    OC_CONTENT_PROVIDER: "openviking",
+    OC_OPENVIKING_URL: receipt.endpoint,
+    OC_OPENVIKING_API_KEY: receipt.api_key,
+    OC_OPENVIKING_ROOT_URI: receipt.root_uri,
+    OC_OPENVIKING_COORDINATION_DIR: join(fixtureRoot, "providers/openviking/coordination"),
+    OC_DESK_OWNER: "e2e-owner",
+  };
 }
 
 function kanboardWire() {
@@ -806,9 +857,13 @@ try {
     VITE_OMNIGENT_SSO_ENABLED: "0",
   });
   checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
+  const contentEnvironment = await startContentFixture();
   checked(join(repo, ".venv/bin/python"), [join(here, "seed.py"), "--root", fixtureRoot], {
     cwd: repo,
-    env: safeEnvironment({ PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}` }),
+    env: safeEnvironment({
+      ...contentEnvironment,
+      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+    }),
   });
 
   await listen(provider, ports.provider);
@@ -825,6 +880,7 @@ try {
   await waitFor(`${prefectApi}/health`, "Prefect", prefectProcess, 90_000);
 
   const common = {
+    ...contentEnvironment,
     OC_PLATFORM_ROOT: fixtureRoot,
     OC_STORAGE_ROOT: fixtureRoot,
     OC_ACCOUNT_SESSION_SECRET: "synthetic-system-e2e-session-material-32-bytes",

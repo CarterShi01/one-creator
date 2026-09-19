@@ -19,6 +19,7 @@ from unittest.mock import patch
 from oc_app.modules.account.adapters import users
 from oc_app.modules.account.adapters.session_tokens import issue, verify
 from oc_app.tests.account_sql_fixture import account_store, bind
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.account.domain import PERMISSIONS
 from oc_app.http_api.account import LoginThrottle
 
@@ -510,9 +511,13 @@ def check() -> None:
     assert throttle.blocked_for("source-a", 1_001.0) == 0
     with tempfile.TemporaryDirectory(prefix="oc-account-session-") as directory:
         _token_contract(directory)
-    with tempfile.TemporaryDirectory(prefix="oc-account-http-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-account-http-") as directory,
+          content_fixture(directory, owner="owner-b") as content,
+          patch.dict(os.environ, content.environment)):
         _http_contract(directory)
-    with tempfile.TemporaryDirectory(prefix="oc-account-bootstrap-http-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-account-bootstrap-http-") as directory,
+          content_fixture(directory, owner="bootstrap-owner") as content,
+          patch.dict(os.environ, content.environment)):
         _bootstrap_http_contract(directory)
 
 

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 from dataclasses import replace
+import os
+
+from storage import OpenVikingConfig, OpenVikingStore
 
 from contexture.server import ContextureOptions, compile_application
 
@@ -17,17 +20,21 @@ def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_
     """Construct one object graph; do not open a listener or run a lifecycle."""
     if options.transport != "streamable-http":
         raise ValueError("the unified OC App Host requires streamable-http transport")
-    application = oc_application
-    if storage_catalog is not None or sql_runtime is not None:
-        from .services import ApplicationServices
-        from .storage import configure_storage
-        catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
+    config = OpenVikingConfig.from_env()
+    content_store = OpenVikingStore(config)
+    content_owner = os.environ.get("OC_DESK_OWNER")
+    if not content_owner:
+        raise ValueError("OpenViking content requires explicit OC_DESK_OWNER")
+    from .services import ApplicationServices
+    from .storage import configure_storage
+    catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
 
-        class ConfiguredServices(ApplicationServices):
-            def __init__(self):
-                super().__init__(storage_catalog=catalog, sql_runtime=runtime)
+    class ConfiguredServices(ApplicationServices):
+        def __init__(self):
+            super().__init__(storage_catalog=catalog, sql_runtime=runtime,
+                             content_store=content_store, content_owner=content_owner)
 
-        application = replace(oc_application, channels=ConfiguredServices)
+    application = replace(oc_application, channels=ConfiguredServices)
     compiled = compile_application(application)
     mcp_surface = build_mcp_surface(compiled, options)
     authenticate = BearerAuthenticator(options.auth)

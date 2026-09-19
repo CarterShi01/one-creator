@@ -1,7 +1,5 @@
 """P5 real local File/Usage contracts, including unprivileged bind-RO reads."""
-import contextlib
 import json
-import multiprocessing
 import os
 from pathlib import Path
 import subprocess
@@ -15,15 +13,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from storage.files import FileStore, FileLockUnavailable, FileDurabilityError
-from storage.desk import Desk, DeskConflict
 from storage.adapters.filesystem import DirectoryBoundary
-
-
-def native_restore_racer(root, directory, ready, done):
-    if ready.wait(10):
-        path = Path(root) / 'entry'
-        path.mkdir() if directory else path.write_bytes(b'native winner')
-        done.set()
 
 
 def mount_read(root):
@@ -33,14 +23,6 @@ def mount_read(root):
     assert files.read('body.md')['data'] == b'body'
     from oc_app.modules.notebook.adapters import MarkdownGitNotebook
     assert MarkdownGitNotebook(root).read('body.md')['body'] == 'body'
-    from storage.api import StorageCatalog
-    from oc_app.modules.project.context_storage import ProjectContextStorage
-    from oc_app.modules.workspace.adapters import DeskFactory
-    catalog = StorageCatalog(storage_root=Path(root) / 'catalog')
-    project = ProjectContextStorage(catalog, desks=DeskFactory(catalog), authorize=lambda s,w:'founder')
-    assert project.read('demo', 'design/a.md', byte_budget=10)['content'] == 'project'
-    assert project.list('demo', 'design')['entries'][0]['name'] == 'a.md'
-    assert DeskFactory(catalog).for_principal('founder').read('projects/demo/documents/design/a.md')['data'] == b'project'
     try:
         files.write('forbidden', b'x')
     except OSError:
@@ -82,14 +64,6 @@ class FilesReview(unittest.TestCase):
         self.assertNotEqual(os.geteuid(), 0)
         files = FileStore(self.root)
         files.write('body.md', b'body')
-        from storage.api import StorageCatalog
-        from storage.context_cutover import initialize_fresh
-        from oc_app.modules.project.context_storage import ProjectContextStorage
-        from oc_app.modules.workspace.adapters import DeskFactory
-        catalog = StorageCatalog(storage_root=self.root / 'catalog')
-        initialize_fresh(catalog, owner='founder')
-        project = ProjectContextStorage(catalog, desks=DeskFactory(catalog), authorize=lambda s,w:'founder')
-        project.write('demo', 'design/a.md', 'project', expected_etag=None)
         lock = self.root / '.oc-storage/write.lock'
         inode = lock.stat().st_ino
         lock.chmod(0o400)
@@ -113,39 +87,6 @@ class FilesReview(unittest.TestCase):
             files.read('body.md')
         self.assertFalse(lock.exists())
 
-    def test_native_process_restore_race_file_and_directory(self):
-        for directory in (False, True):
-            with self.subTest(directory=directory):
-                root = self.root / str(directory)
-                desk = Desk(root, 'founder', free_reserve_bytes=0)
-                if directory:
-                    desk.mkdir('entry'); desk.write('entry/body', b'original')
-                else:
-                    desk.write('entry', b'original')
-                receipt = desk.trash('entry', expected_etag=desk.stat('entry')['etag'])
-                trash = root / '.oc-storage/trash' / receipt['trash_id']
-                metadata = (trash / 'meta.json').read_bytes()
-                ctx = multiprocessing.get_context('spawn')
-                ready, done = ctx.Event(), ctx.Event()
-                child = ctx.Process(target=native_restore_racer, args=(str(root), directory, ready, done))
-                child.start()
-                from storage.files import rename_noreplace_at
-                def race(*args):
-                    ready.set()
-                    self.assertTrue(done.wait(10))
-                    return rename_noreplace_at(*args)
-                try:
-                    with patch('storage.desk.rename_noreplace_at', side_effect=race):
-                        with self.assertRaises(DeskConflict):
-                            desk.restore(receipt['trash_id'])
-                finally:
-                    child.join(15)
-                    if child.is_alive(): child.kill(); child.join()
-                self.assertEqual(child.exitcode, 0)
-                self.assertEqual((trash / 'meta.json').read_bytes(), metadata)
-                self.assertEqual((trash / ('payload/body' if directory else 'payload')).read_bytes(), b'original')
-                self.assertTrue((root / 'entry').is_dir()) if directory else self.assertEqual((root / 'entry').read_bytes(), b'native winner')
-
     def test_move_committed_receipt_identifies_both_names(self):
         files = FileStore(self.root); files.write('a', b'body')
         with patch.object(DirectoryBoundary, 'fsync_dir', side_effect=OSError('fsync')):
@@ -160,48 +101,55 @@ class FilesReview(unittest.TestCase):
         self.assertEqual(files.read('b')['data'], b'body')
 
     def test_public_resolver_authorized_once_no_metadata_on_denial(self):
-        from storage.api import StorageCatalog
-        from storage.context_cutover import initialize_fresh
         from oc_app.modules.project.context_storage import ProjectContextStorage
-        catalog = StorageCatalog(storage_root=self.root / 'catalog')
-        initialize_fresh(catalog, owner='founder')
         calls = []
         def deny(*args):
             raise PermissionError('denied')
-        denied = ProjectContextStorage(catalog, authorize=deny,
+        denied = ProjectContextStorage(authorize=deny,
             policy=lambda s: self.fail('policy metadata leaked'), workspace=lambda s: self.fail('workspace leaked'))
         with self.assertRaises(PermissionError): denied.resolve('demo', 'design')
-        allowed = ProjectContextStorage(catalog, authorize=lambda *args: calls.append(args) or 'founder')
+        allowed = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
+            require_content_ready=lambda: self.fail('metadata resolution required content readiness'))
         self.assertEqual(allowed.resolve('demo', 'design')['location'], 'desk')
         self.assertEqual(calls, [('demo', False)])
 
     def test_public_discovery_without_file_activation_and_internal_authorize_once(self):
-        from storage.api import StorageCatalog
-        from storage.context_cutover import initialize_fresh
+        from storage.api import OpenVikingNotReady
+        from oc_app.tests.content_fixture import content_fixture
         from oc_app.modules.project.context_storage import ProjectContextStorage
         from oc_app.modules.project.domain import ProjectDocumentPolicy
         from oc_app.modules.project.application import ProjectApplication
         from oc_app.capabilities.project.knowledge_tools import ResolveDocumentTarget
         from types import SimpleNamespace
         import asyncio
-        catalog = StorageCatalog(storage_root=self.root / 'absent')
+        before = sorted(str(p) for p in self.root.rglob('*'))
         calls = []
         policy = ProjectDocumentPolicy(design={'location':'project-git'})
-        store = ProjectContextStorage(catalog, authorize=lambda *args: calls.append(args) or 'founder',
+        store = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
                     policy=lambda slug:policy, workspace=lambda slug:{'workspace':'/native/demo', 'verification':'confirmed'})
         app = ProjectApplication(None, None, context_storage=store)
         tool = ResolveDocumentTarget(); tool.channels = SimpleNamespace(project_api=app)
         self.assertEqual(asyncio.run(tool.invoke('demo', 'design', 'a.md'))['relative_path'], 'docs/design/a.md')
         self.assertEqual(calls, [('demo', False)])
-        self.assertFalse(catalog.instance_root.exists())
-        initialize_fresh(catalog, owner='founder')
         calls.clear()
-        self.assertEqual(store.list('demo', 'design')['target']['workspace'], '/native/demo')
-        self.assertEqual(calls, [('demo', False)])
-        calls.clear()
-        with self.assertRaisesRegex(ValueError, 'native workspace'):
+        with self.assertRaises(OpenVikingNotReady):
             store.read('demo', 'design/a.md', byte_budget=10)
         self.assertEqual(calls, [('demo', False)])
+        self.assertEqual(before, sorted(str(p) for p in self.root.rglob('*')))
+        with content_fixture(self.root / 'content') as content:
+            store = ProjectContextStorage(
+                authorize=lambda *args: calls.append(args) or 'founder',
+                policy=lambda slug: policy,
+                workspace=lambda slug: {'workspace': '/native/demo', 'verification': 'confirmed'},
+                context_factory=content.project_context_factory,
+                require_content_ready=content.store.require_ready)
+            calls.clear()
+            self.assertEqual(store.list('demo', 'design')['target']['workspace'], '/native/demo')
+            self.assertEqual(calls, [('demo', False)])
+            calls.clear()
+            with self.assertRaisesRegex(ValueError, 'native workspace'):
+                store.read('demo', 'design/a.md', byte_budget=10)
+            self.assertEqual(calls, [('demo', False)])
 
     def test_counters_partial_full_observed_reset_and_stale_generation(self):
         from oc_app.tests.team_sql_fixture import fixture

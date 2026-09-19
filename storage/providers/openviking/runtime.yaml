@@ -1,0 +1,13 @@
+schema_version: 1
+id: openviking
+status: required
+kind: storage
+upstream: https://github.com/volcengine/OpenViking
+version: v0.4.20
+image: ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b
+deploy: storage/providers/openviking/compose.yaml#openviking
+health: GET /ready
+state: storage://provider.openviking.home + storage://provider.openviking.coordination
+secrets: [OC_OPENVIKING_CONFIG_FILE, OC_OPENVIKING_API_KEY]
+consumers: [oc-app-desk, oc-app-memory, oc-work-automation]
+owner: storage/providers/openviking

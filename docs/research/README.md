@@ -41,6 +41,12 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 ### Hand 交互 / 渐进式披露
 - [`post-migration-progressive-disclosure-audit.md`](post-migration-progressive-disclosure-audit.md) — Distribution / Agent Profile / Team 大迁移后的披露面回归审计：恢复“短入口 + 按需正文 + 按接收者分通道”旧原则，复核迁移提交链与既有 `ResolvedProfile → InstallationPlan` 分层，定位 operations/entrypoint/lifecycle 语义未穿透，结论是补完统一 logical disclosure 的 `plan → render → adapter`，不新增平行 Disclosure 层（2026-08-16；ADR 0117 已修订，P1/P2 与三端 cold/base adapter 已落地；provider-aware receipt 第一阶段与五条 deterministic golden journey 已落地；同会话精确刷新与 live journey 仍待实施）。
 
+### 知识文件与笔记
+
+- [Cockpit 知识 Provider 调研](cockpit-knowledge-providers-2026-09-17.md) — 基于 master d7fa922a7 对比 OpenViking、RAGFlow 等候选；同日新增一期 Desk＋空间 Memory 的正文直接托管评估（第 9 节），Notebook 二期。区分自有 Storage、显式 Resource 正文与自动 Memory；未批准采用、迁移或部署（2026-09-17 快照）。
+- [OpenViking 模型成本与代码落位](openviking-model-cost-and-placement-2026-09-17.md) — 固定 v0.4.20 核对 VLM 可省略、本地 embedding 默认、读写/检索的推理消耗；提出 Storage 共享 provider＋Memory/Workspace 各自 adapter，包含 TaskContext 高频写成本与模型故障门，未实施。
+- [Desk 命名与共享正文目录](desk-memory-namespace-unification-2026-09-17.md) — 建议只将 Desk-owned Workspace 改名 Desk，保留项目执行 Workspace；一期 Desk＋Memory 共用 provider 和分支 namespace，业务/MCP/Cockpit 分开，Notebook 二期。包括权限与父摘要隔离、避免两次迁移的顺序；未实施。
+
 ### 评测体系
 - [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。
 

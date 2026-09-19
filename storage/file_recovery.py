@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .adapters.filesystem import DirectoryBoundary, normalize_relative_path
-from .context_cutover import inventory, digest
+from .tree_inventory import inventory, digest
 from .files import open_file_at
 
 

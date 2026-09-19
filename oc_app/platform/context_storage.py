@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
+from typing import Protocol, ContextManager
 from storage import FileConflict, FileStore, UnsafePath, normalize_relative_path
 
 
@@ -18,14 +19,26 @@ def etag(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+class ContextFiles(Protocol):
+    """An injected file capability need not expose a local filesystem root."""
+
+    def locked(self, *, create: bool = False, shared: bool = False) -> ContextManager: ...
+    def list(self, path: str = "", *, hash_content: bool = False, limit: int = 200) -> list[dict]: ...
+    def read(self, path: str, *, byte_budget: int) -> dict: ...
+    def write(self, path: str, data: bytes, *, expected_etag: str | None = None,
+              create_only: bool = False, max_bytes: int | None = None) -> dict: ...
+
+
 class ContextTree:
     """Read and mutate text documents below one resolved Storage root."""
 
-    def __init__(self, root: Path, *, ref_prefix: str, files: FileStore | None = None) -> None:
+    def __init__(self, root: Path | None, *, ref_prefix: str, files: ContextFiles | None = None) -> None:
+        if root is None and files is None:
+            raise ValueError("remote Context requires an explicit file capability")
         self.root = root
         self.ref_prefix = ref_prefix.rstrip("/")
         self._files = files if files is not None else FileStore(root)
-        if self._files.root != root:
+        if root is not None and getattr(self._files, "root", None) != root:
             raise ValueError("Context file capability root mismatch")
 
     def list(self, path: str = "", *, limit: int = 200) -> dict:
@@ -94,6 +107,18 @@ class ContextTree:
                               create_only=row is None, max_bytes=4_194_304)
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
 
+    def trash(self, path: str, *, expected_etag: str) -> dict:
+        operation = getattr(self._files, "trash", None)
+        if operation is None:
+            raise ValueError("only central Project documents support Desk trash")
+        return operation(self._document(path), expected_etag="sha256:" + expected_etag)
+
+    def restore(self, trash_id: str) -> dict:
+        operation = getattr(self._files, "restore", None)
+        if operation is None:
+            raise ValueError("only central Project documents support Desk restore")
+        return operation(trash_id)
+
     @staticmethod
     def _document(path: str) -> str:
         try:
@@ -116,4 +141,4 @@ class ContextTree:
         if actual != expected:
             raise RuntimeError(f"context etag mismatch: expected={expected}, actual={actual}")
 
-__all__ = ["ContextTree", "etag"]
+__all__ = ["ContextFiles", "ContextTree", "etag"]

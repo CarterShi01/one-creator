@@ -1,0 +1,36 @@
+# Required independent provider project. Provision explicitly with operations
+# migrate --mode fresh only for empty legacy sources; never auto-copy at startup.
+name: openviking
+services:
+  openviking:
+    image: ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b
+    command: [--without-bot]
+    user: "${OC_OPENVIKING_UID:?explicit provider UID required}:${OC_OPENVIKING_GID:?explicit provider GID required}"
+    environment:
+      HOME: /var/lib/openviking
+      OPENVIKING_CONFIG_FILE: /etc/openviking/ov.conf
+      OPENVIKING_SERVER_HOST: 0.0.0.0
+      OPENVIKING_WITH_BOT: "0"
+    volumes:
+      - type: bind
+        source: ${OC_STORAGE_ROOT:?absolute storage root required}/providers/openviking/home
+        target: /var/lib/openviking
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${OC_OPENVIKING_CONFIG_FILE:?absolute managed host config file required}
+        target: /etc/openviking/ov.conf
+        read_only: true
+        bind: {create_host_path: false}
+    # Loopback is host-only. For OC containers the operator must select a
+    # private literal host gateway IPv4 and firewall the port to OC writers.
+    ports:
+      - "${OC_OPENVIKING_BIND_IP:-127.0.0.1}:${OC_OPENVIKING_PORT:-1933}:1933"
+    healthcheck:
+      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',1933,timeout=3); c.request('GET','/ready'); s=c.getresponse().status; c.close(); raise SystemExit(0 if s == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped

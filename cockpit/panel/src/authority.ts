@@ -28,8 +28,17 @@ export function memoryReadRequest(
   }
   match = /^memory:\/\/project\/([^/?#]+)$/.exec(ref);
   if (match && SLUG.test(match[1])) return { ref, byteBudget: budget };
-  match = /^memory:\/\/project\/([^/?#]+)\/tasks\/([0-9]+)\/context(?:\/([a-z][a-z0-9._-]*\.md))?$/.exec(ref);
+  match = /^memory:\/\/project\/([^/?#]+)\/tasks\/([0-9]+)\/context(?:\/(.+))?$/.exec(ref);
   if (!match || !SLUG.test(match[1])) return { error: "not_found" };
+  if (!/[1-9]/.test(match[2]) || ref.length > 4096) return { error: "not_found" };
+  if (match[3]) {
+    try {
+      const parts = match[3].split("/").map((part) => decodeURIComponent(part));
+      if (parts.some((part) => !part || part.startsWith(".") || part !== part.trim()
+        || /[\\/%?#:{}\x00-\x1f\x7f]/.test(part))
+        || !/\.(md|txt|yaml|yml|json)$/i.test(parts.at(-1) ?? "")) return { error: "not_found" };
+    } catch { return { error: "not_found" }; }
+  }
   return { ref, byteBudget: budget };
 }
 

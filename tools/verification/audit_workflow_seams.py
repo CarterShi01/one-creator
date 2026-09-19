@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import tempfile
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -19,7 +18,7 @@ from automation.domain import AutomationAttemptBinding
 from automation import prefect_flows
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.memory.adapters import TaskContextStorage
+from oc_app.tests.content_fixture import content_fixture
 from oc_app.tests.check_task_automation import Repository, Sessions, Work
 from oc_app.tests.check_task_sessions import (
     Provider as SessionProvider,
@@ -27,7 +26,6 @@ from oc_app.tests.check_task_sessions import (
     Work as SessionWork,
 )
 from oc_app.tests.check_work_planning import IdempotentMemoryStore, Team
-from storage.api import StorageCatalog
 
 
 def automation_app():
@@ -158,7 +156,8 @@ def check_recovery_after_create_before_message():
 
 def check_brief_before_dispatch():
     observations = []
-    with tempfile.TemporaryDirectory(prefix="oc-workflow-audit-") as directory:
+    with (tempfile.TemporaryDirectory(prefix="oc-workflow-audit-") as directory,
+          content_fixture(directory) as content):
         class WatchingStore(IdempotentMemoryStore):
             def create_task(self, project, **kwargs):
                 result = super().create_task(project, **kwargs)
@@ -179,7 +178,7 @@ def check_brief_before_dispatch():
         application = WorkApplication(
             WatchingStore(), actor=lambda: WorkActor("audit", founder=True),
             project_lookup=lambda slug: {"slug": slug}, team=Team(),
-            context_storage=TaskContextStorage(StorageCatalog(storage_root=Path(directory))),
+            context_storage=content.tasks,
         )
         tasks = [{"key": "build", "title": "Build", "outcome": "Deliver result",
                   "acceptance": ["Verification evidence exists"],

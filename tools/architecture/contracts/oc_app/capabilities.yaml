@@ -3,7 +3,7 @@ as_of: 2026-09-14
 compiled_baseline:
   git_sha: 0bc1b869
   command: uv run contexture inspect --all --json
-  expected_tool_count: 291
+  expected_tool_count: 293
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -19,7 +19,7 @@ derivation:
   parity_test: "compiled ref/schema/read_only snapshot plus former business fixture"
   status: current
 aliases:
-  desk: {target_capability: workspace, target_module: workspace}
+  desk: {target_capability: desk, target_module: desk}
   work: {target_capability: project_task, target_module: work}
   project-intent: {target_capability: project_intent, target_module: project_intent}
 profile_delegated_tools:
@@ -87,6 +87,7 @@ tools:
   - {ref: desk/move, read_only: false}
   - {ref: desk/read, read_only: true}
   - {ref: desk/restore, read_only: false}
+  - {ref: desk/search, read_only: true}
   - {ref: desk/stat, read_only: true}
   - {ref: desk/trash, read_only: false}
   - {ref: desk/write, read_only: false}
@@ -147,6 +148,7 @@ tools:
   - {ref: memory/append, read_only: false}
   - {ref: memory/ingest-adr, read_only: false}
   - {ref: memory/read, read_only: true}
+  - {ref: memory/search, read_only: true}
   - {ref: notebook/capture, read_only: false}
   - {ref: notebook/create, read_only: false}
   - {ref: notebook/delete, read_only: false}

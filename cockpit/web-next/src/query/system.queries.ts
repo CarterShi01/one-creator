@@ -3,6 +3,7 @@ import { queryKeys } from "./keys";
 import { systemApi } from "./system.api";
 
 export const systemQueries = {
+  deskSearch: (path: string, query: string) => queryOptions({ queryKey: queryKeys.system.deskSearch(path, query), queryFn: ({ signal }) => systemApi.searchDesk(query, path, signal), enabled: Boolean(query.trim()), retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, refetchOnMount: false, staleTime: Infinity }),
   connectionSetup: () => queryOptions({ queryKey: queryKeys.system.connectionSetup(), queryFn: ({ signal }) => systemApi.connectionSetup(signal), staleTime: 10_000 }),
   onboarding: () => queryOptions({ queryKey: queryKeys.system.onboarding(), queryFn: ({ signal }) => systemApi.onboarding(signal), staleTime: 5_000, refetchInterval: 10_000 }),
   status: () => queryOptions({ queryKey: queryKeys.system.status(), queryFn: ({ signal }) => systemApi.status(signal), staleTime: 15_000 }),

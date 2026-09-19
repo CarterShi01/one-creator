@@ -39,6 +39,7 @@ export const queryKeys = {
     all: ["knowledge"] as const,
     page: () => ["knowledge", "page"] as const,
     memory: (ref: string) => ["knowledge", "memory", ref] as const,
+    memorySearch: (query: string) => ["knowledge", "search", query] as const,
     note: (path: string) => ["knowledge", "note", path] as const,
   },
   system: {
@@ -50,6 +51,7 @@ export const queryKeys = {
     connectionSetup: () => ["system", "connection-setup"] as const,
     desk: () => ["system", "desk"] as const,
     deskList: (path: string) => ["system", "desk", "list", path] as const,
+    deskSearch: (path: string, query: string) => ["system", "desk", "search", path, query] as const,
     deskStat: (path: string) => ["system", "desk", "stat", path] as const,
     deskRead: (path: string) => ["system", "desk", "read", path] as const,
   },

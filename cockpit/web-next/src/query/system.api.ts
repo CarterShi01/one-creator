@@ -1,4 +1,5 @@
 import type { DeskPage, SystemPage } from "@oc/contract/experience";
+import type { ContentSearchResult } from "@oc/contract/content-search";
 import type { RuntimeConnectionSetup, RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import { apiClient } from "./api-client";
 
@@ -46,6 +47,7 @@ export const systemApi = {
   }),
   revokeHand: (label: string) => apiClient.request<{ ok: true; note: string }>(`/hands/${encodeURIComponent(label)}`, { method: "DELETE" }),
   desk: (signal?: AbortSignal) => apiClient.get<DeskPage>("/desk", signal),
+  searchDesk: (query: string, path: string, signal?: AbortSignal) => apiClient.get<ContentSearchResult>(`/desk/search?${new URLSearchParams({ query, path, limit: "20" })}`, signal),
   listDesk: (path: string, signal?: AbortSignal) => apiClient.get<DeskListing>(`/desk/list?path=${encodeURIComponent(path)}&limit=200`, signal),
   statDesk: (path: string, signal?: AbortSignal) => apiClient.get<{ ok: boolean; entry?: DeskEntry }>(`/desk/stat?path=${encodeURIComponent(path)}`, signal),
   readDesk: (path: string, signal?: AbortSignal) => apiClient.get<DeskFileResult>(`/desk/read?path=${encodeURIComponent(path)}&byte_budget=262144`, signal),

@@ -1,0 +1,19 @@
+{
+  "schema": "oc.openviking-recovery-sources/1",
+  "code_version": "REPLACE_WITH_REVIEWED_SOURCE_COMMIT",
+  "source": {
+    "endpoint": "http://127.0.0.1:1933",
+    "root_uri": "viking://resources/oc-content",
+    "coordination_dir": "/fixture/live/providers/openviking/coordination",
+    "api_key_file": "/fixture/private/source-api-key"
+  },
+  "restore": {
+    "endpoint": "http://127.0.0.1:2933",
+    "root_uri": "viking://resources/oc-content",
+    "api_key_file": "/fixture/private/restore-api-key"
+  },
+  "max_pack_bytes": 1073741824,
+  "max_entries": 100000,
+  "max_unpacked_bytes": 2147483648,
+  "uncovered": []
+}

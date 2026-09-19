@@ -20,6 +20,7 @@ import {
   type Principal,
 } from "./principal.js";
 import { fetchOcApp, postOcApp, tunnelOptions, TunnelRejected, TunnelUnreachable } from "./tunnel.js";
+import { contentSearchRequest } from "./content-search.js";
 import { assembleAuthorityReadSet, type ExperienceResource } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
@@ -1793,6 +1794,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   // ── Memory body, read on demand through the owner Resource ─────────────
+  if (path === "/api/desk/search" || path === "/api/memory/search") {
+    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+    const owner = path === "/api/desk/search" ? "desk" : "memory";
+    let params: URLSearchParams;
+    try { params = contentSearchRequest(url, owner); }
+    catch { return send(res, 400, { error: "invalid_search" }); }
+    try {
+      const result = await fetchOcApp(`/v1/${owner}/search?${params.toString()}`, tunnelAs(principal));
+      if (result === null) return send(res, 404, { error: "not_found" });
+      return send(res, 200, result);
+    } catch (error) {
+      if (error instanceof TunnelRejected) return send(res, error.status, {
+        error: error.status === 503 ? "source_unavailable" : "search_rejected",
+        detail: error.status === 503 ? "正文服务暂不可用，请检查服务配置与就绪状态。" : "正文 owner 拒绝了检索请求。",
+      });
+      return send(res, 503, { error: "search_unavailable" });
+    }
+  }
+
   if (path === "/api/memory/read") {
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
     const checked = memoryReadRequest(url, principal);

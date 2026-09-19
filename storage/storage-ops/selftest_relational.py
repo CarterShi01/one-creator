@@ -67,7 +67,7 @@ class RelationalTests(unittest.TestCase):
         with self.raw() as connection:
             for migration in registered_schemas():
                 if not migration.baseline:
-                    continue  # legacy fixtures are frozen v1, not today's schema
+                    break  # The initial contiguous prefix is the old ledgerless image.
                 for statement in statements(transform(migration.sql)):
                     connection.execute(statement)
             connection.execute("PRAGMA user_version=73")
@@ -99,7 +99,7 @@ class RelationalTests(unittest.TestCase):
                 patch("socket.socket", side_effect=AssertionError("cold network")):
             runtime = storage_runtime(self.path)
             for constructor in constructors:
-                constructor(self.path)
+                constructor(factory=runtime.relational)
             SqliteMessageStore(self.path)
             with patch.dict(os.environ, {"OC_STORAGE_ROOT": self.temp.name}):
                 ApplicationServices(goal_db_path=self.path, storage_root=self.temp.name)
@@ -111,7 +111,7 @@ class RelationalTests(unittest.TestCase):
         self.assertFalse(self.path.parent.exists())
 
     def test_init_policy_close_and_idempotence(self):
-        self.assertEqual(self.runtime.initialize()["registered"], 21)
+        self.assertEqual(self.runtime.initialize()["registered"], 22)
         self.assertEqual(self.runtime.initialize()["registered"], 0)
         self.assertEqual(self.runtime.upgrade()["registered"], 0)
         with self.runtime.relational.connect() as connection:
@@ -120,7 +120,7 @@ class RelationalTests(unittest.TestCase):
             self.assertEqual(connection.execute("PRAGMA busy_timeout").fetchone()[0], 30_000)
             self.assertEqual(connection.execute("PRAGMA journal_mode").fetchone()[0], "wal")
             tables = connection.execute("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchone()[0]
-            self.assertEqual(tables, 52)  # 51 owner tables (including authority markers) + ledger
+            self.assertEqual(tables, 53)  # 52 owner tables (including Notifications) + ledger
         with self.assertRaises(sqlite3.ProgrammingError):
             connection.execute("SELECT 1")
         self.assertEqual(self.runtime.check()["status"], "ready")
@@ -131,9 +131,13 @@ class RelationalTests(unittest.TestCase):
         with self.raw() as connection:
             self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 73)
             self.assertEqual(connection.execute("SELECT value FROM unknown_payload").fetchone()[0], b"\x00\x11\x22")
-            self.assertEqual(connection.execute(f"SELECT result,count(*) FROM {LEDGER} GROUP BY result ORDER BY result").fetchall(), [("applied", 6), ("baseline", 15)])
+            self.assertEqual(connection.execute(f"SELECT result,count(*) FROM {LEDGER} GROUP BY result ORDER BY result").fetchall(), [("applied", 7), ("baseline", 15)])
 
     def test_bad_structure_index_constraint_and_partial_baseline_rejected(self):
+        # Later baseline-capable owners are applied, never blindly registered.
+        schemas = registered_schemas()
+        self.assertEqual(schemas[-1].migration_id, "notification.v1")
+        self.assertTrue(schemas[-1].baseline)
         variants = (
             ("owner_ref   TEXT NOT NULL", "owner_ref   TEXT"),
             ("CHECK(id = 'current')", "CHECK(id = 'other')"),
@@ -205,7 +209,7 @@ class RelationalTests(unittest.TestCase):
         with self.assertRaises(SchemaMismatch):
             newer.check()
         self.assertEqual(newer.upgrade()["registered"], 1)
-        self.assertEqual(newer.check()["migrations"], 22)
+        self.assertEqual(newer.check()["migrations"], 23)
         with self.assertRaises(SchemaMismatch):
             self.runtime.check()
 
@@ -217,7 +221,7 @@ class RelationalTests(unittest.TestCase):
             StorageRuntime(path=self.path, migrations=(*registered_schemas(), extra)).upgrade()
         with self.raw() as connection:
             self.assertFalse(connection.execute("SELECT 1 FROM sqlite_schema WHERE name='rollback_marker'").fetchone())
-            self.assertEqual(connection.execute(f"SELECT count(*) FROM {LEDGER}").fetchone()[0], 21)
+            self.assertEqual(connection.execute(f"SELECT count(*) FROM {LEDGER}").fetchone()[0], 22)
         self.runtime.check()
 
     def test_failed_fresh_init_rolls_back_ledger_and_all_ddl(self):
@@ -296,7 +300,7 @@ class RelationalTests(unittest.TestCase):
             self.assertEqual(process.exitcode, 0)
         results = [output.get(timeout=3) for _ in processes]
         self.assertTrue(all(isinstance(result, dict) for result in results), results)
-        self.assertEqual(sorted(result["registered"] for result in results), [0, 0, 21])
+        self.assertEqual(sorted(result["registered"] for result in results), [0, 0, 22])
         quick = storage_runtime(self.path, policy=SQLitePolicy(busy_timeout_ms=25))
         with _migration_lock(self.runtime.relational), self.assertRaises(StorageBusy):
             quick.upgrade()
@@ -453,7 +457,7 @@ class RelationalTests(unittest.TestCase):
         created = create_backup(self.path, backup)
         restored = Path(self.temp.name) / "restored.db"
         restore_backup(backup, restored, created["manifest"])
-        self.assertEqual(storage_runtime(restored).check()["migrations"], 21)
+        self.assertEqual(storage_runtime(restored).check()["migrations"], 22)
 
     def test_cli_explicit_init_upgrade_check_and_missing(self):
         def cli(action):

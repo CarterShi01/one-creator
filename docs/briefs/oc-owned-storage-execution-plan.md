@@ -279,7 +279,7 @@ P0/P1 是数据安全前置，不是要求先建完整 Ops 平台。P1 可以调
 | [Task context](../../oc_app/modules/memory/adapters/task_context.py) | 独立 Task tree 接统一机制 | Task ref/权限，不与 Project 文档混为同一条路由 |
 | [Memory](../../oc_app/modules/memory/adapters/markdown_repository.py) | append/heading edit/CAS 委托共用能力 | 正文结构、追加/编辑语义、可见性 |
 | [Notebook](../../oc_app/modules/notebook/adapters/markdown_git.py) | 显式 native root、共用文件原语、兼容现有 CAS | Git/Obsidian 编辑、move/trash/capture，不强搬 Vault |
-| [Workspace Desk](../../oc_app/modules/workspace/adapters/desk.py) | factory 接线并验证跨入口一致 | founder-only 权限、quota/trash、Desk ref |
+| [Desk](../../oc_app/modules/desk/adapters/desk.py) | factory 接线并验证跨入口一致 | founder-only 权限、quota/trash、Desk ref |
 
 执行步骤：
 

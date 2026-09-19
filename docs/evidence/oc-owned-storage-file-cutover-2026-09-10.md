@@ -24,7 +24,7 @@
 
 继续使用 [storage.activation](../../storage/activation.py) 的现有 manifest，只增加 `context-files` scope，**没有第二个路由 registry**。SQL schema ledger、文件 import receipt 和 activation 是不同证据，不互相代替。activation 读写现委托既有安全 fd/原子持久化；runtime 读取不会创建锁。其他历史 scopes 不自动授予新 scope。
 
-[DeskFactory](../../oc_app/modules/workspace/adapters/desk.py) 每次访问校验 scope、格式、authority、owner 和激活时 root device/inode；缺少 activation、错误 mount、删除/换空根都 fail closed，不创建替代空 Desk。root 重建/恢复后的 inode 变化必须走单独获批恢复验证/重新激活，不能复制旧 manifest 就当恢复通过；本工具不自动重绑已激活的新根。
+[DeskFactory](../../oc_app/modules/desk/adapters/desk.py) 每次访问校验 scope、格式、authority、owner 和激活时 root device/inode；缺少 activation、错误 mount、删除/换空根都 fail closed，不创建替代空 Desk。root 重建/恢复后的 inode 变化必须走单独获批恢复验证/重新激活，不能复制旧 manifest 就当恢复通过；本工具不自动重绑已激活的新根。
 
 CLI：[migrate_context_storage](../../storage/storage-ops/migrate_context_storage.py)。公共离线实现：[context_cutover](../../storage/context_cutover.py)。CLI 默认操作 `plan`：
 

@@ -69,19 +69,28 @@ function Reader({ title, provenance, selected, pending, error, content, truncate
 
 function LongTermMemorySurface({ page, route, onNavigate }: { readonly page: KnowledgePage; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const [query, setQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<"name" | "semantic">("name");
+  const [submitted, setSubmitted] = useState("");
+  const search = useQuery(knowledgeQueries.memorySearch(submitted));
   const rows = page.memory ? [...page.memory.global, ...page.memory.projects].filter((entry) => entryRef(entry)) : [];
   const visible = rows.filter((entry) => `${entryName(entry)} ${entryRef(entry)}`.toLowerCase().includes(query.trim().toLowerCase()));
   const selected = route.params.doc ?? "";
   const selectedEntry = rows.find((entry) => entryRef(entry) === selected);
-  const body = useQuery({ ...knowledgeQueries.memory(selected), enabled: Boolean(selectedEntry) });
+  // Search can link a Task or Project Memory file outside the shallow index.
+  // The existing owner read endpoints re-authorize every selected stable ref.
+  const memorySelected = selected.startsWith("memory://");
+  const projectSelected = /^project:\/\/([^/]+)\/context\/memory\//.exec(selected);
+  const body = useQuery({ ...knowledgeQueries.memory(selected), enabled: memorySelected });
+  const projectBody = useQuery({ ...spaceQueries.document(projectSelected?.[1] ?? "", selected), enabled: Boolean(projectSelected) });
   return <F3IndexReader label="空间记忆" state={page.memory === null ? "unavailable" : sourceState(page, "memory")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
     identity={<IdentityBand eyebrow="Space · Memory" title="长期记忆" meta={<span>{page.memory === null ? "索引不可达" : `${rows.length} 份已授权材料`} · 正文按需读取</span>} />}
     tertiaryNavigation={<MemoryTabs active="long-term" onNavigate={onNavigate} />}
-    secondary={<section className="oc-m6-bound-index"><label><span>查找长期记忆</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
-    {!visible.length ? <p>当前范围没有匹配的记忆。</p> : visible.map((entry) => <button key={entryRef(entry)} type="button" aria-current={selected === entryRef(entry) || undefined} onClick={() => onNavigate(href("memory", entryRef(entry)))}><span>{entryName(entry)}</span><small>{entryRef(entry)}</small><em>{typeof entry.bytes === "number" ? `${entry.bytes} B` : "SIZE —"}</em></button>)}</section>}
-    primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selectedEntry ? entryName(selectedEntry) : selected || "记忆正文"} provenance={selected || "尚未选择 Authority ref"} selected={Boolean(selected)} pending={Boolean(selectedEntry) && body.isPending} error={selected && !selectedEntry ? new Error("这份记忆不存在，或当前身份不可见。") : body.error}
-      content={body.data?.content} onBack={() => onNavigate(href("memory"))} /></div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Scope", value: "project/global long-term" }, { label: "Trust", value: "promoted knowledge" }, { label: "Body", value: "single on-demand read" }]} />} />;
+    secondary={<section className="oc-m6-bound-index"><label><span>{searchMode === "name" ? "查找长期记忆" : "检索已授权记忆（含任务记录）"}</span><input type="search" maxLength={2000} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
+    <div role="group" aria-label="记忆查找模式"><button type="button" aria-pressed={searchMode === "name"} onClick={() => setSearchMode("name")}>名称</button><button type="button" aria-pressed={searchMode === "semantic"} onClick={() => setSearchMode("semantic")}>语义</button>{searchMode === "semantic" ? <button type="button" disabled={!query.trim() || search.isFetching} onClick={() => { if (query.trim() === submitted) void search.refetch(); else setSubmitted(query.trim()); }}>搜索</button> : null}</div>
+    {searchMode === "semantic" ? <div aria-live="polite">{search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "语义检索失败"}</p> : search.isFetching ? <p>正在检索…</p> : !submitted ? <p>输入内容后点击搜索；不会自动调用模型。</p> : <><p>{search.data?.count ?? 0} 个正文命中 · 任务记录不等于长期事实</p>{search.data?.hits.map((hit) => <button key={hit.ref} type="button" onClick={() => onNavigate(href("memory", hit.ref))}><span>{hit.name}</span><small>{hit.ref} · {hit.scope} · {hit.score.toFixed(3)}</small><p>{hit.snippet}</p></button>)}</>}</div> : !visible.length ? <p>当前范围没有匹配的记忆。</p> : visible.map((entry) => <button key={entryRef(entry)} type="button" aria-current={selected === entryRef(entry) || undefined} onClick={() => onNavigate(href("memory", entryRef(entry)))}><span>{entryName(entry)}</span><small>{entryRef(entry)}</small><em>{typeof entry.bytes === "number" ? `${entry.bytes} B` : "SIZE —"}</em></button>)}</section>}
+    primary={<div id="knowledge-title" tabIndex={-1}><Reader title={selectedEntry ? entryName(selectedEntry) : selected || "记忆正文"} provenance={selected || "尚未选择 Authority ref"} selected={Boolean(selected)} pending={projectSelected ? projectBody.isPending : memorySelected && body.isPending} error={selected && !memorySelected && !projectSelected ? new Error("无效的记忆地址。") : projectSelected ? projectBody.error : body.error}
+      content={projectSelected ? projectBody.data?.content : body.data?.content} onBack={() => onNavigate(href("memory"))} /></div>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Scope", value: "authorized global/project/task" }, { label: "Trust", value: selected.includes("/tasks/") ? "working / archived, not curated" : "owner-managed memory" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }
 
 const taskDocumentLabels: Record<TaskContextDocument["name"], string> = {

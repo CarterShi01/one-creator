@@ -573,7 +573,7 @@ P0 表示在引入真实 Partner 前应先建立或验证后端拒绝；不代�
 | Project/Goal 缺口 | `oc_app/modules/project/application/service.py`, `oc_app/modules/goal/application/service.py` |
 | Work Project gate | `oc_app/modules/work/application/service.py` |
 | Memory gate | `oc_app/modules/memory/application/service.py` |
-| Desk per-principal | `oc_app/modules/workspace/application/service.py` |
+| Desk per-principal | `oc_app/modules/desk/application/service.py` |
 | Notebook 单 Vault | `oc_app/modules/notebook/application/service.py`, `adapters/markdown_git.py` |
 | ProjectIntent | `oc_app/modules/project_intent/application/service.py` |
 | 物理布局 truth | `storage/core/layout.yaml` |

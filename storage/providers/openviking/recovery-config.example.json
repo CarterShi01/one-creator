@@ -1,0 +1,21 @@
+{
+  "schema": "oc.ops-recovery-config/1",
+  "state_root": "/fixture/private-state",
+  "secret_refs": {
+    "backup-key": "/fixture/private/gpg-passphrase"
+  },
+  "jobs": {
+    "openviking-content": {
+      "root": "/fixture/live",
+      "sources": "/fixture/private/openviking-sources.json",
+      "timeout": 3600,
+      "publication": {
+        "transport": "file",
+        "remote": "/fixture/independent-backups.git",
+        "key_ref": "backup-key",
+        "max_bytes": 1107296256,
+        "lfs": false
+      }
+    }
+  }
+}

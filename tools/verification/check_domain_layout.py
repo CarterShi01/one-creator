@@ -12,7 +12,7 @@ MODULES = frozenset({
     "account", "assistant", "audit", "information",
     "distribution", "founder_communication", "goal", "memory", "notebook", "notifications", "operations",
     "project", "project_adoption", "project_intent", "schedule", "speech", "team",
-    "work", "workspace",
+    "work", "desk",
 })
 LAYERS = ("api", "application", "domain", "adapters")
 
