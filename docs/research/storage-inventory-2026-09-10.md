@@ -1,14 +1,14 @@
 ---
 doc: research
 title: "OC 存储完整代码盘点：介质、封装、实例声明与备份覆盖"
-status: draft
 last_reconciled: "2026-09-10"
-source_commit: "107ae63f9d94f3f84bdf40423efed60913d2baca"
 ---
 
 <!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
 
 # OC 存储完整代码盘点
+
+> ⚠️ 历史调研档：本文保留盘点快照；当前 store 清单和 custody 以源码声明为准。
 
 > 本页是代码与部署声明的审计快照，不是生产实例/容量审计。目标设计另见
 > [单机存储收敛方案](../briefs/single-host-storage-convergence-plan.md)。

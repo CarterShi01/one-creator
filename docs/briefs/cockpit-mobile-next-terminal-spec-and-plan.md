@@ -4,7 +4,7 @@
 > **确认日期：2026-09-15。**  
 > **当前代码基线：`82d0f450`（`feat: add mobile speech and push notifications`）。**  
 > **现状权威：** [`docs/design/30-interfaces/cockpit.md`](../design/30-interfaces/cockpit.md)。  
-> **可复用能力：** [`docs/design/mobile-voice-push-plan.md`](../design/mobile-voice-push-plan.md)。  
+> **可复用能力：** 当前合同见 [`docs/design/30-interfaces/cockpit.md`](../design/30-interfaces/cockpit.md)；实现期记录归档于 [`docs/research/mobile-voice-push-plan.md`](../research/mobile-voice-push-plan.md)。
 > **本文性质：** 本文描述尚未落地的目标、迁移合同与逐阶段验收；实施完成后，应把稳定终态合并到
 > `docs/design/30-interfaces/cockpit.md`，本文转为完成记录或明确标记历史。
 
@@ -1179,4 +1179,3 @@ Mobile Next 达到可默认使用状态，必须同时满足：
 
 最终终态允许兼容深链逐渐归零，但本文不预先假设归零日期。真正的完成信号是用户无需离开消息、对话和进行中
 就能完成手机场景，而不是工程上提前删除了旧页面。
-

@@ -66,6 +66,12 @@ def main() -> int:
             "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{port}",
             "OC_STORAGE_ROOT": storage,
+            "OC_CONTENT_PROVIDER": "openviking",
+            "OC_OPENVIKING_URL": "http://127.0.0.1:1",
+            "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
+            "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
+            "OC_OPENVIKING_COORDINATION_DIR": str(Path(storage) / "openviking-coordination"),
+            "OC_DESK_OWNER": "founder",
             "OC_DEVICE_VERIFICATION_URL": "https://oc.enjoyapier.cloud/link",
             "OC_RUNTIME_PUBLIC_URL": "https://studio.enjoyapier.cloud",
         }

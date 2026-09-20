@@ -7,9 +7,12 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 from typing import Any
+from unittest.mock import patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if str(REPOSITORY_ROOT) not in sys.path:
@@ -148,7 +151,9 @@ async def _surface(
 
 
 async def build() -> dict[str, Any]:
-    runtime = compile_application(runtime_app)
+    with tempfile.TemporaryDirectory(prefix="oc-role-map-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        runtime = compile_application(runtime_app)
     architecture = compile_architecture()
     body = {
         "schema": "oc.mcp-role-map/1",

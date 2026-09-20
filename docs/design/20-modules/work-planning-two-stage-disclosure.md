@@ -5,10 +5,14 @@ status: current
 summary: "Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence."
 canon_ref: modules
 last_reconciled: "2026-09-08"
-owns: [work, team, planning]
 ---
 
 # Two-stage Team-aware planning
+
+术语索引：[Application](../glossary.md#application)、[Contexture](../glossary.md#contexture)、
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+[Role](../glossary.md#role)、[Task DAG](../glossary.md#task-dag)、[authority](../glossary.md#authority)、
+[canon](../glossary.md#canon)、[projection](../glossary.md#projection)。
 
 ## Decision
 
@@ -47,7 +51,7 @@ role: `lead`, `contributor`, or `reviewer`. Alternatives are non-binding Profile
 refs retained as planning evidence. The allocation rationale is mandatory.
 
 Manual Tasks may have zero or many assignments. An automatic assigned Task must
-have exactly one lead; that lead alone projects to the legacy `assignee` and
+have exactly one lead; that lead alone projects to the compatibility `assignee` and
 frozen execution Hand. Contributors and reviewers do not create additional
 Sessions. An automatic unresolved Task is valid planning output but remains
 non-dispatchable. An automatic no-team-required Task may use the Project's
@@ -91,8 +95,12 @@ target Task / intent
 
 ## Compatibility
 
-Legacy Task `oc_assignee` remains a dispatch compatibility projection. A legacy
-plan input with `assignee` is normalized to one assigned lead. New canonical
+Task `oc_assignee` remains a dispatch compatibility projection. An older
+plan input with `assignee` is normalized to one assigned lead. Canonical
 plans use schema `oc.task-plan/3` and allocation objects. Existing Tasks without
 allocation metadata are read as a synthetic compatibility allocation without
 being rewritten until an explicit mutation occurs.
+
+Code anchors: `oc_app/modules/work/application/service.py`,
+`oc_app/modules/work/application/receipts.py`, and
+`oc_app/modules/work/api/facade.py`.

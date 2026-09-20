@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
+from unittest.mock import patch
+
 from contexture.server import compile_application
 
 from oc_app.bootstrap.application import app
 
 
 def check() -> None:
-    compiled = compile_application(app)
+    with tempfile.TemporaryDirectory(prefix="oc-system-roles-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        compiled = compile_application(app)
     roots = {card["ref"] for card in compiled.disclosure.skeleton()["roles"]}
     retired = {
         "architecture", "hermes", "distribution", "external",

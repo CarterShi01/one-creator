@@ -1,13 +1,14 @@
 ---
 doc: research
 title: "Desk 命名与 Memory/Desk 共享正文存储设计"
-status: draft
 last_reconciled: "2026-09-17"
 ---
 
 <!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
 
 # Desk 命名与共享正文存储设计
+
+> ⚠️ 历史调研档：本文保留命名与存储方案形成过程，不作为当前业务合同。
 
 > 讨论中的推荐，不是已批准实施的 ADR。延续[正文托管研究](cockpit-knowledge-providers-2026-09-17.md#L272)与[模型和落位研究](openviking-model-cost-and-placement-2026-09-17.md)。用户当前讨论：将 Desk 的代码模块名从 workspace 改成 desk；一期 Memory＋Desk 同一大目录树/物理存储，业务、MCP、Cockpit 分开；Notebook 第二期。
 

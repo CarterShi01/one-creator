@@ -1,14 +1,14 @@
 ---
 doc: research
 title: "Cockpit Desk、空间记忆与笔记：OpenViking Provider 选型"
-status: draft
 last_reconciled: "2026-09-17"
-source_commit: "d7fa922a7"
 ---
 
 <!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
 
 # Cockpit Desk、空间记忆与笔记：Provider 调研与建议
+
+> ⚠️ 历史调研档：本文保留 provider 选型过程；当前正文架构以设计树和部署声明为准。
 
 > ⚠️ 调研快照，不是已批准 ADR、实施完成报告或生产审计。基于本次同步后的 master、官方文档与发布说明。
 > 本轮仅同步代码、只读研究并记录结论；没有部署候选服务、访问真实 Vault/凭证、调用付费模型或迁移数据。
@@ -364,6 +364,5 @@ B 的目标结构：Cockpit/Agent → OC 薄业务适配 → 原版 OV 内容 AP
 - **允许简化旧机制：**未必需要沿用本地路径即身份、标题内追加、物化 inherited、Git 式历史。先保留业务结果，可经批准换更简单的 provider-native 表达；不能为了“兼容”造一套影子文件平台。
 
 **本次最新结论：共享本地文件介质不意味着 Desk 与 Memory 是同一业务；正文直接托管 OpenViking Resources 是现实候选，不应仅限索引。但 v0.4.20 的并发条件写、重试、完整 Desk 附件与恢复合同存在待验证/已识别缺口。优先证明显式文档托管，保留 OC 业务边界，允许退役旧本地正文机制；若必须厚补成另一套存储平台，则换 provider，而不是退回“永远自己管文件”作为预设。**
-
 
 

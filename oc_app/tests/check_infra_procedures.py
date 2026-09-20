@@ -1,6 +1,9 @@
 """Substrate runbooks stay owner-local; OC exposes no External product bucket."""
 
 import asyncio
+import os
+import tempfile
+from unittest.mock import patch
 
 from contexture.core.model.system_api import SystemAPI
 from contexture.server import compile_application
@@ -10,7 +13,9 @@ from pathlib import Path
 
 
 async def check() -> None:
-    api = SystemAPI(compile_application(app).disclosure)
+    with tempfile.TemporaryDirectory(prefix="oc-infra-procedures-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        api = SystemAPI(compile_application(app).disclosure)
     discovered = await api.discover()
     assert "external" not in {card["ref"] for card in discovered["roles"]}
     infrastructure = await api.open("infrastructure")

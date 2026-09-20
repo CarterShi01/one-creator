@@ -113,7 +113,7 @@ Information 声明和实时 identity，不从 Conversation Hermes 或 Operations
 完整合同与迁移计划见
 [`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。
 
-Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。已退役的第一代 Web 不再作为故障逃生、未支持
+Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。其他 Web 实现不作为故障逃生、未支持
 Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision 之间移动原子指针。
 
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、

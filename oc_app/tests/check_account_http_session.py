@@ -108,6 +108,12 @@ def _http_contract(directory: str) -> None:
         "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
         "OC_PLATFORM_ROOT": directory,
         "OC_STORAGE_ROOT": directory,
+        "OC_CONTENT_PROVIDER": "openviking",
+        "OC_OPENVIKING_URL": "http://127.0.0.1:1",
+        "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
+        "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
+        "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
+        "OC_DESK_OWNER": "founder",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
@@ -444,6 +450,12 @@ def _bootstrap_http_contract(directory: str) -> None:
         "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
         "OC_PLATFORM_ROOT": directory,
         "OC_STORAGE_ROOT": directory,
+        "OC_CONTENT_PROVIDER": "openviking",
+        "OC_OPENVIKING_URL": "http://127.0.0.1:1",
+        "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
+        "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
+        "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
+        "OC_DESK_OWNER": "founder",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(

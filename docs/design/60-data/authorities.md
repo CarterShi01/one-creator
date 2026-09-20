@@ -10,8 +10,7 @@ owns: [object-db, external-authorities]
 
 # 数据权威
 
-> 本地实现已落盘，生产仍 blocked；以[最终执行状态](../../evidence/oc-owned-storage-final-status-2026-09-10.md)
-> 区分夹具验证与真实切换，历史 ADR 不追改。
+生产切换必须以当前部署收据区分隔离验证与真实 authority 激活；源码中的装配能力本身不是切换证据。
 
 术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
@@ -58,5 +57,5 @@ payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Ass
 稳定 refs；Signal 摘要与 ref 不能升级为第二份执行现场事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
-`automation/repository.py:1`、`oc_app/modules/memory/adapters/task_context.py:1`、
+`automation/repository.py:1`、`oc_app/modules/memory/adapters/openviking.py:1`、
 `storage/core/layout.yaml:1`。

@@ -91,6 +91,12 @@ def check() -> None:
             "OC_STORAGE_ROOT": directory,
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
             "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
+            "OC_CONTENT_PROVIDER": "openviking",
+            "OC_OPENVIKING_URL": "http://127.0.0.1:1",
+            "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
+            "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
+            "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
+            "OC_DESK_OWNER": "founder",
         })
         app_env = dict(common)
         app_env.update({

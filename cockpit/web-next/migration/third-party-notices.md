@@ -1,6 +1,6 @@
 # Cockpit Next third-party notices
 
-Generated 2026-09-09T11:12:33.049Z. This inventory covers the production dependency closure in package-lock.json; development-only packages are excluded. The authoritative license text remains in each distributed package and upstream project.
+Generated 2026-09-20T04:44:47.130Z. This inventory covers the production dependency closure in package-lock.json; development-only packages are excluded. The authoritative license text remains in each distributed package and upstream project.
 
 ## 0BSD
 

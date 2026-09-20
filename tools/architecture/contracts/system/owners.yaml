@@ -1,5 +1,16 @@
 schema_version: 1
 components:
+  - id: openviking
+    class: product-provider
+    lifecycle_owner: storage/providers/openviking
+    authority: Managed Desk, Memory, Task Context, Project material and Goal content bodies
+    consumers: [oc-app-desk, oc-app-memory, oc-work-automation]
+    state_custody: [storage://provider.openviking.home, storage://provider.openviking.coordination]
+    current_paths: [storage/providers/openviking]
+    target_paths: [storage/providers/openviking]
+    migration_wave: W12
+    status: migrated
+
   - id: omnigent
     class: product-provider
     lifecycle_owner: hands/providers/omnigent

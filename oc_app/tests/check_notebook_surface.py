@@ -1,5 +1,9 @@
 """Terminal Notebook role set and Contexture 0.13 deep-surface contract."""
 
+import os
+import tempfile
+from unittest.mock import patch
+
 from contexture import Principal
 from contexture.core.model import SurfaceSelection
 from contexture.core.model.root_selection import SelectedGraph
@@ -10,7 +14,9 @@ from oc_app.hosts.service.mcp import _principal_surface_ceiling
 
 
 def main() -> int:
-    compiled = compile_application(app)
+    with tempfile.TemporaryDirectory(prefix="oc-notebook-surface-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        compiled = compile_application(app)
     selected = SelectedGraph(
         compiled.index,
         SurfaceSelection.only(("notebook", "team/notebook-editor")),

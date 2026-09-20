@@ -1,4 +1,16 @@
+---
+doc: design
+title: "Project Workspace 生命周期"
+status: current
+summary: "Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。"
+canon_ref: modules
+last_reconciled: "2026-09-20"
+---
+
 # Project Workspace 生命周期
+
+术语索引：[Application](../glossary.md#application)、[Host](../glossary.md#host)、
+[principal](../glossary.md#principal)、[canon](../glossary.md#canon)。
 
 Project、机器上的目录、运行现场和自动化路由是四个不同对象。它们共享稳定引用，不能共享一套隐含状态机。
 
@@ -84,3 +96,7 @@ Project archived 时禁止创建新 Project Session。机器离线不撤销目�
 所有选择和撤销写操作要求 `expected_revision`。revision 不匹配时必须停止，调用方回读后重新确认，不能盲目重放。
 
 绑定 ticket 是短时一次性授权；receipt、WorkspaceInstance 和 ProjectWorkspace 是耐久审计事实。Cockpit 与 MCP 写入口都经过同一权限检查、CAS、审计和 fail-closed 规则。
+
+代码锚点：`oc_app/modules/project/application/binding.py`、
+`oc_app/modules/project/application/workspace.py`、
+`oc_app/modules/project/adapters/objectdb_workspace_repository.py`。

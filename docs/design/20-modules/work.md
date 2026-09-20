@@ -13,7 +13,7 @@ owns: [work, hands, automation, workspace]
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
 [Task Context](../glossary.md#task-context)、
 [Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)、
-[Role](../glossary.md#role)。
+[Role](../glossary.md#role)、[Contexture](../glossary.md#contexture)、[canon](../glossary.md#canon)。
 
 当前主链路是：
 
@@ -173,5 +173,5 @@ Workspace 是远端 Project 目录，Desk 是 OC 中央 founder 私有文件夹�
 Task Context 是 Task 的内部子能力，不拥有业务状态或调度权。运行代码不得增加平行 Task 表、第二 DAG、
 Session 镜像或机器 claim 协议。
 
-代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/memory/adapters/task_context.py`、
+代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/memory/adapters/openviking.py`、
 `hands/task_sessions/application.py`、`automation/application.py`、`automation/prefect_flows.py`。

@@ -82,6 +82,8 @@ Prefect ── Task Automation ─┘                    │
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管 Task 执行记录和长期记忆正文，Project 管六文种路由政策，Notebook 适配人的外部知识库。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。 |
+| &nbsp;&nbsp;↳ [`20-modules/project-workspace-lifecycle.md`](20-modules/project-workspace-lifecycle.md) | Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。 |
+| &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
 | &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。 |
 
 ### 30-interfaces/ — Agent、人、Task Automation 与 Cockpit 分别通过什么稳定合同访问同一应用
@@ -133,14 +135,5 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`80-verification/verification.md`](80-verification/verification.md) | 验证从纯规则、模块边界、Contexture 编译和生成物漂移逐级扩展到 Kanboard、Omnigent、Prefect 与真实模型旅程。 |
 | &nbsp;&nbsp;↳ [`80-verification/documentation.md`](80-verification/documentation.md) | 设计文档只写当前系统，按九个读者分区组织；schema、canon、owns、活锚点、术语与生成索引共同防止遗漏、重复和漂移。 |
-| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | 系统 E2E 只从 Cockpit Next 进入；contract 是快速协议预检，Agent/Hand 语义只能由真实 Codex/Pi 的 Full Journey 裁决。 |
-
-### 未归枝(2 篇,待消化)
-
-> 这些章节还没有进入任何设计分区。它们不是现状的一部分,只是尚未重写完。
-
-| 文件 | 摘要 |
-|---|---|
-| [`contexture-process-members-adaptation.md`](contexture-process-members-adaptation.md) | Contexture 0.16 用 PreProcess/PostProcess 取代 Publication 并给框架指令加上固定强调标记；OC 保留自己的 Publication 业务命名，只换基类与关键字。 |
-| [`work-planning-two-stage-disclosure.md`](work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
+| &nbsp;&nbsp;↳ [`80-verification/e2e.md`](80-verification/e2e.md) | 系统 E2E 只从 Cockpit Next 进入；对外按检查改动、发布验证、线上验收、查看和清理操作，内部才选择 isolated/live 证据。 |
 <!-- DOC-INDEX:END -->

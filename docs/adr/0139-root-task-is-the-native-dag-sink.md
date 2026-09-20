@@ -1,5 +1,5 @@
 ---
-id: "0134"
+id: "0139"
 title: "Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点"
 status: accepted
 date: 2026-09-06

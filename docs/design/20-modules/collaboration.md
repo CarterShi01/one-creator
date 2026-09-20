@@ -11,7 +11,7 @@ owns: [account, team, audit]
 # 身份与协作
 
 术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)。
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[canon](../glossary.md#canon)。
 
 ## 1. Account
 

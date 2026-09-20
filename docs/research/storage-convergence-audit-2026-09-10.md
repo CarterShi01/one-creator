@@ -1,14 +1,14 @@
 ---
 doc: research
 title: "OC 存储收敛：代码初审、重构边界与待确认决策"
-status: draft
 last_reconciled: "2026-09-10"
-source_commit: "107ae63f9d94f3f84bdf40423efed60913d2baca"
 ---
 
 <!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
 
 # OC 存储收敛：代码初审、重构边界与待确认决策
+
+> ⚠️ 历史调研档：本文保留初审证据和当时的边界判断，不作为当前 Storage 合同。
 
 > 调研快照，不是已批准的架构决策，也不是生产实例审计。现行设计仍见
 > [数据权威](../design/60-data/authorities.md)与 [Storage 设计](../design/60-data/storage.md)。

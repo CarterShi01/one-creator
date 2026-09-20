@@ -123,8 +123,11 @@ def main() -> int:
         print(f"\n== {label} ==", flush=True)
         started = dt.datetime.now(dt.timezone.utc)
         log_path = report / f"{len(receipt['steps']) + 1:02d}-{label}.log"
+        command_env = child_env.copy()
+        if label == "contexture-application":
+            command_env["OC_STORAGE_ROOT"] = str(report / "contexture-storage")
         with log_path.open("w", encoding="utf-8") as log:
-            process = subprocess.Popen(["timeout", str(timeout), *command], cwd=REPO, env=child_env,
+            process = subprocess.Popen(["timeout", str(timeout), *command], cwd=REPO, env=command_env,
                                        text=True,
                                        stdout=subprocess.PIPE,
                                        stderr=subprocess.STDOUT, bufsize=1)

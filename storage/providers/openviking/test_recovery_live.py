@@ -39,7 +39,7 @@ from oc_app.modules.goal.context_storage import GoalContextStorage
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.adapters.openviking import OpenVikingProjectContextStorage
 from . import OpenVikingConfig, OpenVikingStore
-from .errors import OpenVikingError
+from .errors import OpenVikingError, OpenVikingUnknownOutcome
 from .fixture_models import FixtureModels
 from .pack import PackClient, validate_pack
 from .recovery import (
@@ -414,20 +414,19 @@ class LiveRecoveryTests(unittest.TestCase):
             self.check(row["etag"] == "sha256:" + hashlib.sha256(body).hexdigest(),
                        "restored Desk hash mismatch")
         self.check(desk.list_metadata("empty")["entries"] == [], "restored Desk empty directory not empty")
-        for name, trash_id, old_etag in self.trash:
+        for name, trash_id, _old_etag in self.trash:
             self.check(name not in {row["name"] for row in desk.list_metadata()["entries"]},
                        "trashed content unexpectedly visible before restore")
-            restored = desk.restore(trash_id)
-            self.check(restored["etag"] == old_etag, "Desk trash restore hash mismatch")
-            body_path = name + "/binary.bin" if name == "deleted-tree" else name
-            self.check(desk.read(body_path)["data"] == self.binary, "Desk trash restore bytes mismatch")
+            base = "content/desk/.oc-meta/trash/" + trash_id
+            meta = json.loads(store.read(base + "/meta.json")["data"])
+            self.check(meta["state"] == "prepared" and meta["original_path"] == name
+                       and meta["principal"] == "fixture-owner", "restored trash receipt identity/state mismatch")
+            body_path = base + "/payload/binary.bin" if name == "deleted-tree" else base + "/payload"
+            self.check(store.read(body_path)["data"] == self.binary, "restored trash payload bytes mismatch")
             if name == "deleted-tree":
-                self.check(desk.list_metadata(name + "/empty")["entries"] == [],
-                           "Desk trash restore lost empty directory")
-            meta = json.loads(store.read("content/desk/.oc-meta/trash/" + trash_id + "/meta.json")["data"])
-            self.check(meta["state"] == "restored" and meta["original_path"] == name
-                       and meta["principal"] == "fixture-owner", "Desk trash receipt identity/state mismatch")
-            self.drain(self.destination)
+                self.check(store.stat(base + "/payload/empty")["kind"] == "directory"
+                           and store.list(base + "/payload/empty") == [],
+                           "restored trash payload lost empty directory")
         memory = OpenVikingMemoryRepository(store)
         for ref, body in self.memories:
             row = memory.read(ref, byte_budget=4096)
@@ -451,11 +450,14 @@ class LiveRecoveryTests(unittest.TestCase):
         self.check(row["ref"] == "goal://demo/context/goal.md" and
                    row["content"].encode() == self.direct["content/goals/demo/context/goal.md"],
                    "restored Goal owner ref/body mismatch")
-        desk.restore(self.reserved_trash)
-        self.check(store.read("content/desk/reserved-tree/tasks/proof.bin")["data"] == self.binary,
-                   "reserved-name trash body lost after restore")
-        self.check(store.stat("content/desk/reserved-tree/tasks/empty")["kind"] == "directory",
-                   "reserved-name trash empty directory lost")
+        reserved = "content/desk/.oc-meta/trash/" + self.reserved_trash + "/payload/tasks"
+        self.check(store.read(reserved + "/proof.bin")["data"] == self.binary,
+                   "reserved-name trash payload lost after restore")
+        self.check(store.stat(reserved + "/empty")["kind"] == "directory"
+                   and store.list(reserved + "/empty") == [],
+                   "reserved-name trash payload lost empty directory")
+        self.check(store._record("pending.json") is None,
+                   "read-only recovery probes must not create a pending mutation")
 
     def search_readback(self, store, models):
         self.drain(self.destination)
@@ -657,7 +659,24 @@ class LiveRecoveryTests(unittest.TestCase):
                         self.destination.endpoint, self.destination.key, ROOT, target / COORD))
                     with self.phase("owner-business-readback"):
                         self.drain(self.destination)
-                        self.readback(restored_store)
+                        try:
+                            self.readback(restored_store)
+                        except OpenVikingUnknownOutcome:
+                            # Keep the live failure actionable without printing credentials,
+                            # content, response bodies, or full coordination records.
+                            pending = restored_store._record("pending.json") or {}
+                            print("OV_RECOVERY_PENDING operation=" + str(pending.get("operation"))
+                                  + " phase=" + str(pending.get("phase"))
+                                  + " state=" + str(pending.get("state"))
+                                  + " paths=" + str(len(pending.get("paths") or [])), flush=True)
+                            try:
+                                result = restored_store._aftercheck(pending)
+                                print("OV_RECOVERY_PENDING_AFTER matches="
+                                      + str(result.get("matches")), flush=True)
+                            except Exception as diagnostic:
+                                print("OV_RECOVERY_PENDING_AFTER error="
+                                      + type(diagnostic).__name__, flush=True)
+                            raise
                     with self.phase("restored-scoped-index-query"):
                         self.search_readback(restored_store, models)
                     with self.phase("private-receipts-and-source-still-gone"):

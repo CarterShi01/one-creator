@@ -101,7 +101,7 @@
       "server": "mcp-server://team/trivy"
     }
   ],
-  "content_digest": "sha256:14a7c22773411f0b937fd753d24837e515d9d4716f924bb7f958a846ab601d7d",
+  "content_digest": "sha256:08ffff178ea632f8c5ccb85abed7898e1e923492e13459d0fd17b2d9f02350c0",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -254,6 +254,14 @@
       "ref": "oc-app://tool/desk/restore",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "desk/search",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/desk/search",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "desk/stat",
@@ -732,6 +740,14 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/memory/read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "memory/search",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/memory/search",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -2693,5 +2709,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:62b3a31d0425949a6f79afd74f987da3fb034bed568eaee4951d0e13386cdddc"
+  "source_revision": "sha256:baf5254e0b426bd66c6cab6ae05e4a1ddd9293473408531e65185b3ae5ae812e"
 }

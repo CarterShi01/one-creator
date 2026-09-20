@@ -48,5 +48,5 @@ Resident Hermes 的 Session 与 Omnigent 的交互式/automatic Session 是两�
 共同不变量：跨系统只保存 opaque ref，失败关闭，cache/snapshot/日志不冒充 authority。
 
 代码锚点：`oc_app/modules/work/application/service.py:1`、
-`oc_app/modules/memory/adapters/task_context.py:1`、`hands/task_sessions/application.py:1`、
+`oc_app/modules/memory/adapters/openviking.py:1`、`hands/task_sessions/application.py:1`、
 `automation/application.py:1`、`oc_app/modules/schedule/application/service.py:1`。

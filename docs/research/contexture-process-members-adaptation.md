@@ -1,16 +1,14 @@
 ---
-doc: design
+doc: research
 title: "适配 Contexture PreProcess/PostProcess"
-status: current
-summary: "Contexture 0.16 用 PreProcess/PostProcess 取代 Publication 并给框架指令加上固定强调标记；OC 保留自己的 Publication 业务命名，只换基类与关键字。"
-canon_ref: modules
 last_reconciled: "2026-09-09"
-owns: [work, project]
 ---
 
 # 适配 Contexture PreProcess/PostProcess
 
-术语索引：[Contexture](glossary.md#contexture)、[Role](glossary.md#role)。
+> ⚠️ 历史调研档：本文保留 Contexture 0.16 迁移时的分析和执行清单，不描述当前设计；现状以 `docs/design/` 和源码为准。
+
+术语索引：Contexture、Role。
 
 ## 1. 背景
 

@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from typing import Any
+from unittest.mock import patch
 
 from contexture.server.application import compile_application
 
@@ -73,7 +76,9 @@ def _connector_projection(team_api) -> tuple[list[dict[str, object]], list[dict[
 
 def build() -> dict[str, object]:
     """Return a deterministic, native-only Distribution capability manifest."""
-    compiled = compile_application(app)
+    with tempfile.TemporaryDirectory(prefix="oc-capability-manifest-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        compiled = compile_application(app)
     operations = []
     for ref, node in compiled.index.walk():
         if "/" not in ref or not hasattr(node, "read_only"):

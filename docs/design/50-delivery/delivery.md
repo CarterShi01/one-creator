@@ -16,7 +16,8 @@ acceptance_questions:
 
 # 交付与分发架构
 
-术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)。
+术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
+[Contexture](../glossary.md#contexture)。
 
 Distribution 把 Claude Code、Codex、Hermes 等 Hand 连接到 OC App 的 live MCP endpoint。它只管理
 宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务

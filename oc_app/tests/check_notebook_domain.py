@@ -18,7 +18,8 @@ async def check() -> None:
         root = Path(directory); (root / "notes").mkdir(); (root / "notes" / "one.md").write_text("needle", encoding="utf-8")
         from storage import FileStore
         FileStore(root).initialize()  # fixture's explicit writer lifecycle
-        channels = OneCreatorChannels(); channels.notebook_api = NotebookApplication(MarkdownGitNotebook(str(root)))
+        channels = OneCreatorChannels(storage_root=root / "storage")
+        channels.notebook_api = NotebookApplication(MarkdownGitNotebook(str(root)))
         api = SystemAPI(compile_parts(name="notebook-domain", roots=(NotebookRole,), channels=channels).disclosure)
         listed = await api.invoke_read_only("notebook/list-metadata", {})
         assert listed["count"] == 1 and (await api.invoke_read_only("notebook/search", {"query": "needle"}))["hits"]

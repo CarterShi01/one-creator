@@ -26,7 +26,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - name: Contexture application contract
-        run: uv run contexture check
+        run: OC_STORAGE_ROOT=/tmp/one-creator-contexture-check uv run contexture check
       - name: Storage custody boundary and selftests
         run: |
           uv run python storage/storage-ops/check_path_boundary.py

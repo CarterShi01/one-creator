@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from contexture.core.errors import ModelValidationError
 from contexture.core.model.runtime import ApplicationRuntime
@@ -35,7 +37,9 @@ async def check() -> None:
     else:
         raise AssertionError("Architecture unbound Index constructed ApplicationRuntime")
 
-    runtime = compile_application(runtime_app)
+    with tempfile.TemporaryDirectory(prefix="oc-architecture-disclosure-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        runtime = compile_application(runtime_app)
     assert runtime.index is not first.index and runtime.index.is_bound
     architecture_refs = {ref for ref, _ in first.index.walk()}
     runtime_refs = {ref for ref, _ in runtime.index.walk()}

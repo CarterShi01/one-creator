@@ -71,7 +71,7 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `lark-credentials` | account | info-gateway |  | ops/compose/stack.yml | 飞书开放平台重新申请 app 凭证,填入 Storage provider.hermes.home/.env |
-| `memory-space` | mechanism | application-memory | ★ | oc_app/modules/memory/adapters/markdown_repository.py | 从 Storage durable/git replica 恢复(Memory 是纯 markdown,索引可重建) |
+| `memory-space` | mechanism | application-memory | ★ | oc_app/modules/memory/adapters/openviking.py | 按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文 |
 | `notebook` | mechanism | knowledge |  | oc_app/modules/notebook/providers/silverbullet/runtime.yaml | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
 | `router-config` | account | router | ★ | substrate/inference/router/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |

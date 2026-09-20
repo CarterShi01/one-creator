@@ -33,7 +33,7 @@ ROUTING_DESCRIPTIONS = {
     "memory": "Manage durable Memory; not Goal Context or Project knowledge.",
 }
 
-EXPECTED_COUNTS = {"role": 67, "skill": 47, "tool": 291}
+EXPECTED_COUNTS = {"role": 67, "skill": 47, "tool": 293}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"
@@ -83,6 +83,8 @@ async def check() -> None:
                 for kind in EXPECTED_COUNTS
             }
             assert counts == EXPECTED_COUNTS
+            assert compiled.index.find("desk/search").kind == "tool"
+            assert compiled.index.find("memory/search").kind == "tool"
 
             instructions = compiled.server().build().instructions
             assert len(instructions) <= INSTRUCTIONS_LIMIT

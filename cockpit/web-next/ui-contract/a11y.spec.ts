@@ -47,7 +47,7 @@ for (const viewport of [
     { name: "M8 Infra", path: "/?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
     { name: "M9 Runtime Center", path: "/?v=workbench&runtime_resource=runner-main", readyText: "Primary Runner" },
-    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "当前现场" },
+    { name: "M9 Execution", path: "/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "algorithm_practice · Task #305" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });

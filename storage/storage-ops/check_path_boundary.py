@@ -46,6 +46,10 @@ PROVIDER_PATHS = {
 STORAGE_INTEGRATION_PATHS = {
     "ops/observe/doctor.py",
 }
+DEPLOYMENT_WIRING_PREFIXES = {
+    ("ops", "deploy"),
+    ("ops", "environments"),
+}
 
 
 @dataclass(frozen=True)
@@ -86,8 +90,16 @@ def _owner(path: str) -> tuple[str, bool]:
         return "storage", True
     if path in STORAGE_INTEGRATION_PATHS:
         return "storage-integration", True
+    if tuple(parts[:2]) in DEPLOYMENT_WIRING_PREFIXES:
+        return "deployment-wiring", True
+    if name in {"compose.yaml", "docker-compose.yml"}:
+        return "compose-wiring", True
     if ("tests" in parts or "fixtures" in parts or name.startswith("selftest_")
             or name.endswith("_test.py")):
+        return "test-fixture", True
+    if tuple(parts[:2]) == ("tools", "verification"):
+        return "test-fixture", True
+    if parts and parts[0] == "tools" and name.startswith("check_"):
         return "test-fixture", True
     if (parts and parts[0] == "tools" and any(
             token in name for token in ("migrate", "backfill", "import", "export"))):
@@ -185,6 +197,16 @@ def _inside_raised_exception(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> 
     return False
 
 
+def _inside_argparse_help(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    """A CLI help string names configuration; it does not select an address."""
+    current = parents.get(node)
+    if not isinstance(current, ast.keyword) or current.arg != "help":
+        return False
+    call = parents.get(current)
+    return (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+            and call.func.attr == "add_argument")
+
+
 def _node_owner(node: ast.AST, parents: dict[ast.AST, ast.AST],
                 owner: str, structurally_allowed: bool) -> tuple[str, bool]:
     current = node
@@ -230,7 +252,8 @@ def _python_findings(root: Path, path: Path) -> list[Finding]:
         if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
             continue
         if (_is_docstring(node, parents) or _inside_env_access(node, parents)
-                or _inside_raised_exception(node, parents)):
+                or _inside_raised_exception(node, parents)
+                or _inside_argparse_help(node, parents)):
             continue
         value = node.value
         node_owner, node_automatic = _node_owner(node, parents, owner, automatic)
@@ -361,9 +384,17 @@ def _selftest() -> int:
         bad = root / "oc_app" / "domains" / "bad.py"
         good = root / "external" / "adapters" / "provider_home.py"
         integration = root / "ops" / "observe" / "doctor.py"
+        deploy = root / "ops" / "deploy" / "provision.py"
+        compose = root / "oc_app" / "runtime" / "compose.yaml"
+        cli = root / "oc_app" / "hosts" / "cli" / "probe.py"
+        verification = root / "tools" / "verification" / "journey.py"
         bad.parent.mkdir(parents=True)
         good.parent.mkdir(parents=True)
         integration.parent.mkdir(parents=True)
+        deploy.parent.mkdir(parents=True)
+        compose.parent.mkdir(parents=True)
+        cli.parent.mkdir(parents=True)
+        verification.parent.mkdir(parents=True)
         bad.write_text(
             "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'memory')\n"
             "raise RuntimeError('OC_STORAGE_ROOT is required')\n",
@@ -372,6 +403,19 @@ def _selftest() -> int:
             "import os\nPATH = os.path.join(os.environ['HERMES_HOME'], 'cron')\n",
             encoding="utf-8")
         integration.write_text(
+            "import os\nROOT = os.environ.get('OC_STORAGE_ROOT')\n",
+            encoding="utf-8")
+        deploy.write_text(
+            "import os\nROOT = os.environ.get('OC_STORAGE_ROOT')\n",
+            encoding="utf-8")
+        compose.write_text(
+            "services:\n  app:\n    environment: [OC_STORAGE_ROOT=/srv/storage]\n",
+            encoding="utf-8")
+        cli.write_text(
+            "import argparse\np = argparse.ArgumentParser()\n"
+            "p.add_argument('--root', help='otherwise require OC_STORAGE_ROOT')\n",
+            encoding="utf-8")
+        verification.write_text(
             "import os\nROOT = os.environ.get('OC_STORAGE_ROOT')\n",
             encoding="utf-8")
         allowlist = root / "allowlist.json"
@@ -389,6 +433,14 @@ def _selftest() -> int:
              "provider adapter receives an explicit structural owner"),
             (any(f.path.endswith("doctor.py") and f.automatic for f in allowed),
              "Infra doctor may select the root but still cannot invent a child path"),
+            (any(f.path.endswith("provision.py") and f.automatic for f in allowed),
+             "deployment wiring may pass the configured root"),
+            (any(f.path.endswith("compose.yaml") and f.automatic for f in allowed),
+             "nested compose wiring may mount the configured root"),
+            (not any(f.path.endswith("probe.py") for f in denied + allowed),
+             "argparse help text is not mistaken for an address"),
+            (any(f.path.endswith("journey.py") and f.automatic for f in allowed),
+             "verification fixtures may isolate the configured root"),
         ]
         for ok, detail in checks:
             print(("PASS " if ok else "FAIL ") + detail)

@@ -24,9 +24,9 @@ jobs:
           python3 tools/infra/validate.py
       - name: 声明模型红绿例(边 · 断言 · 规程)
         run: |
-          python3 oc_app/tests/check_infra_edges.py
-          python3 oc_app/tests/check_infra_expectations.py
-          python3 oc_app/tests/check_infra_procedures.py
+          python3 -m oc_app.tests.check_infra_edges
+          python3 -m oc_app.tests.check_infra_expectations
+          python3 -m oc_app.tests.check_infra_procedures
       - name: doctor selftest(check 分发红绿例,离线)
         run: python3 ops/observe/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)

@@ -20,7 +20,8 @@ acceptance_questions:
 [Runtime Provider](../glossary.md#runtime-provider)、[authority](../glossary.md#authority)、
 [Module API](../glossary.md#module-api)、[Object DB](../glossary.md#object-db)、
 [Role](../glossary.md#role)、[Task Context](../glossary.md#task-context)、
-[principal](../glossary.md#principal)。
+[principal](../glossary.md#principal)、[Application](../glossary.md#application)、
+[canon](../glossary.md#canon)。
 
 ## 1. 进程与 authority
 

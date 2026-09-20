@@ -1,5 +1,9 @@
 """Runtime stays free of Architecture while the independent view is active."""
 
+import os
+import tempfile
+from unittest.mock import patch
+
 from contexture.server.application import compile_application
 
 from oc_app.architecture import compile_architecture
@@ -7,7 +11,9 @@ from oc_app.bootstrap.application import app
 
 
 def check() -> None:
-    compiled = compile_application(app)
+    with tempfile.TemporaryDirectory(prefix="oc-architecture-domain-") as directory, \
+            patch.dict(os.environ, {"OC_STORAGE_ROOT": directory}):
+        compiled = compile_application(app)
     refs = {ref for ref, _node in compiled.index.walk()}
     assert "architecture" not in refs
     assert "architecture/brain" not in refs

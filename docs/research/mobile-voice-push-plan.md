@@ -1,4 +1,12 @@
+---
+doc: research
+title: "Cockpit 手机端语音与 Web Push 设计实施计划"
+last_reconciled: "2026-09-15"
+---
+
 # Cockpit 手机端语音与 Web Push 设计实施计划
+
+> ⚠️ 历史调研档：本文保留实现阶段的方案与验收记录；当前界面与调用链以 `docs/design/30-interfaces/cockpit.md` 为准。
 
 状态：实施与自动化验收完成，待部署后真机验收  
 日期：2026-09-15  

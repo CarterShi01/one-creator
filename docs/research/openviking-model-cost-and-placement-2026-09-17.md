@@ -1,14 +1,14 @@
 ---
 doc: research
 title: "OpenViking 模型依赖、成本与代码落位"
-status: draft
 last_reconciled: "2026-09-17"
-provider_version: "v0.4.20"
 ---
 
 <!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
 
 # OpenViking 模型依赖、成本与代码落位
+
+> ⚠️ 历史调研档：本文保留模型与部署位置评估；当前运行配置以部署声明为准。
 
 > 调研与架构提案，不是实施/部署/模型实测。延续[正文托管研究](cockpit-knowledge-providers-2026-09-17.md#L272)：一期 Desk＋空间 Memory，Notebook 二期。仅读取当前仓库及上游固定版本源码与文档；没有调用模型或读取真实数据/凭据。
 

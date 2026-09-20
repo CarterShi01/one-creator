@@ -218,11 +218,11 @@ policy id/version，不能把策略散落回 HTTP、MCP、Prefect 或前端。
 10. 普通 Task 只能发布 Task 结果；长期六文种候选必须由 Root Task 提出，并在 Project Module 再次校验。
 11. Publication 是收尾责任的渐进披露，不是自动回调或存储 owner；确定性完成门和审批不能只靠指令。
 
-代码锚点：`oc_app/modules/memory/adapters/task_context.py`、
+代码锚点：`oc_app/modules/memory/adapters/openviking.py`、
 `oc_app/modules/memory/application/service.py`、`oc_app/modules/work/application/service.py`、
 `oc_app/modules/work/policies/task_collaboration.py`、`oc_app/capabilities/work/execution.py`、
 `oc_app/capabilities/work/publication.py`、`oc_app/capabilities/project/knowledge_role.py`、
 `oc_app/capabilities/project/publication.py`、`hands/task_sessions/application.py`、
 `oc_app/modules/project/context_storage.py`、`oc_app/modules/project/domain/document_policy.py`、
 `oc_app/modules/project/application/knowledge_promotion.py`、`oc_app/modules/project/policies/knowledge_promotion.py`、
-`oc_app/modules/desk/adapters/desk.py`。
+`oc_app/modules/desk/adapters/openviking.py`。

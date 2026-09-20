@@ -12,7 +12,8 @@ owns: [e2e]
 
 术语索引：[authority](../glossary.md#authority)、[Host](../glossary.md#host)、
 [Task Context](../glossary.md#task-context)、[Task DAG](../glossary.md#task-dag)、[Hand](../glossary.md#hand)、
-[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)。
+[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、
+[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)。
 
 ## 目的与判定
 
