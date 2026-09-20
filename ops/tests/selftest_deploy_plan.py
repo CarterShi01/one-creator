@@ -55,16 +55,24 @@ def main() -> int:
         "OC_NOTEBOOK_HERMES_STATE_ROOT",
         "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN",
         "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
+        "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID", "OC_DESK_OWNER",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("cron-schedules", "host-cron")
-    assert base.managed_build_bases == ({
-        "consumer_image": "one-creator/hermes-agent:cc",
-        "base_image": "one-creator/hermes-agent:base",
-        "source_id": "hermes-agent",
-    },)
+    assert base.managed_build_bases == (
+        {
+            "consumer_image": "one-creator/hermes-agent:cc",
+            "base_image": "one-creator/hermes-agent:base",
+            "source_id": "hermes-agent",
+        },
+        {
+            "consumer_image": "one-creator/hermes-webui:cc",
+            "base_image": "one-creator/hermes-webui:base",
+            "source_id": "hermes-webui",
+        },
+    )
     assert set(base.required_commands) == {"git", "docker", "crontab"}
     assert len(base.managed_paths) == 6
     assert base.required_files == ("substrate/inference/router/config.yaml", "${OC_OPENVIKING_CONFIG_FILE}")
@@ -493,6 +501,11 @@ def main() -> int:
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["hermes-agent"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["otel-ingest"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
+    assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
+    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]
+    assert stack["services"]["hermes-webui"]["depends_on"]["hermes-agent-source-preparer"]["condition"] == "service_healthy"
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     print("Deployment plan selftest: PASS")

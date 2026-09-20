@@ -129,6 +129,8 @@ services:
     - OC_INFORMATION_DELIVERY_POLL_SECONDS=${OC_INFORMATION_DELIVERY_POLL_SECONDS:-1}
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
+    - ./hands:/one-creator/hands:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     restart: unless-stopped
@@ -166,6 +168,7 @@ services:
     - ./oc_app:/one-creator/oc_app:ro
     - ./docs:/one-creator/docs:ro
     - ./.gen:/one-creator/.gen:ro
+    - ./hands:/one-creator/hands:ro
     - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro

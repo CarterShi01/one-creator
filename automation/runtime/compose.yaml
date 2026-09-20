@@ -95,6 +95,7 @@ services:
       - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/var/lib/one-creator/storage/prefect-client/results
     volumes:
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
+      - ./hermes:/one-creator/hermes:ro
       - ./vendor/contexture:/opt/contexture:ro
     depends_on:
       oc-prefect:

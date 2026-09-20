@@ -5,3 +5,4 @@ commit: 3e8e425337a2a0d6d61fe8ee99fc949460604d4e
 checkout: vendor/hermes-webui
 patches:
   - hermes/build/webui/patches/0001-pure-chat-wire-callsites.patch
+  - hermes/build/webui/patches/0002-agent-v021-editable-install.patch

@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:e063926dcf3b080652e4c09a4319b2410e2768f918bee44edfc7a340ba590433",
+  "source_digest": "sha256:fa4f78202a8341cc53847dcbbc9d25292d6e5173d922c076b10367d7aba95e72",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -55,6 +55,12 @@
       "ref": "deployed-unit://core/hermes-webui",
       "unit_id": "hermes/instances/conversation",
       "service": "hermes-webui",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/hermes-agent-source-preparer",
+      "unit_id": "hermes/instances/conversation",
+      "service": "hermes-agent-source-preparer",
       "machine_ref": "machine://core-host"
     },
     {

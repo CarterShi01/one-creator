@@ -192,6 +192,7 @@ services:
     - PREFECT_RESULTS_LOCAL_STORAGE_PATH=/var/lib/one-creator/storage/prefect-client/results
     volumes:
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
+    - ./hermes:/one-creator/hermes:ro
     - ./vendor/contexture:/opt/contexture:ro
     depends_on:
       oc-prefect:
@@ -312,7 +313,10 @@ services:
     image: one-creator/hermes-webui:cc
     container_name: oc-hermes-webui
     depends_on:
-    - hermes-agent
+      hermes-agent:
+        condition: service_healthy
+      hermes-agent-source-preparer:
+        condition: service_healthy
     ports:
     - 127.0.0.1:8787:8787
     environment:
@@ -354,6 +358,29 @@ services:
       timeout: 5s
       retries: 8
       start_period: 30s
+    restart: unless-stopped
+    networks:
+    - hermes-net
+  hermes-agent-source-preparer:
+    image: one-creator/hermes-agent:cc
+    container_name: oc-hermes-agent-source-preparer
+    user: 0:0
+    entrypoint:
+    - /bin/sh
+    - -c
+    command:
+    - chmod -R a+rX /opt/hermes && exec sleep infinity
+    volumes:
+    - hermes-agent-src-v021:/opt/hermes
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - test -z "$(find /opt/hermes \( -type f ! -perm -004 -o -type d ! -perm -001
+        \) -print -quit)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 2s
     restart: unless-stopped
     networks:
     - hermes-net
@@ -703,6 +730,8 @@ services:
     - OC_INFORMATION_DELIVERY_POLL_SECONDS=${OC_INFORMATION_DELIVERY_POLL_SECONDS:-1}
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
+    - ./hands:/one-creator/hands:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
     restart: unless-stopped
@@ -741,6 +770,7 @@ services:
     - ./oc_app:/one-creator/oc_app:ro
     - ./docs:/one-creator/docs:ro
     - ./.gen:/one-creator/.gen:ro
+    - ./hands:/one-creator/hands:ro
     - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro

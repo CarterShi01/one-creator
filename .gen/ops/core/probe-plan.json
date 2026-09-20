@@ -59,6 +59,12 @@
       "profiles": []
     },
     {
+      "unit_ref": "deployed-unit://core/hermes-agent-source-preparer",
+      "kind": "compose-health",
+      "service": "hermes-agent-source-preparer",
+      "profiles": []
+    },
+    {
       "unit_ref": "deployed-unit://core/cron-hermes",
       "kind": "compose-health",
       "service": "cron-hermes",

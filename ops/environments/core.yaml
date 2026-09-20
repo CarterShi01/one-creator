@@ -51,6 +51,9 @@ deployment:
     - consumer_image: one-creator/hermes-agent:cc
       base_image: one-creator/hermes-agent:base
       source_id: hermes-agent
+    - consumer_image: one-creator/hermes-webui:cc
+      base_image: one-creator/hermes-webui:base
+      source_id: hermes-webui
   core_project:
     id: one-creator
     compose_files: [docker-compose.yml]
