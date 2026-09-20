@@ -461,6 +461,19 @@ class OperationsTests(unittest.TestCase):
                  for p in (self.root / "durable").rglob("*")}
         self.assertEqual(before, after)
 
+    def test_explicit_write_interval_throttles_only_new_remote_writes(self):
+        self.source("durable/git/desk/a", b"a")
+        self.source("durable/git/desk/b", b"b")
+        with patch("storage.providers.openviking.operations.time.sleep") as sleep:
+            result = transfer(self.root, self.config, mode="copy", write_interval_seconds=0.25)
+            self.assertEqual(result["copied"], 2)
+            self.assertEqual(sleep.call_count, 2)
+            sleep.assert_called_with(0.25)
+        with patch("storage.providers.openviking.operations.time.sleep") as sleep:
+            result = transfer(self.root, self.config, mode="copy", write_interval_seconds=0.25)
+            self.assertEqual(result["same_hash"], 2)
+            sleep.assert_not_called()
+
     def test_public_ready_unwrapped_and_no_auth_no_redirect(self):
         original = self.http.handle
         seen = []

@@ -10,6 +10,7 @@ from pathlib import Path
 import shlex
 import stat
 import sys
+import time
 from urllib.parse import urlsplit
 
 from storage.api import StorageCatalog
@@ -371,7 +372,8 @@ def reconcile(config, *, acknowledge=False, pending_id=None, evidence=None):
         return result
 
 
-def transfer(root, config, *, mode=None, verify_only=False, preserve_recovery_only=False):
+def transfer(root, config, *, mode=None, verify_only=False, preserve_recovery_only=False,
+             write_interval_seconds=0):
     root = storage_root(root)
     plan = inventory(root, preserve_recovery_only=preserve_recovery_only)
     if plan["blocked"]:
@@ -410,6 +412,8 @@ def transfer(root, config, *, mode=None, verify_only=False, preserve_recovery_on
             store.write(row["target"], local["data"], create_only=True)
             copied += 1
             remote = store.read(row["target"])
+            if write_interval_seconds:
+                time.sleep(write_interval_seconds)
         else:
             matched += 1
         if remote["etag"] != local["etag"] or remote["size"] != local["size"] or remote["truncated"]:
@@ -498,6 +502,8 @@ def main(argv=None, *, environ=None):
     parser.add_argument("--evidence", help="operator-owned mode 0600 JSON file; never printed")
     parser.add_argument("--preserve-approved-recovery-only", action="store_true",
                         help="preserve reviewed legacy locks, receipts and trash without importing them")
+    parser.add_argument("--write-interval-seconds", type=float, default=0,
+                        help="migrate only: bounded delay after each new remote write")
     args = parser.parse_args(argv)
     if (args.command == "migrate" and len(args.mode or []) != 1
             or args.command != "migrate" and args.mode
@@ -505,6 +511,8 @@ def main(argv=None, *, environ=None):
             or args.online and args.command != "status"
             or args.preserve_approved_recovery_only
             and args.command not in ("plan", "migrate", "verify")
+            or args.write_interval_seconds != 0 and args.command != "migrate"
+            or not 0 <= args.write_interval_seconds <= 60
             or args.command != "reconcile" and (args.acknowledge or args.pending_id or args.evidence)
             or args.command == "reconcile" and (args.acknowledge != bool(args.pending_id and args.evidence)
                                                or not args.acknowledge and (args.pending_id or args.evidence))):
@@ -537,7 +545,8 @@ def main(argv=None, *, environ=None):
             else:
                 result = transfer(root, config, mode=(args.mode or [None])[0],
                                   verify_only=args.command == "verify",
-                                  preserve_recovery_only=args.preserve_approved_recovery_only)
+                                  preserve_recovery_only=args.preserve_approved_recovery_only,
+                                  write_interval_seconds=args.write_interval_seconds)
         print(json.dumps(result, ensure_ascii=True, sort_keys=True))
         return 2 if result.get("blocked") else 0
     except Exception as exc:

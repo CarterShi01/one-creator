@@ -98,6 +98,10 @@ uv run --python 3.14 python -m storage.providers.openviking.operations migrate -
 uv run --python 3.14 python -m storage.providers.openviking.operations verify --storage-root /srv/oc-storage
 ```
 
+固定版 Provider 后台语义处理与批量导入争用目录锁时，可在冻结窗口为 `migrate` 显式增加
+`--write-interval-seconds N`（0–60 秒）；该参数只延迟新远端写入，不改变 create-only、pending、
+readback 或 verify 语义，也不能用于运行时写流量。
+
 `fresh` 与 `copy` **二选一**，不是依次运行；重复 `--mode` 被拒绝。
 省略 command 默认 `plan`：只读取固定源范围 metadata，输出 counts/bytes、跳过/阻塞项及
 建议命令，不联网、不建目录、不初始化锁/DB/provider。`--hashes` 才读取源正文。
