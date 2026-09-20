@@ -544,10 +544,13 @@ services:
     - PYTHONUNBUFFERED=1
     - PYTHONPATH=/one-creator:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    - OC_USAGE_OTEL_SOURCE=${OC_USAGE_OTEL_SOURCE:?stable OTEL receiver identity required}
     ports:
     - 127.0.0.1:4318:4318
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
+    - ./hands:/one-creator/hands:ro
+    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro
     - type: bind

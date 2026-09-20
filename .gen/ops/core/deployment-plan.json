@@ -33,6 +33,7 @@
       "API_SERVER_KEY",
       "OC_TS_IP",
       "OC_STORAGE_ROOT",
+      "OC_USAGE_OTEL_SOURCE",
       "OC_OPENVIKING_URL",
       "OC_OPENVIKING_API_KEY",
       "OC_OPENVIKING_ROOT_URI",

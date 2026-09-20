@@ -491,6 +491,8 @@ def main() -> int:
         content for path, content in outputs.items() if path.endswith("ops/compose/stack.yml")
     ))
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["hermes-agent"]["volumes"]
+    assert "./hands:/one-creator/hands:ro" in stack["services"]["otel-ingest"]["volumes"]
+    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     print("Deployment plan selftest: PASS")
