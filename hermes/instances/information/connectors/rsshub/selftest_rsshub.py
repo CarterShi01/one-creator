@@ -84,6 +84,8 @@ def test_submission_contract():
 
 
 def test_state_and_parser():
+    check(P.configured_state_dir({"RSSHUB_STATE_DIR": "/state"}) == "/state",
+          "生产状态目录可与只读代码挂载分离")
     _, short = P.map_entry(entries()[1], "feed-a")
     check(not P.is_processable(short), "无链接短内容不会进入 Hermes")
     raw = """feeds:\n  - name: bili\n    url: http://rsshub:1200/bilibili/user/dynamic/123\n  - name: reddit\n    url: 'http://rsshub:1200/reddit/r/LocalLLaMA'\n"""

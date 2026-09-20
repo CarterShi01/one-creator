@@ -159,6 +159,7 @@ def main() -> int:
             "OC_TEAM_TOKEN": "team-token-long-enough-for-policy",
             "OC_CRON_TOKEN": "cron-token-long-enough-for-policy",
             "OC_NOTEBOOK_TOKEN": "notebook-token-long-enough-for-policy",
+            "OC_INFORMATION_TOKEN": "information-token-long-enough-for-policy",
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
             "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
             "OC_OPENVIKING_CONFIG_FILE": str(fixture / "openviking.json"),
@@ -182,6 +183,11 @@ def main() -> int:
             "subject": "notebook-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "roles": ["hand"],
                        "contexture_select": ["notebook", "team/notebook-editor"]},
+        }, values["OC_INFORMATION_TOKEN"]: {
+            "subject": "information-hermes", "scopes": ["oc:mcp"],
+            "claims": {"credential_kind": "hand", "roles": ["hand"],
+                       "permissions": ["information.manage"],
+                       "contexture_select": ["information", "team", "goal", "project", "work", "notebook", "memory"]},
         }, values["OC_FOUNDER_SIGNAL_PRODUCER_TOKEN"]: {
             "subject": "idea-factory-daily",
             "claims": {"credential_kind": "producer", "producer_id": "idea_factory.daily"},
@@ -269,6 +275,26 @@ def main() -> int:
                 "contexture_select"
             ] = ["notebook", "team/notebook-editor"]
             values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_notebook_entry)
+
+            invalid_information_entry = json.loads(values["OC_APP_TOKENS_JSON"])
+            invalid_information_entry[values["OC_INFORMATION_TOKEN"]]["claims"][
+                "permissions"
+            ] = []
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_information_entry)
+            env_file.write_text(
+                "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+                encoding="utf-8",
+            )
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant" in str(error)
+            else:
+                raise AssertionError("unscoped Information Hermes Hand credential was accepted")
+            invalid_information_entry[values["OC_INFORMATION_TOKEN"]]["claims"][
+                "permissions"
+            ] = ["information.manage"]
+            values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_information_entry)
 
             values["HANDS_WORKSPACE"] = "relative/hands"
             env_file.write_text(

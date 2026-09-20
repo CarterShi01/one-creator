@@ -34,13 +34,18 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+
+def configured_state_dir(environment=None):
+    values = os.environ if environment is None else environment
+    return values.get("RSSHUB_STATE_DIR") or os.path.join(HERE, ".state")
+
 # Same URL extraction as inbox_reader, kept local so this stays a dumb pipe with
 # no dependency on brain-side modules.
 URL_RE = re.compile(r"https?://[^\s<>\"'，。、]+")
 
 # Guids already written to the inbox, so an item a consumer moved away is not
 # written back on the next poll.
-STATE_DIR = os.path.join(HERE, ".state")
+STATE_DIR = configured_state_dir()
 SEEN_PATH = os.path.join(STATE_DIR, "seen.json")
 
 
@@ -331,8 +336,11 @@ def main(argv=None):
         return 0
     feeds = load_feeds(a.feeds)
     if not feeds:
-        print(f"feeds 配置为空:{a.feeds} — 无事可做")
-        return 0
+        print(f"feeds 配置为空:{a.feeds} — 连接器保持待命")
+        if a.once:
+            return 0
+        while True:
+            time.sleep(max(60, a.interval))
     seen = load_seen()
     print(f"rsshub-poller: {len(feeds)} feed(s) → {information_url()}"
           + ("(once)" if a.once else f"(每 {a.interval}s 轮询)"))

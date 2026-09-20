@@ -38,15 +38,17 @@ services:
       - OC_INFORMATION_HERMES_URL=${OC_INFORMATION_HERMES_INTERNAL_URL:-http://information-hermes:8646}
       - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:?Set the Information Hermes connector key}
       - RSSHUB_BASE=http://rsshub:1200         # RSSHub 基址(feeds.yaml 直接写全 URL 时仅作参考)
+      - RSSHUB_STATE_DIR=/state
       - PIP_DISABLE_PIP_VERSION_CHECK=1
     volumes:
-      - ./hermes/instances/information/connectors/rsshub:/app
+      - ./hermes/instances/information/connectors/rsshub:/app:ro
+      - ${OC_STORAGE_ROOT:?OC storage root required}/providers/rsshub-poller:/state
     working_dir: /app
     # 启动即装依赖再常驻轮询(默认 1800s);依赖少、装一次,容器重启才重装。
     command:
       - bash
       - -lc
-      - "pip install --no-cache-dir feedparser PyYAML >/dev/null && python3 poller.py --interval 1800"
+      - "pip install --no-cache-dir feedparser PyYAML >/dev/null && python3 poller.py --feeds /state/feeds.yaml --interval 1800"
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://rsshub:1200/healthz', timeout=3)"]
       interval: 30s

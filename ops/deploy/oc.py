@@ -453,6 +453,27 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             invalid_credentials.append(
                 "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant"
             )
+    information_token = values.get("OC_INFORMATION_TOKEN", "")
+    if information_token:
+        try:
+            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
+        except (TypeError, ValueError):
+            token_entries = None
+        entry = token_entries.get(information_token) if isinstance(token_entries, dict) else None
+        claims = entry.get("claims") if isinstance(entry, dict) else None
+        scopes = entry.get("scopes") if isinstance(entry, dict) else None
+        permissions = claims.get("permissions") if isinstance(claims, dict) else None
+        contexture_select = claims.get("contexture_select") if isinstance(claims, dict) else None
+        if (not isinstance(entry, dict) or not isinstance(claims, dict)
+                or claims.get("credential_kind") != "hand"
+                or not isinstance(scopes, list) or "oc:mcp" not in scopes
+                or not isinstance(permissions, list) or "information.manage" not in permissions
+                or contexture_select != [
+                    "information", "team", "goal", "project", "work", "notebook", "memory"
+                ]):
+            invalid_credentials.append(
+                "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant"
+            )
     producer_token = values.get("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN", "")
     if producer_token:
         try:
