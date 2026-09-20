@@ -218,6 +218,35 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(self.cli("migrate", "--mode", "copy")[0], 2)
         self.assertEqual(self.http.requests, [])
 
+    def test_explicit_approval_preserves_legacy_metadata_without_import_or_delete(self):
+        self.source("durable/git/desk/body", b"desk")
+        desk = self.root / "durable/git/desk/.oc-storage"
+        (desk / "trash/deleted").mkdir(parents=True)
+        (desk / "trash/deleted/body").write_bytes(b"recovery-only")
+        (desk / "context-import.json").write_text('{"state":"complete"}')
+        context = self.root / "durable/git/projects/demo/tasks/t1/context"
+        self.source(context.relative_to(self.root).as_posix() + "/body", b"task")
+        (context / ".oc-context-lock-approved").touch()
+        (context / ".oc-context-lock-nonempty").write_bytes(b"must-still-block")
+        self.assertTrue(inventory(self.root)["blocked"])
+        approved = inventory(self.root, preserve_recovery_only=True)
+        self.assertEqual(len(approved["blocked"]), 1)
+        self.assertTrue(approved["approved_recovery_only_preserved"])
+        self.assertEqual(approved["blocked"][0]["path"],
+                         "durable/git/projects/demo/tasks/t1/context/.oc-context-lock-nonempty")
+        (context / ".oc-context-lock-nonempty").unlink()
+        before = {p.relative_to(self.root).as_posix(): (p.lstat().st_mode, p.lstat().st_size)
+                  for p in (self.root / "durable").rglob("*")}
+        result = transfer(self.root, self.config, mode="copy", preserve_recovery_only=True)
+        self.assertEqual(result["verified"], 2)
+        self.assertGreaterEqual(len(result["skipped"]), 4)
+        after = {p.relative_to(self.root).as_posix(): (p.lstat().st_mode, p.lstat().st_size)
+                 for p in (self.root / "durable").rglob("*")}
+        self.assertEqual(before, after)
+        self.assertNotIn(ROOT + "/content/desk/.oc-storage", self.http.nodes)
+        self.assertNotIn(ROOT + "/content/memory/projects/demo/tasks/t1/context/.oc-context-lock-approved",
+                         self.http.nodes)
+
     def test_unsafe_ancestor_and_noncanonical_name(self):
         (self.root / "durable").symlink_to("/tmp")
         self.assertEqual(self.cli()[0], 2)

@@ -124,8 +124,10 @@ uv run --python 3.14 python -m storage.providers.openviking.operations verify --
 Notebook、旧 Project docs、native Project Git/执行工作区仍排除，不枚举它们正文。
 只枚举 project/task/goal 的入口名称以找到获准根。隐藏/Git/内部未知条目、非空 trash、
 symlink/hardlink/special file、不规范路径、超过 8 MiB 或命名冲突明确阻塞，绝不静默丢弃。
-已知本地 `.oc-storage` 锁元数据报告 skipped，不迁移；只允许稳定锁及空 trash，
-保留内部 receipts/payload 时先交原 owner 审核，**没有 ignore/delete/强制覆盖开关**。
+已知本地 `.oc-storage` 锁元数据报告 skipped，不迁移；默认只允许稳定锁及空 trash。
+owner 审核后可显式使用 `--preserve-approved-recovery-only`，将零字节 `.oc-context-lock-*`、
+Desk migration receipt 与既有 trash 原样留在旧 recovery-only 树中，不导入也不删除。
+非零锁、symlink、special file 与其他隐藏材料仍阻断；**没有 delete/强制覆盖开关**。
 默认 metadata 总上限 10000；超限明确失败，不截断冒充完整清单。
 
 1. 停止所有 Desk/Memory/Task/Project/Goal writer、原生编辑器和任务调度写入；应用及相关调度保持停服，

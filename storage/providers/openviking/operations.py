@@ -40,12 +40,13 @@ def storage_root(value):
     return root
 
 
-def inventory(root):
+def inventory(root, *, preserve_recovery_only=False):
     """Metadata only, dir-fd/NOFOLLOW traversal, no FileStore initialization."""
     root = storage_root(root)
     catalog = StorageCatalog(storage_root=root)
     boundary = DirectoryBoundary(root)
     result = {"files": [], "skipped": [], "blocked": [], "directories": [],
+              "approved_recovery_only_preserved": bool(preserve_recovery_only),
               "source_counts": {sid: {"files": 0, "bytes": 0} for sid in SOURCE_IDS}}
     visited = 0
 
@@ -83,6 +84,12 @@ def inventory(root):
                 continue
             if name == "trash" and stat.S_ISDIR(info.st_mode) and not children(path):
                 continue
+            if preserve_recovery_only and (
+                    name == "trash" and stat.S_ISDIR(info.st_mode)
+                    or name == "context-import.json" and stat.S_ISREG(info.st_mode)
+                    and info.st_nlink == 1):
+                report("skipped", sid, path, "approved-recovery-only-metadata-preserved")
+                continue
             report("blocked", sid, path, "internal-or-trash-state-requires-owner-review")
 
     def walk(sid, source, target, lock_root):
@@ -107,6 +114,11 @@ def inventory(root):
             if name == ".oc-storage" and stat.S_ISDIR(info.st_mode):
                 report("skipped", sid, relative, "local-lock-metadata-not-migrated")
                 internals(sid, relative)
+                continue
+            if (preserve_recovery_only and name.startswith(".oc-context-lock-")
+                    and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and info.st_size == 0):
+                report("skipped", sid, relative, "approved-recovery-only-metadata-preserved")
                 continue
             if name.startswith(".") or is_reserved_name(name):
                 report("blocked", sid, relative, "hidden-git-or-internal-not-migrated")
@@ -359,9 +371,9 @@ def reconcile(config, *, acknowledge=False, pending_id=None, evidence=None):
         return result
 
 
-def transfer(root, config, *, mode=None, verify_only=False):
+def transfer(root, config, *, mode=None, verify_only=False, preserve_recovery_only=False):
     root = storage_root(root)
-    plan = inventory(root)
+    plan = inventory(root, preserve_recovery_only=preserve_recovery_only)
     if plan["blocked"]:
         raise OperationBlocked("source inventory blocked; run plan and resolve unsupported entries")
     if mode == "fresh" and (plan["files"] or plan["directories"]):
@@ -405,7 +417,7 @@ def transfer(root, config, *, mode=None, verify_only=False):
         # Detect a local edit during remote work as well as source-tree additions.
         if source_read(root, row)["etag"] != local["etag"]:
             raise OperationBlocked("source changed during copy/verify")
-    if inventory(root) != plan:
+    if inventory(root, preserve_recovery_only=preserve_recovery_only) != plan:
         raise OperationBlocked("source inventory changed during copy/verify")
     state = status(config)
     if state["pending"]:
@@ -484,11 +496,15 @@ def main(argv=None, *, environ=None):
     parser.add_argument("--acknowledge", action="store_true", help="reconcile only: attest and verify known-after, never replay")
     parser.add_argument("--pending-id")
     parser.add_argument("--evidence", help="operator-owned mode 0600 JSON file; never printed")
+    parser.add_argument("--preserve-approved-recovery-only", action="store_true",
+                        help="preserve reviewed legacy locks, receipts and trash without importing them")
     args = parser.parse_args(argv)
     if (args.command == "migrate" and len(args.mode or []) != 1
             or args.command != "migrate" and args.mode
             or args.hashes and args.command != "plan"
             or args.online and args.command != "status"
+            or args.preserve_approved_recovery_only
+            and args.command not in ("plan", "migrate", "verify")
             or args.command != "reconcile" and (args.acknowledge or args.pending_id or args.evidence)
             or args.command == "reconcile" and (args.acknowledge != bool(args.pending_id and args.evidence)
                                                or not args.acknowledge and (args.pending_id or args.evidence))):
@@ -497,15 +513,16 @@ def main(argv=None, *, environ=None):
     try:
         root = storage_root(args.storage_root)
         if args.command == "plan":
-            result = inventory(root)
+            result = inventory(root, preserve_recovery_only=args.preserve_approved_recovery_only)
             if args.hashes:
                 for row in result["files"]:
                     row["etag"] = source_read(root, row)["etag"]
             base = "uv run --python 3.14 python -m storage.providers.openviking.operations"
             suffix = " --storage-root " + shlex.quote(str(root))
+            approved = " --preserve-approved-recovery-only" if args.preserve_approved_recovery_only else ""
             result["suggested_commands"] = [base + " migrate" + suffix + " --mode " +
-                                            ("copy" if result["files"] or result["directories"] else "fresh"),
-                                            base + " verify" + suffix]
+                                            ("copy" if result["files"] or result["directories"] else "fresh") + approved,
+                                            base + " verify" + suffix + approved]
             result["remote_contacted"] = False
             result["initialized"] = False
         elif args.command == "validate-config":
@@ -519,7 +536,8 @@ def main(argv=None, *, environ=None):
                                    pending_id=args.pending_id, evidence=args.evidence)
             else:
                 result = transfer(root, config, mode=(args.mode or [None])[0],
-                                  verify_only=args.command == "verify")
+                                  verify_only=args.command == "verify",
+                                  preserve_recovery_only=args.preserve_approved_recovery_only)
         print(json.dumps(result, ensure_ascii=True, sort_keys=True))
         return 2 if result.get("blocked") else 0
     except Exception as exc:
