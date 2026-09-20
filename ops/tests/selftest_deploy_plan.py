@@ -503,9 +503,12 @@ def main() -> int:
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert "./vendor/contexture:/opt/contexture:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]
     assert stack["services"]["hermes-webui"]["depends_on"]["hermes-agent-source-preparer"]["condition"] == "service_healthy"
+    assert "pywebpush" in (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     print("Deployment plan selftest: PASS")
