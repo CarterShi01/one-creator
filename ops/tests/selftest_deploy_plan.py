@@ -233,7 +233,8 @@ def main() -> int:
             assert [item["hook"] for item in hook_evidence] == ["cron-schedules", "host-cron"]
             assert any("cron-hermes" in command for command in calls)
             assert any(
-                "python -m oc_app.modules.schedule.adapters.adopt_system_jobs"
+                "python -m oc_app.modules.schedule.adapters.adopt_system_jobs "
+                "--database /var/lib/one-creator/storage/state/oc.db"
                 in " ".join(command)
                 for command in calls
             )
