@@ -511,6 +511,18 @@ def main() -> int:
     assert "pywebpush" in (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
+    with tempfile.TemporaryDirectory(prefix="oc-expand-", dir="/tmp") as raw:
+        expansion_env = Path(raw) / ".env"
+        expansion_env.write_text("OC_TEST_HOST=127.0.0.1\nOC_TEST_EMPTY=\n", encoding="utf-8")
+        assert oc._expand("http://${OC_TEST_HOST:?host required}:8932", expansion_env) == "http://127.0.0.1:8932"
+        assert oc._expand("${OC_TEST_EMPTY:-fallback}", expansion_env) == "fallback"
+        assert oc._expand("${OC_TEST_EMPTY-fallback}", expansion_env) == ""
+        try:
+            oc._expand("${OC_TEST_MISSING:?missing test value}", expansion_env)
+        except oc.DeployError as error:
+            assert str(error) == "missing test value"
+        else:
+            raise AssertionError("required variable expansion accepted a missing value")
     print("Deployment plan selftest: PASS")
     return 0
 

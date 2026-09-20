@@ -637,7 +637,7 @@ def _parse_ps(raw: str) -> list[dict]:
         return [json.loads(line) for line in raw.splitlines() if line.strip()]
 
 
-EXPANSION = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-(.*?))?\}")
+EXPANSION = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?:(:-|-|:\?|\?)([^}]*))?\}")
 
 
 def _host_path(raw: str, env_file: Path) -> Path:
@@ -662,8 +662,20 @@ def _expand(value: str, env_file: Path) -> str:
     values = {**_dotenv(env_file), **os.environ}
 
     def replace(match: re.Match[str]) -> str:
-        name, default = match.groups()
-        return values.get(name) or (default or "")
+        name, operator, operand = match.groups()
+        present = name in values
+        selected = values.get(name, "")
+        if operator is None:
+            return selected
+        if operator == ":-":
+            return selected if present and selected else operand
+        if operator == "-":
+            return selected if present else operand
+        if operator == ":?" and (not present or not selected):
+            raise DeployError(operand or f"{name} is required")
+        if operator == "?" and not present:
+            raise DeployError(operand or f"{name} is required")
+        return selected
 
     return EXPANSION.sub(replace, value)
 
