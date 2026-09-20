@@ -237,10 +237,12 @@ class LiveContentTests(unittest.TestCase):
         files.write("tree/.oc-meta/meta.json", payload, create_only=True)
         self.assertEqual(files.read("tree/.oc-meta/meta.json")["data"], payload)
         self.assertEqual(files.list("tree"), [])
+        self.drain()
         # Internal move validation must include .oc-meta without rejecting it
         # or comparing volatile provider metadata/summary sidecar dictionaries.
         files.move("tree", "renamed")
         self.assertEqual(files.read("renamed/.oc-meta/meta.json")["data"], payload)
+        self.drain()
         files.move("renamed/.oc-meta/meta.json", "renamed/.oc-meta/moved.json")
         self.assertEqual(files.read("renamed/.oc-meta/moved.json")["data"], payload)
 
