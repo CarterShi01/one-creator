@@ -283,6 +283,18 @@
       }
     },
     {
+      "id": "agentgateway-cointent",
+      "project": "agentgateway",
+      "kind": "mcp",
+      "url": "http://127.0.0.1:8955/bindings/cointent",
+      "statuses": [
+        200
+      ],
+      "headers": {
+        "Authorization": "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"
+      }
+    },
+    {
       "id": "n8n-health",
       "project": "one-creator",
       "feature": "n8n",

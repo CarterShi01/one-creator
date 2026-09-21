@@ -702,7 +702,7 @@ GET /v1/system/external-tools
 - [x] Cointent 使用真实 Bearer 合同生成四个原生 Contexture Tool 和 binding route。
 - [x] Hand 不直接配置这四个 MCP。
 - [x] OC → gateway Bearer 拒绝/通过路径已验证；GitHub/Cointent backend secret 都只在 gateway 部署引用。
-- [ ] gateway → Cointent 的生产 live 验证在部署完成后记录于本节收据。
+- [x] gateway → Cointent 的生产 live 验证已完成并记录于本节收据。
 - [x] session、重连和状态在一个 Channel manager 中管理。
 - [x] 外部故障不阻止 OC core 启动。
 - [x] unknown-outcome write 不自动重放。
@@ -747,6 +747,13 @@ GET /v1/system/external-tools
   499 项测试、Panel 28 项测试、Cockpit lint/build 和 External Tools layout contract 也分别通过。
 - Cointent 采集：生产端点返回协议 `2025-11-25`、server `cointent/0.14.0` 和四个 Contexture 原生工具；
   snapshot digest 为 `sha256:02b145d13964fdf97d91a6392e1253a09daf9c888156e27ca0d8bb6ebd440246`。
+- Cointent live：2026-09-21 从干净的 `master@921195d0` 定向替换 `oc-app` 与 `oc-agentgateway`；未认证
+  initialize 被 `401` 拒绝，经 `OC_GATEWAY_TOKEN` 初始化 `/bindings/cointent` 后精确观测到四个合同工具，
+  `contexture_discover` 只读调用成功。`GET /v1/system/external-tools` 将 `team/HumanAgentCoIntent` 报告为
+  `ready`，声明/观测工具数均为 4、`error=null`。验证过程未输出任何 token 或响应正文。
+- 故障修正：首次替换暴露 agentgateway 1.3.1 会因另一个 binding 的空 `backendAuth` key 退出；Compose
+  现在为所有未配置的可选 backend credential 注入非 secret、必然无效的 fail-closed sentinel，使该 leaf
+  单独 unavailable 而不拖垮共享网关，并由离线回归测试守住此行为。
 
 ---
 

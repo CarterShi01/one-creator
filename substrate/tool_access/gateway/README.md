@@ -35,7 +35,12 @@ docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml 
 ```
 
 Backend credentials are independent and may be absent without preventing the
-gateway from starting. A missing credential makes only that binding unavailable.
+gateway from starting. Agentgateway 1.3.1 rejects an empty `backendAuth` key, so
+Compose substitutes the non-secret `oc-unconfigured-no-credential` sentinel for
+an absent backend credential. The upstream rejects that deliberately invalid
+Bearer, the OC binding becomes unavailable, and unrelated routes remain live.
+The sentinel grants no access and is never a substitute for provisioning a real
+credential.
 For the production Cointent binding, provision the existing token without
 printing it:
 

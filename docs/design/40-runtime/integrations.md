@@ -55,7 +55,10 @@ OC App、Hand、Team 声明、合同或 leaf 容器环境。20 个既有 OC type
 Cointent 是 Beijing EXPOSED 区独立运营的 Streamable HTTP leaf。OC 只保存其四个 Contexture wire tools 的
 冻结合同；`HumanAgentCoIntent` 独占对应 binding。生产 token 从 Beijing 的 mode-0600 部署环境单向配置到
 核心 agentgateway，不进入 OC App、Hand、Team、snapshot 或日志。各 backend secret 独立可选；缺少 GitHub
-PAT 不能阻止 Cointent route 启动，反之亦然。
+PAT 不能阻止 Cointent route 启动，反之亦然。由于 pinned agentgateway 1.3.1 不接受空的
+`backendAuth` key，Compose 对缺失 credential 注入非 secret、必然无效的
+`oc-unconfigured-no-credential` sentinel：目标 leaf 对该 Bearer fail closed，OC 将对应 binding 观测为
+unavailable，而共享网关与其他 binding 继续运行。
 
 ## 3. Host 与 Worker
 

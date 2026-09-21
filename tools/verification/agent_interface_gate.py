@@ -74,6 +74,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("source-manager-selftest", [py, "ops/tests/selftest_source_manager.py"], 180),
         ("deployment-plan-selftest", [py, "ops/tests/selftest_deploy_plan.py"], 180),
         ("external-tool-provisioning", [py, "ops/tests/selftest_provision_external_tools.py"], 60),
+        ("agentgateway-optional-secrets", [py, "ops/tests/selftest_agentgateway_optional_secrets.py"], 60),
         ("startup-catalog-selftest", [py, "ops/tests/selftest_startup_catalog.py"], 180),
         ("generated-runtime", [py, "ops/generate_runtime.py", "--check"], 180),
         ("final-architecture", [py, "tools/verification/check_final_architecture_readiness.py"], 180),

@@ -15,10 +15,11 @@ services:
     command: ["-f", "/config.yaml"]
     environment:
       OC_GATEWAY_TOKEN: ${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
-      # Each backend secret is independent: an unavailable GitHub leaf must not
-      # prevent Cointent or any other binding from starting.
-      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:-}
-      COINTENT_MCP_TOKEN: ${COINTENT_MCP_TOKEN:-}
+      # Agentgateway 1.3.1 rejects an empty backendAuth key while loading the
+      # whole config.  A non-secret, deliberately invalid sentinel keeps an
+      # unconfigured leaf fail-closed without taking down unrelated bindings.
+      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:-oc-unconfigured-no-credential}
+      COINTENT_MCP_TOKEN: ${COINTENT_MCP_TOKEN:-oc-unconfigured-no-credential}
     volumes:
       - ./config.yaml:/config.yaml:ro
     extra_hosts:
