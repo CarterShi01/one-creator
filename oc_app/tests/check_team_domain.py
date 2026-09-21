@@ -20,13 +20,19 @@ async def check() -> None:
         roster = await api.invoke_read_only("team/ops/inspect/list-roster", {})
         assert roster["count"] and (await api.invoke_read_only("team/ops/inspect/get-role", {"name": roster["roles"][0]["name"]}))["name"] == roster["roles"][0]["name"]
         assert (await api.invoke_read_only("team/ops/inspect/scope-roster", {"selector": "division ~ engineering"}))["count"]
-        assert (await api.invoke_read_only("team/ops/inspect/list-resources", {}))["count"]
+        resources = await api.invoke_read_only("team/ops/inspect/list-resources", {})
+        assert resources["count"] and all(row["kind"] != "mcp" for row in resources["resources"])
         ops = await api.open("team/ops")
         assert [child["ref"] for child in ops["roles"]] == [
             "team/ops/inspect", "team/ops/discover", "team/ops/develop",
             "team/ops/govern", "team/ops/operate",
         ]
         assert all(role["name"] != "oc-cockpit" for role in roster["roles"])
+        windows = next(role for role in roster["roles"] if role["name"] == "windows-vps-operation")
+        assert {row["binding_id"] for row in windows["mcp_bindings"]} == {
+            "a-browser", "a-win", "a-cu",
+        }
+        assert any(role["name"] == "HumanAgentCoIntent" for role in roster["roles"])
 
 
 def main() -> int:

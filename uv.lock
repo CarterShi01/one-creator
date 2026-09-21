@@ -595,6 +595,7 @@ version = "0.16.0"
 source = { directory = "vendor/contexture" }
 dependencies = [
     { name = "anyio" },
+    { name = "jsonschema" },
     { name = "mcp" },
     { name = "mcp-types" },
 ]
@@ -603,6 +604,7 @@ dependencies = [
 requires-dist = [
     { name = "anyio", specifier = ">=4.5,<5" },
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.3,<2" },
+    { name = "jsonschema", specifier = ">=4.18,<5" },
     { name = "mcp", specifier = ">=2.1.1,<3" },
     { name = "mcp", extras = ["cli"], marker = "extra == 'dev'", specifier = ">=2.1.1,<3" },
     { name = "mcp-types", specifier = ">=2.1.1,<3" },

@@ -2,11 +2,12 @@
 
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
 from oc_app.modules.project_intent.api import ProjectIntentAPI
 
 
 def _api(tool: Tool) -> ProjectIntentAPI:
-    return tool.channels.project_intent_api
+    return services(tool).project_intent_api
 
 
 class GetIntentNode(Tool):

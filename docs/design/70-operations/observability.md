@@ -4,7 +4,7 @@ title: "可观测性与故障诊断"
 status: current
 summary: "存活、依赖健康、Provider 运行态、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
 canon_ref: operations
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-21"
 owns: [observability]
 ---
 
@@ -22,6 +22,7 @@ owns: [observability]
 | workflow | flow attempt 是否运行/重试 | Prefect |
 | business state | Kanboard Task、Project 当前状态 | owner Module / 外部 authority |
 | verification receipt | 某档合同测试是否通过 | verification/e2e report |
+| external tool binding | 外部 MCP 声明、session 与合同是否一致 | Team McpBinding + AgentGatewayChannel registry |
 
 这些信号不能互相推出。服务 live 不表示依赖可用，Omnigent Session active 不表示 Task 已完成，Prefect
 Flow Run 成功也不能替代 Kanboard 的业务状态。
@@ -42,6 +43,15 @@ Host/Session 的实时状态；health receipt 携带生成时间。Panel 在每�
 Contexture Disclosure 只包含当前稳定的产品 Role。健康、版本、连接、队列深度、实例列表和业务指标
 不是通用 Node 字段，由 owner Module、provider 接口、Doctor 或专业监控给出。Architecture 面只披露
 静态结构，不提供 live 查询。
+
+External Tool 状态是只读内存投影，不落新表：`declared`、`warming`、`ready`、`degraded`、`unavailable`、
+`contract-drift`。`GET /v1/system/external-tools` 将 Team 声明、运行观测和 agentgateway deployed-unit ref 组合；
+Panel 只透传到 `/api/system/external-tools`。错误先清洗 Authorization/Bearer/token，页面不展示参数或 secret。
+声明工具数与观测工具数分开；不可达不是 0 个工具，合同漂移不是普通网络失败。
+
+Operations 图把 `github-mcp` 落到 core 的官方 HTTP provider，把 a-browser/a-win/a-cu 分别落到三条
+Windows socat bridge；`host.docker.internal` 只是容器访问宿主 bridge 的地址，不是一个无主外部服务。
+External Tools 可以因此区分“静态合同已声明”和“本次启动因 credential/leaf 不可达而 unavailable”。
 
 Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：Role/Skill 进入次数、Tool 调用次数、
 错误次数和最后使用时间。上报失败不得改变业务调用结果，统计也不能反向影响 Agent 路由；当前没有

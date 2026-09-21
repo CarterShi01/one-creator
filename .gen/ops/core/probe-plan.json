@@ -89,6 +89,12 @@
       "profiles": []
     },
     {
+      "unit_ref": "deployed-unit://core/github-mcp",
+      "kind": "compose-health",
+      "service": "github-mcp",
+      "profiles": []
+    },
+    {
       "unit_ref": "deployed-unit://core/lark-mcp",
       "kind": "compose-health",
       "service": "lark-mcp",

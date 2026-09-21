@@ -2,9 +2,9 @@
 doc: design
 title: "Contexture 能力模型"
 status: current
-summary: "Capability 用 Contexture Role、Skill、Tool 与 Resource 描述可发现的 Agent 接口，并通过同名 Module API 执行业务；声明树不是第二套业务模型。"
+summary: "Capability 用 Contexture 原生树表达责任；内部 Tool 直调 Module API，外部 MCP Tool 由固定合同和 McpBinding 经统一 Channel 执行。"
 canon_ref: application
-last_reconciled: "2026-08-31"
+last_reconciled: "2026-09-21"
 owns: [capability-model]
 ---
 
@@ -32,9 +32,28 @@ Team Ops 是这条适配原则的首个系统内部实例：`team/ops` 在 Conte
 所以“上游具备 adopt”不等于“内部 Tool 可以 adopt”。Agent、Cockpit 和 Provider cron 都落到同一 Module
 API；MCP 只统一调用，不取得 Team 声明 [authority](../glossary.md#authority)。
 
-`ApplicationServices` 作为 Channels 注入所有 Role。Contexture 构造能力对象一次，但 Tool 执行时
-才读取当前 principal 和服务。Resource 的 `opens` 指向树中真实查询节点，URI 是客户端稳定地址，
+`OcApplicationRuntime` 作为唯一 Channels 注入所有 Role；普通 `ApplicationServices` 位于其 `services`
+属性。Contexture 构造能力对象一次，但 Tool 执行时才读取当前 principal 和服务。Resource 的 `opens` 指向树中真实查询节点，URI 是客户端稳定地址，
 不是文件路径。
+
+### 外部 MCP Tool
+
+Team 的 `McpBinding` 是 Role 到外部实现的技术关系，保存稳定 binding/target/route、合同 digest、exposure
+和 Role ref。它不是 Contexture Node、OC [Domain](../glossary.md#domain)、Machine 或 `Resource(kind=mcp)`。真实 MCP
+`initialize/tools/list` 经 `tools/team/sync_mcp_contract.py --sync` 固定为无凭据 snapshot，再确定性生成一类
+一个原生 Tool；`--check` 不访问网络并验证生成物与 schema 无漂移。
+
+`McpBinding` 属于 Team Capability 的集成子层，而不属于 `modules/team`：Module 管理 Team 的业务事实、
+用例、持久化和公开 API，Capability 声明 Agent 能发现与调用的 Role/Tool，binding 则在 Capability 旁说明
+这些 Tool 如何接到外部实现。类型与校验位于 `external_mcp/binding.py`；Role 专属实例在拥有它的 Profile
+附近声明，共享窄适配位于 `external_mcp/curated.py`；`external_mcp/catalog.py` 只做汇总；合同、生成 Tool
+与执行适配收拢在同一个技术子包。
+`AgentGatewayChannel` 的 session、重连和健康状态仍由 platform connector 拥有，不进入 Team Module。
+
+上游 JSON Schema 是合同事实。Contexture 的 `ExplicitSchemaTool/ExplicitSchemaBinding` 原样披露并用同一
+schema 校验参数，避免从 Python type hint 重新推导时丢失 `additionalProperties` 等约束。运行时
+`AgentGatewayChannel` 只验证工具合同、路由并调用，不动态改变正在服务的能力树。新增或改变工具必须先刷新
+snapshot、审阅 diff、重生成并部署；现场 drift 会关闭该 binding，而不会删除 Tool。
 
 ## 2. 渐进披露
 
@@ -53,7 +72,13 @@ Distribution 消费 manifest 生成安装计划，但不会把 Role/Skill/Tool �
 - `oc_app/bootstrap/application.py:5`：Contexture facade 与根应用。
 - `oc_app/capabilities/work/role.py:1`：业务 Role 示例。
 - `oc_app/capabilities/commands/role.py:1`：交互程序入口。
-- `oc_app/capabilities/team/tools/__init__.py:1`：外部 MCP 操作的最小披露与 gateway 路由。
+- `oc_app/capabilities/team/external_mcp/binding.py`：外部 MCP binding 类型与静态合同验证。
+- `oc_app/capabilities/team/external_mcp/curated.py`：跨 Profile 复用的窄适配 binding 声明。
+- `oc_app/capabilities/team/external_mcp/catalog.py`：共享及 Role-owned binding 的组合目录。
+- `oc_app/capabilities/team/external_mcp/tool.py`：合同生成 Tool 的统一执行适配。
+- `oc_app/capabilities/team/external_mcp/contracts/`：冻结的 MCP 合同快照。
+- `oc_app/capabilities/team/external_mcp/generated/`：从合同确定性生成的原生 Tool。
+- `tools/team/sync_mcp_contract.py`：合同采集、生成与离线 drift gate。
 - `oc_app/modules/team/adapters/catalog.py:1`：声明到普通 DTO 的投影。
 - `tools/distribution/compile_capability_manifest.py:1`：公开能力编译。
 

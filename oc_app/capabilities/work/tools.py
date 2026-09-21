@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contexture import Tool
 
+from oc_app.capabilities.access import services
+
 
 class ListTaskContext(Tool):
     def __init__(self) -> None:
@@ -14,7 +16,7 @@ class ListTaskContext(Tool):
         )
 
     async def invoke(self, subject_ref: str, path: str = "", limit: int = 200) -> dict:
-        return self.channels.work_api.list_context(subject_ref, path=path, limit=limit)
+        return services(self).work_api.list_context(subject_ref, path=path, limit=limit)
 
 
 class ReadTaskContext(Tool):
@@ -28,7 +30,7 @@ class ReadTaskContext(Tool):
     async def invoke(
         self, subject_ref: str, ref: str, byte_budget: int = 262_144,
     ) -> dict:
-        return self.channels.work_api.read_context(
+        return services(self).work_api.read_context(
             subject_ref, ref=ref, byte_budget=byte_budget,
         )
 
@@ -44,7 +46,7 @@ class AppendTaskNotes(Tool):
         self, subject_ref: str, body: str, title: str | None = None,
         expected_etag: str | None = None,
     ) -> dict:
-        return self.channels.work_api.append_context(
+        return services(self).work_api.append_context(
             subject_ref, destination="notes.md", body=body, title=title,
             expected_etag=expected_etag,
         )
@@ -68,7 +70,7 @@ class WriteTaskResult(Tool):
         self, subject_ref: str, document: str, body: str,
         expected_etag: str | None = None,
     ) -> dict:
-        return self.channels.work_api.write_context(
+        return services(self).work_api.write_context(
             subject_ref, ref=_result_document(document), body=body,
             expected_etag=expected_etag,
         )
@@ -85,7 +87,7 @@ class AppendTaskResult(Tool):
         self, subject_ref: str, document: str, body: str,
         title: str | None = None, expected_etag: str | None = None,
     ) -> dict:
-        return self.channels.work_api.append_context(
+        return services(self).work_api.append_context(
             subject_ref, destination=_result_document(document), body=body,
             title=title, expected_etag=expected_etag,
         )

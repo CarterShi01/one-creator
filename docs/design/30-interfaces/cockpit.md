@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-09-17"
+last_reconciled: "2026-09-20"
 owns: [cockpit]
 ---
 
@@ -102,6 +102,11 @@ Session，active run 的后续 queue 消息继续携带该 context。
 
 「系统与设置」收口「连接 / 文件 / 健康 / 系统架构」四个子页。文件不再占用一级导航；系统架构包含
 Runtime 与 Architecture 两个 MCP Role 图谱命令面。
+
+「连接」中的“外部工具”读取 `/api/system/external-tools`，展示 binding、Role ref、稳定 route、声明/观测
+工具数、ready/degraded/unavailable/contract-drift 和最近成功。它是 Team binding 与 Runtime observation 的
+只读投影，不是 Team Resource、Machine 或修复控制台；手动刷新只重读状态。机器页面继续回答基础设施身份，
+Team 页面继续回答业务责任，两者不会因同一次 Windows 操作而合并。
 
 助理请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。

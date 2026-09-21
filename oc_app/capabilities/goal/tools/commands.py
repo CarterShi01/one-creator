@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contexture import Tool
 
+from oc_app.capabilities.access import services
 from oc_app.modules.goal.api import (
     Criteria,
     FocusItem,
@@ -18,7 +19,7 @@ from oc_app.modules.goal.api import (
 
 
 def _api(tool: Tool):
-    return tool.channels.goal_api
+    return services(tool).goal_api
 
 
 class UpsertArea(Tool):

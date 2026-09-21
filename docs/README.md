@@ -12,7 +12,6 @@
 | [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。 |
 | [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | 每个 OS account 一次 curl bootstrap；之后 Codex 内通过 OC App MCP Prompt 使用 OC，Client、credential、Project Binding 与 Runner 均由 Agent 管理。 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
-| [`core-zone-firewall-baseline.local.md`](core-zone-firewall-baseline.local.md) | 核心私域各机器的云防火墙与 tailnet ACL 操作基线。 |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
 | [`hand-github-cli.md`](hand-github-cli.md) | GitHub CLI(`gh`)—— 共享态 repo-ops |
 | [`hand-lark.md`](hand-lark.md) | Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化) |

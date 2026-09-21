@@ -1,7 +1,7 @@
 """Shared clients for external connector infrastructure."""
 
-from .gateway import Gateway, UnreachableGateway, configured_gateway
+from .gateway import AgentGatewayChannel, Gateway, configured_gateway
 
 __all__ = [
-    "Gateway", "UnreachableGateway", "configured_gateway",
+    "AgentGatewayChannel", "Gateway", "configured_gateway",
 ]

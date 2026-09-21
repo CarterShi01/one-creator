@@ -27,7 +27,8 @@ DEPRECATED_COPY_OWNERS = {
 
 def tracked_files() -> set[str]:
     return set(subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT, check=True, capture_output=True, text=True,
     ).stdout.splitlines())
 
 

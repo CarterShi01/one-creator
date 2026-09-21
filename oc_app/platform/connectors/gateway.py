@@ -1,42 +1,29 @@
-"""Reach third-party MCP servers through the shared connector gateway."""
+"""Compatibility facade for the shared AgentGateway Channel."""
 
 from __future__ import annotations
 
-import os
 from typing import Any, Protocol
+
+from .agent_gateway import (
+    AgentGatewayChannel, ExternalToolStatusRegistry, configured_channel,
+)
 
 
 class Gateway(Protocol):
     """The transport contract needed by a Contexture Tool."""
 
     async def call(self, connector: str, operation: str,
-                   arguments: dict[str, Any]) -> Any: ...
+                   arguments: dict[str, Any], *, read_only: bool = False) -> Any: ...
 
 
-class UnreachableGateway:
-    """Fail explicitly when the deployment has no usable gateway client."""
+def configured_gateway(*, bindings,
+                       registry: ExternalToolStatusRegistry | None = None) -> AgentGatewayChannel:
+    """Build the one lifecycle-aware client manager from Team declarations."""
 
-    def __init__(self, reason: str) -> None:
-        self._reason = reason
-
-    async def call(self, connector: str, operation: str,
-                   arguments: dict[str, Any]) -> Any:
-        raise RuntimeError(
-            f"external capability {connector}:{operation} is unavailable — "
-            f"{self._reason}. Set OC_GATEWAY_URL to the MCP gateway that fronts "
-            "third-party connectors."
-        )
-
-
-def configured_gateway() -> Gateway:
-    """Return the deployment gateway handle without assigning it to Team."""
-    url = os.environ.get("OC_GATEWAY_URL", "").strip()
-    if not url:
-        return UnreachableGateway("OC_GATEWAY_URL is not set")
-    return UnreachableGateway(
-        f"a client for {url} is not wired yet; connector operations are declared "
-        "but not yet routed"
+    return configured_channel(
+        bindings=bindings,
+        registry=registry,
     )
 
 
-__all__ = ["Gateway", "UnreachableGateway", "configured_gateway"]
+__all__ = ["AgentGatewayChannel", "Gateway", "configured_gateway"]

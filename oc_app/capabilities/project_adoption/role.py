@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
 from oc_app.modules.project_adoption.api import ProjectAdoptionAPI
 
 
 def _api(tool: Tool) -> ProjectAdoptionAPI:
-    return tool.channels.project_adoption_api
+    return services(tool).project_adoption_api
 
 
 class StartAdoption(Tool):

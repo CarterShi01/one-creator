@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-09-14
+as_of: 2026-09-21
 compiled_baseline:
-  git_sha: 0bc1b869
+  git_sha: 66e1a729
   command: uv run contexture inspect --all --json
-  expected_tool_count: 293
+  expected_tool_count: 336
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -48,11 +48,11 @@ policy_exceptions:
     scope: founder-only global Provider inventory
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/resolve-control-context, hands/execution-control/list-execution-sites, hands/execution-control/get-execution-site, hands/execution-control/get-execution-progress]
+  - refs: [hands/execution-control/resolve-control-context, hands/execution-control/list-execution-sites, hands/execution-control/get-execution-site, hands/execution-control/get-execution-progress, hands/execution-control/project-session-options]
     scope: authorized runtime.workbench principal plus Project or Session visibility
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/send-execution-command, hands/execution-control/answer-execution-question, hands/execution-control/interrupt-execution]
+  - refs: [hands/execution-control/start-project-session, hands/execution-control/send-execution-command, hands/execution-control/answer-execution-question, hands/execution-control/set-execution-collaboration-mode, hands/execution-control/interrupt-execution]
     scope: authorized runtime.workbench principal plus Project or Session visibility; automatic manual commands additionally require automation.manage and human_control
     approval: host policy when the current request is not already an explicit operator command
     audit: metadata-only command receipt; never transcript, terminal, files, workspace or credential
@@ -110,6 +110,7 @@ tools:
   - {ref: hands/execution-control/get-execution-progress, read_only: true}
   - {ref: hands/execution-control/get-execution-site, read_only: true}
   - {ref: hands/execution-control/list-execution-sites, read_only: true}
+  - {ref: hands/execution-control/project-session-options, read_only: true}
   - {ref: hands/execution-control/resolve-control-context, read_only: true}
   - {ref: hands/execution-control/answer-execution-question, read_only: false}
   - {ref: hands/execution-control/archive-execution, read_only: false}
@@ -117,6 +118,8 @@ tools:
   - {ref: hands/execution-control/retry-execution, read_only: false}
   - {ref: hands/execution-control/return-to-automation, read_only: false}
   - {ref: hands/execution-control/send-execution-command, read_only: false}
+  - {ref: hands/execution-control/set-execution-collaboration-mode, read_only: false}
+  - {ref: hands/execution-control/start-project-session, read_only: false}
   - {ref: hands/execution-control/stop-execution, read_only: false}
   - {ref: hands/execution-control/take-over-automation, read_only: false}
   - {ref: hands/harnesses, read_only: true}
@@ -326,6 +329,46 @@ tools:
   - {ref: team/qa/wait-for, read_only: false}
   - {ref: team/security/look-up-library-docs, read_only: true}
   - {ref: team/security/resolve-library-id, read_only: true}
+  - {ref: team/windows-vps-operation/browser/browser_click, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_fill_form, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_hover, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_navigate, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_navigate_back, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_press_key, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_resize, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_select_option, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_snapshot, read_only: true}
+  - {ref: team/windows-vps-operation/browser/browser_take_screenshot, read_only: true}
+  - {ref: team/windows-vps-operation/browser/browser_type, read_only: false}
+  - {ref: team/windows-vps-operation/browser/browser_wait_for, read_only: true}
+  - {ref: team/windows-vps-operation/computer-use/click, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/drag, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/get_app_state, read_only: true}
+  - {ref: team/windows-vps-operation/computer-use/list_apps, read_only: true}
+  - {ref: team/windows-vps-operation/computer-use/perform_secondary_action, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/press_key, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/scroll, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/set_value, read_only: false}
+  - {ref: team/windows-vps-operation/computer-use/type_text, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/App, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Click, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Clipboard, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/FileSystem, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Move, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/MultiEdit, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/MultiSelect, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Notification, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/PowerShell, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Process, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Registry, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Scrape, read_only: true}
+  - {ref: team/windows-vps-operation/windows-ui/Screenshot, read_only: true}
+  - {ref: team/windows-vps-operation/windows-ui/Scroll, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Shortcut, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Snapshot, read_only: true}
+  - {ref: team/windows-vps-operation/windows-ui/Type, read_only: false}
+  - {ref: team/windows-vps-operation/windows-ui/Wait, read_only: true}
+  - {ref: team/windows-vps-operation/windows-ui/WaitFor, read_only: true}
   - {ref: work/add-comment, read_only: false}
   - {ref: work/add-dependency, read_only: false}
   - {ref: work/archive-task, read_only: false}

@@ -4,7 +4,7 @@ title: "Host、Worker 与 Provider 集成"
 status: current
 summary: "Provider 通过 owner-local Port/Adapter 接入；Information Hermes 只处理 OC App 事件，外部连接器不持有判断权。"
 canon_ref: runtime
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-09-21"
 owns: [service-hosts, workers, external-integrations]
 ---
 
@@ -12,7 +12,7 @@ owns: [service-hosts, workers, external-integrations]
 
 术语索引：[Contexture](../glossary.md#contexture)、[Adapter](../glossary.md#adapter)、
 [Application](../glossary.md#application)、[Role](../glossary.md#role)、[Host](../glossary.md#host)、
-[Task Context](../glossary.md#task-context)、[authority](../glossary.md#authority)。
+[Task Context](../glossary.md#task-context)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
 
 ## 1. Port / Adapter
 
@@ -30,6 +30,27 @@ Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider
 - IM、RSS 和 webhook connector 只负责收发协议，不能调用 OC App domain API；Information Module 内部的
   ContentIngress 阶段富化材料，ContentOutgress 阶段通过事务 Outbox 交付。
 - Notebook、Storage 和内容 provider 均在各自 owner 边界转换错误与 scope。
+
+### 外部 MCP、Channel 与 agentgateway
+
+`AgentGatewayChannel` 是 OC 到集中 MCP 路由面的唯一客户端生命周期管理器。它共享 HTTP client，但每个
+binding 有独立 worker、MCP session、顺序队列、退避和状态，因此一个浏览器/Windows session 的失败不会
+串行阻塞其他 binding。启动并发 warm；有界等待后 OC core 继续服务，后台重连。
+
+agentgateway 拥有 route、OC 入站 API key、leaf 出站认证、精确工具策略、协议代理与 telemetry；leaf MCP
+拥有 Tool 的真实行为和业务错误；Team 拥有业务职责和披露。OC 不增加与网关同义的
+`ExternalToolAccess` 层。只读调用在断线后最多重放一次；写调用发送后断线返回 `outcome_unknown`，不自动
+重放。
+
+依赖选择纪律：进程内 Service/Repository 直接调用；集中 MCP 走上述 Channel；Hand-local MCP 留在 Hand；
+普通短 HTTP 用 typed adapter；只有非 MCP 依赖具有共享连接池、WebSocket/gRPC/SSH、Token refresh 或重连
+生命周期时才新增专用 `XxxChannel`。
+
+GitHub 使用官方 `github-mcp-server` v1.12.2 Streamable HTTP leaf，镜像按 digest 固定；leaf 只登记 OC
+实际消费的 15 个 wire tools，agentgateway 再以 frozen contract 精确授权。官方 HTTP 模式按请求消费 GitHub
+Bearer，因此 `GITHUB_PERSONAL_ACCESS_TOKEN` 只进入 agentgateway 的 backend-auth secret reference，不进入
+OC App、Hand、Team 声明、合同或 leaf 容器环境。20 个既有 OC typed tools 保持稳定业务名称，由 adapter
+翻译到官方合并后的 `pull_request_read`、`issue_read/issue_write`、`actions_get/actions_list` 等合同。
 
 ## 3. Host 与 Worker
 

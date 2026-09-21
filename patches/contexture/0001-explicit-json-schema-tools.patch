@@ -1,0 +1,378 @@
+diff --git a/contexture/__init__.py b/contexture/__init__.py
+index cf95100..635eaf0 100644
+--- a/contexture/__init__.py
++++ b/contexture/__init__.py
+@@ -32,6 +32,7 @@ from .core import (
+     ContextureError,
+     DeclarationError,
+     DuplicateNameError,
++    ExplicitSchemaTool,
+     ModelValidationError,
+     NodeNotFoundError,
+     Principal,
+@@ -76,6 +77,7 @@ __all__ = [
+     "ContextureError",
+     "DeclarationError",
+     "DuplicateNameError",
++    "ExplicitSchemaTool",
+     "ModelValidationError",
+     "NodeNotFoundError",
+     "Principal",
+diff --git a/contexture/core/__init__.py b/contexture/core/__init__.py
+index c48e895..b94800c 100644
+--- a/contexture/core/__init__.py
++++ b/contexture/core/__init__.py
+@@ -51,6 +51,7 @@ _EXPORTS = {
+     "bound": ".principal",
+     "current_principal": ".principal",
+     "current_graph": ".model",
++    "ExplicitSchemaTool": ".model",
+     "Channels": ".model",
+     "CompileLevel": ".model",
+     "ContextNode": ".model",
+diff --git a/contexture/core/model/__init__.py b/contexture/core/model/__init__.py
+index 6a37c7f..c576908 100644
+--- a/contexture/core/model/__init__.py
++++ b/contexture/core/model/__init__.py
+@@ -24,6 +24,7 @@ a declaration is imported: a class is a zero-argument factory, and a
+ # five entry points to do it, and every caller that wants them is a caller that
+ # is about to serve something.
+ from .channels import Channels
++from .explicit_schema_tool import ExplicitSchemaTool
+ from .graph_context import current_graph
+ from .manager import ControllerManager, register_root
+ from .node import CompiledGraph, CompileLevel, ContextNode, View
+@@ -38,6 +39,7 @@ __all__ = [
+     "CompiledGraph",
+     "CompileLevel",
+     "ContextNode",
++    "ExplicitSchemaTool",
+     "ControllerManager",
+     "current_graph",
+     "InMemoryTelemetry",
+diff --git a/contexture/core/model/explicit_schema_tool.py b/contexture/core/model/explicit_schema_tool.py
+new file mode 100644
+index 0000000..16aab34
+--- /dev/null
++++ b/contexture/core/model/explicit_schema_tool.py
+@@ -0,0 +1,33 @@
++"""Tools whose argument contract is already an authoritative JSON Schema."""
++
++from __future__ import annotations
++
++from copy import deepcopy
++from typing import Any
++
++from ..types import JsonObject
++from .tool import Tool
++
++
++class ExplicitSchemaTool(Tool):
++    """A Tool for imported contracts that cannot be re-derived losslessly.
++
++    Python-owned Tools should continue to state typed ``invoke`` methods.
++    This form is for an existing wire contract whose legal JSON Schema
++    constraints must survive unchanged.  The server binding validates calls
++    against the same schema it discloses.
++    """
++
++    def __init__(self, *, name: str, description: str, input_schema: JsonObject,
++                 read_only: bool = False, **options: Any) -> None:
++        if not isinstance(input_schema, dict) or input_schema.get("type") != "object":
++            raise ValueError("ExplicitSchemaTool input_schema must be a JSON object schema")
++        super().__init__(name=name, description=description, read_only=read_only, **options)
++        self._input_schema = deepcopy(input_schema)
++
++    @property
++    def input_schema(self) -> JsonObject:
++        return deepcopy(self._input_schema)
++
++
++__all__ = ["ExplicitSchemaTool"]
+diff --git a/contexture/server/application.py b/contexture/server/application.py
+index 03cc35b..1fd5bcc 100644
+--- a/contexture/server/application.py
++++ b/contexture/server/application.py
+@@ -19,7 +19,7 @@ from ..core.model.disclosure import Disclosure
+ from ..core.model.index import Index
+ from ..core.model.runtime import ApplicationRuntime
+ from ..core.model.telemetry import InMemoryTelemetry, Telemetry
+-from .binding import TypeHintBinding
++from .binding import server_binding
+ from .options import ContextureOptions
+ from .root_selector import RootSelector, SurfaceSelector
+ from .server import ContextureServer
+@@ -208,7 +208,7 @@ def compile_parts(
+     normal_resources = tuple(
+         _published(entry, Resource, "resource") for entry in resources
+     )
+-    index = Index.of(manager, bind=TypeHintBinding)
++    index = Index.of(manager, bind=server_binding)
+     return CompiledApplication(
+         name=name,
+         index=index,
+diff --git a/contexture/server/binding.py b/contexture/server/binding.py
+index 8797cc4..0237cbc 100644
+--- a/contexture/server/binding.py
++++ b/contexture/server/binding.py
+@@ -20,9 +20,12 @@ from __future__ import annotations
+ from dataclasses import dataclass, field
+ from typing import Any
+ 
++from jsonschema import ValidationError
++from jsonschema.validators import validator_for
+ from mcp.server.mcpserver.exceptions import ToolError
+ from mcp.server.mcpserver.tools import Tool as SDKTool
+ 
++from ..core.model.explicit_schema_tool import ExplicitSchemaTool
+ from ..core.model.tool import Tool
+ from ..core.types import JsonObject
+ 
+@@ -79,6 +82,53 @@ class TypeHintBinding:
+             raise
+ 
+ 
++@dataclass(slots=True)
++class ExplicitSchemaBinding:
++    """Disclose and validate one imported JSON Schema without re-deriving it."""
++
++    tool: ExplicitSchemaTool
++    _schema: JsonObject = field(init=False, repr=False)
++    _validator: Any = field(init=False, repr=False)
++
++    def __post_init__(self) -> None:
++        self._schema = tool_schema = self.tool.input_schema
++        validator = validator_for(tool_schema)
++        validator.check_schema(tool_schema)
++        self._validator = validator(tool_schema)
++
++    @property
++    def schema(self) -> JsonObject:
++        return self._schema
++
++    async def call(
++        self,
++        arguments: dict[str, Any] | None,
++        context: Any = None,
++    ) -> Any:
++        values = arguments or {}
++        try:
++            self._validator.validate(values)
++        except ValidationError as failure:
++            path = ".".join(str(part) for part in failure.absolute_path)
++            location = f" at {path}" if path else ""
++            raise ToolError(
++                f"Error executing tool {self.tool.name}: invalid arguments{location}: "
++                f"{failure.message}"
++            ) from failure
++        try:
++            return await getattr(self.tool, "invoke")(**values)
++        except PermissionError as failure:
++            raise ToolError(str(failure)) from failure
++
++
++def server_binding(tool: Tool) -> TypeHintBinding | ExplicitSchemaBinding:
++    """Select the lossless server binding declared by one Tool kind."""
++
++    if isinstance(tool, ExplicitSchemaTool):
++        return ExplicitSchemaBinding(tool)
++    return TypeHintBinding(tool)
++
++
+ #: JSON Schema keywords whose value is one schema.
+ _SUBSCHEMA = ("items", "additionalProperties", "not", "contains", "propertyNames")
+ 
+@@ -132,4 +182,4 @@ def _without_titles(schema: JsonObject) -> JsonObject:
+     return cleaned
+ 
+ 
+-__all__ = ["TypeHintBinding"]
++__all__ = ["ExplicitSchemaBinding", "TypeHintBinding", "server_binding"]
+diff --git a/docs/adr/024-explicit-json-schema-tools.md b/docs/adr/024-explicit-json-schema-tools.md
+new file mode 100644
+index 0000000..b6cec57
+--- /dev/null
++++ b/docs/adr/024-explicit-json-schema-tools.md
+@@ -0,0 +1,38 @@
++# ADR 024: Explicit JSON Schema tools are a framework binding
++
++Status: accepted
++
++## Context
++
++`TypeHintBinding` is the right default for Python-owned Tools: one typed
++`invoke` method supplies both validation and disclosure. Imported protocols,
++especially MCP tools, can already have an authoritative JSON Schema. Legal
++constraints such as `additionalProperties: false`, nested combinators, or
++schema-local definitions cannot always be reconstructed losslessly from a
++Python call signature.
++
++Changing or partially re-deriving that schema in an application would make the
++contract shown to an agent differ from the contract enforced at execution.
++Patching a compiled binding or card is also outside the public framework seam.
++
++## Decision
++
++Contexture provides `ExplicitSchemaTool` for imported contracts and selects an
++`ExplicitSchemaBinding` during server compilation. The binding:
++
++- copies and discloses the supplied object schema without rewriting it;
++- checks the schema itself at construction;
++- validates every invocation with that same schema;
++- invokes the Tool with the validated keyword arguments;
++- maps argument and permission failures into the normal server `ToolError`.
++
++Python-owned Tools continue to use typed `invoke` methods and
++`TypeHintBinding`. An explicit schema is an interoperation escape hatch, not a
++replacement for type hints.
++
++## Consequences
++
++Applications can import exact MCP/OpenAPI-style object contracts through a
++public model and binding seam. Contexture owns the disclosure/validation
++invariant and depends on `jsonschema`; applications do not monkey-patch private
++compiler state or maintain parallel validators.
+diff --git a/pyproject.toml b/pyproject.toml
+index 1452f12..1e7e37c 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -33,6 +33,7 @@ dependencies = [
+   "anyio>=4.5,<5",
+   "mcp>=2.1.1,<3",
+   "mcp-types>=2.1.1,<3",
++  "jsonschema>=4.18,<5",
+ ]
+ 
+ [project.optional-dependencies]
+diff --git a/tests/test_explicit_schema_binding.py b/tests/test_explicit_schema_binding.py
+new file mode 100644
+index 0000000..997432e
+--- /dev/null
++++ b/tests/test_explicit_schema_binding.py
+@@ -0,0 +1,52 @@
++"""An imported JSON Schema remains one contract for disclosure and calls."""
++
++from __future__ import annotations
++
++from typing import Any
++
++from contexture import ExplicitSchemaTool
++from contexture.server.binding import ExplicitSchemaBinding, server_binding
++from mcp.server.mcpserver.exceptions import ToolError
++import pytest
++
++
++SCHEMA = {
++    "type": "object",
++    "additionalProperties": False,
++    "properties": {
++        "mode": {"type": "string", "enum": ["read", "write"]},
++        "count": {"type": "integer", "minimum": 1, "default": 1},
++    },
++    "required": ["mode"],
++}
++
++
++class Imported(ExplicitSchemaTool):
++    def __init__(self) -> None:
++        super().__init__(name="upstream", description="Imported.", input_schema=SCHEMA)
++
++    async def invoke(self, **arguments: Any) -> Any:
++        return arguments
++
++
++def test_server_selects_explicit_binding_and_discloses_exact_schema() -> None:
++    binding = server_binding(Imported())
++    assert isinstance(binding, ExplicitSchemaBinding)
++    assert binding.schema == SCHEMA
++
++
++@pytest.mark.asyncio
++async def test_explicit_binding_validates_the_schema_it_discloses() -> None:
++    binding = server_binding(Imported())
++    assert await binding.call({"mode": "read"}, None) == {"mode": "read"}
++    with pytest.raises(ToolError, match="Additional properties"):
++        await binding.call({"mode": "read", "surprise": True}, None)
++    with pytest.raises(ToolError, match="less than the minimum"):
++        await binding.call({"mode": "write", "count": 0}, None)
++
++
++def test_explicit_tool_copies_author_input() -> None:
++    tool = Imported()
++    exposed = tool.input_schema
++    exposed["type"] = "array"
++    assert tool.input_schema["type"] == "object"
+diff --git a/tests/test_public_api.py b/tests/test_public_api.py
+index ed9abaa..68e01d1 100644
+--- a/tests/test_public_api.py
++++ b/tests/test_public_api.py
+@@ -18,6 +18,7 @@ AUTHORING_API = {
+     "ContextureError",
+     "DeclarationError",
+     "DuplicateNameError",
++    "ExplicitSchemaTool",
+     "ModelValidationError",
+     "NodeNotFoundError",
+     "Principal",
+diff --git a/uv.lock b/uv.lock
+index a88b4d2..7a043d8 100644
+--- a/uv.lock
++++ b/uv.lock
+@@ -348,6 +348,7 @@ version = "0.16.0"
+ source = { editable = "." }
+ dependencies = [
+     { name = "anyio" },
++    { name = "jsonschema" },
+     { name = "mcp" },
+     { name = "mcp-types" },
+ ]
+@@ -368,6 +369,7 @@ dev = [
+ requires-dist = [
+     { name = "anyio", specifier = ">=4.5,<5" },
+     { name = "build", marker = "extra == 'dev'", specifier = ">=1.3,<2" },
++    { name = "jsonschema", specifier = ">=4.18,<5" },
+     { name = "mcp", specifier = ">=2.1.1,<3" },
+     { name = "mcp", extras = ["cli"], marker = "extra == 'dev'", specifier = ">=2.1.1,<3" },
+     { name = "mcp-types", specifier = ">=2.1.1,<3" },
+@@ -468,8 +470,8 @@ name = "httpcore2"
+ version = "2.12.0"
+ source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+-    { name = "h11" },
+-    { name = "truststore" },
++    { name = "h11", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
++    { name = "truststore", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
+ ]
+ sdist = { url = "https://files.pythonhosted.org/packages/be/ad/f4f0e57345f1870f3e8cb624e058d7eca6e5a27d33bcc3311d9b618734cd/httpcore2-2.12.0.tar.gz", hash = "sha256:9293522bba0aa7c4c8e9e3f040c16575bd8868e155a77fa30c7a9085a5eae648", size = 67548, upload-time = "2026-08-18T13:22:08.211Z" }
+ wheels = [
+@@ -528,7 +530,7 @@ name = "importlib-metadata"
+ version = "9.0.1"
+ source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+-    { name = "zipp" },
++    { name = "zipp", marker = "(python_full_version < '3.14' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')" },
+ ]
+ sdist = { url = "https://files.pythonhosted.org/packages/6f/7e/1e7e8dc30634b93ebb3d58a3dea569ad146e656218d3960ab04f62047b29/importlib_metadata-9.0.1.tar.gz", hash = "sha256:ab830580bc0ef3db61ce8fae716389e5462b67e033018bab6d8f80ef17172f99", size = 59124, upload-time = "2026-08-28T15:30:34.646Z" }
+ wheels = [
+@@ -1260,8 +1262,8 @@ name = "secretstorage"
+ version = "3.5.0"
+ source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+-    { name = "cryptography" },
+-    { name = "jeepney" },
++    { name = "cryptography", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
++    { name = "jeepney", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
+ ]
+ sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
+ wheels = [
+@@ -1391,8 +1393,8 @@ name = "uvicorn"
+ version = "0.52.4"
+ source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+-    { name = "click" },
+-    { name = "h11" },
++    { name = "click", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
++    { name = "h11", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
+ ]
+ sdist = { url = "https://files.pythonhosted.org/packages/f2/0f/3f86e61397dd33bf2ccf28188c40db6a740658aeebbbf6e7dbc101a1f487/uvicorn-0.52.4.tar.gz", hash = "sha256:73acfee47a0b133c5de13d219492d62d8a31e935f4fe6e41a232451a15379f86", size = 100627, upload-time = "2026-08-19T06:27:41.821Z" }
+ wheels = [

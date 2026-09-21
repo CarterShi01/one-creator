@@ -26,6 +26,7 @@ from .devops import Devops
 from .finance import Finance
 from .frontend import Frontend
 from .growth import Growth
+from .human_agent_co_intent import HumanAgentCoIntent
 from .info_interaction_officer import InfoInteractionOfficer
 from .marketing_lead import MarketingLead
 from .mcp_canary import McpCanary
@@ -46,6 +47,7 @@ from .social_media import SocialMedia
 from .support import Support
 from .team_consult import TeamConsult
 from .team_discuss import TeamDiscuss
+from .windows_vps_operation import WindowsVpsOperation
 
 #: Every declared profile. One class per identity.
 ROSTER: tuple[type, ...] = (
@@ -64,6 +66,7 @@ ROSTER: tuple[type, ...] = (
     Finance,
     Frontend,
     Growth,
+    HumanAgentCoIntent,
     InfoInteractionOfficer,
     MarketingLead,
     McpCanary,
@@ -84,6 +87,7 @@ ROSTER: tuple[type, ...] = (
     Support,
     TeamConsult,
     TeamDiscuss,
+    WindowsVpsOperation,
 )
 
 

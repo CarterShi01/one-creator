@@ -31,47 +31,32 @@ def operation_ref(contexture_ref: str) -> str:
     return f"oc-app://tool/{contexture_ref}"
 
 
-def _connector_operation_ref(connector: str, wire_name: str) -> str:
-    def segment(value: str) -> str:
-        return str(value).strip().lower().replace("_", "-").replace("/", "-")
+def _connector_projection(index) -> list[dict[str, object]]:
+    """Project bindings as OC-internal implementation equipment.
 
-    if not connector or not wire_name or any(char in wire_name for char in "*?["):
-        raise ValueError(f"connector operation must be an exact name: {connector}:{wire_name}")
-    return f"connector://{segment(connector)}/operation/{segment(wire_name)}"
+    The Hand still installs only ``mcp-server://oc-app``.  A connector points
+    at the Contexture operations that proxy its binding; it never publishes a
+    leaf endpoint or credential and it is never inferred from Team Resources.
+    """
+    from oc_app.capabilities.team.external_mcp.catalog import declared_bindings
 
-
-def _connector_projection(team_api) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Project Team-owned external MCP bindings without exposing secrets."""
-    servers: list[dict[str, object]] = []
-    connectors: list[dict[str, object]] = []
-    grants: dict[str, dict[str, dict[str, str]]] = {}
-    for role in team_api.list_roster()["roles"]:
-        for connector, names in (role.get("mcp_grants") or {}).items():
-            exact = grants.setdefault(str(connector), {})
-            for name in names or ():
-                ref = _connector_operation_ref(str(connector), str(name))
-                exact[ref] = {"ref": ref, "wire_name": str(name), "primitive": "tool"}
-    for item in team_api.list_resources()["resources"]:
-        labels = item.get("labels") or {}
-        if (labels.get("kind") or item.get("kind")) != "mcp":
-            continue
-        name = str(item["name"])
-        safe_name = name.replace("/", "-")
-        mcp = item.get("mcp") or item
-        identity = str(mcp.get("identity") or "none")
-        servers.append({
-            "ref": f"mcp-server://team/{safe_name}", "protocol": "mcp",
-            "transports": [str(mcp.get("transport") or "stdio")],
-            "endpoint_template": str(mcp.get("endpoint") or ""),
-            "auth": {"methods": [identity], "secret_refs": [] if identity in ("", "none", "tailnet")
-                     else [f"identity://{identity}"]},
-        })
-        connectors.append({
-            "ref": f"team://resource/{safe_name}", "server": f"mcp-server://team/{safe_name}",
-            "description": str(item.get("description") or ""),
-            "operations": [grants.get(name, {})[ref] for ref in sorted(grants.get(name, {}))],
-        })
-    return sorted(servers, key=lambda item: item["ref"]), sorted(connectors, key=lambda item: item["ref"])
+    operations: dict[str, list[dict[str, str]]] = {}
+    for ref, node in index.walk():
+        binding_id = getattr(type(node), "binding_id", "")
+        wire_name = (getattr(type(node), "wire_name", "")
+                     or getattr(type(node), "_wire", ""))
+        if binding_id and wire_name:
+            operations.setdefault(str(binding_id), []).append({
+                "ref": operation_ref(ref), "wire_name": str(wire_name), "primitive": "tool",
+            })
+    return [{
+        "ref": f"team://binding/{binding.binding_id}",
+        "server": "mcp-server://oc-app",
+        "description": f"{binding.role_ref} via AgentGatewayChannel",
+        "operations": sorted(operations.get(binding.binding_id, []), key=lambda item: item["ref"]),
+        "contract_digest": binding.load_contract()["digest"],
+        "route": binding.route,
+    } for binding in declared_bindings()]
 
 
 def build() -> dict[str, object]:
@@ -89,7 +74,7 @@ def build() -> dict[str, object]:
             "wire_name": "contexture_invoke_read_only" if node.read_only else "contexture_invoke",
             "read_only": bool(node.read_only),
         })
-    connector_servers, connectors = _connector_projection(compiled.index.channels.team_api)
+    connectors = _connector_projection(compiled.index)
     body: dict[str, Any] = {
         "schema": "oc.mcp-client-manifest/2",
         "compatibility": {"min_reader": 1, "max_reader": 1},
@@ -103,7 +88,7 @@ def build() -> dict[str, object]:
             "endpoint_template": "${OC_ARCHITECTURE_BASE_URL}",
             "auth": {"methods": ["bearer"],
                      "secret_refs": ["env://OC_ARCHITECTURE_TOKEN"]},
-        }, *connector_servers],
+        }],
         "connectors": connectors,
         "operations": sorted(operations, key=lambda item: item["ref"]),
         # Contexture resources are opened through ``contexture_open``; their

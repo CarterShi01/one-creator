@@ -2,6 +2,8 @@
 
 from contexture import Tool
 
+from oc_app.capabilities.access import services
+
 
 class GetDocumentPolicy(Tool):
     def __init__(self) -> None:
@@ -12,7 +14,7 @@ class GetDocumentPolicy(Tool):
         )
 
     async def invoke(self, slug: str) -> dict:
-        return self.channels.project_api.get_document_policy(slug=slug)
+        return services(self).project_api.get_document_policy(slug=slug)
 
 
 class ResolveDocumentTarget(Tool):
@@ -24,7 +26,7 @@ class ResolveDocumentTarget(Tool):
         )
 
     async def invoke(self, slug: str, genre: str, path: str = "") -> dict:
-        return self.channels.project_api.resolve_document_target(
+        return services(self).project_api.resolve_document_target(
             slug=slug, genre=genre, path=path,
         )
 
@@ -39,7 +41,7 @@ class UpdateDocumentPolicy(Tool):
     async def invoke(
         self, slug: str, document_policy: dict, expected_revision: int,
     ) -> dict:
-        return self.channels.project_api.replace_document_policy(
+        return services(self).project_api.replace_document_policy(
             slug=slug, document_policy=document_policy,
             expected_revision=expected_revision,
         )
@@ -57,7 +59,7 @@ class ProposeKnowledge(Tool):
         body: str, source_refs: list[str], idempotency_key: str,
         expected_target_etag: str | None = None,
     ) -> dict:
-        return self.channels.project_api.propose_knowledge(
+        return services(self).project_api.propose_knowledge(
             project=project, task_id=task_id, genre=genre, path=path,
             title=title, body=body, source_refs=source_refs,
             idempotency_key=idempotency_key,
@@ -77,7 +79,7 @@ class ListKnowledgePromotions(Tool):
         self, project: str, state: str = "", task_id: str = "",
         cursor: str = "", limit: int = 50,
     ) -> dict:
-        return self.channels.project_api.list_knowledge_promotions(
+        return services(self).project_api.list_knowledge_promotions(
             project=project, state=state, task_id=task_id,
             cursor=cursor, limit=limit,
         )
@@ -92,7 +94,7 @@ class GetKnowledgePromotion(Tool):
         )
 
     async def invoke(self, promotion_id: str, include_draft: bool = False) -> dict:
-        return self.channels.project_api.get_knowledge_promotion(
+        return services(self).project_api.get_knowledge_promotion(
             promotion_id, include_draft=include_draft,
         )
 
@@ -108,7 +110,7 @@ class DecideKnowledgePromotion(Tool):
         self, promotion_id: str, decision: str, expected_revision: int,
         note: str = "",
     ) -> dict:
-        return self.channels.project_api.decide_knowledge_promotion(
+        return services(self).project_api.decide_knowledge_promotion(
             promotion_id, decision=decision,
             expected_revision=expected_revision, note=note,
         )
@@ -124,7 +126,7 @@ class RecordKnowledgeReceipt(Tool):
     async def invoke(
         self, promotion_id: str, receipt: dict, expected_revision: int,
     ) -> dict:
-        return self.channels.project_api.record_knowledge_promotion_receipt(
+        return services(self).project_api.record_knowledge_promotion_receipt(
             promotion_id, receipt=receipt, expected_revision=expected_revision,
         )
 

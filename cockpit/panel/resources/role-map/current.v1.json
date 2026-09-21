@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:72365f287f03a5de755823464437e8b1ceb85e44776df164c2369c73c1df327b",
+  "content_digest": "sha256:cb850763e7a32fe366176d0902ff9b63b9151f2675992bb9689203d879ace3cf",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 67,
+        "role": 72,
         "skill": 47,
-        "tool": 293
+        "tool": 336
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -3605,7 +3605,7 @@
         },
         {
           "description": "Control existing Hand Sessions and Task links; never offload this chat's work.",
-          "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships. Any authorized Hand may use this Role; Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Use Session progress and control tools only to handle an explicit actionable message or to inspect and remotely operate an existing work site. They are not normal task tools: when this conversation is responsible for doing the work, continue through its own tools and execution workflow. Never offload that work to another Session, recurse through remote control, or bypass an unavailable local capability. Resolve and inspect the exact target before any command; never guess Task, Attempt, and Session relationships. Automatic execution must use the coordinated takeover, return, and stop policies rather than direct Session commands. Re-read owner truth after every command receipt.",
+          "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships. Any authorized Hand may use this Role; Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Use Session progress and control tools only to handle an explicit actionable message or to inspect and remotely operate an existing work site. They are not normal task tools: when this conversation is responsible for doing the work, continue through its own tools and execution workflow. Never offload that work to another Session, recurse through remote control, or bypass an unavailable local capability. Resolve and inspect the exact target before any command; never guess Task, Attempt, and Session relationships. Automatic execution must use the coordinated takeover, return, and stop policies rather than direct Session commands. Re-read owner truth after every command receipt. When trusted server-supplied assistant context contains site_refs, open the execution-control child before invoking any tool on this card, then use its site tools with the exact canonical site_ref. The required first read is hands/execution-control/get-execution-site. Do not pass a canonical site_ref to raw provider Session tools, do not list Sessions, and do not translate or substitute the target yourself. If a legacy tool returns an execution-control redirect, follow its next_role_ref and next_tool_ref exactly.",
           "name": "hands",
           "post_process": null,
           "pre_process": null,
@@ -3613,7 +3613,7 @@
           "roles": [
             {
               "description": "Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism.",
-              "instructions": "Any authorized Hand may use this Role. Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Open this Role only for an explicit actionable message or a user request to inspect or control an existing remote work site. When the current conversation is responsible for doing the work, continue through its own tools and workflow: never offload that task to another Session, recurse through remote control, or bypass a missing local capability. Resolve the supplied context and inspect current owner truth before any command. Never guess Task, Attempt, or Session links. Automatic execution requires coordinated takeover, return, stop, and revision policies. High-impact actions require clear confirmation, and every command receipt must be followed by a fresh read of owner truth.",
+              "instructions": "Any authorized Hand may use this Role. Resident Hermes is only the always-on Mobile and Cockpit entry, not the exclusive controller. Open this Role only for an explicit actionable message or a user request to inspect or control an existing remote work site. When the current conversation is responsible for doing the work, continue through its own tools and workflow: never offload that task to another Session, recurse through remote control, or bypass a missing local capability. Resolve the supplied context and inspect current owner truth before any command. Never guess Task, Attempt, or Session links. Automatic execution requires coordinated takeover, return, stop, and revision policies. High-impact actions require clear confirmation, and every command receipt must be followed by a fresh read of owner truth. If the server-supplied assistant context contains site_refs, inspect and operate the exact supplied site_ref first; never enumerate or substitute a different Session. A user may explicitly ask to start a new manual Project Session: read project-session-options first, then use start-project-session. That lifecycle request is not an automatic Task and must never be routed through an Automation Runner.",
               "name": "execution-control",
               "post_process": null,
               "pre_process": null,
@@ -3745,6 +3745,61 @@
                   "uses": []
                 },
                 {
+                  "description": "List the shared PC/Mobile Project, Workspace, Agent, Host, and existing manual Session choices before an explicit request to start a remote work site.",
+                  "input_schema": {
+                    "properties": {
+                      "project": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "project-session-options",
+                  "read_only": true,
+                  "ref": "hands/execution-control/project-session-options",
+                  "uses": []
+                },
+                {
+                  "description": "Start a founder-requested manual Omnigent Project Session through the same shared authority used by PC and Mobile. This is the remote equivalent of oc agent; it creates no Task and never uses an Automation Runner. Return the receipt's canonical site_ref verbatim; never reconstruct or rename it.",
+                  "input_schema": {
+                    "properties": {
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "project": {
+                        "type": "string"
+                      },
+                      "provider_agent_ref": {
+                        "type": "string"
+                      },
+                      "workspace_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "project",
+                      "workspace_ref",
+                      "provider_agent_ref",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "start-project-session",
+                  "read_only": false,
+                  "ref": "hands/execution-control/start-project-session",
+                  "uses": []
+                },
+                {
                   "description": "Send an operator instruction to one resolved existing remote work site. Do not use it to perform or offload the current conversation's own task. Read the site first; automatic execution requires explicit takeover and revision.",
                   "input_schema": {
                     "properties": {
@@ -3787,7 +3842,7 @@
                   "uses": []
                 },
                 {
-                  "description": "Answer one still-pending question at a resolved remote work site while handling an explicit message or control request. Re-read the exact question first; this is not a general task execution or delegation tool.",
+                  "description": "Answer one still-pending question at a resolved remote work site while handling an explicit message or control request. Re-read the exact question first; this is not a general task execution or delegation tool. Structured questions include stable question ids. For codex-native request_user_input, accept with content keyed by each question id and a selected label string (or a list of labels for multi-select), exactly as shown by the progress read.",
                   "input_schema": {
                     "properties": {
                       "action": {
@@ -3827,6 +3882,33 @@
                   "name": "answer-execution-question",
                   "read_only": false,
                   "ref": "hands/execution-control/answer-execution-question",
+                  "uses": []
+                },
+                {
+                  "description": "Switch one explicitly targeted manual codex-native work site between default and plan collaboration modes. Use plan when the user asks the remote Codex to raise a structured question; return to default after the question is resolved or when the user asks to resume implementation.",
+                  "input_schema": {
+                    "properties": {
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "mode": {
+                        "type": "string"
+                      },
+                      "site_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "site_ref",
+                      "mode",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "set-execution-collaboration-mode",
+                  "read_only": false,
+                  "ref": "hands/execution-control/set-execution-collaboration-mode",
                   "uses": []
                 },
                 {
@@ -5362,7 +5444,6 @@
                   "input_schema": {
                     "properties": {
                       "base": {
-                        "default": "",
                         "type": "string"
                       },
                       "body": {
@@ -5382,7 +5463,8 @@
                     "required": [
                       "repo",
                       "title",
-                      "head"
+                      "head",
+                      "base"
                     ],
                     "type": "object"
                   },
@@ -6150,6 +6232,19 @@
                   "uses": []
                 }
               ],
+              "sources": [],
+              "tools": [],
+              "uses": []
+            },
+            {
+              "description": "维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。",
+              "instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Goal, Project, ProjectIntent, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
+              "name": "HumanAgentCoIntent",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "team/HumanAgentCoIntent",
+              "roles": [],
+              "skills": [],
               "sources": [],
               "tools": [],
               "uses": []
@@ -7082,6 +7177,1826 @@
               "pre_process": null,
               "ref": "team/team-discuss",
               "roles": [],
+              "skills": [],
+              "sources": [],
+              "tools": [],
+              "uses": []
+            },
+            {
+              "description": "通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。",
+              "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
+              "name": "windows-vps-operation",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "team/windows-vps-operation",
+              "roles": [
+                {
+                  "description": "通过持久登录的远端 Windows 浏览器执行网页操作。",
+                  "instructions": "Prefer DOM and accessibility evidence. Observe before acting, keep element references within the same page state, and verify the resulting page state.",
+                  "name": "browser",
+                  "post_process": null,
+                  "pre_process": null,
+                  "ref": "team/windows-vps-operation/browser",
+                  "roles": [],
+                  "skills": [],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Perform click on a web page",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "button": {
+                            "description": "Button to click, defaults to left",
+                            "enum": [
+                              "left",
+                              "right",
+                              "middle"
+                            ],
+                            "type": "string"
+                          },
+                          "doubleClick": {
+                            "description": "Whether to perform a double click instead of a single click",
+                            "type": "boolean"
+                          },
+                          "element": {
+                            "description": "Human-readable element description used to obtain permission to interact with the element",
+                            "type": "string"
+                          },
+                          "modifiers": {
+                            "description": "Modifier keys to press",
+                            "items": {
+                              "enum": [
+                                "Alt",
+                                "Control",
+                                "ControlOrMeta",
+                                "Meta",
+                                "Shift"
+                              ],
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "target"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_click",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_click",
+                      "uses": []
+                    },
+                    {
+                      "description": "Fill multiple form fields",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "fields": {
+                            "description": "Fields to fill in",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "element": {
+                                  "description": "Human-readable element description used to obtain permission to interact with the element",
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "description": "Human-readable field name",
+                                  "type": "string"
+                                },
+                                "target": {
+                                  "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "description": "Type of the field",
+                                  "enum": [
+                                    "textbox",
+                                    "checkbox",
+                                    "radio",
+                                    "combobox",
+                                    "slider"
+                                  ],
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "description": "Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "target",
+                                "name",
+                                "type",
+                                "value"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "fields"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_fill_form",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_fill_form",
+                      "uses": []
+                    },
+                    {
+                      "description": "Hover over element on page",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "element": {
+                            "description": "Human-readable element description used to obtain permission to interact with the element",
+                            "type": "string"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "target"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_hover",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_hover",
+                      "uses": []
+                    },
+                    {
+                      "description": "Navigate to a URL",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "url": {
+                            "description": "The URL to navigate to",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_navigate",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_navigate",
+                      "uses": []
+                    },
+                    {
+                      "description": "Go back to the previous page in the history",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_navigate_back",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_navigate_back",
+                      "uses": []
+                    },
+                    {
+                      "description": "Press a key on the keyboard",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "key": {
+                            "description": "Name of the key to press or a character to generate, such as `ArrowLeft` or `a`",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_press_key",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_press_key",
+                      "uses": []
+                    },
+                    {
+                      "description": "Resize the browser window",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "height": {
+                            "description": "Height of the browser window",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "Width of the browser window",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "width",
+                          "height"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_resize",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_resize",
+                      "uses": []
+                    },
+                    {
+                      "description": "Select an option in a dropdown",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "element": {
+                            "description": "Human-readable element description used to obtain permission to interact with the element",
+                            "type": "string"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          },
+                          "values": {
+                            "description": "Array of values to select in the dropdown. This can be a single value or multiple values.",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "values"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_select_option",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_select_option",
+                      "uses": []
+                    },
+                    {
+                      "description": "Capture accessibility snapshot of the current page, this is better than screenshot",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "boxes": {
+                            "description": "Include each element's bounding box as [box=x,y,width,height] in the snapshot. Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect)",
+                            "type": "boolean"
+                          },
+                          "depth": {
+                            "description": "Limit the depth of the snapshot tree",
+                            "type": "number"
+                          },
+                          "filename": {
+                            "description": "Save snapshot to markdown file instead of returning it in the response.",
+                            "type": "string"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_snapshot",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/browser/browser_snapshot",
+                      "uses": []
+                    },
+                    {
+                      "description": "Take a screenshot of the current page. You can't perform actions based on the screenshot, use browser_snapshot for actions.",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "element": {
+                            "description": "Human-readable element description used to obtain permission to interact with the element",
+                            "type": "string"
+                          },
+                          "filename": {
+                            "description": "File name to save the screenshot to. Defaults to `page-{timestamp}.{png|jpeg}` if not specified. Prefer relative file names to stay within the output directory.",
+                            "type": "string"
+                          },
+                          "fullPage": {
+                            "description": "When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport. Cannot be used with element screenshots.",
+                            "type": "boolean"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          },
+                          "type": {
+                            "default": "png",
+                            "description": "Image format for the screenshot. Default is png.",
+                            "enum": [
+                              "png",
+                              "jpeg"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_take_screenshot",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/browser/browser_take_screenshot",
+                      "uses": []
+                    },
+                    {
+                      "description": "Type text into editable element",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "element": {
+                            "description": "Human-readable element description used to obtain permission to interact with the element",
+                            "type": "string"
+                          },
+                          "slowly": {
+                            "description": "Whether to type one character at a time. Useful for triggering key handlers in the page. By default entire text is filled in at once.",
+                            "type": "boolean"
+                          },
+                          "submit": {
+                            "description": "Whether to submit entered text (press Enter after)",
+                            "type": "boolean"
+                          },
+                          "target": {
+                            "description": "Exact target element reference from the page snapshot, or a unique element selector",
+                            "type": "string"
+                          },
+                          "text": {
+                            "description": "Text to type into the element",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_type",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/browser/browser_type",
+                      "uses": []
+                    },
+                    {
+                      "description": "Wait for text to appear or disappear or a specified time to pass",
+                      "input_schema": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "additionalProperties": false,
+                        "properties": {
+                          "text": {
+                            "description": "The text to wait for",
+                            "type": "string"
+                          },
+                          "textGone": {
+                            "description": "The text to wait for to disappear",
+                            "type": "string"
+                          },
+                          "time": {
+                            "description": "The time to wait in seconds",
+                            "type": "number"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "browser_wait_for",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/browser/browser_wait_for",
+                      "uses": []
+                    }
+                  ],
+                  "uses": []
+                },
+                {
+                  "description": "通过 Windows UI Automation 与系统 primitive 操作原生应用。",
+                  "instructions": "Take Snapshot before acting and verify state after acting. All contracted a-win tools, including PowerShell, Registry, Process and FileSystem, are available in this execution surface; keep actions bounded to the assigned task.",
+                  "name": "windows-ui",
+                  "post_process": null,
+                  "pre_process": null,
+                  "ref": "team/windows-vps-operation/windows-ui",
+                  "roles": [],
+                  "skills": [],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Open/start/launch applications and manage windows. Keywords: open, start, launch, program, application, window, foreground, focus, resize. Three modes: 'launch' (opens the prescribed application), 'resize' (adjusts the size/position of a named window or the active window if name is omitted), 'switch' (brings specific window into focus).",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "mode": {
+                            "default": "launch",
+                            "enum": [
+                              "launch",
+                              "resize",
+                              "switch"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "window_loc": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "window_size": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "App",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/App",
+                      "uses": []
+                    },
+                    {
+                      "description": "Performs mouse clicks at specified coordinates [x, y] or passing a UI element's label/id. Supports button types: 'left' for selection/activation, 'right' for context menus, 'middle'. Supports clicks: 0=hover only (no click), 1=single click (select/focus), 2=double click (open/activate). Provide either loc or label.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "button": {
+                            "default": "left",
+                            "enum": [
+                              "left",
+                              "right",
+                              "middle"
+                            ],
+                            "type": "string"
+                          },
+                          "clicks": {
+                            "default": 1,
+                            "type": "integer"
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "loc": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Click",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Click",
+                      "uses": []
+                    },
+                    {
+                      "description": "Copy/paste clipboard operations. Keywords: copy, paste, cut, clipboard, text transfer. Use mode=\"get\" to read current clipboard content, mode=\"set\" to set clipboard text.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "mode": {
+                            "enum": [
+                              "get",
+                              "set"
+                            ],
+                            "type": "string"
+                          },
+                          "text": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "mode"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Clipboard",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Clipboard",
+                      "uses": []
+                    },
+                    {
+                      "description": "Manages file system operations with eight modes: 'read' (read text file contents with optional line offset/limit), 'write' (create or overwrite a file, set append=True to append), 'copy' (copy file or directory to destination), 'move' (move or rename file/directory), 'delete' (delete file or directory, set recursive=True for non-empty dirs), 'list' (list directory contents with optional pattern filter), 'search' (find files matching a glob pattern), 'info' (get file/directory metadata like size, dates, type). Relative paths are resolved from the user's Desktop folder. Use absolute paths to access other locations.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "append": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "content": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "encoding": {
+                            "default": "utf-8",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "mode": {
+                            "enum": [
+                              "read",
+                              "write",
+                              "copy",
+                              "move",
+                              "delete",
+                              "list",
+                              "search",
+                              "info"
+                            ],
+                            "type": "string"
+                          },
+                          "offset": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "overwrite": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "pattern": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "recursive": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "show_hidden": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "path"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "FileSystem",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/FileSystem",
+                      "uses": []
+                    },
+                    {
+                      "description": "Moves mouse cursor to coordinates [x, y] or passing a UI element's label/id. Set drag=True to perform a drag-and-drop operation from the current mouse position to the target coordinates. Default (drag=False) is a simple cursor move (hover). Provide either loc or label.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "drag": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "loc": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Move",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Move",
+                      "uses": []
+                    },
+                    {
+                      "description": "Enters text into multiple input fields at specified coordinates locs=[[x,y,text], ...] or using labels=[[label,text], ...]. Provide either locs or labels.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "labels": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "locs": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "MultiEdit",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/MultiEdit",
+                      "uses": []
+                    },
+                    {
+                      "description": "Selects multiple items such as files, folders, or checkboxes if press_ctrl=True, or performs multiple clicks if False. Pass locs (list of coordinates) or labels (list of UI element labels/ids).",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "labels": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "locs": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "items": {
+                                    "type": "integer"
+                                  },
+                                  "type": "array"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "press_ctrl": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": true
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "MultiSelect",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/MultiSelect",
+                      "uses": []
+                    },
+                    {
+                      "description": "Sends a Windows toast notification with a title and message.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app_id": {
+                            "description": "The valid Application User Model ID of the toast notification. Required to display the notification in a specific app.",
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "The body text of the toast notification displayed below the title.",
+                            "type": "string"
+                          },
+                          "title": {
+                            "description": "The title/heading of the toast notification.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "message",
+                          "app_id"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Notification",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Notification",
+                      "uses": []
+                    },
+                    {
+                      "description": "Shell/command execution. Keywords: shell, run, execute, cmd, terminal, command line, script. A comprehensive system tool for executing any PowerShell commands. Use it to navigate the file system, manage files and processes, and execute system-level operations. Capable of accessing web content (e.g., via Invoke-WebRequest), interacting with network resources, and performing complex administrative tasks. This tool provides full access to the underlying operating system capabilities, making it the primary interface for system automation, scripting, and deep system interaction.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "command": {
+                            "type": "string"
+                          },
+                          "timeout": {
+                            "default": 30,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "command"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "PowerShell",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/PowerShell",
+                      "uses": []
+                    },
+                    {
+                      "description": "List and kill running processes. Keywords: task manager, running tasks, kill, terminate, stop process, PID, CPU, memory usage. Use mode=\"list\" to list running processes with filtering and sorting options. Use mode=\"kill\" to terminate processes by PID or name.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "force": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "limit": {
+                            "default": 20,
+                            "type": "integer"
+                          },
+                          "mode": {
+                            "enum": [
+                              "list",
+                              "kill"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "pid": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "sort_by": {
+                            "default": "memory",
+                            "enum": [
+                              "memory",
+                              "cpu",
+                              "name"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "mode"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Process",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Process",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read and write the Windows Registry. Keywords: regedit, registry key, HKEY, HKCU, HKLM, Windows settings, registry value. Use mode=\"get\" to read a value, mode=\"set\" to create/update a value, mode=\"delete\" to remove a value or key, mode=\"list\" to list values and sub-keys under a path. Paths use PowerShell format (e.g. \"HKCU:\\Software\\MyApp\", \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\").",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "mode": {
+                            "enum": [
+                              "get",
+                              "set",
+                              "delete",
+                              "list"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "default": "String",
+                            "enum": [
+                              "String",
+                              "ExpandString",
+                              "Binary",
+                              "DWord",
+                              "MultiString",
+                              "QWord"
+                            ],
+                            "type": "string"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "path"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Registry",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Registry",
+                      "uses": []
+                    },
+                    {
+                      "description": "Fetch/scrape web page content from a URL. Keywords: scrape, fetch, browse, web, URL, extract, download, read webpage. By default (use_dom=False), performs a lightweight HTTP request to the URL and returns a clean LLM-processed summary of the page to avoid context bloat. Provide query to focus extraction on specific information. Set use_dom=True to extract from the active browser tab's DOM instead (required when site blocks HTTP requests; supported in Chrome, Edge, and Firefox). Set use_sampling=False to get raw content without LLM processing.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "query": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "use_dom": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "use_sampling": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": true
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Scrape",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/windows-ui/Scrape",
+                      "uses": []
+                    },
+                    {
+                      "description": "Captures a fast screenshot-first desktop snapshot with cursor position, desktop/window summaries, and an image. This path skips UI tree extraction for speed. Use Snapshot when you need interactive element ids, scrollable regions, or browser DOM extraction. Note: the returned image may be downscaled for efficiency; when it is, multiply image coordinates by the ratio of original size to displayed size to get the actual screen coordinates for mouse actions (Click, Move, etc.).",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "display": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "height_reference_line": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "use_annotation": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "width_reference_line": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Screenshot",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/windows-ui/Screenshot",
+                      "uses": []
+                    },
+                    {
+                      "description": "Scrolls at coordinates [x, y], a UI element's label/id, or current mouse position if loc=None. Type: vertical (default) or horizontal. Direction: up/down for vertical, left/right for horizontal. wheel_times controls amount (1 wheel ≈ 3-5 lines). Use for navigating long content, lists, and web pages.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "direction": {
+                            "default": "down",
+                            "enum": [
+                              "up",
+                              "down",
+                              "left",
+                              "right"
+                            ],
+                            "type": "string"
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "loc": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "type": {
+                            "default": "vertical",
+                            "enum": [
+                              "horizontal",
+                              "vertical"
+                            ],
+                            "type": "string"
+                          },
+                          "wheel_times": {
+                            "default": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Scroll",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Scroll",
+                      "uses": []
+                    },
+                    {
+                      "description": "Executes keyboard shortcuts using key combinations separated by +. Examples: \"ctrl+c\" (copy), \"ctrl+v\" (paste), \"alt+tab\" (switch apps), \"win+r\" (Run dialog), \"win\" (Start menu), \"ctrl+shift+esc\" (Task Manager). Use for quick actions and system commands.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "shortcut": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "shortcut"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Shortcut",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Shortcut",
+                      "uses": []
+                    },
+                    {
+                      "description": "Take a screenshot and inspect the screen. Keywords: screenshot, screen capture, see screen, observe, look, inspect, UI elements, what's on screen. Captures complete desktop state including: system language, focused/opened windows, interactive elements (buttons, text fields, links, menus with coordinates), and scrollable areas. Set use_vision=True to include screenshot with cursor highlight. Set use_annotation=False to get a clean screenshot without bounding box overlays on UI elements (default: True, draws colored rectangles around detected elements). Set use_ui_tree=False for a faster screenshot-only snapshot when you do not need interactive or scrollable element extraction. Set width_reference_lines/height_reference_lines to overlay a grid for better spatial reasoning (make sure vision is enabled to use it). Set use_dom=True for browser content to get web page elements instead of browser UI. Set display=[0] or display=[0,1] to limit all returned Snapshot information to specific screens; omit it to keep the default full-desktop behavior. Always call this first to understand the current desktop state before taking actions.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "display": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "height_reference_line": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "use_annotation": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": true
+                          },
+                          "use_dom": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "use_ui_tree": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": true
+                          },
+                          "use_vision": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "width_reference_line": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Snapshot",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/windows-ui/Snapshot",
+                      "uses": []
+                    },
+                    {
+                      "description": "Types text at specified coordinates [x, y] or passing a UI element's label/id. Set clear=True to clear existing text first, False to append. Set press_enter=True to submit after typing. Set caret_position to 'start' (beginning), 'end' (end), or 'idle' (default). Provide either loc or label.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "caret_position": {
+                            "default": "idle",
+                            "enum": [
+                              "start",
+                              "idle",
+                              "end"
+                            ],
+                            "type": "string"
+                          },
+                          "clear": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "loc": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "press_enter": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Type",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/windows-ui/Type",
+                      "uses": []
+                    },
+                    {
+                      "description": "Pauses execution for specified duration in seconds. Use when waiting for: applications to launch/load, UI animations to complete, page content to render, dialogs to appear, or between rapid actions. Helps ensure UI is ready before next interaction.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "duration": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "duration"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "Wait",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/windows-ui/Wait",
+                      "uses": []
+                    },
+                    {
+                      "description": "Waits until a UI condition is satisfied, polling the Windows accessibility tree inside the tool to avoid repeated Snapshot calls. Conditions: text_exists, active_window, element_exists, element_enabled, focused_element. Provide text and/or window_name depending on the condition. Set use_dom=True for browser DOM text.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "condition": {
+                            "type": "string"
+                          },
+                          "interval": {
+                            "default": 0.25,
+                            "type": "number"
+                          },
+                          "text": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "timeout": {
+                            "default": 10.0,
+                            "type": "number"
+                          },
+                          "use_dom": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "default": false
+                          },
+                          "window_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          }
+                        },
+                        "required": [
+                          "condition"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "WaitFor",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/windows-ui/WaitFor",
+                      "uses": []
+                    }
+                  ],
+                  "uses": []
+                },
+                {
+                  "description": "结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。",
+                  "instructions": "Use only when structured browser or Windows UI inspection cannot identify the target. Inspect again after switching execution surfaces and verify every result.",
+                  "name": "computer-use",
+                  "post_process": null,
+                  "pre_process": null,
+                  "ref": "team/windows-vps-operation/computer-use",
+                  "roles": [],
+                  "skills": [],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "Click an element by index or pixel coordinates from screenshot. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "click_count": {
+                            "description": "Number of clicks. Defaults to 1",
+                            "type": "integer"
+                          },
+                          "element_index": {
+                            "description": "Element index to click",
+                            "type": "string"
+                          },
+                          "mouse_button": {
+                            "description": "Mouse button to click. Defaults to left.",
+                            "enum": [
+                              "left",
+                              "right",
+                              "middle"
+                            ],
+                            "type": "string"
+                          },
+                          "x": {
+                            "description": "X coordinate in screenshot pixel coordinates",
+                            "type": "number"
+                          },
+                          "y": {
+                            "description": "Y coordinate in screenshot pixel coordinates",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "app"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "click",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/click",
+                      "uses": []
+                    },
+                    {
+                      "description": "Drag from one point to another using pixel coordinates. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "from_x": {
+                            "description": "Start X coordinate",
+                            "type": "number"
+                          },
+                          "from_y": {
+                            "description": "Start Y coordinate",
+                            "type": "number"
+                          },
+                          "to_x": {
+                            "description": "End X coordinate",
+                            "type": "number"
+                          },
+                          "to_y": {
+                            "description": "End Y coordinate",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "from_x",
+                          "from_y",
+                          "to_x",
+                          "to_y"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "drag",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/drag",
+                      "uses": []
+                    },
+                    {
+                      "description": "Get the state of an already running app's key window and return a screenshot and accessibility tree. This must be called once per assistant turn before interacting with the app. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "app"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "get_app_state",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/computer-use/get_app_state",
+                      "uses": []
+                    },
+                    {
+                      "description": "List the apps on this computer. Returns the set of apps that are currently running, as well as any that have been used in the last 14 days, including details on usage frequency. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "list_apps",
+                      "read_only": true,
+                      "ref": "team/windows-vps-operation/computer-use/list_apps",
+                      "uses": []
+                    },
+                    {
+                      "description": "Invoke a secondary accessibility action exposed by an element. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action": {
+                            "description": "Secondary accessibility action name",
+                            "type": "string"
+                          },
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "element_index": {
+                            "description": "Element identifier",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "element_index",
+                          "action"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "perform_secondary_action",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/perform_secondary_action",
+                      "uses": []
+                    },
+                    {
+                      "description": "Press a key or key-combination on the keyboard, including modifier and navigation keys.\n  - This supports xdotool's `key` syntax.\n  - Examples: \"a\", \"Return\", \"Tab\", \"super+c\", \"Up\", \"KP_0\" (for the numpad 0). This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "key": {
+                            "description": "Key or key-combination to press",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "press_key",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/press_key",
+                      "uses": []
+                    },
+                    {
+                      "description": "Scroll an element in a direction by a number of pages. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "direction": {
+                            "description": "Scroll direction: up, down, left, or right",
+                            "type": "string"
+                          },
+                          "element_index": {
+                            "description": "Element identifier",
+                            "type": "string"
+                          },
+                          "pages": {
+                            "description": "Number of pages to scroll. Fractional values are supported. Defaults to 1",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "element_index",
+                          "direction"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "scroll",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/scroll",
+                      "uses": []
+                    },
+                    {
+                      "description": "Set the value of a settable accessibility element. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "element_index": {
+                            "description": "Element identifier",
+                            "type": "string"
+                          },
+                          "value": {
+                            "description": "Value to assign",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "element_index",
+                          "value"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "set_value",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/set_value",
+                      "uses": []
+                    },
+                    {
+                      "description": "Type literal text using keyboard input. This tool is part of plugin `Computer Use`.",
+                      "input_schema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "app": {
+                            "description": "App name or bundle identifier",
+                            "type": "string"
+                          },
+                          "text": {
+                            "description": "Literal text to type",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "app",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "type_text",
+                      "read_only": false,
+                      "ref": "team/windows-vps-operation/computer-use/type_text",
+                      "uses": []
+                    }
+                  ],
+                  "uses": []
+                }
+              ],
               "skills": [],
               "sources": [],
               "tools": [],

@@ -3,21 +3,22 @@
 from contexture import Role, Tool
 
 from automation.control.api import RuntimeWorkspaceLifecycleAPI
+from oc_app.capabilities.access import services
 from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
 from .knowledge_role import ProjectKnowledgeRole
 
 
 def _api(tool: Tool) -> ProjectAPI:
-    return tool.channels.project_api
+    return services(tool).project_api
 
 
 def _workspace_api(tool: Tool) -> ProjectWorkspaceAPI:
-    return tool.channels.project_workspace_api
+    return services(tool).project_workspace_api
 
 
 def _runtime_api(tool: Tool) -> RuntimeWorkspaceLifecycleAPI:
-    return tool.channels.runtime_center_api
+    return services(tool).runtime_center_api
 
 
 class ListProjects(Tool):

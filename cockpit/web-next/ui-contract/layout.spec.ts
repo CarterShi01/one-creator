@@ -258,7 +258,7 @@ test("System Connections separates operational status, onboarding, program acces
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=onboarding");
   const connections = page.getByRole("navigation", { name: "连接工作视角" });
-  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问"]);
+  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具"]);
   await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
 
@@ -272,6 +272,11 @@ test("System Connections separates operational status, onboarding, program acces
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const ledger = page.locator(".oc-m6-ledger-table");
   expect(await ledger.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+  await page.goto("/?v=onboarding&connection_view=external-tools");
+  await expect(page.getByRole("table", { name: "外部工具状态" })).toBeVisible();
+  await expect(page.getByText("合同漂移", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.goto("/?v=onboarding&system=health&health_view=connections");
   await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储", "连接诊断"]);

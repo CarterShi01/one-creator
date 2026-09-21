@@ -1,10 +1,13 @@
 # OC Team 外部工具、AgentGateway 与 Channel —— 执行计划
 
-> **状态：待实施。** 本文是一份可按顺序执行的迁移计划；目标架构和理由见
+> **状态：已实施（2026-09-21），Cointent 工具激活受外部凭据阻塞。** 本文保留执行顺序与验收收据；
+> 目标架构和理由见
 > [`oc-team-external-tools-agentgateway-channel-detailed-design.md`](oc-team-external-tools-agentgateway-channel-detailed-design.md)。
 >
-> **完成定义：** 代码、部署、真实 MCP canary、Cockpit、回归测试和 as-built `docs/design/` 全部完成，
-> 才能把本计划标为已实施。只完成声明或只生成 gateway config 都不算完成。
+> 代码、部署声明、Windows/公共 MCP 合同、Cockpit、回归测试和 as-built `docs/design/` 已完成。
+> Cointent endpoint 实测返回 401，当前环境没有 `COINTENT_MCP_TOKEN`，因此只落地
+> `HumanAgentCoIntent` Role 和 gateway target；未猜测工具名、未生成虚假合同或 route。取得凭据后按
+> 本文合同同步门补齐，是唯一剩余外部动作。
 
 ---
 
@@ -189,9 +192,12 @@ MCP 配置。
 建议文件：
 
 ```text
-oc_app/capabilities/team/mcp.py
-oc_app/capabilities/team/mcp_contracts/*.json
-oc_app/capabilities/team/generated/<binding>.py
+oc_app/capabilities/team/external_mcp/binding.py
+oc_app/capabilities/team/external_mcp/catalog.py
+oc_app/capabilities/team/external_mcp/curated.py
+oc_app/capabilities/team/external_mcp/contracts/*.json
+oc_app/capabilities/team/external_mcp/generated/<binding>.py
+oc_app/capabilities/team/external_mcp/tool.py
 tools/team/sync_mcp_contract.py
 ```
 
@@ -668,54 +674,80 @@ GET /v1/system/external-tools
 
 ### 内部边界
 
-- [ ] `ApplicationServices` 不继承 `Channels`。
-- [ ] `goal_api` 等内部 API 通过 `runtime.services` 直接调用。
-- [ ] Goal Context 不再使用 `channel="goal_api"`。
-- [ ] HTTP 与 MCP 复用同一 Application Service，不回调本机 REST。
-- [ ] 只有真正外部生命周期 handle 进入 Runtime Channel 生命周期。
+- [x] `ApplicationServices` 不继承 `Channels`。
+- [x] `goal_api` 等内部 API 通过 `runtime.services` 直接调用。
+- [x] Goal Context 不再使用 `channel="goal_api"`。
+- [x] HTTP 与 MCP 复用同一 Application Service，不回调本机 REST。
+- [x] 只有真正外部生命周期 handle 进入 Runtime Channel 生命周期。
 
 ### Team 与 Tool
 
-- [ ] `team/HumanAgentCoIntent` 存在并带完整 instructions。
-- [ ] `team/windows-vps-operation` 下只有 browser/windows-ui/computer-use 三个执行面。
-- [ ] 三个 Windows MCP 的全部原生 Tool 都可发现、可调用。
-- [ ] a-win 没有普通/特权目录或审批分层。
-- [ ] 普通 primitive 没有被手工改成同义 OC wrapper。
-- [ ] a-* 不再归属于 DevCodex/Reviewer/OfficeDocs。
+- [x] `team/HumanAgentCoIntent` 存在并带完整 instructions。
+- [x] `team/windows-vps-operation` 下只有 browser/windows-ui/computer-use 三个执行面。
+- [x] 三个 Windows MCP 的全部原生 Tool 都按真实合同可发现；无破坏性 live write canary。
+- [x] a-win 没有普通/特权目录或审批分层。
+- [x] 普通 primitive 没有被手工改成同义 OC wrapper。
+- [x] a-* 不再归属于 DevCodex/Reviewer/OfficeDocs。
 
 ### Binding 与 Resource
 
-- [ ] `McpBinding` 有固定合同、route、target 和 digest。
-- [ ] Team/contract 不含 endpoint secret。
-- [ ] `list_resources()` 不再产生 `kind=mcp`。
-- [ ] Windows Operation Role 与 Windows Machine 没有伪归属。
+- [x] `McpBinding` 有固定合同、route、target 和 digest。
+- [x] Team/contract 不含 endpoint secret。
+- [x] `list_resources()` 不再产生 `kind=mcp`。
+- [x] Windows Operation Role 与 Windows Machine 没有伪归属。
 
 ### Gateway 与 Channel
 
-- [ ] `AgentGatewayChannel` 替代 stub。
-- [ ] cointent、a-browser、a-win、a-cu 全部经 agentgateway。
-- [ ] Hand 不直接配置这四个 MCP。
-- [ ] OC → gateway 和 gateway → cointent 认证生效。
-- [ ] session、重连和状态在一个 Channel manager 中管理。
-- [ ] 外部故障不阻止 OC core 启动。
-- [ ] unknown-outcome write 不自动重放。
-- [ ] contract drift 会关闭对应 binding 调用。
+- [x] `AgentGatewayChannel` 替代 stub。
+- [x] Context7、GitHub、Playwright、a-browser、a-win、a-cu 都有固定 binding、合同和 gateway route。
+- [ ] Cointent 等待真实 token/合同后才生成 binding route。
+- [x] Hand 不直接配置这四个 MCP。
+- [x] OC → gateway Bearer 拒绝/通过路径已验证；GitHub/Cointent backend secret 都只在 gateway 部署引用。
+- [ ] gateway → Cointent 等待 token 做 live 验证。
+- [x] session、重连和状态在一个 Channel manager 中管理。
+- [x] 外部故障不阻止 OC core 启动。
+- [x] unknown-outcome write 不自动重放。
+- [x] contract drift 会关闭对应 binding 调用。
 
 ### Channel 使用纪律
 
-- [ ] 新依赖分类测试/文档覆盖进程内、集中 MCP、Hand-local MCP、非 MCP 长连接和普通 HTTP 五类。
-- [ ] MCP server 保留 Tool 业务实现和领域错误，agentgateway 不承载业务逻辑。
-- [ ] agentgateway 只承担 route/auth/policy/proxy/telemetry。
-- [ ] 专用非 MCP Channel 只在存在共享连接生命周期时建立。
-- [ ] Tool 不直接保存远端 URL、Token 或连接池。
+- [x] 新依赖分类测试/文档覆盖进程内、集中 MCP、Hand-local MCP、非 MCP 长连接和普通 HTTP 五类。
+- [x] MCP server 保留 Tool 业务实现和领域错误，agentgateway 不承载业务逻辑。
+- [x] agentgateway 只承担 route/auth/policy/proxy/telemetry。
+- [x] 专用非 MCP Channel 只在存在共享连接生命周期时建立。
+- [x] Tool 不直接保存远端 URL、Token 或连接池。
 
 ### Cockpit 与文档
 
-- [ ] System / Connections 有 External Tools。
-- [ ] 页面区分 ready/degraded/unavailable/contract-drift。
-- [ ] 页面和日志不泄露 secret。
-- [ ] current `docs/design/` 已按实际代码校准。
-- [ ] 本计划已标记实施结果，不再被当作当前事实源。
+- [x] System / Connections 有 External Tools。
+- [x] 页面区分 ready/degraded/unavailable/contract-drift。
+- [x] 页面和日志不泄露 secret。
+- [x] current `docs/design/` 已按实际代码校准。
+- [x] 本计划已标记实施结果，不再被当作当前事实源。
+
+### As-built 收据
+
+- Runtime：`OcApplicationRuntime(Channels)` 只托管 lifecycle-aware gateway；`ApplicationServices` 是普通对象图。
+- 合同：a-browser 12、a-win 19、a-cu 9、Context7 2、Playwright 12、GitHub 15 个 wire tools 均有冻结
+  snapshot、digest 和生成代理。GitHub 保留 20 个稳定 OC typed tools，并把 `owner/name`、合并后的 read/write
+  method 与 Actions 参数显式翻译到官方 v1.12.2 合同。
+- 框架：Contexture 新增通用 `ExplicitSchemaTool`，原样保留 JSON Schema（包括
+  `additionalProperties: false`），没有把框架缺口塞进 OC 应用层。
+- 网关：生成配置通过 pinned agentgateway schema；每个 binding 单 target、固定 route、入站 bearer 和
+  合同精确 allow-list。Context7 的真实 initialize/list 已通过，未认证请求被拒绝。GitHub 原先无承载服务的
+  known-gap 已关闭：core 部署官方 Streamable HTTP leaf，镜像按 digest 固定，PAT 由 agentgateway 仅向该 target
+  注入；当前环境无 PAT，因此完成 stdio 合同采集和 HTTP 401 fail-closed 证明，不伪造 live-ready 收据。
+- 状态：启动 warm-up 有界且非致命；每 binding 独立 session/queue/backoff；只读调用至多重试一次，
+  结果未知的写不重放；工具合同 drift fail closed。
+- 产品：`GET /v1/system/external-tools`、Panel tunnel 和 System/Connections/External Tools 已落地，桌面与
+  mobile layout 均有自动化覆盖。
+- 分发：能力 manifest 只给 Hand 物化 OC App/Architecture 两个产品 MCP；leaf endpoint 不再进入 Hand。
+- 验证：最终 `agent_interface_gate.py offline` 从 11/11 产品旅程、Contexture 73/58/333 编译、模块与
+  vertical ownership，一直通过到 source locks、34 项 startup catalog、generated runtime 和 repository
+  hygiene；六份 MCP snapshot/generated proxy 的确定性与 schema equality 逐份通过。Contexture 上游补丁的
+  499 项测试、Panel 28 项测试、Cockpit lint/build 和 External Tools layout contract 也分别通过。
+- 外部阻塞：Cointent endpoint 在无 token 时返回 401，环境未提供 `COINTENT_MCP_TOKEN`。因此保留完整
+  `HumanAgentCoIntent` 责任说明和 deployment target，但不伪造 contract、Tool 或 route。
 
 ---
 

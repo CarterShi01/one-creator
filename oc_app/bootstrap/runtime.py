@@ -1,0 +1,47 @@
+"""The one Contexture lifecycle handle for the OC application."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from contexture import Channels
+
+from ..capabilities.team.external_mcp.catalog import declared_bindings
+from ..platform.connectors import configured_gateway
+from ..platform.connectors.agent_gateway import ExternalToolStatusRegistry
+from .services import ApplicationServices
+
+
+class OcApplicationRuntime(Channels):
+    """Keep in-process services separate from lifecycle-aware connections.
+
+    Contexture deliberately accepts one application handle.  OC uses that
+    handle as a composition envelope: ``services`` is a plain object graph;
+    ``agent_gateway`` is an outbound connection and is the only member opened
+    by the framework lifecycle today.
+    """
+
+    def __init__(self, *, services: ApplicationServices | None = None,
+                 gateway: Any = None, **service_options: Any) -> None:
+        bindings = declared_bindings()
+        registry = (getattr(gateway, "registry", None) if gateway is not None else None)
+        registry = registry or ExternalToolStatusRegistry(bindings)
+        self.agent_gateway = (configured_gateway(bindings=bindings, registry=registry)
+                              if gateway is None else gateway)
+        self.services = services or ApplicationServices(
+            external_tool_status_registry=registry, **service_options
+        )
+
+    async def open(self) -> None:
+        lifecycle = getattr(self.agent_gateway, "lifespan", None)
+        if callable(lifecycle):
+            self.agent_gateway = await self.enter(lifecycle())
+
+    async def close(self) -> None:
+        # ``enter`` owns transport unwinding.  Clearing no application service
+        # references here is intentional: HTTP and MCP share this stable graph
+        # for the whole Host lifespan.
+        return None
+
+
+__all__ = ["OcApplicationRuntime"]

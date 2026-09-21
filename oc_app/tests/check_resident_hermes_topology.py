@@ -32,7 +32,8 @@ def check() -> None:
     assert "OC_HERMES_GATEWAY_KEY" not in oc_app
     assert "OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643" in oc_app
     assert "OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}" in oc_app
-    assert services["oc-app"]["depends_on"]["hermes-agent"]["condition"] == "service_healthy"
+    assert services["hermes-agent"]["depends_on"]["oc-app"]["condition"] == "service_healthy"
+    assert "hermes-agent" not in services["oc-app"].get("depends_on", {})
     assert services["oc-app"]["environment"].count("OC_HERMES_SCHEDULE_URL=http://cron-hermes:8645") == 1
     assert "hermes-schedule" not in services
     assert services["cron-hermes"]["depends_on"]["oc-app"]["condition"] == "service_healthy"

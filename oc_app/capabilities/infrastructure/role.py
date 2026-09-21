@@ -1,11 +1,13 @@
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
+
 class ListMachines(Tool):
     def __init__(self):
         super().__init__(name="list", description="List stable OC Machine declarations.", read_only=True)
 
     async def invoke(self):
-        return self.channels.infrastructure_api.machines()
+        return services(self).infrastructure_api.machines()
 
 
 class GetMachine(Tool):
@@ -13,7 +15,7 @@ class GetMachine(Tool):
         super().__init__(name="get", description="Read one stable OC Machine declaration.", read_only=True)
 
     async def invoke(self, ref: str):
-        return self.channels.infrastructure_api.machine(ref)
+        return services(self).infrastructure_api.machine(ref)
 
 
 class ValidateMachines(Tool):
@@ -25,7 +27,7 @@ class ValidateMachines(Tool):
         )
 
     async def invoke(self):
-        return self.channels.infrastructure_api.validate()
+        return services(self).infrastructure_api.validate()
 
 
 class Machines(Role):

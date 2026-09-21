@@ -3,7 +3,7 @@ doc: runbook
 title: "Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)"
 status: current
 summary: "让大脑/CC 从 4 层控制这台机(传输=Tailscale B)"
-last_reconciled: "2026-07-03"
+last_reconciled: "2026-09-20"
 ---
 
 # Windows VPS 构建 runbook — 让大脑/CC 从 4 层控制这台机(传输=Tailscale B)
@@ -11,6 +11,11 @@ last_reconciled: "2026-07-03"
 > **状态:🎉 单 persona 桥端到端打通(2026-06-10)。P1–P6 连通性全过:`claude mcp list` 中 `a-browser`/`a-win`/`a-cu` 全 ✓ Connected,收紧态(ACL 锁死 + 防火墙限源 + socat 绑私网)。剩:功能验证(截 GitHub 图)+ 常驻化(✅ 宿主 socat 已转 compose sidecar;待 Windows MCP→登录启动项)+ 克隆 persona-b。** 本文 = 把 [`remote-hand-bridge.md`](remote-hand-bridge.md) §7/§8 蓝图落成**可执行 runbook**:Codex 当建造工,逐层装 MCP;大脑/CC 经私网远程驱动。
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`research/remote-hand-bridge.md`](research/remote-hand-bridge.md)(蓝图/四层/坑)。
+>
+> **OC 接入更新（2026-09-20，ADR-0140）：** 下文 Windows 端口、Tailscale 与 bridge 仍是 leaf
+> 运行事实；§6 的旧 Hand 双注册方式已被取代。a-browser/a-win/a-cu 现在由
+> `team/windows-vps-operation` 声明，经 `OC App → AgentGatewayChannel → agentgateway → bridge → Windows MCP`
+> 调用。Hand 只配置 OC App MCP，不再直接配置三个 a-* endpoint。
 
 ---
 
@@ -39,8 +44,8 @@ last_reconciled: "2026-07-03"
 1. 维护本 runbook 为唯一契约;任何设计变更只改这里 + push master,不口头交接。
 2. 不远程登录 Windows、不替 Codex 跑 Windows 命令——你只出 spec。
 3. Codex/你把 Windows 侧产物(SETUP.md/状态)回报上来后,把里程碑记进本文档。
-4. 待 Codex 建好 + 你两端 `tailscale up` + 起 socat:在 hermes-home/claude-code/.claude.json
-   注册 a-* 端点(§6,url=http://host.docker.internal:<port>/mcp,Tailscale 私网=鉴权,无 token)。
+4. 待 Codex 建好 + 你两端 `tailscale up` + 起 socat：更新 agentgateway target 并验证
+   `OC App → agentgateway → a-*`；不向 Hand 配置 leaf endpoint。
 5. 全程 approvals.mode=manual(皇冠明珠机的引擎级审批,与已拆除的业务硬门无关)。
 ```
 
@@ -53,7 +58,7 @@ last_reconciled: "2026-07-03"
 - 建工作目录 `C:\bridge\`(放脚本、user-data-dir、tailscale 配置)。
 - **防火墙:默认拒绝所有入站**。传输只走 **Tailscale(WireGuard 出站 mesh)**;MCP **绑 Tailscale 接口 IP**(只在 tailnet 可见,不在公网/LAN/loopback 之外暴露),**绝不绑 0.0.0.0/公网**。
 - **建标准(非管理员)用户 `cartershi`**(= **前期唯一**的工作/persona 用户;§11 多-persona 是未来扩展,现在不建第二个):Administrator **只用于装机/装机器级服务**;runtime(Chrome user-data-dir、各层 MCP)**全部在 `cartershi` 的登录会话里跑**,不放 Administrator 名下(会话隔离坑见 §11.1)。
-  > 命名约定:`a-` = **逻辑端口槽位**(persona 槽 a 当前绑用户 `cartershi`;第二用户走槽 `b-`)。Tailscale 下不再有子域,`a-browser`/`a-win`/`a-cu` 只是 `.claude.json` 里的 **mcp 逻辑名**,实际靠**端口** 8931/8951/8971 区分。
+  > 命名约定:`a-` = **逻辑端口槽位**(persona 槽 a 当前绑用户 `cartershi`;第二用户走槽 `b-`)。Tailscale 下不再有子域；`a-browser`/`a-win`/`a-cu` 是 gateway target/binding 名，实际靠端口 8931/8951/8971 区分。
 
 **🧍 只有你:**
 - **保活桌面会话**:RDP 一断 Windows 就锁屏 → 层②③(GUI/computer-use)立刻瞎。配自动登录 + 不锁屏,或保持一个 console 会话。**这是 ②③ 能用的前提。**
@@ -129,42 +134,38 @@ socat TCP-LISTEN:8931,fork,reuseaddr TCP:<WIN_TS_IP>:8931 &
 ```
 - **Tailscale ACL**:只放行**大脑节点(Ubuntu 宿主)**够到 Windows 的 8931/8951/8971,别的节点一律拒。
 
-> **产出给 CC(P5 用)**:把 **`<WIN_TS_IP>`** 告诉我(这不是 secret,可直接说);我配 compose 的 `extra_hosts` + 注册 mcp 条目(§6)。socat 可先手动验证,通了再转 **compose sidecar 常驻**(`bridge-socat-*`,见「最终工作态」;不用 systemd)。
+> **产出给 CC(P5 用)**:把 **`<WIN_TS_IP>`** 告诉我(这不是 secret,可直接说);我验证 bridge 和 agentgateway targets(§6)。socat 可先手动验证,通了再转 **compose sidecar 常驻**(`bridge-socat-*`,见「最终工作态」;不用 systemd)。
 
 ---
 
-## 6. 大脑端注册(在大脑那台机,不在 Windows;CC 做)— Tailscale,无 token
+## 6. OC 与 agentgateway 注册（在大脑端）
 
-**机制(Tailscale 下无 secret 要存——私网即鉴权):**
+> 本节以 2026-09-20 的当前架构取代旧的 Hermes/CC 双注册步骤。Windows leaf 自身仍只暴露在 tailnet，
+> 但 OC 到 agentgateway 使用独立 `OC_GATEWAY_TOKEN`；私网 ACL 不能替代这段应用层认证。
+
+**leaf 可达机制：**
 - 大脑(CC)跑在 hermes-agent **容器**(docker 网桥),Windows MCP 在 **tailnet**(`<WIN_TS_IP>`)。容器默认**够不到宿主 tailnet** → 经 **Ubuntu 宿主 socat 中转**(§5)+ 容器用 `host.docker.internal` 够到宿主(`bridge-setup-vps.md` §②.A)。
-- 因此 mcp 的 url 指 **`http://host.docker.internal:<port>/mcp`**,**不带任何 header/token**(tailnet 成员 + ACL = 鉴权)。
+- agentgateway 的 target 指 **`http://host.docker.internal:<port>/mcp`**；Team Profile 和 Hand 均不保存这个 endpoint。
 
-**① compose 给 hermes-agent(+webui)加 host-gateway:**
+**① compose 给 agentgateway 加 host-gateway：**
 ```yaml
 extra_hosts:
   - "host.docker.internal:host-gateway"
 ```
 
-**② ★必须双注册(实测教训,2026-06-10)** —— MCP 有**两套独立注册表**,只注册一处会让 webui 大脑用错 MCP:
-- **`hermes-home/config.yaml` 的 `mcp_servers`** ← **webui/大脑 agent(tc-code 等,用 Hermes `mcp` toolset)读这里**。
-- **`hermes-home/claude-code/.claude.json` 的 `mcpServers`** ← **CC 手(claude-code skill 子进程)读这里**。
-- 🩸 只加 `.claude.json` → `claude mcp list` 看着通,但 **webui 大脑 agent 找不到 a-browser,会 fallback 用本地 `playwright`(干净无登录浏览器)→ 截出来是未登录页**。两处都加才对。
+**② 声明、生成并部署：**
 
-`config.yaml`(大脑侧):
-```yaml
-mcp_servers:
-  a-browser: { url: http://host.docker.internal:8931/mcp }
-  a-win:     { url: http://host.docker.internal:8951/mcp }
-  a-cu:      { url: http://host.docker.internal:8971/mcp }
-```
-`.claude.json`(CC 侧):`"a-browser": { "type": "http", "url": "http://host.docker.internal:8931/mcp" }`(a-win/a-cu 同理)。
-- 改 `config.yaml` 后需 **`docker compose restart hermes-agent hermes-webui`** 才生效。
-- ⚠️ **本地 `playwright`(`oc-playwright-mcp`)和 `a-browser` 都是浏览器 MCP、易混**:给大脑下任务要**点名 a-browser**(它连 Windows 登录态浏览器),否则可能抓到本地 playwright。
-- (`a-win`=8951 / `a-cu`=8971;persona-b 用 8932/8952/8972 + 各自 socat。`a-*` 靠端口区分。)
+- `team/windows-vps-operation` 下的 browser/windows-ui/computer-use 分别声明 a-browser/a-win/a-cu `McpBinding`；
+- `substrate/tool_access/gateway/targets.yaml` 保存三个部署 target；
+- 生成器产出 `/bindings/a-browser`、`/bindings/a-win`、`/bindings/a-cu` 单 target route 和精确工具规则；
+- OC App 只连接 `http://oc-agentgateway:3000`，并携带 `OC_GATEWAY_TOKEN`；
+- Hand 只连接 OC App。禁止再向 Hermes、Claude Code 或 Codex 注入 a-* 直连条目。
 
-**③ Host 头白名单**:容器发出的 Host = `host.docker.internal:8931`(socat 裸 TCP 透传)→ Windows 侧各 MCP 的 `--allowed-hosts` **必须含 `host.docker.internal:<port>`**(`bridge-setup-vps.md` §②.5 实测,否则 403)。
+**③ Host 头：** agentgateway target policy 把 Host 重写成 Windows leaf 接受的 `127.0.0.1:<port>`；
+Windows 侧的 tailnet 监听、防火墙与 ACL 仍按本文执行。
 
-> ⏳ **时序**:P4 你两端 `tailscale up` + 起 socat + 给我 `<WIN_TS_IP>` → CC 加 compose `extra_hosts` + 把 §6② mcp 条目加进 `.claude.json` → `docker compose up -d` → P6 验证。**在此之前不加 mcp 条目**,免得 CC 连不存在端点报错。
+> ⏳ **时序**:P4 两端 `tailscale up` + bridge 就绪 → 生成并启动 agentgateway → 启动 OC App。
+> 某个 leaf 不可达只会让 Cockpit External Tools 中对应 binding 显示 unavailable；OC 核心仍可启动。
 
 ---
 
@@ -207,7 +208,7 @@ mcp_servers:
 | **P2** | 🧍 你 | **登录 cartershi 会话**(RDP/切换用户)→ 跑 `start-browser.ps1` → 在那个 Chrome **扫码登录**你要自动化的站点 | cartershi 会话里 8931 活、站点已登录 |
 | **P3** | 🤖 Codex | 层② Windows-MCP(查最新 repo 装)+ 写 `start-winmcp.ps1`;层③ Open Computer Use(可延后) | 枚举某 app UI 元素树成功 |
 | **P4** | 🧍 你 | Tailscale 上线(§5):两端 `tailscale up` + ACL;Windows MCP 改绑 `<WIN_TS_IP>` + 防火墙限 Tailscale 接口;Ubuntu 宿主装 socat + 转发 8931→`<WIN_TS_IP>:8931`;把 `<WIN_TS_IP>` 给我 | Ubuntu 宿主 `curl <WIN_TS_IP>:8931` 非拒绝 |
-| **P5** | 🤖 CC(我,Ubuntu) | compose 加 `extra_hosts` + 注册 `a-*` 端点(§6,url=host.docker.internal:port,无 token)+ `up -d` | `claude mcp list` 见 `a-browser` |
+| **P5** | 🤖 CC(我,Ubuntu) | agentgateway 加 `extra_hosts`，生成三个 binding route，配置 OC gateway bearer 后启动 gateway 与 OC | External Tools 中三个 binding ready |
 | **P6** | 🧍+🤖 | 验证:大脑经 `a-browser` 截一张 **GitHub 已登录页**图(§9),全程 manual | 截图成功 = 单 persona 通 |
 | **后续** | — | 克隆 persona-b(§11.5)= multi-user | — |
 
@@ -217,7 +218,7 @@ mcp_servers:
 
 ## 9. 验证(建完后)
 
-> ✅ **2026-06-10 实测:`a-browser`/`a-win`/`a-cu` 在容器内 `claude mcp list` 全部 ✓ Connected —— 单 persona 桥端到端打通,且在收紧态下(见下"最终工作态")。**
+> ✅ **历史收据（2026-06-10）：** 三个 leaf 曾通过 Hand 直连验证。当前验收入口改为 OC External Tools 状态和 Role Tool 调用；历史收据不再授权恢复直连。
 
 ### ⚠️ 头号排错坑(白白耗了一整轮):别在 `claude-user` 下测网络
 - **`claude-user` 是 Claude Code 的沙箱用户,出网被限(非白名单 IP 直接 DROP → curl 全程 timeout)。** 之前所有"防火墙/ACL/WFP"假象都是它造成的。
@@ -228,7 +229,7 @@ mcp_servers:
 - **GW(host.docker.internal 解析)= `172.17.0.1`**;socat 三条 `bind=172.17.0.1`(私有、非公网)转发到 `100.111.25.20:8931/8951/8971`。
 - **Tailscale ACL 收紧**:`{src:[100.80.85.62], dst:[100.111.25.20], ip:[tcp:8931,tcp:8951,tcp:8971]}`(单一用途,其余全拒)。
 - **Windows 防火墙**:ON + 规则按 Tailscale 网卡 + `RemoteAddress 100.80.85.62`。
-- **`.claude.json`**:`a-browser`/`a-win`/`a-cu` = `http://host.docker.internal:8931|8951|8971/mcp`,无 token。
+- **agentgateway targets**:`a-browser`/`a-win`/`a-cu` = `http://host.docker.internal:8931|8951|8971/mcp`；OC→gateway 使用 bearer，Hand 不持有 leaf URL。
 - ✅ **宿主 socat 已常驻(2026-06-10)**:不再手动 `socat &`,改为 **docker-compose sidecar**(`bridge-socat-browser`/`-win`/`-cu`,`network_mode: host` + `restart: unless-stopped`,`bind=172.17.0.1` 转发到 `100.111.25.20:8931/8951/8971`)。Docker 当 supervisor + 开机自启,无需 systemd/cron;容器不在 claude-user 沙箱故出网正常。起:`docker compose up -d bridge-socat-browser bridge-socat-win bridge-socat-cu`。
   - **为何不用 cron**:`claude-user` cron 受沙箱限出网,socat 外连 100.x 会被 DROP(= runbook 头号坑);要能跑得用 root cron,而那已需 root 且对长驻+排序+自拉转发不如 systemd/Docker。sidecar 无需 root、Docker 已在跑 = 最省。
 - ⏳ **仍未常驻(待办)= Windows 半边**:三 MCP 仍在 cartershi 会话前台跑 → 登出/重启即失效。需 Windows MCP→cartershi 登录启动项 + 会话保活(关锁屏)。这半边在 Windows 上做(Codex),CC 这台够不到。
@@ -236,7 +237,7 @@ mcp_servers:
 ### 验证步骤
 1. Windows 本机:`curl http://<WIN_TS_IP>:8931/mcp`。**判读**:`403`(Host 不在白名单)= 服务活 + 白名单生效;`400`(Host 在白名单但 curl 非合法 MCP 握手)= 已穿过白名单、打到了 MCP = 活;**只有 `connection refused` 才是死**。(P1 实测:127.0.0.1→403、localhost→400,均为健康。)
 2. Ubuntu 宿主(同 tailnet):`curl -sI http://<WIN_TS_IP>:8931/mcp` 非拒绝;再 `docker compose exec hermes-agent curl -sI http://host.docker.internal:8931/mcp`(经 socat)非拒绝。
-3. `claude mcp list` 见 `a-browser` 等;让手经 `a-browser` 截一张 **GitHub 已登录页**(右上角头像可见)的图 = 层① 端到端通。全程 `approvals.mode: manual`。
+3. Cockpit External Tools 见三个 binding ready；从 `team/windows-vps-operation/browser` 调用原生 screenshot/snapshot，截一张 **GitHub 已登录页**(右上角头像可见) = 层① 端到端通。
    - **首个练手目标 = GitHub(层① web)+ Windows 自带 app 如记事本/计算器(层②③ computer-use 冒烟,无需账号)。**
    - ⚠️ **国内飞书/微信/小红书等国内服务不在这台新加坡机 GUI**:web 从境外 IP 会被重定向到国际版(账号不通),GUI 是逆地理的死路 → **走各自官方 API/MCP**(飞书已接 `lark-mcp-hand-wired`,节点无关)。GUI/computer-use 这台机只接国际可达的目标。
 

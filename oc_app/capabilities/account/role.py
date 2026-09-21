@@ -2,11 +2,12 @@
 
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
 from oc_app.modules.account.api import AccountAPI, DEFAULT_INVITE_TTL_DAYS
 
 
 def _api(tool: Tool) -> AccountAPI:
-    return tool.channels.account_api
+    return services(tool).account_api
 
 
 class GetMyAccount(Tool):

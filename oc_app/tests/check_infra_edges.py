@@ -122,6 +122,15 @@ def main():
     chk("Top3 8100 落到 l3-bridge-top3",
         decl.resolve_backing("http://172.18.0.1:8100/mcp", unit_names)[0]
         == "deployed-unit://core/l3-bridge-top3")
+    chk("gateway 的 Docker host 8931 落到 Windows browser bridge",
+        decl.resolve_backing("http://host.docker.internal:8931/mcp", unit_names)[0]
+        == "deployed-unit://core/bridge-socat-browser")
+    chk("gateway 的 Docker host 8951 落到 Windows UI bridge",
+        decl.resolve_backing("http://host.docker.internal:8951/mcp", unit_names)[0]
+        == "deployed-unit://core/bridge-socat-win")
+    chk("gateway 的 Docker host 8971 落到 Windows CU bridge",
+        decl.resolve_backing("http://host.docker.internal:8971/mcp", unit_names)[0]
+        == "deployed-unit://core/bridge-socat-cu")
 
     print("── ⑧ findings 只读且可解释 ───────────────────────────────")
     findings = DECLARATIONS.findings()

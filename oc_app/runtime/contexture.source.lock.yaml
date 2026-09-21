@@ -3,4 +3,5 @@ id: contexture
 repository: https://github.com/CarterShi01/contexture-mcp.git
 commit: cda2721c7c40128cd0b7eef990e5909edabd3b17
 checkout: vendor/contexture
-patches: []
+patches:
+  - patches/contexture/0001-explicit-json-schema-tools.patch

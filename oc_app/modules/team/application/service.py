@@ -55,8 +55,6 @@ class TeamApplication:
         for profile in self.catalog.profiles():
             for name in profile.skills:
                 seen.setdefault(("skill", name), ResourceDescriptor(name, "skill"))
-            for name in profile.connectors:
-                seen.setdefault(("mcp", name), ResourceDescriptor(name, "mcp"))
             for name in profile.plugins:
                 seen.setdefault(("cc-plugin", name), ResourceDescriptor(
                     name, "cc-plugin", hand="claude-code"))

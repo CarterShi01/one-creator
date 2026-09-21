@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
+import type { ExternalToolState } from "@oc/contract/external-tools";
 import { F3IndexReader, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
@@ -57,16 +58,18 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
 function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
   const canManageAccounts = principal.data?.principal?.permissions?.includes("account.manage") === true;
-  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "members" ? "members" : "machines";
+  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "machines";
   const navigation = <PageTabs label="连接工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
     { id: "add", label: "接入新机器", href: systemHref("connections", { key: "connection_view", value: "add" }) },
     { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
+    { id: "external-tools", label: "外部工具", href: systemHref("connections", { key: "connection_view", value: "external-tools" }) },
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
   ]} />;
   if (view === "members") return canManageAccounts ? <MembersSurface navigation={navigation} /> : <section className="oc-m6-system-state" role="alert"><h1>无法管理成员与权限</h1><p>当前账号没有 account.manage 权限。</p></section>;
   if (view === "add") return <MachineOnboarding onNavigate={onNavigate} navigation={navigation} />;
   if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
+  if (view === "external-tools") return <ExternalToolsSurface navigation={navigation} />;
   return <MachineConnections onNavigate={onNavigate} navigation={navigation} />;
 }
 
@@ -178,6 +181,36 @@ function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
       </section>
     </div>}
     evidence={<EvidenceFooter items={[{ label: "归属", value: "当前 OC 账号" }, { label: "权限", value: "继承账号" }, { label: "撤销", value: "≤ 60 秒" }]} />} />;
+}
+
+const externalStateLabel: Record<ExternalToolState, string> = {
+  declared: "已声明", warming: "连接中", ready: "可用", degraded: "降级",
+  unavailable: "不可达", "contract-drift": "合同漂移",
+};
+
+function ExternalToolsSurface({ navigation }: { readonly navigation: ReactNode }) {
+  const query = useQuery(systemQueries.externalTools());
+  if (query.isPending) return <>{navigation}<SurfaceState pending retry={() => void query.refetch()} /></>;
+  if (query.isError) return <>{navigation}<SurfaceState pending={false} error={query.error} retry={() => void query.refetch()} /></>;
+  const page = query.data;
+  const ready = page.external_tools.filter((item) => item.state === "ready").length;
+  return <F10SettingsAdmission label="外部工具" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "external-tools" }), restorationKey: "external-tools-title" }}
+    identity={<IdentityBand eyebrow="System · Connections" title="外部工具" meta={<span>{ready}/{page.count} 个 binding 可用 · 经 agentgateway 集中管理</span>} actions={<button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在探测…" : "重新读取"}</button>} />}
+    tertiaryNavigation={navigation}
+    primary={<section className="oc-m6-external-tools" id="external-tools-title" tabIndex={-1}>
+      <header><div><h2>外部能力台账</h2><p>Role 与合同是声明事实；状态来自 OC 运行时，不会把不可达伪装成未声明。</p></div></header>
+      {!page.external_tools.length ? <div className="oc-m6-empty"><h2>没有声明外部工具</h2><p>Team 当前没有 McpBinding。</p></div> : <div className="oc-m6-external-table" role="table" aria-label="外部工具状态">
+        <div role="row" className="oc-m6-external-head"><span role="columnheader">Binding</span><span role="columnheader">Role</span><span role="columnheader">工具</span><span role="columnheader">状态</span><span role="columnheader">最近成功</span></div>
+        {page.external_tools.map((item) => <article role="row" key={item.binding_id} data-state={item.state}>
+          <span role="cell" data-label="Binding"><strong>{item.binding_id}</strong><code>{item.route}</code></span>
+          <span role="cell" data-label="Role"><code>{item.role_ref}</code></span>
+          <span role="cell" data-label="工具">{item.observed_tool_count ?? "—"} / {item.declared_tool_count}</span>
+          <span role="cell" data-label="状态"><b>{externalStateLabel[item.state]}</b>{item.error ? <small>{item.error}</small> : null}</span>
+          <span role="cell" data-label="最近成功">{time(item.last_success)}</span>
+        </article>)}
+      </div>}
+    </section>}
+    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team McpBinding + runtime registry" }, { label: "Gateway", value: "deployed-unit://core/agentgateway" }, { label: "Refresh", value: "read only" }]} />} />;
 }
 
 type SortKey = "name" | "size" | "mtime";

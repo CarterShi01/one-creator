@@ -1,0 +1,37 @@
+# Deployment-only MCP target catalog. Team McpBinding declarations refer to
+# these stable names; endpoint and credential placement never enter Team.
+targets:
+  context7:
+    host: https://mcp.context7.com/mcp
+  playwright:
+    host: http://playwright-mcp:8931/mcp
+  github-mcp:
+    host: http://github-mcp:8082/mcp
+    policies:
+      backendAuth:
+        key:
+          value: $GITHUB_PERSONAL_ACCESS_TOKEN
+  cointent:
+    host: https://cointent.enjoyapier.cloud/mcp
+    policies:
+      backendAuth:
+        key:
+          value: $COINTENT_MCP_TOKEN
+  a-browser:
+    host: http://host.docker.internal:8931/mcp
+    policies:
+      requestHeaderModifier:
+        set:
+          host: 127.0.0.1:8931
+  a-win:
+    host: http://host.docker.internal:8951/mcp
+    policies:
+      requestHeaderModifier:
+        set:
+          host: 127.0.0.1:8951
+  a-cu:
+    host: http://host.docker.internal:8971/mcp
+    policies:
+      requestHeaderModifier:
+        set:
+          host: 127.0.0.1:8971

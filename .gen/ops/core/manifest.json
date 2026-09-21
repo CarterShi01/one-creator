@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:d4ea3cd4efe8fa48ab5f678c351aa3f2fa887746a8f49ccac746d11bd29050ce",
+  "content_digest": "sha256:cc87a173f1ed2239cb76e67f354ced34dfa25b2ce366c90b398aa046932cb3bc",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -40,6 +40,11 @@
       "sha256": "1c59aba3cb36e37d497739eb1c84f688cca43d21837b1df1d1a327efaee79c56"
     },
     {
+      "unit": "substrate/tool-access/github",
+      "fragment": "substrate/tool_access/providers/github/compose.yaml",
+      "sha256": "1ba1f2225386dc942dae27814d6564826b01e0601bd040392ed66e7a278f82b4"
+    },
+    {
       "unit": "substrate/tool-access/lark",
       "fragment": "substrate/tool_access/providers/lark/compose.yaml",
       "sha256": "9e73c5dae4f0e86c162c2bcc7142da0e977d6e88bf360c7730305adf65f27d33"
@@ -52,7 +57,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "63a738b653b54bd2a959f804883c7af7454e515dc395f3b76779571df027740a"
+      "sha256": "614b73204eebf8a93c4a437e7b05e057fd057124f8ca6e0c108152a9b84662e3"
     },
     {
       "unit": "hermes/providers/n8n",

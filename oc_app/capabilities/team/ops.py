@@ -1,6 +1,9 @@
 """Contexture-native Team Ops tree over Team and TeamOps APIs."""
 
 from contexture import Role, Skill, Tool
+
+from oc_app.capabilities.access import services
+
 from .acquisition_tools import (
     AcquisitionSources, ListAcquisitions, GetAcquisition, CreateAcquisition,
     StartAcquisition, ControlAcquisition, RefineCapabilityConstruction,
@@ -61,41 +64,41 @@ class OperateTeam(Skill):
 
 class ListRoster(Tool):
     def __init__(self): super().__init__(name="list-roster", read_only=True, description="Return all typed Team Profile projections.")
-    async def invoke(self) -> dict: return self.channels.team_api.list_roster()
+    async def invoke(self) -> dict: return services(self).team_api.list_roster()
 
 
 class GetRole(Tool):
     def __init__(self): super().__init__(name="get-role", read_only=True, description="Read one typed Team Profile projection.")
-    async def invoke(self, name: str) -> dict: return self.channels.team_api.get_role(name)
+    async def invoke(self, name: str) -> dict: return services(self).team_api.get_role(name)
 
 
 class ListResources(Tool):
     def __init__(self): super().__init__(name="list-resources", read_only=True, description="List Team Skills, MCP connectors, and plugins.")
-    async def invoke(self, kind: str = "") -> dict: return self.channels.team_api.list_resources(kind)
+    async def invoke(self, kind: str = "") -> dict: return services(self).team_api.list_resources(kind)
 
 
 class ScopeRoster(Tool):
     def __init__(self): super().__init__(name="scope-roster", read_only=True, description="Filter Profiles by a Team selector.")
-    async def invoke(self, selector: str) -> dict: return self.channels.team_api.scope_roster(selector)
+    async def invoke(self, selector: str) -> dict: return services(self).team_api.scope_roster(selector)
 
 
 class ListHands(Tool):
     def __init__(self): super().__init__(name="list-hands", read_only=True, description="List declared execution runtimes for Team Profiles.")
-    async def invoke(self) -> dict: return self.channels.team_api.list_hands()
+    async def invoke(self) -> dict: return services(self).team_api.list_hands()
 
 
 class SubmitTaskset(Tool):
     def __init__(self): super().__init__(name="submit-taskset", description="Submit explicitly reviewed evidence for one Skill evolution run.")
     async def invoke(self, skill: str, tasks: list[dict], reviewed: bool,
                      note: str = "") -> dict:
-        return self.channels.team_ops_api.submit_taskset(
+        return services(self).team_ops_api.submit_taskset(
             skill=skill, tasks=tasks, reviewed=reviewed, note=note)
 
 
 class ListTasksets(Tool):
     def __init__(self): super().__init__(name="list-tasksets", read_only=True, description="List reviewed Skill evolution evidence sets without transcript bodies.")
     async def invoke(self, skill: str = "") -> dict:
-        return self.channels.team_ops_api.list_tasksets(skill)
+        return services(self).team_ops_api.list_tasksets(skill)
 
 
 class RunSkillEvolution(Tool):
@@ -103,7 +106,7 @@ class RunSkillEvolution(Tool):
     async def invoke(self, skill: str, taskset_id: str, backend: str = "mock",
                      model: str = "", max_tasks: int = 40,
                      edit_budget: int = 4, dry_run: bool = False) -> dict:
-        return await self.channels.team_ops_api.run_skill_evolution(
+        return await services(self).team_ops_api.run_skill_evolution(
             skill=skill, taskset_id=taskset_id, backend=backend, model=model,
             max_tasks=max_tasks, edit_budget=edit_budget, dry_run=dry_run)
 
@@ -113,56 +116,56 @@ class CreateDraft(Tool):
     async def invoke(self, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
                      project: str = "one-creator") -> dict:
-        return self.channels.team_api.create_draft(
+        return services(self).team_api.create_draft(
             kind=kind, title=title, reason=reason, name=name,
             target_scope=target_scope, body=body, effect=effect, project=project)
 
 
 class ListDrafts(Tool):
     def __init__(self): super().__init__(name="list-drafts", read_only=True, description="List Team declaration proposals by status.")
-    async def invoke(self, status: str = "pending") -> dict: return self.channels.team_api.list_drafts(status)
+    async def invoke(self, status: str = "pending") -> dict: return services(self).team_api.list_drafts(status)
 
 
 class GetDraft(Tool):
     def __init__(self): super().__init__(name="get-draft", read_only=True, description="Read one complete Team declaration proposal.")
-    async def invoke(self, draft_id: str) -> dict: return self.channels.team_api.get_draft(draft_id)
+    async def invoke(self, draft_id: str) -> dict: return services(self).team_api.get_draft(draft_id)
 
 
 class DecideDraft(Tool):
     def __init__(self): super().__init__(name="decide-draft", description="Record a founder decision; applying the declaration remains a PR.")
     async def invoke(self, draft_id: str, decision: str,
                      note: str | None = None) -> dict:
-        return self.channels.team_api.decide_draft(
+        return services(self).team_api.decide_draft(
             draft_id=draft_id, decision=decision, note=note)
 
 
 class PromoteRun(Tool):
     def __init__(self): super().__init__(name="promote-run", description="Turn one accepted staged provider candidate into a Team draft.")
     async def invoke(self, run_id: str, reason: str = "") -> dict:
-        return await self.channels.team_ops_api.promote_run(run_id=run_id, reason=reason)
+        return await services(self).team_ops_api.promote_run(run_id=run_id, reason=reason)
 
 
 class ListProviders(Tool):
     def __init__(self): super().__init__(name="list-providers", read_only=True, description="List internal Team Ops MCP providers and their authority ceilings.")
-    async def invoke(self) -> dict: return self.channels.team_ops_api.list_providers()
+    async def invoke(self) -> dict: return services(self).team_ops_api.list_providers()
 
 
 class ListRuns(Tool):
     def __init__(self): super().__init__(name="list-runs", read_only=True, description="List manual and SkillOpt-cron Team evolution runs.")
     async def invoke(self, status: str = "", limit: int = 50) -> dict:
-        return await self.channels.team_ops_api.list_runs(status=status, limit=limit)
+        return await services(self).team_ops_api.list_runs(status=status, limit=limit)
 
 
 class GetRun(Tool):
     def __init__(self): super().__init__(name="get-run", read_only=True, description="Read one Team evolution run and its staged candidate.")
     async def invoke(self, run_id: str) -> dict:
-        return await self.channels.team_ops_api.get_run(run_id)
+        return await services(self).team_ops_api.get_run(run_id)
 
 
 class ListRoutines(Tool):
     def __init__(self): super().__init__(name="list-routines", read_only=True, description="List OC-owned projections of provider-native background routines.")
     async def invoke(self, status: str = "") -> dict:
-        return self.channels.team_ops_api.list_routines(status)
+        return services(self).team_ops_api.list_routines(status)
 
 
 class CreateRoutine(Tool):
@@ -171,7 +174,7 @@ class CreateRoutine(Tool):
                      hour: int = 3, minute: int = 17, backend: str = "mock",
                      model: str = "", max_tasks: int = 40,
                      edit_budget: int = 4) -> dict:
-        return await self.channels.team_ops_api.create_routine(
+        return await services(self).team_ops_api.create_routine(
             name=name, skill=skill, taskset_id=taskset_id,
             hour=hour, minute=minute, backend=backend, model=model,
             max_tasks=max_tasks, edit_budget=edit_budget)
@@ -180,19 +183,19 @@ class CreateRoutine(Tool):
 class DisableRoutine(Tool):
     def __init__(self): super().__init__(name="disable-routine", description="Remove a provider cron entry while retaining OC ownership metadata.")
     async def invoke(self, routine_id: str) -> dict:
-        return await self.channels.team_ops_api.disable_routine(routine_id)
+        return await services(self).team_ops_api.disable_routine(routine_id)
 
 
 class RestoreRoutine(Tool):
     def __init__(self): super().__init__(name="restore-routine", description="Reinstall a disabled provider cron entry from its OC-owned projection.")
     async def invoke(self, routine_id: str) -> dict:
-        return await self.channels.team_ops_api.restore_routine(routine_id)
+        return await services(self).team_ops_api.restore_routine(routine_id)
 
 
 class RunRoutineNow(Tool):
     def __init__(self): super().__init__(name="run-routine-now", description="Run one routine immediately through the same stage-only provider path.")
     async def invoke(self, routine_id: str, dry_run: bool = False) -> dict:
-        return await self.channels.team_ops_api.run_routine_now(
+        return await services(self).team_ops_api.run_routine_now(
             routine_id, dry_run=dry_run)
 
 

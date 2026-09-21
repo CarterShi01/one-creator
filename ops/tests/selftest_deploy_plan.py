@@ -530,7 +530,8 @@ def main() -> int:
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["information-delivery-worker"]["volumes"]
-    assert "./vendor/contexture:/opt/contexture:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert any(volume.startswith("./.gen/build-sources/contexture-") and volume.endswith(":/opt/contexture:ro")
+               for volume in stack["services"]["information-delivery-worker"]["volumes"])
     assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]

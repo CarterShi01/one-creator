@@ -4,7 +4,7 @@ title: "身份与协作：Account、Team、Hands、Audit"
 status: current
 summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
 canon_ref: modules
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-09-20"
 owns: [account, team, audit]
 ---
 
@@ -41,10 +41,26 @@ Skill、Tool、Resource 对它做业务命名、程序编排、最小操作披�
 MCP 服务，Contexture 树就是这些知识与能力的可发现索引；MCP 是接入和执行协议，Role/Skill/Tool 仍是
 内部语义。
 
-当前远端第三方操作已按这条边界通过 gateway Channel 接入：credential 集中托管，每个 Profile 只声明
-实际需要的 Tool，allow-list 从树的组合关系派生。需要贴着工作区运行的 `serena`、`codebase-memory` 等
+当前集中托管的远端 MCP 通过 `AgentGatewayChannel → agentgateway` 接入：credential 集中托管，每个
+Profile 以 `McpBinding` 声明实际需要的合同 Tool，网关精确授权由同一合同生成。MCP binding 不进入
+`list_resources()`；Team Resource 只保留有独立业务身份和生命周期的资源。需要贴着工作区运行的 `serena`、`codebase-memory` 等
 本机能力仍由 Hand/Host 持有，不为追求形式统一而绕远端 gateway。新适配至少要明确稳定名称与 schema、
 读写性、credential custody、来源和版本、许可、安全审查、健康与错误语义，才可以成为 Team 内部资源。
+
+共享 curated bindings 是 Context7、Playwright 和 GitHub。GitHub 的多个 Profile 继续拿到各自 20 个稳定
+typed Tool 子集；底层官方 MCP v1.12.2 的 15 个 wire tools 只是一份共享实现合同，不能反过来成为 Team
+Resource 或新的顶级业务 Role。
+
+当前两个专用业务身份是：
+
+- `HumanAgentCoIntent`：维护 Current Observation、Human-owned Target Design 与 versioned Implementation
+  Context 的对齐。其 Cointent 工具只能从真实认证合同生成；当前部署缺少采集 Token 时，Role 仍存在但不
+  伪造 Tool。
+- `windows-vps-operation`：统一拥有 `browser → a-browser`、`windows-ui → a-win`、
+  `computer-use → a-cu` 三个执行面。三个 MCP 的合同工具全部原生披露，本轮不拆普通/特权目录。
+
+`windows-vps-operation` 是 Team 责任，Windows VPS 是 Machine，三个 a-* 是实现；三者是正交纬度。
+DevCodex、CodeReviewerCodex 与 OfficeDocsCodex 不再直接声明 a-*。
 
 ### 2.2 学习与声明治理
 

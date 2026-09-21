@@ -2,6 +2,8 @@
 
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
+
 from .execution import RootTaskExecutionRole, TaskExecutionRole
 from .planning_role import PlanningRole
 
@@ -11,7 +13,7 @@ class ListTasks(Tool):
         super().__init__(name="list-tasks", description="List Tasks on one Project board.", read_only=True)
 
     async def invoke(self, project: str, include_archived: bool = False, limit: int = 500) -> dict:
-        return self.channels.work_api.list_tasks(
+        return services(self).work_api.list_tasks(
             project, include_archived=include_archived, limit=limit
         )
 
@@ -21,7 +23,7 @@ class GetTask(Tool):
         super().__init__(name="get-task", description="Read one Kanboard-authoritative Task.", read_only=True)
 
     async def invoke(self, project: str, task_id: str) -> dict:
-        return self.channels.work_api.get_task(project, task_id)
+        return services(self).work_api.get_task(project, task_id)
 
 
 class ReadyTasks(Tool):
@@ -29,7 +31,7 @@ class ReadyTasks(Tool):
         super().__init__(name="ready-tasks", description="List Tasks whose dependencies are complete.", read_only=True)
 
     async def invoke(self, project: str, limit: int = 200) -> dict:
-        return self.channels.work_api.ready_tasks(project, limit=limit)
+        return services(self).work_api.ready_tasks(project, limit=limit)
 
 
 class TaskGraph(Tool):
@@ -37,7 +39,7 @@ class TaskGraph(Tool):
         super().__init__(name="task-graph", description="Read the Project DAG or one Root Task's complete dependency closure.", read_only=True)
 
     async def invoke(self, project: str, task_id: str | None = None, limit: int = 1000) -> dict:
-        return self.channels.work_api.task_graph(project, task_id=task_id, limit=limit)
+        return services(self).work_api.task_graph(project, task_id=task_id, limit=limit)
 
 
 class CreateTask(Tool):
@@ -55,7 +57,7 @@ class CreateTask(Tool):
         spec: dict | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
-        return self.channels.work_api.create_task(
+        return services(self).work_api.create_task(
             project, title, description=description, dependencies=dependencies,
             assignee=assignee, allocation=allocation,
             execution_mode=execution_mode, acceptance=acceptance,
@@ -73,7 +75,7 @@ class UpdateTask(Tool):
                      allocation: dict | None = None,
                      execution_mode: str | None = None,
                      expected_revision: str | None = None) -> dict:
-        return self.channels.work_api.update_task(
+        return services(self).work_api.update_task(
             project, task_id, title=title, description=description,
             assignee=assignee, allocation=allocation, execution_mode=execution_mode,
             expected_revision=expected_revision,
@@ -86,7 +88,7 @@ class MoveTask(Tool):
 
     async def invoke(self, project: str, task_id: str, status: str,
                      expected_revision: str | None = None) -> dict:
-        return self.channels.work_api.move_task(
+        return services(self).work_api.move_task(
             project, task_id, status, expected_revision=expected_revision
         )
 
@@ -96,7 +98,7 @@ class AddDependency(Tool):
         super().__init__(name="add-dependency", description="Make one Task wait for another Task; cycles are rejected.")
 
     async def invoke(self, project: str, task_id: str, depends_on: str) -> dict:
-        return self.channels.work_api.add_dependency(project, task_id, depends_on)
+        return services(self).work_api.add_dependency(project, task_id, depends_on)
 
 
 class RemoveDependency(Tool):
@@ -104,7 +106,7 @@ class RemoveDependency(Tool):
         super().__init__(name="remove-dependency", description="Remove one Task dependency edge.")
 
     async def invoke(self, project: str, task_id: str, depends_on: str) -> dict:
-        return self.channels.work_api.remove_dependency(project, task_id, depends_on)
+        return services(self).work_api.remove_dependency(project, task_id, depends_on)
 
 
 class ArchiveTask(Tool):
@@ -112,7 +114,7 @@ class ArchiveTask(Tool):
         super().__init__(name="archive-task", description="Archive an unreferenced Task.")
 
     async def invoke(self, project: str, task_id: str) -> dict:
-        return self.channels.work_api.archive_task(project, task_id)
+        return services(self).work_api.archive_task(project, task_id)
 
 
 class AddComment(Tool):
@@ -120,7 +122,7 @@ class AddComment(Tool):
         super().__init__(name="add-comment", description="Append a comment to a Task.")
 
     async def invoke(self, project: str, task_id: str, body: str) -> dict:
-        return self.channels.work_api.add_comment(project, task_id, body)
+        return services(self).work_api.add_comment(project, task_id, body)
 
 
 class TaskAttempts(Tool):
@@ -132,7 +134,7 @@ class TaskAttempts(Tool):
         )
 
     async def invoke(self, project: str, task_id: str, limit: int = 100) -> dict:
-        return self.channels.automation_api.attempts(project, task_id, limit=limit)
+        return services(self).automation_api.attempts(project, task_id, limit=limit)
 
 
 class WorkRole(Role):

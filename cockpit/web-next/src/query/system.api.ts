@@ -1,6 +1,7 @@
 import type { DeskPage, SystemPage } from "@oc/contract/experience";
 import type { ContentSearchResult } from "@oc/contract/content-search";
 import type { RuntimeConnectionSetup, RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
+import type { ExternalToolsPage } from "@oc/contract/external-tools";
 import { apiClient } from "./api-client";
 
 export interface HandRecord {
@@ -28,6 +29,7 @@ export const systemApi = {
   connectionSetup: (signal?: AbortSignal) => apiClient.get<RuntimeConnectionSetup>("/runtime/connection-setup", signal),
   onboarding: (signal?: AbortSignal) => apiClient.get<RuntimeOnboarding>("/runtime/onboarding", signal),
   status: (signal?: AbortSignal) => apiClient.get<SystemPage>("/system/status", signal),
+  externalTools: (signal?: AbortSignal) => apiClient.get<ExternalToolsPage>("/system/external-tools", signal),
   hands: (signal?: AbortSignal) => apiClient.get<{ hands: HandRecord[] }>("/hands", signal),
   members: (signal?: AbortSignal) => apiClient.get<MembersPage>("/members", signal),
   inviteMember: (userId: string, displayName: string) => apiClient.request<{ ok: true; code: string; user: AccountMember }>("/members/invite", {

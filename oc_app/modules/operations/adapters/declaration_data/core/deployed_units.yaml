@@ -217,6 +217,16 @@ deployed_units:
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
     recovery: { how: "ops/deploy/up.sh", data: none }
+  - name: github-mcp
+    owner_ref: substrate/tool_access/providers/github
+    layer: compose
+    area: hands
+    category: mechanism
+    domain: io-access
+    declared_in: ops/compose/stack.yml
+    critical: false
+    doctor: { check: "container:oc-github-mcp" }
+    recovery: { how: "ops/deploy/up.sh", data: "stateless runtime; PAT from deployment environment" }
   - name: cli-proxy-api
     owner_ref: substrate/inference/router
     layer: compose

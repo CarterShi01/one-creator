@@ -1,13 +1,8 @@
 # OC Team 外部工具、AgentGateway 与 Channel —— 详细目标设计
 
-> **状态：目标设计，尚未实施。** 本文记录已经对齐的目标形态，不描述当前系统事实。当前事实仍以
-> `docs/design/` 和源码为准；实施步骤见
+> **状态：已实施（2026-09-20），保留为决策与设计推导。** 最终系统事实已校准到
+> `docs/design/` 和源码；实施收据与唯一外部阻塞见
 > [`oc-team-external-tools-agentgateway-channel-execution-plan.md`](oc-team-external-tools-agentgateway-channel-execution-plan.md)。
->
-> **落地后的处理：** 实现完成并通过验收后，不把本文改名冒充现状文档；应根据最终代码校准
-> `docs/design/10-application/composition.md`、`capabilities.md`、`20-modules/collaboration.md`、
-> `30-interfaces/mcp.md`、`40-runtime/integrations.md`、`70-operations/observability.md` 等 canonical，
-> 再把本文标为已实施并保留为计划依据或移入历史区。
 >
 > **配套执行文档：** [`oc-team-external-tools-agentgateway-channel-execution-plan.md`](oc-team-external-tools-agentgateway-channel-execution-plan.md)
 
@@ -432,6 +427,13 @@ a-browser、a-win、a-cu 从以下 Profile 的 connector 声明中移除：
 
 `McpBinding` 是 Team 声明旁的不可变技术元数据，表达一个 Role/Tool cluster 如何到达外部 MCP。
 它不是 Contexture 第五种节点，也不进入 OC Domain model。
+
+代码归属是 `oc_app/capabilities/team/external_mcp/`，而不是 `oc_app/modules/team/`。Team Module
+管理 Team 如何运转；Team Capability 管理 Agent 能做什么；`external_mcp` 是后者的技术集成子层。
+其中 `binding.py` 定义值对象和静态校验，`catalog.py` 只做组合，Role 专属 binding 实例仍就近放在
+拥有它的 Profile 中，跨 Profile 的共享窄适配集中在 `curated.py`；`contracts/`、`generated/` 与
+`tool.py` 分别保存合同、生成声明和统一执行适配。
+实时连接生命周期继续属于 `platform/connectors/agent_gateway`。
 
 目标最小合同：
 

@@ -14,6 +14,8 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 ENVIRONMENTS = ROOT / "ops" / "environments"
 OUTPUT = ROOT / "ops" / "compose" / "stack.yml"
 GEN = ROOT / ".gen" / "ops"
@@ -46,6 +48,21 @@ def compile_environment(name: str) -> dict[str, str]:
         digest = hashlib.sha256(raw.encode()).hexdigest()
         provenance.append({"unit": unit["id"], "fragment": unit["fragment"], "sha256": digest})
         raw_fragments.append(raw)
+    # Patched upstreams are materialized under .gen/build-sources by the
+    # deployment preflight. Runtime mounts must consume that immutable result,
+    # never the clean checkout to which the patch was authored.
+    from ops import source_manager
+    for lock in source_manager.load_locks(name):
+        if not lock.patches:
+            continue
+        checkout = "./" + str(lock.checkout.relative_to(ROOT))
+        materialized = "./" + str(lock.build_path.relative_to(ROOT))
+        for declaration in services.values():
+            declaration["volumes"] = [
+                materialized + volume[len(checkout):]
+                if isinstance(volume, str) and volume.startswith(checkout + ":") else volume
+                for volume in (declaration.get("volumes") or [])
+            ]
     stack = {
         "services": services,
         "networks": {selection["network"]: {"driver": "bridge"}},

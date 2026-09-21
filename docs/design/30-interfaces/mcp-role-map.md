@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 67 / 47 / 293 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 72 / 47 / 336 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -62,6 +62,7 @@ owns: [mcp-role-map]
 │   ├── `team/finance` — 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)
 │   ├── `team/frontend` — 前端:Web/移动端实现,交互/可视化/分享/可访问性
 │   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
+│   ├── `team/HumanAgentCoIntent` — 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。
 │   ├── `team/info-interaction-officer` — Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。
 │   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
 │   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
@@ -82,6 +83,10 @@ owns: [mcp-role-map]
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
 │   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
+│   ├── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
+│   │   ├── `team/windows-vps-operation/browser` — 通过持久登录的远端 Windows 浏览器执行网页操作。
+│   │   ├── `team/windows-vps-operation/windows-ui` — 通过 Windows UI Automation 与系统 primitive 操作原生应用。
+│   │   └── `team/windows-vps-operation/computer-use` — 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。
 │   └── `team/ops` — Internal Role for inspecting, developing, governing, and operating Team itself.
 │       ├── `team/ops/inspect` — Read Team declarations and bindings.
 │       ├── `team/ops/discover` — Find evidence-backed Team gaps and external capabilities.
@@ -114,10 +119,10 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
 | `hands` | Control existing Hand Sessions and Task links; never offload this chat's work. | 1 | 0 | 20 |
-| `hands/execution-control` | Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 12 |
+| `hands/execution-control` | Handle actionable messages and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 15 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 36 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 38 | 0 | 0 |
 | `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
@@ -133,6 +138,7 @@ owns: [mcp-role-map]
 | `team/finance` | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | 0 | 2 | 0 |
 | `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 14 |
 | `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
+| `team/HumanAgentCoIntent` | 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。 | 0 | 0 | 0 |
 | `team/info-interaction-officer` | Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。 | 0 | 0 | 0 |
 | `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
 | `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
@@ -153,6 +159,10 @@ owns: [mcp-role-map]
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
 | `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
+| `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 3 | 0 | 0 |
+| `team/windows-vps-operation/browser` | 通过持久登录的远端 Windows 浏览器执行网页操作。 | 0 | 0 | 12 |
+| `team/windows-vps-operation/windows-ui` | 通过 Windows UI Automation 与系统 primitive 操作原生应用。 | 0 | 0 | 19 |
+| `team/windows-vps-operation/computer-use` | 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。 | 0 | 0 | 9 |
 | `team/ops` | Internal Role for inspecting, developing, governing, and operating Team itself. | 5 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 9 |

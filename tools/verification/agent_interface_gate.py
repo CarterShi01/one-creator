@@ -108,7 +108,12 @@ def main() -> int:
     parser.add_argument("--report-dir")
     args = parser.parse_args()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    report = Path(args.report_dir or REPO / ".oc" / "verification" / f"{stamp}-{args.mode}")
+    # A caller-provided relative receipt directory must not become a relative
+    # OC_STORAGE_ROOT in the Contexture check below.  Resolve once at the CLI
+    # boundary so every child command receives stable absolute evidence paths.
+    report = Path(
+        args.report_dir or REPO / ".oc" / "verification" / f"{stamp}-{args.mode}"
+    ).resolve()
     report.mkdir(parents=True, exist_ok=True)
     receipt = {"schema": "oc.agent-interface-gate/1", "mode": args.mode,
                "started_at": dt.datetime.now(dt.timezone.utc).isoformat(), "steps": []}

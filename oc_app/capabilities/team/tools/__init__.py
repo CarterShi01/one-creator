@@ -12,22 +12,23 @@ the parameter names are what the model reads to choose — and those should be
 ours, in our words, not whatever the upstream author wrote for a different
 audience.
 
-Two kinds of external capability deliberately do **not** appear here:
+One kind of external capability deliberately does **not** appear here:
 
 * what has to run on the same machine as the working tree — `serena` and
   `codebase-memory` bite the checkout, so they stay registered on the hand and
   the host owns the grant;
-* the remote hand bridges marked `substrate` — `a-browser`, `a-cu`, `a-win` —
-  which are how one hand drives another, not a service a profile calls.
+
+The remote Windows MCPs are no longer exceptions: their native contracts live
+under the dedicated `windows-vps-operation` Team Role.
 """
 
 
-#: Where each connector this package wraps is actually reached. The gateway
-#: config is generated from the same table, so a route and a Tool cannot drift:
-#: adding a wrapper without an endpoint fails here rather than at first call.
+#: Compatibility view for callers that still inspect the old route catalog.
+#: Deployment truth lives in gateway/targets.yaml; Team code does not consume
+#: endpoint literals.
 ROUTES = {
     "context7": "https://mcp.context7.com/mcp",
-    "github-mcp": "http://github-mcp:9000/mcp",
+    "github-mcp": "http://github-mcp:8082/mcp",
     "playwright": "http://playwright-mcp:8931/mcp",
 }
 
@@ -62,7 +63,7 @@ def _route_of(tool) -> str | None:
 def _wire_of(tool) -> str | None:
     # The two docs tools call their upstream name directly.
     return {"resolve-library-id": "resolve-library-id",
-            "look-up-library-docs": "get-library-docs"}.get(tool.name)
+            "look-up-library-docs": "query-docs"}.get(tool.name)
 
 
 __all__ = ["ROUTES", "allow_lists"]

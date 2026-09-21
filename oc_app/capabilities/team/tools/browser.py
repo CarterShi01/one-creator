@@ -10,14 +10,19 @@ from __future__ import annotations
 
 from contexture import Tool
 
+from oc_app.capabilities.access import agent_gateway
+
 _ROUTE = "playwright"
 
 
 class _Browser(Tool):
+    binding_id = _ROUTE
     _wire: str
 
     async def _call(self, arguments: dict) -> dict:
-        return await self.channels.gateway.call(_ROUTE, type(self)._wire, arguments)
+        return await agent_gateway(self).call(
+            _ROUTE, type(self)._wire, arguments, read_only=self.read_only,
+        )
 
 
 class TakePageSnapshot(_Browser):

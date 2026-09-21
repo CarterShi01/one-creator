@@ -3,10 +3,14 @@ from __future__ import annotations
 
 from contexture import Tool
 
+from oc_app.capabilities.access import agent_gateway
+
 _ROUTE = "context7"
 
 
 class ResolveLibraryId(Tool):
+    binding_id = _ROUTE
+    wire_name = "resolve-library-id"
     def __init__(self) -> None:
         super().__init__(
             name="resolve-library-id",
@@ -16,11 +20,15 @@ class ResolveLibraryId(Tool):
 
     async def invoke(self, library: str) -> dict:
         """library: 库名，如 'pydantic' 或 'next.js'。"""
-        return await self.channels.gateway.call(
-            _ROUTE, "resolve-library-id", {"libraryName": library})
+        return await agent_gateway(self).call(
+            _ROUTE, "resolve-library-id", {"libraryName": library, "query": library},
+            read_only=True,
+        )
 
 
 class LookUpLibraryDocs(Tool):
+    binding_id = _ROUTE
+    wire_name = "query-docs"
     def __init__(self) -> None:
         super().__init__(
             name="look-up-library-docs",
@@ -30,9 +38,11 @@ class LookUpLibraryDocs(Tool):
 
     async def invoke(self, library_id: str, topic: str = "") -> dict:
         """library_id: resolve-library-id 的返回值；topic: 只想看的那一块，如 'streaming'。"""
-        return await self.channels.gateway.call(
-            _ROUTE, "get-library-docs",
-            {"context7CompatibleLibraryID": library_id, "topic": topic})
+        return await agent_gateway(self).call(
+            _ROUTE, "query-docs",
+            {"libraryId": library_id, "query": topic or "usage and API reference"},
+            read_only=True,
+        )
 
 
 __all__ = ["LookUpLibraryDocs", "ResolveLibraryId"]

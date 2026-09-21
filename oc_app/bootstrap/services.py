@@ -12,8 +12,6 @@ import json
 import os
 from pathlib import Path
 
-from contexture import Channels
-
 from ..modules.goal.adapters import ObjectDbGoalRepository
 from ..modules.goal.application import GoalApplication
 from ..modules.goal.context_storage import GoalContextStorage
@@ -96,7 +94,6 @@ from ..modules.operations.adapters import (
     PersistedOperationsProjection,
 )
 from ..modules.operations.application import OperationsApplication
-from ..platform.connectors import configured_gateway
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
 from ..modules.desk.adapters import OpenVikingDeskFactory
@@ -127,9 +124,18 @@ from storage.api import OpenVikingStore
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
+from ..platform.connectors.agent_gateway import (
+    ExternalToolsProjection, ExternalToolStatusRegistry,
+)
 
 
-class ApplicationServices(Channels):
+class ApplicationServices:
+    """The in-process OC application graph.
+
+    These objects are direct collaborators shared by MCP and Human HTTP.  They
+    have no transport lifecycle of their own; outbound connections live on the
+    separate :class:`OcApplicationRuntime` handle.
+    """
     def __init__(self, *, goal_db_path: str | Path | None = None,
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
@@ -138,7 +144,12 @@ class ApplicationServices(Channels):
                  permissions: frozenset[str] | None = None,
                  storage_catalog=None, sql_runtime=None,
                  content_store=None, content_owner: str | None = None,
-                 account_session_secret=None, account_session_ttl=None) -> None:
+                 account_session_secret=None, account_session_ttl=None,
+                 external_tool_status_registry: ExternalToolStatusRegistry | None = None) -> None:
+        if external_tool_status_registry is None:
+            from ..capabilities.team.external_mcp.catalog import declared_bindings
+            external_tool_status_registry = ExternalToolStatusRegistry(declared_bindings())
+        self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
         self.account_session_secret = (account_session_tokens.secret_from_environment()
                                        if account_session_secret is None else account_session_secret)
         self.account_session_ttl = (account_session_tokens.ttl_from_environment()
@@ -366,9 +377,6 @@ class ApplicationServices(Channels):
             project_api=self.project_api,
             project_intent_api=self.project_intent_api,
         )
-        # Team's external capabilities all leave through one gateway, so a
-        # third-party credential is custodied there rather than on every hand.
-        self.gateway = configured_gateway()
         self.notebook_repository = MarkdownGitNotebook()
         self.notebook_api = NotebookApplication(self.notebook_repository)
         self.machine_declarations = MachineDeclarationRepository()
@@ -738,8 +746,8 @@ class ApplicationServices(Channels):
     def memory_project(self) -> str:
         return self.caller().memory_project
 
-# Contexture currently names its injected service container ``channels``.
-# Keep the established class name while module slices migrate to typed APIs.
+# Compatibility name for focused tests and older bootstrap helpers. It remains
+# a plain in-process service graph; only OcApplicationRuntime is a Channel.
 OneCreatorChannels = ApplicationServices
 
 __all__ = ["ApplicationServices", "OneCreatorChannels"]

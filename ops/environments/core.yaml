@@ -68,6 +68,7 @@ deployment:
       - OC_OPENVIKING_API_KEY
       - OC_OPENVIKING_ROOT_URI
       - OC_DESK_OWNER
+      - OC_GATEWAY_TOKEN
       - OC_NOTEBOOK_DIR
       - HANDS_WORKSPACE
       - OC_OMNIGENT_POSTGRES_PASSWORD
@@ -103,6 +104,7 @@ deployment:
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
       profiles: []
+      required_env: [OC_GATEWAY_TOKEN, GITHUB_PERSONAL_ACCESS_TOKEN]
     # a-browser/a-win/a-cu are core remote-hand capabilities. These host-network
     # relays are their only container-to-tailnet path to the Windows hand.
     - id: windows-bridges
@@ -130,7 +132,7 @@ deployment:
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
     - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
     - {id: otel-port, project: one-creator, kind: tcp, host: 127.0.0.1, port: 4318}
-    - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/frontend/playwright", statuses: [200]}
+    - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/playwright", statuses: [200], headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
     - {id: n8n-health, project: one-creator, feature: n8n, kind: http, url: "http://127.0.0.1:5678/healthz", statuses: [200]}
     - {id: langbot-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
     - {id: rsshub-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
@@ -172,6 +174,8 @@ deployment:
     minimum_lengths:
       API_SERVER_KEY: 24
       OC_ACCOUNT_SESSION_SECRET: 32
+      OC_GATEWAY_TOKEN: 20
+      GITHUB_PERSONAL_ACCESS_TOKEN: 20
       OC_OMNIGENT_POSTGRES_PASSWORD: 24
       OC_OMNIGENT_INIT_ADMIN_PASSWORD: 24
     hex_min_bytes:
@@ -191,6 +195,7 @@ units:
     fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml
     recovery: {recipe: oc_app/modules/notebook/operations/recovery.json, enabled: true, required: false}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
+  - {id: substrate/tool-access/github, fragment: substrate/tool_access/providers/github/compose.yaml}
   - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
   - {id: substrate/observability/telemetry-ingest, fragment: substrate/observability/telemetry_ingest/compose.yaml}
   - id: oc-app

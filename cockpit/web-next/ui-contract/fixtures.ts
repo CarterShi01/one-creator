@@ -376,6 +376,13 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     sources: { memory: { ok: true, state: "ok", fetched_at: "2026-09-01T21:05:00+08:00" }, runner: { ok: false, state: "unavailable", detail: "runner authority unreachable", fetched_at: null } },
     storage: { available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } },
   }) }));
+  await page.route("**/api/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
+    external_tools: [
+      { binding_id: "a-win", target: "a-win", route: "/bindings/a-win", role_ref: "team/windows-vps-operation/windows-ui", state: "ready", declared_tool_count: 19, contract_digest: "sha256:declared", observed_tool_count: 19, observed_digest: "sha256:observed", last_initialized: "2026-09-01T21:04:00+08:00", last_success: "2026-09-01T21:04:30+08:00", last_failure: null, error: null, next_retry: null, deployed_unit_ref: "deployed-unit://core/agentgateway" },
+      { binding_id: "a-cu", target: "a-cu", route: "/bindings/a-cu", role_ref: "team/windows-vps-operation/computer-use", state: "unavailable", declared_tool_count: 9, contract_digest: "sha256:declared", observed_tool_count: null, observed_digest: null, last_initialized: null, last_success: null, last_failure: "2026-09-01T21:04:20+08:00", error: "target unavailable", next_retry: "2026-09-01T21:05:20+08:00", deployed_unit_ref: "deployed-unit://core/agentgateway" },
+    ],
+  }) }));
 }
 
 export async function mockM7AssistantApi(page: Page) {

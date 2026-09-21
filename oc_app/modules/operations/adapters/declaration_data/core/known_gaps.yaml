@@ -22,14 +22,3 @@ known_gaps:
       现有七种探针都表达不了。「怎么算还好着」要先有答案,才谈得上加断言。
     owner: founder
     ref: docs/briefs/infra-contexture-migration-spec-and-plan.md#7
-
-  - finding: "网关路由到 github-mcp,但它落不到任何 infra 对象(host=http://github-mcp:9000/mcp)"
-    why: >-
-      dev / code-reviewer / devops / pm 四份 GitHub 精确授权经网关路由到 `github-mcp:9000`,
-      而全仓没有任何 compose 服务或组件声明这个主机 —— 这四条路由是 Team 声明重构里
-      **第一次**被真正启用的(在那之前 github-mcp 走 stdio,生成器只服务 http 叶子),
-      所以这个缺口是那一刻才暴露出来的,不是一直坏着。
-      两种可能:漏了一个 compose 服务,或者它跑在别处而 infra 该给它一条 remote-node 声明。
-      查清楚是哪一种之前不许猜 —— 猜错会在图上放一个假绿的对象。
-    owner: founder
-    ref: docs/briefs/infra-contexture-migration-spec-and-plan.md#7

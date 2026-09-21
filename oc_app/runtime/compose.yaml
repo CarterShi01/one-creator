@@ -29,6 +29,9 @@ services:
     - OC_APP_AUTH_ISSUER=${OC_APP_AUTH_ISSUER:-https://oc-app.local}
     - OC_APP_AUTH_RESOURCE=${OC_APP_AUTH_RESOURCE:-https://oc-app.local/mcp}
     - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
+    # All Team-owned external MCP calls use this one authenticated gateway.
+    - OC_GATEWAY_URL=http://oc-agentgateway:3000
+    - OC_GATEWAY_TOKEN=${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
     - OC_ACCOUNT_SESSION_SECRET=${OC_ACCOUNT_SESSION_SECRET:?32+ byte Account session
       secret required}
     - OC_ACCOUNT_SESSION_TTL_SECONDS=${OC_ACCOUNT_SESSION_TTL_SECONDS:-43200}

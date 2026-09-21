@@ -110,6 +110,17 @@ components:
     migration_wave: W8
     status: migrated
 
+  - id: github-mcp
+    class: shared-substrate
+    lifecycle_owner: substrate/tool-access/providers/github
+    authority: Private official GitHub MCP leaf and its curated upstream surface
+    consumers: [agentgateway, oc-app]
+    state_custody: [stateless-github-api-adapter]
+    current_paths: [substrate/tool_access/providers/github]
+    target_paths: [substrate/tool_access/providers/github]
+    migration_wave: W8
+    status: migrated
+
   - id: cli-proxy-api
     class: shared-substrate
     lifecycle_owner: substrate/inference/router

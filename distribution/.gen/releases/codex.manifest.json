@@ -1,9 +1,9 @@
 {
   "files": 4,
-  "installation_plan_digest": "sha256:f903d9b2583967f65c39b3343d04e8f0cafbbd691f7915ab96539bedbeac4d77",
+  "installation_plan_digest": "sha256:f93072b9540f791a8d62544213b41094cc3834589d269298de9f9ce3ab598236",
   "schema": "oc.bundle/2",
   "tar": "codex.tar.gz",
-  "tar_digest": "sha256:b044b391a8e7a7351628efd9f82bc8ed736f0f72ea826012c7d0931f1a932d89",
+  "tar_digest": "sha256:14962c22a65dc30dea84701c04c8b6ec62801ffbfccd69d3e3fafaf7413bc147",
   "target": "codex",
-  "version": "sha256:dda57e1ec884fc5c3a8afcd64c50d7f5886d97adf123f2f645d8dd99fc378e4b"
+  "version": "sha256:b1f41880e4b3415d2e5cd3dd9fb8cd25400698dfeefa3c6b7958732ea2a20ed1"
 }

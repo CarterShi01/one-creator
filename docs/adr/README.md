@@ -49,7 +49,7 @@
 | [0057](0057-doc-lifecycle-status-canon-generated-index-toplevel-docs.md) | 文档生命周期:status 受控字段 + canon 唯一仲裁 + 索引生成化 + 顶层 docs 纳管(runbook 升一等 kind;ADR 子系统零改动) | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0058](0058-system-topology-infra-bucket-doctor-scripts-dissolve.md) | 系统拓扑 as-code:infra/ 桶 + system.yaml 五层清单 + doctor 漂移体检 + 解散 scripts/ 抽屉 | ✅ accepted | 2026-07-03 | founder, architect |  |
 | [0059](0059-usage-telemetry-federated-read-face-single-sweep-dormant-prune.md) | 用量遥测:一信封 + 合流点探头 + 联邦读面(role 自看板/资源自账本)+ 单采集入口 + 休眠修剪机制 | ✅ accepted | 2026-07-03 | founder, architect |  |
-| [0060](0060-agentgateway-in-hand-data-path-per-profile-route.md) | agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄) | ✅ accepted | 2026-07-03 | founder, architect |  |
+| [0060](0060-agentgateway-in-hand-data-path-per-profile-route.md) | agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄) | ↩️ superseded | 2026-07-03 | founder, architect | → 0140 |
 | [0061](0061-records-work-plane-two-planes-one-protocol.md) | records 第二平面:工作面(workdocs)—— 两面一协议 + 文种注册表 + per-division 文种包 + miner 机制推广到 records/reference | ✅ accepted | 2026-07-04 | founder, architect |  |
 | [0062](0062-opc-cockpit-boundary-truth-source-bandwidth-cross-domain-sensing.md) | OPC Cockpit 定稿边界:无源真相源归底层 · 带宽第一为纯设计原则 · 跨信任域单向 push 感知 | ✅ accepted | 2026-07-24 | founder, architect |  |
 | [0063](0063-opc-cockpit-bidirectional-bus-public-llm-bot-bounded-bus-history.md) | OPC Cockpit 升级为双向操作面:team/memory 经中立 bus 双向 · bot 只用数据+公网 LLM · bus 历史恒有界 | ✅ accepted | 2026-07-25 | founder, architect |  |
@@ -121,3 +121,4 @@
 | [0137](0137-project-documents-single-write-to-central-desk-or-project-git.md) | Project 多文种按 policy 单写到中央私有 Desk 或 Project Git | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0138](0138-cockpit-next-becomes-the-single-canonical-web.md) | Cockpit Next 接管唯一 canonical Web 并退役 Legacy | ✅ accepted | 2026-09-12 | founder | 取代 ['0132'] |
 | [0139](0139-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0140](0140-team-external-mcp-bindings-use-one-agentgateway-channel.md) | Team 外部 MCP 由原生 Role、固定合同和单一 AgentGatewayChannel 承载 | ✅ accepted | 2026-09-20 | founder, architect | 取代 ['0060'] |

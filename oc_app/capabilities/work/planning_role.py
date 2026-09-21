@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from contexture import Role, Skill, Tool
 
+from oc_app.capabilities.access import services
+
 
 class PlanningContext(Tool):
     def __init__(self) -> None:
@@ -17,7 +19,7 @@ class PlanningContext(Tool):
         self, project: str, task_id: str | None = None, task_limit: int = 200,
         context_byte_budget: int = 262_144,
     ) -> dict:
-        return self.channels.work_api.planning_context(
+        return services(self).work_api.planning_context(
             project, task_id=task_id, task_limit=task_limit,
             context_byte_budget=context_byte_budget,
         )
@@ -37,7 +39,7 @@ class ValidatePlan(Tool):
         spec: dict | None = None,
         inspection: dict | None = None,
     ) -> dict:
-        return self.channels.work_api.validate_plan(
+        return services(self).work_api.validate_plan(
             project, tasks, root_key=root_key, advisors=advisors, spec=spec,
             inspection=inspection,
         )
@@ -56,7 +58,7 @@ class CommitPlan(Tool):
         spec: dict | None = None,
         inspection: dict | None = None,
     ) -> dict:
-        return self.channels.work_api.commit_plan(
+        return services(self).work_api.commit_plan(
             project, tasks, root_key=root_key, plan_digest=plan_digest,
             advisors=advisors, spec=spec, inspection=inspection,
         )
@@ -71,7 +73,7 @@ class GetPlanReceipt(Tool):
         )
 
     async def invoke(self, project: str, plan_digest: str) -> dict:
-        return self.channels.work_api.plan_receipt(project, plan_digest)
+        return services(self).work_api.plan_receipt(project, plan_digest)
 
 
 class TaskChangeEvidence(Tool):
@@ -83,7 +85,7 @@ class TaskChangeEvidence(Tool):
         )
 
     async def invoke(self, project: str, task_id: str, limit: int = 200) -> dict:
-        return self.channels.work_api.task_change_evidence(project, task_id, limit=limit)
+        return services(self).work_api.task_change_evidence(project, task_id, limit=limit)
 
 
 class FrameOutcome(Skill):

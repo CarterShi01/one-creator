@@ -2,7 +2,7 @@
 
 from contexture import Contexture, Resource
 
-from .services import ApplicationServices
+from .runtime import OcApplicationRuntime
 from ..capabilities.commands import PROMPTS as COMMAND_PROMPTS
 from ..capabilities.commands import CommandsRole
 from ..capabilities.goal import GoalRole
@@ -59,7 +59,7 @@ class GoalObjectShapesResource(Resource):
 
 
 app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, InformationRole, NotebookRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, AuditRole),
-                 prompt_roots=(CommandsRole,), channels=ApplicationServices,
+                 prompt_roots=(CommandsRole,), channels=OcApplicationRuntime,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))

@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:d4ea3cd4efe8fa48ab5f678c351aa3f2fa887746a8f49ccac746d11bd29050ce",
+  "source_digest": "sha256:cc87a173f1ed2239cb76e67f354ced34dfa25b2ce366c90b398aa046932cb3bc",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -85,6 +85,12 @@
       "ref": "deployed-unit://core/playwright-mcp",
       "unit_id": "substrate/tool-access/playwright",
       "service": "playwright-mcp",
+      "machine_ref": "machine://core-host"
+    },
+    {
+      "ref": "deployed-unit://core/github-mcp",
+      "unit_id": "substrate/tool-access/github",
+      "service": "github-mcp",
       "machine_ref": "machine://core-host"
     },
     {

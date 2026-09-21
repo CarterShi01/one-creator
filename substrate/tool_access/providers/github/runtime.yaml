@@ -1,0 +1,12 @@
+schema_version: 1
+id: github-mcp
+status: required
+kind: tool
+upstream: ghcr.io/github/github-mcp-server
+version: v1.12.2@sha256:508a0857ec762b1ab1cece29193345b501fab1dd9d1228a7b617062954cecac6
+deploy: substrate/tool_access/providers/github/compose.yaml#github-mcp
+health: MCP initialize on http://github-mcp:8082/mcp
+state: stateless GitHub API adapter
+secrets: []
+consumers: [agentgateway, oc-app]
+owner: substrate/tool-access/providers/github

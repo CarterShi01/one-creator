@@ -129,7 +129,11 @@ def resolve_backing(endpoint: str, unit_names: set[str]) -> tuple[str | None, st
     host, port = split_endpoint(endpoint)
     if host in unit_names:                       # internal DNS equals a deployed-unit name
         return "deployed-unit://core/%s" % host, "endpoint.host"
-    if ("${" in host or host.startswith(("100.", "172.18."))) and port in _BRIDGE_BY_PORT:
+    if (
+        "${" in host
+        or host == "host.docker.internal"
+        or host.startswith(("100.", "172.18."))
+    ) and port in _BRIDGE_BY_PORT:
         return "deployed-unit://core/%s" % _BRIDGE_BY_PORT[port], "endpoint.port(bridge)"
     if is_external_host(host):
         return None, "external"                       # public SaaS: correctly has no object

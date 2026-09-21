@@ -1,5 +1,5 @@
-# B 线工具枢纽(ADR-0044)。agentgateway = 一个 Streamable HTTP /mcp 端点,聚合多个叶子 MCP server。
-# 三客户端(Hermes L1 / CC / Codex L2)各接这一个端点 → N×M 集成收敛成 (3+M)。扁平+target name 前缀分组(与 roster v2 同构)。
+# OC 外部工具枢纽(ADR-0140)。OC App 是 Hand 的唯一产品 MCP；它通过一个
+# AgentGatewayChannel 使用这里按 binding 隔离的单-target Streamable HTTP routes。
 #
 # 起(仅枢纽,生产):
 #   docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d
@@ -13,10 +13,16 @@ services:
     image: ghcr.io/agentgateway/agentgateway@sha256:c3ce7b75da90fef70239befcc1c3adc05152d7b9dd21fcb8351178026a2c4381
     container_name: oc-agentgateway
     command: ["-f", "/config.yaml"]
+    environment:
+      OC_GATEWAY_TOKEN: ${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
+      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:?GitHub MCP PAT required}
+      COINTENT_MCP_TOKEN: ${COINTENT_MCP_TOKEN:-}
     volumes:
       - ./config.yaml:/config.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - "127.0.0.1:8955:3000"      # MCP 数据面(三客户端共指的 /mcp)
+      - "127.0.0.1:8955:3000"      # MCP 数据面(/bindings/<binding-id>)
       - "127.0.0.1:15000:15000"    # Admin UI / Playground(可视化看聚合的 server/工具)
     networks: [hermes-net]
     restart: unless-stopped

@@ -1453,6 +1453,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  if (req.method === "GET" && path === "/api/system/external-tools") {
+    return send(res, 200, await fetchOcApp(
+      "/v1/system/external-tools", tunnelAs(principal),
+    ));
+  }
+
   if (req.method === "GET" && path === "/api/overview") {
     try {
       const authority = await readAuthorityResources(principal, ["focus"]);

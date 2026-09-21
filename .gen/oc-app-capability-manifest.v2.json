@@ -5,103 +5,621 @@
   },
   "connectors": [
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/a-browser",
-      "server": "mcp-server://team/a-browser"
+      "contract_digest": "sha256:359f89d77eb5214cae1fba5c633275f861689d36cf5ed2c198dbb6023cc3c96e",
+      "description": "team via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/architect/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/architect/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer-codex/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer-codex/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev-codex/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev-codex/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/security/look-up-library-docs",
+          "wire_name": "query-docs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/security/resolve-library-id",
+          "wire_name": "resolve-library-id"
+        }
+      ],
+      "ref": "team://binding/context7",
+      "route": "/bindings/context7",
+      "server": "mcp-server://oc-app"
     },
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/a-cu",
-      "server": "mcp-server://team/a-cu"
+      "contract_digest": "sha256:0e980c3e4229b17b5db984706fa34ea345d4cbd1de2f675b1159aafb83468970",
+      "description": "team via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/click",
+          "wire_name": "browser_click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/fill-form",
+          "wire_name": "browser_fill_form"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/hover",
+          "wire_name": "browser_hover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/navigate",
+          "wire_name": "browser_navigate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/navigate-back",
+          "wire_name": "browser_navigate_back"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/press-key",
+          "wire_name": "browser_press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/resize-viewport",
+          "wire_name": "browser_resize"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/select-option",
+          "wire_name": "browser_select_option"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/take-page-snapshot",
+          "wire_name": "browser_snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/take-screenshot",
+          "wire_name": "browser_take_screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/type-text",
+          "wire_name": "browser_type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/frontend/wait-for",
+          "wire_name": "browser_wait_for"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/click",
+          "wire_name": "browser_click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/fill-form",
+          "wire_name": "browser_fill_form"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/hover",
+          "wire_name": "browser_hover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/navigate",
+          "wire_name": "browser_navigate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/navigate-back",
+          "wire_name": "browser_navigate_back"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/press-key",
+          "wire_name": "browser_press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/resize-viewport",
+          "wire_name": "browser_resize"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/select-option",
+          "wire_name": "browser_select_option"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/take-page-snapshot",
+          "wire_name": "browser_snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/take-screenshot",
+          "wire_name": "browser_take_screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/type-text",
+          "wire_name": "browser_type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/qa/wait-for",
+          "wire_name": "browser_wait_for"
+        }
+      ],
+      "ref": "team://binding/playwright",
+      "route": "/bindings/playwright",
+      "server": "mcp-server://oc-app"
     },
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/a-win",
-      "server": "mcp-server://team/a-win"
+      "contract_digest": "sha256:4c2828da7537c75bda090271b403c7ec4378a75aa216c6ad58699e92f4999cff",
+      "description": "team via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/list-pull-request-files",
+          "wire_name": "pull_request_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/list-pull-requests",
+          "wire_name": "list_pull_requests"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/read-file",
+          "wire_name": "get_file_contents"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/read-pull-request",
+          "wire_name": "pull_request_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/read-pull-request-diff",
+          "wire_name": "pull_request_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/search-code",
+          "wire_name": "search_code"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/start-pull-request-review",
+          "wire_name": "pull_request_review_write"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/code-reviewer/submit-pull-request-review",
+          "wire_name": "pull_request_review_write"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/list-commits",
+          "wire_name": "list_commits"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/list-issues",
+          "wire_name": "list_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/list-pull-requests",
+          "wire_name": "list_pull_requests"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/open-pull-request",
+          "wire_name": "create_pull_request"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/read-file",
+          "wire_name": "get_file_contents"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/read-issue",
+          "wire_name": "issue_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/read-pull-request",
+          "wire_name": "pull_request_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/dev/search-code",
+          "wire_name": "search_code"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/list-commits",
+          "wire_name": "list_commits"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/list-workflow-jobs",
+          "wire_name": "actions_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/list-workflow-runs",
+          "wire_name": "actions_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/read-file",
+          "wire_name": "get_file_contents"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/read-job-logs",
+          "wire_name": "get_job_logs"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/read-pull-request",
+          "wire_name": "pull_request_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/devops/read-workflow-run",
+          "wire_name": "actions_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/comment-on-issue",
+          "wire_name": "add_issue_comment"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/list-issues",
+          "wire_name": "list_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/list-pull-requests",
+          "wire_name": "list_pull_requests"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/open-issue",
+          "wire_name": "issue_write"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/read-issue",
+          "wire_name": "issue_read"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/search-issues",
+          "wire_name": "search_issues"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/pm/update-issue",
+          "wire_name": "issue_write"
+        }
+      ],
+      "ref": "team://binding/github-mcp",
+      "route": "/bindings/github-mcp",
+      "server": "mcp-server://oc-app"
     },
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/a11y-mcp",
-      "server": "mcp-server://team/a11y-mcp"
+      "contract_digest": "sha256:0e980c3e4229b17b5db984706fa34ea345d4cbd1de2f675b1159aafb83468970",
+      "description": "team/windows-vps-operation/browser via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_click",
+          "wire_name": "browser_click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_fill_form",
+          "wire_name": "browser_fill_form"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_hover",
+          "wire_name": "browser_hover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_navigate",
+          "wire_name": "browser_navigate"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_navigate_back",
+          "wire_name": "browser_navigate_back"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_press_key",
+          "wire_name": "browser_press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_resize",
+          "wire_name": "browser_resize"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_select_option",
+          "wire_name": "browser_select_option"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_snapshot",
+          "wire_name": "browser_snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_take_screenshot",
+          "wire_name": "browser_take_screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_type",
+          "wire_name": "browser_type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_wait_for",
+          "wire_name": "browser_wait_for"
+        }
+      ],
+      "ref": "team://binding/a-browser",
+      "route": "/bindings/a-browser",
+      "server": "mcp-server://oc-app"
     },
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/chrome-devtools",
-      "server": "mcp-server://team/chrome-devtools"
+      "contract_digest": "sha256:f602a8dd05a728b26a3c507586e460b39ea6161513e76f4d4121663fd7a50ab7",
+      "description": "team/windows-vps-operation/windows-ui via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/App",
+          "wire_name": "App"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Click",
+          "wire_name": "Click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Clipboard",
+          "wire_name": "Clipboard"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/FileSystem",
+          "wire_name": "FileSystem"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Move",
+          "wire_name": "Move"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/MultiEdit",
+          "wire_name": "MultiEdit"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/MultiSelect",
+          "wire_name": "MultiSelect"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Notification",
+          "wire_name": "Notification"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/PowerShell",
+          "wire_name": "PowerShell"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Process",
+          "wire_name": "Process"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Registry",
+          "wire_name": "Registry"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Scrape",
+          "wire_name": "Scrape"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Screenshot",
+          "wire_name": "Screenshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Scroll",
+          "wire_name": "Scroll"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Shortcut",
+          "wire_name": "Shortcut"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Snapshot",
+          "wire_name": "Snapshot"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Type",
+          "wire_name": "Type"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Wait",
+          "wire_name": "Wait"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/WaitFor",
+          "wire_name": "WaitFor"
+        }
+      ],
+      "ref": "team://binding/a-win",
+      "route": "/bindings/a-win",
+      "server": "mcp-server://oc-app"
     },
     {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/codebase-memory",
-      "server": "mcp-server://team/codebase-memory"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/context7",
-      "server": "mcp-server://team/context7"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/dify-canary",
-      "server": "mcp-server://team/dify-canary"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/figma-context",
-      "server": "mcp-server://team/figma-context"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/github-mcp",
-      "server": "mcp-server://team/github-mcp"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/mcp-k6",
-      "server": "mcp-server://team/mcp-k6"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/mcp-scan",
-      "server": "mcp-server://team/mcp-scan"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/playwright",
-      "server": "mcp-server://team/playwright"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/serena",
-      "server": "mcp-server://team/serena"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/shadcn-ui",
-      "server": "mcp-server://team/shadcn-ui"
-    },
-    {
-      "description": "",
-      "operations": [],
-      "ref": "team://resource/trivy",
-      "server": "mcp-server://team/trivy"
+      "contract_digest": "sha256:5284097351cf97f6d9903cfb6490ed9b008875af9422e4896b3f7f6e6135ac7b",
+      "description": "team/windows-vps-operation/computer-use via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/click",
+          "wire_name": "click"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/drag",
+          "wire_name": "drag"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/get_app_state",
+          "wire_name": "get_app_state"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/list_apps",
+          "wire_name": "list_apps"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/perform_secondary_action",
+          "wire_name": "perform_secondary_action"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/press_key",
+          "wire_name": "press_key"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/scroll",
+          "wire_name": "scroll"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/set_value",
+          "wire_name": "set_value"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/windows-vps-operation/computer-use/type_text",
+          "wire_name": "type_text"
+        }
+      ],
+      "ref": "team://binding/a-cu",
+      "route": "/bindings/a-cu",
+      "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:08ffff178ea632f8c5ccb85abed7898e1e923492e13459d0fd17b2d9f02350c0",
+  "content_digest": "sha256:5b4f0d14248508473607bed0de43b17ad7e7fec513b64c85306e9a441a74b776",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -472,6 +990,14 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "hands/execution-control/project-session-options",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/hands/execution-control/project-session-options",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "hands/execution-control/resolve-control-context",
       "primitive": "tool",
       "read_only": true,
@@ -500,6 +1026,22 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/hands/execution-control/send-execution-command",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/set-execution-collaboration-mode",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/set-execution-collaboration-mode",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "hands/execution-control/start-project-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/hands/execution-control/start-project-session",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2168,6 +2710,326 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_click",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_click",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_fill_form",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_fill_form",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_hover",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_hover",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_navigate",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_navigate",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_navigate_back",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_navigate_back",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_press_key",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_press_key",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_resize",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_resize",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_select_option",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_select_option",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_snapshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_snapshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_take_screenshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_take_screenshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_type",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_type",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/browser/browser_wait_for",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/browser/browser_wait_for",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/click",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/click",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/drag",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/drag",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/get_app_state",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/get_app_state",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/list_apps",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/list_apps",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/perform_secondary_action",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/perform_secondary_action",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/press_key",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/press_key",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/scroll",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/scroll",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/set_value",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/set_value",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/computer-use/type_text",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/computer-use/type_text",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/App",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/App",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Click",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Click",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Clipboard",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Clipboard",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/FileSystem",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/FileSystem",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Move",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Move",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/MultiEdit",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/MultiEdit",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/MultiSelect",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/MultiSelect",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Notification",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Notification",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/PowerShell",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/PowerShell",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Process",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Process",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Registry",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Registry",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Scrape",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Scrape",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Screenshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Screenshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Scroll",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Scroll",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Shortcut",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Shortcut",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Snapshot",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Snapshot",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Type",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Type",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/Wait",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/Wait",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/windows-vps-operation/windows-ui/WaitFor",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/windows-vps-operation/windows-ui/WaitFor",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "work/add-comment",
       "primitive": "tool",
       "read_only": false,
@@ -2483,231 +3345,7 @@
       "transports": [
         "streamable-http"
       ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a-browser",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a-cu",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a-win",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/a11y-mcp",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/chrome-devtools",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/codebase-memory",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/context7",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/dify-canary",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/figma-context",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/github-mcp",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/mcp-k6",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/mcp-scan",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/playwright",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/serena",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/shadcn-ui",
-      "transports": [
-        "stdio"
-      ]
-    },
-    {
-      "auth": {
-        "methods": [
-          "none"
-        ],
-        "secret_refs": []
-      },
-      "endpoint_template": "",
-      "protocol": "mcp",
-      "ref": "mcp-server://team/trivy",
-      "transports": [
-        "stdio"
-      ]
     }
   ],
-  "source_revision": "sha256:baf5254e0b426bd66c6cab6ae05e4a1ddd9293473408531e65185b3ae5ae812e"
+  "source_revision": "sha256:2da67e9049b382d72828e55935b37c7e50a100c3a57476064a7f39a77e73047e"
 }

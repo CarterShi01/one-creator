@@ -35,6 +35,11 @@ def _stable(value: Any) -> Any:
         return {key: _stable(value[key]) for key in sorted(value)}
     if isinstance(value, list):
         return [_stable(item) for item in value]
+    # JSON has one number type.  JavaScript necessarily parses ``10.0`` as
+    # ``10`` before Panel verifies the digest, so canonicalize integral floats
+    # here as well.  Upstream MCP schemas are allowed to contain either form.
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
     return value
 
 

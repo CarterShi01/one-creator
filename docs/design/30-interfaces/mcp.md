@@ -4,7 +4,7 @@ title: "Contexture MCP 接口"
 status: current
 summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-09-20"
 owns: [mcp]
 ---
 
@@ -50,9 +50,19 @@ Architecture Index。
 
 ## 3. 编译与调用
 
-`oc_app.bootstrap.application.app` 登记所有根 Role 和共享 Channels；`compile_application` 在 Host
-构建时解析一次。调用时 Contexture 从 path 找到 Capability 实例、校验输入、注入
-`ApplicationServices`，并在 principal 上下文中执行。Tool 再调用同名 Module API。
+`oc_app.bootstrap.application.app` 登记所有根 Role 和 `OcApplicationRuntime`；`compile_application` 在 Host
+构建时解析一次。调用时 Contexture 从 path 找到 Capability 实例、校验输入、注入 Runtime，并在 principal
+上下文中执行。内部 Tool 从 `runtime.services` 调同名 Module API。外部 MCP Tool 的链路固定为：
+
+```text
+Hand → OC Runtime /mcp → Team Role → generated/curated Tool
+→ AgentGatewayChannel → authenticated /bindings/<id>
+→ agentgateway single target route → leaf MCP
+```
+
+Hand 的 Distribution manifest 只安装 OC Runtime 或 Architecture server，不包含叶子 MCP endpoint/token。
+一个 binding 一条 single-target route，保持上游原生工具名；网关精确 allow-list 与 OC 运行时合同校验共同
+阻止未审阅工具被自动暴露。
 
 ## 4. 认证与披露
 

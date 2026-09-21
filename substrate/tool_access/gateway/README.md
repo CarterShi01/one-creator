@@ -4,3 +4,45 @@ Shared MCP ingress and routing substrate. This directory owns its pinned runtime
 descriptor, static routes, configuration generator, smoke test and recovery path.
 OC App consumes the gateway contract; Ops only selects the unit and supplies
 environment bindings.
+
+## Ownership and route contract
+
+- Team `McpBinding` declarations own logical binding IDs, Role references and
+  frozen tool contracts.
+- `targets.yaml` owns deployment endpoints and outbound credential references.
+- `static-routes.yaml` owns routes that are not Team bindings, such as `/cto`.
+- `tools/architecture/generate_gateway_config.py` joins those sources into
+  `config.yaml`; generated routes are stable `/bindings/<binding-id>` routes,
+  contain exactly one target, require `OC_GATEWAY_TOKEN`, and authorize exactly
+  the tools in the frozen contract.
+- Secrets are supplied by the deployment environment. They do not belong in a
+  Team profile, contract snapshot, generated config literal or Cockpit response.
+
+Regenerate and verify without contacting a leaf:
+
+```bash
+uv run python tools/architecture/generate_gateway_config.py \
+  --out substrate/tool_access/gateway/config.yaml
+uv run python tools/architecture/generate_gateway_config.py \
+  --out substrate/tool_access/gateway/config.yaml --check
+```
+
+Start the pinned gateway after setting a non-empty bearer token:
+
+```bash
+OC_GATEWAY_TOKEN='replace-with-deployment-secret' \
+docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d
+```
+
+The production functional probe initializes `/bindings/playwright` with the
+same bearer. A leaf being down is visible in OC System → Connections → External
+Tools and does not prevent OC core startup. Contract drift is fail-closed: sync
+and review the real upstream contract, regenerate the proxy and gateway config,
+then deploy them together.
+
+GitHub is a private official HTTP leaf in the core stack, pinned to
+`github-mcp-server` v1.12.2 by image digest. It enables only the 15 wire tools
+frozen in the `github-mcp` contract. The official HTTP leaf authenticates each
+request with a GitHub Bearer, so agentgateway holds
+`GITHUB_PERSONAL_ACCESS_TOKEN` and injects it only for that target. Cointent uses
+the same backend-auth mechanism against an externally operated leaf.

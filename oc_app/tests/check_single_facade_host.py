@@ -75,10 +75,10 @@ def _structure() -> None:
                 facade = build_service_host(options_from_environment())
     assert compile_spy.call_count == 1
     assert facade.compiled.index is facade.server.index
-    assert facade.compiled.index.channels is facade.http.module_routes.channels
-    assert facade.compiled.index.channels is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 150
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 150
+    assert facade.compiled.index.channels.services is facade.http.module_routes.channels
+    assert facade.compiled.index.channels.services is facade.http.hands_control_routes.channels
+    assert len(HUMAN_ROUTES) == 151
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 151
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links"),
         ("POST", "/v1/workspaces/observe"),

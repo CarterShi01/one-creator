@@ -1,7 +1,7 @@
 ---
 id: "0060"
 title: "agentgateway 接进手的数据路径:per-profile 路由物化(兑现 0047 收窄)"
-status: accepted
+status: superseded
 date: 2026-07-03
 decision: "让 gen-profiles 及各 adapter 对【gateway 可聚合的 http leaf MCP】不再把原始 upstream URL 写进手 config,改写成该 profile 的 per-profile 网关路由 `http://agentgateway:<port>/<profile>/mcp`(把该 profile 所有 http leaf 聚合成一个收窄端点);stdio MCP 与底座 MCP 不受影响、仍直连。以此把 ADR 0047 已决的『gateway per-profile 工具收窄』从『设计闭合未接线』落到运行期数据路径,顺带让脱耦型 http MCP 进 ADR 0059 用量账本、凭证集中在网关。"
 why: "0047 决策 + resource-model §4 早已要求 gateway 按 profile bound leaf 子集 per-consumer 收窄,但核代码(gen-profiles.py:56 `cfg={'url':ep}`)证实:手 config 写的是原始 upstream(live 实证 lark 手侧 `url: http://lark-mcp:3000/mcp`),手全程绕过 agentgateway 直连 upstream。capability-map.md:114 亦自标『未部署』。即『都经 agentgateway 统一服务』是意图非现状——缺的正是这层 URL 改写物化。"
@@ -11,7 +11,12 @@ depends_on: ["0047"]
 deciders: [founder, architect]
 tags: [agentgateway, gateway, narrowing, materialize, http-mcp, usage-telemetry, glue-only]
 project: one-creator
+superseded_by: "0140"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0140](0140-team-external-mcp-bindings-use-one-agentgateway-channel.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0060. agentgateway 接进手的数据路径:per-profile 路由物化
 

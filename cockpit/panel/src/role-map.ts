@@ -10,7 +10,10 @@ function stable(value: unknown): unknown {
   if (value != null && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
+        // Match Python json.dumps(sort_keys=True): localeCompare is
+        // locale-dependent and diverges once an upstream schema introduces
+        // case-sensitive names such as a-win's App/Click properties.
+        .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
         .map(([key, item]) => [key, stable(item)]),
     );
   }

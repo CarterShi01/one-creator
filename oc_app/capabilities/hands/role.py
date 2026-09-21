@@ -2,6 +2,8 @@
 
 from contexture import Role, Tool
 
+from oc_app.capabilities.access import services
+
 
 def _canonical_control_redirect(ref: str, tool_ref: str) -> dict | None:
     """Keep canonical site refs on the coordinated execution-control boundary.
@@ -36,7 +38,7 @@ class RuntimeCapabilities(Tool):
         super().__init__(name="capabilities", description="Read Omnigent provider availability.", read_only=True)
 
     async def invoke(self):
-        return self.channels.hands_api.capabilities()
+        return services(self).hands_api.capabilities()
 
 
 class RuntimeHosts(Tool):
@@ -44,7 +46,7 @@ class RuntimeHosts(Tool):
         super().__init__(name="hosts", description="List sanitized Omnigent Hosts.", read_only=True)
 
     async def invoke(self):
-        return self.channels.hands_api.hosts()
+        return services(self).hands_api.hosts()
 
 
 class RuntimeHostGet(Tool):
@@ -52,7 +54,7 @@ class RuntimeHostGet(Tool):
         super().__init__(name="host-get", description="Read one sanitized Omnigent Host.", read_only=True)
 
     async def invoke(self, ref: str):
-        return self.channels.hands_api.host(ref)
+        return services(self).hands_api.host(ref)
 
 
 class RuntimeHarnesses(Tool):
@@ -60,7 +62,7 @@ class RuntimeHarnesses(Tool):
         super().__init__(name="harnesses", description="List Omnigent Harness capabilities.", read_only=True)
 
     async def invoke(self, host_ref: str | None = None):
-        return self.channels.hands_api.harnesses(host_ref)
+        return services(self).hands_api.harnesses(host_ref)
 
 
 class RuntimeSessions(Tool):
@@ -70,7 +72,7 @@ class RuntimeSessions(Tool):
     async def invoke(self, limit: int = 100, cursor: str | None = None,
                      include_archived: bool = False, kind: str = "any",
                      provider_project_ref: str | None = None):
-        return self.channels.hands_api.sessions(
+        return services(self).hands_api.sessions(
             limit=limit, cursor=cursor, include_archived=include_archived,
             kind=kind, provider_project_ref=provider_project_ref,
         )
@@ -84,7 +86,7 @@ class RuntimeSessionGet(Tool):
         redirect = _canonical_control_redirect(ref, "get-execution-site")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.session(ref)
+        return services(self).hands_api.session(ref)
 
 
 class RuntimeSessionProgress(Tool):
@@ -103,7 +105,7 @@ class RuntimeSessionProgress(Tool):
         redirect = _canonical_control_redirect(ref, "get-execution-progress")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.session_progress(ref, after=after, limit=limit)
+        return services(self).hands_api.session_progress(ref, after=after, limit=limit)
 
 
 class RuntimePendingElicitations(Tool):
@@ -122,7 +124,7 @@ class RuntimePendingElicitations(Tool):
         redirect = _canonical_control_redirect(ref, "get-execution-progress")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.pending_elicitations(ref)
+        return services(self).hands_api.pending_elicitations(ref)
 
 
 class RuntimeSendSessionMessage(Tool):
@@ -141,7 +143,7 @@ class RuntimeSendSessionMessage(Tool):
         redirect = _canonical_control_redirect(ref, "send-execution-command")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.send_session_message(
+        return services(self).hands_api.send_session_message(
             ref, message, idempotency_key=idempotency_key, interrupt=interrupt,
         )
 
@@ -162,7 +164,7 @@ class RuntimeAnswerElicitation(Tool):
         redirect = _canonical_control_redirect(ref, "answer-execution-question")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.answer_elicitation(
+        return services(self).hands_api.answer_elicitation(
             ref, elicitation_ref, action=action, content=content,
         )
 
@@ -182,7 +184,7 @@ class RuntimeInterruptSession(Tool):
         redirect = _canonical_control_redirect(ref, "interrupt-execution")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.interrupt_session(ref)
+        return services(self).hands_api.interrupt_session(ref)
 
 
 class RuntimeStopSession(Tool):
@@ -200,7 +202,7 @@ class RuntimeStopSession(Tool):
         redirect = _canonical_control_redirect(ref, "stop-execution")
         if redirect is not None:
             return redirect
-        return self.channels.hands_api.stop_session(ref)
+        return services(self).hands_api.stop_session(ref)
 
 
 class RuntimeHostLinks(Tool):
@@ -208,7 +210,7 @@ class RuntimeHostLinks(Tool):
         super().__init__(name="host-links", description="List Omnigent Host to OC Machine links.", read_only=True)
 
     async def invoke(self):
-        return self.channels.hands_api.host_links()
+        return services(self).hands_api.host_links()
 
 
 class RuntimeLinkHost(Tool):
@@ -217,7 +219,7 @@ class RuntimeLinkHost(Tool):
 
     async def invoke(self, provider_host_ref: str, machine_ref: str,
                      expected_revision: int | None = None):
-        return self.channels.hands_api.link_host(
+        return services(self).hands_api.link_host(
             provider_host_ref, machine_ref, expected_revision=expected_revision,
         )
 
@@ -228,7 +230,7 @@ class TaskSessions(Tool):
 
     async def invoke(self, project: str, task_id: str,
                      include_released: bool = False, limit: int = 100):
-        return self.channels.task_sessions_api.list(
+        return services(self).task_sessions_api.list(
             project, task_id, include_released=include_released, limit=limit,
         )
 
@@ -238,7 +240,7 @@ class TaskSessionGet(Tool):
         super().__init__(name="task-session-get", description="Read a Task relationship joined to live Omnigent state.", read_only=True)
 
     async def invoke(self, binding_id: str):
-        return self.channels.task_sessions_api.get(binding_id)
+        return services(self).task_sessions_api.get(binding_id)
 
 
 class StartTaskSession(Tool):
@@ -252,7 +254,7 @@ class StartTaskSession(Tool):
         model_override: str | None = None, reasoning_effort: str | None = None,
         dispatch_initial: bool = False,
     ):
-        return self.channels.task_sessions_api.create_manual(
+        return services(self).task_sessions_api.create_manual(
             project, task_id, idempotency_key,
             provider_agent_ref=provider_agent_ref, provider_host_ref=provider_host_ref,
             workspace=workspace, initial_message=initial_message,
@@ -267,7 +269,7 @@ class AttachTaskSession(Tool):
 
     async def invoke(self, project: str, task_id: str,
                      provider_session_ref: str, idempotency_key: str):
-        return self.channels.task_sessions_api.attach(
+        return services(self).task_sessions_api.attach(
             project, task_id, provider_session_ref, idempotency_key,
         )
 
@@ -277,7 +279,7 @@ class ReleaseTaskSession(Tool):
         super().__init__(name="release-task-session", description="Release a Task relationship without changing the Omnigent Session.")
 
     async def invoke(self, binding_id: str):
-        return self.channels.task_sessions_api.release(binding_id)
+        return services(self).task_sessions_api.release(binding_id)
 
 
 class ActivateTaskSession(Tool):
@@ -291,7 +293,7 @@ class ActivateTaskSession(Tool):
         )
 
     async def invoke(self, binding_id: str, expected_revision: int | None = None):
-        return self.channels.task_sessions_api.activate(
+        return services(self).task_sessions_api.activate(
             binding_id, expected_revision=expected_revision,
         )
 
@@ -309,7 +311,7 @@ class ResolveControlContext(Tool):
         )
 
     async def invoke(self, context_ref: str):
-        return self.channels.runtime_center_api.resolve_control_context(context_ref)
+        return services(self).runtime_center_api.resolve_control_context(context_ref)
 
 
 class ListExecutionSites(Tool):
@@ -326,7 +328,7 @@ class ListExecutionSites(Tool):
 
     async def invoke(self, project: str | None = None, category: str | None = None,
                      limit: int = 50, cursor: str | None = None):
-        return self.channels.runtime_center_api.list_execution_sites(
+        return services(self).runtime_center_api.list_execution_sites(
             project=project, category=category, limit=limit, cursor=cursor,
         )
 
@@ -344,7 +346,7 @@ class GetExecutionSite(Tool):
         )
 
     async def invoke(self, site_ref: str):
-        return self.channels.runtime_center_api.get_execution_site(site_ref)
+        return services(self).runtime_center_api.get_execution_site(site_ref)
 
 
 class GetExecutionProgress(Tool):
@@ -360,7 +362,7 @@ class GetExecutionProgress(Tool):
         )
 
     async def invoke(self, site_ref: str, after: str | None = None, limit: int = 20):
-        return self.channels.runtime_center_api.get_execution_progress(
+        return services(self).runtime_center_api.get_execution_progress(
             site_ref, after=after, limit=limit,
         )
 
@@ -377,14 +379,14 @@ class ProjectSessionOptions(Tool):
         )
 
     async def invoke(self, project: str | None = None):
-        page = self.channels.runtime_center_api.runtime_center(session_limit=50)
+        page = services(self).runtime_center_api.runtime_center(session_limit=50)
         selected = str(project or "").removeprefix("project://").strip()
         projects = [
             row for row in page.get("projects", [])
             if not selected or row.get("project") == selected
         ]
         workspaces = (
-            self.channels.project_workspace_api.list_workspace_instances(
+            services(self).project_workspace_api.list_workspace_instances(
                 project=selected, limit=100,
             ).get("workspaces", [])
             if selected else []
@@ -420,7 +422,7 @@ class StartProjectSession(Tool):
 
     async def invoke(self, project: str, workspace_ref: str,
                      provider_agent_ref: str, idempotency_key: str):
-        return self.channels.runtime_center_api.start_project_session(
+        return services(self).runtime_center_api.start_project_session(
             project, workspace_ref, provider_agent_ref, idempotency_key,
         )
 
@@ -439,7 +441,7 @@ class SendExecutionCommand(Tool):
     async def invoke(self, site_ref: str, message: str, idempotency_key: str,
                      expected_control_revision: int | None = None,
                      interrupt: bool = False):
-        return self.channels.task_execution_api.send_site_command(
+        return services(self).task_execution_api.send_site_command(
             site_ref, message, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision, interrupt=interrupt,
         )
@@ -462,7 +464,7 @@ class AnswerExecutionQuestion(Tool):
     async def invoke(self, site_ref: str, elicitation_ref: str, action: str,
                      idempotency_key: str,
                      content: dict | None = None):
-        return self.channels.task_execution_api.answer_site_question(
+        return services(self).task_execution_api.answer_site_question(
             site_ref, elicitation_ref, action=action,
             idempotency_key=idempotency_key, content=content,
         )
@@ -481,7 +483,7 @@ class SetExecutionCollaborationMode(Tool):
         )
 
     async def invoke(self, site_ref: str, mode: str, idempotency_key: str):
-        return self.channels.task_execution_api.set_site_collaboration_mode(
+        return services(self).task_execution_api.set_site_collaboration_mode(
             site_ref, mode, idempotency_key=idempotency_key,
         )
 
@@ -499,7 +501,7 @@ class InterruptExecution(Tool):
 
     async def invoke(self, site_ref: str, idempotency_key: str,
                      expected_control_revision: int | None = None):
-        return self.channels.task_execution_api.interrupt_site(
+        return services(self).task_execution_api.interrupt_site(
             site_ref, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision,
         )
@@ -520,7 +522,7 @@ class StopExecution(Tool):
                      expected_control_revision: int | None = None,
                      expected_task_revision: str | None = None,
                      reason: str = "Stopped by operator"):
-        return self.channels.task_execution_api.stop_site(
+        return services(self).task_execution_api.stop_site(
             site_ref, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision,
             expected_task_revision=expected_task_revision, reason=reason,
@@ -540,7 +542,7 @@ class ArchiveExecution(Tool):
 
     async def invoke(self, site_ref: str, idempotency_key: str,
                      archived: bool = True):
-        return self.channels.task_execution_api.archive_site(
+        return services(self).task_execution_api.archive_site(
             site_ref, idempotency_key=idempotency_key, archived=archived,
         )
 
@@ -558,7 +560,7 @@ class TakeOverAutomation(Tool):
 
     async def invoke(self, site_ref: str, expected_control_revision: int,
                      idempotency_key: str):
-        return self.channels.task_execution_api.take_over_site(
+        return services(self).task_execution_api.take_over_site(
             site_ref, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision,
         )
@@ -577,7 +579,7 @@ class ReturnToAutomation(Tool):
 
     async def invoke(self, site_ref: str, expected_control_revision: int,
                      idempotency_key: str):
-        return self.channels.task_execution_api.return_site(
+        return services(self).task_execution_api.return_site(
             site_ref, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision,
         )
@@ -598,7 +600,7 @@ class RetryExecution(Tool):
                      expected_task_revision: str,
                      idempotency_key: str,
                      reason: str = "Retry requested by operator"):
-        return self.channels.task_execution_api.retry_site(
+        return services(self).task_execution_api.retry_site(
             site_ref, idempotency_key=idempotency_key,
             expected_control_revision=expected_control_revision,
             expected_task_revision=expected_task_revision, reason=reason,

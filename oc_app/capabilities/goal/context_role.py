@@ -6,7 +6,7 @@ from oc_app.capabilities.context import ContextRole
 class GoalContextRole(ContextRole):
     def __init__(self) -> None:
         super().__init__(
-            channel="goal_api",
+            service="goal_api",
             description="Maintain long-lived knowledge that coordinates one Goal across projects.",
             instructions=(
                 "Use this Role for durable Goal summaries, journal entries, decisions, evidence, "

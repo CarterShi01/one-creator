@@ -59,6 +59,9 @@ class API:
         self.calls.append(("list_providers", arguments))
         return {"count": 1, "providers": [{"name": "skillopt-sleep"}]}
 
+    def overview(self):
+        return {"schema": "oc.external-tools/1", "count": 0, "external_tools": []}
+
     def list_runners(self, **arguments):
         self.calls.append(("list_runners", arguments))
         return {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]}
@@ -202,6 +205,7 @@ async def check() -> None:
         runtime_center_api=api,
         task_execution_api=api, task_sessions_api=api, automation_api=api,
         project_api=api,
+        external_tools_api=api,
     )
     app = build_module_route_api(channels, Auth())
     created = await request(app, "POST", "/v1/work/tasks", body={
@@ -223,6 +227,9 @@ async def check() -> None:
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
     assert (await request(app, "GET", "/v1/operations/catalog"))[1]["available"] is True
+    assert await request(app, "GET", "/v1/system/external-tools") == (
+        200, {"schema": "oc.external-tools/1", "count": 0, "external_tools": []},
+    )
     runners = await request(app, "GET", "/v1/automation/runners")
     assert runners == (200, {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]})
     assert api.calls[-1] == ("list_runners", {})

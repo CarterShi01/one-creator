@@ -25,25 +25,25 @@ def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_
     content_owner = os.environ.get("OC_DESK_OWNER")
     if not content_owner:
         raise ValueError("OpenViking content requires explicit OC_DESK_OWNER")
-    from .services import ApplicationServices
+    from .runtime import OcApplicationRuntime
     from .storage import configure_storage
     catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
 
-    class ConfiguredServices(ApplicationServices):
+    class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):
             super().__init__(storage_catalog=catalog, sql_runtime=runtime,
                              content_store=content_store, content_owner=content_owner)
 
-    application = replace(oc_application, channels=ConfiguredServices)
+    application = replace(oc_application, channels=ConfiguredRuntime)
     compiled = compile_application(application)
     mcp_surface = build_mcp_surface(compiled, options)
     authenticate = BearerAuthenticator(options.auth)
-    channels = compiled.index.channels
+    runtime_handle = compiled.index.channels
     return ServiceHost(
         compiled=compiled,
         server=mcp_surface.server,
         mcp=mcp_surface.application,
-        http=build_http_api(channels, authenticate),
+        http=build_http_api(runtime_handle.services, authenticate),
         authenticate=authenticate,
         security=transport_security(options, mcp_surface.transport),
     )
