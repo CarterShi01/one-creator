@@ -86,10 +86,10 @@ function SurfaceWorkspace({ route, active }: {
     || surface.surfaceId === "space.tasks"
     || surface.surfaceId.startsWith("space.project.");
   const isToday = surface.surfaceId === "today.attention";
-  const isKnowledge = surface.surfaceId === "space.memory" || surface.surfaceId === "knowledge.notebook";
-  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "knowledge.files" || surface.surfaceId === "system.health";
+  const isKnowledge = surface.surfaceId === "knowledge.memory" || surface.surfaceId === "knowledge.notebook";
+  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
   const isM6 = isToday || isKnowledge || isM6System;
-  const isM7Assistant = surface.surfaceId.startsWith("assistant.");
+  const isM7Assistant = surface.surfaceId === "chat.conversation" || surface.surfaceId === "automation.schedules";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
   const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className={`oc-next-surface${isM9Workbench ? " oc-next-surface--workbench" : ""}`}>
@@ -121,10 +121,10 @@ function MobileSheet({ label, onClose, children }: { readonly label: string; rea
 }
 
 function MobileNavigation({ active, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
-  const primary = navigationBranches.filter((item) => ["today", "assistant", "workbench", "space"].includes(item.id));
+  const primary = navigationBranches.filter((item) => ["today", "chat", "automation", "workbench"].includes(item.id));
   return <nav className="oc-next-mobile-nav" aria-label="手机主要导航">
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><span>{item.label.slice(0, 1)}</span><small>{item.label}</small></AppLink>)}
-    <button ref={moreButtonRef} type="button" aria-current={active === "knowledge" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
+    <button ref={moreButtonRef} type="button" aria-current={active === "space" || active === "knowledge" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
   </nav>;
 }
 
@@ -188,7 +188,7 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} /></div>}
       transientLayer={navigationOpen ? <MobileSheet label="业务导航" onClose={() => setNavigationOpen(false)}><div className="oc-next-context-sheet">
         <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
-      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>知识与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{navigationBranches.filter((item) => item.id === "knowledge" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.label.slice(0, 1)}</span><strong>{item.label}</strong></AppLink>)}</div></MobileSheet> : undefined}
+      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>空间、知识与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{navigationBranches.filter((item) => item.id === "space" || item.id === "knowledge" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.label.slice(0, 1)}</span><strong>{item.label}</strong></AppLink>)}</div></MobileSheet> : undefined}
     />
     <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>
     <MobileNavigation active={active} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />

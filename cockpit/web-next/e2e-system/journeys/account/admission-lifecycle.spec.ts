@@ -88,7 +88,7 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       await partner.getByRole("button", { name: "激活并进入" }).click();
       expect((await activated).status()).toBe(200);
       await expect(partner.getByRole("navigation", { name: "业务导航" })).toBeVisible();
-      await partner.goto("/?v=assistant");
+      await partner.goto("/?v=chat");
       await expect(partner.getByRole("heading", { level: 1, name: "Resident Hermes" })).toBeVisible();
       await expect(partner.getByRole("alert")).toContainText("会话索引暂不可达");
 

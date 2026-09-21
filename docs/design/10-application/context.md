@@ -137,7 +137,7 @@ Root 归属永远从依赖边派生，因此 Task Context URI 不含 Root id。�
 ### 2.3 查看与装载
 
 - 任务看板继续只展示 Root，不随列加载 Context。
-- Root 详情可直接打开 Root `spec.md` 或进入“空间 → 记忆 → 任务记录”。
+- Root 详情可直接打开 Root `spec.md` 或进入“知识 → 记忆 → 任务记录”。
 - 任务记录必须先选 Project，分页列出包含 archived 在内的 Root；选择 Root 后才读取完整 DAG，选择具体
   节点后才读取它的 Context 六文档。
 - Agent 只收到 Task ref 与 Context 根 ref，先 list 元数据再按需 read；禁止全项目正文预灌入 prompt。
@@ -162,7 +162,8 @@ durable/git/desk/projects/<project>/documents/<genre>/...
 ```
 
 对外仍使用 `project://...` 业务 ref；`desk://...` 只解释实际落点。Desk 由 OC durable Git 托管，因此没有
-原生 Git workspace 的项目也能获得可追踪、可备份的 Markdown 文档，并可在“系统 → 文件”中查看。
+原生 Git workspace 的项目也能获得可追踪、可备份的 Markdown 文档；OC 托管的 Desk 文档可在
+“知识 → 记忆 → 资料库”中查看。
 
 ### 3.2 Project Git 目标
 

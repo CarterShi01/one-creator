@@ -122,3 +122,4 @@
 | [0138](0138-cockpit-next-becomes-the-single-canonical-web.md) | Cockpit Next 接管唯一 canonical Web 并退役 Legacy | ✅ accepted | 2026-09-12 | founder | 取代 ['0132'] |
 | [0139](0139-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0140](0140-team-external-mcp-bindings-use-one-agentgateway-channel.md) | Team 外部 MCP 由原生 Role、固定合同和单一 AgentGatewayChannel 承载 | ✅ accepted | 2026-09-20 | founder, architect | 取代 ['0060'] |
+| [0141](0141-cockpit-chat-automation-top-level-and-unified-memory-navigation.md) | Cockpit 将聊天与自动化提升为一级入口，并统一记忆导航 | ✅ accepted | 2026-09-21 | founder |  |

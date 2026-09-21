@@ -11,8 +11,8 @@ import { mobileHref, navigateMobile, useMobileRoute, type MobileRoute } from "./
 function MobileNextShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
   const route = useMobileRoute();
   const scope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
-  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "对话" : "进行中"} · One Creator`; }, [route]);
-  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "对话", "Hermes"], ["work", "进行中", "Root"]];
+  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "聊天" : "进行中"} · One Creator`; }, [route]);
+  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "聊天", "Hermes"], ["work", "进行中", "Root"]];
   return <MobileContextProvider scope={scope}><main className="oc-mobile-next">
     <header className="oc-mobile-next__topbar"><a href="/m" aria-label="One Creator Mobile Next 首页">OC</a><div><strong>ONE CREATOR</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">

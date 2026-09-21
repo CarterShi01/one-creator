@@ -108,7 +108,7 @@ source refs；它写入 Root 的 `spec.md`，不复制成新的 WorkItem 对象�
   从 Project 任务页进入就回该 Project 的 Root 看板并保留搜索与当前 Root，不能统一跳往 Project 概览。
 - Project 概览只读取各状态的有界计数，不为显示几个数字加载整块 Board。
 
-工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。“空间 → 记忆
+工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。“知识 → 记忆
 → 任务记录”使用按 Project 分页的 Root 历史投影，包含 archived，但仍不建立历史任务库。前端筛选、
 分页游标和选中状态都只是 URL/Query 状态，不反写业务对象。
 

@@ -15,7 +15,7 @@ const chapters = {
   planning: { file: "07-plan-and-track-work.html", title: "从一句意图到可验收工作" },
   interactive: { file: "08-interactive-work.html", title: "使用交互式 Agent" },
   automatic: { file: "09-automatic-work.html", title: "让 OC 自动执行" },
-  assistant: { file: "10-resident-assistant.html", title: "使用常驻助理与自动化" },
+  assistant: { file: "10-resident-assistant.html", title: "使用聊天与自动化" },
   knowledge: { file: "11-information-and-knowledge.html", title: "信息、文件、记忆与知识" },
   team: { file: "12-team.html", title: "团队能力与治理" },
   recovery: { file: "13-recovery.html", title: "诊断、恢复与安全退出" },
@@ -25,8 +25,7 @@ const chapters = {
 function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   const p = route.params;
   if (surfaceId === "today.attention") return chapters.today;
-  if (surfaceId === "assistant.chat") return chapters.assistant;
-  if (surfaceId.startsWith("assistant.")) return chapters.assistant;
+  if (surfaceId === "chat.conversation" || surfaceId === "automation.schedules") return chapters.assistant;
   if (surfaceId === "workbench.center") return p.runtime_view === "schedules" ? chapters.automatic : chapters.interactive;
   if (surfaceId === "workbench.execution") {
     return p.lane === "automation" ? chapters.automatic : chapters.interactive;
@@ -37,7 +36,8 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "space.project.intent") return chapters.project;
   if (surfaceId === "space.project.tasks" || surfaceId === "space.tasks") return chapters.planning;
   if (["space.project.memory", "space.project.documents", "space.project.knowledge"].includes(surfaceId)
-    || surfaceId === "space.memory" || surfaceId.startsWith("knowledge.")) return chapters.knowledge;
+    || surfaceId.startsWith("knowledge.")) return chapters.knowledge;
+  if (surfaceId === "system.integrations") return chapters.knowledge;
   if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
   if (surfaceId === "system.connections") {
     return p.connection_view === "members" || p.connection_view === "programs" ? chapters.owner : chapters.machine;

@@ -27,7 +27,7 @@ async function capture(page: Page, name: string) {
 
 test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=assistant");
+  await page.goto("/?v=chat");
   await expect(page.getByRole("heading", { name: "Resident Hermes" })).toBeVisible();
 
   const topbar = page.locator(".oc-system-top-bar");
@@ -45,7 +45,7 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   await expect(page.getByRole("button", { name: "展开业务导航" })).toBeVisible();
   await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(64);
   await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1376);
-  await expect(page).toHaveURL(/v=assistant/);
+  await expect(page).toHaveURL(/v=chat/);
 });
 
 test("level two unfolds inside the left tree and Team alone adds horizontal level three", async ({ page }) => {
@@ -73,7 +73,7 @@ test("Space and Knowledge keep the requested second-level information architectu
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/?v=map&kind=tasks");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["目标", "项目", "任务", "团队", "记忆", "架构"]);
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["目标", "项目", "任务", "团队", "架构"]);
   await expect(navigation.getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
   const taskTabs = page.getByRole("navigation", { name: "任务工作视角" });
   await expect(taskTabs.getByRole("link")).toHaveText(["任务看板", "执行 DAG"]);
@@ -95,7 +95,7 @@ test("Space and Knowledge keep the requested second-level information architectu
   await expect(page).toHaveURL(/task_scope=project%3Aalgorithm_practice/);
   await page.getByRole("link", { name: "返回任务看板" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
-  await page.goto("/?v=map&kind=memory");
+  await page.goto("/?v=memory&memory_view=long-term");
   await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "长期记忆" })).toBeVisible();
   const memoryOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
@@ -104,17 +104,18 @@ test("Space and Knowledge keep the requested second-level information architectu
   await page.goto("/?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
-  await page.goto("/?v=memory&knowledge=files");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["文件", "笔记"]);
-  await expect(navigation.getByRole("link", { name: "文件" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { level: 1, name: "文件" })).toBeVisible();
+  await page.goto("/?v=memory");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["记忆", "笔记"]);
+  await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "资料库" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "记忆工作视角" }).getByRole("link")).toHaveText(["资料库", "长期记忆", "任务记录"]);
   const filesOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
   expect(filesOrder.indexOf("oc-floorplan__identity")).toBeLessThan(filesOrder.indexOf("oc-floorplan__toolbar"));
   expect(filesOrder.indexOf("oc-floorplan__toolbar")).toBeLessThan(filesOrder.indexOf("oc-floorplan__canvas"));
   await page.goto("/?v=onboarding&system=infra");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "文件" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
 });
 
 test("Desk uses the same index-reader proportions as Notebook", async ({ page }) => {
@@ -135,7 +136,7 @@ test("Desk uses the same index-reader proportions as Notebook", async ({ page })
   expect(notebookOrder.indexOf("oc-floorplan__identity")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__tertiary-navigation"));
   expect(notebookOrder.indexOf("oc-floorplan__tertiary-navigation")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__canvas"));
   const notebook = await proportions();
-  await page.goto("/?v=memory&knowledge=files&desk_path=inbox%2Fbrief.txt");
+  await page.goto("/?v=memory&desk_path=inbox%2Fbrief.txt");
   const desk = await proportions();
 
   expect(desk).toEqual(notebook);
@@ -152,10 +153,10 @@ test("mobile Team keeps the selected graph node detail in the reading flow", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("Assistant has no false level-three navigation and keeps its session index in content", async ({ page }) => {
+test("Chat has no false level-three navigation and keeps its session index in content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=assistant&assistant_session=session-m7");
-  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /对话/ })).toHaveAttribute("aria-current", "page");
+  await page.goto("/?v=chat&assistant_session=session-m7");
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /聊天/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
   const index = page.locator(".oc-m7-session-index");
   const workspace = page.locator(".oc-context-shell__workspace");
@@ -257,7 +258,7 @@ test("System Connections separates operational status, onboarding, program acces
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=onboarding");
-  const connections = page.getByRole("navigation", { name: "连接工作视角" });
+  const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
   await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具"]);
   await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
@@ -324,7 +325,7 @@ test("desktop business tree scrolls independently while the OC version stays fix
   await page.setViewportSize({ width: 1440, height: 560 });
   await page.goto("/?v=map&kind=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["助理", "工作台", "知识", "系统"]) {
+  for (const label of ["工作台", "知识", "系统"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();
   }
   const scroll = page.locator(".oc-application-navigation__scroll");

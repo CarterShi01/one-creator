@@ -21,11 +21,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: assistant.chat
-    title: 助理 / 对话
-    canonical_route: "/?v=assistant&assistant=chat"
-    legacy_match: "v=assistant&assistant=chat"
-    route_params: [v, assistant, assistant_session, assistant_target]
+  - id: chat.conversation
+    title: 聊天
+    canonical_route: "/?v=chat"
+    legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
+    route_params: [v, assistant_session, assistant_target]
     floorplan: F8-conversation
     reads: [assistant.capabilities, assistant.sessions, assistant.session, assistant.run, assistant.events]
     actions: [assistant.turn, assistant.message, assistant.stop, assistant.approve, assistant.clarify]
@@ -33,27 +33,15 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: assistant.automation
-    title: 助理 / 自动化
-    canonical_route: "/?v=assistant&assistant=automation"
+  - id: automation.schedules
+    title: 自动化
+    canonical_route: "/?v=automation"
     legacy_match: "v=assistant&assistant=automation|v=cron"
-    route_params: [v, assistant, job]
+    route_params: [v, job]
     floorplan: F3-index-reader
     reads: [automation, cron.job, cron.runs, cron.output]
     actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
     priority: 41
-    migration: migrate
-    status: complete
-
-  - id: assistant.capabilities
-    title: 助理 / 能力与连接
-    canonical_route: "/?v=assistant&assistant=capabilities"
-    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
-    route_params: [v, assistant, capability]
-    floorplan: F4-hierarchy-browser
-    reads: [information.connections]
-    actions: []
-    priority: 42
     migration: migrate
     status: complete
 
@@ -261,18 +249,6 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.memory
-    title: 空间 / 记忆
-    canonical_route: "/?v=map&kind=memory"
-    legacy_match: "v=memory&knowledge absent|memory"
-    route_params: [v, kind, memory_view, project, root, task, doc, q]
-    floorplan: F3-index-reader
-    reads: [knowledge, memory.read]
-    actions: [notebook.capture]
-    priority: 21
-    migration: migrate
-    status: complete
-
   - id: space.architecture
     title: 空间 / 架构
     canonical_route: "/?v=map&kind=architecture"
@@ -285,13 +261,13 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: knowledge.files
-    title: 知识 / 文件
-    canonical_route: "/?v=memory&knowledge=files"
-    legacy_match: "v=onboarding&system=files|v=desk"
-    route_params: [v, knowledge, desk_path]
-    floorplan: F4-hierarchy-browser
-    reads: [desk.list, desk.stat, desk.read]
+  - id: knowledge.memory
+    title: 知识 / 记忆
+    canonical_route: "/?v=memory"
+    legacy_match: "v=memory&knowledge=files|v=map&kind=memory|v=onboarding&system=files|v=desk"
+    route_params: [v, knowledge, memory_view, desk_path, project, root, task, doc, q]
+    floorplan: F3-index-reader
+    reads: [desk.list, desk.stat, desk.read, knowledge, memory.read]
     actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
     priority: 22
     migration: migrate
@@ -310,7 +286,7 @@ surfaces:
     status: complete
 
   - id: system.connections
-    title: 系统 / 连接
+    title: 系统 / 接入与权限
     canonical_route: "/?v=onboarding&system=connections"
     legacy_match: "v=onboarding&system=connections"
     route_params: [v, system, connection_view]
@@ -318,6 +294,18 @@ surfaces:
     reads: [system, hands]
     actions: [admission.activate, admission.bootstrap-owner, auth.request-reset, auth.reset-password, account.issue-password-reset, hand.issue, hand.revoke]
     priority: 23
+    migration: migrate
+    status: complete
+
+  - id: system.integrations
+    title: 系统 / 信息集成
+    canonical_route: "/?v=onboarding&system=integrations"
+    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
+    route_params: [v, system, capability]
+    floorplan: F4-hierarchy-browser
+    reads: [information.connections]
+    actions: []
+    priority: 24
     migration: migrate
     status: complete
 

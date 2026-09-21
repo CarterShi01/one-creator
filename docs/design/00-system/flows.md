@@ -37,7 +37,7 @@ read 专属上下文，并在完成前遵循该 Role 声明的 Publication。
 
 ## Resident Hermes
 
-Hermes 可由 IM/webhook、原生 cron 或 Cockpit「助理」对话唤醒。Cockpit 对话创建和继续的是唯一
+Hermes 可由 IM/webhook、原生 cron 或 Cockpit 一级「聊天」唤醒。Cockpit 聊天创建和继续的是唯一
 Resident 的普通 native Session，session/transcript/live event 归 Hermes Home；OC App 只认证调用者、
 编译允许的入口上下文并提供 MCP 业务门面，不保存第二份 Conversation。
 

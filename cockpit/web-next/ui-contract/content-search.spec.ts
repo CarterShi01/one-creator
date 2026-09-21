@@ -12,7 +12,7 @@ test("Desk semantic search is explicit, preserves scope and opens the original f
       { ref: "desk://alice/inbox/brief.txt", name: "brief.txt", path: "inbox/brief.txt", snippet: "匹配正文片段", score: 0.8 },
     ] } });
   });
-  await page.goto("/?v=memory&knowledge=files");
+  await page.goto("/?v=memory");
   await page.getByRole("searchbox").fill("topic");
   await page.getByRole("button", { name: "语义", exact: true }).click();
   expect(searches).toBe(0);
@@ -30,7 +30,7 @@ test("Memory semantic search shows unavailable without local fallback", async ({
     searches++;
     return route.fulfill({ status: 503, json: { error: "source_unavailable", detail: "正文服务暂不可用，请检查服务配置与就绪状态。" } });
   });
-  await page.goto("/?v=map&kind=memory");
+  await page.goto("/?v=memory&memory_view=long-term");
   await page.getByRole("button", { name: "语义", exact: true }).click();
   await page.getByRole("searchbox").fill("topic");
   expect(searches).toBe(0);
@@ -59,7 +59,7 @@ test("Memory search Task and project-context hits read through their original ow
     reads.push(new URL(route.request().url()).searchParams.get("ref")!);
     return route.fulfill({ json: { ref: projectRef, content: "Project owner 原文", truncated: false } });
   });
-  await page.goto("/?v=map&kind=memory");
+  await page.goto("/?v=memory&memory_view=long-term");
   await page.getByRole("button", { name: "语义", exact: true }).click();
   await page.getByRole("searchbox").fill("topic");
   await page.getByRole("button", { name: "搜索", exact: true }).click();

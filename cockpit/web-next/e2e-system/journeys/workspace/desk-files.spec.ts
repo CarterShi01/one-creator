@@ -32,7 +32,7 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
 
   try {
     await test.step("C070 从可见控件创建隔离目录", async () => {
-      await enter(page, "/?v=memory&knowledge=files", "文件");
+      await enter(page, "/?v=memory", "资料库");
       await page.getByRole("button", { name: "新建目录" }).click();
       await page.getByLabel("新目录名").fill(directory);
       const created = page.waitForResponse((response) => response.request().method() === "POST"

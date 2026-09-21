@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；助理对话经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；一级聊天经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-09-21"
 owns: [cockpit]
 ---
 
@@ -37,10 +37,11 @@ Shell 只读取 `/api/me`。各路由独立查询：今日 `/api/overview`，工
 DAG route 保存进入来源并准确返回原全局或 Project 看板；完整结构合同见
 [`20-modules/work.md`](../20-modules/work.md)。
 
-「空间 → 记忆」包含“长期记忆 / 任务记录”两个三级入口。任务记录先选 Project，分页列出包含 archived 的
-Root；只在选中 Root 后加载 DAG，只在选中节点后读取 Context 正文。Root 详情中的“事项说明/完整任务记录”
-直接进入同一链路。Project 详情新增“项目文档”，展示六文种开关和 Desk/Git 单写目标；Git 文种只显示已
-确认 workspace 与原生相对路径，不让 Panel 假装能读远端仓库正文。Desk 文件仍只在“系统 → 文件”浏览。
+「知识 → 记忆」统一承载“资料库 / 长期记忆 / 任务记录”三个三级入口。资料库是 principal 级可管理文件树；
+长期记忆是全局与 Project 的筛选后复用材料；任务记录是一次执行的工作与归档证据。任务记录先选 Project，
+分页列出包含 archived 的 Root；只在选中 Root 后加载 DAG，只在选中节点后读取 Context 正文。三者共用
+OpenViking 正文 provider，但各自的 owner、授权、可信度和写入动作不合并。Root 详情中的“事项说明/完整任务
+记录”直接进入同一链路。Project 详情的“项目文档”继续展示六文种开关和 Desk/Git 单写目标。
 
 `/api/overview` 是唯一允许跨少量领域组合的首屏接口，只回答当前主线、待决策和活跃工作；它不返回全站
 Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只表示本次请求的组合时间，不承诺跨
@@ -81,13 +82,13 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 一级“消息”从 Founder Communication 的持久 Inbox Pull 全部开放 Signal；Panel 不再在 overview GET 中扫描
 Runtime Center、Task 列、Operations 或 Notebook 来临时猜消息。`mode/blocking` 决定待处理或状态更新，
 `subject_refs` 决定资源页关联；source-resolved Signal 只能回源处理，个人 triage 不能冒充解决。
-一级“助理”代表秘书本身。助理二级页依次为“对话 / 自动化 / 能力与连接”：对话连接 Conversation Hermes，自动化
-管理 OC Schedule，能力与连接读取 Information API，展示 Information Hermes、InfoInteractionOfficer 及其
-入站、处理、工具面与出站连接。
+一级导航依次包含“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。“聊天”连接 Conversation Hermes；
+“自动化”管理 OC Schedule。Information 的能力目录迁入“系统 → 信息集成”，展示 Information Hermes、
+InfoInteractionOfficer 及其入站、处理、工具面与出站连接。
 
 Cockpit 有两个不冲突的 Agent 入口：
 
-- 「助理」对话经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
+- 「聊天」经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
   路径，固定使用唯一常驻 Hermes 的普通 native Session；与 Hermes WebUI 共用 Agent、Home、SOUL、
   记忆和工具面。Hermes 拥有 session、transcript 与 live event，Panel 和 OC App 都不保存第二份对话事实。
 - 「工作台」包含「运行中心」与「执行现场」两个子页；执行现场仍由浏览器直连 Omnigent，用于任意交互式
@@ -100,20 +101,21 @@ FounderSignal 的“去聊天”只向 Assistant 提交 `message://founder-signa
 对话入口，不暴露 Workbench 快捷按钮；pending context 直到用户实际发送文字或语音才进入同一个 Resident
 Session，active run 的后续 queue 消息继续携带该 context。
 
-「系统与设置」收口「连接 / 文件 / 健康 / 系统架构」四个子页。文件不再占用一级导航；系统架构包含
-Runtime 与 Architecture 两个 MCP Role 图谱命令面。
+「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、Agent、
+程序凭据、成员与权限；“信息集成”管理 Information 的输入渠道、处理能力和输出渠道。两者不合并成一张
+列表，因为前者是 OC 的安全准入边界，后者是外部信息流的业务集成目录。
 
-「连接」中的“外部工具”读取 `/api/system/external-tools`，展示 binding、Role ref、稳定 route、声明/观测
+「接入与权限」中的“外部工具”读取 `/api/system/external-tools`，展示 binding、Role ref、稳定 route、声明/观测
 工具数、ready/degraded/unavailable/contract-drift 和最近成功。它是 Team binding 与 Runtime observation 的
 只读投影，不是 Team Resource、Machine 或修复控制台；手动刷新只重读状态。机器页面继续回答基础设施身份，
 Team 页面继续回答业务责任，两者不会因同一次 Windows 操作而合并。
 
-助理请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
+聊天请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。
 业务对象写入权威仍属 OC App，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
-「助理」同时收口自动化页面与 Information 能力/连接投影。自动化仍调用 OC Schedule Module；能力页只读取
-Information 声明和实时 identity，不从 Conversation Hermes 或 Operations 全景复制组件库存。
+自动化仍调用 OC Schedule Module；“系统 → 信息集成”只读取 Information 声明和实时 identity，不从
+Conversation Hermes 或 Operations 全景复制组件库存。
 
 完整合同与迁移计划见
 [`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。

@@ -35,7 +35,7 @@ class NotebookFounderSignals:
                 summary=f"笔记收件箱积压 {pending} 条，尚未归档",
                 guide="交给 Notebook 园丁归档，或进入 Notebook 自行整理。",
                 evidence_ref={"label": "Notebook inbox", "href": _SUBJECT},
-                action_ref={"label": "去助理整理", "href": "/?v=assistant&assistant=chat"},
+                action_ref={"label": "去聊天整理", "href": "/?v=chat"},
                 subject_refs=(_SUBJECT,),
                 occurred_at=observed_at,
             )

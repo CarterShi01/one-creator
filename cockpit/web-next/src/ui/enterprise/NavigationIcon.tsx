@@ -1,4 +1,5 @@
 import {
+  AutomationIcon,
   BarsIcon,
   BookOpenIcon,
   CogIcon,
@@ -11,11 +12,12 @@ import {
   WifiIcon,
 } from "@patternfly/react-icons";
 
-export type NavigationIconName = "today" | "assistant" | "workbench" | "space" | "knowledge" | "system" | "menu" | "account" | "logout" | "online";
+export type NavigationIconName = "today" | "chat" | "automation" | "workbench" | "space" | "knowledge" | "system" | "menu" | "account" | "logout" | "online";
 
 const icons = {
   today: HomeAltIcon,
-  assistant: CommentsIcon,
+  chat: CommentsIcon,
+  automation: AutomationIcon,
   workbench: TasksIcon,
   space: CubesIcon,
   knowledge: BookOpenIcon,

@@ -198,7 +198,7 @@ export async function mockM8OperationsApi(page: Page) {
     if (path.endsWith("/learning") && route.request().method() === "GET") {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({
         tasks: [], recommendations: [],
-        sources: [{ id: "resident-assistant", label: "对话 Tab 历史 Session", status: "ready" }],
+        sources: [{ id: "resident-assistant", label: "聊天 Tab 历史 Session", status: "ready" }],
         scheduler: { name: "hermes-team-ops", status: "configured", resident: false },
       }) });
       return;

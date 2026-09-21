@@ -15,23 +15,23 @@ actions:
   - { id: admission.bootstrap-owner, surface: app.admission, kind: write, method: POST, endpoint: /api/bootstrap, authority: account-bootstrap, risk: critical, migration: migrate, note: "Fragment-only one-time install secret; Account permanently closes after the first user." }
   - { id: account.issue-password-reset, surface: system.connections, kind: write, method: POST, endpoint: /api/members/password-reset, authority: account-recovery, risk: critical, migration: migrate, note: "One-time link material; never persist in client state or logs." }
 
-  - { id: assistant.turn, surface: assistant.chat, kind: write, method: POST, endpoint: /api/assistant/turns, authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.message, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/messages", authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.stop, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/stop", authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.approve, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/approval", authority: resident-hermes, risk: high, migration: migrate }
-  - { id: assistant.clarify, surface: assistant.chat, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/clarification", authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.turn, surface: chat.conversation, kind: write, method: POST, endpoint: /api/assistant/turns, authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.message, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/messages", authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.stop, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/stop", authority: resident-hermes, risk: medium, migration: migrate }
+  - { id: assistant.approve, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/approval", authority: resident-hermes, risk: high, migration: migrate }
+  - { id: assistant.clarify, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/clarification", authority: resident-hermes, risk: medium, migration: migrate }
 
   - { id: triage.mark, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
   - { id: triage.restore, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
   - { id: triage.restore-all, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
   - { id: triage.prune, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
 
-  - { id: cron.create, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.update, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.run, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
-  - { id: cron.enable, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.disable, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.delete, surface: assistant.automation, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+  - { id: cron.create, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.update, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.run, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+  - { id: cron.enable, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.disable, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.delete, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
 
   - { id: project.documents.policy-update, surface: space.project.documents, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
   - { id: project.knowledge-decision, surface: space.project.knowledge, kind: write, method: POST, endpoint: "/api/projects/{project}/knowledge/promotions/{promotionId}/decision", authority: project-module, risk: high, migration: migrate }
@@ -52,11 +52,11 @@ actions:
   - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: /api/hands, authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
   - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/api/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
 
-  - { id: desk.write, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.mkdir, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
-  - { id: desk.move, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.trash, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
-  - { id: desk.restore, surface: knowledge.files, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.write, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.mkdir, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
+  - { id: desk.move, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
+  - { id: desk.trash, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
+  - { id: desk.restore, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
 
   - { id: notebook.capture, surface: shared.capture, kind: write, method: POST, endpoint: /api/notebook/capture, authority: notebook-owner, risk: medium, migration: migrate }
   - { id: notebook.manage, surface: knowledge.notebook, kind: write, method: POST, endpoint: /api/notebook-assistant/turns, authority: notebook-hermes, risk: high, migration: migrate, note: "Conversational CRUD is executed by the constrained Notebook Hermes through OC MCP." }

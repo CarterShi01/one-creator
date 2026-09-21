@@ -50,7 +50,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(28);
+  expect(SURFACE_MANIFEST).toHaveLength(27);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
@@ -67,9 +67,8 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 test("every product surface resolves to one same-origin handbook journey", () => {
   const expected = new Map<string, string>([
     ["today.attention", "06-daily-loop.html"],
-    ["assistant.chat", "10-resident-assistant.html"],
-    ["assistant.automation", "10-resident-assistant.html"],
-    ["assistant.capabilities", "10-resident-assistant.html"],
+    ["chat.conversation", "10-resident-assistant.html"],
+    ["automation.schedules", "10-resident-assistant.html"],
     ["workbench.center", "08-interactive-work.html"],
     ["workbench.execution", "08-interactive-work.html"],
     ["space.goals.index", "03-direction.html"],
@@ -87,11 +86,11 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["space.team.review", "12-team.html"],
     ["space.team.run", "12-team.html"],
     ["space.team.object", "12-team.html"],
-    ["space.memory", "11-information-and-knowledge.html"],
     ["space.architecture", "12-team.html"],
-    ["knowledge.files", "11-information-and-knowledge.html"],
+    ["knowledge.memory", "11-information-and-knowledge.html"],
     ["knowledge.notebook", "11-information-and-knowledge.html"],
     ["system.connections", "02-connect-machine.html"],
+    ["system.integrations", "11-information-and-knowledge.html"],
     ["system.health", "13-recovery.html"],
     ["system.infrastructure", "13-recovery.html"],
   ]);
@@ -107,8 +106,8 @@ test("every product surface resolves to one same-origin handbook journey", () =>
 });
 
 test("route patches apply the registered history policy", () => {
-  expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=assistant&assistant=capabilities");
-  expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("assistant.capabilities");
+  expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=onboarding&system=integrations");
+  expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.integrations");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=onboarding");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=onboarding&connection_view=add");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");

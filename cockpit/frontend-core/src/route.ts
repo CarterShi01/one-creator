@@ -50,11 +50,8 @@ export function parseRoute(input: string | URL): RouteSnapshot {
 function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly RouteParam[] {
   const v = params.v ?? "home";
   if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
-  if (v === "assistant") {
-    if (params.assistant === "automation") return ["v", "assistant", "job"];
-    if (params.assistant === "capabilities") return ["v", "assistant", "capability"];
-    return ["v", "assistant", "assistant_session", "assistant_target"];
-  }
+  if (v === "chat") return ["v", "assistant_session", "assistant_target"];
+  if (v === "automation") return ["v", "job"];
   if (v === "workbench") {
     return params.workbench === "execution"
       ? ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]
@@ -63,39 +60,45 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "map") {
     if (params.kind === "goals") return ["v", "kind", "area", "q", "f", "obj"];
     if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
-    if (params.kind === "memory") return ["v", "kind", "memory_view", "project", "root", "task", "doc", "q"];
     if (params.kind === "projects") return ["v", "kind", "area", "obj", "dim", "group", "q", "ptab", "intent", "doc", "promotion", "genre", "path", "task"];
     if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_node", "team_task", "obj"];
     if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "area", "obj"];
   }
   if (v === "memory") {
-    if (params.knowledge === "files") return ["v", "knowledge", "desk_path"];
-    return params.notebook === "agent"
+    if (params.knowledge === "notebook") return params.notebook === "agent"
       ? ["v", "knowledge", "notebook", "notebook_session"]
       : ["v", "knowledge", "notebook", "note"];
+    return ["v", "knowledge", "memory_view", "desk_path", "project", "root", "task", "doc", "q"];
   }
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
     : params.system === "health" ? ["v", "system", "source", "health_view"]
+    : params.system === "integrations" ? ["v", "system", "capability"]
     : ["v", "system", "connection_view"];
   return ["v"];
 }
 
 function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   if (!params.v && params.today_view === "connections") {
-    params.v = "assistant";
-    params.assistant = "capabilities";
+    params.v = "onboarding";
+    params.system = "integrations";
     delete params.today_view;
+  }
+  if (params.v === "assistant") {
+    if (params.assistant === "automation") params.v = "automation";
+    else if (params.assistant === "capabilities") {
+      params.v = "onboarding";
+      params.system = "integrations";
+    } else params.v = "chat";
+    delete params.assistant;
   }
   switch (params.v) {
     case "act":
-      params.v = "assistant";
-      params.assistant = "chat";
+      params.v = "chat";
       break;
     case "cron":
-      params.v = "assistant";
-      params.assistant = "automation";
+      params.v = "automation";
       break;
     case "runtime-center":
       params.v = "workbench";
@@ -118,7 +121,8 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       break;
     case "desk":
       params.v = "memory";
-      params.knowledge = "files";
+      params.knowledge = "memory";
+      params.memory_view = "library";
       break;
     case "storage":
       params.v = "onboarding";
@@ -128,14 +132,24 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
     params.lens = "review";
   }
-  if (params.v === "memory" && (!params.knowledge || params.knowledge === "memory")) {
-    params.v = "map";
-    params.kind = "memory";
-    delete params.knowledge;
+  if (params.v === "map" && params.kind === "memory") {
+    params.v = "memory";
+    params.knowledge = "memory";
+    params.memory_view = params.memory_view === "tasks" ? "tasks" : "long-term";
+    delete params.kind;
+  }
+  if (params.v === "memory" && params.knowledge === "files") {
+    params.knowledge = "memory";
+    params.memory_view = "library";
+  } else if (params.v === "memory" && params.knowledge === "memory" && !params.memory_view) {
+    // The former explicit knowledge=memory route opened long-term Memory.
+    // The new library default intentionally uses /?v=memory without this marker.
+    params.memory_view = "long-term";
   }
   if (params.v === "onboarding" && params.system === "files") {
     params.v = "memory";
-    params.knowledge = "files";
+    params.knowledge = "memory";
+    params.memory_view = "library";
     delete params.system;
   }
   if (params.v === "map" && params.kind === "infra") {
@@ -151,16 +165,12 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
 }
 
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
-  const acceptedViews = new Set(["home", "assistant", "workbench", "map", "memory", "onboarding"]);
+  const acceptedViews = new Set(["home", "chat", "automation", "workbench", "map", "memory", "onboarding"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (!params.v) {
     if (!new Set(["attention", "external", "updates", "direction"]).has(params.today_view ?? "attention")) params.today_view = "attention";
     if ((params.today_view ?? "attention") === "attention") delete params.today_view;
-  }
-  if (params.v === "assistant") {
-    if (!new Set(["chat", "automation", "capabilities"]).has(params.assistant ?? "chat")) params.assistant = "chat";
-    if ((params.assistant ?? "chat") === "chat") delete params.assistant;
   }
   if (params.v === "workbench") {
     if (!new Set(["center", "execution"]).has(params.workbench ?? "center")) params.workbench = "center";
@@ -173,13 +183,19 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     }
   }
   if (params.v === "map") {
-    if (!new Set(["goals", "projects", "tasks", "team", "memory", "architecture"]).has(params.kind ?? "goals")) params.kind = "goals";
+    if (!new Set(["goals", "projects", "tasks", "team", "architecture"]).has(params.kind ?? "goals")) params.kind = "goals";
     params.kind ??= "goals";
     if (params.kind === "projects" && params.dim === "category") delete params.dim;
     if (params.kind === "team" && (params.lens ?? "panorama") === "panorama") delete params.lens;
     if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
   }
-  if (params.v === "memory" && !new Set(["files", "notebook"]).has(params.knowledge ?? "")) params.knowledge = "files";
+  if (params.v === "memory" && !new Set(["memory", "notebook"]).has(params.knowledge ?? "memory")) params.knowledge = "memory";
+  if (params.v === "memory" && (params.knowledge ?? "memory") === "memory") {
+    params.knowledge = "memory";
+    if (!new Set(["library", "long-term", "tasks"]).has(params.memory_view ?? "library")) params.memory_view = "library";
+    if ((params.memory_view ?? "library") === "library") delete params.memory_view;
+    delete params.knowledge;
+  }
   if (params.v === "memory" && params.knowledge === "notebook") {
     if (!params.notebook && params.notebook_session) params.notebook = "agent";
     if (!new Set(["agent", "source"]).has(params.notebook ?? "source")) params.notebook = "source";
@@ -187,6 +203,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "onboarding") {
     if ((params.system ?? "connections") === "connections") delete params.system;
+    if (!new Set(["connections", "integrations", "health", "infra"]).has(params.system ?? "connections")) delete params.system;
     if (!new Set(["add", "programs", "external-tools", "members"]).has(params.connection_view ?? "machines")) delete params.connection_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage", "connections"]).has(params.health_view ?? "sources")) params.health_view = "sources";

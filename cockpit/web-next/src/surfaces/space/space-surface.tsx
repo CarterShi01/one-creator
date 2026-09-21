@@ -58,7 +58,7 @@ function workbenchHref(session: string, project: string, task: string, origin: s
 }
 
 export function taskMemoryHref(project: string, root: string, task: string, doc?: string): string {
-  const params = new URLSearchParams({ v: "map", kind: "memory", memory_view: "tasks", project, root, task });
+  const params = new URLSearchParams({ v: "memory", memory_view: "tasks", project, root, task });
   if (doc) params.set("doc", doc);
   return `/?${params.toString()}`;
 }

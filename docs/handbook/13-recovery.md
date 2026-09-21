@@ -19,7 +19,7 @@
 
 ### 机器离线或 Agent 不可用
 
-打开“系统 → 连接 → 机器与 Agent”，选择目标机器的“诊断”。根据 binary missing、needs auth、version too low 或连接失败分别处理。Agent 厂商登录只在目标机器完成。
+打开“系统 → 接入与权限 → 机器与 Agent”，选择目标机器的“诊断”。根据 binary missing、needs auth、version too low 或连接失败分别处理。Agent 厂商登录只在目标机器完成。
 
 ### Project 找不到 Workspace
 

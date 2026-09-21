@@ -55,7 +55,7 @@ async function createLiveExecutionSite(page: import("@playwright/test").Page): P
   const origin = new URL(page.url()).origin;
   registerOwnedResource({
     kind: "task", ref: `task://${project}/${taskId}`, project, task_id: taskId,
-    experience_link: `${origin}/?v=assistant&assistant_target=${encodeURIComponent(target)}`,
+    experience_link: `${origin}/?v=chat&assistant_target=${encodeURIComponent(target)}`,
   });
   return target;
 }
@@ -77,7 +77,7 @@ test("J13 Founder 从 PC 对话携带消息或执行现场上下文进入同一 
       ? await createLiveExecutionSite(page)
       : "execution://system-e2e/task-2/session-1";
     await test.step("C120 深链保留执行上下文，并以同一 Resident 会话入口开始", async () => {
-      await enter(page, `/?v=assistant&assistant_target=${encodeURIComponent(target)}`, "Resident Hermes");
+      await enter(page, `/?v=chat&assistant_target=${encodeURIComponent(target)}`, "Resident Hermes");
       await page.getByRole("button", { name: "＋ 新会话" }).click();
       await expect(page).toHaveURL(new RegExp(`assistant_target=${encodeURIComponent(target).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
       await checkpoint(page, testInfo, timeline, {

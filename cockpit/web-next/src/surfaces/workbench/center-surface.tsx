@@ -63,7 +63,7 @@ function ProjectControls({ policy, page, busy, onQueue }: { readonly policy: Pro
 }
 
 function ResourceDetail({ resource, page, busy, onQueue }: { readonly resource: RuntimeResource | undefined; readonly page: RuntimeCenterPage; readonly busy: boolean; readonly onQueue: (action: PendingAction) => void }) {
-  if (!resource) return <aside className="oc-m9-detail"><span>RUNTIME CONFIGURATION</span><h2>选择一项运行配置</h2><p>这里是管理员配置；机器与 Agent 的日常连接状态请到“系统 → 连接”查看。</p></aside>;
+  if (!resource) return <aside className="oc-m9-detail"><span>RUNTIME CONFIGURATION</span><h2>选择一项运行配置</h2><p>这里是管理员配置；机器与 Agent 的日常连接状态请到“系统 → 接入与权限”查看。</p></aside>;
   const runner = resource.kind === "runner" ? resource.source as RuntimeCenterPage["runners"][number] : null;
   const project = resource.kind === "project" ? resource.source as ProjectAutomationPolicyView : null;
   return <aside className="oc-m9-detail"><span>{kindLabel[resource.kind]} · {resource.state}</span><h2>{resource.title}</h2><code>{resource.ref}</code><p>{resource.relation}</p><dl>{Object.entries(resource.facts).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value == null ? "unknown" : String(value)}</dd></div>)}</dl>

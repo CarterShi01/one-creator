@@ -8,27 +8,19 @@ import { F3IndexReader } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { knowledgeApi, knowledgeQueries, queryKeys, spaceQueries } from "@/query";
 import { ChatSurface } from "../assistant/chat-surface";
+import { MemoryLibrarySurface } from "../system/system-surface";
+import { MemoryTabs, memoryHref } from "./memory-navigation";
 import "./knowledge-surface.css";
 
 function href(kind: "memory" | "notebook", selected?: string): string {
-  const params = kind === "memory"
-    ? new URLSearchParams({ v: "map", kind: "memory" })
-    : new URLSearchParams({ v: "memory", knowledge: "notebook" });
-  if (selected) params.set(kind === "memory" ? "doc" : "note", selected);
+  if (kind === "memory") return memoryHref("long-term", { doc: selected });
+  const params = new URLSearchParams({ v: "memory", knowledge: "notebook" });
+  if (selected) params.set("note", selected);
   return `/?${params.toString()}`;
 }
 
 function taskRecordHref(values: { project?: string; root?: string; task?: string; doc?: string }): string {
-  const params = new URLSearchParams({ v: "map", kind: "memory", memory_view: "tasks" });
-  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
-  return `/?${params.toString()}`;
-}
-
-function MemoryTabs({ active, onNavigate }: { readonly active: "long-term" | "tasks"; readonly onNavigate: (href: string) => void }) {
-  return <PageTabs label="记忆层级" current={active} onNavigate={onNavigate} items={[
-    { id: "long-term", label: "长期记忆", href: href("memory") },
-    { id: "tasks", label: "任务记录", href: taskRecordHref({}) },
-  ]} />;
+  return memoryHref("tasks", values);
 }
 
 function notebookHref(view: "agent" | "source", selected?: string): string {
@@ -82,8 +74,8 @@ function LongTermMemorySurface({ page, route, onNavigate }: { readonly page: Kno
   const projectSelected = /^project:\/\/([^/]+)\/context\/memory\//.exec(selected);
   const body = useQuery({ ...knowledgeQueries.memory(selected), enabled: memorySelected });
   const projectBody = useQuery({ ...spaceQueries.document(projectSelected?.[1] ?? "", selected), enabled: Boolean(projectSelected) });
-  return <F3IndexReader label="空间记忆" state={page.memory === null ? "unavailable" : sourceState(page, "memory")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
-    identity={<IdentityBand eyebrow="Space · Memory" title="长期记忆" meta={<span>{page.memory === null ? "索引不可达" : `${rows.length} 份已授权材料`} · 正文按需读取</span>} />}
+  return <F3IndexReader label="长期记忆" state={page.memory === null ? "unavailable" : sourceState(page, "memory")} onRetry={() => window.location.reload()} route={{ canonicalHref: href("memory"), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "knowledge-title" }}
+    identity={<IdentityBand eyebrow="Knowledge · Memory · Long-term" title="长期记忆" meta={<span>{page.memory === null ? "索引不可达" : `${rows.length} 份已授权材料`} · 正文按需读取</span>} />}
     tertiaryNavigation={<MemoryTabs active="long-term" onNavigate={onNavigate} />}
     secondary={<section className="oc-m6-bound-index"><label><span>{searchMode === "name" ? "查找长期记忆" : "检索已授权记忆（含任务记录）"}</span><input type="search" maxLength={2000} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${rows.length} 份材料`} /></label>
     <div role="group" aria-label="记忆查找模式"><button type="button" aria-pressed={searchMode === "name"} onClick={() => setSearchMode("name")}>名称</button><button type="button" aria-pressed={searchMode === "semantic"} onClick={() => setSearchMode("semantic")}>语义</button>{searchMode === "semantic" ? <button type="button" disabled={!query.trim() || search.isFetching} onClick={() => { if (query.trim() === submitted) void search.refetch(); else setSubmitted(query.trim()); }}>搜索</button> : null}</div>
@@ -112,7 +104,7 @@ function TaskRecordsSurface({ page, route, onNavigate }: { readonly page: Knowle
   const projectTitle = projects.find((item) => item.slug === project)?.title ?? project;
   const boardPending = Boolean(project) && records.isPending;
   return <F3IndexReader label="任务记录" state={records.isError || dag.isError || context.isError ? "partial" : "normal"} route={{ canonicalHref: taskRecordHref({ project }), detailParam: "doc", selectionActive: Boolean(task), restorationKey: "task-record-title" }} onNavigate={onNavigate}
-    identity={<IdentityBand eyebrow="Space · Memory · Task records" title="任务记录" meta={<span>{project ? `${projectTitle} · ${roots.length} 件已载入` : "先选择项目"} · 按 Root Task 组织</span>} />}
+    identity={<IdentityBand eyebrow="Knowledge · Memory · Task records" title="任务记录" meta={<span>{project ? `${projectTitle} · ${roots.length} 件已载入` : "先选择项目"} · 按 Root Task 组织</span>} />}
     tertiaryNavigation={<MemoryTabs active="tasks" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m6-task-record-toolbar"><label><span>项目</span><select value={project} onChange={(event) => onNavigate(taskRecordHref({ project: event.target.value }))}><option value="">选择项目</option>{projects.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></label>{projectsQuery.hasNextPage ? <button type="button" onClick={() => void projectsQuery.fetchNextPage()}>加载更多项目</button> : null}</div>}
     secondary={<section className="oc-m6-task-record-index">{!project ? <p>选择项目后，这里按完整任务列出执行记录。</p> : boardPending ? <p>正在读取任务记录…</p> : !roots.length ? <p>这个项目还没有可查看的完整任务。</p> : <>{roots.map((item) => <div key={item.id} data-active={root === item.id || undefined}><button type="button" onClick={() => onNavigate(taskRecordHref({ project, root: item.id, task: item.id }))}><small>ROOT #{item.id} · {item.status}</small><strong>{item.title}</strong><em>{item.dag.size ?? 1} TASK</em></button>{root === item.id && dag.data ? <div>{dag.data.cards.map((node) => <button type="button" key={node.id} aria-current={task === node.id || undefined} onClick={() => onNavigate(taskRecordHref({ project, root: item.id, task: node.id }))}><span>#{node.id}{node.id === dag.data!.root_id ? " · ROOT" : ""}</span><strong>{node.title}</strong></button>)}</div> : null}</div>)}{records.hasNextPage ? <button type="button" onClick={() => void records.fetchNextPage()} disabled={records.isFetchingNextPage}>{records.isFetchingNextPage ? "正在加载…" : "加载更多任务记录"}</button> : null}</>}</section>}
@@ -177,10 +169,10 @@ function KnowledgeDataSurface({ surfaceId, route, onNavigate }: { readonly surfa
   const notebook = surfaceId === "knowledge.notebook";
   const tasks = route.params.memory_view === "tasks";
   if (page.isPending || page.isError) return <F3IndexReader
-    label={notebook ? "人的笔记" : tasks ? "任务记录" : "空间记忆"}
+    label={notebook ? "人的笔记" : tasks ? "任务记录" : "长期记忆"}
     state={page.isError ? "error" : "loading"}
     route={{ canonicalHref: notebook ? notebookHref("source") : tasks ? taskRecordHref({}) : href("memory"), restorationKey: notebook ? "knowledge-title" : tasks ? "task-record-title" : "knowledge-title" }}
-    identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook" : tasks ? "Space · Memory · Task records" : "Space · Memory"} title={notebook ? "人的笔记" : tasks ? "任务记录" : "长期记忆"} meta={<span>{page.isError ? "知识索引暂不可达" : "正在读取知识索引"}</span>} />}
+    identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook" : tasks ? "Knowledge · Memory · Task records" : "Knowledge · Memory · Long-term"} title={notebook ? "人的笔记" : tasks ? "任务记录" : "长期记忆"} meta={<span>{page.isError ? "知识索引暂不可达" : "正在读取知识索引"}</span>} />}
     tertiaryNavigation={notebook ? <NotebookTabs active="source" onNavigate={onNavigate} /> : <MemoryTabs active={tasks ? "tasks" : "long-term"} onNavigate={onNavigate} />}
     {...(page.isError ? { onRetry: () => void page.refetch() } : {})}
   />;
@@ -191,6 +183,9 @@ function KnowledgeDataSurface({ surfaceId, route, onNavigate }: { readonly surfa
 }
 
 export function M6KnowledgeSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  if (surfaceId === "knowledge.memory" && (route.params.memory_view ?? "library") === "library") {
+    return <MemoryLibrarySurface route={route} onNavigate={onNavigate} />;
+  }
   if (surfaceId === "knowledge.notebook" && route.params.notebook === "agent") {
     return <ChatSurface route={route} onNavigate={onNavigate} variant="notebook" tertiaryNavigation={<NotebookTabs active="agent" onNavigate={onNavigate} />} />;
   }

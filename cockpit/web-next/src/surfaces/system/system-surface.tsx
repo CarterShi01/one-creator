@@ -10,6 +10,8 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type DeskEntry, type MembersPage } from "@/query";
 import "./system-surface.css";
 import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
+import { InformationConnections } from "../assistant/information-connections";
+import { MemoryTabs, memoryHref } from "../knowledge/memory-navigation";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -19,9 +21,7 @@ function systemHref(kind: "connections" | "health", parameter?: { key: string; v
 }
 
 function filesHref(path?: string): string {
-  const params = new URLSearchParams({ v: "memory", knowledge: "files" });
-  if (path) params.set("desk_path", path);
-  return `/?${params.toString()}`;
+  return memoryHref("library", { desk_path: path });
 }
 
 function healthHref(view: "sources" | "storage" | "connections", source?: string): string {
@@ -59,7 +59,7 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const principal = useQuery(probeQueries.principal());
   const canManageAccounts = principal.data?.principal?.permissions?.includes("account.manage") === true;
   const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "machines";
-  const navigation = <PageTabs label="连接工作视角" current={view} onNavigate={onNavigate} items={[
+  const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
     { id: "add", label: "接入新机器", href: systemHref("connections", { key: "connection_view", value: "add" }) },
     { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
@@ -217,7 +217,7 @@ type SortKey = "name" | "size" | "mtime";
 interface TrashReceipt { readonly trashId: string; readonly path: string; }
 
 function FilesIdentity({ meta }: { readonly meta: string }) {
-  return <IdentityBand eyebrow="Knowledge · Files" title="文件" meta={<span>{meta}</span>} />;
+  return <IdentityBand eyebrow="Knowledge · Memory · Library" title="资料库" meta={<span>{meta}</span>} />;
 }
 
 function decodeDeskFile(file: { readonly content?: string; readonly encoding?: "utf-8" | "base64" } | undefined): string {
@@ -225,7 +225,7 @@ function decodeDeskFile(file: { readonly content?: string; readonly encoding?: "
   return file.encoding === "base64" ? `[binary base64]\n${file.content ?? ""}` : file.content ?? "";
 }
 
-function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+export function MemoryLibrarySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
   const desk = useQuery(systemQueries.desk());
   const target = route.params.desk_path ?? "";
@@ -259,9 +259,9 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
       return String(a.name ?? "").localeCompare(String(b.name ?? ""));
     });
   }, [listing.data?.entries, query, sort]);
-  if (desk.isPending) return <F3IndexReader label="知识文件" state="loading" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="正在读取个人 Desk" />} />;
-  if (desk.isError) return <F3IndexReader label="知识文件" state="error" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="个人 Desk 暂不可达" />} onRetry={() => void desk.refetch()} />;
-  if (desk.data.desk === null) return <F3IndexReader label="知识文件" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="当前身份没有可用的 Desk" />} onRetry={() => void desk.refetch()} />;
+  if (desk.isPending) return <F3IndexReader label="记忆资料库" state="loading" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="正在读取个人资料库" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} />;
+  if (desk.isError) return <F3IndexReader label="记忆资料库" state="error" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="个人资料库暂不可达" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} onRetry={() => void desk.refetch()} />;
+  if (desk.data.desk === null) return <F3IndexReader label="记忆资料库" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="当前身份没有可用的资料库" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} onRetry={() => void desk.refetch()} />;
   const resolving = Boolean(target) && stat.isPending;
   const missing = Boolean(target) && !stat.isPending && !stat.isError && (!stat.data?.ok || !targetEntry);
   const failure = stat.error ?? listing.error ?? body.error;
@@ -286,9 +286,10 @@ function FilesSurface({ route, onNavigate }: { readonly route: RouteSnapshot; re
       return result;
     });
   };
-  return <F3IndexReader label="知识文件" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
+  return <F3IndexReader label="记忆资料库" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
     identity={<FilesIdentity meta={`${listing.data?.entries?.length ?? 0} 个当前目录条目 · ${desk.data.desk.root_ref}`} />}
-    toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="Desk 路径"><button type="button" onClick={() => navigatePath("")}>Desk</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
+    tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />}
+    toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="资料库路径"><button type="button" onClick={() => navigatePath("")}>资料库</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
       <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
     secondary={<section className="oc-m6-file-index"><header><label><span>{searchMode === "name" ? "在本目录查找" : "检索当前目录及子目录正文"}</span><input type="search" maxLength={2000} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchMode === "name" ? "文件名" : "描述要查找的内容"} /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>
       <div role="group" aria-label="文件查找模式"><button type="button" aria-pressed={searchMode === "name"} onClick={() => setSearchMode("name")}>名称</button><button type="button" aria-pressed={searchMode === "semantic"} onClick={() => setSearchMode("semantic")}>语义</button>{searchMode === "semantic" ? <button type="button" disabled={!query.trim() || search.isFetching} onClick={() => { const next = { query: query.trim(), path: directory }; if (next.query === submitted.query && next.path === submitted.path) void search.refetch(); else setSubmitted(next); }}>搜索</button> : null}</div>
@@ -330,7 +331,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 }
 
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  if (surfaceId === "knowledge.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "system.integrations") return <InformationConnections route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
   return <ConnectionsSurface route={route} onNavigate={onNavigate} />;
 }

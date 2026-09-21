@@ -17,9 +17,8 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["assistant.chat", "F8-conversation", ["v", "assistant", "assistant_session", "assistant_target"]],
-  ["assistant.automation", "F3-index-reader", ["v", "assistant", "job"]],
-  ["assistant.capabilities", "F4-hierarchy-browser", ["v", "assistant", "capability"]],
+  ["chat.conversation", "F8-conversation", ["v", "assistant_session", "assistant_target"]],
+  ["automation.schedules", "F3-index-reader", ["v", "job"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.goals.index", "F3-list-object", ["v", "kind", "area", "q", "f", "obj"]],
@@ -37,11 +36,11 @@ const surfaces = [
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
-  ["space.memory", "F3-index-reader", ["v", "kind", "memory_view", "project", "root", "task", "doc", "q"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
-  ["knowledge.files", "F4-hierarchy-browser", ["v", "knowledge", "desk_path"]],
+  ["knowledge.memory", "F3-index-reader", ["v", "knowledge", "memory_view", "desk_path", "project", "root", "task", "doc", "q"]],
   ["knowledge.notebook", "F8-conversation", ["v", "knowledge", "notebook", "notebook_session", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
+  ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
 ] as const;
@@ -76,16 +75,14 @@ export interface SurfaceResolution {
 function surfaceId(route: RouteSnapshot): string {
   const p = route.params;
   if (!p.v) return "today.attention";
-  if (p.v === "assistant") {
-    if (p.assistant === "automation") return "assistant.automation";
-    if (p.assistant === "capabilities") return "assistant.capabilities";
-    return "assistant.chat";
-  }
+  if (p.v === "chat") return "chat.conversation";
+  if (p.v === "automation") return "automation.schedules";
   if (p.v === "workbench") return p.workbench === "execution" ? "workbench.execution" : "workbench.center";
-  if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.files";
+  if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.memory";
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
     if (p.system === "infra") return "system.infrastructure";
+    if (p.system === "integrations") return "system.integrations";
     return "system.connections";
   }
   if (p.v === "map") {
@@ -107,7 +104,6 @@ function surfaceId(route: RouteSnapshot): string {
       if (p.lens === "run") return "space.team.run";
       return "space.team.panorama";
     }
-    if (p.kind === "memory") return "space.memory";
     if (p.kind === "architecture") return "space.architecture";
   }
   return "today.attention";

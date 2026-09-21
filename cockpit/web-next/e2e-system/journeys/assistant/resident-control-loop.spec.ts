@@ -16,7 +16,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
 
   try {
     await test.step("C040 新建一条 Provider-native Resident Session", async () => {
-      await enter(page, "/?v=assistant", "Resident Hermes");
+      await enter(page, "/?v=chat", "Resident Hermes");
       await page.getByRole("button", { name: "＋ 新会话" }).click();
       await expect(page.getByRole("heading", { name: "有什么需要我替你处理？" })).toBeVisible();
       await composer().fill("请演练一次需要 Founder 批准的 review，并保留收据");
