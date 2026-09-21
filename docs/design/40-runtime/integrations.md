@@ -52,6 +52,11 @@ Bearer，因此 `GITHUB_PERSONAL_ACCESS_TOKEN` 只进入 agentgateway 的 backen
 OC App、Hand、Team 声明、合同或 leaf 容器环境。20 个既有 OC typed tools 保持稳定业务名称，由 adapter
 翻译到官方合并后的 `pull_request_read`、`issue_read/issue_write`、`actions_get/actions_list` 等合同。
 
+Cointent 是 Beijing EXPOSED 区独立运营的 Streamable HTTP leaf。OC 只保存其四个 Contexture wire tools 的
+冻结合同；`HumanAgentCoIntent` 独占对应 binding。生产 token 从 Beijing 的 mode-0600 部署环境单向配置到
+核心 agentgateway，不进入 OC App、Hand、Team、snapshot 或日志。各 backend secret 独立可选；缺少 GitHub
+PAT 不能阻止 Cointent route 启动，反之亦然。
+
 ## 3. Host 与 Worker
 
 Host 管启动、监听、认证、health 和 adapter mount；Worker 管周期、重试、批量扫描与长 I/O。Prefect worker

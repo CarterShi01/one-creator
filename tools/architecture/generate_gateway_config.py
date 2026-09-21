@@ -100,6 +100,7 @@ def _selftest() -> int:
             f"/bindings/{name}" in by_path
             for name in ("context7", "github-mcp", "playwright")
         ),
+        "Cointent binding 进入 gateway": "/bindings/cointent" in by_path,
         "每条 binding route 都是单 target": all(
             len(route["backends"][0]["mcp"]["targets"]) == 1
             for route in binding_routes.values()

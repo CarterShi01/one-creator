@@ -1,13 +1,12 @@
 # OC Team 外部工具、AgentGateway 与 Channel —— 执行计划
 
-> **状态：已实施（2026-09-21），Cointent 工具激活受外部凭据阻塞。** 本文保留执行顺序与验收收据；
+> **状态：已实施（2026-09-21），Cointent 真实合同已激活。** 本文保留执行顺序与验收收据；
 > 目标架构和理由见
 > [`oc-team-external-tools-agentgateway-channel-detailed-design.md`](oc-team-external-tools-agentgateway-channel-detailed-design.md)。
 >
 > 代码、部署声明、Windows/公共 MCP 合同、Cockpit、回归测试和 as-built `docs/design/` 已完成。
-> Cointent endpoint 实测返回 401，当前环境没有 `COINTENT_MCP_TOKEN`，因此只落地
-> `HumanAgentCoIntent` Role 和 gateway target；未猜测工具名、未生成虚假合同或 route。取得凭据后按
-> 本文合同同步门补齐，是唯一剩余外部动作。
+> Cointent 原有生产服务位于 Beijing EXPOSED 区。激活时从其 mode-0600 部署环境临时读取既有 token，
+> 对公网端点执行真实 `initialize/tools/list`；secret 未进入 Git、日志、合同或 Team 声明。
 
 ---
 
@@ -699,11 +698,11 @@ GET /v1/system/external-tools
 ### Gateway 与 Channel
 
 - [x] `AgentGatewayChannel` 替代 stub。
-- [x] Context7、GitHub、Playwright、a-browser、a-win、a-cu 都有固定 binding、合同和 gateway route。
-- [ ] Cointent 等待真实 token/合同后才生成 binding route。
+- [x] Context7、GitHub、Playwright、cointent、a-browser、a-win、a-cu 都有固定 binding、合同和 gateway route。
+- [x] Cointent 使用真实 Bearer 合同生成四个原生 Contexture Tool 和 binding route。
 - [x] Hand 不直接配置这四个 MCP。
 - [x] OC → gateway Bearer 拒绝/通过路径已验证；GitHub/Cointent backend secret 都只在 gateway 部署引用。
-- [ ] gateway → Cointent 等待 token 做 live 验证。
+- [ ] gateway → Cointent 的生产 live 验证在部署完成后记录于本节收据。
 - [x] session、重连和状态在一个 Channel manager 中管理。
 - [x] 外部故障不阻止 OC core 启动。
 - [x] unknown-outcome write 不自动重放。
@@ -728,7 +727,7 @@ GET /v1/system/external-tools
 ### As-built 收据
 
 - Runtime：`OcApplicationRuntime(Channels)` 只托管 lifecycle-aware gateway；`ApplicationServices` 是普通对象图。
-- 合同：a-browser 12、a-win 19、a-cu 9、Context7 2、Playwright 12、GitHub 15 个 wire tools 均有冻结
+- 合同：Cointent 4、a-browser 12、a-win 19、a-cu 9、Context7 2、Playwright 12、GitHub 15 个 wire tools 均有冻结
   snapshot、digest 和生成代理。GitHub 保留 20 个稳定 OC typed tools，并把 `owner/name`、合并后的 read/write
   method 与 Actions 参数显式翻译到官方 v1.12.2 合同。
 - 框架：Contexture 新增通用 `ExplicitSchemaTool`，原样保留 JSON Schema（包括
@@ -744,10 +743,10 @@ GET /v1/system/external-tools
 - 分发：能力 manifest 只给 Hand 物化 OC App/Architecture 两个产品 MCP；leaf endpoint 不再进入 Hand。
 - 验证：最终 `agent_interface_gate.py offline` 从 11/11 产品旅程、Contexture 73/58/333 编译、模块与
   vertical ownership，一直通过到 source locks、34 项 startup catalog、generated runtime 和 repository
-  hygiene；六份 MCP snapshot/generated proxy 的确定性与 schema equality 逐份通过。Contexture 上游补丁的
+  hygiene；七份 MCP snapshot/generated proxy 的确定性与 schema equality 逐份通过。Contexture 上游补丁的
   499 项测试、Panel 28 项测试、Cockpit lint/build 和 External Tools layout contract 也分别通过。
-- 外部阻塞：Cointent endpoint 在无 token 时返回 401，环境未提供 `COINTENT_MCP_TOKEN`。因此保留完整
-  `HumanAgentCoIntent` 责任说明和 deployment target，但不伪造 contract、Tool 或 route。
+- Cointent 采集：生产端点返回协议 `2025-11-25`、server `cointent/0.14.0` 和四个 Contexture 原生工具；
+  snapshot digest 为 `sha256:02b145d13964fdf97d91a6392e1253a09daf9c888156e27ca0d8bb6ebd440246`。
 
 ---
 

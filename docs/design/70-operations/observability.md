@@ -49,8 +49,9 @@ External Tool 状态是只读内存投影，不落新表：`declared`、`warming
 Panel 只透传到 `/api/system/external-tools`。错误先清洗 Authorization/Bearer/token，页面不展示参数或 secret。
 声明工具数与观测工具数分开；不可达不是 0 个工具，合同漂移不是普通网络失败。
 
-Operations 图把 `github-mcp` 落到 core 的官方 HTTP provider，把 a-browser/a-win/a-cu 分别落到三条
-Windows socat bridge；`host.docker.internal` 只是容器访问宿主 bridge 的地址，不是一个无主外部服务。
+Operations 图把 `github-mcp` 落到 core 的官方 HTTP provider，把 `cointent` 落到 Beijing 公网 leaf，
+把 a-browser/a-win/a-cu 分别落到三条 Windows socat bridge；`host.docker.internal` 只是容器访问宿主
+bridge 的地址，不是一个无主外部服务。
 External Tools 可以因此区分“静态合同已声明”和“本次启动因 credential/leaf 不可达而 unavailable”。
 
 Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：Role/Skill 进入次数、Tool 调用次数、

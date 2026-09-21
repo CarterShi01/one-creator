@@ -88,6 +88,30 @@ binds:
           - mcp.tool.target == "github-mcp" && mcp.tool.name == "search_issues"
     - matches:
       - path:
+          pathPrefix: /bindings/cointent
+      backends:
+      - mcp:
+          targets:
+          - name: cointent
+            mcp:
+              host: https://cointent.enjoyapier.cloud/mcp
+            policies:
+              backendAuth:
+                key:
+                  value: $COINTENT_MCP_TOKEN
+      policies:
+        apiKey:
+          keys:
+          - key: $OC_GATEWAY_TOKEN
+          mode: strict
+        mcpAuthorization:
+          rules:
+          - mcp.tool.target == "cointent" && mcp.tool.name == "contexture_discover"
+          - mcp.tool.target == "cointent" && mcp.tool.name == "contexture_invoke"
+          - mcp.tool.target == "cointent" && mcp.tool.name == "contexture_invoke_read_only"
+          - mcp.tool.target == "cointent" && mcp.tool.name == "contexture_open"
+    - matches:
+      - path:
           pathPrefix: /bindings/a-browser
       backends:
       - mcp:

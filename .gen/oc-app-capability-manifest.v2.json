@@ -392,6 +392,35 @@
       "server": "mcp-server://oc-app"
     },
     {
+      "contract_digest": "sha256:02b145d13964fdf97d91a6392e1253a09daf9c888156e27ca0d8bb6ebd440246",
+      "description": "team/HumanAgentCoIntent via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_discover",
+          "wire_name": "contexture_discover"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_invoke",
+          "wire_name": "contexture_invoke"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_invoke_read_only",
+          "wire_name": "contexture_invoke_read_only"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_open",
+          "wire_name": "contexture_open"
+        }
+      ],
+      "ref": "team://binding/cointent",
+      "route": "/bindings/cointent",
+      "server": "mcp-server://oc-app"
+    },
+    {
       "contract_digest": "sha256:0e980c3e4229b17b5db984706fa34ea345d4cbd1de2f675b1159aafb83468970",
       "description": "team/windows-vps-operation/browser via AgentGatewayChannel",
       "operations": [
@@ -619,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:5b4f0d14248508473607bed0de43b17ad7e7fec513b64c85306e9a441a74b776",
+  "content_digest": "sha256:616501f02181a8fc3772553469615a03c892eab99c413deac8c1f48ccf84dcbc",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1764,6 +1793,38 @@
       "ref": "oc-app://tool/schedule/update-schedule",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/HumanAgentCoIntent/contexture_discover",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_discover",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/HumanAgentCoIntent/contexture_invoke",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_invoke",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/HumanAgentCoIntent/contexture_invoke_read_only",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_invoke_read_only",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/HumanAgentCoIntent/contexture_open",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/HumanAgentCoIntent/contexture_open",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "team/architect/look-up-library-docs",
@@ -3347,5 +3408,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:2da67e9049b382d72828e55935b37c7e50a100c3a57476064a7f39a77e73047e"
+  "source_revision": "sha256:5c7371c8849668ec27a981d69c8bcb8c70d44d1705d6cafd39f0efbf9f64607b"
 }

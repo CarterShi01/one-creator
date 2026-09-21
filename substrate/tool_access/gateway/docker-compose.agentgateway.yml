@@ -15,7 +15,9 @@ services:
     command: ["-f", "/config.yaml"]
     environment:
       OC_GATEWAY_TOKEN: ${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
-      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:?GitHub MCP PAT required}
+      # Each backend secret is independent: an unavailable GitHub leaf must not
+      # prevent Cointent or any other binding from starting.
+      GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_PERSONAL_ACCESS_TOKEN:-}
       COINTENT_MCP_TOKEN: ${COINTENT_MCP_TOKEN:-}
     volumes:
       - ./config.yaml:/config.yaml:ro

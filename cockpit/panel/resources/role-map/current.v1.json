@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:cb850763e7a32fe366176d0902ff9b63b9151f2675992bb9689203d879ace3cf",
+  "content_digest": "sha256:2374e547b1c9ab614ac6a03448f6ab1deff6ea4814a2807e8aa3282f1b5f81c8",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 72,
         "skill": 47,
-        "tool": 336
+        "tool": 340
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -6246,7 +6246,110 @@
               "roles": [],
               "skills": [],
               "sources": [],
-              "tools": [],
+              "tools": [
+                {
+                  "description": "List the top-level capabilities this server serves, as short routing cards. Most are roles: open the one that matches the task; its sub-roles arrive with it, one level at a time, so a large tree costs only the branch you enter. A role card is a name, a sentence, and the ref that opens it — instructions and what a role holds arrive on opening, never here.",
+                  "input_schema": {
+                    "properties": {},
+                    "title": "contexture_discoverArguments",
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "contexture_discover",
+                  "read_only": true,
+                  "ref": "team/HumanAgentCoIntent/contexture_discover",
+                  "uses": []
+                },
+                {
+                  "description": "Run a tool that changes something. Use this for every tool whose card says read_only: false. The ref and arguments come from that card. A read-only tool is refused here, so that a host can tell the two apart before a human is asked to approve anything.",
+                  "input_schema": {
+                    "properties": {
+                      "arguments": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Arguments"
+                      },
+                      "ref": {
+                        "title": "Ref",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ref"
+                    ],
+                    "title": "contexture_invokeArguments",
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "contexture_invoke",
+                  "read_only": false,
+                  "ref": "team/HumanAgentCoIntent/contexture_invoke",
+                  "uses": []
+                },
+                {
+                  "description": "Run a tool that leaves the world unchanged. Use this for every tool whose card says read_only: true. The ref and arguments come from that card. A tool that is not read-only is refused here.",
+                  "input_schema": {
+                    "properties": {
+                      "arguments": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null,
+                        "title": "Arguments"
+                      },
+                      "ref": {
+                        "title": "Ref",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ref"
+                    ],
+                    "title": "contexture_invoke_read_onlyArguments",
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "contexture_invoke_read_only",
+                  "read_only": true,
+                  "ref": "team/HumanAgentCoIntent/contexture_invoke_read_only",
+                  "uses": []
+                },
+                {
+                  "description": "Open one role, skill or tool by ref. Opening a role returns its instructions and a card for every skill, tool and sub-role it holds, each with the ref that opens it and each tool with the schema needed to call it. Opening a skill returns its complete procedure, available here and nowhere else. A tool's card is already complete, so run the tool rather than opening it. Pass a ref taken from a card; never assemble one.",
+                  "input_schema": {
+                    "properties": {
+                      "ref": {
+                        "title": "Ref",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ref"
+                    ],
+                    "title": "contexture_openArguments",
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "contexture_open",
+                  "read_only": true,
+                  "ref": "team/HumanAgentCoIntent/contexture_open",
+                  "uses": []
+                }
+              ],
               "uses": []
             },
             {

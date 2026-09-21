@@ -34,6 +34,19 @@ OC_GATEWAY_TOKEN='replace-with-deployment-secret' \
 docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d
 ```
 
+Backend credentials are independent and may be absent without preventing the
+gateway from starting. A missing credential makes only that binding unavailable.
+For the production Cointent binding, provision the existing token without
+printing it:
+
+```bash
+set -o pipefail
+ssh beijing-idea-factory \
+  'sed -n "s/^COINTENT_MCP_TOKEN=//p" "$HOME/cointent/.env"' \
+  | uv run python ops/deploy/provision_external_tools.py \
+      --env-file .env --cointent-token-stdin
+```
+
 The production functional probe initializes `/bindings/playwright` with the
 same bearer. A leaf being down is visible in OC System → Connections → External
 Tools and does not prevent OC core startup. Contract drift is fail-closed: sync

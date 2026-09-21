@@ -14,6 +14,7 @@ from oc_app.bootstrap.services import ApplicationServices
 from oc_app.capabilities.team.external_mcp.binding import McpBinding
 from oc_app.capabilities.team.external_mcp.catalog import declared_bindings
 from oc_app.capabilities.team.external_mcp.curated import CURATED_BINDINGS
+from oc_app.capabilities.team.profiles.human_agent_co_intent import HumanAgentCoIntent
 from oc_app.capabilities.team.profiles.windows_vps_operation import WindowsVpsOperation
 from oc_app.capabilities.team.tools import allow_lists
 from oc_app.capabilities.team.tools import github as github_tools
@@ -73,7 +74,22 @@ def _check_declaration_ownership() -> None:
     bindings = declared_bindings()
     assert set(WindowsVpsOperation.mcp_bindings).isdisjoint(CURATED_BINDINGS)
     assert set(CURATED_BINDINGS).issubset(bindings)
+    assert set(HumanAgentCoIntent.mcp_bindings).issubset(bindings)
     assert set(WindowsVpsOperation.mcp_bindings).issubset(bindings)
+
+    cointent = HumanAgentCoIntent()
+    assert {tool.name for tool in cointent.tools} == {
+        "contexture_discover",
+        "contexture_open",
+        "contexture_invoke_read_only",
+        "contexture_invoke",
+    }
+    binding = HumanAgentCoIntent.mcp_bindings[0]
+    assert binding.role_ref == "team/HumanAgentCoIntent"
+    assert binding.exposure == "native-all"
+    assert {tool["name"] for tool in binding.load_contract()["tools"]} == {
+        tool.name for tool in cointent.tools
+    }
 
     contract_root = Path(__file__).parents[1] / "capabilities/team/external_mcp/contracts"
     for binding in bindings:

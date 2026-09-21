@@ -50,5 +50,5 @@ checkout/IDE/session 的 MCP 由 Hand 管理。非 MCP 后台只有在存在共�
 MCP 实现，三者不形成归属替代。三个 MCP 统一位于该 Profile 的 browser/windows-ui/computer-use 子 Role；
 本轮完整开放合同工具，不建立普通/特权目录。
 
-`HumanAgentCoIntent` 是独立业务 Role。其生产工具只能从带 Bearer 的真实 Cointent 合同生成；缺少凭据时
-保留 Role 与部署 target，但不得猜测工具名或伪造 snapshot。
+`HumanAgentCoIntent` 是独立业务 Role。其生产工具只能从带 Bearer 的真实 Cointent 合同生成；当前合同由
+Beijing 部署的生产端点认证采集，四个 Contexture 原生入口通过 `native-all` binding 只挂在该 Role 下。

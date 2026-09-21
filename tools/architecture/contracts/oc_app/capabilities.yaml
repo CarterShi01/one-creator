@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
 as_of: 2026-09-21
 compiled_baseline:
-  git_sha: 66e1a729
+  git_sha: 3eae06a9
   command: uv run contexture inspect --all --json
-  expected_tool_count: 336
+  expected_tool_count: 340
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -329,6 +329,10 @@ tools:
   - {ref: team/qa/wait-for, read_only: false}
   - {ref: team/security/look-up-library-docs, read_only: true}
   - {ref: team/security/resolve-library-id, read_only: true}
+  - {ref: team/HumanAgentCoIntent/contexture_discover, read_only: true}
+  - {ref: team/HumanAgentCoIntent/contexture_invoke, read_only: false}
+  - {ref: team/HumanAgentCoIntent/contexture_invoke_read_only, read_only: true}
+  - {ref: team/HumanAgentCoIntent/contexture_open, read_only: true}
   - {ref: team/windows-vps-operation/browser/browser_click, read_only: false}
   - {ref: team/windows-vps-operation/browser/browser_fill_form, read_only: false}
   - {ref: team/windows-vps-operation/browser/browser_hover, read_only: false}

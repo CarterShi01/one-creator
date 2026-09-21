@@ -54,8 +54,8 @@ Resource 或新的顶级业务 Role。
 当前两个专用业务身份是：
 
 - `HumanAgentCoIntent`：维护 Current Observation、Human-owned Target Design 与 versioned Implementation
-  Context 的对齐。其 Cointent 工具只能从真实认证合同生成；当前部署缺少采集 Token 时，Role 仍存在但不
-  伪造 Tool。
+  Context 的对齐。其四个原生 Contexture 工具来自 Beijing 生产端点的认证合同，固定到 `cointent`
+  `McpBinding`，只在该 Role 下披露。
 - `windows-vps-operation`：统一拥有 `browser → a-browser`、`windows-ui → a-win`、
   `computer-use → a-cu` 三个执行面。三个 MCP 的合同工具全部原生披露，本轮不拆普通/特权目录。
 
