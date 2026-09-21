@@ -29,7 +29,7 @@ function iosDevice(): boolean {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-export function NotificationSetup() {
+export function NotificationSetup({ targetPath = "/" }: { readonly targetPath?: "/" | "/m" }) {
   const client = useQueryClient();
   const capabilities = useQuery({ queryKey: ["notifications", "capabilities"], queryFn: ({ signal }) => notificationsApi.capabilities(signal), staleTime: 60_000 });
   const subscriptions = useQuery({ queryKey: ["notifications", "subscriptions"], queryFn: ({ signal }) => notificationsApi.subscriptions(signal), staleTime: 10_000 });
@@ -47,6 +47,13 @@ export function NotificationSetup() {
     if (!supported) return;
     void navigator.serviceWorker.ready.then((registration) => registration.pushManager.getSubscription()).then(setBrowserSubscription).catch(() => undefined);
   }, [supported]);
+
+  useEffect(() => {
+    if (!serverSubscription || serverSubscription.target_path === targetPath) return;
+    void notificationsApi.update(serverSubscription.subscription_id, { target_path: targetPath })
+      .then(() => client.invalidateQueries({ queryKey: ["notifications", "subscriptions"] }))
+      .catch(() => undefined);
+  }, [client, serverSubscription, targetPath]);
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: ["notifications", "subscriptions"] });
@@ -66,7 +73,7 @@ export function NotificationSetup() {
         existing = null;
       }
       const selected = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: expectedKey });
-      const result = await notificationsApi.subscribe(selected.toJSON(), Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+      const result = await notificationsApi.subscribe(selected.toJSON(), Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", targetPath);
       if (deviceId && deviceId !== result.subscription.subscription_id) {
         await notificationsApi.remove(deviceId).catch(() => undefined);
       }

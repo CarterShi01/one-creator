@@ -14,6 +14,7 @@ export interface NotificationSubscriptionSummary {
   readonly quiet_start: string;
   readonly quiet_end: string;
   readonly timezone: string;
+  readonly target_path: "/" | "/m";
   readonly created_at: string;
   readonly updated_at: string;
   readonly last_success_at: string | null;
@@ -25,11 +26,11 @@ interface SubscriptionResult { readonly ok: true; readonly created?: boolean; re
 export const notificationsApi = {
   capabilities: (signal?: AbortSignal) => apiClient.get<NotificationCapabilities>("/notifications/capabilities", signal),
   subscriptions: (signal?: AbortSignal) => apiClient.get<{ ok: true; subscriptions: NotificationSubscriptionSummary[] }>("/notifications/subscriptions", signal),
-  subscribe: (subscription: PushSubscriptionJSON, timezone: string) => apiClient.request<SubscriptionResult>("/notifications/subscriptions", {
+  subscribe: (subscription: PushSubscriptionJSON, timezone: string, targetPath: "/" | "/m" = "/") => apiClient.request<SubscriptionResult>("/notifications/subscriptions", {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...subscription, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone }),
+    body: JSON.stringify({ ...subscription, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone, target_path: targetPath }),
   }),
-  update: (id: string, changes: Partial<Pick<NotificationSubscriptionSummary, "enabled" | "minimum_severity" | "quiet_start" | "quiet_end" | "timezone">>) => apiClient.request<SubscriptionResult>(`/notifications/subscriptions/${encodeURIComponent(id)}`, {
+  update: (id: string, changes: Partial<Pick<NotificationSubscriptionSummary, "enabled" | "minimum_severity" | "quiet_start" | "quiet_end" | "timezone" | "target_path">>) => apiClient.request<SubscriptionResult>(`/notifications/subscriptions/${encodeURIComponent(id)}`, {
     method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(changes),
   }),
   remove: (id: string) => apiClient.request<{ ok: true; deleted: boolean }>(`/notifications/subscriptions/${encodeURIComponent(id)}`, { method: "DELETE" }),

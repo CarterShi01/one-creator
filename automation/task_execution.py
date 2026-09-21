@@ -311,6 +311,26 @@ class TaskExecutionApplication:
             command_key=command_key,
         )
 
+    def set_site_collaboration_mode(self, site_ref: str, mode: str, *,
+                                    idempotency_key: str) -> dict:
+        site = self._runtime().get_execution_site(site_ref)
+        self._require_supported(site, "set_mode")
+        command_key = self._command_key(idempotency_key)
+        if site.get("kind") == "task_automatic":
+            raise RuntimeError("collaboration mode cannot change automatic execution")
+        selected = str(mode or "").strip().lower()
+        if selected not in {"default", "plan"}:
+            raise ValueError("collaboration mode must be default or plan")
+        result = self._hands().set_session_collaboration_mode(
+            self._runtime().session_ref(site_ref), selected,
+        )
+        return self._receipt(
+            site, "set_mode", "applied",
+            source_results={"omnigent": {"state": "applied", "result": result}},
+            next_step="re-read the site before sending the next command",
+            command_key=command_key,
+        )
+
     def interrupt_site(self, site_ref: str, *, idempotency_key: str,
                        expected_control_revision: int | None = None) -> dict:
         site = self._runtime().get_execution_site(site_ref)

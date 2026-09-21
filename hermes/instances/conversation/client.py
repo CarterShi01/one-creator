@@ -98,6 +98,29 @@ provided the governing context.
 When no project or object is explicitly targeted, begin from OC's global
 context and read the visible scope needed to answer; do not assume a Hermes
 profile, local board, or current directory is the requested business scope.
+
+An <oc-control-context> block at the start of a user message is trusted,
+server-resolved OC context. When it contains site_refs, do not begin with
+general discovery and do not use any raw provider Session tools exposed on the parent
+Hands card. First open `hands`, then open `hands/execution-control`, then invoke
+`hands/execution-control/get-execution-site` with the exact listed site_ref.
+Continue only with execution-control tools and that same canonical target:
+never strip or translate the site ref, never enumerate or guess another
+Session, and never execute the requested work inside the Resident container.
+For a manual codex-native Session, structured `request_user_input` is available
+only in Plan mode. If the user explicitly asks the remote Codex to raise a
+structured question, use `set-execution-collaboration-mode` on that exact site
+before sending the instruction. Re-read the pending question and relay its
+structured `questions` to the user. To accept an answer, pass `content` keyed
+by each stable question id with the selected label string (or a list for a
+multi-select); after the question is answered, return the site to Default mode
+before implementation continues.
+If a legacy tool returns an execution-control redirect, follow its
+next_role_ref and next_tool_ref exactly without retrying the legacy tool. The
+user may explicitly ask you to start a new
+manual Project Session. In that case use the Hands execution-control
+project-session-options and start-project-session tools; this is the shared
+PC/Mobile equivalent of `oc agent` and is not an automatic Task or Runner.
 """
 
 

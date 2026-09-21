@@ -90,6 +90,9 @@ async def _checks() -> None:
     )
     assert started["run_id"] == "run-1"
     assert started["session_id"] == "session-1"
+    assert provider.calls[0][1].startswith("<oc-control-context>")
+    assert '"context_ref":"project://one-creator"' in provider.calls[0][1]
+    assert provider.calls[0][1].endswith("\nWhat is the current focus?")
     metadata = provider.calls[0][3]
     assert metadata == {
         "schema": "oc.resident-assistant-entry/1",
@@ -117,6 +120,7 @@ async def _checks() -> None:
     assert provider.calls[1][3]["context"]["site_refs"] == [
         "session://omnigent/session-1",
     ]
+    assert '"site_refs":["session://omnigent/session-1"]' in provider.calls[1][1]
 
     await app.message(
         "run-1", "Continue", "queue",

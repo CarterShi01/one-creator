@@ -262,7 +262,10 @@ services:
     - ./README.md:/one-creator/README.md
     restart: unless-stopped
     depends_on:
-    - cli-proxy-api
+      cli-proxy-api:
+        condition: service_started
+      oc-app:
+        condition: service_healthy
     healthcheck:
       test:
       - CMD
@@ -669,6 +672,7 @@ services:
     - OC_OMNIGENT_API_TOKEN_FILE=${OC_OMNIGENT_API_TOKEN_FILE-/var/lib/one-creator/storage/providers/omnigent/oc-app-token}
     - OC_OMNIGENT_AUTH_FILE=${OC_OMNIGENT_AUTH_FILE:-}
     - OC_OMNIGENT_API_TIMEOUT_SECONDS=${OC_OMNIGENT_API_TIMEOUT_SECONDS:-5}
+    - OC_CODEX_PROJECT_SESSION_MODEL=${OC_CODEX_PROJECT_SESSION_MODEL:-gpt-5.6-sol}
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./automation:/one-creator/automation:ro
@@ -699,8 +703,6 @@ services:
       omnigent-server:
         condition: service_healthy
       hermes-provider:
-        condition: service_healthy
-      hermes-agent:
         condition: service_healthy
       oc-prefect:
         condition: service_healthy

@@ -37,6 +37,8 @@ from ...control.domain import (
     RuntimeSessionItemView,
     RuntimeSessionUsageView,
     RuntimeSessionView,
+    RuntimeElicitationChoiceView,
+    RuntimeElicitationQuestionView,
     RuntimeElicitationView,
 )
 
@@ -199,6 +201,9 @@ class DisabledHandsProvider:
     def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
+    def set_session_collaboration_mode(self, ref: str, mode: str) -> RuntimeSessionView:
+        raise RuntimeProviderUnavailable("runtime provider is disabled")
+
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView:
         raise RuntimeProviderUnavailable("runtime provider is disabled")
 
@@ -325,7 +330,10 @@ class OmnigentHandsProvider:
             # Upstream also has fork, but OC does not advertise it as a safe
             # managed control until the fork path has the same durable
             # idempotency/orphan-adoption fence as create.
-            control=("create", "message", "elicitation", "interrupt", "stop", "archive"),
+            control=(
+                "create", "message", "elicitation", "interrupt", "stop", "archive",
+                "collaboration_mode",
+            ),
             stream=("sse-session", "websocket-host", "websocket-terminal"),
             upstream_version=None,
             detail="OC creates registered-Agent Sessions; Omnigent owns their lifecycle",
@@ -445,6 +453,12 @@ class OmnigentHandsProvider:
         pending = item.get("pending_elicitations_count")
         if pending is None and isinstance(raw_pending, list):
             pending = len(raw_pending)
+        labels = item.get("labels") if isinstance(item.get("labels"), dict) else {}
+        collaboration_mode = _text(
+            item.get("collaboration_mode")
+            or labels.get("omnigent.codex_native.collaboration_mode"),
+            maximum=32,
+        )
         return RuntimeSessionView(
             provider=self.name,
             ref=ref,
@@ -466,6 +480,7 @@ class OmnigentHandsProvider:
             ),
             pending_elicitations=min(10_000, max(0, _integer(pending) or 0)),
             pending_elicitation_refs=tuple(pending_refs),
+            collaboration_mode=collaboration_mode,
             created_at=_integer(item.get("created_at")),
             updated_at=_integer(item.get("updated_at")),
             observed_at=observed_at,
@@ -519,6 +534,23 @@ class OmnigentHandsProvider:
         if session.ref != ref or session.archived is not bool(archived):
             raise RuntimeProviderInvalidResponse(
                 "Omnigent Session archive acknowledgement did not match"
+            )
+        return session
+
+    def set_session_collaboration_mode(self, ref: str, mode: str) -> RuntimeSessionView:
+        if not ref or not _OPAQUE_REF.fullmatch(ref):
+            raise ValueError("runtime session ref is invalid")
+        selected = str(mode or "").strip().lower()
+        if selected not in {"default", "plan"}:
+            raise ValueError("runtime collaboration mode must be default or plan")
+        payload = self._request(
+            f"/v1/sessions/{quote(ref, safe='')}", method="PATCH",
+            body={"collaboration_mode": selected},
+        )
+        session = self._session(payload, self._clock())
+        if session.ref != ref or session.collaboration_mode != selected:
+            raise RuntimeProviderInvalidResponse(
+                "Omnigent Session collaboration-mode acknowledgement did not match"
             )
         return session
 
@@ -647,19 +679,65 @@ class OmnigentHandsProvider:
             if elicitation_ref is None:
                 raise RuntimeProviderInvalidResponse("Omnigent pending elicitation id is invalid")
             params = raw.get("params") if isinstance(raw.get("params"), dict) else {}
+            structured = params.get("ask_user_question")
+            raw_questions = (
+                structured.get("questions")
+                if isinstance(structured, dict) else None
+            )
+            questions: list[RuntimeElicitationQuestionView] = []
+            if isinstance(raw_questions, list):
+                for question in raw_questions[:16]:
+                    if not isinstance(question, dict):
+                        continue
+                    question_id = _opaque_ref(question.get("id"))
+                    question_text = _text(question.get("question"), maximum=4096)
+                    if question_id is None or question_text is None:
+                        continue
+                    raw_options = question.get("options")
+                    options: list[RuntimeElicitationChoiceView] = []
+                    if isinstance(raw_options, list):
+                        for option in raw_options[:32]:
+                            source = option if isinstance(option, dict) else {"label": option}
+                            label = _text(source.get("label"), maximum=512)
+                            if label is not None:
+                                options.append(RuntimeElicitationChoiceView(
+                                    label=label,
+                                    description=_text(source.get("description"), maximum=1024),
+                                ))
+                    questions.append(RuntimeElicitationQuestionView(
+                        id=question_id,
+                        question=question_text,
+                        header=_text(question.get("header"), maximum=128),
+                        choices=tuple(options),
+                        multi_select=question.get("multiSelect") is True,
+                        allows_other=question.get("isOther") is True,
+                        secret=question.get("isSecret") is True,
+                    ))
+            first_question = questions[0] if questions else None
             raw_choices = params.get("choices") or params.get("options") or raw.get("choices")
             choices = tuple(
                 value for value in (
                     _text(item, maximum=512) for item in raw_choices[:32]
                 ) if value is not None
             ) if isinstance(raw_choices, list) else ()
+            if first_question is not None:
+                choices = tuple(option.label for option in first_question.choices)
+            input_mode = _text(
+                params.get("input_mode") or raw.get("input_mode"), maximum=64,
+            )
+            if input_mode is None and first_question is not None:
+                input_mode = "multi_select" if first_question.multi_select else "single_select"
             result.append(RuntimeElicitationView(
                 provider=self.name, session_ref=ref, ref=elicitation_ref,
-                message=_text(params.get("message") or params.get("question") or raw.get("message"),
-                              maximum=4096),
+                message=(
+                    first_question.question if first_question is not None else
+                    _text(params.get("message") or params.get("question") or raw.get("message"),
+                          maximum=4096)
+                ),
                 choices=choices,
-                input_mode=_text(params.get("input_mode") or raw.get("input_mode"), maximum=64),
+                input_mode=input_mode,
                 observed_at=observed_at,
+                questions=tuple(questions),
             ))
         return result
 
@@ -792,7 +870,12 @@ class OmnigentHandsProvider:
         body_text = str(message or "")
         if not body_text or len(body_text) > 131_072:
             raise ValueError("runtime initial message is invalid")
-        marker = f"<!-- oc-delivery:{delivery_key} -->"
+        # Omnigent's native-session contract gives web-originated messages a
+        # store-level idempotency key through ``data.stable_id``. Keep that
+        # correlation out of prompt text: hidden HTML delivery markers are
+        # shown to the model and can trip upstream prompt-safety checks even
+        # when the operator instruction itself is harmless.
+        stable_id = delivery_key[:32]
         payload = self._request(
             f"/v1/sessions/{quote(session_ref, safe='')}/items",
             {"limit": 1000, "order": "desc"},
@@ -802,16 +885,17 @@ class OmnigentHandsProvider:
             raise RuntimeProviderInvalidResponse(
                 "Omnigent delivery lookup has an invalid page"
             )
-        marker_index = next((
+        delivery_index = next((
             index for index, row in enumerate(rows)
-            if marker in json.dumps(row, ensure_ascii=False)
+            if isinstance(row, dict)
+            and (row.get("id") == stable_id or row.get("item_id") == stable_id)
         ), None)
-        if marker_index is not None:
+        if delivery_index is not None:
             # The request explicitly asks for descending order, so rows before
             # the marked user message are newer.  Only an assistant message is
             # treated as a completed response; terminal/resource noise does
             # not make a queued turn look answered.
-            for row in rows[:marker_index]:
+            for row in rows[:delivery_index]:
                 item = row if isinstance(row, dict) else {}
                 data = item.get("data") if isinstance(item.get("data"), dict) else item
                 if item.get("type") == "message" and data.get("role") == "assistant":
@@ -825,8 +909,8 @@ class OmnigentHandsProvider:
             f"/v1/sessions/{quote(session_ref, safe='')}/events",
             method="POST",
             body={"type": "message", "data": {"role": "user", "content": [
-                {"type": "input_text", "text": marker + "\n" + body_text}
-            ]}},
+                {"type": "input_text", "text": body_text}
+            ], "stable_id": stable_id}},
         )
         return "posted"
 

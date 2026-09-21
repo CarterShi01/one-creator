@@ -296,6 +296,7 @@ class HostLifecycle:
     binary_override: str | None = None
     run: Run = subprocess.run
     runtime_linker: Callable[[str, str], dict] | None = None
+    node_search_roots: tuple[Path, ...] | None = None
 
     def _binary(self, *, required: bool = True) -> str | None:
         selected = self.binary_override or shutil.which("omnigent") or shutil.which("omni")
@@ -321,24 +322,60 @@ class HostLifecycle:
         return self.run([binary, *arguments], **options)
 
     def _require_node(self) -> str:
-        """Verify the PATH that upstream persists into the Host service."""
-        node = shutil.which("node")
-        if node is None:
-            raise RuntimeError("Node.js 22 or newer is required by Omnigent Host")
-        try:
-            raw = self.run(
-                [node, "--version"], check=True, text=True, capture_output=True,
-            ).stdout.strip()
-            major = int(raw.removeprefix("v").split(".", 1)[0])
-        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        """Select Node 22+ and put that exact binary first in persisted PATH.
+
+        An interactive shell can keep an older NVM version selected even when
+        a suitable version is installed and already used by the Host service.
+        Omnigent persists PATH during ``host enable``, so merely finding a
+        newer binary is insufficient: its bin directory must lead PATH for the
+        remainder of this lifecycle command.
+        """
+
+        candidates: list[str] = []
+        current = shutil.which("node")
+        if current:
+            candidates.append(current)
+        roots = self.node_search_roots
+        if roots is None:
+            roots = (Path.home() / ".nvm" / "versions" / "node",)
+        discovered: list[tuple[tuple[int, ...], str]] = []
+        for root in roots:
+            try:
+                versions = tuple(root.iterdir())
+            except OSError:
+                continue
+            for version_dir in versions:
+                match = re.fullmatch(r"v?(\d+(?:\.\d+){0,3})", version_dir.name)
+                node = version_dir / "bin" / "node"
+                if not match or not node.is_file() or not os.access(node, os.X_OK):
+                    continue
+                version = tuple(int(part) for part in match.group(1).split("."))
+                discovered.append((version, str(node)))
+        candidates.extend(path for _, path in sorted(discovered, reverse=True))
+
+        observed: list[str] = []
+        for node in dict.fromkeys(candidates):
+            try:
+                raw = self.run(
+                    [node, "--version"], check=True, text=True, capture_output=True,
+                ).stdout.strip()
+                major = int(raw.removeprefix("v").split(".", 1)[0])
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                continue
+            observed.append(raw or "unknown")
+            if major < 22:
+                continue
+            node_dir = str(Path(node).resolve().parent)
+            path_parts = [part for part in os.environ.get("PATH", "").split(os.pathsep)
+                          if part and part != node_dir]
+            os.environ["PATH"] = os.pathsep.join((node_dir, *path_parts))
+            return raw
+
+        if observed:
             raise RuntimeError(
-                "could not verify the Node.js version for Omnigent Host"
-            ) from error
-        if major < 22:
-            raise RuntimeError(
-                f"Omnigent Host requires Node.js 22 or newer; found {raw or 'unknown'}"
+                "Omnigent Host requires Node.js 22 or newer; found " + observed[0]
             )
-        return raw
+        raise RuntimeError("Node.js 22 or newer is required by Omnigent Host")
 
     def current_host_ref(self, server: str | None = None) -> str:
         """Resolve the one local Host used for the configured OC runtime."""

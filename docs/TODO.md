@@ -4,7 +4,33 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-09-12
+最近更新:2026-09-21
+
+---
+
+## Mobile Cockpit 旅行前真机验收与运行态收尾
+
+- **状态**:🟡 代码、公开 Mobile、Resident 对话控制与结构化问答 canary 已通过；真实 iPhone
+  PWA / Web Push 和出发前冷启动仍待验收 · **归属**:founder / mobile-cockpit / runtime
+- **当前事实**:手机与 PC Web 已共用 Omnigent Project Session；Resident 可在“去聊天”中创建、
+  读取、连续指挥、回答 `request_user_input`、切换 Plan/Default、中断、停止和归档，无需先在终端
+  手动运行 `oc agent`。服务端 Web Push 已配置，但当前设备订阅数为 0，尚无真实 iPhone/APNs
+  送达证据。保留的验收 Session 当前 `idle`、Host 在线、runner 离线；本机 Omnigent CLI 管理登录
+  已过期并使 status 上游查询呈黄色，但 OC App 服务凭据仍可读取权威 Host/Session 状态。
+- **堵点**:iOS 要求用户从主屏幕 PWA 内以手势授予通知权限，服务端无法代办；旅行前还需要一次
+  新 Session 冷启动来证明空闲 runner 可由手机链路重新拉起，并需要刷新 CLI 管理登录后复核 Host
+  状态输出。
+- **下一步**:① iPhone Safari 添加 Mobile Cockpit 到主屏幕并登录；② 在“消息”开启通知并发送
+  测试通知；③ 从“进行中”新建 Project Session，进入“去聊天”发送 canary，确认 runner online、
+  多轮仍锁定同一 site_ref；④ 刷新 Omnigent CLI 管理登录并复读 Host/Session；⑤ 记录截图/回执后
+  删除本条。
+- **验收**:真实 iPhone 收到测试 Push，点击回到 `/m`；手机创建的 Session 在 PC Web 可见；仅通过
+  对话完成发令、读取结果和一次结构化问答；退出电脑登录后 Host 仍在线，冷启动 Session 的
+  `runner_online=true`，且 `oc omnigent status --json` 不再返回上游认证错误。
+- **引用**:`cockpit/web-next/src/mobile-next/MobileSessionLauncher.tsx` ·
+  `cockpit/web-next/src/mobile-next/MobileResidentChatSurface.tsx` ·
+  `cockpit/web-next/src/mobile-next/MobileMessagesSurface.tsx` ·
+  `oc_app/capabilities/hands/role.py` · `hands/providers/omnigent/provider.py`
 
 ---
 

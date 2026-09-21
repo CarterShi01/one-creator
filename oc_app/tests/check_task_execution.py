@@ -90,6 +90,9 @@ class Hands:
     def set_session_archived(self, ref, archived=True):
         self.calls.append(("archive", ref, archived))
         return {"changed": True, "session": {"ref": ref, "archived": archived}}
+    def set_session_collaboration_mode(self, ref, mode):
+        self.calls.append(("mode", ref, mode))
+        return {"changed": True, "session": {"ref": ref, "collaboration_mode": mode}}
 
 
 class Runtime:
@@ -112,7 +115,7 @@ class Runtime:
             if self.mode == "human_control": actions += ["send", "interrupt", "stop", "return"]
             if self.category == "failed": actions += ["archive", "retry"]
         else:
-            actions += ["send", "interrupt", "stop", "archive"]
+            actions += ["set_mode", "send", "interrupt", "stop", "archive"]
         return {
             "site_ref": site_ref,
             "kind": "task_automatic" if automatic else "project_manual",
@@ -197,6 +200,12 @@ def main() -> int:
         "session://omnigent/session-manual", idempotency_key="archive-1",
     )
     assert manual["state"] == "applied"
+    planned = unified.set_site_collaboration_mode(
+        "session://omnigent/session-manual", "plan", idempotency_key="mode-1",
+    )
+    assert planned["state"] == "applied" and hands.calls[-1] == (
+        "mode", "session-manual", "plan",
+    )
     print("Task Execution: Task, Session partial state and resources pass")
     return 0
 

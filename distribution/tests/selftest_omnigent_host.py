@@ -28,6 +28,7 @@ class FakeRun:
     def __init__(self, *, node_version: str = "v24.7.0") -> None:
         self.calls: list[list[str]] = []
         self.node_version = node_version
+        self.node_versions: dict[str, str] = {}
 
     def __call__(self, command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         self.calls.append(command)
@@ -38,7 +39,8 @@ class FakeRun:
             stdout = ""
         elif command[-1:] == ["--version"]:
             stdout = (
-                self.node_version + "\n" if command[0] == "/tools/node"
+                self.node_versions.get(command[0], self.node_version) + "\n"
+                if Path(command[0]).name == "node"
                 else "omnigent 0.14.0\n"
             )
         elif "status" in command and "--json" in command:
@@ -301,6 +303,7 @@ def main() -> int:
         old_node = FakeRun(node_version="v20.20.2")
         incompatible = HostLifecycle(
             base / "old-node.json", config, "/tools/omnigent", old_node,
+            node_search_roots=(),
         )
         with patch("distribution.client.omnigent_host.shutil.which", side_effect=which):
             try:
@@ -320,6 +323,24 @@ def main() -> int:
             else:
                 raise AssertionError("an incompatible activation PATH reached host enable")
         assert not any("enable" in call for call in old_node.calls)
+
+        nvm_root = base / "nvm" / "versions" / "node"
+        compatible_node = nvm_root / "v22.23.2" / "bin" / "node"
+        compatible_node.parent.mkdir(parents=True)
+        compatible_node.write_text("#!/bin/sh\n")
+        compatible_node.chmod(0o700)
+        fallback_run = FakeRun(node_version="v20.20.2")
+        fallback_run.node_versions[str(compatible_node)] = "v22.23.2"
+        fallback = HostLifecycle(
+            base / "fallback-node.json", config, "/tools/omnigent", fallback_run,
+            node_search_roots=(nvm_root,),
+        )
+        with patch("distribution.client.omnigent_host.shutil.which", side_effect=which), \
+             patch.dict(os.environ, {"PATH": "/tools:/usr/bin"}):
+            assert fallback._require_node() == "v22.23.2"
+            assert os.environ["PATH"].split(os.pathsep)[0] == str(
+                compatible_node.resolve().parent
+            )
 
     print("Omnigent Host lifecycle: pin, public CLI delegation, private receipt, safe leave pass")
     return 0

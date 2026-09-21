@@ -976,7 +976,7 @@ cmd_doctor() {
   done <<EOF
 $(_desired_targets)
 EOF
-  local component=omnigent-host desired_state component_state
+  local component=omnigent-host desired_state component_state component_activation runtime_status
   desired_state="$(_desired_component "$component")"
   component_state="$HOME/.oc/client/installations/$component/user.json"
   if [ "$desired_state" = absent ]; then
@@ -986,7 +986,17 @@ EOF
       echo "  component $component:absent (explicit)"
     fi
   elif [ -f "$component_state" ]; then
-    echo "  component $component:✓ present"
+    component_activation="$(_json_value activation < "$component_state")"
+    if [ "$component_activation" = enabled ]; then
+      runtime_status="$(_omnigent_call status --json 2>/dev/null || true)"
+      if printf '%s' "$runtime_status" | python3 -c 'import json,sys; rows=json.load(sys.stdin).get("daemons",[]); raise SystemExit(0 if any(row.get("process")=="online" and row.get("host_status")=="online" and not row.get("error") for row in rows) else 1)' 2>/dev/null; then
+        echo "  component $component:✓ present · activated · online"
+      else
+        echo "  component $component:✗ present · activated · Host offline（运行 oc omnigent start）"
+      fi
+    else
+      echo "  component $component:⚠ present · activation disabled（远程启动 Agent 前运行 oc omnigent start）"
+    fi
   else
     echo "  component $component:✗ desired present, ledger missing"
   fi

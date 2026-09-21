@@ -40,7 +40,6 @@ export function MobileResidentChatSurface() {
   const sessionsQuery = useQuery({ queryKey: ["mobile-next", "assistant", "sessions"] as const, queryFn: ({ signal }) => assistantApi.sessions(signal), staleTime: 10_000 });
   const sessions = sessionsOf(sessionsQuery.data);
   const [sessionId, setSessionId] = useState("");
-  const [activeContext, setActiveContext] = useState("");
   useEffect(() => { if (!sessionId && sessions[0]?.id) setSessionId(sessions[0].id); }, [sessionId, sessions]);
   const historyQuery = useQuery({ queryKey: ["mobile-next", "assistant", "session", sessionId] as const, queryFn: ({ signal }) => assistantApi.session(sessionId, signal), staleTime: 5_000, enabled: Boolean(sessionId) });
   const [turn, setTurn] = useState<TurnState>(() => emptyTurn());
@@ -64,7 +63,6 @@ export function MobileResidentChatSurface() {
       setTurn((state) => ({ ...state, status: latest.status, cursor: latest.last_event_id ?? state.cursor }));
       if (terminal(String(latest.status))) {
         setNetwork("idle");
-        setActiveContext("");
         await reload(run.session_id);
       }
     } catch (caught) { if (!current.signal.aborted) { setNetwork("interrupted"); setError(caught instanceof Error ? caught.message : "对话连接中断"); } }
@@ -80,17 +78,19 @@ export function MobileResidentChatSurface() {
       setDraft(""); await assistantApi.clarify(turn.runId, turn.clarification.id, message).then(() => setTurn((state) => ({ ...state, clarification: null, status: "running" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "澄清没有送达")); return;
     }
     setDraft(""); setError(""); setOptimistic((items) => [...items, { kind: "message", id: `mobile:${Date.now()}`, role: "user", text: message }]);
-    const contextRef = (pending?.ref ?? activeContext) || undefined;
+    // A selected Cockpit object is a sticky conversation scope. In
+    // particular, a Project Session must remain the exact target after the
+    // first Resident turn finishes (and after a page refresh) so subsequent
+    // mobile instructions cannot silently fall back to an unscoped chat.
+    const contextRef = pending?.ref || undefined;
     if (turn.runId && !terminal(turn.status)) {
-      await assistantApi.message(turn.runId, message, "queue", contextRef).then(() => {
-        if (pending?.ref) { setActiveContext(pending.ref); clearPending(); }
-      }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "补充消息没有送达")); return;
+      await assistantApi.message(turn.runId, message, "queue", contextRef)
+        .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "补充消息没有送达")); return;
     }
     try {
       const run = await assistantApi.start(message, sessionId || undefined, contextRef);
       if (!sessionId) setSessionId(run.session_id);
-      if (contextRef) setActiveContext(contextRef);
-      clearPending(); const next = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null }; setTurn(next); void listen(run);
+      const next = { ...emptyTurn(run.run_id, String(run.status)), cursor: run.last_event_id ?? null }; setTurn(next); void listen(run);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "无法启动对话"); }
   };
   const history = historyOf(historyQuery.data);
@@ -99,7 +99,7 @@ export function MobileResidentChatSurface() {
   const placeholder = turn.approval ? "输入“同意一次”或“拒绝”…" : turn.clarification ? turn.clarification.question : speech.recording === "recording" ? "正在录音；松开后会转成文字…" : "问 OC，或交代一件事…";
   return <section className="oc-mobile-next__chat" aria-label="与 Resident Hermes 对话">
     <header className="oc-mobile-next__heading"><span>RESIDENT / CONTINUOUS</span><h1>对话</h1><p>{network === "streaming" ? "正在处理" : network === "interrupted" ? "连接需要恢复" : sessionId ? "恢复最近的对话" : "直接说你要处理什么"}</p></header>
-    {pending ? <div className="oc-mobile-next__context"><span>正在处理</span><strong>{pending.label}</strong><button type="button" onClick={clearPending} aria-label="移除当前上下文">×</button></div> : null}
+    {pending ? <div className="oc-mobile-next__context"><span>当前现场</span><strong>{pending.label}</strong><button type="button" onClick={clearPending} aria-label="解除当前现场">×</button></div> : null}
     <div className="oc-mobile-next__transcript" aria-live="polite">{historyQuery.isPending ? <p>正在读取对话…</p> : null}{timeline.length ? timeline.map((item) => item.kind === "message" ? <article key={item.id} data-role={item.role}><small>{item.role === "assistant" ? "OC" : "你"}</small><p>{item.text}</p></article> : null) : <div className="oc-mobile-next__empty"><strong>有什么需要我替你处理？</strong><p>可以从一条消息、一个进行中的任务，或一句新的想法开始。</p></div>}{turn.progress ? <p className="oc-mobile-next__progress">{turn.progress}</p> : null}{turn.approval ? <p className="oc-mobile-next__interrupt"><strong>需要确认</strong>{turn.approval.summary}</p> : null}{turn.clarification ? <p className="oc-mobile-next__interrupt"><strong>需要补充</strong>{turn.clarification.question}</p> : null}{error ? <p className="oc-mobile-next__warning" role="alert">{error}</p> : null}</div>
     <footer className="oc-mobile-next__composer"><textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); } }} rows={3} maxLength={4000} placeholder={placeholder} aria-label="发送给 Resident Hermes" />
       <div><button type="button" className="oc-mobile-next__voice" disabled={!speech.available && speech.recording === "idle"} onPointerDown={(event) => { if (speech.recording === "idle") { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); void speech.startRecording(); } }} onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); if (speech.recording === "recording") speech.stopRecording(); }} onPointerCancel={() => { if (speech.recording === "recording") speech.stopRecording(); }} onClick={(event) => { if (event.detail !== 0) return; if (speech.recording === "recording") speech.stopRecording(); else if (speech.recording === "idle") void speech.startRecording(); }}>{speech.recording === "recording" ? "松开结束" : speech.recording === "transcribing" ? "正在转写" : "按住说话"}</button>{running ? <button type="button" onClick={() => { if (turn.runId) void assistantApi.stop(turn.runId).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止没有送达")); }}>停止</button> : null}<button type="button" className="oc-mobile-next__send" disabled={!draft.trim() || speech.recording !== "idle"} onClick={() => void submit()}>{turn.approval ? "确认" : turn.clarification ? "回复" : running ? "补充" : "发送"}</button></div>

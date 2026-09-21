@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MessageItem } from "@oc/contract/cockpit";
 import { todayQueries } from "@/query";
+import { NotificationSetup } from "@/surfaces/today/notification-setup";
 import { useMobileContext } from "./mobile-context";
 
 function actionable(message: MessageItem): boolean {
@@ -23,6 +24,7 @@ export function MobileMessagesSurface({ onChat }: { readonly onChat: () => void 
   });
   return <section className="oc-mobile-next__surface" aria-label="消息">
     <header className="oc-mobile-next__heading"><span>INBOX / NOW</span><h1>消息</h1><p>只留下现在值得你开口处理的事。</p></header>
+    <NotificationSetup targetPath="/m" />
     {unavailable.length ? <p className="oc-mobile-next__warning" role="status">{unavailable.join("、")}暂时不可达；没有把缺失信号显示为“没有消息”。</p> : null}
     {!messages.length ? <div className="oc-mobile-next__empty"><strong>当前没有需要你处理的消息</strong><p>新的阻塞、重要事项和需要判断的消息会出现在这里。</p></div> : <div className="oc-mobile-next__message-list">{messages.map((message) => <article key={message.id} data-severity={message.severity}>
       <header><span>{message.severity.toUpperCase()}</span><small>{message.origin?.label ?? message.group}</small></header>

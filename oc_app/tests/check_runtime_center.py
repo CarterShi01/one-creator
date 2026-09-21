@@ -5,12 +5,14 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 from threading import Barrier
+from unittest.mock import patch
 
 from automation import (
     AutomationAttemptBinding, AutomationControlActor, AutomationControlApplication,
     AutomationRunner, PrefectRuntimeProbe, ProjectAutomationPolicy,
     RuntimeCenterApplication,
 )
+from automation.control.runtime_center import _harness_capability_refs
 from hands.control.domain import (
     RuntimeAgentView, RuntimeCapabilities, RuntimeHarnessView, RuntimeHostLink,
     RuntimeHostView, RuntimeProviderUnauthorized, RuntimeProviderUnavailable,
@@ -262,6 +264,20 @@ class ProjectSessionProvider(Provider):
         return row
 
 
+class CodexProjectSessionProvider(ProjectSessionProvider):
+    def list_agents(self):
+        return [RuntimeAgentView(
+            "omnigent", "codex", "Codex", "codex-native", NOW,
+        )]
+
+    def list_hosts(self):
+        return [replace(
+            super().list_hosts()[0],
+            configured_harnesses=("codex-native",),
+            harness_readiness={"codex-native": True},
+        )]
+
+
 def application(provider=Provider(), prefect=None, *, session_repository=None,
                 attempt_repository=None):
     control = AutomationControlApplication(
@@ -300,6 +316,9 @@ def application(provider=Provider(), prefect=None, *, session_repository=None,
 
 
 def check() -> None:
+    assert _harness_capability_refs("codex-native") == ("codex-native", "codex")
+    assert _harness_capability_refs("native-codex") == ("native-codex", "codex")
+    assert _harness_capability_refs("claude-sdk") == ("claude-sdk",)
     prefect_barrier = Barrier(3, timeout=2)
     prefect_paths: list[str] = []
     prefect_probe = PrefectRuntimeProbe(
@@ -370,6 +389,10 @@ def check() -> None:
         {"control_mode": "human_control", "outcome": "blocked"},
         "failed",
     ) == ("inspect", "progress", "retry", "archive")
+    assert application()._supported_actions(
+        {"status": "idle", "pending_elicitations": 0, "harness": "codex-native"},
+        None, "resumable",
+    ) == ("inspect", "progress", "set_mode", "send", "stop", "archive")
     automatic_site = application().get_execution_site(
         "session://omnigent/session-1",
     )
@@ -413,6 +436,12 @@ def check() -> None:
     assert context["schema_version"] == "oc.control-context/1"
     assert [site["site_ref"] for site in context["sites"]] == [
         "session://omnigent/session-1",
+    ]
+    legacy_session_context = application().resolve_control_context(
+        "session://session-manual",
+    )
+    assert [site["site_ref"] for site in legacy_session_context["sites"]] == [
+        "session://omnigent/session-manual",
     ]
 
     degraded = application(UnavailableProvider()).runtime_center()
@@ -522,9 +551,10 @@ def check() -> None:
     assert started["context"] == {
         "kind": "project", "project": "demo", "task_id": None,
         "workspace_ref": "workspace://alternate", "machine_ref": "machine://beijing",
-        "agent_ref": "pi",
+        "agent_ref": "pi", "model_override": None,
     }
     assert started["session"]["ref"] == "project-session-1"
+    assert started["site_ref"] == "session://omnigent/project-session-1"
     assert started["session"]["title"] is None
     assert started["deduped"] is False
     assert project_provider.created_intents[0].title is None
@@ -533,8 +563,19 @@ def check() -> None:
         "demo", "workspace://alternate", "pi", "founder-start-1",
     )
     assert retried["session"]["ref"] == "project-session-1"
+    assert retried["site_ref"] == "session://omnigent/project-session-1"
     assert retried["deduped"] is True
     assert project_provider.created == 1
+
+    codex_provider = CodexProjectSessionProvider()
+    with patch.dict("os.environ", {
+        "OC_CODEX_PROJECT_SESSION_MODEL": "gpt-5.6-sol",
+    }):
+        codex_started = application(codex_provider).start_project_session(
+            "demo", "workspace://alternate", "codex", "mobile-codex-1",
+        )
+    assert codex_provider.created_intents[0].model_override == "gpt-5.6-sol"
+    assert codex_started["context"]["model_override"] == "gpt-5.6-sol"
 
     stale_runtime = application(ProjectSessionProvider())
     stale_runtime.project_workspaces.list_workspace_instances = lambda **query: {

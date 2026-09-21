@@ -49,7 +49,14 @@ services:
     - ./README.md:/one-creator/README.md
     restart: unless-stopped
     depends_on:
-    - cli-proxy-api
+      cli-proxy-api:
+        condition: service_started
+      # Resident can answer generic chat without OC App, but Mobile Cockpit's
+      # defining job is controlling OC-owned Sessions.  Starting first parks
+      # the MCP after its initial DNS retries, leaving a deceptively healthy
+      # chat that cannot control anything until Hermes is restarted.
+      oc-app:
+        condition: service_healthy
     healthcheck:
       test:
       - CMD

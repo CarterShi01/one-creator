@@ -153,14 +153,15 @@ def notification_checks() -> None:
         created = api.subscribe(
             endpoint="https://web.push.apple.com/QPUSH/abc",
             p256dh=encoded(b"\x04" + b"p" * 64), auth=encoded(b"a" * 16),
-            timezone="Asia/Shanghai", quiet_start="", quiet_end="",
+            timezone="Asia/Shanghai", quiet_start="", quiet_end="", target_path="/m",
         )
         subscription_id = created["subscription"]["subscription_id"]
         assert created["created"] and "endpoint" not in created["subscription"]
         assert len(api.list_subscriptions()["subscriptions"]) == 1
         signal = {"signal_id": "fs_1", "severity": "high", "mode": "action_required", "blocking": False, "action_ref": {"href": "/?msg=fs_1"}}
         assert publisher.publish(signal) == {"attempted": 1, "delivered": 1}
-        assert provider.sent[0][1]["data"]["url"] == "/?msg=fs_1"
+        assert provider.sent[0][1]["data"]["url"] == "/m"
+        assert created["subscription"]["target_path"] == "/m"
         assert publisher.publish({**signal, "severity": "info"}) == {"attempted": 0, "delivered": 0}
         api.update(subscription_id, quiet_start="19:00", quiet_end="21:00")
         assert publisher.publish({**signal, "signal_id": "fs_quiet"}) == {"attempted": 0, "delivered": 0}
@@ -230,10 +231,12 @@ async def notification_http_checks() -> None:
         publisher = NotificationPublisher(repository, provider, lambda: NOW)
         api = NotificationApplication(repository, publisher, lambda: NotificationActor("owner", True), lambda: NOW)
         http = NotificationHttpApplication(Auth(), api)
-        payload = {"endpoint": "https://web.push.apple.com/QPUSH/http", "keys": {"p256dh": encoded(b"\x04" + b"k" * 64), "auth": encoded(b"s" * 16)}, "timezone": "Asia/Shanghai"}
+        payload = {"endpoint": "https://web.push.apple.com/QPUSH/http", "keys": {"p256dh": encoded(b"\x04" + b"k" * 64), "auth": encoded(b"s" * 16)}, "timezone": "Asia/Shanghai", "target_path": "/m"}
         status, _, body = await request(http, "POST", "/v1/notifications/subscriptions", raw=json.dumps(payload).encode())
         assert status == 201
-        subscription_id = json.loads(body)["subscription"]["subscription_id"]
+        response = json.loads(body)
+        subscription_id = response["subscription"]["subscription_id"]
+        assert response["subscription"]["target_path"] == "/m"
         status, _, body = await request(http, "PATCH", f"/v1/notifications/subscriptions/{subscription_id}", raw=b'{"minimum_severity":"critical"}')
         assert status == 200 and json.loads(body)["subscription"]["minimum_severity"] == "critical"
         status, _, _ = await request(http, "GET", "/v1/notifications/subscriptions", token="bad")

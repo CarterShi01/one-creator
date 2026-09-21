@@ -3,6 +3,34 @@
 from contexture import Role, Tool
 
 
+def _canonical_control_redirect(ref: str, tool_ref: str) -> dict | None:
+    """Keep canonical site refs on the coordinated execution-control boundary.
+
+    The parent Hands role still exposes legacy provider tools for callers that
+    deliberately work with bare Omnigent ids.  A conversational controller can
+    nevertheless select one of those tools after receiving a canonical site
+    ref.  Treat that as a successful, non-mutating redirect instead of an
+    invalid provider request: semantic argument errors otherwise count toward
+    the Resident MCP circuit breaker and can strand a mobile control turn.
+    """
+
+    value = str(ref or "").strip()
+    if not value.startswith("session://"):
+        return None
+    return {
+        "schema_version": "oc.execution-control-redirect/1",
+        "accepted": False,
+        "site_ref": value,
+        "reason": "canonical_site_ref_requires_execution_control",
+        "next_role_ref": "hands/execution-control",
+        "next_tool_ref": f"hands/execution-control/{tool_ref}",
+        "instruction": (
+            "Open hands/execution-control and invoke next_tool_ref with this exact "
+            "site_ref. Do not strip, translate, enumerate, or substitute the target."
+        ),
+    }
+
+
 class RuntimeCapabilities(Tool):
     def __init__(self) -> None:
         super().__init__(name="capabilities", description="Read Omnigent provider availability.", read_only=True)
@@ -53,6 +81,9 @@ class RuntimeSessionGet(Tool):
         super().__init__(name="session-get", description="Read one sanitized Omnigent Session.", read_only=True)
 
     async def invoke(self, ref: str):
+        redirect = _canonical_control_redirect(ref, "get-execution-site")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.session(ref)
 
 
@@ -69,6 +100,9 @@ class RuntimeSessionProgress(Tool):
         )
 
     async def invoke(self, ref: str, after: str | None = None, limit: int = 20):
+        redirect = _canonical_control_redirect(ref, "get-execution-progress")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.session_progress(ref, after=after, limit=limit)
 
 
@@ -85,6 +119,9 @@ class RuntimePendingElicitations(Tool):
         )
 
     async def invoke(self, ref: str):
+        redirect = _canonical_control_redirect(ref, "get-execution-progress")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.pending_elicitations(ref)
 
 
@@ -101,6 +138,9 @@ class RuntimeSendSessionMessage(Tool):
 
     async def invoke(self, ref: str, message: str, idempotency_key: str,
                      interrupt: bool = False):
+        redirect = _canonical_control_redirect(ref, "send-execution-command")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.send_session_message(
             ref, message, idempotency_key=idempotency_key, interrupt=interrupt,
         )
@@ -119,6 +159,9 @@ class RuntimeAnswerElicitation(Tool):
 
     async def invoke(self, ref: str, elicitation_ref: str, action: str,
                      content: dict | None = None):
+        redirect = _canonical_control_redirect(ref, "answer-execution-question")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.answer_elicitation(
             ref, elicitation_ref, action=action, content=content,
         )
@@ -136,6 +179,9 @@ class RuntimeInterruptSession(Tool):
         )
 
     async def invoke(self, ref: str):
+        redirect = _canonical_control_redirect(ref, "interrupt-execution")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.interrupt_session(ref)
 
 
@@ -151,6 +197,9 @@ class RuntimeStopSession(Tool):
         )
 
     async def invoke(self, ref: str):
+        redirect = _canonical_control_redirect(ref, "stop-execution")
+        if redirect is not None:
+            return redirect
         return self.channels.hands_api.stop_session(ref)
 
 
@@ -316,6 +365,66 @@ class GetExecutionProgress(Tool):
         )
 
 
+class ProjectSessionOptions(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="project-session-options",
+            description=(
+                "List the shared PC/Mobile Project, Workspace, Agent, Host, and existing "
+                "manual Session choices before an explicit request to start a remote work site."
+            ),
+            read_only=True,
+        )
+
+    async def invoke(self, project: str | None = None):
+        page = self.channels.runtime_center_api.runtime_center(session_limit=50)
+        selected = str(project or "").removeprefix("project://").strip()
+        projects = [
+            row for row in page.get("projects", [])
+            if not selected or row.get("project") == selected
+        ]
+        workspaces = (
+            self.channels.project_workspace_api.list_workspace_instances(
+                project=selected, limit=100,
+            ).get("workspaces", [])
+            if selected else []
+        )
+        sessions = [
+            row for row in page.get("sessions", [])
+            if (row.get("context") or {}).get("kind") == "project"
+            and (not selected or (row.get("context") or {}).get("project") == selected)
+        ]
+        return {
+            "schema_version": "oc.project-session-options/1",
+            "projects": projects,
+            "workspaces": workspaces,
+            "agents": (page.get("resources") or {}).get("agents", []),
+            "hosts": (page.get("resources") or {}).get("hosts", []),
+            "sessions": sessions,
+            "observed_at": page.get("observed_at"),
+            "partial": bool(page.get("partial")),
+        }
+
+
+class StartProjectSession(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="start-project-session",
+            description=(
+                "Start a founder-requested manual Omnigent Project Session through the same "
+                "shared authority used by PC and Mobile. This is the remote equivalent of "
+                "oc agent; it creates no Task and never uses an Automation Runner. Return the "
+                "receipt's canonical site_ref verbatim; never reconstruct or rename it."
+            ),
+        )
+
+    async def invoke(self, project: str, workspace_ref: str,
+                     provider_agent_ref: str, idempotency_key: str):
+        return self.channels.runtime_center_api.start_project_session(
+            project, workspace_ref, provider_agent_ref, idempotency_key,
+        )
+
+
 class SendExecutionCommand(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -343,7 +452,10 @@ class AnswerExecutionQuestion(Tool):
             description=(
                 "Answer one still-pending question at a resolved remote work site while "
                 "handling an explicit message or control request. Re-read the exact question "
-                "first; this is not a general task execution or delegation tool."
+                "first; this is not a general task execution or delegation tool. Structured "
+                "questions include stable question ids. For codex-native request_user_input, "
+                "accept with content keyed by each question id and a selected label string "
+                "(or a list of labels for multi-select), exactly as shown by the progress read."
             ),
         )
 
@@ -353,6 +465,24 @@ class AnswerExecutionQuestion(Tool):
         return self.channels.task_execution_api.answer_site_question(
             site_ref, elicitation_ref, action=action,
             idempotency_key=idempotency_key, content=content,
+        )
+
+
+class SetExecutionCollaborationMode(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="set-execution-collaboration-mode",
+            description=(
+                "Switch one explicitly targeted manual codex-native work site between "
+                "default and plan collaboration modes. Use plan when the user asks the "
+                "remote Codex to raise a structured question; return to default after the "
+                "question is resolved or when the user asks to resume implementation."
+            ),
+        )
+
+    async def invoke(self, site_ref: str, mode: str, idempotency_key: str):
+        return self.channels.task_execution_api.set_site_collaboration_mode(
+            site_ref, mode, idempotency_key=idempotency_key,
         )
 
 
@@ -494,14 +624,20 @@ class ExecutionControlRole(Role):
                 "owner truth before any command. Never guess Task, Attempt, or Session links. "
                 "Automatic execution requires coordinated takeover, return, stop, and revision "
                 "policies. High-impact actions require clear confirmation, and every command "
-                "receipt must be followed by a fresh read of owner truth."
+                "receipt must be followed by a fresh read of owner truth. If the server-supplied "
+                "assistant context contains site_refs, inspect and operate the exact supplied "
+                "site_ref first; never enumerate or substitute a different Session. A user may "
+                "explicitly ask to start a new manual Project Session: read project-session-options "
+                "first, then use start-project-session. That lifecycle request is not an automatic "
+                "Task and must never be routed through an Automation Runner."
             ),
             tools=[
                 ResolveControlContext(), ListExecutionSites(), GetExecutionSite(),
-                GetExecutionProgress(),
-                SendExecutionCommand(), AnswerExecutionQuestion(), InterruptExecution(),
-                StopExecution(), ArchiveExecution(), TakeOverAutomation(),
-                ReturnToAutomation(), RetryExecution(),
+                GetExecutionProgress(), ProjectSessionOptions(), StartProjectSession(),
+                SendExecutionCommand(), AnswerExecutionQuestion(),
+                SetExecutionCollaborationMode(), InterruptExecution(), StopExecution(),
+                ArchiveExecution(), TakeOverAutomation(), ReturnToAutomation(),
+                RetryExecution(),
             ],
         )
 
@@ -524,7 +660,14 @@ class HandsRole(Role):
                 "capability. Resolve and inspect the exact target before any command; never "
                 "guess Task, Attempt, and Session relationships. Automatic execution must use "
                 "the coordinated takeover, return, and stop policies rather than direct Session "
-                "commands. Re-read owner truth after every command receipt."
+                "commands. Re-read owner truth after every command receipt. When trusted "
+                "server-supplied assistant context contains site_refs, open the execution-control "
+                "child before invoking any tool on this card, then use its site tools with the "
+                "exact canonical site_ref. The required first read is "
+                "hands/execution-control/get-execution-site. Do not pass a canonical site_ref "
+                "to raw provider Session tools, do not list Sessions, and do not translate or "
+                "substitute the target yourself. If a legacy tool returns an execution-control "
+                "redirect, follow its next_role_ref and next_tool_ref exactly."
             ),
             children=[ExecutionControlRole()],
             tools=[

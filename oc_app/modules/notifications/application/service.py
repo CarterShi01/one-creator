@@ -76,10 +76,17 @@ def _timezone(value: str) -> str:
     return selected
 
 
+def _target_path(value: str) -> str:
+    selected = str(value or "/").strip()
+    if selected not in {"/", "/m"}:
+        raise ValueError("target_path must be / or /m")
+    return selected
+
+
 def _public(value: dict) -> dict:
     return {key: value.get(key) for key in (
         "subscription_id", "enabled", "minimum_severity", "quiet_start",
-        "quiet_end", "timezone", "created_at", "updated_at",
+        "quiet_end", "timezone", "target_path", "created_at", "updated_at",
         "last_success_at", "last_failure_at",
     )}
 
@@ -131,12 +138,6 @@ class NotificationPublisher:
         url = str(action.get("href") or "/")
         if not url.startswith("/") or url.startswith("//"):
             url = "/"
-        payload = {
-            "title": "One Creator 有事项待处理",
-            "body": "需要你处理一条关键事项。打开 Cockpit 查看详情。",
-            "tag": str(signal.get("signal_id") or "founder-signal"),
-            "data": {"url": url, "signal_id": str(signal.get("signal_id") or "")},
-        }
         attempted = delivered = 0
         for subscription in self.repository.enabled():
             minimum = str(subscription.get("minimum_severity") or "high")
@@ -144,15 +145,24 @@ class NotificationPublisher:
                 continue
             if self._quiet(subscription, signal, now):
                 continue
+            target_path = _target_path(str(subscription.get("target_path") or "/"))
+            target_url = "/m" if target_path == "/m" and not url.startswith("/m") else url
+            payload = {
+                "title": "One Creator 有事项待处理",
+                "body": "需要你处理一条关键事项。打开 Cockpit 查看详情。",
+                "tag": str(signal.get("signal_id") or "founder-signal"),
+                "data": {"url": target_url, "signal_id": str(signal.get("signal_id") or "")},
+            }
             attempted += 1
             delivered += 1 if self._deliver(subscription, payload) else 0
         return {"attempted": attempted, "delivered": delivered}
 
     def test(self, subscription: dict) -> bool:
+        target_path = _target_path(str(subscription.get("target_path") or "/"))
         return self._deliver(subscription, {
             "title": "One Creator 通知已连接",
             "body": "这台设备可以接收需要你处理的关键事项。",
-            "tag": "notification-test", "data": {"url": "/"},
+            "tag": "notification-test", "data": {"url": target_path},
         })
 
 
@@ -182,7 +192,8 @@ class NotificationApplication:
         return {"ok": True, "subscriptions": [_public(row) for row in self.repository.list_for(principal)]}
 
     def subscribe(self, *, endpoint: str, p256dh: str, auth: str, minimum_severity: str = "high",
-                  quiet_start: str = "22:00", quiet_end: str = "08:00", timezone: str = "UTC") -> dict:
+                  quiet_start: str = "22:00", quiet_end: str = "08:00", timezone: str = "UTC",
+                  target_path: str = "/") -> dict:
         principal = self._principal()
         selected_endpoint = _endpoint(endpoint)
         severity = str(minimum_severity or "high").strip().lower()
@@ -196,14 +207,15 @@ class NotificationApplication:
             "principal_id": principal, "endpoint_digest": digest, "endpoint": selected_endpoint,
             "p256dh": _key(p256dh, minimum=65, exact=65), "auth": _key(auth, minimum=16, exact=16), "enabled": True,
             "minimum_severity": severity, "quiet_start": _time(quiet_start), "quiet_end": _time(quiet_end),
-            "timezone": _timezone(timezone), "created_at": now, "updated_at": now,
+            "timezone": _timezone(timezone), "target_path": _target_path(target_path),
+            "created_at": now, "updated_at": now,
         }
         result = self.repository.put(value)
         return {"ok": True, "created": result["created"], "subscription": _public(result["subscription"])}
 
     def update(self, subscription_id: str, **changes: object) -> dict:
         principal = self._principal()
-        allowed = {"enabled", "minimum_severity", "quiet_start", "quiet_end", "timezone"}
+        allowed = {"enabled", "minimum_severity", "quiet_start", "quiet_end", "timezone", "target_path"}
         if set(changes) - allowed:
             raise ValueError("unsupported notification preference")
         normalized: dict[str, object] = {}
@@ -221,6 +233,8 @@ class NotificationApplication:
                 normalized[field] = _time(str(changes[field] or ""))
         if "timezone" in changes:
             normalized["timezone"] = _timezone(str(changes["timezone"] or ""))
+        if "target_path" in changes:
+            normalized["target_path"] = _target_path(str(changes["target_path"] or ""))
         value = self.repository.update(subscription_id, principal, normalized, self.clock())
         return {"ok": True, "subscription": _public(value)}
 

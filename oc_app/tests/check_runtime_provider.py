@@ -38,11 +38,14 @@ class FakeControlTransport:
             return 200, b'{"queued": true, "item_id": "event-1"}'
         if url.endswith("/resolve"):
             return 200, b'{"queued": true, "item_id": "elicitation-1"}'
-        archived = bool(json.loads(body or b"{}").get("archived")) if method == "PATCH" else False
+        changes = json.loads(body or b"{}") if method == "PATCH" else {}
+        archived = bool(changes.get("archived"))
+        collaboration_mode = changes.get("collaboration_mode")
         return 201, json.dumps({
             "id": "session-created", "agent_id": "agent-1", "agent_name": "Worker",
-            "harness": "codex", "host_id": "host-1", "status": "running",
+            "harness": "codex-native", "host_id": "host-1", "status": "running",
             "archived": archived, "created_at": 1, "updated_at": 1,
+            **({"collaboration_mode": collaboration_mode} if collaboration_mode else {}),
             "workspace": "/private", "items": [{"content": "private"}],
         }).encode()
 
@@ -79,7 +82,18 @@ def check() -> None:
             "pending_elicitations": [{
                 "type": "response.elicitation_request",
                 "elicitation_id": "elicit-1",
-                "params": {"message": "private"},
+                "params": {
+                    "message": "Codex needs input",
+                    "ask_user_question": {"questions": [{
+                        "id": "framework", "header": "Stack",
+                        "question": "Pick a framework", "multiSelect": False,
+                        "isOther": True, "isSecret": False,
+                        "options": [
+                            {"label": "React", "description": "Web UI"},
+                            {"label": "Vue", "description": "Progressive UI"},
+                        ],
+                    }]},
+                },
             }],
             "total_cost_usd": 0.25,
             "usage_by_model": {"model": {"input_tokens": 10, "output_tokens": 2,
@@ -92,6 +106,7 @@ def check() -> None:
     capabilities = adapter.capabilities()
     assert capabilities.control == (
         "create", "message", "elicitation", "interrupt", "stop", "archive",
+        "collaboration_mode",
     )
     host = adapter.list_hosts()[0]
     assert host.configured_harnesses == ("codex",)
@@ -111,7 +126,17 @@ def check() -> None:
     items, cursor = adapter.get_session_items("session-1")
     assert cursor is None and items == []
     questions = adapter.get_pending_elicitations("session-1")
-    assert questions[0].ref == "elicit-1" and questions[0].message == "private"
+    assert questions[0].ref == "elicit-1" and questions[0].message == "Pick a framework"
+    assert questions[0].choices == ("React", "Vue")
+    assert questions[0].input_mode == "single_select"
+    assert questions[0].questions[0].as_dict() == {
+        "id": "framework", "question": "Pick a framework", "header": "Stack",
+        "choices": (
+            {"label": "React", "description": "Web UI"},
+            {"label": "Vue", "description": "Progressive UI"},
+        ),
+        "multi_select": False, "allows_other": True, "secret": False,
+    }
 
     control = FakeControlTransport()
     creator = provider(FakeTransport({
@@ -138,7 +163,9 @@ def check() -> None:
     assert len(control.calls) == 2
     event_body = json.loads(control.calls[1][4])
     assert control.calls[1][1].endswith("/v1/sessions/session-created/events")
-    assert event_body["data"]["content"][0]["text"].endswith("Return only OK")
+    assert event_body["data"]["content"][0]["text"] == "Return only OK"
+    assert event_body["data"]["stable_id"] == digest[:32]
+    assert "oc-delivery" not in json.dumps(event_body)
 
     untitled_control = FakeControlTransport()
     untitled = provider(FakeTransport({}), untitled_control)
@@ -151,16 +178,16 @@ def check() -> None:
 
     pending = provider(FakeTransport({
         "/v1/sessions/session-created/items": {"data": [{
-            "type": "message", "role": "user",
-            "content": [{"type": "input_text", "text": f"<!-- oc-delivery:{digest} -->"}],
+            "id": digest[:32], "type": "message", "role": "user",
+            "content": [{"type": "input_text", "text": "Return only OK"}],
         }], "has_more": False},
     }), control)
     assert pending.ensure_message(created.ref, "Return only OK", digest) == "pending"
     responded = provider(FakeTransport({
         "/v1/sessions/session-created/items": {"data": [
             {"type": "message", "role": "assistant", "content": []},
-            {"type": "message", "role": "user", "content": [
-                {"type": "input_text", "text": f"<!-- oc-delivery:{digest} -->"},
+            {"id": digest[:32], "type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": "Return only OK"},
             ]},
         ], "has_more": False},
     }), control)
@@ -168,6 +195,9 @@ def check() -> None:
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}
+    planned = creator.set_session_collaboration_mode(created.ref, "plan")
+    assert planned.collaboration_mode == "plan" and control.calls[-1][0] == "PATCH"
+    assert json.loads(control.calls[-1][4]) == {"collaboration_mode": "plan"}
 
     interactive = provider(FakeTransport({
         "/v1/sessions/session-created/items": {
@@ -180,6 +210,7 @@ def check() -> None:
         },
         "/v1/sessions/session-created": {
             "id": "session-created", "status": "idle", "archived": False,
+            "harness": "codex-native", "collaboration_mode": "default",
             "pending_elicitations": [{
                 "elicitation_id": "elicit-1", "params": {"message": "Proceed?"},
             }],
@@ -207,6 +238,8 @@ def check() -> None:
     assert sum(len((row.get("text") or "").encode()) for row in progress["items"]) <= 32 * 1024
     assert progress["text_truncated"] is True
     assert workbench.pending_elicitations("session-created")["elicitations"][0]["ref"] == "elicit-1"
+    mode = workbench.set_session_collaboration_mode("session-created", "plan")
+    assert mode["changed"] is True and mode["session"]["collaboration_mode"] == "plan"
     sent = workbench.send_session_message("session-created", "Continue", idempotency_key="message-1")
     assert sent["delivery_state"] == "posted"
     answered = workbench.answer_elicitation(

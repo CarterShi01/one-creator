@@ -92,6 +92,7 @@ class RuntimeSessionView(_JsonValue):
     observed_at: str
     workspace_fingerprint: str | None = None
     pending_elicitation_refs: tuple[str, ...] = ()
+    collaboration_mode: str | None = None
     availability: Availability = "available"
 
     @staticmethod
@@ -136,6 +137,27 @@ class RuntimeSessionItemView(_JsonValue):
 
 
 @dataclass(frozen=True, slots=True)
+class RuntimeElicitationChoiceView(_JsonValue):
+    """One sanitized choice in a structured human-input request."""
+
+    label: str
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeElicitationQuestionView(_JsonValue):
+    """A provider-neutral structured question and its response key."""
+
+    id: str
+    question: str
+    header: str | None
+    choices: tuple[RuntimeElicitationChoiceView, ...]
+    multi_select: bool
+    allows_other: bool
+    secret: bool
+
+
+@dataclass(frozen=True, slots=True)
 class RuntimeElicitationView(_JsonValue):
     """A pending human request projected live from Omnigent."""
 
@@ -146,6 +168,7 @@ class RuntimeElicitationView(_JsonValue):
     choices: tuple[str, ...]
     input_mode: str | None
     observed_at: str
+    questions: tuple[RuntimeElicitationQuestionView, ...] = ()
     availability: Availability = "available"
 
 

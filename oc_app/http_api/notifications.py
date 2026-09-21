@@ -73,6 +73,7 @@ class NotificationHttpApplication:
                         quiet_start=body.get("quiet_start", "22:00"),
                         quiet_end=body.get("quiet_end", "08:00"),
                         timezone=body.get("timezone", "UTC"),
+                        target_path=body.get("target_path", "/"),
                     )
                 elif method == "PATCH" and match:
                     body = await _body(receive)

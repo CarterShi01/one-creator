@@ -10,6 +10,7 @@ from .model import (
     RuntimeAgentView, RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView,
     RuntimeHostView, RuntimeHostLink,
     RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionItemView,
+    RuntimeElicitationChoiceView, RuntimeElicitationQuestionView,
     RuntimeElicitationView,
     RuntimeSessionView,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "RuntimeProviderNotFound", "RuntimeProviderUnauthorized",
     "RuntimeProviderRejected", "RuntimeProviderUnavailable", "RuntimeSessionQuery",
     "RuntimeSessionUsageView", "RuntimeSessionView", "RuntimeSessionItemView",
+    "RuntimeElicitationChoiceView", "RuntimeElicitationQuestionView",
     "RuntimeElicitationView",
     "HandsPermissionRequired", "require_permission",
 ]

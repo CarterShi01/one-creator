@@ -54,6 +54,7 @@ export interface ProjectSessionStartRequest {
 export interface ProjectSessionStartReceipt {
   schema_version: "oc.project-session-start/1";
   deduped: boolean;
+  site_ref: `session://omnigent/${string}`;
   session: {
     ref: string;
     title: string | null;
@@ -66,6 +67,7 @@ export interface ProjectSessionStartReceipt {
     workspace_ref: string;
     machine_ref: string;
     agent_ref: string;
+    model_override: string | null;
   };
 }
 
@@ -112,6 +114,7 @@ export interface ActiveSessionView {
   runner_online: boolean | null;
   host_online: boolean | null;
   pending_elicitations: number;
+  collaboration_mode?: "default" | "plan" | null;
   updated_at: number | null;
   context: {
     kind: "temporary" | "project" | "task";

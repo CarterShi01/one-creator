@@ -24,6 +24,26 @@ test("mobile chat sends the server-resolved context on starts and active-run mes
   const chat = await source("src/mobile-next/MobileResidentChatSurface.tsx");
   assert.match(chat, /assistantApi\.start\(message, sessionId \|\| undefined, contextRef\)/);
   assert.match(chat, /assistantApi\.message\(turn\.runId, message, "queue", contextRef\)/);
-  assert.match(chat, /if \(pending\?\.ref\) \{ setActiveContext\(pending\.ref\); clearPending\(\); \}/);
-  assert.match(chat, /if \(terminal\(String\(latest\.status\)\)\)[\s\S]*setActiveContext\(""\)/);
+  assert.match(chat, /const contextRef = pending\?\.ref \|\| undefined/);
+  assert.match(chat, /当前现场/);
+  assert.doesNotMatch(chat, /setActiveContext|clearPending\(\); const next/);
+});
+
+test("mobile and desktop create the same Omnigent project Session", async () => {
+  const mobile = await source("src/mobile-next/MobileSessionLauncher.tsx");
+  const desktop = await source("src/surfaces/workbench/center-surface.tsx");
+  assert.match(mobile, /runtimeApi\.startProjectSession/);
+  assert.match(desktop, /runtimeApi\.startProjectSession/);
+  assert.match(mobile, /ref: receipt\.site_ref/);
+  assert.match(mobile, /session:\/\/omnigent\/\$\{session\.ref\}/);
+  assert.match(mobile, /kind: "session"/);
+  assert.doesNotMatch(mobile, /automationApi|runtimeApi\.runner/);
+});
+
+test("mobile Messages shares Web Push authority and requests a mobile return path", async () => {
+  const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");
+  const setup = await source("src/surfaces/today/notification-setup.tsx");
+  assert.match(messages, /NotificationSetup targetPath="\/m"/);
+  assert.match(setup, /notificationsApi\.subscribe/);
+  assert.match(setup, /target_path: targetPath/);
 });

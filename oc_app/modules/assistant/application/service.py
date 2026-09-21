@@ -70,6 +70,7 @@ class ResidentAssistantApplication:
             "surface": "cockpit",
             "owner_ref": actor.ref,
         }
+        envelope = None
         if target is not None:
             envelope = await self._context_envelope(actor, target)
             metadata["context"] = envelope
@@ -79,7 +80,7 @@ class ResidentAssistantApplication:
             metadata["action_target_ref"] = target
         value = await self._provider(
             self.provider.start_turn,
-            message,
+            self._message_with_context(message, envelope),
             session_id=session_id,
             metadata=metadata,
         )

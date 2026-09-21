@@ -338,6 +338,20 @@ class HandsApplication:
         self._audit_command("archive" if archived else "unarchive", ref)
         return {"changed": True, "session": updated.as_dict()}
 
+    def set_session_collaboration_mode(self, ref: str, mode: str) -> dict:
+        self._authorize_workbench()
+        selected = str(mode or "").strip().lower()
+        if selected not in {"default", "plan"}:
+            raise ValueError("collaboration mode must be default or plan")
+        current = self.provider.get_session(ref)
+        if current.harness != "codex-native":
+            raise RuntimeError("collaboration mode applies only to codex-native Sessions")
+        if current.collaboration_mode == selected:
+            return {"changed": False, "session": current.as_dict()}
+        updated = self.provider.set_session_collaboration_mode(ref, selected)
+        self._audit_command("set_collaboration_mode", ref, command_ref=selected)
+        return {"changed": True, "session": updated.as_dict()}
+
     def host_links(self) -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "runtime.infrastructure")

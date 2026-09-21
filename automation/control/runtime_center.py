@@ -28,6 +28,26 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _harness_capability_refs(value: object) -> tuple[str, ...]:
+    """Return the integration harness id and its Omnigent family alias.
+
+    Agent and Host inventory uses UI integration ids such as
+    ``codex-native`` while the harness-capability endpoint reports the family
+    as ``codex``. They describe the same interrupt-capable runtime. Preserve
+    exact matching first and only then try the mechanically related family id.
+    """
+
+    ref = str(value or "").strip()
+    if not ref:
+        return ()
+    aliases = [ref]
+    if ref.endswith("-native") and len(ref) > len("-native"):
+        aliases.append(ref.removesuffix("-native"))
+    elif ref.startswith("native-") and len(ref) > len("native-"):
+        aliases.append(ref.removeprefix("native-"))
+    return tuple(dict.fromkeys(aliases))
+
+
 class PrefectRuntimeProbe:
     """Small sanitized read adapter for the internal Prefect API."""
 
@@ -206,6 +226,14 @@ class RuntimeCenterApplication:
             title=None,
             provider_host_ref=host_ref,
             workspace=str(workspace["workspace"]),
+            # Keep the interactive Cockpit route independent from the user's
+            # global Codex default. A model can be healthy in this process yet
+            # rejected on the subscription-backed native CLI path; Operations
+            # owns the last-known-good model for newly created remote Sessions.
+            model_override=(
+                os.environ.get("OC_CODEX_PROJECT_SESSION_MODEL", "").strip() or None
+                if agent.harness == "codex-native" else None
+            ),
             labels={
                 "oc.origin": "manual",
                 "oc.project": slug,
@@ -220,12 +248,14 @@ class RuntimeCenterApplication:
         return {
             "schema_version": "oc.project-session-start/1",
             "deduped": deduped,
+            "site_ref": f"session://omnigent/{live.ref}",
             "session": live.as_dict(),
             "context": {
                 "kind": "project", "project": slug, "task_id": None,
                 "workspace_ref": workspace_key,
                 "machine_ref": workspace["machine_ref"],
                 "agent_ref": agent.ref,
+                "model_override": intent.model_override,
             },
         }
 
@@ -424,7 +454,11 @@ class RuntimeCenterApplication:
             host_ref = str(session.get("host_ref") or "")
             agent = agent_by_ref.get(str(session.get("agent_ref") or ""), {})
             harness_ref = str(session.get("harness") or agent.get("harness") or "")
-            harness = harness_by_ref.get(harness_ref, {})
+            harness = next((
+                harness_by_ref[candidate]
+                for candidate in _harness_capability_refs(harness_ref)
+                if candidate in harness_by_ref
+            ), {})
             machine_ref = machine_by_host.get(host_ref)
             workspace = (
                 self.project_workspaces.workspace_for_root(
@@ -598,6 +632,8 @@ class RuntimeCenterApplication:
         if archived:
             return (*actions, "unarchive")
         if attempt is None:
+            if session.get("harness") == "codex-native":
+                actions.append("set_mode")
             if pending:
                 actions.append("answer")
             if category not in {"completed", "failed"}:
@@ -807,7 +843,8 @@ class RuntimeCenterApplication:
         session = self.provider.get_session(ref).as_dict()
         try:
             harnesses = self.provider.list_harnesses()
-            harness = next((row for row in harnesses if row.ref == session.get("harness")), None)
+            capability_refs = _harness_capability_refs(session.get("harness"))
+            harness = next((row for row in harnesses if row.ref in capability_refs), None)
             session["runtime_capabilities"] = {
                 "interrupt": harness.interrupt if harness is not None else None,
             }
@@ -875,6 +912,17 @@ class RuntimeCenterApplication:
             try:
                 if ref_value.startswith("session://omnigent/"):
                     site = self.get_execution_site(ref_value)
+                elif re.fullmatch(
+                    r"session://[A-Za-z0-9][A-Za-z0-9._~-]{0,255}", ref_value,
+                ):
+                    # Early Cockpit links used an unqualified
+                    # session://<provider-id> shape. Resolve those links at
+                    # this provider boundary, but only emit the canonical
+                    # provider-qualified execution-site reference.
+                    legacy_session = ref_value.removeprefix("session://")
+                    site = self.get_execution_site(
+                        f"session://omnigent/{legacy_session}"
+                    )
                 elif ref_value.startswith("execution://"):
                     # Compatibility for the first Cockpit deep-link shape.
                     # Canonical responses always return session:// site refs.

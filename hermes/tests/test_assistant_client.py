@@ -63,6 +63,8 @@ class AssistantClientTest(TestCase):
         self.assertIn("OC App as the primary and authoritative context", body["instructions"])
         self.assertIn("oc-app Contexture MCP", body["instructions"])
         self.assertIn("reasoning, web, browser, file", body["instructions"])
+        self.assertIn("hands/execution-control", body["instructions"])
+        self.assertIn("raw provider Session tools", body["instructions"])
         self.assertNotIn("action target", body["instructions"])
 
     def test_start_turn_exposes_authorized_action_target_as_oc_scope(self):
