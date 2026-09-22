@@ -8,6 +8,9 @@ RUN apt-get update \
        prefect==3.8.3 \
        kanboard==1.1.8 \
        httpx==0.28.1 \
+       httpx2==2.12.0 \
+       mcp==2.1.1 \
+       mcp-types==2.1.1 \
        pydantic==2.13.4 \
        'pywebpush>=2.5,<3' \
       PyYAML==6.0.3 \

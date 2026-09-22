@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
   "contexture-mcp>=0.16,<0.17",
   "cryptography>=43,<51",
+  "httpx2>=2.12,<3",
   "kanboard==1.1.8",
   "prefect==3.8.3",
   "pydantic>=2",

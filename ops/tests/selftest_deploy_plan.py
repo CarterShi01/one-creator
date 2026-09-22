@@ -551,7 +551,11 @@ def main() -> int:
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]
     assert stack["services"]["hermes-webui"]["depends_on"]["hermes-agent-source-preparer"]["condition"] == "service_healthy"
-    assert "pywebpush" in (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
+    automation_dockerfile = (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
+    assert "pywebpush" in automation_dockerfile
+    assert "httpx2==2.12.0" in automation_dockerfile
+    assert "mcp==2.1.1" in automation_dockerfile
+    assert "mcp-types==2.1.1" in automation_dockerfile
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     with tempfile.TemporaryDirectory(prefix="oc-expand-", dir="/tmp") as raw:
