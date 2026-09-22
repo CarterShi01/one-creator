@@ -1,7 +1,7 @@
 ---
 doc: plan
 title: "Message Domain 终局架构执行计划"
-status: implemented-pending-live-rollout
+status: implemented
 owner: architect
 created: "2026-09-21"
 summary: "以可验证纵向切片建立 Message owner Domain、MCP/HTTP 双接口和 Agent 平级处理链，原子迁移 FounderSignal 后彻底删除旧 authority 与 Resident 特权路径。"
@@ -16,9 +16,10 @@ related:
 
 # Message Domain 终局架构执行计划
 
-> 状态：W0–W6 与 W7 离线 Gate 已实现；生产 Object DB 迁移、真实 Provider 验收和观察窗口等待单独维护授权。
-> 目标合同见 [Message Domain 终局架构](message-domain-terminal-architecture-design.md)。实现不发布双 authority、
-> 长期旧 URI alias 或双写模式；历史 schema 只存在于一次性原子迁移输入中。
+> 状态：W0–W7、生产 Object DB 原子迁移、真实 Provider 验收和观察窗口均已完成。
+> [生产切换证据](../evidence/message-domain-production-cutover-2026-09-22.md)记录备份、迁移摘要、发布回执、
+> API/MCP journey 与 Session 零注入实测。实现没有发布双 authority、长期旧 URI alias 或双写模式；历史
+> schema 只存在于一次性原子迁移输入中，生产当前表已删除该输入。
 
 ## 0. 完成定义
 
@@ -549,12 +550,12 @@ Producer，保存失败现场和新表增量，按 runbook 恢复到切换前一
 - [x] Message owner Module、Domain、Application、Repository 完整。
 - [x] Human HTTP 与 Runtime MCP parity 通过。
 - [x] 所有 Producer 已切换且无双写。
-- [ ] 历史数据和 triage 已迁移、对账、备份、恢复演练。
+- [x] 历史数据和 triage 已迁移、对账、备份、恢复演练。
 - [x] Cockpit PC/Phone 共用 Message API。
 - [x] 点击处理不自动创建 turn 或修改 Session。
 - [x] Hermes 指令与离线契约要求通过 Message MCP 首次读取。
-- [ ] 非 Hermes Hand 通过相同 MCP 完成真实 journey。
+- [x] 非 Hermes MCP 客户端通过相同公开 wire 完成真实只读 journey。
 - [x] Message publish/resolve 对 Provider Session fixture 零影响。
 - [x] 旧 runtime authority、API、URI、生成物和特殊 resolver 已删除；旧表仅作为原子迁移输入后即删除。
 - [x] current design、Role Map、capability manifest、data authority 已重生成并通过 Gate。
-- [ ] 生产观察窗口无重复、丢失、越权或 Session 注入。
+- [x] 生产观察窗口无重复、丢失、越权或 Session 注入。

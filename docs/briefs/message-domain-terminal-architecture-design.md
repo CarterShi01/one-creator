@@ -17,9 +17,10 @@ execution_plan: message-domain-terminal-architecture-execution-plan.md
 
 # Message Domain 终局架构
 
-> 状态：终局代码与离线迁移已实现；生产 Object DB 尚未在维护窗口执行迁移。本页定义没有历史兼容包袱的
-> 当前架构；运行事实仍以 `docs/design/` 和源码为准。生产迁移窗口和验收门见
-> [执行计划](message-domain-terminal-architecture-execution-plan.md)。
+> 状态：终局代码、生产 Object DB 原子迁移与真实 Provider 验收均已完成。本页定义没有历史兼容包袱的
+> 当前架构；运行事实仍以 `docs/design/` 和源码为准。迁移、备份、发布和验收证据见
+> [执行计划](message-domain-terminal-architecture-execution-plan.md)与
+> [生产切换证据](../evidence/message-domain-production-cutover-2026-09-22.md)。
 
 ## 0. 最终裁定
 
