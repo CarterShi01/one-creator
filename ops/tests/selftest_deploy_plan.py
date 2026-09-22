@@ -36,6 +36,7 @@ def main() -> int:
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
+    assert base.capacity["pre_up_minimum_free_gib"] == 6
     assert base.capacity["targeted_build_minimum_free_gib"] == 1
     assert base.capacity["targeted_restart_minimum_free_gib"] == 0.25
     assert oc._capacity_evidence(base, "targeted_build")["disk_minimum_free_gib"] == 1
@@ -442,20 +443,34 @@ def main() -> int:
                 return compose_config
             return ""
 
+        pre_up_capacity = {
+            **healthy_capacity,
+            "phase": "pre_up",
+            "disk_minimum_free_gib": 6.0,
+        }
         with mock.patch.object(
             oc, "_run", build_run,
+        ), mock.patch.object(
+            oc, "_capacity_evidence", return_value=pre_up_capacity,
         ):
             build_evidence = oc._build_and_up(base, env_file, 123)
         build_commands = [command for command in build_calls if "build" in command]
         up_commands = [command for command in build_calls if "up" in command]
-        assert len(build_commands) == 2 * len(base.projects)
+        assert len(build_commands) == 2
         assert len(up_commands) == len(base.projects)
         assert all(command[-2] == "build" for command in build_commands)
         assert all("--parallel" not in command for command in build_commands)
         assert all("--parallel" in command and "1" in command for command in up_commands)
         assert all("--no-build" in command and "--build" not in command for command in up_commands)
         assert all("--remove-orphans" not in command for command in up_commands)
-        assert all(item["parallelism"] == 1 for item in build_evidence)
+        assert all(
+            item["parallelism"] == 1
+            for item in build_evidence if "parallelism" in item
+        )
+        first_up = min(build_calls.index(command) for command in up_commands)
+        assert build_calls.index(["docker", "image", "prune", "--force"]) < first_up
+        assert build_calls.index(["docker", "builder", "prune", "--all", "--force"]) < first_up
+        assert any(item["hook"] == "pre-up-capacity" for item in build_evidence)
 
         targets = oc._target_services(base, [
             "one-creator:oc-app,one-creator:oc-architecture",

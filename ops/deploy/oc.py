@@ -341,7 +341,7 @@ def _capacity_evidence(plan: Plan, phase: str = "pre_replace") -> dict:
     disk_path = Path(str(policy.get("disk_path") or "/"))
     usage = shutil.disk_usage(disk_path)
     if phase not in {
-        "pre_replace", "post_replace", "targeted_build", "targeted_restart",
+        "pre_replace", "post_replace", "pre_up", "targeted_build", "targeted_restart",
     }:
         raise DeployError(f"unsupported capacity phase: {phase}")
     disk_key = f"{phase}_minimum_free_gib"
@@ -967,7 +967,9 @@ def _local_build_images(plan: Plan, env_file: Path) -> set[str]:
     return references
 
 
-def _serial_build_services(project: Project, env_file: Path) -> list[str]:
+def _serial_build_services(
+    project: Project, env_file: Path, seen: set[str] | None = None,
+) -> list[str]:
     """Return one service for each distinct local image build.
 
     Compose delegates a multi-service build to Bake when available.  Compose's
@@ -981,7 +983,7 @@ def _serial_build_services(project: Project, env_file: Path) -> list[str]:
         capture=True,
     ))
     selected: list[str] = []
-    seen: set[str] = set()
+    signatures = seen if seen is not None else set()
     for service_name, service in sorted((payload.get("services") or {}).items()):
         build = service.get("build")
         if not build:
@@ -991,9 +993,9 @@ def _serial_build_services(project: Project, env_file: Path) -> list[str]:
             sort_keys=True,
             separators=(",", ":"),
         )
-        if signature in seen:
+        if signature in signatures:
             continue
-        seen.add(signature)
+        signatures.add(signature)
         selected.append(str(service_name))
     return selected
 
@@ -1071,15 +1073,38 @@ def _replace_before_build(plan: Plan, env_file: Path) -> list[dict]:
 def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
     parallelism = int(_replacement_mode(plan)["build_parallelism"])
     evidence: list[dict] = []
+    prefixes: list[tuple[Project, list[str]]] = []
+    seen_builds: set[str] = set()
     for project in plan.projects:
         prefix = _compose_prefix(project, env_file)
-        services = _serial_build_services(project, env_file)
+        prefixes.append((project, prefix))
+        services = _serial_build_services(project, env_file, seen_builds)
         for service in services:
             _run([*prefix, "build", service])
             evidence.append({
                 "hook": "compose-build", "project": project.project_name,
                 "service": service, "parallelism": parallelism, "ok": True,
             })
+
+    # BuildKit can consume all free space even though the tagged runtime images
+    # themselves fit.  Release its reproducible cache before any container needs
+    # writable startup space (notably Hermes WebUI's source staging and uv cache).
+    _run(["docker", "image", "prune", "--force"])
+    evidence.append({
+        "hook": "pre-up-prune", "scope": "dangling-images",
+        "volumes_removed": False, "ok": True,
+    })
+    evidence.extend(_prune_build_cache(plan, "pre-up"))
+    capacity = _capacity_evidence(plan, phase="pre_up")
+    evidence.append({"hook": "pre-up-capacity", **capacity})
+    if not capacity["ok"]:
+        raise DeployError(
+            "host capacity is insufficient to start the built runtime; "
+            f"disk_free={capacity['disk_free_gib']}GiB/"
+            f"{capacity['disk_minimum_free_gib']}GiB"
+        )
+
+    for project, prefix in prefixes:
         _run([
             *prefix, "--parallel", str(parallelism),
             "up", "-d", "--no-build",
