@@ -39,7 +39,7 @@ if [ ${#ALERTS[@]} -eq 0 ]; then
   echo "$(date -Is) learning-heartbeat OK"
   if [ "${OC_HB_DRY:-0}" != "1" ]; then
     PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" \
-      python3 -m oc_app.hosts.cli.founder_signal_conditions learning --healthy
+      python3 -m oc_app.hosts.cli.message_conditions learning --healthy
   fi
   exit 0
 fi
@@ -48,6 +48,6 @@ MSG="🫀 学习可观测性告警($(date +%F)):"$'\n'"$(printf '%s\n' "${ALERTS
 echo "$(date -Is) $MSG"
 if [ "${OC_HB_DRY:-0}" != "1" ]; then
   PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m oc_app.hosts.cli.founder_signal_conditions learning --stale
+    python3 -m oc_app.hosts.cli.message_conditions learning --stale
 fi
 exit 1

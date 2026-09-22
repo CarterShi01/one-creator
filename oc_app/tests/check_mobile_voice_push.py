@@ -16,9 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
 from oc_app.http_api.notifications import NotificationHttpApplication
 from oc_app.http_api.speech import SpeechHttpApplication
-from oc_app.modules.founder_communication.adapters import ObjectDbFounderSignalRepository
-from oc_app.modules.founder_communication.api import FounderCommunicationActor
-from oc_app.modules.founder_communication.application import FounderCommunicationApplication
+from oc_app.modules.message import MessageActor, MessageApplication, ObjectDbMessageRepository
 from oc_app.modules.notifications import (
     NotificationActor, NotificationApplication, NotificationPublisher,
     ObjectDbNotificationRepository, PyWebPushProvider,
@@ -158,13 +156,13 @@ def notification_checks() -> None:
         subscription_id = created["subscription"]["subscription_id"]
         assert created["created"] and "endpoint" not in created["subscription"]
         assert len(api.list_subscriptions()["subscriptions"]) == 1
-        signal = {"signal_id": "fs_1", "severity": "high", "mode": "action_required", "blocking": False, "action_ref": {"href": "/?msg=fs_1"}}
-        assert publisher.publish(signal) == {"attempted": 1, "delivered": 1}
+        message = {"message_id": "msg_1", "ref": "message://msg_1", "recipient_ref": "principal://owner", "priority": "high", "kind": "action_required"}
+        assert publisher.publish(message) == {"attempted": 1, "delivered": 1}
         assert provider.sent[0][1]["data"]["url"] == "/m"
         assert created["subscription"]["target_path"] == "/m"
-        assert publisher.publish({**signal, "severity": "info"}) == {"attempted": 0, "delivered": 0}
+        assert publisher.publish({**message, "priority": "normal"}) == {"attempted": 0, "delivered": 0}
         api.update(subscription_id, quiet_start="19:00", quiet_end="21:00")
-        assert publisher.publish({**signal, "signal_id": "fs_quiet"}) == {"attempted": 0, "delivered": 0}
+        assert publisher.publish({**message, "message_id": "msg_quiet"}) == {"attempted": 0, "delivered": 0}
         other = NotificationApplication(
             repository, publisher, lambda: NotificationActor("other-founder", True), lambda: NOW,
         )
@@ -189,32 +187,30 @@ def notification_checks() -> None:
         else:
             raise AssertionError("another account adopted an existing push endpoint")
         provider.expire = True
-        assert publisher.publish({**signal, "signal_id": "fs_2", "severity": "critical"}) == {"attempted": 1, "delivered": 0}
+        assert publisher.publish({**message, "message_id": "msg_2", "priority": "urgent"}) == {"attempted": 1, "delivered": 0}
         assert api.list_subscriptions()["subscriptions"][0]["enabled"] is False
         assert api.delete(subscription_id)["deleted"] is True
 
         observed: list[dict] = []
-        founder = FounderCommunicationApplication(
-            ObjectDbFounderSignalRepository(path),
-            actor=lambda: FounderCommunicationActor("owner", True),
-            clock=lambda: NOW,
+        messages = MessageApplication(
+            ObjectDbMessageRepository(path),
+            actor=lambda: MessageActor("owner"), clock=lambda: NOW,
+            principal_exists=lambda ref: ref == "principal://owner",
             notification_observer=observed.append,
         )
         command = {
-            "source_event_id": "waiting:mobile:1", "signal_type": "automation.hitl.waiting",
-            "summary": "执行等待回答", "guide": "进入现场回答。",
-            "evidence_ref": {"label": "Task", "href": "task://1"},
-            "action_ref": {"label": "进入现场", "href": "/?v=workbench"},
+            "source_event_key": "waiting:mobile:1", "message_type": "automation.hitl.waiting",
+            "recipient_ref": "principal://owner", "summary": "执行等待回答",
+            "instruction": "进入现场回答。", "evidence_refs": ("task://demo/1",),
             "subject_refs": ("project://demo",), "occurred_at": NOW,
         }
-        founder.publish("automation.prefect", **command)
-        founder.publish("automation.prefect", **command)
-        assert len(observed) == 1 and observed[0]["blocking"] is True
+        messages.publish("automation.prefect", **command)
+        messages.publish("automation.prefect", **command)
+        assert len(observed) == 1 and observed[0]["priority"] == "urgent"
 
-    # The notification owner must remain the final migration so deployed
-    # ledgers can upgrade by appending one entry.
+    # Message is the one-way authority cutover appended after prior owners.
     migrations = registered_schemas()
-    assert migrations[-1].migration_id == "notification.v1"
+    assert migrations[-1].migration_id == "message.v1"
     with TemporaryDirectory() as directory:
         path = Path(directory) / "old-object.db"
         StorageRuntime(path=path, migrations=migrations[:-1]).initialize()

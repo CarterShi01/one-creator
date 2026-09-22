@@ -47,7 +47,6 @@ export function overviewOf(value: AuthorityReadSet): CockpitOverview {
   return redactPage({
     assembled_at: value.observed_at,
     focus: buildFocus(value, areas, goals),
-    messages: [],
     sources: observations(value),
   });
 }
@@ -67,11 +66,7 @@ export function spacePageOf(value: AuthorityReadSet): SpacePage {
 }
 
 export function resourcePageOf(value: AuthorityReadSet, _kind: string, _id: string): ResourcePage {
-  const page = spacePageOf(value);
-  return redactPage({
-    ...page,
-    messages: [],
-  });
+  return spacePageOf(value);
 }
 
 export function automationPageOf(value: AuthorityReadSet): AutomationPage {

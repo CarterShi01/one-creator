@@ -13,6 +13,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
   const composer = () => page.getByLabel("给 Resident Hermes 发消息");
   let residentSessionUrl = "";
   let residentSessionId = "";
+  let approvalRunId = "";
 
   try {
     await test.step("C040 新建一条 Provider-native Resident Session", async () => {
@@ -26,7 +27,8 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       const response = await started;
       expect(response.status()).toBe(201);
       const payload = await response.json() as { run_id?: string; session_id?: string };
-      expect(payload.run_id).toBe("run_resident_01");
+      expect(payload.run_id).toMatch(/^run_resident_\d+$/);
+      approvalRunId = payload.run_id ?? "";
       expect(payload.session_id).toMatch(/^oc_cockpit_[a-f0-9]{32}$/);
       residentSessionId = payload.session_id ?? "";
       await expect(page).toHaveURL(/assistant_session=oc_cockpit_/);
@@ -47,12 +49,12 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       await expect(trace).toContainText("已完成");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C041", step: "ordered-stream-paused-for-approval", visible: "SSE 时间线按推理 → Contexture discover 工具 → 待批准顺序展示，运行没有被伪装成完成",
-        authority: { run_id: "run_resident_01", event_transport: "SSE", pending_approval_id: "approval_resident_1", tool: "mcp__oc_app__contexture_discover" },
+        authority: { run_id: approvalRunId, event_transport: "SSE", pending_approval_id: "approval_resident_1", tool: "mcp__oc_app__contexture_discover" },
         founder_review: "推理与工具是否既可审计又不过度干扰，对有后果动作的暂停是否足够醒目",
       });
 
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/assistant/runs/run_resident_01/approval");
+        && new URL(response.url()).pathname === `/api/assistant/runs/${approvalRunId}/approval`);
       await approval.getByRole("button", { name: "仅这次" }).click();
       expect((await approved).status()).toBe(200);
       await expect(page.getByText("已完成本次 Founder review 演练，并保留可追溯收据。", { exact: true }).last()).toBeVisible();
@@ -61,7 +63,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       residentSessionUrl = page.url();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C041", step: "stream-completed-with-receipt", visible: "仅授权这一次后继续 invoke、显示工具结果、token 用量和最终回复",
-        authority: { run_id: "run_resident_01", approval_choice: "once", receipt_id: "receipt_system_e2e_assistant", status: "completed", total_tokens: 128 },
+        authority: { run_id: approvalRunId, approval_choice: "once", receipt_id: "receipt_system_e2e_assistant", status: "completed", total_tokens: 128 },
         founder_review: "批准后的继续执行、工具回执和最终答复能否组成可信的一条证据链",
       });
     });
@@ -75,13 +77,13 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       await note.click();
       const reader = page.locator("article").filter({ hasText: "System E2E Resident 获批记录" });
       await expect(reader).toContainText("Resident Hermes 在 Founder 选择‘仅这次’后，经认证 OC MCP 写入这条 Notebook 记录。");
-      await expect(reader).toContainText("receipt://resident/run_resident_01/approval_resident_1");
+      await expect(reader).toContainText(`receipt://resident/${approvalRunId}/approval_resident_1`);
       await expect(reader).toContainText("origin: \"assistant\"");
       await page.reload();
       await expect(page.locator("article").filter({ hasText: "System E2E Resident 获批记录" })).toContainText("经认证 OC MCP 写入这条 Notebook 记录");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C043", step: "approved-provider-write-visible-at-owner", visible: "Resident 获批后经 OC MCP 写入的 deposit 在 Notebook 所有人页面可搜索、读取并刷新恢复",
-        authority: { provider: "Resident Hermes", capability: "notebook/capture", note_kind: "deposit", source_ref: "receipt://resident/run_resident_01/approval_resident_1", transport: "authenticated MCP" },
+        authority: { provider: "Resident Hermes", capability: "notebook/capture", note_kind: "deposit", source_ref: `receipt://resident/${approvalRunId}/approval_resident_1`, transport: "authenticated MCP" },
         founder_review: "批准动作产生的业务结果是否出现在正确的所有人页面，并保留来源、Agent 与上下文信息",
       });
     });
@@ -110,13 +112,13 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       const clarification = page.getByRole("region", { name: "待澄清" });
       await expect(clarification).toContainText("这次复核应归入哪个 Project？");
       const clarified = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/assistant/runs/run_resident_02/clarification");
+        && /^\/api\/assistant\/runs\/run_resident_\d+\/clarification$/.test(new URL(response.url()).pathname));
       await clarification.getByRole("button", { name: "system-e2e" }).click();
       expect((await clarified).status()).toBe(200);
       await expect(page.getByText("已归入 system-e2e。", { exact: true }).last()).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C042", step: "clarification-bound-to-active-run", visible: "待澄清问题提供明确选项，回答后同一 run 继续并完成",
-        authority: { run_id: "run_resident_02", clarification_id: "clarification_resident_1", response: "system-e2e", status: "completed" },
+        authority: { run_id: new URL((await clarified).url()).pathname.split("/")[4], clarification_id: "clarification_resident_1", response: "system-e2e", status: "completed" },
         founder_review: "澄清问题是否带有足够上下文，回答后能否看出它继续的是同一轮任务",
       });
     });
@@ -129,25 +131,25 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       await modeSelect.selectOption("queue");
       await composer().fill("把这条排到下一步");
       const queued = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/assistant/runs/run_resident_03/messages");
+        && /^\/api\/assistant\/runs\/run_resident_\d+\/messages$/.test(new URL(response.url()).pathname));
       await page.getByRole("button", { name: "排队" }).click();
       expect((await queued).status()).toBe(200);
 
       await modeSelect.selectOption("steer");
       await composer().fill("立即调整当前执行方向");
       const steered = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/assistant/runs/run_resident_03/messages");
+        && /^\/api\/assistant\/runs\/run_resident_\d+\/messages$/.test(new URL(response.url()).pathname));
       await page.getByRole("button", { name: "插入" }).click();
       expect((await steered).status()).toBe(200);
 
       const stopped = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/assistant/runs/run_resident_03/stop");
+        && /^\/api\/assistant\/runs\/run_resident_\d+\/stop$/.test(new URL(response.url()).pathname));
       await page.getByRole("button", { name: "停止" }).click();
       expect((await stopped).status()).toBe(200);
       await expect(page.getByText("cancelled", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C042", step: "queue-steer-and-stop-bound-to-run", visible: "运行中可选择排到下一步或插入当前运行，停止后状态明确成为 cancelled",
-        authority: { run_id: "run_resident_03", controls: ["queue", "steer", "stop"], terminal_state: "cancelled" },
+        authority: { run_id: new URL((await stopped).url()).pathname.split("/")[4], controls: ["queue", "steer", "stop"], terminal_state: "cancelled" },
         founder_review: "排队、插入和停止的差异是否直观，停止后是否绝不会显示成成功完成",
       });
     });

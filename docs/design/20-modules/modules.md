@@ -2,9 +2,9 @@
 doc: design
 title: "Owner Module 地图"
 status: current
-summary: "Owner Module 按事实权威切分；Information 统一拥有外部事件与 Officer 处理轨迹，Project Task、Session 与自动化 Attempt 仍由各自 Provider 承重。"
+summary: "Owner Module 按事实权威切分；Message 拥有 principal 收件事实，Task、Session 与自动化 Attempt 仍由各自 owner 承重。"
 canon: modules
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-21"
 acceptance_questions:
   - "什么条件使一类能力值得成为独立 owner Module？"
   - "当前模块分别拥有哪些事实？"
@@ -41,7 +41,7 @@ acceptance_questions:
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |
 | 协作 | Information | 外部信息事件、内部 Ingress/Outgress 阶段、InfoInteractionOfficer 判断与业务/送达引用 |
-| 协作 | Founder Communication | 面向 Founder 的确定性报告协议、投递与源端解决轨迹；被报告事实只留 ref |
+| 协作 | Message | 面向 principal 的持久收件事实、幂等投递、生命周期与 disposition；源事实只留 ref |
 | 知识 | Memory | 项目/全局长期记忆与追加政策 |
 | 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
 | 运营 | Operations | 内部 Deployed Unit 投影与诊断读取 |
@@ -66,9 +66,9 @@ OC App 业务模块目录，以体现运行资源与自动化 provider 的垂直
 Automation 用 Work 与 Task Sessions API 关联一个 Prefect Flow Run。每条边都通过稳定 ref、CAS 与
 idempotency key 协作，不共享 Repository 或复制对方状态机。
 
-各 owner 的硬编码 Reporter 通过 composition-bound `FounderSignalSink` 向 Founder Communication 投递；
-Bus 不反向读取 owner 私表，也不判断任意文本是否重要。跨进程只允许类型固定的 machine command，Agent
-能力目录不暴露 FounderSignal 写入口。
+各 owner 的确定性 Reporter 通过 composition-bound `MessageSink` 向 Message 投递；
+Message 不反向读 owner 私表，也不判断任意文本是否重要。跨进程只允许类型固定的 machine command，
+Human HTTP 和 Runtime MCP 只暴露收件读取与 disposition，不暴露通用 publish。
 
 ## 4. 三个权威不可合并
 

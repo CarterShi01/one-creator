@@ -178,6 +178,8 @@ services:
       root required}
     - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
     - OC_DESK_OWNER=${OC_DESK_OWNER:?explicit Desk owner required}
+    - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient
+      principal required}
     - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
     - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
     - OC_HANDS_PROVIDER=omnigent
@@ -422,8 +424,8 @@ services:
       OC_CRON_MODEL_BASE_URL: ${OC_CRON_MODEL_BASE_URL:-http://cli-proxy-api:8317/v1}
       OC_APP_BASE_URL: http://oc-app:8932
       OC_TOKEN: ${OC_CRON_TOKEN:?Set a dedicated Cron OC token}
-      OC_FOUNDER_SIGNAL_PRODUCER_TOKEN: ${OC_FOUNDER_SIGNAL_PRODUCER_TOKEN:?Set a
-        dedicated FounderSignal producer token}
+      OC_MESSAGE_PRODUCER_TOKEN: ${OC_MESSAGE_PRODUCER_TOKEN:?Set a dedicated Message
+        producer token}
       TZ: ${OC_TIMEZONE:-Asia/Shanghai}
       TOP3_URL: ${TOP3_URL:-}
       TOP3_KEY: ${TOP3_KEY:-}
@@ -645,6 +647,8 @@ services:
       root required}
     - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
     - OC_DESK_OWNER=${OC_DESK_OWNER:?explicit Desk owner required}
+    - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient
+      principal required}
     - OC_NOTEBOOK_DIR=/notebook
     - OC_APP_HOST=0.0.0.0
     - OC_APP_PORT=8932

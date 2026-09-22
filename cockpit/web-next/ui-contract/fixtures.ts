@@ -246,7 +246,19 @@ export async function mockM9WorkbenchApi(page: Page) {
 }
 
 export async function mockM6TodayApi(page: Page) {
-  const marks: Record<string, { state: "done" | "snoozed" }> = {};
+  const identity = "msg_0123456789abcdef01234567";
+  const message = {
+    schema: "oc.message/1", message_id: identity, ref: `message://${identity}`,
+    recipient_ref: "principal://e2e", producer_id: "operations.health",
+    source_event_key: "fixture-health", message_type: "operations.component.red",
+    kind: "action_required", priority: "high", summary: "决定是否调整动态规划训练配比",
+    instruction: "核对三道题的状态定义耗时，再记录判断。",
+    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project-intent://algorithm_practice/assumption-1"],
+    completion_policy: "source", state: "open", occurred_at: "2026-09-01T20:30:00+08:00",
+    received_at: "2026-09-01T20:30:01+08:00", resolved_at: null, withdrawn_at: null,
+    withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),
+  } as const;
+  let disposition: Record<string, unknown> | null = null;
   await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
   await page.route("**/api/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
   await page.route("**/api/information/connections", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
@@ -277,23 +289,29 @@ export async function mockM6TodayApi(page: Page) {
   await page.route("**/api/overview", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     assembled_at: "2026-09-01T21:00:00+08:00",
     focus: { mainline: "先解除算法训练的真实瓶颈", weekly: ["记录四段耗时", "完成三次复盘"], notdoing: ["盲目增加题量"] },
-    messages: [
-      { id: "decision-dp", severity: "high", group: "decision", summary: "决定是否调整动态规划训练配比",
-        evidence_ref: { label: "Project Intent assumption", href: "project-intent://algorithm_practice/assumption-1" },
-        action_ref: { label: "打开项目意图", href: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent" },
-        guide: "核对三道题的状态定义耗时，再记录判断。", origin: { kind: "project", slug: "algorithm_practice", label: "algorithm_practice" } },
-      { id: "infra-runner", severity: "info", group: "infra", summary: "一台 Runner 的新鲜度未知",
-        evidence_ref: { label: "Runner health", href: "infra://runner/main" }, origin: { kind: "infra", slug: "runner", label: "Runner" } },
-    ],
     sources: { focus: { ok: true, state: "ok" }, projects: { ok: true, state: "ok" }, infra: { ok: true, state: "ok" } },
   }) }));
-  await page.route("**/api/triage", async (route) => {
-    if (route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { operation: string; message_id: string; state?: "done" | "snoozed" };
-      if (body.operation === "restore") delete marks[body.message_id];
-      else if (body.state) marks[body.message_id] = { state: body.state };
+  await page.route("**/api/messages/*/*", async (route) => {
+    const request = route.request();
+    const operation = /\/(read|snooze|acknowledge)$/.exec(new URL(request.url()).pathname)?.[1];
+    if (request.method() === "POST" && operation) {
+      disposition = { schema: "oc.message-disposition/1", message_ref: message.ref,
+        principal_ref: message.recipient_ref, read_at: "2026-09-01T21:00:00+08:00",
+        snoozed_until: operation === "snooze" ? "2026-09-01T23:00:00+08:00" : null,
+        acknowledged_at: null, updated_at: "2026-09-01T21:00:00+08:00", revision: 1 };
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true,
+        schema: "oc.message-view/1", changed: true, replayed: false, receipt_ref: "message-receipt://fixture",
+        message, disposition, effective_disposition: operation === "snooze" ? "snoozed" : "read",
+        observed_at: "2026-09-01T21:00:00+08:00" }) });
     }
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, revision: Object.keys(marks).length + 1, marks }) });
+    return route.fallback();
+  });
+  await page.route("**/api/messages?*", async (route) => {
+    const view = { schema: "oc.message-view/1", message, disposition,
+      effective_disposition: disposition ? "read" : "unread", observed_at: "2026-09-01T21:00:00+08:00" };
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true,
+      schema: "oc.message-page/1", messages: [view], next_cursor: null,
+      source: { ok: true, state: "ready", owner: "message" } }) });
   });
 }
 

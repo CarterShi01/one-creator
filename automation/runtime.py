@@ -20,17 +20,17 @@ from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.memory.adapters import OpenVikingTaskContextStorage
-from oc_app.modules.founder_communication.adapters import (
-    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+from oc_app.modules.account.adapters import users as account_users
+from oc_app.modules.account.adapters.sql_store import AccountStore
+from oc_app.modules.message import (
+    BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from oc_app.modules.founder_communication.api import FounderCommunicationActor
-from oc_app.modules.founder_communication.application import FounderCommunicationApplication
 from storage.api import StorageCatalog, OpenVikingConfig, OpenVikingStore
 from oc_app.bootstrap.storage import configure_storage
 from substrate.machines.adapters import MachineDeclarationRepository
 
 from .application import TaskAutomationApplication
-from .founder_signals import AutomationFounderSignals
+from .messages import AutomationMessages
 from .control import (
     AutomationControlActor, AutomationControlApplication, AutomationControlRepository,
 )
@@ -158,13 +158,25 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         object_db_path=object_db_path, principal=principal, provider=provider,
         storage_catalog=catalog, sql_runtime=runtime,
     )
-    founder_communication = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(factory=factory),
-        actor=lambda: FounderCommunicationActor(principal, founder=False),
-        clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    # Message addressing needs only Account identity truth. Do not couple the
+    # worker to Account's optional Project visibility view.
+    accounts = AccountStore(factory=factory).adapter(account_users)
+    principal_exists = lambda ref: bool(
+        ref.startswith("principal://")
+        and (row := accounts.get(ref.removeprefix("principal://")))
+        and row.get("status") == "active"
     )
-    founder_signals = AutomationFounderSignals(
-        BoundFounderSignalSink(founder_communication, "automation.prefect"),
+    from oc_app.bootstrap.message_integrations import configured_message_recipient_ref
+    message_api = MessageApplication(
+        ObjectDbMessageRepository(factory=factory),
+        actor=lambda: MessageActor(principal),
+        clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        principal_exists=principal_exists,
+    )
+    messages = AutomationMessages(
+        BoundMessageSink(
+            message_api, "automation.prefect", configured_message_recipient_ref,
+        ),
     )
     return TaskAutomationApplication(
         work, sessions, AutomationAttemptRepository(factory=factory),
@@ -174,7 +186,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         host_probe=provider.get_host,
         agent_resolver=lambda ref: _agent(provider, ref),
         session_stopper=provider.stop_session,
-        founder_signals=founder_signals,
+        messages=messages,
     )
 
 

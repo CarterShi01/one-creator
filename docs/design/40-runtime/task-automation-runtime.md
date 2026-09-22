@@ -60,9 +60,9 @@ Session 不会误报成功。若第一个 Agent turn 只口头说明下一步便
 幂等补发一次继续执行要求；该消息通过 Omnigent 内部的有界 marker 检查恢复，OC 只得到
 `posted/pending/responded` 状态，不读取或保存 transcript。补发后的 turn 仍无完成证据才阻塞 Task，避免瞬时
 模型收尾直接打扰用户，也避免无限自循环。failed/cancelled Session 会直接阻塞 Task；elicitation
-必须先把只含 opaque elicitation id 与 owner refs 的 `automation.hitl.waiting` 持久写入 Founder Inbox，随后才
+必须先把只含 opaque elicitation id 与 owner refs 的 `automation.hitl.waiting` 持久写入 Message，随后才
 阻塞 Task 并暂停 Prefect；发布失败则不暂停。处理后 reconciler 先成功恢复 Flow，再由同一 Producer resolve
-Signal。prompt、回答和 transcript 始终留在 Omnigent。
+Message。prompt、回答和 transcript 始终留在 Omnigent。Message 不唤醒或向任何 Session 注入内容。
 自动执行的首个 turn 必须持续工作到产生可验收交付物或真正需要人决策，不能只陈述下一步便结束。
 如果模型、网络或工具故障使 Task 阻塞，用户把它“重新执行”时仍使用 Kanboard 的原生状态迁移：
 blocked → todo（依赖满足时读取为 ready）。新的 Task revision 生成新的 Prefect Attempt 与 Omnigent

@@ -115,7 +115,7 @@
 | [0131](0131-cockpit-next-web-and-installable-mobile-web-release-scope.md) | Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web | ✅ accepted | 2026-09-04 | founder |  |
 | [0132](0132-cockpit-next-retains-independent-oc-next-product-origin.md) | Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名 | ↩️ superseded | 2026-09-04 | founder | → 0138 |
 | [0133](0133-information-hermes-officer-and-message-surface.md) | Information Hermes、InfoInteractionOfficer 与消息工作面 | ✅ accepted | 2026-09-06 | founder, architect |  |
-| [0134](0134-founder-communication-bus-v1.md) | Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用 | ✅ accepted | 2026-09-06 | founder, architect |  |
+| [0134](0134-founder-communication-bus-v1.md) | Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用 | ↩️ superseded | 2026-09-06 | founder, architect | → 0142 |
 | [0135](0135-notebook-hermes-contexture-managed-obsidian-vault.md) | Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault | ✅ accepted | 2026-09-07 | founder, architect | 取代 ['0090'] |
 | [0136](0136-memory-owns-task-context-with-scope-and-trust.md) | Memory 以 scope 和 trust 同时承载 Task 执行记录与长期记忆 | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0137](0137-project-documents-single-write-to-central-desk-or-project-git.md) | Project 多文种按 policy 单写到中央私有 Desk 或 Project Git | ✅ accepted | 2026-09-07 | founder, architect |  |
@@ -123,3 +123,4 @@
 | [0139](0139-root-task-is-the-native-dag-sink.md) | Root Task 是 Kanboard 原生依赖 DAG 的唯一汇点 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0140](0140-team-external-mcp-bindings-use-one-agentgateway-channel.md) | Team 外部 MCP 由原生 Role、固定合同和单一 AgentGatewayChannel 承载 | ✅ accepted | 2026-09-20 | founder, architect | 取代 ['0060'] |
 | [0141](0141-cockpit-chat-automation-top-level-and-unified-memory-navigation.md) | Cockpit 将聊天与自动化提升为一级入口，并统一记忆导航 | ✅ accepted | 2026-09-21 | founder |  |
+| [0142](0142-principal-message-domain-and-session-pull-only-processing.md) | Message 成为 principal 收件域；所有 Agent 在当前 Session 中按需拉取处理 | ✅ accepted | 2026-09-21 | founder, architect | 取代 ['0134'] |

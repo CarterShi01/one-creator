@@ -138,7 +138,6 @@ class RuntimeCenterApplication:
     clock: Callable[[], str] = _now
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     project_allows_new_sessions: Callable[[str], bool] | None = None
-    message_getter: Callable[[str], dict] | None = None
     task_getter: Callable[[str, str], dict] | None = None
     progress_getter: Callable[..., dict] | None = None
     questions_getter: Callable[[str], dict] | None = None
@@ -879,115 +878,6 @@ class RuntimeCenterApplication:
             session, binding=binding, attempt=attempt, historical=historical,
             project=project, workspace_ref=workspace_ref,
         )
-
-    def resolve_control_context(self, context_ref: str) -> dict:
-        value = str(context_ref or "").strip()
-        if not value or len(value) > 512:
-            raise ValueError("context_ref is required and must be bounded")
-        refs = [value]
-        signal = None
-        if value.startswith("message://founder-signal/"):
-            if self.message_getter is None:
-                raise RuntimeError("Founder message context resolution is unavailable")
-            signal_id = value.removeprefix("message://founder-signal/")
-            if not re.fullmatch(r"fs_[a-f0-9]{24}", signal_id):
-                raise ValueError("Founder message reference is invalid")
-            signal_result = self.message_getter(signal_id)
-            signal = signal_result.get("signal") if isinstance(signal_result, dict) else None
-            if not isinstance(signal, dict):
-                raise RuntimeError("Founder message context returned no signal")
-            refs.extend(str(item) for item in signal.get("subject_refs") or ())
-
-        sites: list[dict] = []
-        unresolved: list[str] = []
-        seen: set[str] = set()
-        has_specific_ref = any(
-            ref.startswith(("session://", "execution://", "automation://attempt/", "kanban://"))
-            for ref in refs
-        )
-        for ref_value in refs:
-            if ref_value in seen or ref_value.startswith("message://"):
-                continue
-            seen.add(ref_value)
-            try:
-                if ref_value.startswith("session://omnigent/"):
-                    site = self.get_execution_site(ref_value)
-                elif re.fullmatch(
-                    r"session://[A-Za-z0-9][A-Za-z0-9._~-]{0,255}", ref_value,
-                ):
-                    # Early Cockpit links used an unqualified
-                    # session://<provider-id> shape. Resolve those links at
-                    # this provider boundary, but only emit the canonical
-                    # provider-qualified execution-site reference.
-                    legacy_session = ref_value.removeprefix("session://")
-                    site = self.get_execution_site(
-                        f"session://omnigent/{legacy_session}"
-                    )
-                elif ref_value.startswith("execution://"):
-                    # Compatibility for the first Cockpit deep-link shape.
-                    # Canonical responses always return session:// site refs.
-                    legacy_session = ref_value.rstrip("/").rsplit("/", 1)[-1]
-                    site = self.get_execution_site(
-                        f"session://omnigent/{legacy_session}"
-                    )
-                elif ref_value.startswith("project://"):
-                    # A Signal commonly carries its Project as ancestry plus a
-                    # concrete Task/Attempt/Session.  Do not turn that ancestry
-                    # into permission to fan out across every Project Session.
-                    if signal is not None and has_specific_ref:
-                        continue
-                    project = ref_value.removeprefix("project://")
-                    page = self.list_execution_sites(project=project, limit=100)
-                    for candidate in page.get("sites", []):
-                        if candidate["site_ref"] not in {row["site_ref"] for row in sites}:
-                            sites.append(candidate)
-                    continue
-                elif ref_value.startswith("automation://attempt/"):
-                    attempt_id = ref_value.removeprefix("automation://attempt/")
-                    attempt = self.attempts.get(attempt_id)
-                    if attempt is None or not attempt.task_session_binding_id:
-                        unresolved.append(ref_value)
-                        continue
-                    binding = self.task_sessions.get(attempt.task_session_binding_id)
-                    if binding is None:
-                        unresolved.append(ref_value)
-                        continue
-                    site = self.get_execution_site(
-                        f"session://omnigent/{binding.provider_session_ref}"
-                    )
-                elif ref_value.startswith("kanban://"):
-                    matched = re.fullmatch(
-                        r"kanban://([A-Za-z0-9._~-]{1,128})/_work/([0-9]+)", ref_value,
-                    )
-                    if matched is None:
-                        raise ValueError("Task reference is invalid")
-                    project, task_id = matched.groups()
-                    if self.task_getter is not None:
-                        self.task_getter(project, task_id)
-                    bindings = self.task_sessions.list(project, task_id, limit=20)
-                    active = next((row for row in bindings if row.released_at is None), None)
-                    if active is None:
-                        unresolved.append(ref_value)
-                        continue
-                    site = self.get_execution_site(
-                        f"session://omnigent/{active.provider_session_ref}"
-                    )
-                else:
-                    continue
-            except KeyError:
-                unresolved.append(ref_value)
-                continue
-            if site["site_ref"] not in {row["site_ref"] for row in sites}:
-                sites.append(site)
-        return {
-            "schema_version": "oc.control-context/1",
-            "context_ref": value,
-            "resolved_refs": refs[1:] if signal is not None else refs,
-            "signal": signal,
-            "sites": sites,
-            "unresolved_refs": unresolved,
-            "observed_at": self.clock(),
-        }
 
     def get_execution_progress(self, site_ref: str, *, after: str | None = None,
                                limit: int = 20) -> dict:

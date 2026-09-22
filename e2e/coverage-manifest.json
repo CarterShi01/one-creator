@@ -101,8 +101,8 @@
       "spec": "cockpit/web-next/e2e-system/journeys/direction/project-materials.spec.ts",
       "cases": [
         { "id": "C010", "title": "area, goal and project navigation preserves identity", "state": "covered" },
-        { "id": "C011", "title": "project creation becomes durable", "state": "covered" },
-        { "id": "C012", "title": "project document policy and material body survive reload", "state": "covered" }
+        { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
+        { "id": "C012", "title": "project document policy survives reload", "state": "covered" }
       ],
       "paths": ["oc_app/modules/goal/**", "oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
     },

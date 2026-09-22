@@ -20,11 +20,13 @@ BUSINESS_CHECKS = (
     "check_project_use_case", "check_project_workspace", "check_project_intent_domain",
     "check_project_intent_repository", "check_project_intent_use_cases",
     "check_project_knowledge_promotion", "check_project_adoption_contract",
-    "check_project_adoption_saga", "check_founder_communication",
-    "check_founder_communication_http", "check_founder_signal_command_http",
+    "check_project_adoption_saga", "check_message", "check_message_http",
+    "check_message_command_http", "check_message_mcp",
+    "check_message_migration",
     "check_work_planning", "check_audit_domain", "check_account_domain", "check_account_recovery",
     "check_information_delivery", "check_runtime", "check_architecture_auth",
-    "check_request_principal", "check_task_automation", "check_automation_founder_signals",
+    "check_request_principal", "check_task_automation", "check_automation_messages",
+    "check_message_producers",
     "check_dispatch_policy",
 )
 

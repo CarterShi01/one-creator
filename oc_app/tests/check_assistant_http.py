@@ -102,7 +102,7 @@ async def _checks() -> None:
     assert status == 201
     assert api.turns == [{
         "message": "hello", "session_id": None,
-        "action_target_ref": None, "context_ref": "project://one-creator",
+        "context_ref": "project://one-creator",
     }]
     payload = json.loads(next(item["body"] for item in sent if item["type"] == "http.response.body"))
     assert payload["session_id"] == "session-1"

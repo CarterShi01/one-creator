@@ -79,3 +79,5 @@ live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包
 
 详细定义、断言和退役门见
 [`docs/design/80-verification/e2e.md`](../docs/design/80-verification/e2e.md)。
+按创始人递进顺序逐项验收、识别当前产品与旧材料漂移时，使用
+[`docs/runbooks/cockpit-next-system-e2e-review.md`](../docs/runbooks/cockpit-next-system-e2e-review.md)。

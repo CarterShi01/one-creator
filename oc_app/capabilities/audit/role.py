@@ -19,7 +19,7 @@ class AppendReceipt(Tool):
 class AuditRole(Role):
     def __init__(self):
         super().__init__(
-            name="audit", description="Maintain metadata-only, owner-scoped change receipts.",
+            name="audit", description="Maintain metadata-only change receipts.",
             instructions="Receipt bodies never contain business content; owner identity is host-derived.",
             tools=[AppendReceipt()],
         )

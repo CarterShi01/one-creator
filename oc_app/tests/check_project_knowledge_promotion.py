@@ -26,7 +26,7 @@ class Goals:
         return {"goals": [{"slug": "ship", "status": "active"}]}
 
 
-class Signals:
+class Messages:
     def __init__(self):
         self.pending_ids = []
         self.resolved_ids = []
@@ -87,12 +87,12 @@ def main() -> int:
                 "workspace": "/srv/demo", "verification": "confirmed",
             },
         )
-        signals = Signals()
+        messages = Messages()
         actor = [ProjectKnowledgeActor("agent", allowed_projects=("demo",))]
         knowledge = ProjectKnowledgeApplication(
             ObjectDbKnowledgePromotionRepository(db), project_repository,
             project_context, work, actor=lambda: actor[0],
-            clock=lambda: "2026-09-07T02:00:00Z", signals=signals,
+            clock=lambda: "2026-09-07T02:00:00Z", messages=messages,
         )
         ordinary_ref = f"kanban://demo/_work/{ordinary_task['id']}"
         ordinary_findings = work.write_context(
@@ -120,7 +120,7 @@ def main() -> int:
         assert promotion["draft_ref"].startswith(
             task_context_ref("demo", task["id"]) + "/promotions/"
         )
-        assert proposed["signal"]["ok"] is True
+        assert proposed["message_delivery"]["ok"] is True
         repeated = knowledge.propose(
             project="demo", task_id=task["id"], genre="product",
             path="stable-api.md", title="Stable API", body="ignored on retry",
@@ -148,7 +148,7 @@ def main() -> int:
         document = project_context.read("demo", "product/stable-api.md", byte_budget=10000)
         assert "OC provenance" in document["content"]
         assert findings["ref"] in document["content"]
-        assert signals.resolved_ids == [promotion["promotion_id"]]
+        assert messages.resolved_ids == [promotion["promotion_id"]]
 
         current = projects.get_project("demo")
         policy = current["document_policy"]

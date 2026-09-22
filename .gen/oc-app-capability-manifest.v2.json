@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:616501f02181a8fc3772553469615a03c892eab99c413deac8c1f48ccf84dcbc",
+  "content_digest": "sha256:e4a628695ac05d8343501a469b846922ef8c2c6addf8124d00d9a93518d67f90",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1027,14 +1027,6 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "hands/execution-control/resolve-control-context",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/hands/execution-control/resolve-control-context",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "hands/execution-control/retry-execution",
       "primitive": "tool",
       "read_only": false,
@@ -1321,6 +1313,46 @@
       "ref": "oc-app://tool/memory/search",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "message/acknowledge-message",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/message/acknowledge-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "message/get-message",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/message/get-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "message/list-messages",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/message/list-messages",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "message/mark-message-read",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/message/mark-message-read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "message/snooze-message",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/message/snooze-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "notebook/capture",
@@ -3408,5 +3440,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:5c7371c8849668ec27a981d69c8bcb8c70d44d1705d6cafd39f0efbf9f64607b"
+  "source_revision": "sha256:c0fd7e77d77c0b1432c7cf21914a16c7b5b3adffd73eb8a8523dfc3f9e0d015e"
 }

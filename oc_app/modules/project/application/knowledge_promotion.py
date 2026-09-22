@@ -24,7 +24,7 @@ class KnowledgePromotionRepository(Protocol):
     def update(self, value: KnowledgePromotion, *, expected_revision: int) -> None: ...
 
 
-class KnowledgePromotionSignals(Protocol):
+class KnowledgePromotionMessages(Protocol):
     def pending(self, promotion: dict) -> dict: ...
     def resolve(self, promotion: dict) -> dict: ...
 
@@ -45,7 +45,7 @@ class ProjectKnowledgeApplication:
     actor: Callable[[], ProjectKnowledgeActor]
     clock: Callable[[], str]
     authorize: Callable[[str, bool], None] | None = None
-    signals: KnowledgePromotionSignals | None = None
+    messages: KnowledgePromotionMessages | None = None
 
     def propose(
         self, *, project: str, task_id: str, genre: str, path: str, title: str,
@@ -61,7 +61,7 @@ class ProjectKnowledgeApplication:
             raise ValueError("idempotency_key is required and must be at most 256 characters")
         existing = self.repository.by_key(slug, str(task["id"]), key)
         if existing is not None:
-            return self._result(existing, deduped=True, ensure_signal=True)
+            return self._result(existing, deduped=True, ensure_message=True)
         if (task.get("dag") or {}).get("role") != "root":
             raise PermissionError(
                 "Project knowledge proposals must originate from the unique Root Task"
@@ -100,8 +100,8 @@ class ProjectKnowledgeApplication:
             adopted = self.repository.by_key(slug, str(task["id"]), key)
             if adopted is None:
                 raise
-            return self._result(adopted, deduped=True, ensure_signal=True)
-        return self._result(value, deduped=False, ensure_signal=True)
+            return self._result(adopted, deduped=True, ensure_message=True)
+        return self._result(value, deduped=False, ensure_message=True)
 
     def list(self, *, project: str, state: str = "", task_id: str = "",
              cursor: str = "", limit: int = 50) -> dict:
@@ -124,7 +124,7 @@ class ProjectKnowledgeApplication:
 
     def get(self, promotion_id: str, *, include_draft: bool = False) -> dict:
         value = self._promotion(promotion_id, write=False)
-        result = self._result(value, deduped=False, ensure_signal=False)
+        result = self._result(value, deduped=False, ensure_message=False)
         if include_draft:
             result["draft"] = self.work.read_context(
                 value.task_ref, ref=value.draft_ref,
@@ -175,8 +175,8 @@ class ProjectKnowledgeApplication:
                 )
         updated = KnowledgePromotion.model_validate(value.model_copy(update=changes).model_dump())
         self.repository.update(updated, expected_revision=value.revision)
-        self._resolve_signal(updated)
-        return self._result(updated, deduped=False, ensure_signal=False)
+        self._resolve_message(updated)
+        return self._result(updated, deduped=False, ensure_message=False)
 
     def record_receipt(self, promotion_id: str, *, receipt: dict,
                        expected_revision: int) -> dict:
@@ -206,7 +206,7 @@ class ProjectKnowledgeApplication:
             "revision": value.revision + 1, "updated_at": stamp,
         }).model_dump())
         self.repository.update(updated, expected_revision=value.revision)
-        return self._result(updated, deduped=False, ensure_signal=False)
+        return self._result(updated, deduped=False, ensure_message=False)
 
     def _write_desk(self, value: KnowledgePromotion, content: str) -> None:
         path = f"{value.genre}/{value.path}"
@@ -261,22 +261,22 @@ class ProjectKnowledgeApplication:
         return slug
 
     def _result(self, value: KnowledgePromotion, *, deduped: bool,
-                ensure_signal: bool) -> dict:
-        signal = None
-        if ensure_signal and value.state == "pending" and self.signals is not None:
+                ensure_message: bool) -> dict:
+        delivery = None
+        if ensure_message and value.state == "pending" and self.messages is not None:
             try:
-                signal = self.signals.pending(value.model_dump(mode="json"))
+                delivery = self.messages.pending(value.model_dump(mode="json"))
             except Exception as error:
-                signal = {"ok": False, "error": str(error)}
+                delivery = {"ok": False, "error": str(error)}
         return {
             "ok": True, "deduped": deduped,
-            "promotion": value.model_dump(mode="json"), "signal": signal,
+            "promotion": value.model_dump(mode="json"), "message_delivery": delivery,
         }
 
-    def _resolve_signal(self, value: KnowledgePromotion) -> None:
-        if self.signals is not None:
+    def _resolve_message(self, value: KnowledgePromotion) -> None:
+        if self.messages is not None:
             try:
-                self.signals.resolve(value.model_dump(mode="json"))
+                self.messages.resolve(value.model_dump(mode="json"))
             except KeyError:
                 # The Project-owned decision is authoritative. A previously
                 # unavailable delivery projection must not roll it back.
@@ -284,6 +284,6 @@ class ProjectKnowledgeApplication:
 
 
 __all__ = [
-    "KnowledgePromotionRepository", "ProjectKnowledgeActor",
+    "KnowledgePromotionMessages", "KnowledgePromotionRepository", "ProjectKnowledgeActor",
     "ProjectKnowledgeApplication",
 ]

@@ -4,7 +4,7 @@ title: "入站接口总览"
 status: current
 summary: "Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。"
 canon: interfaces
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-09-21"
 acceptance_questions:
   - "Runtime MCP 与 Architecture MCP 分别向谁披露什么？"
   - "Human HTTP 为什么使用显式路由而不暴露通用 Tool RPC？"
@@ -18,7 +18,7 @@ acceptance_questions:
 术语索引：[Application](../glossary.md#application)、[Capability](../glossary.md#capability)、
 [Contexture](../glossary.md#contexture)、[Hand](../glossary.md#hand)、
 [Module API](../glossary.md#module-api)、[Role](../glossary.md#role)、
-[principal](../glossary.md#principal)。
+[principal](../glossary.md#principal)、[canon](../glossary.md#canon)。
 
 | 接口 | 调用者 | 合同 | 边界 |
 |---|---|---|---|
@@ -27,8 +27,9 @@ acceptance_questions:
 | Human HTTP | Cockpit Panel、受控人工客户端 | 显式 `/v1/*` JSON routes | 直接映射 Module API，不提供任意 Tool RPC |
 | Cockpit | 浏览器中的人 | 页面、闭集动作、Workbench 入口、Role 图谱 | 业务经 Panel；Workbench 直连 Omnigent origin |
 
-Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义，但 wire DTO、错误、幂等和路由
-分别演进。Architecture MCP 使用另一套 Contexture Application 和准入凭据，不接触 Runtime Index。
+Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义。Message 更进一步共用同一
+`MessageApplication` 及 canonical DTO，HTTP 和 MCP 只做协议翻译。Architecture MCP 使用另一套 Contexture
+Application 和准入凭据，不接触 Runtime Index。
 
 Prefect worker 调用 Kanboard、Omnigent 和 OC 的稳定应用合同；Agent 通过 Runtime MCP 中由 Work
 execution descriptor 选择的 ordinary/root Role 渐进读取 Task 专属上下文，并遵循其 Publication 合同。

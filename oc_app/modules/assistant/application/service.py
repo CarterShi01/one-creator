@@ -23,7 +23,6 @@ from .ports import ResidentAssistantProvider
 class ResidentAssistantApplication:
     provider: ResidentAssistantProvider
     actor: Callable[[], AssistantActor]
-    context_resolver: Callable[[str], dict] | None = None
 
     def _actor(self) -> AssistantActor:
         value = self.actor()
@@ -58,13 +57,10 @@ class ResidentAssistantApplication:
         self,
         message: str,
         session_id: str | None = None,
-        action_target_ref: str | None = None,
         context_ref: str | None = None,
     ) -> dict:
         actor = self._actor()
-        if context_ref and action_target_ref and context_ref != action_target_ref:
-            raise ValueError("context_ref conflicts with legacy action_target_ref")
-        target = authorize_target(context_ref or action_target_ref)
+        target = authorize_target(context_ref)
         metadata = {
             "schema": "oc.resident-assistant-entry/1",
             "surface": "cockpit",
@@ -75,9 +71,6 @@ class ResidentAssistantApplication:
             envelope = await self._context_envelope(actor, target)
             metadata["context"] = envelope
             metadata["context_ref"] = target
-            # Keep the old metadata key during the Provider migration; it is
-            # the same server-authorized reference, never a second context.
-            metadata["action_target_ref"] = target
         value = await self._provider(
             self.provider.start_turn,
             self._message_with_context(message, envelope),
@@ -90,24 +83,10 @@ class ResidentAssistantApplication:
         return {"ok": True, **shaped}
 
     async def _context_envelope(self, actor: AssistantActor, context_ref: str) -> dict:
-        if self.context_resolver is None:
-            resolved = {"resolved_refs": [context_ref], "sites": []}
-        else:
-            resolved = await self._provider(self.context_resolver, context_ref)
-        refs = [str(item)[:512] for item in resolved.get("resolved_refs", [])
-                if isinstance(item, str)][:16]
-        if context_ref not in refs:
-            refs.insert(0, context_ref)
-        sites = [str(row.get("site_ref"))[:512]
-                 for row in resolved.get("sites", [])
-                 if isinstance(row, dict) and row.get("site_ref")][:16]
         return {
-            "schema": "oc.assistant-context/1",
+            "schema": "oc.resident-chat-context/1",
             "context_ref": context_ref,
-            "resolved_refs": list(dict.fromkeys(refs)),
-            "site_refs": list(dict.fromkeys(sites)),
             "principal_ref": actor.ref,
-            "resolved_at": str(resolved.get("observed_at") or "")[:64] or None,
         }
 
     @staticmethod

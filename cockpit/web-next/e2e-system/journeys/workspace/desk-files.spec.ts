@@ -49,7 +49,7 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
     await test.step("C071 上传文件并按需读取正文", async () => {
       await page.getByRole("button", { name: new RegExp(directory) }).first().click();
       await expect(page).toHaveURL(new RegExp(`desk_path=${encodeURIComponent(directory)}`));
-      await expect(page.getByRole("navigation", { name: "Desk 路径" })
+      await expect(page.getByRole("navigation", { name: "资料库路径" })
         .getByRole("button", { name: directory, exact: true })).toBeVisible();
       const uploaded = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/desk/write", { timeout: 60_000 });
@@ -83,7 +83,7 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
     await test.step("C073 回收后凭本次收据恢复，C074 再刷新确认持久化", async () => {
       // The move target is the Desk root, so the reader's parent is already the
       // root and deliberately has no redundant "back" button.
-      await page.getByRole("button", { name: "Desk", exact: true }).click();
+      await page.getByRole("button", { name: "资料库", exact: true }).click();
       const trashed = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });
       await page.getByRole("button", { name: `回收 ${movedName}` }).click();

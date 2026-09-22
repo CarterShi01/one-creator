@@ -355,31 +355,6 @@ class AccountHttpApplication:
                 )
             await _json(send, 200 if result.get("ok") else 404, result)
             return
-        triage_path = "/v1/account/preferences/cockpit-triage"
-        if method == "GET" and path == triage_path:
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
-                return
-            result = self.account_api.get_cockpit_triage(principal.subject)
-            await _json(send, 200 if result.get("ok") else 404, result)
-            return
-        if method == "POST" and path == triage_path:
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
-                return
-            try:
-                body = await _body(receive)
-                result = self.account_api.update_cockpit_triage(
-                    principal.subject, str(body.get("operation") or ""),
-                    message_id=body.get("message_id"),
-                    state=body.get("state"),
-                    message_ids=body.get("message_ids"),
-                )
-            except (ValueError, RuntimeError) as error:
-                await _json(send, 422, {"error": str(error)})
-                return
-            await _json(send, 200 if result.get("ok") else 404, result)
-            return
         if method == "POST" and path == "/v1/bootstrap/sessions":
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})

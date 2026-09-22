@@ -105,6 +105,28 @@ function checked(command, args, options = {}) {
   }
 }
 
+function materializedSource(sourceId) {
+  const result = spawnSync(join(repo, ".venv/bin/python"), [
+    join(repo, "ops/source_manager.py"), "path", "--environment", "core", "--id", sourceId,
+  ], {
+    cwd: repo,
+    env: safeEnvironment(),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.status !== 0) {
+    const detail = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim().slice(-4000);
+    throw new Error(`could not materialize ${sourceId} source (${result.status}): ${detail}`);
+  }
+  const source = resolve(String(result.stdout ?? "").trim());
+  if (!existsSync(join(source, ".oc-source.json"))) {
+    throw new Error(`${sourceId} source is not a managed patched materialization: ${source}`);
+  }
+  return source;
+}
+
+const contextureSource = materializedSource("contexture");
+
 function terminateProcess(child, signal = "SIGTERM") {
   if (!child || child.exitCode != null || child.pid == null) return;
   expectedExits.add(child);
@@ -156,7 +178,7 @@ function runAutomationTurn(session, appBase) {
   ], {
     cwd: repo,
     env: safeEnvironment({
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
       OC_TOKEN: handToken,
     }),
     detached: false,
@@ -205,15 +227,15 @@ function runAutomationTurn(session, appBase) {
   children.push({ name, child });
 }
 
-function runResidentCapture(appBase) {
+function runResidentCapture(appBase, runId) {
   return new Promise((resolveAction, rejectAction) => {
     const name = "Resident approved MCP capture";
     const child = spawn(join(repo, ".venv/bin/python"), [
-      join(here, "resident_capture.py"), "--app", appBase,
+      join(here, "resident_capture.py"), "--app", appBase, "--run-id", runId,
     ], {
       cwd: repo,
       env: safeEnvironment({
-        PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+        PYTHONPATH: `${repo}:${contextureSource}`,
         OC_TOKEN: handToken,
       }),
       detached: false,
@@ -246,11 +268,11 @@ function runResidentCapture(appBase) {
   });
 }
 
-async function captureResidentReceipt(appBase) {
+async function captureResidentReceipt(appBase, runId) {
   let failure;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      return await runResidentCapture(appBase);
+      return await runResidentCapture(appBase, runId);
     } catch (error) {
       failure = error;
       if (attempt < 3) await new Promise((done) => setTimeout(done, attempt * 500));
@@ -266,7 +288,7 @@ function runInformationTurn(eventId, appBase) {
   ], {
     cwd: repo,
     env: safeEnvironment({
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
       OC_TOKEN: handToken,
     }),
     detached: false,
@@ -722,7 +744,7 @@ function kanboardWire() {
         // tool completes, so keep that wire truth here too.
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ ok: true, status: run.status }));
-        void captureResidentReceipt(`http://127.0.0.1:${ports.app}`).then((notebook) => {
+        void captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id).then((notebook) => {
           residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
           residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
           residentEvent(run, "usage.final", { total_tokens: 128 });
@@ -862,7 +884,7 @@ try {
     cwd: repo,
     env: safeEnvironment({
       ...contentEnvironment,
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
     }),
   });
 
@@ -874,6 +896,11 @@ try {
     env: safeEnvironment({
       PREFECT_HOME: join(fixtureRoot, "prefect-server"),
       PREFECT_SERVER_ANALYTICS_ENABLED: "false",
+      // The contract stack deliberately runs the Prefect server, scheduler,
+      // runner and control requests against one disposable SQLite database.
+      // Give SQLite enough time to serialize a scheduler commit instead of
+      // leaking a transient `database is locked` 503 into a CAS control step.
+      PREFECT_SERVER_DATABASE_TIMEOUT: "30.0",
       PREFECT_API_URL: prefectApi,
     }),
   });
@@ -892,7 +919,7 @@ try {
     cwd: repo,
     env: safeEnvironment({
       ...common,
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
       OC_APP_HOST: "127.0.0.1",
       OC_APP_PORT: String(ports.app),
       OC_APP_AUTH_ISSUER: "https://system-e2e.invalid",
@@ -931,7 +958,7 @@ try {
     cwd: repo,
     env: safeEnvironment({
       ...common,
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
       LARK_APP_ID: "synthetic-information-app",
       LARK_APP_SECRET: "synthetic-information-secret",
       OC_FEISHU_API_BASE_URL: `http://127.0.0.1:${ports.provider}/open-apis`,
@@ -943,7 +970,7 @@ try {
     cwd: repo,
     env: safeEnvironment({
       ...common,
-      PYTHONPATH: `${repo}:${join(repo, "vendor/contexture")}`,
+      PYTHONPATH: `${repo}:${contextureSource}`,
       PREFECT_HOME: join(fixtureRoot, "prefect-client"),
       PREFECT_RESULTS_LOCAL_STORAGE_PATH: join(fixtureRoot, "prefect-results"),
       OC_AUTOMATION_RUNTIME_OWNER: "e2e-owner",

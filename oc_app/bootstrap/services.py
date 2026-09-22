@@ -23,7 +23,6 @@ from ..modules.project.application import (
     ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
     ProjectWorkspaceActor, ProjectWorkspaceApplication,
 )
-from ..modules.project.knowledge_founder_signals import ProjectKnowledgeFounderSignals
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.openviking import OpenVikingProjectContextStorage
@@ -77,11 +76,9 @@ from ..modules.information.application import (
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
-from ..modules.founder_communication.adapters import (
-    BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+from ..modules.message import (
+    BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from ..modules.founder_communication.api import FounderCommunicationActor
-from ..modules.founder_communication.application import FounderCommunicationApplication
 from ..modules.notifications import (
     NotificationActor, NotificationApplication, NotificationPublisher,
     ObjectDbNotificationRepository, PyWebPushProvider,
@@ -120,6 +117,10 @@ from automation import (
     TaskAutomationApplication,
 )
 from automation.prefect_control import PrefectAttemptControl
+from .message_integrations import (
+    ProjectKnowledgeMessageProjection,
+    configured_message_recipient_ref,
+)
 from storage.api import OpenVikingStore
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
@@ -293,6 +294,19 @@ class ApplicationServices:
             ObjectDbReceiptRepository(factory=self.relational),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
         )
+        self.account_api = AccountApplication(
+            self.account_store.adapter(account_users),
+            self.account_store.adapter(account_credentials),
+            self.project_api,
+            actor=lambda: AccountActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                permissions=self.caller().permissions,
+            ),
+            session_tokens=account_session_tokens,
+            device_authorizations=self.account_store.adapter(account_device_authorizations),
+            audit=self._audit_account_lifecycle,
+        )
         information_repository = ObjectDbInformationRepository(factory=self.relational)
         information_store = LazySqliteOutboxStore(factory=self.relational)
         self.information_api = InformationApplication(
@@ -316,16 +330,18 @@ class ApplicationServices:
             self.notification_repository, self.notification_publisher,
             actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
         )
-        self.founder_communication_repository = ObjectDbFounderSignalRepository(factory=self.relational)
-        self.founder_communication_api = FounderCommunicationApplication(
-            repository=self.founder_communication_repository,
-            actor=lambda: FounderCommunicationActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                permissions=self.caller().permissions,
-            ),
+        self.message_repository = ObjectDbMessageRepository(factory=self.relational)
+        self.message_api = MessageApplication(
+            repository=self.message_repository,
+            actor=lambda: MessageActor(principal_id=self.caller().principal_id),
             clock=self.clock,
+            principal_exists=self.account_api.principal_exists,
             notification_observer=self.notification_publisher.publish,
+            audit=self._audit_message,
+        )
+        self.idea_top3_message_sink = BoundMessageSink(
+            self.message_api, "idea_factory.daily",
+            configured_message_recipient_ref, self.clock,
         )
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
@@ -340,26 +356,14 @@ class ApplicationServices:
             ),
             clock=self.clock,
             authorize=self._authorize_project_context,
-            signals=ProjectKnowledgeFounderSignals(BoundFounderSignalSink(
-                self.founder_communication_api, "project.knowledge-promotion", self.clock,
+            messages=ProjectKnowledgeMessageProjection(BoundMessageSink(
+                self.message_api, "project.knowledge-promotion",
+                configured_message_recipient_ref, self.clock,
             )),
         )
         self.project_api.knowledge = self.project_knowledge_api
         self.team_ops_api.acquisition.delivery_receipts = lambda: (
             self.audit_api.list_receipts(500)["records"]
-        )
-        self.account_api = AccountApplication(
-            self.account_store.adapter(account_users),
-            self.account_store.adapter(account_credentials),
-            self.project_api,
-            actor=lambda: AccountActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                permissions=self.caller().permissions,
-            ),
-            session_tokens=account_session_tokens,
-            device_authorizations=self.account_store.adapter(account_device_authorizations),
-            audit=self._audit_account_lifecycle,
         )
         self.project_intent_repository = ObjectDbProjectIntentRepository(factory=self.relational)
         self.project_intent_api = ProjectIntentApplication(
@@ -477,7 +481,6 @@ class ApplicationServices:
                 (row := self.project_repository.project(slug)) is not None
                 and row.status != "archived"
             ),
-            message_getter=self.founder_communication_api.get_signal,
             task_getter=self.work_api.get_task,
             progress_getter=self.hands_api.session_progress,
             questions_getter=self.hands_api.pending_elicitations,
@@ -503,7 +506,6 @@ class ApplicationServices:
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
-            context_resolver=self.runtime_center_api.resolve_control_context,
         )
         # Speech wraps the text conversation boundary; it never replaces or
         # configures the Resident Hermes provider above.
@@ -642,6 +644,19 @@ class ApplicationServices:
             "target_refs": [event["target_ref"]],
             "outcome": "applied",
             "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+        })
+
+    def _audit_message(self, event: dict) -> object:
+        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "message:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        return self.audit_api.append_owned(str(event["actor"]), {
+            "receipt_id": receipt_id,
+            "type": "change",
+            "timestamp": event["timestamp"],
+            "actor": event["actor"],
+            "target_refs": [event["message_ref"]],
+            "outcome": event["outcome"],
+            "evidence_refs": [event["receipt_ref"]],
         })
 
     def _audit_account_lifecycle(self, event: dict) -> object:

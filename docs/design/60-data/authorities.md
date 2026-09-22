@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-09-17"
+last_reconciled: "2026-09-21"
 owns: [object-db, external-authorities]
 ---
 
@@ -14,6 +14,7 @@ owns: [object-db, external-authorities]
 
 术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
+[principal](../glossary.md#principal)。
 
 | 数据 | Authority | OC 是否复制 |
 |---|---|---|
@@ -29,7 +30,7 @@ owns: [object-db, external-authorities]
 | Agent、Host、Harness、Session、transcript、usage | Omnigent | 否 |
 | Task ↔ Session | OC `task_session_binding` | 只保存 ref |
 | Task revision ↔ Prefect flow ↔ Session binding | OC `automation_attempt_binding` | 只保存 ref |
-| 向 Founder 的正式报告与解决轨迹 | OC `founder_signal` | 原始业务事实不复制，只保存有界摘要与 ref |
+| principal Message 与收件 disposition | OC `message` / `message_disposition` | 原始业务事实不复制，只保存有界摘要与 ref |
 
 `state/oc.db` 的共享 SQLite schema 不允许模块绕过 Repository join 私有表。两张自动化关联表
 通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。Omnigent 实时 session 用量仍属 provider；
@@ -48,13 +49,14 @@ Usage 无 producer ID 推送可能丢/重，pull 保留 generation/来源身份�
 Memory、Desk、Notebook、Provider Home 等按各自 owner 与 Storage Catalog 的 custody 规则管理。Kanboard
 只保存 Task meta 与 `context_ref`；`memory://` 的 scope/trust 区分 Task 执行记录和长期事实。
 
-Founder Communication 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_id` 唯一且
-不可覆写；Task、Session、健康、Notebook 与外部内容仍必须回各 owner 查询。即使以后评估 V2，这个边界也不变。
+Message 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_key` 唯一且
+不可覆写；Task、Session、健康、Notebook 与外部内容仍必须回各 owner 查询。Message 只按 principal 寻址，
+不保存 agent/session handler 或对话正文。
 
-`ExecutionSite` 和 `oc.assistant-context/1` 都是请求期投影，不对应 Object DB 表。远程控制可以保存
+`ExecutionSite` 是请求期投影，不对应 Object DB 表。远程控制可以保存
 metadata-only Audit receipt 和既有 Attempt 控制协调字段，但不得保存 Omnigent item 正文、完整 elicitation
-payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Assistant envelope 只含经服务端授权解析的
-稳定 refs；Signal 摘要与 ref 不能升级为第二份执行现场事实。
+payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Assistant envelope 只传递经认证请求提供的
+opaque `context_ref`；Message 摘要与 ref 不能升级为第二份执行现场事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
 `automation/repository.py:1`、`oc_app/modules/memory/adapters/openviking.py:1`、

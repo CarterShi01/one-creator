@@ -135,7 +135,7 @@ class AccountRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="account",
-            description="Own platform account truth, session epoch, and admission credentials.",
+            description="Manage accounts, admission, permissions and session revocation.",
             instructions=(
                 "Account authentication establishes request identity. shared-team-v1 gives "
                 "active human Accounts one business corpus; product operations use live permissions."

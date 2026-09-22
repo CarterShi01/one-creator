@@ -148,7 +148,7 @@ class ReviewTests(unittest.TestCase):
             ('oc_app.hosts.workers.information_delivery', 'main', ()),
             ('oc_app.hosts.cli.project_portfolio', 'main', ([],)),
             ('oc_app.hosts.cli.project_suggestions', 'main', (['--project', 'test'],)),
-            ('oc_app.hosts.cli.founder_signal_conditions', 'main', (['learning', '--healthy'],)),
+            ('oc_app.hosts.cli.message_conditions', 'main', (['learning', '--healthy'],)),
             ('oc_app.hosts.cli.team_usage', 'main', ([],)),
             ('oc_app.hosts.cli.team_suggestions', 'main', ([],)),
             ('oc_app.hosts.workers.team_usage', 'main', ([],)),

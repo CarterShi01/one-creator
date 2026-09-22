@@ -72,7 +72,7 @@ def managed_block(env_file: Path = ROOT / ".env", *, recovery=None) -> str:
         "45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage >> /tmp/oc-usage-sweep.log 2>&1",
         "# Slow-changing infrastructure health projection and daily alert.",
         f"0 * * * * {storage_env} python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor-refresh.log 2>&1",
-        "5 * * * * docker exec oc-app python3 -m oc_app.hosts.workers.founder_signal_conditions >> /tmp/oc-founder-conditions.log 2>&1",
+        "5 * * * * docker exec oc-app python3 -m oc_app.hosts.workers.message_conditions >> /tmp/oc-message-conditions.log 2>&1",
         *([recovery] if recovery else []),
         END,
     ))

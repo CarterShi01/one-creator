@@ -28,7 +28,11 @@ export const queryKeys = {
   today: {
     all: ["today"] as const,
     overview: () => ["today", "overview"] as const,
-    triage: () => ["today", "triage"] as const,
+  },
+  message: {
+    all: ["message"] as const,
+    list: (state: string) => ["message", "list", state] as const,
+    get: (id: string) => ["message", "get", id] as const,
   },
   information: {
     all: ["information"] as const,

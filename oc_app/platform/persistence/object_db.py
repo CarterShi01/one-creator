@@ -322,34 +322,6 @@ CREATE INDEX IF NOT EXISTS ix_information_event_source
   ON information_event(source, received_at DESC);
 """
 
-# Founder Communication owns delivery and resolution facts only.  The source
-# object's state and body stay in its owner Module and are represented here by
-# bounded references inside ``doc``.
-FOUNDER_COMMUNICATION_SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS founder_signal (
-  signal_id       TEXT PRIMARY KEY,
-  producer_id     TEXT NOT NULL,
-  source_event_id TEXT NOT NULL,
-  signal_type     TEXT NOT NULL,
-  group_name      TEXT NOT NULL,
-  severity        TEXT NOT NULL,
-  blocking        INTEGER NOT NULL,
-  state           TEXT NOT NULL,
-  occurred_at     TEXT NOT NULL,
-  received_at     TEXT NOT NULL,
-  resolved_at     TEXT,
-  payload_digest  TEXT NOT NULL,
-  doc             TEXT NOT NULL,
-  UNIQUE(producer_id, source_event_id)
-);
-CREATE INDEX IF NOT EXISTS ix_founder_signal_attention
-  ON founder_signal(state, blocking DESC, severity, occurred_at DESC, signal_id);
-CREATE INDEX IF NOT EXISTS ix_founder_signal_group
-  ON founder_signal(group_name, state, occurred_at DESC, signal_id);
-CREATE INDEX IF NOT EXISTS ix_founder_signal_producer
-  ON founder_signal(producer_id, signal_type, state, occurred_at DESC);
-"""
-
 # Notification owns browser delivery credentials and per-device preferences.
 # Message truth remains in Founder Communication; this table is not an inbox.
 NOTIFICATION_SCHEMA_SQL = """
@@ -394,6 +366,7 @@ def object_db_path(path: str | Path | None = None) -> Path:
 
 def schema_contributions() -> tuple[Migration, ...]:
   """Owner-labelled declarations; bootstrap, not Storage, registers these."""
+  from .legacy_message_migration import PREDECESSOR_INBOX_SCHEMA_SQL
   definitions = (
     ("goal", GOAL_SCHEMA_SQL, ()),
     ("project", PROJECT_SCHEMA_SQL, ()),
@@ -407,10 +380,10 @@ def schema_contributions() -> tuple[Migration, ...]:
     ("work.planning", WORK_PLANNING_SCHEMA_SQL, ()),
     ("project.adoption", PROJECT_ADOPTION_SCHEMA_SQL, ()),
     ("information", INFORMATION_SCHEMA_SQL, ()),
-    ("founder.communication", FOUNDER_COMMUNICATION_SCHEMA_SQL, ()),
+    ("founder.communication", PREDECESSOR_INBOX_SCHEMA_SQL, ()),
   )
   return tuple(Migration(owner + ".v1", owner, 1, sql, dependencies, baseline=True)
          for owner, sql, dependencies in definitions)
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "FOUNDER_COMMUNICATION_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]

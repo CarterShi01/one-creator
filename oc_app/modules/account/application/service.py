@@ -59,6 +59,14 @@ class AccountApplication:
         account = self.accounts.get(actor.principal_id)
         return {"ok": account is not None, "principal": actor.principal_id, "account": account}
 
+    def principal_exists(self, principal_ref: str) -> bool:
+        """Internal owner-module port used by principal-addressed domains."""
+        value = str(principal_ref or "").strip()
+        if not value.startswith("principal://"):
+            return False
+        account = self.accounts.get(value.removeprefix("principal://"))
+        return bool(account and account.get("status") == "active")
+
     def authenticate_account(
         self, user_id: str, password: str, *, record_login: bool = False
     ) -> dict:
@@ -201,14 +209,6 @@ class AccountApplication:
         return self._with_lifecycle_receipt(
             result, actor, "credential-revoked", user_id,
         )
-
-    def get_cockpit_triage(self, owner: str) -> dict:
-        """Read state for an owner already authenticated by Account HTTP."""
-        return self.accounts.get_cockpit_triage(owner)
-
-    def update_cockpit_triage(self, owner: str, operation: str, **facts: object) -> dict:
-        """Apply an operation for an owner already bound by Account HTTP."""
-        return self.accounts.update_cockpit_triage(owner, operation, **facts)
 
     def get_account(self, user_id: str) -> dict | None:
         return self.accounts.get(user_id)

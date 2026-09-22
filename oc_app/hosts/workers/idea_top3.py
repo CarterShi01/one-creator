@@ -57,12 +57,12 @@ def command(data: dict, raw: bytes, *, occurred_at: str | None = None) -> dict:
 
 def submit(payload: dict) -> dict:
     base = os.environ.get("OC_APP_BASE_URL", "http://oc-app:8932").rstrip("/")
-    token = os.environ.get("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN", "").strip()
+    token = os.environ.get("OC_MESSAGE_PRODUCER_TOKEN", "").strip()
     if not token:
-        raise RuntimeError("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN is required")
+        raise RuntimeError("OC_MESSAGE_PRODUCER_TOKEN is required")
     body = json.dumps(payload, separators=(",", ":")).encode()
     request = urllib.request.Request(
-        base + "/internal/v1/founder-signal-commands/idea-top3",
+        base + "/internal/v1/message-commands/idea-top3",
         data=body, method="POST",
         headers={"authorization": f"Bearer {token}", "content-type": "application/json"},
     )

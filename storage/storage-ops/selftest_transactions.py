@@ -43,7 +43,7 @@ REPOSITORIES = (
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
     ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository", "get_commit", ("test", "digest")),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
-    ("oc_app.modules.founder_communication.adapters", "ObjectDbFounderSignalRepository", "get", ("missing",)),
+    ("oc_app.modules.message.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
     ("hands.control.adapters", "ObjectDbHandsRepository", "host_links", ("owner",)),
     ("hands.task_sessions.repository", "TaskSessionRepository", "get", ("missing",)),
     ("automation.repository", "AutomationAttemptRepository", "get", ("missing",)),
@@ -433,7 +433,7 @@ class TransactionTests(unittest.TestCase):
         current = storage_runtime(legacy_path)
         with self.assertRaises(SchemaMismatch):
             current.check()
-        self.assertEqual(current.upgrade()["registered"], 7)  # Includes Account recovery and Notifications.
+        self.assertEqual(current.upgrade()["registered"], 8)  # Includes Account recovery, Notifications, and Message.
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)
@@ -500,8 +500,8 @@ class TransactionTests(unittest.TestCase):
                 ContextureOptions(transport="streamable-http", host="127.0.0.1", port=8932),
                 storage_catalog=self.catalog, sql_runtime=self.runtime,
             )
-        self.assertIs(host.compiled.index.channels.relational, self.factory)
-        self.assertIs(host.compiled.index.channels, host.http.module_routes.channels)
+        self.assertIs(host.compiled.index.channels.services.relational, self.factory)
+        self.assertIs(host.compiled.index.channels.services, host.http.module_routes.channels)
 
 
 if __name__ == "__main__":

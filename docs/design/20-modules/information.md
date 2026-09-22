@@ -4,14 +4,15 @@ title: "Information：外部信息事件与送达"
 status: current
 summary: "Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。"
 canon_ref: modules
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-09-21"
 owns: [information]
 ---
 
 # Information
 
 术语索引：[owner Module](../glossary.md#owner-module)、[Contexture](../glossary.md#contexture)、
-[Provider](../glossary.md#provider)、[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)。
+[Provider](../glossary.md#provider)、[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)、
+[Domain](../glossary.md#domain)、[principal](../glossary.md#principal)。
 
 Information Module 拥有 `Information Event`、处理阶段、InfoInteractionOfficer 判断、跨域行动引用和
 delivery receipt。它的固定生命周期是：
@@ -36,8 +37,8 @@ InfoInteractionOfficer Profile；Agent 首先经 Contexture 的 `information/ing
 “系统 → 信息集成”通过 Information API 读取该目录，并把连接分为入站、Agent 工具面、内容工具和出站；
 Information Hermes 的 `oc-app` 与 `web` 状态来自实时 identity，其余条目只声明接入存在，运行健康仍由系统页负责。
 
-Cockpit 的一级“消息”读取 Founder Communication 中由确定性 Producer 上报的持久 Signal；V1 没有秘书筛选
-Policy。外部事件位于“消息 → 外部消息”，Conversation 位于一级“聊天”，Information 的能力目录位于
+Cockpit 的一级“消息”读取 Message Domain 中由确定性 Producer 上报的 principal Inbox。
+外部事件位于“消息 → 外部消息”，Resident Chat 位于一级“聊天”，Information 的能力目录位于
 “系统 → 信息集成”。
 三者共享秘书心智，但仍保持各自的事件、Session 和运行权威。
 

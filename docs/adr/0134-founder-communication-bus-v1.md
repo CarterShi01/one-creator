@@ -1,7 +1,7 @@
 ---
 id: "0134"
 title: "Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用"
-status: accepted
+status: superseded
 date: 2026-09-06
 decision: "新增独立 Founder Communication OC App Module，统一定义并持久化 FounderSignal；V1 只接收系统代码中显式绑定的确定性 Producer Push，Founder 经只读 Human API 与 Cockpit Pull 全部已接纳信号。Bus 只拥有通信投递与解决轨迹，业务真相始终留在 owner Module，Signal 只携摘要和 ref。跨进程写入只能使用类型固定、权限单一的 internal machine command adapter，不提供通用 Signal POST、Agent Role/Tool、订阅、过滤 Policy 或幕僚长裁决。"
 why: "当前 Cockpit Message 在 GET /api/overview 时临时扫描多个 Authority、Runtime Center 和四列 Task 再拼装，既没有统一 Push 协议，也不能证明某条需要 Founder 的事项已经可靠到达。把通信协议收进独立 Module，可以在不复制业务事实的前提下提供幂等、持久、可查询的 Founder Inbox；先让硬编码 Producer 对上报负责，比一开始引入可配置 Policy 或 LLM 判断更容易验证，也不会让 Agent 自称重要就占用 Founder 注意力。"
@@ -11,8 +11,12 @@ tags: [founder, communication, signal, inbox, cockpit, automation, hitl]
 project: "one-creator"
 depends_on: ["0062", "0065", "0119", "0126", "0133"]
 related_to: ["0072", "0097", "0132"]
-superseded_by: null
+superseded_by: "0142"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0142](0142-principal-message-domain-and-session-pull-only-processing.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0134. Founder Communication Bus V1
 

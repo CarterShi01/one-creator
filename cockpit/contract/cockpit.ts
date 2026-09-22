@@ -111,31 +111,10 @@ export interface GoalCard {
 }
 
 export type Severity = "critical" | "high" | "info" | "ok";
-export type MessageGroup = "decision" | "digest" | "workflow" | "external" | "infra" | "cost";
 
 export interface Ref {
   label: string;
   href: string;
-}
-
-export interface MessageItem {
-  id: string;
-  severity: Severity; // 排序 + 色条
-  group: MessageGroup; // 次级筛选镜,不是主切分
-  summary: string; // 四字段①:为什么现在要看
-  evidence_ref: Ref; // 四字段②:证据在哪(inspect)
-  action_ref?: Ref; // 四字段③:操作在哪(route)
-  guide?: string; // 四字段④:到了做什么、完成回写什么
-  /** source = 必须在原始工作对象中解决，不能用分诊“完成”掩盖。 */
-  resolution?: "source" | "acknowledge";
-  /** Explicit V1 communication semantics; old projections omit these during migration only. */
-  mode?: "action_required" | "update";
-  blocking?: boolean;
-  producer_id?: string;
-  signal_type?: string;
-  subject_refs?: string[];
-  occurred_at?: string;
-  origin?: { kind: "project" | "team" | "infra" | "notebook"; slug: string; label: string }; // 老家(指回)
 }
 
 export interface ProjectGroup {

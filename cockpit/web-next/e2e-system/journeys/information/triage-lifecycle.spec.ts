@@ -59,36 +59,20 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       });
     });
 
-    await test.step("C050 选择业务信号并完成个人判断", async () => {
+    await test.step("C050 选择业务消息并记录个人已读状态", async () => {
       await enter(page, "/", "待我处理");
       await page.getByRole("button", { name: new RegExp(summary) }).click();
       await expect(page.getByRole("heading", { name: summary })).toBeVisible();
       const marked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/triage");
-      // Source-resolved alerts cannot be falsely completed from the inbox;
-      // the only personal triage operation is an explicit snooze.
-      await page.getByRole("button", { name: "稍后处理" }).click();
+        && new URL(response.url()).pathname === "/api/messages/msg_ec65b278915b2f4aa491222f/read");
+      await page.getByRole("button", { name: "标记已读" }).click();
       expect((await marked).status()).toBe(200);
-      await expect(page.getByRole("button", { name: "撤销稍后" })).toBeVisible();
+      await expect(page.getByText("READ", { exact: true })).toBeVisible();
       await page.reload();
-      await expect(page.getByRole("button", { name: "撤销稍后" })).toBeVisible();
+      await expect(page.getByText("READ", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C050", step: "triage-persisted", visible: "个人完成标记在整页刷新后仍保留，源业务信号没有被篡改",
-        authority: { preference: "snoozed", source_signal: "open" }, founder_review: "稍后处理与源端解决的区别是否足够明确",
-      });
-    });
-
-    await test.step("C050 撤销完成并恢复待处理状态", async () => {
-      const restored = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/triage");
-      await page.getByRole("button", { name: "撤销稍后" }).click();
-      expect((await restored).status()).toBe(200);
-      await expect(page.getByRole("button", { name: "稍后处理" })).toBeVisible();
-      await page.reload();
-      await expect(page.getByRole("button", { name: "稍后处理" })).toBeVisible();
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C050", step: "triage-restored", visible: "撤销后刷新仍回到待处理状态",
-        authority: { preference: "open", source_signal: "open" }, founder_review: "撤销是否可发现，恢复结果是否符合直觉",
+        case_id: "C050", step: "message-read-persisted", visible: "个人已读事实在整页刷新后仍保留，需源端解决的 Message 仍保持开放",
+        authority: { disposition: "read", message_state: "open", owner: "Message" }, founder_review: "已读与源端解决的区别是否足够明确",
       });
     });
 
@@ -181,7 +165,8 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       });
     });
 
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/triage" && item.status === 200)).toHaveLength(2);
+    expect(transport.filter((item) => item.method === "POST"
+      && item.path === "/api/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/information/process" && item.status === 201)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "GET" && item.path === "/api/information" && item.status === 200).length).toBeGreaterThanOrEqual(2);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/notebook/capture" && item.status === 201)).toHaveLength(1);

@@ -75,12 +75,12 @@ Prefect ── Task Automation ─┘                    │
 
 | 文件 | 摘要 |
 |---|---|
-| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Information 统一拥有外部事件与 Officer 处理轨迹，Project Task、Session 与自动化 Attempt 仍由各自 Provider 承重。 |
+| [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Message 拥有 principal 收件事实，Task、Session 与自动化 Attempt 仍由各自 owner 承重。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。 |
-| &nbsp;&nbsp;↳ [`20-modules/founder-communication.md`](20-modules/founder-communication.md) | Founder Communication 统一拥有面向 Founder 的投递协议与收件轨迹；业务事实留在 owner，只以 ref 关联。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理物理底座、内部运营投影、定时委托和交付能力；运行态归 Omnigent。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管 Task 执行记录和长期记忆正文，Project 管六文种路由政策，Notebook 适配人的外部知识库。 |
+| &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Message 拥有面向 principal 的可靠投递、生命周期和收件处置；Human HTTP 与 Runtime MCP 共用同一 Application。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。 |
 | &nbsp;&nbsp;↳ [`20-modules/project-workspace-lifecycle.md`](20-modules/project-workspace-lifecycle.md) | Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。 |
 | &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |

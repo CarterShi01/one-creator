@@ -26,7 +26,7 @@ class Work:
         ]}
 
 
-class Signals:
+class Messages:
     def __init__(self):
         self.resolved = []
 
@@ -41,7 +41,7 @@ class Signals:
 
 class Automation:
     work = Work()
-    founder_signals = Signals()
+    messages = Messages()
 
     def plan(self, project, task):
         assert project == "demo" and task["assignee"] == "automation-operator"
@@ -80,7 +80,7 @@ def main() -> int:
     assert "oc-hand:pi" in submitted[0][1]["tags"]
     assert "oc-machine:machine://beijing" in submitted[0][1]["tags"]
     assert "oc-assignee:automation-operator" in submitted[0][1]["tags"]
-    assert Automation.founder_signals.resolved == [("demo", "1"), ("demo", "2")]
+    assert Automation.messages.resolved == [("demo", "1"), ("demo", "2")]
     print("Dispatcher policy: Project × Hand Runner routing and concurrency pass")
     return 0
 

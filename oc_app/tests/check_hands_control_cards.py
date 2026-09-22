@@ -62,7 +62,7 @@ def check() -> None:
         "current conversation is responsible for doing the work",
         "never offload",
         "missing local capability",
-        "resolve the supplied context",
+        "message has supplied an explicit owner ref",
         "automatic execution",
         "clear confirmation",
         "fresh read of owner truth",
@@ -71,7 +71,7 @@ def check() -> None:
             f"Execution Control Role card lost required boundary: {phrase}"
         )
     assert {tool.name for tool in control.tools} == {
-        "resolve-control-context", "list-execution-sites",
+        "list-execution-sites",
         "get-execution-site", "get-execution-progress",
         "project-session-options", "start-project-session",
         "send-execution-command", "answer-execution-question",

@@ -49,7 +49,7 @@ class TaskAutomationApplication:
     cancel_flow: Callable[[str, str], None] | None = None
     session_stopper: Callable[[str], object] | None = None
     audit: Callable[[dict], object] | None = None
-    founder_signals: AutomationOutcomeReporter | None = None
+    messages: AutomationOutcomeReporter | None = None
 
     def plan(self, project: str, task: dict) -> dict:
         """Resolve and live-validate a Task without reserving an Attempt.
@@ -260,8 +260,8 @@ class TaskAutomationApplication:
         )
         result = {"signal": "blocked", "task": task,
                   "attempt": attempt.model_dump(mode="json")}
-        if self.founder_signals is not None:
-            self.founder_signals.blocked(result, reason=reason)
+        if self.messages is not None:
+            self.messages.blocked(result, reason=reason)
         return result
 
     def resume(self, attempt_id: str) -> dict:
@@ -287,8 +287,8 @@ class TaskAutomationApplication:
             updated_at=self.clock(),
         )
         result = {**observed, "attempt": attempt.model_dump(mode="json"), "task": task}
-        if self.founder_signals is not None:
-            self.founder_signals.resolve_blocked(result)
+        if self.messages is not None:
+            self.messages.resolve_blocked(result)
         return result
 
     def complete(self, attempt_id: str) -> dict:
@@ -362,9 +362,9 @@ class TaskAutomationApplication:
         )
         result = {"signal": "done", "task": task,
                   "attempt": attempt.model_dump(mode="json"), "context": evidence}
-        if self.founder_signals is not None:
-            self.founder_signals.resolve_blocked(result)
-            self.founder_signals.completed(result)
+        if self.messages is not None:
+            self.messages.resolve_blocked(result)
+            self.messages.completed(result)
         return result
 
     def _task_completion_decision(self, project: str, task_id: str) -> dict:
@@ -523,8 +523,8 @@ class TaskAutomationApplication:
                   "partial": work_error is not None,
                   "work": ({"state": "rejected", "error": work_error}
                            if work_error else {"state": "applied"})}
-        if self.founder_signals is not None and task.get("status") == "blocked":
-            self.founder_signals.blocked(result, reason=reason)
+        if self.messages is not None and task.get("status") == "blocked":
+            self.messages.blocked(result, reason=reason)
         self._audit_control("stop", updated)
         return result
 
@@ -566,8 +566,8 @@ class TaskAutomationApplication:
             "attempt": attempt.model_dump(mode="json"),
             "work_changed": work_changed, "session_state": session_state,
         }
-        if self.founder_signals is not None and task.get("status") == "blocked":
-            self.founder_signals.blocked(
+        if self.messages is not None and task.get("status") == "blocked":
+            self.messages.blocked(
                 result, reason=str(attempt.outcome_reason or "Stopped by operator"),
             )
         return result

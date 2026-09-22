@@ -22,6 +22,7 @@ services:
     - OC_OPENVIKING_ROOT_URI=${OC_OPENVIKING_ROOT_URI:?explicit OpenViking resource root required}
     - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
     - OC_DESK_OWNER=${OC_DESK_OWNER:?explicit Desk owner required}
+    - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient principal required}
     - OC_NOTEBOOK_DIR=/notebook
     - OC_APP_HOST=0.0.0.0
     - OC_APP_PORT=8932

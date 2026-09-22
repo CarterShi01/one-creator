@@ -15,8 +15,8 @@ surfaces:
     legacy_match: "v absent|v=home"
     route_params: [v, today_view, act, f, mode, msg]
     floorplan: F1-attention-worklist
-    reads: [overview, triage, information.events]
-    actions: [triage.mark, triage.restore, triage.restore-all, notebook.capture]
+    reads: [overview, message.list, message.get, information.events]
+    actions: [message.read, message.snooze, message.acknowledge, notebook.capture]
     priority: 20
     migration: migrate
     status: complete

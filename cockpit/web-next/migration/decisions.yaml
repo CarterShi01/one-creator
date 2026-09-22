@@ -1,7 +1,7 @@
 schema_version: 1
 created: "2026-09-01"
 counts:
-  migrate: 27
+  migrate: 26
   provider: 1
   redirect: 0
   retire: 0

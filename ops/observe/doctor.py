@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实，红灯写 Founder inbox。
+"""doctor.py — 系统漂移体检。对照 Infra core 声明查现实，红灯写 Message inbox。
 
 data-driven: 检查逻辑由 Machine、legacy placement 和 Deployed Unit 的 `doctor.check` 驱动。
 Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
@@ -9,7 +9,7 @@ check 类型:
   port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
-    python3 ops/observe/doctor.py            # 体检并协调 FounderSignal
+    python3 ops/observe/doctor.py            # 体检并协调 Message
     python3 ops/observe/doctor.py --no-alert # 兼容旧 cron；行为同上
     python3 ops/observe/doctor.py --selftest # 离线红绿例(不碰真环境)
 只读:doctor 报告漂移,绝不自动修(修是人/runbook 的事;自动修=又一个可能坏的执行面)。
@@ -205,23 +205,36 @@ def _write_state(results):
         print(f"(体检结果落盘失败,不影响本次输出:{type(e).__name__}: {e})")
 
 
-def _reconcile_founder_components(resources, results, observed_at):
+def _reconcile_message_components(resources, results, observed_at):
     """Bind the Operations producer in composition; Doctor never supplies type policy."""
-    from oc_app.modules.founder_communication.adapters import (  # noqa: E402
-        BoundFounderSignalSink, ObjectDbFounderSignalRepository,
+    from oc_app.bootstrap.storage import configure_storage  # noqa: E402
+    from oc_app.modules.account.adapters import users as account_users  # noqa: E402
+    from oc_app.modules.account.adapters.sql_store import AccountStore  # noqa: E402
+    from oc_app.modules.message import (  # noqa: E402
+        BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
     )
-    from oc_app.modules.founder_communication.api import FounderCommunicationActor  # noqa: E402
-    from oc_app.modules.founder_communication.application import FounderCommunicationApplication  # noqa: E402
-    from oc_app.modules.operations.founder_signals import OperationsFounderSignals  # noqa: E402
+    from oc_app.modules.operations.messages import OperationsMessages  # noqa: E402
 
     clock = lambda: observed_at
-    application = FounderCommunicationApplication(
-        ObjectDbFounderSignalRepository(),
-        actor=lambda: FounderCommunicationActor("operations-doctor", False),
-        clock=clock,
+    _, runtime = configure_storage()
+    accounts = AccountStore(factory=runtime.relational).adapter(account_users)
+    def owner_ref():
+        owners = [row for row in accounts.list_users().get("users", [])
+                  if row.get("role") == "owner" and row.get("status") == "active"]
+        if len(owners) != 1:
+            raise RuntimeError("Operations Message producer requires one active owner")
+        return "principal://" + str(owners[0]["id"])
+    application = MessageApplication(
+        ObjectDbMessageRepository(factory=runtime.relational),
+        actor=lambda: MessageActor("operations-doctor"), clock=clock,
+        principal_exists=lambda ref: bool(
+            ref.startswith("principal://")
+            and (row := accounts.get(ref.removeprefix("principal://")))
+            and row.get("status") == "active"
+        ),
     )
-    sink = BoundFounderSignalSink(application, "operations.health", clock)
-    return OperationsFounderSignals(sink).reconcile_components(
+    sink = BoundMessageSink(application, "operations.health", owner_ref, clock)
+    return OperationsMessages(sink).reconcile_components(
         resources, results, observed_at=observed_at,
     )
 
@@ -373,7 +386,7 @@ def doctor(resources=None, alert=True):
     if resources is None:          # 只有跑真 core 声明才落盘(selftest 内存对象不该污染)
         _write_state(results)
         observed_at = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
-        reconciled = _reconcile_founder_components(objects, results, observed_at)
+        reconciled = _reconcile_message_components(objects, results, observed_at)
         print(f"Founder inbox: +{reconciled['published']} / -{reconciled['resolved']}")
     crit_reds = [(c, d) for c, d, is_crit in reds if is_crit]
     print(f"\n{'✗' if crit_reds else '✓'} doctor: {len(objects)} 对象 · "

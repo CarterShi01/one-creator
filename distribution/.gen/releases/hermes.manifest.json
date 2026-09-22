@@ -1,9 +1,9 @@
 {
   "files": 4,
-  "installation_plan_digest": "sha256:108c792da87360b4116dce9a38160054ab3e4b812d03a462fd53c94e2ef9a30b",
+  "installation_plan_digest": "sha256:930e6087461cdd3e498158cfb5d965449069f76507be4dc081f790803fa48a7d",
   "schema": "oc.bundle/2",
   "tar": "hermes.tar.gz",
-  "tar_digest": "sha256:518f70d116300af727a9c4b72978caf1edfb431e8000023946f00b9efd968ca1",
+  "tar_digest": "sha256:89563d48e34f07dc5965c368e1ba72cc40141808f834eb965f3e2fa706adb494",
   "target": "hermes",
-  "version": "sha256:5cf867a6e2afe42cea0de932cdde5f7edc4fea0e91545664d4141eb58f390600"
+  "version": "sha256:67cd433fd1d57f81b69e2e3a006e997ad531795578ea509f4dc88dd1bdd316bd"
 }

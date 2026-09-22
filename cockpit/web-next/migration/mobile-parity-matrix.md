@@ -6,7 +6,7 @@ safe-area containment and an explicit Provider handoff.
 
 | Product area | Mobile completion path | Dense/depth treatment | Automated evidence |
 |---|---|---|---|
-| Today | Attention item → evidence/action → triage receipt | focused item detail below index | desktop/mobile Axe + smoke |
+| Today | Message → evidence/action → disposition receipt | focused item detail below index | desktop/mobile Axe + smoke |
 | Assistant | Session → message/clarification → completion; Automation → preview → receipt | session trail collapses into conversation; bounded history | mobile Chat smoke + Axe |
 | Workbench | Runtime resource → detail/write preview; Session → external Provider → Task | table scroll is contained; semantic resource rows and Provider handoff | 1000-resource smoke + mobile Axe |
 | Space/Goals | Goal/Project index → object → material | mobile material nav and inline object detail | M5 journeys + mobile Axe |

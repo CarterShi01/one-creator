@@ -142,7 +142,7 @@ class AssistantHttpApplication:
                     value = await self.api.get_run(run_id)
                 elif method == "POST" and path == self.route_prefix + "/turns":
                     body = await _json_body(receive)
-                    allowed = {"message", "session_id", "context_ref", "action_target_ref"}
+                    allowed = {"message", "session_id", "context_ref"}
                     unknown = sorted(set(body) - allowed)
                     if unknown:
                         raise AssistantInvalid(
@@ -151,7 +151,6 @@ class AssistantHttpApplication:
                     value = await self.api.start_turn(
                         message=body.get("message", ""),
                         session_id=body.get("session_id"),
-                        action_target_ref=body.get("action_target_ref"),
                         context_ref=body.get("context_ref"),
                     )
                 elif method == "POST" and run_match:

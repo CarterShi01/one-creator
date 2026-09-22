@@ -30,8 +30,8 @@ class StorageRuntime:
     def initialize(self):
         return migrate(self.relational, initialize=True)
 
-    def upgrade(self):
-        return migrate(self.relational)
+    def upgrade(self, *, migration_inputs=None):
+        return migrate(self.relational, migration_inputs=migration_inputs)
 
     def check(self):
         if self.catalog is not None:

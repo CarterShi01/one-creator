@@ -12,7 +12,7 @@ owns: [cockpit]
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Capability](../glossary.md#capability)。
+[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -79,9 +79,10 @@ Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loadi
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-一级“消息”从 Founder Communication 的持久 Inbox Pull 全部开放 Signal；Panel 不再在 overview GET 中扫描
-Runtime Center、Task 列、Operations 或 Notebook 来临时猜消息。`mode/blocking` 决定待处理或状态更新，
-`subject_refs` 决定资源页关联；source-resolved Signal 只能回源处理，个人 triage 不能冒充解决。
+一级“消息”直接 Pull `/api/messages`；PC 与 Phone 共用 `cockpit/contract/message.ts` 的 canonical DTO。
+Panel 不再在 overview GET 中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
+另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
+`completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
 一级导航依次包含“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。“聊天”连接 Conversation Hermes；
 “自动化”管理 OC Schedule。Information 的能力目录迁入“系统 → 信息集成”，展示 Information Hermes、
 InfoInteractionOfficer 及其入站、处理、工具面与出站连接。
@@ -95,11 +96,10 @@ Cockpit 有两个不冲突的 Agent 入口：
   Hand、Agent 切换、多 Session、terminal 和 files。Omnigent Session 也可以通过 OC MCP 询问和操作 OC，
   但不因此成为 Cockpit 的常驻助理；产品导航与页面标题不外显 Provider 品牌名。
 
-FounderSignal 的“去聊天”只向 Assistant 提交 `message://founder-signal/{id}`。OC App 在服务端解析该 ref，
-只把有界稳定引用放入 `oc.assistant-context/1` envelope；浏览器不能上传 Task/Attempt/Session 组合关系。
-桌面在 subject refs 能证明真实 Session 时显示“去现场”，否则显示“去任务/检查配置”。Mobile 消息卡只显示
-对话入口，不暴露 Workbench 快捷按钮；pending context 直到用户实际发送文字或语音才进入同一个 Resident
-Session，active run 的后续 queue 消息继续携带该 context。
+Message 的“去聊天”只把 canonical `message://msg_<24hex>` 作为 opaque `context_ref` 交给 Resident Chat。
+Assistant adapter 不解析 Message，Runtime Center 也不把它翻译为 Site。Hermes 进入其 native Session 后，与 Codex、Claude
+等其他 Hand 一样主动调用 Runtime MCP `message` Role，再按 typed owner ref 打开所需业务域。
+点击聊天但未实际发送 turn 时，Provider transcript 不变。
 
 「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、Agent、
 程序凭据、成员与权限；“信息集成”管理 Information 的输入渠道、处理能力和输出渠道。两者不合并成一张
@@ -123,8 +123,9 @@ Conversation Hermes 或 Operations 全景复制组件库存。
 Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。其他 Web 实现不作为故障逃生、未支持
 Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision 之间移动原子指针。
 
-代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/experience/assemble.ts:1`、
+代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
 `cockpit/web-next/src/query/api-client.ts:1`、
+`cockpit/web-next/src/query/message.api.ts:1`、
 `cockpit/web-next/src/surfaces/workbench/workbench-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、

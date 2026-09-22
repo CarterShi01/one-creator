@@ -2,6 +2,42 @@
 
 这份手册用于完成同一个闭环：先让 Playwright 像真人一样从 Cockpit Next 验证事实，再由 Founder 在候选环境复做关键路径，判断流程是否合理、可信和顺手。
 
+## 0. 只验收当前产品
+
+每个阶段开始前先做一次产品事实校准，证据优先级固定为：
+
+1. 当前 revision 的 Cockpit 可见入口、Panel 路由、owner authority 与部署声明；
+2. `e2e/coverage-manifest.json` 中仍可执行的 Journey/Case；
+3. 标为 `status: current` 且与实现一致的设计文档；
+4. handbook 和 runbook 只作为操作说明，若与前三项冲突就先修文档再验收。
+
+`docs/archive/`、migration inventory、旧 `contract/full` 操作者入口、已经从当前导航消失的页面和旧名词只用于识别退役边界，不能成为通过标准。发现自动用例仍在走退役路径时，结论是“E2E 漂移”，不是产品失败，也不能为了让旧测试变绿而恢复退役功能。
+
+本轮 Founder 递进验收按下表推进。一个阶段只有在“当前产品校准、自动正确性证据、Founder 体验判断、问题回归”四项都闭合后才进入下一阶段；表中的映射是起点，不代表现有覆盖已经充分。
+
+| 顺序 | Founder 阶段 | 当前产品入口 | 现有系统 E2E 起点 | 当前审查状态 |
+|---:|---|---|---|---|
+| 1 | 项目管理 | 空间 → 项目 → 概览/材料 | J02 | 基线 run 通过；已补真实 Goal→Project 路径，当前 Message authority 切换中的工作树待重跑 |
+| 2 | 手机控制 | `/m` 消息、聊天、进行中、共享现场与语音 | 尚无独立 Journey | 待补当前产品 Journey，不能用桌面响应式用例代替 |
+| 3 | 文档与笔记 | 项目文档、知识 → 笔记、Desk | J02、J06、J08 | 待审查 |
+| 4 | 团队基础能力 | 成员与权限、团队全景 | J01、J07 | 待审查；基础成员能力与复杂治理分开判断 |
+| 5 | Task 协作 | 项目/全局任务看板、Root、DAG、Context | J03 | 待审查 |
+| 6 | 自动化 | 项目自动路线、Attempt、Session、HITL | J04、J11、J12、J13 | 待审查；真实 Agent 结论只能由 live 证据裁决 |
+| 7 | 复杂团队能力 | Team Draft、taskset、provider、learning | J07 | 待审查 |
+| 8 | 项目深度管理 | 意图、记忆、知识提升、执行材料 | J02、J03、J06 | 待审查现有 Case 是否足够 |
+| 9 | Goal 管理 | 空间 → 目标；Agent/authority 写入边界 | J02 仅覆盖读取/导航 | 待补当前写入闭环或明确只读产品裁决 |
+| 10 | Cron 定时任务 | 自动化 → Cron Hermes | 尚无系统 Journey | 待补创建、运行、暂停/恢复、删除与历史证据 |
+| 11 | Hermes 外部媒体/IM/录音闭环 | 信息集成、消息分诊、移动语音、Notebook/Outbox | J06 部分覆盖 | 待补真实外部来源和录音链路证据 |
+| 12 | LOOP 自进化实验 | Team learning、候选、审核、应用回执 | J07 部分覆盖 | 待明确实验成功标准与真实 provider 证据 |
+
+每轮结果写入本表的状态，并保留 run-id、Case ID 和当前 revision；不要使用笼统的“功能基本可用”覆盖尚未演练的阶段。
+
+### 当前 Review 记录
+
+2026-09-21 在 revision `87dcf4b3` 上执行 `e2e-20260921133440-a546bf6d`，J01/J02 共 2 条 Journey 自动通过且资源已清理。随后按截图和 timeline 预审发现：C011 实际是 Agent-only 创建边界而非浏览器创建；C010 没有走声明中的 Area/Goal 链且 fixture 显示 `Goals 0`；C012 只证明策略持久化，没有证明材料正文。对应 manifest、runbook 和 J02 路径已纠正。
+
+Founder 预审暂不接受阶段 1：创建边界清楚；项目概览的四等分窄列导致中文标题过度换行并混入较多内部英文；文档规则的保存动作在六类规则之后，720px 高度首屏不可见，属于操作摩擦。扩展后的 J02 尚未完成回归，因为审查过程中工作树正在切换到 Message authority，新 migration 已删除前任收件表，但 seed/HTTP 尚未同步。禁止为旧 E2E 重建退役表；等切换闭合后按当前 Message 产品面重跑。
+
 ## 1. 从唯一入口选择回归范围
 
 在仓库根目录执行：
@@ -32,7 +68,7 @@ area/Journey/Case 选择是迁移期维护者接口，不是日常 Founder 流�
 | Journey | Founder 完成的业务目标 | 重点 Review |
 |---|---|---|
 | J01 | 错误登录关闭失败、深链恢复、退出、邀请与成员权限 | 身份、范围和权限后果是否清楚 |
-| J02 | 从方向进入项目，创建项目并维护长期材料 | Area/Goal/Project 关系与材料归属 |
+| J02 | 从方向进入 Agent 已创建的项目，确认创建边界并维护长期材料策略 | Area/Goal/Project 关系、Agent-only 创建边界与材料归属 |
 | J03 | 创建人工 Task，推进状态、查看 DAG/Context、归档 | 看板、完整任务和执行 Task 是否容易区分 |
 | J04 | 配置自动执行，形成 Prefect Attempt/Session，接管、归还并自动完成 | 自动化落点、控制权、证据和完成可信度 |
 | J05 | 在 Resident 助理中完成会话、批准、真实 Notebook 写入、澄清、排队、插入和停止 | 连续工作现场、有后果动作边界与 owner 页面结果 |

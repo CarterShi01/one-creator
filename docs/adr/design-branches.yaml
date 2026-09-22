@@ -27,7 +27,7 @@ branches:
     dir: 20-modules
     name: 业务模块
     question: owner Module 分别拥有哪类事实，又怎样协作完成业务用例
-    modules: [account, audit, automation, distribution-module, founder-communication, goal, hands, infra, information, memory, notebook, project, project-adoption, project-intent, schedule, team, work, workspace]
+    modules: [account, audit, automation, distribution-module, goal, hands, infra, information, memory, message, notebook, project, project-adoption, project-intent, schedule, team, work, workspace]
 
   - id: interfaces
     dir: 30-interfaces

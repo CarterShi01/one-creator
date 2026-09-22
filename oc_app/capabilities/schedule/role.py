@@ -11,7 +11,7 @@ class ScheduleRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="schedule",
-            description="Own scheduled-work semantics and provider-job ownership.",
+            description="Manage scheduled work and provider jobs.",
             instructions="Hermes owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
             tools=[ListSchedule(), GetSchedule(), ScheduleRuns(), ScheduleRunOutput(),
                    CreateSchedule(), UpdateSchedule(), DeleteSchedule(), PauseSchedule(),

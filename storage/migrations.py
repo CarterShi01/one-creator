@@ -21,6 +21,7 @@ from .relational import (SchemaMismatch, SQLiteFactory, StorageBusy,
 
 
 LEDGER = "oc_storage_migration"
+_INPUT_KEY = re.compile(r"^[a-z][a-z0-9_.-]{0,127}$")
 _LEDGER_SQL = f"""CREATE TABLE {LEDGER} (
     migration_id TEXT PRIMARY KEY, owner TEXT NOT NULL, version INTEGER NOT NULL,
     checksum TEXT NOT NULL, dependencies TEXT NOT NULL,
@@ -163,6 +164,7 @@ class MigrationRegistry:
     def validate_schema(self, connection, migrations):
         # Reference schema is ephemeral and contains no business data.
         with closing(sqlite3.connect(":memory:", isolation_level=None)) as reference:
+            reference.create_function("oc_migration_input", 1, lambda _key: None)
             for migration in migrations:
                 _execute(reference, migration.sql)
             expected = _objects(reference)
@@ -193,7 +195,8 @@ def _migration_lock(factory):
         raise StorageBusy("migration lock timeout") from exc
 
 
-def migrate(factory: SQLiteFactory, *, initialize: bool = False) -> dict:
+def migrate(factory: SQLiteFactory, *, initialize: bool = False,
+            migration_inputs: dict[str, str] | None = None) -> dict:
     """init: create empty DB or register a verified complete legacy baseline.
 
     upgrade: existing ledger required. Failure rolls back all pending DDL/ledger;
@@ -204,8 +207,18 @@ def migrate(factory: SQLiteFactory, *, initialize: bool = False) -> dict:
         factory.path.parent.mkdir(parents=True, exist_ok=True)
     elif not factory.path.is_file():
         raise SqlStorageError("upgrade requires an initialized database")
+    inputs = dict(migration_inputs or {})
+    if any(
+        not isinstance(key, str) or not _INPUT_KEY.fullmatch(key)
+        or not isinstance(value, str) or not value or len(value) > 1024 or "\x00" in value
+        for key, value in inputs.items()
+    ):
+        raise ValueError("invalid migration input")
     with _migration_lock(factory):
         with _open(factory.path, factory.policy, mode="rwc" if initialize else "rw") as connection:
+            connection.create_function(
+                "oc_migration_input", 1, lambda key: inputs.get(str(key)),
+            )
             with immediate_transaction(connection):
                 objects = _objects(connection)
                 baseline_ids = set()
@@ -235,6 +248,16 @@ def migrate(factory: SQLiteFactory, *, initialize: bool = False) -> dict:
                         protected = set(objects) - set(known)
                         baseline_ids = {m.migration_id for m in baseline_migrations}
                     connection.execute(_LEDGER_SQL)
+                declared_inputs = {
+                    key
+                    for migration in pending
+                    for key in re.findall(
+                        r"oc_migration_input\(\s*'([a-z][a-z0-9_.-]{0,127})'\s*\)",
+                        migration.sql,
+                    )
+                }
+                if inputs.keys() - declared_inputs:
+                    raise ValueError("migration input is not declared by a pending migration")
                 for migration in pending:
                     is_baseline = migration.migration_id in baseline_ids
                     if not is_baseline:

@@ -47,9 +47,12 @@ class PreflightTests(unittest.TestCase):
         for ref in ("oc_app/platform/persistence/object_db.py", "hands/control/adapters/persistence.py",
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
-                    "oc_app/modules/schedule/adapters/ownership.py"):
+                    "oc_app/modules/schedule/adapters/ownership.py",
+                    "oc_app/modules/message/adapters/migrations.py"):
             text = (p.REPO / ref).read_text(encoding="utf-8")
-            tables.update(re.findall(r"CREATE TABLE (?:IF NOT EXISTS\s+)?(\w+)", text))
+            created = set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS\s+)?(\w+)", text))
+            dropped = set(re.findall(r"DROP TABLE (?:IF EXISTS\s+)?(\w+)", text))
+            tables.update(created - dropped)
         declared = {table for row in self.document["datasets"] if row["dataset_id"].startswith("sql.")
                     for table in row["schema_or_format"]}
         # Inspect declarations only: do not import business/provider modules.
@@ -66,10 +69,11 @@ class PreflightTests(unittest.TestCase):
         usage_sql = (p.REPO / "oc_app/modules/team/adapters/sql_usage.py").read_text(encoding="utf-8")
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", team_sql + usage_sql))
         self.assertEqual(declared, tables)
-        # Source inventory: ObjectDB 24 + Hands 1 + Messaging 2 + Account 8
-        # + Schedule 2 + Team 11 + Usage 4; no Storage migration ledger.
-        self.assertEqual(len(tables), 52)
-        self.assertEqual(len(declared), 52)
+        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 8
+        # + Schedule 2 + Message 3 + Team 11 + Usage 4; no migration-only
+        # cutover guard or Storage migration ledger.
+        self.assertEqual(len(tables), 54)
+        self.assertEqual(len(declared), 54)
 
     def test_account_recovery_keeps_original_rows_in_shared_sqlite_backup(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

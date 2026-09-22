@@ -107,7 +107,7 @@ deployed_units:
     # 为什么是每小时而不是更密(2026-07-27 创始人定):doctor 查的全是**慢变量**
     # (容器在不在、cron 在不在、备份多久前),秒级实时零意义;容器级故障本应由
     # restart policy 兜底。doctor 是**低频体检**,不是监控。
-    recovery: { how: "运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 FounderSignal 条件协调任务", data: "脚本随 repo" }
+    recovery: { how: "运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 Message 条件协调任务", data: "脚本随 repo" }
   - name: host-cron-learning-heartbeat
     owner_ref: operations/system-health
     layer: host

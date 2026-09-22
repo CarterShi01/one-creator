@@ -297,14 +297,6 @@ def application(provider=Provider(), prefect=None, *, session_repository=None,
             "availability": "available", "observed_at": NOW,
             "deployments": [], "last_scan": None,
         }), clock=lambda: NOW,
-        message_getter=lambda signal_id: {"ok": True, "signal": {
-            "signal_id": signal_id,
-            "subject_refs": [
-                "project://demo", "kanban://demo/_work/2",
-                "automation://attempt/pat_00000000000000000000000000000001",
-                "session://omnigent/session-1",
-            ],
-        }},
         task_getter=lambda project, task_id: {
             "project": project, "id": task_id, "status": "running", "revision": "7",
         },
@@ -430,20 +422,6 @@ def check() -> None:
     )
     assert work_partial["sources"]["work"]["availability"] == "unavailable"
     assert work_partial["context"]["task_revision"] is None
-    context = application().resolve_control_context(
-        "message://founder-signal/fs_000000000000000000000000",
-    )
-    assert context["schema_version"] == "oc.control-context/1"
-    assert [site["site_ref"] for site in context["sites"]] == [
-        "session://omnigent/session-1",
-    ]
-    legacy_session_context = application().resolve_control_context(
-        "session://session-manual",
-    )
-    assert [site["site_ref"] for site in legacy_session_context["sites"]] == [
-        "session://omnigent/session-manual",
-    ]
-
     degraded = application(UnavailableProvider()).runtime_center()
     assert degraded["partial"] is True
     assert degraded["sources"]["omnigent"]["availability"] == "unavailable"

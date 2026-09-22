@@ -78,7 +78,8 @@ deployment:
       - OC_WINDOWS_HAND_IP
       - OC_CRON_HERMES_KEY
       - OC_CRON_TOKEN
-      - OC_FOUNDER_SIGNAL_PRODUCER_TOKEN
+      - OC_MESSAGE_PRODUCER_TOKEN
+      - OC_MESSAGE_RECIPIENT_REF
       - OC_CRON_MODEL_API_KEY
       - OC_CRON_STATE_ROOT
     required_paths:

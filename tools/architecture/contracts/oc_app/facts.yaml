@@ -83,11 +83,21 @@ facts:
     authority_kind: oc-authority-with-external-application
     authority_location: storage://oc.object-db#project_knowledge_promotion plus Memory draft ref
     writer: Project knowledge promotion application; Founder decides; target Agent records Git receipt
-    readers: [project, founder-communication, cockpit-read-models]
+    readers: [project, cockpit-read-models]
     transaction: proposal metadata CAS followed by Desk atomic write or immutable Project Git application manifest
     cas/idempotency: Project plus Task plus request id; promotion revision; target etag or manifest digest plus commit receipt
-    projection: Today decision signal and Project knowledge promotion queue
+    projection: composition-bound Message event and Project knowledge promotion queue
     recovery: Object DB and Task Context backup; exact Desk provenance body or Git receipt resumes partial application
+  - fact: principal-addressed-message
+    owner_module: message
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#message plus message_disposition and message_command_receipt
+    writer: composition-bound deterministic producers; authenticated recipient disposition commands
+    readers: [message, cockpit-read-models, authenticated-agent-tools]
+    transaction: Message lifecycle CAS and disposition receipt commit atomically in Object DB
+    cas/idempotency: producer plus source event key; recipient plus command idempotency key; revision CAS
+    projection: Human HTTP and Contexture Message Role share one MessageView assembler
+    recovery: Object DB backup; no Provider Session or notification transport is an authority
   - fact: team-declaration-governance
     owner_module: team
     authority_kind: code-declaration-plus-review-state

@@ -101,7 +101,7 @@ def check() -> None:
         app_env = dict(common)
         app_env.update({
             "PYTHONPATH": os.pathsep.join((
-                str(REPO), str(REPO / "vendor/contexture"),
+                str(REPO),
                 app_env.get("PYTHONPATH", ""),
             )),
             "OC_APP_HOST": "127.0.0.1",
@@ -159,14 +159,6 @@ def check() -> None:
             assert isinstance(body.get("sources"), dict)
             status, body, _ = _request(panel_base + "/api/cockpit", cookie=cookie)
             assert status == 404, (status, body)
-
-            status, body, _ = _request(panel_base + "/api/triage", cookie=cookie)
-            assert status == 200 and body["marks"] == {}
-            status, body, _ = _request(
-                panel_base + "/api/triage", method="POST", cookie=cookie,
-                body={"operation": "mark", "message_id": "attention-a", "state": "done"},
-            )
-            assert status == 200 and body["marks"]["attention-a"] == {"state": "done"}
 
             with bind(store):
                 users.revoke_sessions("owner-c")

@@ -20,9 +20,10 @@ def registered_schemas():
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions
     from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
+    from oc_app.modules.message.adapters import schema_contributions as message_schemas
     return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
             *account_schemas(), *schedule_schemas(), *team_schemas(), *usage_schemas(),
-            *recovery_schema_contributions(), *notification_schemas())
+            *recovery_schema_contributions(), *notification_schemas(), *message_schemas())
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

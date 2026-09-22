@@ -25,19 +25,28 @@ test("J02 Founder 从 Agent 创建的项目进入材料与策略闭环", journey
     });
 
     await test.step("C010 项目索引、对象身份和材料导航保持同一 Project", async () => {
-      await enter(page, "/?v=map&kind=projects", "项目");
-      const projectLink = page.getByRole("link", { name: /系统端到端验证/ });
-      await expect(projectLink).toBeVisible();
-      await projectLink.click();
+      await enter(page, "/?v=map&kind=goals&area=quality", "质量与可靠性");
+      const goalLink = page.getByRole("link", { name: /端到端验证闭环/ });
+      await expect(goalLink).toBeVisible();
+      await Promise.all([
+        page.waitForURL(/obj=goal%3Asystem-e2e-readiness/),
+        goalLink.click(),
+      ]);
+      await expect(page.getByRole("heading", { level: 1, name: "端到端验证闭环" })).toBeVisible();
+      const projectEvidence = page.getByRole("button", { name: /系统端到端验证/ });
+      await expect(projectEvidence).toBeVisible();
+      await projectEvidence.click();
       await expect(page).toHaveURL(new RegExp(`obj=project%3A${persona.project}`));
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       const materials = page.getByRole("navigation", { name: "项目材料" });
       await expect(materials.getByRole("link")).toHaveText(["概览", "意图", "记忆", "文档", "知识提升", "任务"]);
+      await expect(page.getByText("质量与可靠性 → 端到端验证闭环")).toBeVisible();
       await page.reload();
+      await expect(page.getByRole("navigation", { name: "业务导航" })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C010", step: "project-identity-restored", visible: "项目索引进入对象后刷新仍保持同一项目与六类材料入口",
-        authority: { project: persona.project }, founder_review: "从项目列表到项目工作面的身份和下一步是否清楚",
+        case_id: "C010", step: "project-identity-restored", visible: "从 Area 的 Goal 进入承接 Project，刷新后仍保持同一项目、目标关系与六类材料入口",
+        authority: { project: persona.project, goal: "system-e2e-readiness", area: "quality" }, founder_review: "从领域目标到承接项目的关系、项目身份和下一步是否清楚",
       });
     });
 
@@ -70,6 +79,7 @@ test("J02 Founder 从 Agent 创建的项目进入材料与策略闭环", journey
     });
 
     expect(transport).toEqual(expect.arrayContaining([
+      expect.objectContaining({ method: "GET", path: "/api/space/goal/system-e2e-readiness", status: 200 }),
       expect.objectContaining({ method: "GET", path: `/api/space/project/${persona.project}`, status: 200 }),
       expect.objectContaining({ method: "GET", path: `/api/projects/${persona.project}/documents/policy`, status: 200 }),
       expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/documents/policy`, status: 200 }),

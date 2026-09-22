@@ -100,7 +100,7 @@ def check_reconciler_preserves_takeover():
             resumed.append(str(ref))
 
     # The reconciler has two reads: paused Flow joins use by_flow_run(), then
-    # the separate FounderSignal maintenance pass scans recent Attempts.  This
+    # the separate Message maintenance pass scans recent Attempts.  This
     # probe owns only the first seam, so expose the complete repository port
     # while giving the unrelated maintenance pass an empty, valid result.
     lookup = SimpleNamespace(

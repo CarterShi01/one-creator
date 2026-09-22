@@ -401,6 +401,14 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
         or not re.fullmatch(r"[0-9a-fA-F]+", values.get(name, ""))
     )
     invalid_credentials: list[str] = []
+    recipient_ref = values.get("OC_MESSAGE_RECIPIENT_REF", "")
+    if recipient_ref and not re.fullmatch(
+        r"principal://[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}",
+        recipient_ref,
+    ):
+        invalid_credentials.append(
+            "OC_MESSAGE_RECIPIENT_REF -> canonical principal:// reference"
+        )
     team_token = values.get("OC_TEAM_TOKEN", "")
     if team_token:
         try:
@@ -474,7 +482,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             invalid_credentials.append(
                 "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant"
             )
-    producer_token = values.get("OC_FOUNDER_SIGNAL_PRODUCER_TOKEN", "")
+    producer_token = values.get("OC_MESSAGE_PRODUCER_TOKEN", "")
     if producer_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -486,7 +494,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
                 or claims.get("credential_kind") != "producer"
                 or claims.get("producer_id") != "idea_factory.daily"):
             invalid_credentials.append(
-                "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN -> OC_APP_TOKENS_JSON Idea producer grant"
+                "OC_MESSAGE_PRODUCER_TOKEN -> OC_APP_TOKENS_JSON Idea producer grant"
             )
     return {
         "missing": missing,

@@ -50,8 +50,8 @@ ref；正文由 Agent 按需 list/read，不进入 attempt 或 binding 表。bin
 
 Hermes native Session、Schedule 与外部事件共享唯一 Resident Provider identity 与 Home。Cockpit「助理」
 通过 OC App 的窄 Assistant adapter 创建和继续普通 native Session；Hermes 拥有 transcript、run event、
-approval/clarification 与会话恢复。OC App 不复制 Session，只负责 principal 授权、服务端上下文编译和
-OC MCP 业务能力。
+approval/clarification 与会话恢复。OC App 不复制 Session，Assistant adapter 只负责 principal 授权并传递 opaque
+`context_ref`，不预解析 Message 或执行现场。业务处理由 Session 内的 Agent 调用 OC MCP 完成。
 
 通用交互式 Agent 仍在 Omnigent Workbench，automatic Task 仍由 Prefect 驱动 Omnigent Session。
 Omnigent 能问 OC 问题与 Cockpit 固定进入 Resident Hermes 不冲突：二者共享 OC App 门面，但属于不同的
@@ -63,7 +63,8 @@ Session authority 和生命周期。故障时各线路明确返回 unavailable�
 `hands/execution-control` 是现有 Hands 与 Automation Application 的 Agent 入口，不是新的运行时 owner。
 任何获授权 Hand 都可以在处理一条明确消息或一个明确既有现场时打开它；Resident Hermes 只是 Cockpit 与
 Mobile 的常驻入口。Role 卡明确禁止把当前对话本应完成的任务绕道投递给另一个 Session，也禁止用远程控制
-弥补当前会话缺失的本地能力。
+弥补当前会话缺失的本地能力。Message 只提供 owner typed refs，Runtime Center 不提供 Message resolver；
+Agent 先读 Message，再显式打开相应 owner Role 或 `hands/execution-control`。
 
 Runtime Center 按请求把 Session、TaskSessionBinding、最新 Attempt 与 Task ref 联合成非持久化
 `ExecutionSite`。命令只接受 canonical `site_ref`，服务端重新解析关系；automatic 普通指令必须先 takeover，

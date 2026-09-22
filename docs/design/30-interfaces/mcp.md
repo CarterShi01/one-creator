@@ -4,7 +4,7 @@ title: "Contexture MCP 接口"
 status: current
 summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-09-21"
 owns: [mcp]
 ---
 
@@ -63,6 +63,10 @@ Hand → OC Runtime /mcp → Team Role → generated/curated Tool
 Hand 的 Distribution manifest 只安装 OC Runtime 或 Architecture server，不包含叶子 MCP endpoint/token。
 一个 binding 一条 single-target route，保持上游原生工具名；网关精确 allow-list 与 OC 运行时合同校验共同
 阻止未审阅工具被自动暴露。
+
+Runtime 根 `message` 以 `list-messages/get-message/mark-message-read/snooze-message/acknowledge-message`
+暴露 principal Inbox。Tool 只调用 `MessageApplication`，不访问 Repository、Assistant 或 Session Provider。连接 MCP
+不会预读 Inbox；更不会唤醒、创建或向闲置 Session 推送 Message。
 
 ## 4. 认证与披露
 

@@ -69,7 +69,7 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve({ pushManager: manager }) } });
   });
   const id = `nsub_${"b".repeat(32)}`;
-  const summary = { subscription_id: id, enabled: true, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone: "Asia/Shanghai", created_at: "2026-09-15T00:00:00Z", updated_at: "2026-09-15T00:00:00Z", last_success_at: null, last_failure_at: null };
+  const summary = { subscription_id: id, enabled: true, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone: "Asia/Shanghai", target_path: "/" as const, created_at: "2026-09-15T00:00:00Z", updated_at: "2026-09-15T00:00:00Z", last_success_at: null, last_failure_at: null };
   let rows: typeof summary[] = [];
   await page.unroute("**/api/notifications/capabilities");
   await page.unroute("**/api/notifications/subscriptions");
@@ -78,7 +78,12 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
     if (route.request().method() === "POST") { rows = [summary]; return route.fulfill({ status: 201, json: { ok: true, created: true, subscription: summary } }); }
     return route.fulfill({ json: { ok: true, subscriptions: rows } });
   });
-  await page.route(`**/api/notifications/subscriptions/${id}`, async (route) => { rows = []; return route.fulfill({ json: { ok: true, deleted: true } }); });
+  await page.route(`**/api/notifications/subscriptions/${id}`, async (route) => {
+    if (route.request().method() === "DELETE") { rows = []; return route.fulfill({ json: { ok: true, deleted: true } }); }
+    const changes = route.request().postDataJSON() as Partial<typeof summary>;
+    rows = [{ ...summary, ...changes }];
+    return route.fulfill({ json: { ok: true, subscription: rows[0] } });
+  });
   await page.route("**/api/notifications/test", (route) => route.fulfill({ json: { ok: true, delivered: true } }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "关键事项通知" })).toBeVisible();
@@ -202,7 +207,7 @@ test("Space Tasks shows one Root per affair and preserves the project-local affa
   await expect(page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
 });
 
-test("M6 Messages separates external information and records internal triage", async ({ page }) => {
+test("M6 Messages separates external information and records Message disposition", async ({ page }) => {
   await page.goto("/");
   const views = page.getByRole("navigation", { name: "消息视角" });
   await views.getByRole("link", { name: "外部消息" }).click();
@@ -215,13 +220,11 @@ test("M6 Messages separates external information and records internal triage", a
   await views.getByRole("link", { name: "待我处理" }).click();
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
   await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
-  await expect(page).toHaveURL(/msg=decision-dp/);
-  await page.getByRole("button", { name: "完成判断" }).click();
-  await expect(page.getByRole("button", { name: "撤销完成" })).toBeVisible();
+  await expect(page).toHaveURL(/msg=msg_0123456789abcdef01234567/);
+  await page.getByRole("button", { name: "标记已读" }).click();
+  await expect(page.getByText("READ", { exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "消息视角" }).getByRole("link", { name: /状态更新/ }).click();
-  await page.getByLabel("类型").selectOption("infra");
-  await expect(page).toHaveURL(/f=infra/);
-  await expect(page.getByText("一台 Runner 的新鲜度未知").first()).toBeVisible();
+  await expect(page.getByText("当前筛选下没有待处理事项。")).toBeVisible();
 });
 
 test("M6 Space memory and Knowledge notebook retrieve original bodies on demand", async ({ page }) => {

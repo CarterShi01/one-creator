@@ -2,17 +2,17 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
-import type { MessageItem, MessageGroup } from "@oc/contract/cockpit";
+import type { MessageKind, MessagePriority, MessageView } from "@oc/contract/message";
 import type { InformationEvent, InformationStage } from "@oc/contract/information";
 import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { informationApi, informationQueries, invalidateAfterReceipt, queryKeys, todayApi, todayQueries } from "@/query";
+import { informationApi, informationQueries, invalidateAfterReceipt, messageApi, messageQueries, queryKeys, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
 import { assistantHref } from "../assistant/assistant-surface";
 
-const groupLabel: Record<MessageGroup, string> = { decision: "判断", digest: "摘要", workflow: "工作", external: "外部", infra: "基础设施", cost: "成本" };
-const severityLabel = { critical: "紧急", high: "重要", info: "信息", ok: "正常" } as const;
+const kindLabel: Record<MessageKind, string> = { action_required: "需要行动", update: "状态更新" };
+const priorityLabel: Record<MessagePriority, string> = { urgent: "紧急", high: "重要", normal: "普通", low: "低" };
 
 function todayHref(route: RouteSnapshot, patch: Record<string, string>): string {
   const params = new URLSearchParams();
@@ -83,14 +83,17 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
     evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
 }
 
-function MessageDetail({ message, mark, busy, marked, onChat }: { readonly message: MessageItem | undefined; readonly mark: (state: "done" | "snoozed" | "restore") => void; readonly busy: boolean; readonly marked: "done" | "snoozed" | undefined; readonly onChat: () => void }) {
-  if (!message) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、证据、行动入口与完成标准。</p></aside>;
-  return <aside className="oc-m6-message-detail" data-severity={message.severity}><span>{severityLabel[message.severity]} · {groupLabel[message.group]}</span><h2>{message.summary}</h2>
-    {message.guide ? <section><strong>到了做什么</strong><p>{message.guide}</p></section> : null}
-    <dl><div><dt>来源</dt><dd>{message.origin?.label ?? message.origin?.slug ?? "跨域组合"}</dd></div><div><dt>证据</dt><dd><a href={message.evidence_ref.href}>{message.evidence_ref.label}</a></dd></div></dl>
-    {message.resolution === "source" ? <p>这项工作必须在原位置解决；事实恢复后会自动从这里消失。</p> : null}
-    <div className="oc-m6-message-actions">{message.action_ref ? <a href={message.action_ref.href}>{message.subject_refs?.some((ref) => ref.startsWith("session://")) || message.action_ref.href.includes("workbench=execution") ? "去现场" : "去任务/检查配置"}</a> : null}<button type="button" onClick={onChat}>去聊天</button>
-      {marked ? <button type="button" disabled={busy} onClick={() => mark("restore")}>撤销{marked === "done" ? "完成" : "稍后"}</button> : <>{message.resolution !== "source" ? <button type="button" disabled={busy} onClick={() => mark("done")}>完成判断</button> : null}<button type="button" disabled={busy} onClick={() => mark("snoozed")}>稍后处理</button></>}</div>
+function MessageDetail({ view, mutate, busy, onChat }: { readonly view: MessageView | undefined; readonly mutate: (operation: "read" | "snooze" | "acknowledge") => void; readonly busy: boolean; readonly onChat: () => void }) {
+  if (!view) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、来源引用与完成标准。</p></aside>;
+  const message = view.message;
+  return <aside className="oc-m6-message-detail" data-severity={message.priority}><span>{priorityLabel[message.priority]} · {kindLabel[message.kind]}</span><h2>{message.summary}</h2>
+    {message.instruction ? <section><strong>到了做什么</strong><p>{message.instruction}</p></section> : null}
+    <dl><div><dt>来源</dt><dd>{message.producer_id}</dd></div><div><dt>证据</dt><dd>{message.evidence_refs[0] ? <code>{message.evidence_refs[0]}</code> : "未附证据引用"}</dd></div></dl>
+    {message.completion_policy === "source" ? <p>这项工作必须在原事实中解决；已读或聊天不会把它标成完成。</p> : null}
+    <div className="oc-m6-message-actions"><button type="button" onClick={onChat}>去聊天</button>
+      {view.effective_disposition === "unread" ? <button type="button" disabled={busy} onClick={() => mutate("read")}>标记已读</button> : null}
+      {message.completion_policy === "acknowledge" ? <button type="button" disabled={busy} onClick={() => mutate("acknowledge")}>确认完成</button> : null}
+      <button type="button" disabled={busy} onClick={() => mutate("snooze")}>两小时后提醒</button></div>
   </aside>;
 }
 
@@ -104,30 +107,31 @@ function messageTabs(route: RouteSnapshot, onNavigate: (href: string) => void, c
 }
 
 function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const overview = useQuery(todayQueries.overview()); const triage = useQuery(todayQueries.triage());
   const [showClosed, setShowClosed] = useState(false);
-  const mutation = useMutation({ mutationFn: ({ id, state }: { id: string; state: "done" | "snoozed" | "restore" }) => state === "restore" ? todayApi.restore(id) : todayApi.mark(id, state),
-    onSuccess: () => invalidateAfterReceipt([queryKeys.today.triage(), queryKeys.today.overview()]) });
-  if (overview.isPending || triage.isPending) return <Loading />;
-  if (overview.isError || triage.isError) return <Failure error={overview.error ?? triage.error} retry={() => { void overview.refetch(); void triage.refetch(); }} />;
+  const overview = useQuery(todayQueries.overview());
+  const inbox = useQuery(messageQueries.list(showClosed ? "all" : "open"));
+  const mutation = useMutation({ mutationFn: ({ view, operation }: { view: MessageView; operation: "read" | "snooze" | "acknowledge" }) => {
+    const revision = view.disposition?.revision ?? 0;
+    if (operation === "read") return messageApi.read(view.message.message_id, revision);
+    if (operation === "acknowledge") return messageApi.acknowledge(view.message.message_id, revision);
+    return messageApi.snooze(view.message.message_id, revision, new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString());
+  }, onSuccess: () => invalidateAfterReceipt([queryKeys.message.all]) });
+  if (overview.isPending || inbox.isPending) return <Loading />;
+  if (overview.isError || inbox.isError) return <Failure error={overview.error ?? inbox.error} retry={() => { void overview.refetch(); void inbox.refetch(); }} />;
   const view = route.params.today_view ?? "attention";
-  const group = route.params.f ?? "all"; const actionableOnly = route.params.act === "actionable";
-  const viewMessages = overview.data.messages.filter((message) => view === "updates"
-    ? message.mode === "update" || (message.mode == null && message.group !== "decision" && !message.action_ref)
-    : message.mode === "action_required" || message.blocking === true
-      || (message.mode == null && (Boolean(message.action_ref) || message.group === "decision" || message.severity === "critical" || message.severity === "high")));
-  const rows = viewMessages.filter((message) => { const mark = triage.data.marks[message.id]; const closed = Boolean(mark && !(message.resolution === "source" && mark.state === "done")); return (group === "all" || message.group === group)
-    && (!actionableOnly || message.mode === "action_required" || Boolean(message.action_ref)) && (showClosed || !closed); });
+  const kind = route.params.f ?? "all"; const actionableOnly = route.params.act === "actionable";
+  const viewMessages = inbox.data.messages.filter(({ message }) => view === "updates"
+    ? message.kind === "update" : message.kind === "action_required");
+  const rows = viewMessages.filter(({ message }) => (kind === "all" || message.kind === kind)
+    && (!actionableOnly || message.kind === "action_required"));
   const selected = route.params.msg
-    ? overview.data.messages.find((message) => message.id === route.params.msg)
+    ? inbox.data.messages.find(({ message }) => message.message_id === route.params.msg)
     : undefined;
-  const selectedMark = selected ? triage.data.marks[selected.id]?.state : undefined;
-  const marked = selected?.resolution === "source" && selectedMark === "done" ? undefined : selectedMark;
   const unhealthySources = Object.values(overview.data.sources).filter((source) => !source.ok).length;
   const unavailableLabels = Object.entries(overview.data.sources)
     .filter(([, source]) => !source.ok)
-    .map(([name]) => name === "founder_communication" ? "Founder 通信" : name);
-  const detail = <MessageDetail message={selected} marked={marked} busy={mutation.isPending} mark={(state) => selected && mutation.mutate({ id: selected.id, state })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, `message://founder-signal/${selected.id.replace(/[^A-Za-z0-9_.:-]/g, "-").slice(0, 128)}`))} />;
+    .map(([name]) => name);
+  const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, selected.message.ref))} />;
   const tabs = messageTabs(route, onNavigate, view);
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
@@ -140,13 +144,13 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
     identity={<IdentityBand eyebrow={view === "updates" ? "Today · Updates" : "Today · Attention"} title={view === "updates" ? "状态更新" : "待我处理"}
       meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>} />}
     tertiaryNavigation={tabs}
-    toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={group} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(groupLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={kind} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => void overview.refetch()}>刷新</button></div>}
-    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达；相关待办数量未知，不会显示为“没有待办”。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((message, index) => <button key={message.id} type="button" data-severity={message.severity} aria-current={selected?.id === message.id || undefined} onClick={() => onNavigate(todayHref(route, { msg: message.id }))}>
-      <span>{String(index + 1).padStart(2, "0")}</span><div><small>{severityLabel[message.severity]} · {groupLabel[message.group]}</small><strong>{message.summary}</strong><p>{message.guide ?? message.origin?.label ?? "打开查看证据与下一步"}</p></div><em>{triage.data.marks[message.id]?.state ?? (message.action_ref ? "ACTION" : "READ")}</em></button>)}</div>}
+    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((item, index) => <button key={item.message.message_id} type="button" data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
+      <span>{String(index + 1).padStart(2, "0")}</span><div><small>{priorityLabel[item.message.priority]} · {kindLabel[item.message.kind]}</small><strong>{item.message.summary}</strong><p>{item.message.instruction || item.message.producer_id}</p></div><em>{item.effective_disposition.toUpperCase()}</em></button>)}</div>}
     detail={detail}
-    evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Triage revision", value: triage.data.revision }, { label: "Sources", value: `${Object.keys(overview.data.sources).length - unhealthySources}/${Object.keys(overview.data.sources).length} available` }]} />} />;
+    evidence={<EvidenceFooter observedAt={inbox.data.messages[0]?.observed_at ?? overview.data.assembled_at} items={[{ label: "Authority", value: "Message" }, { label: "Count", value: inbox.data.messages.length }]} />} />;
 }
 
 export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

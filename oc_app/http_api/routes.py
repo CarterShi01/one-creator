@@ -86,8 +86,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/areas", "goal_api", "upsert_area", 201),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
     ApiRoute("GET", "/v1/receipts", "audit_api", "list_receipts"),
-    ApiRoute("GET", "/v1/founder-signals", "founder_communication_api", "overview"),
-    ApiRoute("GET", "/v1/founder-signal", "founder_communication_api", "get_signal"),
     ApiRoute("GET", "/v1/information/events", "information_api", "overview"),
     ApiRoute("GET", "/v1/information/connections", "information_api", "connections"),
     ApiRoute("GET", "/v1/information/event", "information_api", "get_event"),

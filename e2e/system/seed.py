@@ -13,8 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from oc_app.modules.account.adapters import users
-from oc_app.modules.founder_communication.adapters import ObjectDbFounderSignalRepository
-from oc_app.modules.founder_communication.domain import canonical_signal
+from oc_app.modules.message import ObjectDbMessageRepository
+from oc_app.modules.message.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
 from oc_app.modules.memory.adapters import OpenVikingTaskContextStorage
@@ -121,6 +121,7 @@ def seed(root: Path) -> None:
             title="系统端到端验证",
             category="verification",
             area="quality",
+            goals=["system-e2e-readiness"],
             description="仅存在于本次隔离运行中的 Cockpit Next 系统测试项目。",
             members=[FIXTURE_USER],
             owner_ref=f"principal://{FIXTURE_USER}",
@@ -235,24 +236,22 @@ def seed(root: Path) -> None:
         )
     )
 
-    # A deterministic, actionable FounderSignal is a prerequisite for the
-    # personal triage Journey. The browser still performs the mark/restore
-    # operations being tested; seed only supplies the upstream business fact.
-    signal = canonical_signal(
+    # A deterministic, actionable Message is a prerequisite for the Inbox journey.
+    message = canonical_message(
         {
-            "source_event_id": "system-e2e-health-review",
-            "signal_type": "operations.component.red",
+            "source_event_key": "system-e2e-health-review",
+            "recipient_ref": f"principal://{FIXTURE_USER}",
+            "message_type": "operations.component.red",
             "summary": "系统 E2E：确认健康收据的异常状态",
-            "guide": "检查系统健康页面后完成本次判断。",
-            "evidence_ref": {"label": "系统健康", "href": "/?v=onboarding&system=health"},
-            "action_ref": {"label": "打开系统健康", "href": "/?v=onboarding&system=health"},
+            "instruction": "检查系统健康页面后完成本次判断。",
+            "evidence_refs": ["operations://system-e2e/health"],
             "subject_refs": ["operations://system-e2e/health"],
             "occurred_at": timestamp,
         },
         producer_id="operations.health",
         now=timestamp,
     )
-    ObjectDbFounderSignalRepository(factory=runtime.relational).put(signal)
+    ObjectDbMessageRepository(factory=runtime.relational).put(message)
 
     # The connector has already accepted this external event. The browser is
     # responsible for selecting it and explicitly handing it to the Officer.

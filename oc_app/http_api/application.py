@@ -17,7 +17,8 @@ from .distribution import DistributionHttpApplication
 from .assistant import AssistantHttpApplication
 from .speech import SpeechHttpApplication
 from .notifications import NotificationHttpApplication
-from .founder_signal_commands import FounderSignalCommandHttpApplication
+from .message import MessageHttpApplication
+from .message_commands import MessageCommandHttpApplication
 
 
 @dataclass(slots=True)
@@ -44,11 +45,12 @@ class HttpApiApplication:
     notebook_assistant: AssistantHttpApplication
     speech: SpeechHttpApplication
     notifications: NotificationHttpApplication
-    founder_signal_commands: FounderSignalCommandHttpApplication
+    messages: MessageHttpApplication
+    message_commands: MessageCommandHttpApplication
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
-        if await self.founder_signal_commands.try_handle(scope, receive, send):
+        if await self.message_commands.try_handle(scope, receive, send):
             return True
         if await self.module_queries.try_handle(scope, send):
             return True
@@ -65,6 +67,8 @@ class HttpApiApplication:
         if await self.speech.try_handle(scope, receive, send):
             return True
         if await self.notifications.try_handle(scope, receive, send):
+            return True
+        if await self.messages.try_handle(scope, receive, send):
             return True
         if await self.hands_control_routes.try_handle(scope, receive, send):
             return True
@@ -117,8 +121,9 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         ),
         speech=SpeechHttpApplication(human, channels.speech_api),
         notifications=NotificationHttpApplication(human, channels.notification_api),
-        founder_signal_commands=FounderSignalCommandHttpApplication(
-            authenticate, channels.founder_communication_api,
+        messages=MessageHttpApplication(human, channels.message_api),
+        message_commands=MessageCommandHttpApplication(
+            authenticate, channels.idea_top3_message_sink,
         ),
     )
 

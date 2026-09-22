@@ -35,10 +35,10 @@ TAG = "oc-work-v2"
 MAINTENANCE_TAGS = frozenset(("oc-work-dispatcher", "oc-work-reconciler"))
 
 
-def _founder_signals(app):
-    reporter = getattr(app, "founder_signals", None)
+def _messages(app):
+    reporter = getattr(app, "messages", None)
     if reporter is None:
-        raise RuntimeError("Automation FounderSignal reporter is unavailable")
+        raise RuntimeError("Automation Message reporter is unavailable")
     return reporter
 
 
@@ -243,10 +243,10 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # The reconciler only resumes after Omnigent says the pending
             # elicitation has cleared.  This guard handles an early manual
             # Prefect resume without making a second Session.
-            _founder_signals(app).waiting(resumed)
+            _messages(app).waiting(resumed)
             suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
         else:
-            _founder_signals(app).resolve_waiting(resumed)
+            _messages(app).resolve_waiting(resumed)
 
     started = time.monotonic()
     interval = max(0.5, min(float(poll_seconds), 30.0))
@@ -292,14 +292,14 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # Communication acceptance is the hard precondition for leaving
             # an unattended Agent suspended.  A failed publish escapes this
             # flow and is retried with the same source event identity.
-            _founder_signals(app).waiting(observed)
+            _messages(app).waiting(observed)
             app.block(attempt_id, "Omnigent Session requires human input")
             suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
             # A suspended deployment restarts from the top when resumed; this
             # line is reached only by execution engines that preserve frames.
             resumed = app.resume(attempt_id)
             if resumed["signal"] != "waiting_human":
-                _founder_signals(app).resolve_waiting(resumed)
+                _messages(app).resolve_waiting(resumed)
         if time.monotonic() - started > maximum:
             return app.block(attempt_id, "automation observation timeout")
         time.sleep(interval)
@@ -338,16 +338,16 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
             try:
                 plan = app.plan(project, task)
             except (KeyError, RuntimeError, ValueError) as error:
-                reason_code = _founder_signals(app).unroutable_reason(error)
+                reason_code = _messages(app).unroutable_reason(error)
                 if reason_code is not None:
-                    _founder_signals(app).unroutable(
+                    _messages(app).unroutable(
                         project, task, reason_code=reason_code,
                         observed_at=datetime.now(timezone.utc).isoformat(),
                     )
                 skipped.append({"project": project, "task_id": str(task["id"]),
                                 "reason": str(error)})
                 continue
-            _founder_signals(app).resolve_unroutable(
+            _messages(app).resolve_unroutable(
                 project, str(task["id"]),
                 resolved_at=str(task.get("updated_at") or datetime.now(timezone.utc).isoformat()),
             )
@@ -383,7 +383,7 @@ def dispatch_ready(projects: list[str] | None = None) -> dict:
                          "flow_run_ref": str(run.id), "idempotency_key": key})
             project_counts[project] = project_counts.get(project, 0) + 1
             runner_counts[runner_ref] = runner_counts.get(runner_ref, 0) + 1
-        _founder_signals(app).resolve_stale_unroutable(
+        _messages(app).resolve_stale_unroutable(
             project, automatic_ready, resolved_at=datetime.now(timezone.utc).isoformat(),
         )
     return {"projects": len(selected), "ready": ready_count,
@@ -420,10 +420,10 @@ def reconcile_human_waits() -> dict:
             checked += 1
             observed = app.observe(attempt.attempt_id)
             if observed["signal"] == "waiting_human":
-                _founder_signals(app).waiting(observed)
+                _messages(app).waiting(observed)
                 continue
             client.resume_flow_run(UUID(str(run.id)))
-            _founder_signals(app).resolve_waiting(observed)
+            _messages(app).resolve_waiting(observed)
             resumed += 1
     # Reconcile only the newest Attempt for each Task.  Older Attempts are
     # history, not independent actionable work; querying Kanboard once per
@@ -445,12 +445,12 @@ def reconcile_human_waits() -> dict:
             task = repaired.get("task", task)
         observed = {"attempt": attempt.model_dump(mode="json"), "task": task}
         if attempt.outcome == "blocked" and task.get("status") == "blocked":
-            result = _founder_signals(app).blocked(
+            result = _messages(app).blocked(
                 observed, reason=str(attempt.outcome_reason or "automatic execution blocked"),
             )
             blocked_published += int(bool(result and result.get("created")))
         else:
-            blocked_resolved += len(_founder_signals(app).resolve_blocked(observed))
+            blocked_resolved += len(_messages(app).resolve_blocked(observed))
     return {"checked": checked, "resumed": resumed, "transitions": transitions,
             "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
 

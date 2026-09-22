@@ -70,16 +70,7 @@ async def _checks() -> None:
         ref="principal://founder", founder=True,
         permissions=frozenset({"assistant.use"}),
     )
-    app = ResidentAssistantApplication(
-        provider, actor=lambda: actor,
-        context_resolver=lambda ref: {
-            "context_ref": ref,
-            "resolved_refs": [ref, "project://one-creator"],
-            "sites": ([{"site_ref": "session://omnigent/session-1"}]
-                      if ref.startswith("execution://") else []),
-            "observed_at": "2026-09-17T06:00:00Z",
-        },
-    )
+    app = ResidentAssistantApplication(provider, actor=lambda: actor)
 
     capabilities = await app.capabilities()
     assert capabilities["resident"] is True
@@ -98,15 +89,11 @@ async def _checks() -> None:
         "schema": "oc.resident-assistant-entry/1",
         "surface": "cockpit",
         "owner_ref": "principal://founder",
-        "action_target_ref": "project://one-creator",
         "context_ref": "project://one-creator",
         "context": {
-            "schema": "oc.assistant-context/1",
+            "schema": "oc.resident-chat-context/1",
             "context_ref": "project://one-creator",
-            "resolved_refs": ["project://one-creator"],
-            "site_refs": [],
             "principal_ref": "principal://founder",
-            "resolved_at": "2026-09-17T06:00:00Z",
         },
     }
     assert "profile" not in metadata and "toolsets" not in metadata
@@ -116,11 +103,13 @@ async def _checks() -> None:
         context_ref="execution://demo/task-2/session-1",
     )
     assert execution["session_id"] == "session-1"
-    assert provider.calls[1][3]["action_target_ref"] == "execution://demo/task-2/session-1"
-    assert provider.calls[1][3]["context"]["site_refs"] == [
-        "session://omnigent/session-1",
-    ]
-    assert '"site_refs":["session://omnigent/session-1"]' in provider.calls[1][1]
+    assert provider.calls[1][3]["context_ref"] == "execution://demo/task-2/session-1"
+    assert provider.calls[1][3]["context"] == {
+        "schema": "oc.resident-chat-context/1",
+        "context_ref": "execution://demo/task-2/session-1",
+        "principal_ref": "principal://founder",
+    }
+    assert "site_refs" not in provider.calls[1][1]
 
     await app.message(
         "run-1", "Continue", "queue",

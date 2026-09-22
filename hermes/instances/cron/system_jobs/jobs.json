@@ -12,9 +12,9 @@
       "enabled": true
     },
     {
-      "name": "idea-top3-founder-signal",
+      "name": "idea-top3-message",
       "schedule": "0 9 * * *",
-      "script": "idea-top3-founder-signal.sh",
+      "script": "idea-top3-message.sh",
       "deliver": "local",
       "workdir": "/one-creator",
       "no_agent": true,

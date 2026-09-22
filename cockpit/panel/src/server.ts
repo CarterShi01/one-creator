@@ -68,7 +68,7 @@ import {
   spacePageOf,
   systemPageOf,
 } from "./experience.js";
-import { founderSignals, relatedFounderSignals } from "./founder-signals.js";
+import { messagePage, messageView } from "./messages.js";
 import { relayAssistant } from "./assistant.js";
 import { relaySpeech } from "./speech.js";
 import { relayNotifications } from "./notifications.js";
@@ -833,27 +833,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
             : project),
         }));
       }
-      try {
-        const founder = founderSignals(await fetchOcApp(
-          "/v1/founder-signals?state=open&limit=200", tunnelAs(principal),
-        ));
-        const projectSlugs = resourceRead[1] === "project" ? [resourceRead[2]]
-          : resourceRead[1] === "area" ? page.projects.flatMap((group) => group.projects)
-              .filter((project) => project.area === resourceRead[2]).map((project) => project.slug)
-          : resourceRead[1] === "goal" ? page.projects.flatMap((group) => group.projects)
-              .filter((project) => project.goals?.includes(resourceRead[2])).map((project) => project.slug)
-          : [];
-        page.messages = relatedFounderSignals(
-          founder.messages, resourceRead[1], resourceRead[2], projectSlugs,
-        );
-        page.sources.founder_communication = founder.source;
-      } catch (error) {
-        page.messages = [];
-        page.sources.founder_communication = {
-          ok: false, state: "unavailable", fetched_at: new Date().toISOString(),
-          detail: error instanceof Error ? error.name : "Founder Communication unavailable",
-        };
-      }
       return send(res, 200, page);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -1463,20 +1442,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const authority = await readAuthorityResources(principal, ["focus"]);
       const page = overviewOf(authority);
-      try {
-        const founder = founderSignals(await fetchOcApp(
-          "/v1/founder-signals?state=open&limit=200", tunnelAs(principal),
-        ));
-        const rank = { critical: 4, high: 3, info: 2, ok: 1 } as const;
-        page.messages = [...founder.messages, ...page.messages]
-          .sort((left, right) => rank[right.severity] - rank[left.severity]);
-        page.sources.founder_communication = founder.source;
-      } catch (error) {
-        page.sources.founder_communication = {
-          ok: false, state: "unavailable", fetched_at: new Date().toISOString(),
-          detail: error instanceof Error ? error.name : "Founder Communication unavailable",
-        };
-      }
       return send(res, 200, page);
     } catch (error) {
       if (error instanceof TunnelUnreachable) {
@@ -1528,50 +1493,42 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // Personal inbox reading state. This is Account-owned preference data,
-  // scoped by the authenticated session token. It never changes the message
-  // or Task truth that produced an attention item.
-  if (path === "/api/triage" && (req.method === "GET" || req.method === "POST")) {
-    const upstream = "/v1/account/preferences/cockpit-triage";
+  const messageRoute = /^\/api\/messages(?:\/(msg_[0-9a-f]{24})(?:\/(read|snooze|acknowledge))?)?$/.exec(path);
+  if (messageRoute && (req.method === "GET" || req.method === "POST")) {
     try {
       if (req.method === "GET") {
-        const out = await accountRequest(upstream, "GET", ACCOUNT_API, undefined, principal.credential);
-        return send(res, 200, out);
+        if (messageRoute[2]) return send(res, 405, { error: "method_not_allowed" });
+        if (messageRoute[1]) {
+          return send(res, 200, messageView(await fetchOcApp(
+            `/v1/messages/${messageRoute[1]}`, tunnelAs(principal),
+          )));
+        }
+        const allowed = new Set(["state", "kind", "priority", "cursor", "limit", "include_snoozed"]);
+        if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+          return send(res, 400, { error: "invalid_message_query" });
+        }
+        return send(res, 200, messagePage(await fetchOcApp(
+          `/v1/messages${url.search}`, tunnelAs(principal),
+        )));
+      }
+      if (!messageRoute[1] || !messageRoute[2]) {
+        return send(res, 405, { error: "method_not_allowed" });
       }
       const body = (await readBody(req)) as Record<string, unknown>;
-      const operation = String(body.operation ?? "");
-      if (!["mark", "restore", "restore_all", "prune"].includes(operation)) {
-        return send(res, 400, { error: "invalid_triage_operation" });
+      const required = new Set(["expected_revision", "idempotency_key"]);
+      const allowed = new Set([...required, ...(messageRoute[2] === "snooze" ? ["until"] : [])]);
+      if ([...required].some((key) => !(key in body))
+          || Object.keys(body).some((key) => !allowed.has(key))) {
+        return send(res, 400, { error: "invalid_message_command" });
       }
-      const messageId = body.message_id == null ? "" : String(body.message_id);
-      if ((operation === "mark" || operation === "restore")
-        && (!messageId || messageId.length > 200 || messageId.trim() !== messageId)) {
-        return send(res, 400, { error: "invalid_triage_message_id" });
-      }
-      const state = body.state == null ? "" : String(body.state);
-      if (operation === "mark" && state !== "done" && state !== "snoozed") {
-        return send(res, 400, { error: "invalid_triage_state" });
-      }
-      const messageIds = body.message_ids;
-      if (operation === "prune" && (!Array.isArray(messageIds) || messageIds.length > 500
-        || messageIds.some((value) => typeof value !== "string" || !value || value.length > 200))) {
-        return send(res, 400, { error: "invalid_triage_message_ids" });
-      }
-      const out = await accountRequest(upstream, "POST", ACCOUNT_API, {
-        operation,
-        ...(messageId ? { message_id: messageId } : {}),
-        ...(state ? { state } : {}),
-        ...(Array.isArray(messageIds) ? { message_ids: messageIds } : {}),
-      }, principal.credential);
-      return send(res, 200, out);
+      return send(res, 200, messageView(await postOcApp(
+        `/v1/messages/${messageRoute[1]}/${messageRoute[2]}`, body,
+        tunnelAs(principal),
+      )));
     } catch (error) {
-      if (error instanceof AccountApiUnreachable) {
-        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
-      }
-      if (error instanceof AccountApiError) {
-        return send(res, error.status, { error: error.code });
-      }
-      return send(res, 502, { error: "triage_unavailable" });
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "message_unavailable" });
     }
   }
 

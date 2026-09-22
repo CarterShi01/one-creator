@@ -4,7 +4,6 @@ import type {
   FocusFrame,
   GoalCard,
   InfraGroup,
-  MessageItem,
   ProjectGroup,
   TeamSummary,
 } from "./cockpit.js";
@@ -33,7 +32,6 @@ export type SourceObservation = {
 export interface CockpitOverview {
   assembled_at: string;
   focus: FocusFrame;
-  messages: MessageItem[];
   sources: Record<string, SourceObservation>;
 }
 
@@ -61,10 +59,7 @@ export interface SpaceIndexPage {
   sources: Record<string, SourceObservation>;
 }
 
-/** One selected Space object plus only its related message metadata. */
-export interface ResourcePage extends SpacePage {
-  messages: MessageItem[];
-}
+export interface ResourcePage extends SpacePage {}
 
 export interface AutomationPage {
   observed_at: string;

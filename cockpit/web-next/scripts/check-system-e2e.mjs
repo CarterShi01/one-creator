@@ -23,6 +23,13 @@ async function filesBelow(root) {
 const systemFiles = (await filesBelow(systemRoot)).filter((path) => /\.(?:ts|tsx|js|mjs)$/.test(path));
 const systemHarnessFiles = (await filesBelow(resolve(repo, "e2e/system")))
   .filter((path) => /\.(?:py|js|mjs|ts)$/.test(path));
+const stackSource = await readFile(resolve(repo, "e2e/system/stack.mjs"), "utf8");
+if (!stackSource.includes("ops/source_manager.py") || !stackSource.includes('materializedSource("contexture")')) {
+  failures.push("e2e/system/stack.mjs: Contexture must use the current managed patched source materialization");
+}
+if (stackSource.includes('join(repo, "vendor/contexture")')) {
+  failures.push("e2e/system/stack.mjs: raw Contexture checkout bypasses the production patch chain");
+}
 const forbiddenBrowserFakes = [
   [/(?:page|context)\.route\s*\(/, "browser route interception"],
   [/routeFromHAR\s*\(/, "HAR replay"],

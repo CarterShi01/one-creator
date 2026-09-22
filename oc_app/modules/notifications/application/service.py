@@ -1,4 +1,4 @@
-"""Account-scoped subscription use cases and FounderSignal delivery policy."""
+"""Account-scoped subscription use cases and Message delivery policy."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from ..domain import SEVERITIES
 from .ports import NotificationRepository, PushDeliveryError, PushProvider
 
 
-_RANK = {"ok": 0, "info": 1, "high": 2, "critical": 3}
+_RANK = {"ok": 0, "info": 1, "normal": 1, "high": 2, "critical": 3, "urgent": 3}
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,14 +98,14 @@ class NotificationPublisher:
     clock: Callable[[], str]
 
     @staticmethod
-    def _selected(signal: dict) -> bool:
-        return bool(signal.get("blocking")) or signal.get("severity") == "critical" or (
-            signal.get("mode") == "action_required" and signal.get("severity") == "high"
+    def _selected(message: dict) -> bool:
+        return message.get("priority") == "urgent" or (
+            message.get("kind") == "action_required" and message.get("priority") == "high"
         )
 
     @staticmethod
-    def _quiet(subscription: dict, signal: dict, now: datetime) -> bool:
-        if signal.get("blocking") or signal.get("severity") == "critical":
+    def _quiet(subscription: dict, message: dict, now: datetime) -> bool:
+        if message.get("priority") == "urgent":
             return False
         start, end = subscription.get("quiet_start"), subscription.get("quiet_end")
         if not start or not end or start == end:
@@ -129,29 +129,27 @@ class NotificationPublisher:
         self.repository.delivery(subscription["subscription_id"], succeeded=True, now=now)
         return True
 
-    def publish(self, signal: dict) -> dict:
-        if not self._selected(signal) or not self.provider.capabilities().get("configured"):
+    def publish(self, message: dict) -> dict:
+        if not self._selected(message) or not self.provider.capabilities().get("configured"):
             return {"attempted": 0, "delivered": 0}
         now = datetime.fromisoformat(self.clock().replace("Z", "+00:00"))
-        severity = str(signal.get("severity") or "info")
-        action = signal.get("action_ref") if isinstance(signal.get("action_ref"), dict) else {}
-        url = str(action.get("href") or "/")
-        if not url.startswith("/") or url.startswith("//"):
-            url = "/"
+        priority = str(message.get("priority") or "normal")
+        recipient = str(message.get("recipient_ref") or "").removeprefix("principal://")
         attempted = delivered = 0
         for subscription in self.repository.enabled():
-            minimum = str(subscription.get("minimum_severity") or "high")
-            if _RANK.get(severity, -1) < _RANK.get(minimum, 2) and not signal.get("blocking"):
+            if subscription.get("principal_id") != recipient:
                 continue
-            if self._quiet(subscription, signal, now):
+            minimum = str(subscription.get("minimum_severity") or "high")
+            if _RANK.get(priority, -1) < _RANK.get(minimum, 2):
+                continue
+            if self._quiet(subscription, message, now):
                 continue
             target_path = _target_path(str(subscription.get("target_path") or "/"))
-            target_url = "/m" if target_path == "/m" and not url.startswith("/m") else url
             payload = {
                 "title": "One Creator 有事项待处理",
                 "body": "需要你处理一条关键事项。打开 Cockpit 查看详情。",
-                "tag": str(signal.get("signal_id") or "founder-signal"),
-                "data": {"url": target_url, "signal_id": str(signal.get("signal_id") or "")},
+                "tag": str(message.get("message_id") or "message"),
+                "data": {"url": target_path, "message_ref": str(message.get("ref") or "")},
             }
             attempted += 1
             delivered += 1 if self._deliver(subscription, payload) else 0

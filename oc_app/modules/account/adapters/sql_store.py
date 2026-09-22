@@ -252,7 +252,7 @@ def decode(table, row):
     return row
 
 
-WRITES = frozenset({'invite','activate','touch_login','set_permissions','update_cockpit_triage',
+WRITES = frozenset({'invite','activate','touch_login','set_permissions',
                    'set_status','revoke_sessions','ensure_owner','issue','register_digest',
                    'register_provisioned','revoke','start','approve','exchange',
                    'request_password_reset','issue_password_reset','reset_password',

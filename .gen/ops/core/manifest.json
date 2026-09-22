@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:cc87a173f1ed2239cb76e67f354ced34dfa25b2ce366c90b398aa046932cb3bc",
+  "content_digest": "sha256:7fb40cef687eb022d3a575bd834839c743d2842837316fc3d78b5c5a94298928",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -12,7 +12,7 @@
     {
       "unit": "automation/work",
       "fragment": "automation/runtime/compose.yaml",
-      "sha256": "28691129e7729661831e6dd91b5a4cceafc3d7e2d31963098f4e97cfadad1c9c"
+      "sha256": "8c4772c966f8c84962b2bc05398c2ed6b6494ef9d2bb747272d4971ed251bf61"
     },
     {
       "unit": "hermes/instances/conversation",
@@ -22,7 +22,7 @@
     {
       "unit": "hermes/instances/cron",
       "fragment": "hermes/instances/cron/compose.yaml",
-      "sha256": "93e10d0b375cccddd7f76b1bf407d743bbc17b387dd223cc8688c3c853063117"
+      "sha256": "7fb6e498dde501731a0ae4dbbe233ab54f6d77232c0e04b0418e1401b6ec8be4"
     },
     {
       "unit": "substrate/inference/router",
@@ -57,7 +57,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "614b73204eebf8a93c4a437e7b05e057fd057124f8ca6e0c108152a9b84662e3"
+      "sha256": "48d1549555b17979983b509cb02f9112f433916eecbca402fb8f85b335de2878"
     },
     {
       "unit": "hermes/providers/n8n",

@@ -104,7 +104,7 @@ class Tests(unittest.TestCase):
         with old.relational.read() as c:
             before = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current = storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],4)
+        self.assertEqual(current.upgrade()['registered'],5)
         with current.relational.read() as c:
             after = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

@@ -53,7 +53,8 @@ def main() -> int:
         "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
         "OC_NOTEBOOK_HERMES_KEY", "OC_NOTEBOOK_TOKEN", "OC_NOTEBOOK_MODEL_API_KEY",
         "OC_NOTEBOOK_HERMES_STATE_ROOT",
-        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN",
+        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_MESSAGE_PRODUCER_TOKEN",
+        "OC_MESSAGE_RECIPIENT_REF",
         "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
         "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
@@ -161,7 +162,8 @@ def main() -> int:
             "OC_NOTEBOOK_TOKEN": "notebook-token-long-enough-for-policy",
             "OC_INFORMATION_TOKEN": "information-token-long-enough-for-policy",
             "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
-            "OC_FOUNDER_SIGNAL_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
+            "OC_MESSAGE_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
+            "OC_MESSAGE_RECIPIENT_REF": "principal://selftest-owner",
             "OC_OPENVIKING_CONFIG_FILE": str(fixture / "openviking.json"),
             "OC_OPENVIKING_UID": "1000",
             "OC_OPENVIKING_GID": "1000",
@@ -188,7 +190,7 @@ def main() -> int:
             "claims": {"credential_kind": "hand", "roles": ["hand"],
                        "permissions": ["information.manage"],
                        "contexture_select": ["information", "team", "goal", "project", "work", "notebook", "memory"]},
-        }, values["OC_FOUNDER_SIGNAL_PRODUCER_TOKEN"]: {
+        }, values["OC_MESSAGE_PRODUCER_TOKEN"]: {
             "subject": "idea-factory-daily",
             "claims": {"credential_kind": "producer", "producer_id": "idea_factory.daily"},
         }})
@@ -296,6 +298,19 @@ def main() -> int:
                 "permissions"
             ] = ["information.manage"]
             values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_information_entry)
+
+            values["OC_MESSAGE_RECIPIENT_REF"] = "carter"
+            env_file.write_text(
+                "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
+                encoding="utf-8",
+            )
+            try:
+                oc.preflight(base, env_file, offline=False, require_sources=False)
+            except oc.DeployError as error:
+                assert "OC_MESSAGE_RECIPIENT_REF -> canonical principal:// reference" in str(error)
+            else:
+                raise AssertionError("non-canonical Message recipient was accepted")
+            values["OC_MESSAGE_RECIPIENT_REF"] = "principal://selftest-owner"
 
             values["HANDS_WORKSPACE"] = "relative/hands"
             env_file.write_text(

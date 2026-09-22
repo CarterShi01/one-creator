@@ -21,10 +21,9 @@ actions:
   - { id: assistant.approve, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/approval", authority: resident-hermes, risk: high, migration: migrate }
   - { id: assistant.clarify, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/clarification", authority: resident-hermes, risk: medium, migration: migrate }
 
-  - { id: triage.mark, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
-  - { id: triage.restore, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: low, migration: migrate }
-  - { id: triage.restore-all, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
-  - { id: triage.prune, surface: today.attention, kind: write, method: POST, endpoint: /api/triage, authority: triage-state, risk: medium, migration: migrate }
+  - { id: message.read, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/read", authority: message, risk: low, migration: migrate }
+  - { id: message.snooze, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
+  - { id: message.acknowledge, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/acknowledge", authority: message, risk: medium, migration: migrate }
 
   - { id: cron.create, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
   - { id: cron.update, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }

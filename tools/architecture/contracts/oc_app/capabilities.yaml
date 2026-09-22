@@ -3,7 +3,7 @@ as_of: 2026-09-21
 compiled_baseline:
   git_sha: 3eae06a9
   command: uv run contexture inspect --all --json
-  expected_tool_count: 340
+  expected_tool_count: 344
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -48,7 +48,7 @@ policy_exceptions:
     scope: founder-only global Provider inventory
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/resolve-control-context, hands/execution-control/list-execution-sites, hands/execution-control/get-execution-site, hands/execution-control/get-execution-progress, hands/execution-control/project-session-options]
+  - refs: [hands/execution-control/list-execution-sites, hands/execution-control/get-execution-site, hands/execution-control/get-execution-progress, hands/execution-control/project-session-options]
     scope: authorized runtime.workbench principal plus Project or Session visibility
     approval: none
     audit: access metadata only; never transcript, terminal, files, workspace or credential
@@ -111,7 +111,6 @@ tools:
   - {ref: hands/execution-control/get-execution-site, read_only: true}
   - {ref: hands/execution-control/list-execution-sites, read_only: true}
   - {ref: hands/execution-control/project-session-options, read_only: true}
-  - {ref: hands/execution-control/resolve-control-context, read_only: true}
   - {ref: hands/execution-control/answer-execution-question, read_only: false}
   - {ref: hands/execution-control/archive-execution, read_only: false}
   - {ref: hands/execution-control/interrupt-execution, read_only: false}
@@ -152,6 +151,11 @@ tools:
   - {ref: memory/ingest-adr, read_only: false}
   - {ref: memory/read, read_only: true}
   - {ref: memory/search, read_only: true}
+  - {ref: message/acknowledge-message, read_only: false}
+  - {ref: message/get-message, read_only: true}
+  - {ref: message/list-messages, read_only: true}
+  - {ref: message/mark-message-read, read_only: false}
+  - {ref: message/snooze-message, read_only: false}
   - {ref: notebook/capture, read_only: false}
   - {ref: notebook/create, read_only: false}
   - {ref: notebook/delete, read_only: false}

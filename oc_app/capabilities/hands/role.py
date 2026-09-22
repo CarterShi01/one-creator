@@ -298,29 +298,13 @@ class ActivateTaskSession(Tool):
         )
 
 
-class ResolveControlContext(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="resolve-control-context",
-            description=(
-                "Resolve an explicit message, Task, Attempt, or Session reference into current "
-                "authorized remote execution sites. Always use this before remote control; "
-                "never guess or combine Task, Attempt, and Session identities."
-            ),
-            read_only=True,
-        )
-
-    async def invoke(self, context_ref: str):
-        return services(self).runtime_center_api.resolve_control_context(context_ref)
-
-
 class ListExecutionSites(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="list-execution-sites",
             description=(
-                "List authorized existing remote work sites for an explicit message or "
-                "operations request. Do not enumerate sites to offload or perform the current "
+                "List authorized existing remote work sites for an explicit operations request. "
+                "Do not enumerate sites to offload or perform the current "
                 "conversation's own task."
             ),
             read_only=True,
@@ -612,29 +596,27 @@ class ExecutionControlRole(Role):
         super().__init__(
             name="execution-control",
             description=(
-                "Handle actionable messages and remotely inspect or control existing Hand "
+                "Handle an explicit actionable Message and remotely inspect or control existing Hand "
                 "execution sites; not a general task-execution or delegation mechanism."
             ),
             instructions=(
                 "Any authorized Hand may use this Role. Resident Hermes is only the always-on "
                 "Mobile and Cockpit entry, not the exclusive controller. Open this Role only "
-                "for an explicit actionable message or a user request to inspect or control an "
+                "after Message has supplied an explicit owner ref, or for a user request to inspect or control an "
                 "existing remote work site. When the current conversation is responsible for "
                 "doing the work, continue through its own tools and workflow: never offload "
                 "that task to another Session, recurse through remote control, or bypass a "
-                "missing local capability. Resolve the supplied context and inspect current "
-                "owner truth before any command. Never guess Task, Attempt, or Session links. "
+                "missing local capability. Inspect current owner truth before any command. "
+                "Never guess Task, Attempt, or Session links; pass the exact supplied site_ref. "
                 "Automatic execution requires coordinated takeover, return, stop, and revision "
                 "policies. High-impact actions require clear confirmation, and every command "
-                "receipt must be followed by a fresh read of owner truth. If the server-supplied "
-                "assistant context contains site_refs, inspect and operate the exact supplied "
-                "site_ref first; never enumerate or substitute a different Session. A user may "
+                "receipt must be followed by a fresh read of owner truth. A user may "
                 "explicitly ask to start a new manual Project Session: read project-session-options "
                 "first, then use start-project-session. That lifecycle request is not an automatic "
                 "Task and must never be routed through an Automation Runner."
             ),
             tools=[
-                ResolveControlContext(), ListExecutionSites(), GetExecutionSite(),
+                ListExecutionSites(), GetExecutionSite(),
                 GetExecutionProgress(), ProjectSessionOptions(), StartProjectSession(),
                 SendExecutionCommand(), AnswerExecutionQuestion(),
                 SetExecutionCollaborationMode(), InterruptExecution(), StopExecution(),
@@ -662,14 +644,11 @@ class HandsRole(Role):
                 "capability. Resolve and inspect the exact target before any command; never "
                 "guess Task, Attempt, and Session relationships. Automatic execution must use "
                 "the coordinated takeover, return, and stop policies rather than direct Session "
-                "commands. Re-read owner truth after every command receipt. When trusted "
-                "server-supplied assistant context contains site_refs, open the execution-control "
-                "child before invoking any tool on this card, then use its site tools with the "
-                "exact canonical site_ref. The required first read is "
-                "hands/execution-control/get-execution-site. Do not pass a canonical site_ref "
-                "to raw provider Session tools, do not list Sessions, and do not translate or "
-                "substitute the target yourself. If a legacy tool returns an execution-control "
-                "redirect, follow its next_role_ref and next_tool_ref exactly."
+                "commands. Re-read owner truth after every command receipt. Use Message-provided "
+                "typed owner refs with the relevant owner Role first, then open the "
+                "execution-control child only when remote execution control is actually needed. "
+                "Do not pass a canonical site_ref to raw provider Session tools, do not list "
+                "Sessions, and do not translate or substitute the target yourself."
             ),
             children=[ExecutionControlRole()],
             tools=[
