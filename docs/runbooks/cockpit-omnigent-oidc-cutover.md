@@ -98,7 +98,7 @@ OC_OMNIGENT_OIDC_SESSION_TTL_HOURS=1
 首期让 `OC_OMNIGENT_OIDC_COOKIE_SECRET` 沿用现有 accounts cookie secret，避免无关服务/device grant 因切换被同时打断。然后只重建 Omnigent Server：
 
 ```bash
-docker compose --profile omnigent up -d omnigent-server
+./ops/deploy/up.sh --image ghcr.io/omnigent-ai/omnigent-server:v0.14.0@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
 docker compose ps omnigent-server
 curl -fsS http://127.0.0.1:6767/health
 ```

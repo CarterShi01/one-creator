@@ -144,7 +144,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-hermes-agent" }
-    recovery: { how: "ops/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/hermes-agent:cc", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
   - name: cron-hermes
     owner_ref: hermes/instances/cron
     layer: compose
@@ -154,7 +154,7 @@ deployed_units:
     declared_in: hermes/instances/cron/compose.yaml
     critical: true
     doctor: { check: "container:oc-cron-hermes" }
-    recovery: { how: "ops/deploy/oc.py apply --target cron-hermes --confirm-apply; verify /health then OC App Schedule smoke", data: "isolated provider.hermes-cron.home" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/hermes-agent:cc; verify /health then OC App Schedule smoke", data: "isolated provider.hermes-cron.home" }
   - name: oc-work-automation
     owner_ref: automation
     layer: compose
@@ -175,7 +175,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-hermes-webui" }
-    recovery: { how: "ops/deploy/up.sh", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/hermes-webui:cc", data: "Storage provider 白名单 snapshot + 独立凭证 runbook" }
     surfaces: [hermes-webui://chat]
   - name: oc-app
     owner_ref: operations/deployment
@@ -186,7 +186,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-app" }
-    recovery: { how: "ops/deploy/up.sh", data: "Storage 业务真相 + OC App 源码" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/oc-app:0119", data: "Storage 业务真相 + OC App 源码" }
   - name: silverbullet
     owner_ref: oc_app/modules/notebook/providers/silverbullet
     layer: compose
@@ -196,7 +196,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-silverbullet" }
-    recovery: { how: "ops/deploy/up.sh", data: "notebook(独立 git repo)" }
+    recovery: { how: "ops/deploy/up.sh --image ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d", data: "notebook(独立 git repo)" }
   - name: lark-mcp
     owner_ref: substrate/tool_access/providers/lark-mcp
     layer: compose
@@ -206,7 +206,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-lark-mcp" }
-    recovery: { how: "ops/deploy/up.sh", data: "named volume lark-data + .env 凭证" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/lark-mcp:1", data: "named volume lark-data + .env 凭证" }
   - name: playwright-mcp
     owner_ref: substrate/tool_access/providers/playwright-mcp
     layer: compose
@@ -216,7 +216,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-playwright-mcp" }
-    recovery: { how: "ops/deploy/up.sh", data: none }
+    recovery: { how: "ops/deploy/up.sh --image mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a", data: none }
   - name: github-mcp
     owner_ref: substrate/tool_access/providers/github
     layer: compose
@@ -226,7 +226,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-github-mcp" }
-    recovery: { how: "ops/deploy/up.sh", data: "stateless runtime; PAT from deployment environment" }
+    recovery: { how: "ops/deploy/up.sh --image ghcr.io/github/github-mcp-server@sha256:508a0857ec762b1ab1cece29193345b501fab1dd9d1228a7b617062954cecac6", data: "stateless runtime; PAT from deployment environment" }
   - name: cli-proxy-api
     owner_ref: substrate/inference/router
     layer: compose
@@ -236,7 +236,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
-    recovery: { how: "ops/deploy/up.sh", data: "substrate/inference/router/config.yaml(gitignored,含 key)" }
+    recovery: { how: "ops/deploy/up.sh --image eceasy/cli-proxy-api@sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3", data: "substrate/inference/router/config.yaml(gitignored,含 key)" }
   - name: usage-sweep
     owner_ref: team/ops
     layer: host
@@ -260,7 +260,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-otel-ingest" }
-    recovery: { how: "ops/deploy/up.sh", data: none }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/oc-app:0119", data: none }
   - name: agentgateway
     owner_ref: substrate/tool_access/gateway
     layer: compose
@@ -270,7 +270,7 @@ deployed_units:
     declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-agentgateway" }
-    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排)", data: "config 由 tools/architecture/generate_gateway_config.py 生成" }
+    recovery: { how: "ops/deploy/up.sh --image ghcr.io/agentgateway/agentgateway@sha256:c3ce7b75da90fef70239befcc1c3adc05152d7b9dd21fcb8351178026a2c4381", data: "config 由 tools/architecture/generate_gateway_config.py 生成" }
   - name: derper
     owner_ref: substrate/connectivity/derp
     layer: compose
@@ -290,7 +290,7 @@ deployed_units:
     declared_in: hands/remote_access/happy/docker-compose.yml
     critical: false
     doctor: { check: "container:oc-happy-server" }
-    recovery: { how: "docker compose -f hands/remote_access/happy/docker-compose.yml up -d", data: "内嵌 PGlite" }
+    recovery: { how: "ops/deploy/up.sh --features happy-relay --image one-creator/happy-server:v3", data: "内嵌 PGlite" }
 
   # ── 远程 Windows 手桥(2026-08-11 补录)────────────────────────────────────
   # 三条 socat sidecar,把宿主 172.17.0.1:<port> 转到 Windows tailnet IP。它们是
@@ -307,7 +307,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false   # 与 playwright-mcp 同档:工具面断了疼,但不瘫痪系统
     doctor: { check: "container:oc-bridge-socat-browser" }
-    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-win
     owner_ref: substrate/tool_access/gateway
     layer: compose
@@ -317,7 +317,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-win" }
-    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
   - name: bridge-socat-cu
     owner_ref: substrate/tool_access/gateway
     layer: compose
@@ -327,7 +327,7 @@ deployed_units:
     declared_in: ops/compose/stack.yml
     critical: false
     doctor: { check: "container:oc-bridge-socat-cu" }
-    recovery: { how: "ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
+    recovery: { how: "ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4`", data: none }
 
   # ── L3 常驻 HTTP 能力桥(2026-08-12 core-host 实证)──────────────────────────
   # catalog 的 Dify / Idea Factory 端点并不是无主的 172.18.0.1 端口；它们由
@@ -341,7 +341,7 @@ deployed_units:
     declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-l3-bridge" }
-    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge", data: ".env 的 L3_HOST_IP" }
+    recovery: { how: "ops/deploy/up.sh --features l3-bridges --image alpine/socat:1.8.0.1", data: ".env 的 L3_HOST_IP" }
   - name: l3-bridge-top3
     owner_ref: substrate/tool_access/gateway
     layer: compose
@@ -351,10 +351,10 @@ deployed_units:
     declared_in: substrate/tool_access/gateway/docker-compose.agentgateway.yml
     critical: false
     doctor: { check: "container:oc-l3-bridge-top3" }
-    recovery: { how: "docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3", data: ".env 的 L3_HOST_IP" }
+    recovery: { how: "ops/deploy/up.sh --features l3-bridges --image alpine/socat:1.8.0.1", data: ".env 的 L3_HOST_IP" }
 
   # ── compose profile 门控的选装服务(2026-08-11 补录)────────────────────────
-  # 下列服务带 `profiles:`,**`up.sh` 的裸 `docker compose up -d` 不会启动** ——
+  # 下列服务带 `profiles:`，必须在受管发布入口显式选择 feature 与 image ——
   # 所以探针只能是 `declared`:写 `container:` 会让没开该 profile 的机器天天红(假红)。
   # 它们进本清单的理由是入选判据的后半句:**换机必重建**(镜像 + .env + profile 都要重配)。
   # 这一类「已声明、按需启用」今天在模型里没有位置,只能借 `declared` 表达 —— 缺口见
@@ -369,7 +369,7 @@ deployed_units:
     critical: false
     doctor: { check: declared }   # profiles: [n8n];未开启时无容器
     # 外部清单登记为 optional；只有显式 profile 启用时才是期望运行态。
-    recovery: { how: "docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY", data: "named volume n8n-data(★未进备份白名单)" }
+    recovery: { how: "ops/deploy/up.sh --features n8n --image docker.n8n.io/n8nio/n8n:1.118.1;需 N8N_ENCRYPTION_KEY", data: "named volume n8n-data(★未进备份白名单)" }
 
   # ── L2 容器内动态 ──────────────────────────────────────────────────────────
   - name: gateway-default
@@ -390,7 +390,7 @@ deployed_units:
     declared_in: hermes/instances/cron/system_jobs/jobs.json
     critical: true
     doctor: { check: "cmd:docker exec oc-cron-hermes /opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/system_jobs/reconcile.py --check" }
-    recovery: { how: "ops/deploy/oc.py apply --target cron-hermes --confirm-apply", data: "Cron instance manifest + isolated Home" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/hermes-agent:cc", data: "Cron instance manifest + isolated Home" }
   - name: hermes-provider
     owner_ref: hermes/instances/conversation
     layer: compose
@@ -400,7 +400,7 @@ deployed_units:
     critical: false
     declared_in: ops/compose/stack.yml
     doctor: { check: "container:oc-hermes-provider" }
-    recovery: { how: "ops/deploy/up.sh", data: "metadata-only Provider usage API; Home remains read-only" }
+    recovery: { how: "ops/deploy/up.sh --image one-creator/hermes-agent:cc", data: "metadata-only Provider usage API; Home remains read-only" }
   # 删于 2026-08-11:`hermes-cron-run-records`(5 分钟一跳的 housekeeping sweep,ADR 0112)。
   # 它做三件,前两件在新执行面上**已经有人做了,而且做得更好**:
   #   · reclaim 崩溃/陈旧的 running 卡 → 租约 **TTL 自动过期**(`work_lease.split_and_acquire`

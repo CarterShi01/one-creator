@@ -18,11 +18,11 @@ git push origin upstream/main:main       # 把 fork 同步到最新(或用 GitHu
 git checkout <新-commit-sha>             # vendor 切到新版本(构建用的就是它)
 cd ../..
 # 改 README 表格里的 commit 钉子为 <新-commit-sha>
-docker compose down && docker volume rm one-creator_hermes-agent-src && ./ops/deploy/up.sh   # ★ 刷新 agent 源码卷,否则 webui 仍用旧源码
+./ops/deploy/up.sh --image one-creator/hermes-agent:cc   # 同一 image 的 source-preparer 与全部运行消费者一起更新
 # 验证一切正常后,提交 "bump hermes-agent pin -> <sha>"
 ```
 
 要点:
 1. 先 Sync fork 让 fork 跟上社区,再 checkout 钉新版;
-2. hermes-agent 升级**必须**删 `hermes-agent-src` 卷再起,否则 webui 还在用旧源码;
+2. Hermes image 发布会统一替换 source-preparer 与全部消费者，不手工 down 整栈或删除数据卷；
 3. 每次升级都更新 README 的 commit 钉子并提交,保持可复现。

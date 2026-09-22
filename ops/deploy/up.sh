@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Compatibility wrapper for the single managed Operations deployment entry.
 # Examples:
-#   ./ops/deploy/up.sh
-#   ./ops/deploy/up.sh --features all
-#   ./ops/deploy/up.sh --only team-hermes:team-hermes --skip-build --force-recreate
+#   ./ops/deploy/up.sh --image one-creator/oc-app:0119
+#   ./ops/deploy/up.sh --image one-creator/hermes-agent:cc
+#   ./ops/deploy/up.sh --all --features all
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 

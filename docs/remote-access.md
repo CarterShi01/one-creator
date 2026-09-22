@@ -74,7 +74,7 @@ sudo certbot --expand -d enjoyapier.cloud -d notebook.enjoyapier.cloud
 # 3) 设 SilverBullet 登录密码(强口令!)
 #    编辑 ./.env,填 SB_USER=你的用户:强口令
 export UID=$(id -u) GID=$(id -g)
-docker compose up -d silverbullet      # 让 SB_USER 生效
+./ops/deploy/up.sh --image ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d --skip-build --force-recreate
 
 # 4) 启用站点 —— ⚠️ 启用前先在 conf 里取消 A(IP 白名单)或 B(mTLS)之一并填好
 sudo cp ops/host/nginx/notebook.enjoyapier.cloud.conf /etc/nginx/sites-available/oc-notebook

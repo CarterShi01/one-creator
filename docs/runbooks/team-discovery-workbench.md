@@ -66,7 +66,7 @@ OC_TEAM_TOKEN=<仅含 TeamOps 与所需 Session 读取权限的 OC token>
 从仓库根目录启动：
 
 ```sh
-docker compose --project-directory . -f hermes/instances/team/compose.yaml up -d
+./ops/deploy/up.sh --image one-creator/hermes-agent:cc
 ```
 
 默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合，后台学习最多 1 个。单回合最多 8 次
@@ -78,8 +78,9 @@ docker compose --project-directory . -f hermes/instances/team/compose.yaml up -d
 只发布本模块时使用受管入口逐项选择服务：
 
 ```sh
-./ops/deploy/up.sh --only one-creator:hermes-agent \
-  --only team-hermes:team-hermes --only one-creator:oc-app
+./ops/deploy/up.sh \
+  --image one-creator/hermes-agent:cc \
+  --image one-creator/oc-app:0119
 ```
 
 该目标发布会按 `managed_build_bases` 从锁定的上游 Hermes 源码重建基础镜像，再构建共享 overlay。
@@ -88,7 +89,8 @@ Conversation 使用版本化源码卷，避免旧卷中的 Hermes 源码遮住�
 
 该命令不会选择 DERP、Hermes WebUI、Schedule 或其他无关服务。若镜像已经由同一提交构建，可附加
 `--skip-build`。只修改挂载配置且 Compose 判断无需替换容器时，再附加 `--force-recreate`；该参数必须与
-`--only` 一起使用并继续保留 `--no-deps`。不要为了 TeamOps 变更执行全栈 Compose recreate。
+`--image` 可重复使用；Ops 会解析并替换这些镜像的全部消费者，同时继续保留 `--no-deps`。
+不要为了 TeamOps 变更执行显式 `--all`。
 
 `OC_TEAM_TOKEN` 必须同时出现在 `OC_APP_TOKENS_JSON`，并声明 `oc:mcp` scope；其 claims 必须包含
 `credential_kind: hand` 和 `permissions: [team.optimize]`。部署预检会校验这项跨服务凭据契约，避免

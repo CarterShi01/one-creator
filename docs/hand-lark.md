@@ -45,7 +45,7 @@ user_access_token**,而用户令牌要持久化就得让 lark-mcp 的 keytar 存
 cd ~/workspace/one-creator
 # 0) 确认根 .env 有 LARK_APP_ID / LARK_APP_SECRET(轮换过的)
 # 1) build 镜像 + 起服务
-sudo docker compose up -d --build lark-mcp
+./ops/deploy/up.sh --image one-creator/lark-mcp:1
 sudo docker compose logs --tail=30 lark-mcp        # 看 keyring 起没起、有没有报错
 ```
 
@@ -71,9 +71,9 @@ sudo docker compose run --rm -p 127.0.0.1:3300:3000 lark-mcp \
 登录成功 → 令牌写入 `lark-data` 卷。然后正常起服务即可(它会读到持久令牌):
 
 ```bash
-sudo docker compose up -d lark-mcp
+./ops/deploy/up.sh --image one-creator/lark-mcp:1 --skip-build --force-recreate
 # 让大脑重连 MCP:
-sudo docker compose restart hermes-agent     # 或会话里 /reload-mcp
+# 在会话里 /reload-mcp
 ```
 
 ## 验证

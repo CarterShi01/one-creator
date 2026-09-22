@@ -230,7 +230,7 @@ Windows 侧的 tailnet 监听、防火墙与 ACL 仍按本文执行。
 - **Tailscale ACL 收紧**:`{src:[100.80.85.62], dst:[100.111.25.20], ip:[tcp:8931,tcp:8951,tcp:8971]}`(单一用途,其余全拒)。
 - **Windows 防火墙**:ON + 规则按 Tailscale 网卡 + `RemoteAddress 100.80.85.62`。
 - **agentgateway targets**:`a-browser`/`a-win`/`a-cu` = `http://host.docker.internal:8931|8951|8971/mcp`；OC→gateway 使用 bearer，Hand 不持有 leaf URL。
-- ✅ **宿主 socat 已常驻(2026-06-10)**:不再手动 `socat &`,改为 **docker-compose sidecar**(`bridge-socat-browser`/`-win`/`-cu`,`network_mode: host` + `restart: unless-stopped`,`bind=172.17.0.1` 转发到 `100.111.25.20:8931/8951/8971`)。Docker 当 supervisor + 开机自启,无需 systemd/cron;容器不在 claude-user 沙箱故出网正常。起:`docker compose up -d bridge-socat-browser bridge-socat-win bridge-socat-cu`。
+- ✅ **宿主 socat 已常驻(2026-06-10)**:不再手动 `socat &`,改为 **docker-compose sidecar**(`bridge-socat-browser`/`-win`/`-cu`,`network_mode: host` + `restart: unless-stopped`,`bind=172.17.0.1` 转发到 `100.111.25.20:8931/8951/8971`)。Docker 当 supervisor + 开机自启,无需 systemd/cron;容器不在 claude-user 沙箱故出网正常。发布:`./ops/deploy/up.sh --image alpine/socat:1.8.0.1`。
   - **为何不用 cron**:`claude-user` cron 受沙箱限出网,socat 外连 100.x 会被 DROP(= runbook 头号坑);要能跑得用 root cron,而那已需 root 且对长驻+排序+自拉转发不如 systemd/Docker。sidecar 无需 root、Docker 已在跑 = 最省。
 - ⏳ **仍未常驻(待办)= Windows 半边**:三 MCP 仍在 cartershi 会话前台跑 → 登出/重启即失效。需 Windows MCP→cartershi 登录启动项 + 会话保活(关锁屏)。这半边在 Windows 上做(Codex),CC 这台够不到。
 

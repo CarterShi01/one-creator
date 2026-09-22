@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:7fb40cef687eb022d3a575bd834839c743d2842837316fc3d78b5c5a94298928",
+  "content_digest": "sha256:975718926abd1435712befba325833a49674a444de2c16b659122a013337712b",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -47,7 +47,7 @@
     {
       "unit": "substrate/tool-access/lark",
       "fragment": "substrate/tool_access/providers/lark/compose.yaml",
-      "sha256": "9e73c5dae4f0e86c162c2bcc7142da0e977d6e88bf360c7730305adf65f27d33"
+      "sha256": "3ca6382e493a9ab5d51c20dba75273fb89522882479d7c07e5a9378df1322c23"
     },
     {
       "unit": "substrate/observability/telemetry-ingest",

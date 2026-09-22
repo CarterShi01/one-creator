@@ -547,6 +547,7 @@ services:
   lark-mcp:
     build:
       context: ./substrate/tool_access/providers/lark
+    image: one-creator/lark-mcp:1
     container_name: oc-lark-mcp
     command:
     - mcp

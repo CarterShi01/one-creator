@@ -472,54 +472,77 @@ def main() -> int:
         assert build_calls.index(["docker", "builder", "prune", "--all", "--force"]) < first_up
         assert any(item["hook"] == "pre-up-capacity" for item in build_evidence)
 
-        targets = oc._target_services(base, [
-            "one-creator:oc-app,one-creator:oc-architecture",
-            "team-hermes:team-hermes",
+        selected_images = oc._requested_images([
+            "one-creator/oc-app:0119,one-creator/hermes-agent:cc",
+            "one-creator/oc-app:0119",
         ])
+        assert selected_images == (
+            "one-creator/oc-app:0119", "one-creator/hermes-agent:cc",
+        )
+
+        def target_resolution_run(command: list[str], *, capture: bool = False) -> str:
+            project_name = command[command.index("-p") + 1]
+            services = {
+                "one-creator": {
+                    "oc-app": {"image": "one-creator/oc-app:0119"},
+                    "oc-architecture": {"image": "one-creator/oc-app:0119"},
+                    "hermes-agent": {"image": "one-creator/hermes-agent:cc"},
+                },
+                "one-creator-team-hermes": {
+                    "team-hermes": {"image": "one-creator/hermes-agent:cc"},
+                },
+                "one-creator-notebook-hermes": {
+                    "notebook-hermes": {"image": "one-creator/hermes-agent:cc"},
+                },
+            }.get(project_name, {})
+            return json.dumps({"services": services})
+
+        with mock.patch.object(oc, "_run", target_resolution_run):
+            targets = oc._image_targets(base, env_file, selected_images)
+            try:
+                oc._image_targets(base, env_file, ("one-creator/derper:cc",))
+            except oc.DeployError as error:
+                assert "unknown --image target" in str(error)
+            else:
+                raise AssertionError("excluded DERP image was accepted")
         assert targets == {
-            "one-creator": ("oc-app", "oc-architecture"),
+            "one-creator": ("oc-app", "oc-architecture", "hermes-agent"),
             "team-hermes": ("team-hermes",),
+            "notebook-hermes": ("notebook-hermes",),
         }
-        try:
-            oc._target_services(base, ["derper:derper"])
-        except oc.DeployError as error:
-            assert "invalid --only target" in str(error)
-        else:
-            raise AssertionError("excluded DERP was accepted as a targeted update")
 
         targeted_calls: list[list[str]] = []
 
         def targeted_run(command: list[str], *, capture: bool = False) -> str:
             targeted_calls.append(command)
-            if command[-2:] == ["config", "--services"]:
-                return "oc-app\noc-architecture\n"
             if command[-3:] == ["config", "--format", "json"]:
-                shared = {"image": "one-creator/oc-app:0119", "build": {"context": "."}}
-                return json.dumps({"services": {
-                    "oc-app": shared, "oc-architecture": shared,
-                }})
+                shared = {"image": "example/shared:1", "build": {"context": "."}}
+                project_name = command[command.index("-p") + 1]
+                service = "oc-app" if project_name == "one-creator" else "team-hermes"
+                return json.dumps({"services": {service: shared}})
             return ""
 
         with mock.patch.object(oc, "_run", targeted_run):
-            targeted_evidence = oc._targeted_build_and_up(
+            targeted_evidence = oc._image_build_and_up(
                 base, env_file,
-                {"one-creator": ("oc-app", "oc-architecture")},
-                120, build=True, force_recreate=True,
+                {"one-creator": ("oc-app",), "team-hermes": ("team-hermes",)},
+                ("example/shared:1",), 120, acquire=True, force_recreate=True,
             )
         assert len([command for command in targeted_calls if "build" in command]) == 1
         targeted_up = [command for command in targeted_calls if "up" in command]
-        assert len(targeted_up) == 1
-        assert "--no-deps" in targeted_up[0]
-        assert "--force-recreate" in targeted_up[0]
-        assert targeted_up[0][-2:] == ["oc-app", "oc-architecture"]
+        assert len(targeted_up) == 2
+        assert all("--no-deps" in command for command in targeted_up)
+        assert all("--force-recreate" in command for command in targeted_up)
+        assert targeted_up[0][-1:] == ["oc-app"]
+        assert targeted_up[1][-1:] == ["team-hermes"]
         assert all("down" not in command for command in targeted_calls)
         assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
-        assert {item["service"] for item in targeted_evidence if item["hook"] == "targeted-up"} == {
-            "oc-app", "oc-architecture",
+        assert {item["service"] for item in targeted_evidence if item["hook"] == "image-up"} == {
+            "oc-app", "team-hermes",
         }
         assert all(
             item["force_recreate"] is True
-            for item in targeted_evidence if item["hook"] == "targeted-up"
+            for item in targeted_evidence if item["hook"] == "image-up"
         )
 
         team_project = next(project for project in base.projects if project.id == "team-hermes")
@@ -542,13 +565,13 @@ def main() -> int:
             mock.patch.object(oc.source_manager, "load_locks", return_value=[fake_lock]),
             mock.patch.object(oc.source_manager, "materialize", return_value=Path("/tmp/hermes-source")),
         ):
-            prerequisite_evidence = oc._targeted_base_builds(
-                base, env_file, {"team-hermes": ("team-hermes",)},
+            prerequisite_evidence = oc._image_base_builds(
+                base, ("one-creator/hermes-agent:cc",),
             )
         assert base_build_calls[-1] == [
             "docker", "build", "-t", "one-creator/hermes-agent:base", "/tmp/hermes-source",
         ]
-        assert prerequisite_evidence[0]["hook"] == "targeted-base-build"
+        assert prerequisite_evidence[0]["hook"] == "image-base-build"
 
     outputs = generate_runtime.compile_environment("core")
     assert all("/core/" in path or path.endswith("ops/compose/stack.yml") for path in outputs)

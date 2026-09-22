@@ -78,7 +78,7 @@ python -m automation.migrate_bindings --apply
 ## 启动
 
 ```bash
-docker compose --profile work-v1 up -d oc-kanboard oc-prefect oc-work-automation
+./ops/deploy/up.sh --image one-creator/work-automation:1
 docker compose ps oc-kanboard oc-prefect oc-work-automation
 ```
 

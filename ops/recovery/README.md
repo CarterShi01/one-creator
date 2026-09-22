@@ -343,7 +343,7 @@ bind mount 也全部保留。此宿主 tailnet DERP map 唯一的自建 DERP，�
 readiness 达到切换前门槛后，唯一写入口是：
 
 ```bash
-./ops/deploy/up.sh
+./ops/deploy/up.sh --all
 ```
 
 入口会获取 source lock、生成 runtime、构建/拉取镜像、Compose up、等待健康状态、执行功能探针和
@@ -354,9 +354,9 @@ post-apply reconciler，并在 `ops/.state/deployment-receipt.json` 留下本机
 核心健康后再按需启用 feature，例如：
 
 ```bash
-./ops/deploy/up.sh --features n8n,information-connectors
+./ops/deploy/up.sh --all --features n8n,information-connectors
 # Happy Server 默认不启动；需要时单独加入
-./ops/deploy/up.sh --features happy-relay
+./ops/deploy/up.sh --all --features happy-relay
 ```
 
 测试容器、历史手工 bridge、Shadowbox 和未选择的 feature 不属于核心恢复成功判据。

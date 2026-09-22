@@ -810,15 +810,18 @@ def verify(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
-def _image_evidence(plan: Plan, env_file: Path) -> list[dict]:
-    references: set[str] = set()
-    for project in plan.projects:
-        references.update(
-            item for item in _run(
-                [*_compose_prefix(project, env_file), "config", "--images"], capture=True
-            ).splitlines()
-            if item
-        )
+def _image_evidence(
+    plan: Plan, env_file: Path, selected_images: Iterable[str] | None = None,
+) -> list[dict]:
+    references = set(selected_images or ())
+    if not references:
+        for project in plan.projects:
+            references.update(
+                item for item in _run(
+                    [*_compose_prefix(project, env_file), "config", "--images"], capture=True
+                ).splitlines()
+                if item
+            )
     if not references:
         return []
     payload = json.loads(_run(
@@ -835,8 +838,9 @@ def _image_evidence(plan: Plan, env_file: Path) -> list[dict]:
 
 
 def _write_receipt(
-    plan: Plan, evidence: list[dict], images: list[dict] | None = None,
+    plan: Plan, evidence: list[dict], image_evidence: list[dict] | None = None,
     targets: dict[str, tuple[str, ...]] | None = None,
+    selected_images: tuple[str, ...] = (),
 ) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     receipt = {
@@ -844,7 +848,8 @@ def _write_receipt(
         "created_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": _run(["git", "rev-parse", "HEAD"], capture=True),
         "scope": {
-            "mode": "targeted" if targets else "full",
+            "mode": "image" if selected_images else "full",
+            "images": list(selected_images),
             "services": {
                 project_id: list(services)
                 for project_id, services in (targets or {}).items()
@@ -855,12 +860,12 @@ def _write_receipt(
             {"id": locks[source_id].id, "commit": locks[source_id].commit}
             for source_id in plan.source_ids
         ],
-        "images": images or [],
+        "images": image_evidence or [],
         "evidence": evidence,
     }
     STATE.mkdir(parents=True, exist_ok=True)
     path = STATE / (
-        "targeted-deployment-receipt.json" if targets else "deployment-receipt.json"
+        "image-deployment-receipt.json" if selected_images else "deployment-receipt.json"
     )
     path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
@@ -1117,64 +1122,105 @@ def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
     return evidence
 
 
-def _target_services(plan: Plan, raw_targets: Iterable[str]) -> dict[str, tuple[str, ...]]:
-    projects = {project.id: project for project in plan.projects}
-    selected: dict[str, list[str]] = {}
-    for raw_group in raw_targets:
-        for raw in str(raw_group).split(","):
-            target = raw.strip()
-            if not target:
-                continue
-            project_id, separator, service = target.partition(":")
-            if not separator or project_id not in projects or not service:
-                raise DeployError(
-                    f"invalid --only target {target!r}; expected project:service"
-                )
-            selected.setdefault(project_id, []).append(service)
-    if not selected:
-        return {}
+def _requested_images(raw_images: Iterable[str]) -> tuple[str, ...]:
+    selected: list[str] = []
+    for raw_group in raw_images:
+        selected.extend(
+            item.strip() for item in str(raw_group).split(",") if item.strip()
+        )
+    return tuple(dict.fromkeys(selected))
+
+
+def _image_targets(
+    plan: Plan, env_file: Path, selected_images: tuple[str, ...],
+) -> dict[str, tuple[str, ...]]:
+    """Resolve image references to every managed Compose consumer.
+
+    Images are the public deployment unit. Project and service names remain an
+    internal implementation detail so callers cannot accidentally update only
+    part of a shared runtime artifact.
+    """
+    consumers: dict[str, list[tuple[str, str]]] = {}
+    for project in plan.projects:
+        payload = json.loads(_run(
+            [*_compose_prefix(project, env_file), "config", "--format", "json"],
+            capture=True,
+        ))
+        for service, spec in sorted((payload.get("services") or {}).items()):
+            image = str(spec.get("image") or "")
+            if image:
+                consumers.setdefault(image, []).append((project.id, str(service)))
+
+    unknown = [image for image in selected_images if image not in consumers]
+    if unknown:
+        raise DeployError(
+            "unknown --image target(s): " + ", ".join(unknown)
+            + "; use the exact image reference declared by Compose"
+        )
+
+    targets: dict[str, list[str]] = {}
+    for image in selected_images:
+        for project_id, service in consumers[image]:
+            targets.setdefault(project_id, []).append(service)
     return {
         project_id: tuple(dict.fromkeys(services))
-        for project_id, services in selected.items()
+        for project_id, services in targets.items()
     }
 
 
-def _targeted_build_and_up(
+def _image_build_and_up(
     plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
-    wait_seconds: int, *, build: bool, force_recreate: bool = False,
+    selected_images: tuple[str, ...], wait_seconds: int, *, acquire: bool,
+    force_recreate: bool = False,
 ) -> list[dict]:
     evidence: list[dict] = []
+    specs: dict[str, list[tuple[Project, str, dict]]] = {
+        image: [] for image in selected_images
+    }
     for project in plan.projects:
         services = targets.get(project.id)
         if not services:
             continue
         prefix = _compose_prefix(project, env_file)
-        available = set(_run([*prefix, "config", "--services"], capture=True).splitlines())
-        unknown = set(services) - available
-        if unknown:
-            raise DeployError(
-                f"unknown services for {project.id}: {', '.join(sorted(unknown))}"
-            )
-        if build:
-            payload = json.loads(_run([*prefix, "config", "--format", "json"], capture=True))
-            seen_builds: set[str] = set()
-            for service in services:
-                spec = (payload.get("services") or {}).get(service) or {}
-                build_spec = spec.get("build")
-                if not build_spec:
-                    continue
-                signature = json.dumps(
-                    {"image": spec.get("image"), "build": build_spec},
-                    sort_keys=True, separators=(",", ":"),
+        payload = json.loads(_run([*prefix, "config", "--format", "json"], capture=True))
+        for service in services:
+            spec = (payload.get("services") or {}).get(service) or {}
+            image = str(spec.get("image") or "")
+            if image not in specs:
+                raise DeployError(
+                    f"resolved service {project.id}:{service} does not consume a selected image"
                 )
-                if signature in seen_builds:
-                    continue
-                seen_builds.add(signature)
-                _run([*prefix, "build", service])
-                evidence.append({
-                    "hook": "targeted-build", "project": project.project_name,
-                    "service": service, "ok": True,
-                })
+            specs[image].append((project, service, spec))
+
+    # Acquire each selected artifact exactly once before replacing any consumer.
+    # Multiple consumers may declare the same build, but conflicting definitions
+    # for one tag would make the image target non-deterministic and are rejected.
+    if acquire:
+        for image in selected_images:
+            candidates = specs[image]
+            build_candidates = [item for item in candidates if item[2].get("build")]
+            signatures = {
+                json.dumps(item[2]["build"], sort_keys=True, separators=(",", ":"))
+                for item in build_candidates
+            }
+            if len(signatures) > 1:
+                raise DeployError(
+                    f"image {image!r} has conflicting Compose build definitions"
+                )
+            project, service, _ = (build_candidates or candidates)[0]
+            prefix = _compose_prefix(project, env_file)
+            action = "build" if build_candidates else "pull"
+            _run([*prefix, action, service])
+            evidence.append({
+                "hook": f"image-{action}", "image": image,
+                "project": project.project_name, "service": service, "ok": True,
+            })
+
+    for project in plan.projects:
+        services = targets.get(project.id)
+        if not services:
+            continue
+        prefix = _compose_prefix(project, env_file)
         up_command = [
             *prefix, "up", "-d", "--no-build", "--no-deps",
             "--wait", "--wait-timeout", str(wait_seconds),
@@ -1182,36 +1228,33 @@ def _targeted_build_and_up(
         if force_recreate:
             up_command.append("--force-recreate")
         _run([*up_command, *services])
-        evidence.extend({
-            "hook": "targeted-up", "project": project.project_name,
-            "service": service, "dependencies_touched": False,
-            "force_recreate": force_recreate, "ok": True,
-        } for service in services)
+        evidence.extend(
+            {
+                "hook": "image-up",
+                "image": next(
+                    image for image, rows in specs.items()
+                    if any(row[0].id == project.id and row[1] == service for row in rows)
+                ),
+                "project": project.project_name,
+                "service": service,
+                "dependencies_touched": False,
+                "force_recreate": force_recreate,
+                "ok": True,
+            }
+            for service in services
+        )
     return evidence
 
 
-def _targeted_base_builds(
-    plan: Plan, env_file: Path, targets: dict[str, tuple[str, ...]],
+def _image_base_builds(
+    plan: Plan, selected_images: tuple[str, ...],
 ) -> list[dict]:
     """Build only managed bases required by the selected service images.
 
-    A targeted deployment must not replace the whole runtime merely because a
+    An image deployment must not replace the whole runtime merely because a
     selected image has a pinned upstream base. The running containers retain
     their current image IDs; only selected services are recreated later.
     """
-    selected_images: set[str] = set()
-    for project in plan.projects:
-        services = targets.get(project.id)
-        if not services:
-            continue
-        prefix = _compose_prefix(project, env_file)
-        payload = json.loads(_run([*prefix, "config", "--format", "json"], capture=True))
-        specs = payload.get("services") or {}
-        selected_images.update(
-            str((specs.get(service) or {}).get("image") or "")
-            for service in services
-        )
-
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     evidence: list[dict] = []
     seen: set[str] = set()
@@ -1230,7 +1273,7 @@ def _targeted_base_builds(
         source = source_manager.materialize(locks[source_id])
         _run(["docker", "build", "-t", base_image, str(source)])
         evidence.append({
-            "hook": "targeted-base-build", "consumer_image": consumer_image,
+            "hook": "image-base-build", "consumer_image": consumer_image,
             "base_image": base_image, "source_id": source_id, "ok": True,
         })
     return evidence
@@ -1262,13 +1305,13 @@ def _verify_targets(
             if not ok:
                 failures.append(f"{project.id}/{service}: state={state}, health={health or 'none'}")
     if failures:
-        raise DeployError("targeted runtime verification failed: " + "; ".join(failures))
+        raise DeployError("image runtime verification failed: " + "; ".join(failures))
     return evidence
 
 
-def apply_targeted(
+def apply_images(
     plan: Plan, env_file: Path, wait_seconds: int,
-    targets: dict[str, tuple[str, ...]], *, build: bool,
+    selected_images: tuple[str, ...], targets: dict[str, tuple[str, ...]], *, acquire: bool,
     force_recreate: bool = False,
 ) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
@@ -1282,19 +1325,22 @@ def apply_targeted(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     evidence = _prepare_managed_paths(plan, env_file)
-    if build:
-        evidence.extend(_targeted_base_builds(plan, env_file, targets))
-    evidence.extend(_targeted_build_and_up(
-        plan, env_file, targets, wait_seconds, build=build,
+    if acquire:
+        evidence.extend(_image_base_builds(plan, selected_images))
+    evidence.extend(_image_build_and_up(
+        plan, env_file, targets, selected_images, wait_seconds, acquire=acquire,
         force_recreate=force_recreate,
     ))
     evidence.extend(_verify_targets(plan, env_file, targets))
     if "cron-hermes" in targets.get("one-creator", ()):
         evidence.append(_reconcile_cron_schedules(plan, env_file))
-    return _write_receipt(plan, evidence, targets=targets)
+    return _write_receipt(
+        plan, evidence, _image_evidence(plan, env_file, selected_images),
+        targets=targets, selected_images=selected_images,
+    )
 
 
-def apply(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
+def apply_all(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     locks = {lock.id: lock for lock in source_manager.load_locks(plan.environment)}
     for source_id in plan.source_ids:
         lock = locks[source_id]
@@ -1344,35 +1390,46 @@ def main() -> int:
     parser.add_argument("--require-sources", action="store_true")
     parser.add_argument("--confirm-apply", action="store_true")
     parser.add_argument(
-        "--only", action="append", default=[], metavar="PROJECT:SERVICE",
-        help="update only named service(s); repeat or use comma-separated values",
+        "--image", action="append", default=[], metavar="IMAGE",
+        help="publish every consumer of an exact Compose image; repeat or comma-separate",
+    )
+    parser.add_argument(
+        "--all", action="store_true",
+        help="explicitly replace and publish the entire selected environment",
     )
     parser.add_argument(
         "--skip-build", action="store_true",
-        help="with --only, use existing images for selected services",
+        help="with --image, use the existing local image without build or pull",
     )
     parser.add_argument(
         "--force-recreate", action="store_true",
-        help="with --only, replace selected containers even when Compose sees no change",
+        help="with --image, replace all consumers even when Compose sees no change",
     )
     parser.add_argument("--wait-seconds", type=int, default=300)
     args = parser.parse_args()
     try:
         plan = build_plan(args.environment, _features(args.features))
-        targets = _target_services(plan, args.only)
-        if args.skip_build and not targets:
-            raise DeployError("--skip-build requires --only")
-        if args.force_recreate and not targets:
-            raise DeployError("--force-recreate requires --only")
+        selected_images = _requested_images(args.image)
+        if args.all and selected_images:
+            raise DeployError("choose either --image or --all, not both")
+        targets = (
+            _image_targets(plan, args.env_file, selected_images)
+            if selected_images else {}
+        )
+        if args.skip_build and not selected_images:
+            raise DeployError("--skip-build requires --image")
+        if args.force_recreate and not selected_images:
+            raise DeployError("--force-recreate requires --image")
         capacity_phase = (
-            "targeted_restart" if targets and args.skip_build
-            else "targeted_build" if targets
+            "targeted_restart" if selected_images and args.skip_build
+            else "targeted_build" if selected_images
             else "pre_replace"
         )
         if args.command == "plan":
             rendered = _render_plan(plan)
             rendered["scope"] = {
-                "mode": "targeted" if targets else "full",
+                "mode": "image" if selected_images else "full" if args.all else "unselected",
+                "images": list(selected_images),
                 "services": {key: list(value) for key, value in targets.items()},
             }
             print(json.dumps(rendered, ensure_ascii=False, indent=2))
@@ -1388,20 +1445,25 @@ def main() -> int:
             )
             print(f"Preflight: PASS ({plan.environment}, features={','.join(plan.features) or 'none'})")
         elif args.command == "verify":
-            evidence = verify(plan, args.env_file)
+            evidence = (
+                _verify_targets(plan, args.env_file, targets)
+                if selected_images else verify(plan, args.env_file)
+            )
             print(f"Runtime verification: PASS ({len(evidence)} services)")
         else:
             if not args.confirm_apply:
                 raise DeployError("apply requires --confirm-apply")
+            if not selected_images and not args.all:
+                raise DeployError("apply requires --image IMAGE; use --all only for explicit full convergence")
             preflight(
                 plan, args.env_file, offline=False, require_sources=False,
                 capacity_phase=capacity_phase,
             )
-            receipt = apply_targeted(
-                plan, args.env_file, args.wait_seconds, targets,
-                build=not args.skip_build,
+            receipt = apply_images(
+                plan, args.env_file, args.wait_seconds, selected_images, targets,
+                acquire=not args.skip_build,
                 force_recreate=args.force_recreate,
-            ) if targets else apply(plan, args.env_file, args.wait_seconds)
+            ) if selected_images else apply_all(plan, args.env_file, args.wait_seconds)
             print(f"Deployment: PASS; receipt={receipt}")
         return 0
     except (DeployError, source_manager.SourceError, subprocess.CalledProcessError, OSError, ValueError) as error:

@@ -21,23 +21,25 @@
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
-| `agentgateway` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d(up.sh 编排) |
-| `bridge-socat-browser` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-cu` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `bridge-socat-win` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh;IP 变了先核 Windows 端 `tailscale ip -4` |
-| `cli-proxy-api` | mechanism | router | ★ | substrate/inference/router/compose.yaml | ops/deploy/up.sh |
-| `cron-hermes` | mechanism | agent-provider | ★ | hermes/instances/cron/compose.yaml | ops/deploy/oc.py apply --target cron-hermes --confirm-apply; verify /health then OC App Schedule smoke |
+| `agentgateway` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | ops/deploy/up.sh --image ghcr.io/agentgateway/agentgateway@sha256:c3ce7b75da90fef70239befcc1c3adc05152d7b9dd21fcb8351178026a2c4381 |
+| `bridge-socat-browser` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-cu` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `bridge-socat-win` | mechanism | hands |  | ops/compose/stack.yml | ops/deploy/up.sh --image alpine/socat:1.8.0.1;IP 变了先核 Windows 端 `tailscale ip -4` |
+| `cli-proxy-api` | mechanism | router | ★ | substrate/inference/router/compose.yaml | ops/deploy/up.sh --image eceasy/cli-proxy-api@sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3 |
+| `cron-hermes` | mechanism | agent-provider | ★ | hermes/instances/cron/compose.yaml | ops/deploy/up.sh --image one-creator/hermes-agent:cc; verify /health then OC App Schedule smoke |
 | `derper` | mechanism | tailscale-relay |  | substrate/connectivity/derp/docker-compose.yml | docker compose -f substrate/connectivity/derp/docker-compose.yml up -d |
-| `happy-relay` | mechanism | mobile-relay |  | hands/remote_access/happy/docker-compose.yml | docker compose -f hands/remote_access/happy/docker-compose.yml up -d |
-| `hermes-agent` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
-| `hermes-provider` | mechanism | agent-provider |  | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
-| `hermes-webui` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh |
+| `github-mcp` | mechanism | hands |  | substrate/tool_access/providers/github/compose.yaml | ops/deploy/up.sh --image ghcr.io/github/github-mcp-server@sha256:508a0857ec762b1ab1cece29193345b501fab1dd9d1228a7b617062954cecac6 |
+| `happy-relay` | mechanism | mobile-relay |  | hands/remote_access/happy/docker-compose.yml | ops/deploy/up.sh --features happy-relay --image one-creator/happy-server:v3 |
+| `hermes-agent` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh --image one-creator/hermes-agent:cc |
+| `hermes-agent-source-preparer` | mechanism | generated |  | hermes/instances/conversation/compose.yaml | reconcile owner runtime fragment |
+| `hermes-provider` | mechanism | agent-provider |  | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh --image one-creator/hermes-agent:cc |
+| `hermes-webui` | mechanism | agent-provider | ★ | hermes/instances/conversation/compose.yaml | ops/deploy/up.sh --image one-creator/hermes-webui:cc |
 | `information-delivery-worker` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
-| `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge |
-| `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml up -d l3-bridge-top3 |
-| `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh |
-| `n8n` | mechanism | info-gateway |  | hermes/providers/n8n/compose.yaml | docker compose --profile n8n up -d;需 N8N_ENCRYPTION_KEY |
-| `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh |
+| `l3-bridge` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | ops/deploy/up.sh --features l3-bridges --image alpine/socat:1.8.0.1 |
+| `l3-bridge-top3` | mechanism | info-gateway |  | substrate/tool_access/gateway/docker-compose.agentgateway.yml | ops/deploy/up.sh --features l3-bridges --image alpine/socat:1.8.0.1 |
+| `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh --image one-creator/lark-mcp:1 |
+| `n8n` | mechanism | info-gateway |  | hermes/providers/n8n/compose.yaml | ops/deploy/up.sh --features n8n --image docker.n8n.io/n8nio/n8n:1.118.1;需 N8N_ENCRYPTION_KEY |
+| `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
 | `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-kanboard` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-prefect` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
@@ -45,16 +47,16 @@
 | `oc-work-automation` | mechanism | execution |  | automation/runtime/compose.yaml | 启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康 |
 | `omnigent-postgres` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
 | `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
-| `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh |
-| `playwright-mcp` | mechanism | hands |  | substrate/tool_access/providers/playwright/compose.yaml | ops/deploy/up.sh |
-| `silverbullet` | mechanism | notebook |  | oc_app/modules/notebook/providers/silverbullet/compose.yaml | ops/deploy/up.sh |
+| `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
+| `playwright-mcp` | mechanism | hands |  | substrate/tool_access/providers/playwright/compose.yaml | ops/deploy/up.sh --image mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a |
+| `silverbullet` | mechanism | notebook |  | oc_app/modules/notebook/providers/silverbullet/compose.yaml | ops/deploy/up.sh --image ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d |
 
 ### L2 容器内动态
 
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `gateway-default` | mechanism | agent-provider | ★ | — | hermes profile use default → s6 拉起(见 gateway 排障记忆) |
-| `hermes-native-cron` | mechanism | agent-provider | ★ | hermes/instances/cron/system_jobs/jobs.json | ops/deploy/oc.py apply --target cron-hermes --confirm-apply |
+| `hermes-native-cron` | mechanism | agent-provider | ★ | hermes/instances/cron/system_jobs/jobs.json | ops/deploy/up.sh --image one-creator/hermes-agent:cc |
 | `storage-catalog` | mechanism | storage | ★ | storage/core/layout.yaml | 从主仓恢复 storage/ 并运行 validate_layout.py |
 
 ### L3 跨机节点

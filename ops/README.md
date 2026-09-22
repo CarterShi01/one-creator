@@ -22,7 +22,7 @@ ops/
 ├── requirements.txt                    控制面唯一且钉版本的 Python 依赖
 ├── generate_runtime.py                确定性生成部署与 Operations 投影
 ├── compose/stack.yml                  生成产物；根 Compose 是薄入口
-├── deploy/up.sh                       构建并拉起全栈
+├── deploy/up.sh                       按 image 构建并替换其全部消费者
 ├── deploy/reconcile_host_cron.py      幂等维护 OC 自有宿主 cron 块
 ├── host/nginx/                        nginx 宿主接线说明
 └── observe/                           doctor 与声明驱动的现场视图
@@ -45,30 +45,28 @@ Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这�
 ```bash
 # fresh clone: copy and fill deployment inputs, then use the only mutating entry
 cp .env.example .env
-./ops/deploy/up.sh
+./ops/deploy/up.sh --all
 
-# routine release: build/recreate only named services; no project-wide down,
-# dependency restart, image reclamation, or global cache pruning
+# routine release: the working session chooses the changed image. Operations
+# resolves every consumer; no project-wide down or dependency restart occurs.
 ./ops/deploy/up.sh \
-  --only one-creator:oc-app,one-creator:oc-architecture \
-  --only team-hermes:team-hermes
+  --image one-creator/oc-app:0119
 
-# force-recreate only the selected service from its existing image. Use this
-# after changing a mounted config when Compose would otherwise keep the container.
+# A shared artifact is built once and all Conversation/Cron/Team/Notebook
+# consumers are updated together.
 ./ops/deploy/up.sh \
-  --only team-hermes:team-hermes --skip-build --force-recreate
+  --image one-creator/hermes-agent:cc
 
-# Cron 代码或配置变更时，只重建 Cron Hermes；不会触碰 Conversation、
-# Team Hermes、DERP 或其他业务容器
+# Reuse an existing image while force-recreating all of its consumers.
 ./ops/deploy/up.sh \
-  --only one-creator:cron-hermes --skip-build --force-recreate
+  --image one-creator/hermes-webui:cc --skip-build --force-recreate
 
-# 定向更新会在容器健康后 reconcile 系统 Job、补齐 OC Schedule 归属，
-# 并暂停 Conversation Home 的遗留启用 Job；依赖服务不会被重启
+# apply 没有隐式全量默认值。只有基线恢复/明确整栈收敛才允许显式 --all。
+# --image 与 --all 互斥；旧 project:service 拓扑不再是公开发布接口。
 
 # read-only planning and validation
 python3 ops/source_manager.py validate-locks
-python3 ops/deploy/oc.py plan
+python3 ops/deploy/oc.py plan --image one-creator/oc-app:0119
 python3 ops/deploy/oc.py readiness       # 脱敏；只校验 secret，不输出 value
 python3 ops/deploy/oc.py preflight --offline
 python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
@@ -87,7 +85,7 @@ python3 ops/observe/infra_view.py
 与本地 `origin/master` 相同且无 tracked/untracked 改动的 `master` checkout。开发工作可在同机另一个
 branch/worktree 中进行；合并并拉取 master 后再从干净部署 worktree 执行统一入口。
 
-`core` 采用 `replace-before-build`：先完成 Git、source lock、环境和 Compose 校验并物化源码，再进入维护
+显式 `--all` 时，`core` 采用 `replace-before-build`：先完成 Git、source lock、环境和 Compose 校验并物化源码，再进入维护
 窗口，停止本次计划明确管理的旧容器、保留所有 volume/bind mount、定向释放本仓可再生成镜像，然后构建并启动。
 未选择的 optional/legacy orphan 不会被隐式停止；此宿主 tailnet 唯一的自建 DERP 属于连接关键的外部
 运行态，核心部署不得停止、重建或重启它。为 `a-browser`/`a-win`/`a-cu` 提供容器到 Windows hand
@@ -106,8 +104,12 @@ git fetch origin master
 git switch master
 git pull --ff-only origin master
 python3 ops/deploy/oc.py readiness
-./ops/deploy/up.sh
+./ops/deploy/up.sh --image <本次变更所属的完整镜像引用>
 ```
+
+日常发布必须由正在执行变更的 session 根据上下文选择 image。Ops 不猜测 Git diff 与运行镜像的归属，
+也不会因未给目标而退回全量发布。每次 image 发布都会把镜像引用、全部消费者、实际镜像 ID 和健康
+检查写入 `ops/.state/image-deployment-receipt.json`。全量回执仅由显式 `--all` 生成。
 
 ## 输入与输出
 
