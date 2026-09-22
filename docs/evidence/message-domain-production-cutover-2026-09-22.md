@@ -108,6 +108,9 @@ Agent 才主动通过 MCP 拉取并处理 Message。
   `.oc/verification/20260922T074953Z-offline/receipt.json`；
 - storage selftests、生成物一致性、部署 plan selftest、Hermes runtime ownership 均通过；
 - 修复后生产全量发布、image 级发布和两次 `oc.py verify` 均通过；
+- 最终复核曾记录 cointent 外部 binding 用时 `8.007s`、刚好越过统一 `8s` HTTP/MCP 探针门；连续三次
+  独立握手均在 `0.30–0.70s` 成功。Ops 随后支持 manifest 级 `timeout_seconds`，只为该远端 binding
+  声明 `15s`，其他本地探针默认值不变；修复后的 45 项验证再次通过；
 - 从全量回执 `2026-09-22T09:27:34Z` 到最终复核 `2026-09-22T10:00:23Z`，观察超过 32 分钟；
 - 观察期内 Message source key 唯一、principal 隔离正常、MCP/HTTP 同源、Provider Session 无异步注入，
   未出现重复、丢失或新的不健康服务。

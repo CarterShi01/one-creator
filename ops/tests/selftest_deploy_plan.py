@@ -82,6 +82,21 @@ def main() -> int:
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" not in base.managed_paths
     provider_probe = next(probe for probe in base.functional_probes if probe["id"] == "openviking-ready")
     assert "feature" not in provider_probe
+    cointent_probe = next(
+        probe for probe in base.functional_probes if probe["id"] == "agentgateway-cointent"
+    )
+    assert cointent_probe["timeout_seconds"] == 15
+    probe_response = mock.MagicMock()
+    probe_response.status = 200
+    probe_response.__enter__.return_value = probe_response
+    with mock.patch.object(
+        oc.urllib.request, "urlopen", return_value=probe_response,
+    ) as probe_open:
+        assert oc._http_probe({
+            "id": "slow-mcp", "kind": "mcp", "url": "http://127.0.0.1/mcp",
+            "timeout_seconds": 15,
+        }, ROOT / ".env")[0] == 200
+    assert probe_open.call_args.kwargs["timeout"] == 15
     assert all("test" not in project.profiles for project in base.projects)
 
     content = oc.build_plan("core", ["information-connectors"])

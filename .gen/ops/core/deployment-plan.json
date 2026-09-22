@@ -291,6 +291,7 @@
       "statuses": [
         200
       ],
+      "timeout_seconds": 15,
       "headers": {
         "Authorization": "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"
       }

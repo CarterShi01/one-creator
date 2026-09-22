@@ -711,6 +711,11 @@ def _expand(value: str, env_file: Path) -> str:
 
 def _http_probe(probe: dict, env_file: Path) -> tuple[int, str]:
     url = _expand(str(probe["url"]), env_file)
+    timeout = float(probe.get("timeout_seconds") or 8)
+    if timeout <= 0 or timeout > 60:
+        raise DeployError(
+            f"functional probe {probe.get('id')!r} has invalid timeout_seconds"
+        )
     headers = {
         str(name): _expand(str(value), env_file)
         for name, value in (probe.get("headers") or {}).items()
@@ -731,7 +736,7 @@ def _http_probe(probe: dict, env_file: Path) -> tuple[int, str]:
         }).encode()
     request = urllib.request.Request(url, data=body, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=8) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             return response.status, url
     except urllib.error.HTTPError as error:
         return error.code, url
@@ -757,7 +762,12 @@ def functional_probe_evidence(plan: Plan, env_file: Path) -> list[dict]:
             elif kind == "tcp":
                 host = _expand(str(probe["host"]), env_file)
                 port = int(probe["port"])
-                with socket.create_connection((host, port), timeout=5):
+                timeout = float(probe.get("timeout_seconds") or 5)
+                if timeout <= 0 or timeout > 60:
+                    raise DeployError(
+                        f"functional probe {probe_id!r} has invalid timeout_seconds"
+                    )
+                with socket.create_connection((host, port), timeout=timeout):
                     pass
                 ok = True
                 detail = f"TCP {host}:{port} connected"

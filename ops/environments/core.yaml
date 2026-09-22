@@ -135,7 +135,10 @@ deployment:
     - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
     - {id: otel-port, project: one-creator, kind: tcp, host: 127.0.0.1, port: 4318}
     - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/playwright", statuses: [200], headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
-    - {id: agentgateway-cointent, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/cointent", statuses: [200], headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
+    # Cointent is a remote-backed binding and has occasionally completed just
+    # beyond the default 8 s MCP probe window. Keep every local probe strict;
+    # only this declared external boundary receives a 15 s allowance.
+    - {id: agentgateway-cointent, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/cointent", statuses: [200], timeout_seconds: 15, headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
     - {id: n8n-health, project: one-creator, feature: n8n, kind: http, url: "http://127.0.0.1:5678/healthz", statuses: [200]}
     - {id: langbot-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
     - {id: rsshub-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
