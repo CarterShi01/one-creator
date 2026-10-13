@@ -17,6 +17,11 @@ cannot create an Information Event, Project Task or delivery intent. Those
 operations begin only when Information Hermes invokes the `information` Role
 through OC App Contexture.
 
+LangBot emits `MessageReceived` plugin events only after selecting a pipeline.
+Bind the Lark bot to a transport-only pipeline with `one-creator/oc-forward`
+as its sole plugin. The listener prevents the default stages before any model
+call.
+
 The compose file starts LangBot and its plugin runtime without LangBot Box.
 Both join the Information Hermes network. Runtime state remains under `data/`;
 there is no shared file inbox. The connector can be rebuilt independently of
@@ -29,6 +34,8 @@ Configuration:
 - Optionally set `OC_INFORMATION_HERMES_INTERNAL_URL`; the default is
   `http://information-hermes:8646`.
 - Configure `group_id` in `oc-forward` to restrict accepted Feishu groups.
+- The overlay mounts the Hermes key and group ID as Compose secrets because
+  Linux plugin subprocesses do not inherit runtime env.
 - Keep the LangBot LLM pipeline and Box disabled.
 
 The Feishu adapter uses an outbound WebSocket connection, so it does not need

@@ -395,8 +395,19 @@ test("M7 mobile speech fills an editable draft without bypassing Hermes and play
       play() { return Promise.resolve(); }
       pause() {}
     }
+    class FixtureAudioContext {
+      decodeAudioData() {
+        return Promise.resolve({
+          numberOfChannels: 1,
+          sampleRate: 48_000,
+          getChannelData: () => new Float32Array([0, 0.25, -0.25, 0]),
+        });
+      }
+      close() { return Promise.resolve(); }
+    }
     Object.defineProperty(window, "MediaRecorder", { configurable: true, value: FixtureMediaRecorder });
     Object.defineProperty(window, "Audio", { configurable: true, value: FixtureAudio });
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: FixtureAudioContext });
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
   });
   let hermesTurns = 0;
@@ -417,6 +428,56 @@ test("M7 mobile speech fills an editable draft without bypassing Hermes and play
   await speak.click();
   await expect(page.getByRole("button", { name: "暂停这条 Hermes 回复" }).first()).toBeVisible();
   expect(synthesis).toBe(1);
+});
+
+test("Mobile Next searches and switches recent chats, starts fresh, and plays an OC reply", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    class FixtureAudio {
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_url: string) {}
+      play() { return Promise.resolve(); }
+      pause() {}
+    }
+    Object.defineProperty(window, "Audio", { configurable: true, value: FixtureAudio });
+  });
+  let synthesis = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/speech/synthesis")) synthesis += 1;
+  });
+  await page.goto("/m/chat");
+  await expect(page.getByRole("heading", { level: 1, name: "M7 验证会话" })).toBeVisible();
+  await expect(page.getByText("INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
+  await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
+  const speak = page.getByRole("button", { name: "播报这条 OC 回复" }).first();
+  await speak.click();
+  await expect(page.getByRole("button", { name: "暂停这条 OC 回复" }).first()).toBeVisible();
+  expect(synthesis).toBe(1);
+
+  await page.getByRole("button", { name: "打开最近聊天" }).click();
+  const recent = page.getByRole("dialog", { name: "最近聊天" });
+  await expect(recent).toBeVisible();
+  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-mobile-recent-chats.png", fullPage: true });
+  await expect(recent.getByRole("button", { name: /M7 验证会话/ })).toHaveAttribute("aria-current", "true");
+  await recent.getByRole("searchbox", { name: "搜索最近聊天" }).fill("假期");
+  await expect(recent.getByRole("button", { name: /假期前的最后工作/ })).toBeVisible();
+  await expect(recent.getByRole("button", { name: /M7 验证会话/ })).toHaveCount(0);
+  await recent.getByRole("button", { name: /假期前的最后工作/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "假期前的最后工作" })).toBeVisible();
+  await expect(page.getByText("移动端最近聊天还需要补齐。")).toBeVisible();
+
+  await page.getByRole("button", { name: "新建对话" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "新对话" })).toBeVisible();
+  await expect(page.getByText("开始一段新对话")).toBeVisible();
+  await expect(page.getByText("移动端最近聊天还需要补齐。")).toHaveCount(0);
+  await page.waitForTimeout(50);
+  await expect(page.getByRole("heading", { level: 1, name: "新对话" })).toBeVisible();
+  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-mobile-new-chat.png", fullPage: true });
+
+  const overflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, height: document.documentElement.scrollHeight, viewport: window.innerHeight }));
+  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+  expect(overflow.height).toBeLessThanOrEqual(overflow.viewport);
 });
 
 test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its final reply", async ({ page }) => {

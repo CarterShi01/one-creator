@@ -75,6 +75,10 @@ def _check_declaration_ownership() -> None:
     assert set(WindowsVpsOperation.mcp_bindings).isdisjoint(CURATED_BINDINGS)
     assert set(CURATED_BINDINGS).issubset(bindings)
     assert set(HumanAgentCoIntent.mcp_bindings).issubset(bindings)
+    lark = next(binding for binding in bindings if binding.binding_id == "lark")
+    assert lark.role_ref == "team/info-interaction-officer"
+    assert lark.route == "/bindings/lark"
+    assert len(lark.load_contract()["tools"]) == 24
     assert set(WindowsVpsOperation.mcp_bindings).issubset(bindings)
 
     cointent = HumanAgentCoIntent()
@@ -122,13 +126,20 @@ async def _check_channel() -> None:
     assert not isolated._workers
 
     class _CallResult:
+        def __init__(self, value=None):
+            self.value = value or {"content": [{"type": "text", "text": "normalized"}]}
+
         def model_dump(self, **_options):
-            return {"content": [{"type": "text", "text": "normalized"}]}
+            return self.value
 
     class _CallResultSession(_Session):
+        def __init__(self, contract, value=None):
+            super().__init__(contract)
+            self.value = value
+
         async def call_tool(self, name, arguments):
             self.calls += 1
-            return _CallResult()
+            return _CallResult(self.value)
 
     normalized_session = _CallResultSession(context7.load_contract())
     normalized = AgentGatewayChannel(
@@ -143,6 +154,54 @@ async def _check_channel() -> None:
     )
     assert normalized_result["content"][0]["text"] == "normalized"
     await normalized.close()
+
+    protocol_rejection_session = _CallResultSession(context7.load_contract(), {
+        "content": [{"type": "text", "text": "request rejected"}],
+        "isError": True,
+    })
+    protocol_rejection = AgentGatewayChannel(
+        base_url="http://gateway", bindings=(context7,),
+        retry_floor=0.001, retry_ceiling=0.002,
+        session_factory=_factory({"context7": protocol_rejection_session}),
+    )
+    await protocol_rejection.open()
+    try:
+        await protocol_rejection.call(
+            "context7", "resolve-library-id", {"query": "x", "libraryName": "x"},
+            read_only=True,
+        )
+    except ExternalToolError as failure:
+        assert failure.code == "upstream_error" and "request rejected" in failure.detail
+        assert protocol_rejection_session.calls == 1
+    else:
+        raise AssertionError("an MCP isError result was accepted as success")
+    await protocol_rejection.close()
+
+    lark = bindings["lark"]
+    lark_rejection_session = _CallResultSession(lark.load_contract(), {
+        "content": [{
+            "type": "text",
+            "text": '{"errorMessage":"Current user_access_token is invalid or expired","instruction":""}',
+        }],
+        "isError": False,
+        "resultType": "tool",
+    })
+    lark_rejection = AgentGatewayChannel(
+        base_url="http://gateway", bindings=(lark,),
+        retry_floor=0.001, retry_ceiling=0.002,
+        session_factory=_factory({"lark": lark_rejection_session}),
+    )
+    await lark_rejection.open()
+    try:
+        await lark_rejection.call(
+            "lark", "calendar_v4_calendar_primary", {"useUAT": True}, read_only=False,
+        )
+    except ExternalToolError as failure:
+        assert failure.code == "upstream_error" and "invalid or expired" in failure.detail
+        assert lark_rejection_session.calls == 1
+    else:
+        raise AssertionError("a Lark API rejection was accepted as success")
+    await lark_rejection.close()
 
     first = _Session(context7.load_contract(), failure=ConnectionError("Bearer secret-value"))
     second = _Session(context7.load_contract())

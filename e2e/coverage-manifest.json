@@ -17,6 +17,13 @@
       "review_journeys": []
     },
     {
+      "id": "mobile-control",
+      "title": "手机消息与共享现场控制",
+      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts"],
+      "journeys": ["J14"],
+      "review_journeys": []
+    },
+    {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
       "paths": ["oc_app/modules/work/**", "oc_app/modules/memory/adapters/task_context.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"],
@@ -29,6 +36,13 @@
       "paths": ["automation/**", "hands/task_sessions/**", "hands/control/**", "cockpit/panel/src/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"],
       "journeys": ["J04", "J11", "J12"],
       "review_journeys": ["J11", "J12"]
+    },
+    {
+      "id": "scheduled-work",
+      "title": "Cron Hermes 定时任务",
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"],
+      "journeys": ["J15"],
+      "review_journeys": []
     },
     {
       "id": "resident-assistant",
@@ -102,7 +116,10 @@
       "cases": [
         { "id": "C010", "title": "area, goal and project navigation preserves identity", "state": "covered" },
         { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
-        { "id": "C012", "title": "project document policy survives reload", "state": "covered" }
+        { "id": "C012", "title": "project document policy survives reload", "state": "covered" },
+        { "id": "C013", "title": "project intent graph and on-demand node body survive reload", "state": "covered" },
+        { "id": "C014", "title": "project memory index and on-demand body survive reload", "state": "covered" },
+        { "id": "C015", "title": "Agent drafts a Goal and writes it only after Founder approval", "state": "covered" }
       ],
       "paths": ["oc_app/modules/goal/**", "oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
     },
@@ -287,6 +304,39 @@
         { "id": "C121", "title": "the shared Resident turn carries the execution target", "state": "covered" }
       ],
       "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"]
+    },
+    {
+      "id": "J14",
+      "area": "mobile",
+      "title": "Mobile message and shared Project Session control",
+      "risk": "critical",
+      "modes": ["contract"],
+      "evidence": "contract",
+      "spec": "cockpit/web-next/e2e-system/journeys/mobile/mobile-control.spec.ts",
+      "cases": [
+        { "id": "C130", "title": "mobile admission exposes only the current command surfaces", "state": "covered" },
+        { "id": "C131", "title": "Message context survives reload and reaches Resident unchanged", "state": "covered" },
+        { "id": "C132", "title": "mobile creates and controls a shared Project Session without a Task", "state": "covered" },
+        { "id": "C133", "title": "unavailable speech fails closed while text control remains usable", "state": "covered" }
+      ],
+      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/assistant/speech-controls.ts"]
+    },
+    {
+      "id": "J15",
+      "area": "automation",
+      "title": "Cron Hermes schedule lifecycle",
+      "risk": "critical",
+      "modes": ["contract"],
+      "evidence": "contract",
+      "spec": "cockpit/web-next/e2e-system/journeys/automation/cron-lifecycle.spec.ts",
+      "cases": [
+        { "id": "C140", "title": "read the persistent scheduler identity and ticker state", "state": "covered" },
+        { "id": "C141", "title": "create a self-contained schedule and read its body on demand", "state": "covered" },
+        { "id": "C142", "title": "run now and inspect one complete output", "state": "covered" },
+        { "id": "C143", "title": "pause and resume with persistent state", "state": "covered" },
+        { "id": "C144", "title": "update then delete the schedule without a ghost trigger", "state": "covered" }
+      ],
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"]
     }
   ]
 }

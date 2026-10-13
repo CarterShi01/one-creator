@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -13,6 +14,9 @@ from oc_app.modules.speech.api import (
     MAX_AUDIO_BYTES, SpeechAPI, SpeechError, SpeechNotConfigured,
 )
 from oc_app.platform.http import BearerAuthenticator, headers, send_json, web_request
+
+
+logger = logging.getLogger(__name__)
 
 
 async def _body(receive: Any, limit: int) -> bytes:
@@ -69,9 +73,25 @@ class SpeechHttpApplication:
                 if method == "POST" and path == self.route_prefix + "/transcriptions":
                     raw = await _body(receive, MAX_AUDIO_BYTES)
                     query = parse_qs(bytes(scope.get("query_string") or b"").decode())
-                    value = await self.api.transcribe(
-                        raw, media_type=headers(scope).get("content-type", ""),
-                        language=(query.get("language") or ["auto"])[0],
+                    media_type = headers(scope).get("content-type", "")
+                    language = (query.get("language") or ["auto"])[0]
+                    logger.info(
+                        "speech transcription received media_type=%s bytes=%d language=%s",
+                        media_type, len(raw), language,
+                    )
+                    try:
+                        value = await self.api.transcribe(
+                            raw, media_type=media_type, language=language,
+                        )
+                    except SpeechError:
+                        logger.warning(
+                            "speech transcription failed media_type=%s bytes=%d language=%s",
+                            media_type, len(raw), language,
+                        )
+                        raise
+                    logger.info(
+                        "speech transcription completed media_type=%s bytes=%d chars=%d",
+                        media_type, len(raw), len(str(value.get("text") or "")),
                     )
                     await send_json(send, 200, value)
                     return True

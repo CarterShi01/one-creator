@@ -45,6 +45,9 @@ services:
     volumes:
       - ./hermes/instances/information/connectors/langbot/data/plugins:/app/data/plugins
       - ./hermes/instances/information/connectors/langbot/plugins/oc-forward:/app/data/plugins/oc-forward
+    secrets:
+      - oc_information_hermes_key
+      - oc_lark_group
     command: ["uv", "run", "--no-sync", "-m", "langbot_plugin.cli.__init__", "rt"]
     networks:
       - hermes-net
@@ -54,3 +57,9 @@ networks:
   hermes-net:
     external: true
     name: ${OC_INFORMATION_DOCKER_NETWORK:-one-creator_hermes-net}
+
+secrets:
+  oc_information_hermes_key:
+    environment: OC_INFORMATION_HERMES_KEY
+  oc_lark_group:
+    environment: LARK_NOTIFY_CHAT_ID

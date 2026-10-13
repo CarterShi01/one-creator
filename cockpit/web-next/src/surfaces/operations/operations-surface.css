@@ -104,6 +104,8 @@
 .oc-m8-review-card > header span, .oc-m8-review-card > header code { color: var(--oc-color-steel); font: .6rem/1.3 var(--oc-font-data); overflow-wrap: anywhere; }
 .oc-m8-review-card h3, .oc-m8-review-card p { margin: 0; }
 .oc-m8-review-card p, .oc-m8-review-card > small { color: var(--oc-color-steel); font-size: .7rem; line-height: 1.5; }
+.oc-m8-governance-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; padding: 7px 8px; border-left: 3px solid var(--oc-color-warning); background: color-mix(in srgb, var(--oc-color-attention) 10%, var(--oc-color-workspace)); }
+.oc-m8-governance-state strong { font-size: .68rem; }.oc-m8-governance-state small { color: var(--oc-color-graphite); font: .61rem/1.3 var(--oc-font-data); }
 .oc-m8-review-card details code { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .oc-m8-review-card footer, .oc-m8-review-links { display: flex; flex-wrap: wrap; gap: 5px; }
 .oc-m8-review-card button, .oc-m8-review-links button { min-height: 32px; padding: 0 8px; font-size: .68rem; }

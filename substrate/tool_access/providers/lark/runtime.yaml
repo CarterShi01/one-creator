@@ -8,5 +8,5 @@ deploy: substrate/tool_access/providers/lark/compose.yaml#lark-mcp
 health: MCP initialize on http://lark-mcp:3000/mcp
 state: docker volume lark-data
 secrets: [LARK_APP_ID, LARK_APP_SECRET, LARK_USER_TOKEN]
-consumers: [resident-hermes, agentgateway]
+consumers: [agentgateway, oc-app]
 owner: substrate/tool-access/providers/lark

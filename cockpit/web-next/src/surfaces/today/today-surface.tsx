@@ -69,7 +69,7 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
   const acceptedRun = selected && process.data?.event_id === selected.event_id
     ? String(process.data.run.run_id ?? "") : "";
   const ready = information.data.source.ok && information.data.processor.status === "configured";
-  return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/?today_view=external", detailParam: "msg", selectionActive: Boolean(selected), restorationKey: "information-title" }}
+  return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/?today_view=external", detailParam: "msg", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "information-title" }}
     identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>Information Hermes · InfoInteractionOfficer</span>} />}
     tertiaryNavigation={tabs}
     primary={<article className="oc-m6-information" id="information-title" tabIndex={-1}>

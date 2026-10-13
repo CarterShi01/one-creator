@@ -80,6 +80,9 @@ test("J13 Founder 从 PC 对话携带消息或执行现场上下文进入同一 
       await enter(page, `/?v=chat&assistant_target=${encodeURIComponent(target)}`, "Resident Hermes");
       await page.getByRole("button", { name: "＋ 新会话" }).click();
       await expect(page).toHaveURL(new RegExp(`assistant_target=${encodeURIComponent(target).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+      const context = page.getByRole("complementary", { name: "当前对话上下文" });
+      await expect(context).toContainText("执行现场 · system-e2e · task-2");
+      await expect(context.getByText(target, { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C120", step: "execution-context-preserved-in-resident-entry",
         visible: "PC 对话深链保留 execution target；没有跳到另一套聊天或运行中心状态。",
@@ -97,6 +100,8 @@ test("J13 Founder 从 PC 对话携带消息或执行现场上下文进入同一 
       const request = (await sent).request();
       const body = request.postDataJSON() as { context_ref?: string };
       expect(body.context_ref).toBe(target);
+      await expect(page.getByRole("complementary", { name: "当前对话上下文" })).toContainText(target);
+      await expect(page.getByText("这条会话不存在，或当前身份不可见。")).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C121", step: "target-delivered-to-shared-resident-command-path",
         visible: "首轮对话请求携带 execution context，后续控制由 Resident 经 OC MCP 处理。",

@@ -7,6 +7,7 @@ export type JourneyArea =
   | "automation"
   | "assistant"
   | "information"
+  | "mobile"
   | "team"
   | "workspace"
   | "system";

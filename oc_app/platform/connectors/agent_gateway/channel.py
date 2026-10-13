@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import json
 import os
 import random
 import re
@@ -37,6 +38,36 @@ def _wire_result(value: Any) -> Any:
     if callable(dump):
         return dump(mode="json", by_alias=True, exclude_none=True)
     return value
+
+
+def _tool_failure(binding_id: str, value: Any) -> str | None:
+    """Recognize deterministic MCP/leaf rejections without reconnecting.
+
+    MCP tool failures are returned as CallToolResult values rather than raised by
+    the client SDK.  The pinned Lark leaf also reports API rejections as a JSON
+    ``errorMessage`` while leaving the protocol ``isError`` flag false.
+    """
+
+    if not isinstance(value, dict):
+        return None
+    content = value.get("content")
+    texts = [
+        str(item.get("text", ""))
+        for item in content
+        if isinstance(item, dict) and item.get("type") == "text"
+    ] if isinstance(content, list) else []
+    if value.get("isError"):
+        return _safe_error(RuntimeError(" ".join(texts) or "upstream tool rejected the call"))
+    if binding_id != "lark" or len(texts) != 1:
+        return None
+    try:
+        payload = json.loads(texts[0])
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("errorMessage"), str):
+        return None
+    message = payload["errorMessage"].strip()
+    return _safe_error(RuntimeError(message)) if message else None
 
 
 @dataclass(slots=True)
@@ -237,8 +268,15 @@ class AgentGatewayChannel(Channels):
                         try:
                             result = await session.call_tool(command.tool, command.arguments)
                             self.registry.update(binding_id, state="ready", last_success=now(), error=None)
+                            wire_result = _wire_result(result)
+                            rejection = _tool_failure(binding_id, wire_result)
                             if not command.future.done():
-                                command.future.set_result(_wire_result(result))
+                                if rejection is None:
+                                    command.future.set_result(wire_result)
+                                else:
+                                    command.future.set_exception(ExternalToolError(
+                                        "upstream_error", binding_id, rejection,
+                                    ))
                         except asyncio.CancelledError:
                             raise
                         except BaseException as failure:

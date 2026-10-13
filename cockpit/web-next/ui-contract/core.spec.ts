@@ -14,6 +14,27 @@ import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, prov
 import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
+import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
+
+test("mobile recordings normalize to bounded mono 16kHz PCM WAV", () => {
+  const wav = encodePcm16Wav([
+    Float32Array.from([0, 0.5, -0.5, 1]),
+    Float32Array.from([0, 0.25, -0.25, -1]),
+  ], 32_000, 16_000);
+  const view = new DataView(wav);
+  const ascii = (offset: number, length: number) => String.fromCharCode(
+    ...new Uint8Array(wav, offset, length),
+  );
+  expect(ascii(0, 4)).toBe("RIFF");
+  expect(ascii(8, 4)).toBe("WAVE");
+  expect(ascii(36, 4)).toBe("data");
+  expect(view.getUint16(20, true)).toBe(1);
+  expect(view.getUint16(22, true)).toBe(1);
+  expect(view.getUint32(24, true)).toBe(16_000);
+  expect(view.getUint16(34, true)).toBe(16);
+  expect(view.getUint32(40, true)).toBe(4);
+  expect(wav.byteLength).toBe(48);
+});
 
 test("Provider handoff hints are scoped, expire and never authorize an external return", () => {
   const now = 1_000_000;

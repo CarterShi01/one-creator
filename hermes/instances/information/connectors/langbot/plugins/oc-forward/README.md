@@ -17,10 +17,11 @@ Information Hermes 的飞书传输哑管。它把飞书事件交给 Information 
 | 项 | 默认 | 说明 |
 |---|---|---|
 | `information_url` | `http://information-hermes:8646` | Information Hermes 内网入口 |
-| `group_id` | `''` | 只收该飞书群 chat_id(MongoAI 群=`oc_e40b25ffbbf3095c54c91dd5af20c4c7`);空=所有群 |
+| `group_id` | `''` | 只收该飞书群 chat_id(MongoAI 群=`oc_e40b25ffbbf3095c54c91dd5af20c4c7`);部署时由 `/run/secrets/oc_lark_group` 注入 |
 | `min_text_length` | 4 | 无链接且短于此则跳过 |
 | `enable_private` | false | 私聊也转发 |
 
 ## 装法
 LangBot 插件目录挂 / 复制本目录,WebUI 启用并填配置;或 `lbp` CLI 安装。bot 的 pipeline 不绑 LLM。
-API key 只通过 `OC_INFORMATION_HERMES_KEY` 环境变量注入，不进入插件配置。
+Linux 插件子进程不会继承 runtime 环境变量。API key 由 Compose secret
+`/run/secrets/oc_information_hermes_key` 注入，不进入插件配置或命令行。

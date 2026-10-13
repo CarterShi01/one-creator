@@ -74,6 +74,15 @@ const choiceLabels: Record<AssistantApprovalChoice, string> = { once: "仅这次
 const toolStageLabels: Record<ToolStage, string> = { discover: "发现 OC 能力入口", open: "打开 OC 上下文", invoke: "读取或执行 OC 能力", tool: "执行工具" };
 const toolStatusLabels = { running: "进行中", done: "已完成", failed: "失败" } as const;
 
+function targetLabel(target: string): string {
+  if (target.startsWith("execution://")) {
+    const [project, task] = target.slice("execution://".length).split("/");
+    return `执行现场 · ${project || "未知项目"}${task ? ` · ${task}` : ""}`;
+  }
+  if (target.startsWith("message://")) return "业务消息上下文";
+  return "关联业务上下文";
+}
+
 function ToolStep({ tool, index, summary }: { readonly tool: ToolTrace; readonly index: number; readonly summary?: string | undefined }) {
   return <section className="oc-m7-execution-trace" aria-label={summary ? undefined : "历史执行步骤"}>
     {summary ? <header><div><span>EXECUTION TRACE</span><h3>执行轨迹</h3></div><strong>{summary}</strong></header> : null}
@@ -209,9 +218,9 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
     return combined.slice(-historyLimit);
   }, [history, optimistic, turnHistoryIds, historyLimit]);
   const hidden = Math.max(0, history.length + optimistic.length - historyLimit);
-  const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess;
-  const historyPending = Boolean(sessionId) && historyQuery.isPending;
   const running = Boolean(turn.runId) && !terminal(turn.status);
+  const selectedKnown = !sessionId || sessions.some((session) => session.id === sessionId) || historyQuery.isSuccess || Boolean(turn.runId);
+  const historyPending = Boolean(sessionId) && historyQuery.isPending && !turn.runId;
   const firstLiveTool = turn.timeline.find((item) => item.kind === "tool")?.id;
   const emptyConversation = !historyPending
     && visible.length === 0
@@ -234,6 +243,7 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
     document.addEventListener("visibilitychange", resume); window.addEventListener("online", resume);
     return () => { document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
   }, [network, reconnect]);
+  const contextBanner = actionTarget ? <aside className="oc-m7-chat-context" aria-label="当前对话上下文"><span>已关联</span><strong>{targetLabel(actionTarget)}</strong><code>{actionTarget}</code><small>首轮消息会把这个 typed ref 交给 Resident；浏览器不在本地执行现场动作。</small></aside> : null;
   const renderComposer = (placement: "empty" | "docked") => <footer className={`oc-m7-composer oc-m7-composer--${placement}`} data-recording={speech.recording === "recording" || undefined}><textarea ref={composer} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKey} rows={placement === "empty" ? 3 : 2} maxLength={4000} aria-label={`给 ${notebook ? "Notebook" : "Resident"} Hermes 发消息`} placeholder={speech.recording === "recording" ? "正在录音；停止后文字会出现在这里…" : speech.recording === "transcribing" ? "正在转成文字…" : running ? messageMode === "queue" ? "补充消息会排到当前轮之后…" : "补充消息会插入当前运行…" : notebook ? "搜索、整理、建链或修改你的 Obsidian 笔记…" : "问 OC，或交代一件事…"} /><div className="oc-m7-composer-controls"><span>{draft.length}/4000 · Enter 发送 · Shift+Enter 换行</span><label className="oc-m7-speech-language">语言<select value={speech.language} disabled={speech.recording !== "idle"} onChange={(event) => speech.setLanguage(event.target.value as "auto" | "zh" | "en")} aria-label="语音识别与播报语言"><option value="auto">自动</option><option value="zh">中文</option><option value="en">English</option></select></label>{speech.recording === "recording" ? <><strong className="oc-m7-recording-time" role="status"><i />录音 {Math.floor(speech.recordingSeconds / 60)}:{String(speech.recordingSeconds % 60).padStart(2, "0")}</strong><button type="button" onClick={speech.cancelRecording}>取消</button><button type="button" className="oc-m7-microphone" onClick={speech.stopRecording}>停止录音</button></> : <button type="button" className="oc-m7-microphone" disabled={!speech.available || speech.recording !== "idle"} title={!speech.supported ? "当前浏览器不支持录音" : speech.capabilityPending ? "正在检查语音服务" : !speech.available ? "服务端尚未配置语音能力" : undefined} onClick={() => void speech.startRecording()}>{speech.recording === "requesting" ? "正在打开麦克风" : speech.recording === "transcribing" ? "正在转写" : "● 语音"}</button>}{running ? <label>补充方式<select value={messageMode} onChange={(event) => setMessageMode(event.target.value as "queue" | "steer")}><option value="queue">排到下一步</option><option value="steer">插入当前运行</option></select></label> : null}{running ? <button type="button" onClick={() => { const runId = turn.runId; if (runId) void api.stop(runId).then(() => setTurn((state) => ({ ...state, status: "cancelling" }))).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "停止请求没有送达")); }}>停止</button> : null}<button type="button" disabled={!draft.trim() || speech.recording !== "idle"} onClick={() => void send()}>{running ? messageMode === "queue" ? "排队" : "插入" : "发送"}</button></div></footer>;
   return <F8Conversation label={notebook ? "笔记管理" : "聊天"} state={sessionsQuery.isError ? "partial" : "normal"} route={{ canonicalHref: chatHref(), detailParam: sessionParam, selectionActive: Boolean(sessionId || newSessionOpen), restorationKey: "assistant-title" }}
     identity={<IdentityBand eyebrow={notebook ? "Knowledge · Notebook Agent" : "Assistant · Resident"} title={notebook ? "Notebook Hermes" : "Resident Hermes"} meta={<span>{sessions.length} 个可见会话 · {network === "streaming" ? "事件流连接中" : network === "idle" ? "待命" : "连接需处理"}</span>} />}
@@ -246,9 +256,9 @@ export function ChatSurface({ route, onNavigate, variant = "resident", tertiaryN
         {sessionId ? <header><button type="button" onClick={() => { setNewSessionOpen(false); onNavigate(chatHref()); }}>← 会话列表</button><div><span>ACTIVE SESSION</span><strong>{sessionId}</strong></div><em data-state={network}>{running ? turn.status : "已连接"}</em></header> : null}
         <div className="oc-m7-transcript" aria-live="polite" aria-busy={historyPending || undefined} data-empty={emptyConversation || undefined}>
           {hidden ? <button type="button" onClick={() => setHistoryLimit((value) => value + 200)}>显示更早的 {Math.min(200, hidden)} 条</button> : null}
-          {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
+          {historyPending ? <p>正在读取 Hermes 历史…</p> : historyQuery.isError && !turn.runId ? <p role="alert">历史读取失败；会话深链仍保留。</p> : null}
           {!selectedKnown ? <p role="alert">这条会话不存在，或当前身份不可见。</p> : null}
-          {emptyConversation ? <div className="oc-m7-chat-empty"><h2>{notebook ? "想从笔记里找什么，或改什么？" : "有什么需要我替你处理？"}</h2>{notebook ? <p className="oc-m7-notebook-scope">仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步</p> : null}{renderComposer("empty")}</div> : visible.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(visible, index)} playback={speech.playback} speechEnabled={!notebook} speechConfigured={speech.configured} speak={(id, text) => void speech.speak(id, text)} />)}
+          {emptyConversation ? <div className="oc-m7-chat-empty">{contextBanner}<h2>{notebook ? "想从笔记里找什么，或改什么？" : "有什么需要我替你处理？"}</h2>{notebook ? <p className="oc-m7-notebook-scope">仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步</p> : null}{renderComposer("empty")}</div> : <>{contextBanner}{visible.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(visible, index)} playback={speech.playback} speechEnabled={!notebook} speechConfigured={speech.configured} speak={(id, text) => void speech.speak(id, text)} />)}</>}
           {turn.timeline.length ? <section className="oc-m7-turn-timeline" aria-label={turn.tools.length ? "执行轨迹" : "本轮回复"}>{turn.timeline.map((item, index) => <TimelineItem key={item.id} item={item} toolIndex={toolIndexAt(turn.timeline, index)} toolSummary={item.id === firstLiveTool ? `${turn.tools.length} 步${turn.usage === null ? "" : ` · ${turn.usage} tokens`}` : undefined} playback={speech.playback} speechEnabled={!notebook} speechConfigured={speech.configured} speak={(id, text) => void speech.speak(id, text)} />)}</section> : null}
           {turn.progress ? <p className="oc-m7-progress">RUNNING · {turn.progress}</p> : null}
           {speechError ? <p className="oc-m7-speech-error" role="alert">{speechError}</p> : null}

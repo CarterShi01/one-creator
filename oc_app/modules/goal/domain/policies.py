@@ -42,6 +42,7 @@ def decide_area_upsert(
     standard: str | None = None,
     objects: list[str] | None = None,
     expected_revision: int | None = None,
+    request_id: str | None = None,
 ) -> Area:
     values = current.model_dump(mode="json") if current else {
         "slug": slug,
@@ -54,6 +55,7 @@ def decide_area_upsert(
     }
     values.update(_managed(current, expected_revision, now=now))
     values["why"] = why
+    values["last_request_id"] = request_id
     for name, value in (("title", title), ("standard", standard), ("objects", objects)):
         if value is not None:
             values[name] = value
@@ -76,6 +78,7 @@ def decide_goal_upsert(
     horizon: str | None = None,
     success: list[str] | None = None,
     expected_revision: int | None = None,
+    request_id: str | None = None,
 ) -> Goal:
     resolved_area = area or (current.area if current else None)
     active = {item.slug for item in all_areas if item.status == "active"}
@@ -96,6 +99,7 @@ def decide_goal_upsert(
     }
     values.update(_managed(current, expected_revision, now=now))
     values.update({"why": why, "area": resolved_area})
+    values["last_request_id"] = request_id
     for name, value in (("title", title), ("horizon", horizon), ("success", success)):
         if value is not None:
             values[name] = value

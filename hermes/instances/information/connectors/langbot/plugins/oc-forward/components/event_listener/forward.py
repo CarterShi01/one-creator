@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import traceback
 import urllib.request
@@ -102,6 +103,29 @@ class Forwarder(EventListener):
             raise RuntimeError("Information Hermes did not accept the envelope")
         return value
 
+    @staticmethod
+    def _runtime_setting(
+        config: dict,
+        config_name: str,
+        env_name: str,
+        secret_name: str,
+        default: str = "",
+    ) -> str:
+        """Resolve settings even when the plugin subprocess has no environment."""
+        configured = config.get(config_name)
+        if configured not in (None, ""):
+            return str(configured).strip()
+
+        inherited = os.environ.get(env_name)
+        if inherited:
+            return inherited.strip()
+
+        try:
+            mounted = Path("/run/secrets", secret_name).read_text(encoding="utf-8").strip()
+        except (FileNotFoundError, PermissionError, OSError):
+            mounted = ""
+        return mounted or default
+
     # --- handler ----------------------------------------------------------
     async def _forward(self, event_context: context.EventContext, is_group: bool):
         try:
@@ -118,7 +142,12 @@ class Forwarder(EventListener):
             chat_id = str(getattr(event, "launcher_id", "") or "")
 
             # Restrict to target groups; empty means no restriction
-            want_group = (config.get("group_id") or os.environ.get("OC_LARK_GROUP") or "").strip()
+            want_group = self._runtime_setting(
+                config,
+                "group_id",
+                "OC_LARK_GROUP",
+                "oc_lark_group",
+            )
             if is_group and want_group and chat_id != want_group:
                 return
 
@@ -151,12 +180,19 @@ class Forwarder(EventListener):
                     "image_refs": self._image_refs(message_chain),
                 },
             }
-            endpoint = str(config.get("information_url") or os.environ.get(
-                "OC_INFORMATION_HERMES_URL", "http://information-hermes:8646"
-            )).strip()
-            key = str(config.get("information_key") or os.environ.get(
-                "OC_INFORMATION_HERMES_KEY", ""
-            )).strip()
+            endpoint = self._runtime_setting(
+                config,
+                "information_url",
+                "OC_INFORMATION_HERMES_URL",
+                "oc_information_hermes_url",
+                "http://information-hermes:8646",
+            )
+            key = self._runtime_setting(
+                config,
+                "information_key",
+                "OC_INFORMATION_HERMES_KEY",
+                "oc_information_hermes_key",
+            )
             if not key:
                 raise RuntimeError("Information Hermes connector key is missing")
             accepted = await asyncio.to_thread(self._post, endpoint, key, envelope)

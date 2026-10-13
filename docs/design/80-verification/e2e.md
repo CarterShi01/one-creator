@@ -4,7 +4,7 @@ title: "Cockpit Next 系统端到端验证"
 status: current
 summary: "系统 E2E 只从 Cockpit Next 进入；对外按检查改动、发布验证、线上验收、查看和清理操作，内部才选择 isolated/live 证据。"
 canon_ref: verification
-last_reconciled: "2026-09-10"
+last_reconciled: "2026-09-22"
 owns: [e2e]
 ---
 
@@ -119,7 +119,8 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | ID | Persona 意图 | 必须经过 | 关键持久终态 | 环境资格 |
 |---|---|---|---|---|
 | J01 | 账号准入、身份与恢复 | Admission → Account Session | 错误凭据关闭失败；深链、退出、重登和权限成立 | contract |
-| J02 | 方向到项目材料 | Area → Goal → Project → Documents | 项目身份、策略、材料和关系可恢复 | contract |
+| J02 | 方向到项目材料 | Area → Goal → Project → Intent / Memory / Documents | 项目身份、意图、记忆、文档策略和关系可恢复 | contract |
+| J15 | Cron Hermes 定时任务 | 调度身份 → 创建 → 立即运行 → 产物 → 暂停/恢复 → 修改/删除 | 任务始终由独立 Schedule Provider 承载，历史可读且删除后无幽灵排期 | contract |
 | J03 | 人工工作与 Task DAG | Task board → Work/Memory → Kanboard | Task、状态、依赖、Context 和归档一致 | contract/full |
 | J04 | 自动 Task、Session 与 HITL | Runtime policy → Prefect → Omnigent | attempt、binding、CAS 控制与交付闭合 | contract |
 | J05 | Resident 助理产生业务结果 | Assistant → Hermes → Notebook owner | 原生 Session 可恢复，批准后的 MCP 写入在 owner 页面可见 | contract |
@@ -131,6 +132,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | J11 | 三机真实 Agent 现场 | Cockpit Execution → Studio → Host → Codex/Pi → Model | 核心 Codex、北京 Pi、新加坡 Pi 各有语义结果、精确落点与非零 token | full/real-agent |
 | J12 | 双项目真实自动执行 | Project Task → Prefect → Runner → Pi Hand → OC MCP | 两台 Pi 各自完成 findings/acceptance；每 Task 恰好 1 Attempt/1 Session 且不换机 | full/real-agent |
 | J13 | 对话优先的执行现场控制 | Message/Execution context → Resident → OC MCP/Hands | 执行上下文进入同一 Resident 对话；首轮命令携带 target 且不由浏览器本地处理 | isolated/live |
+| J14 | 手机消息与共享现场控制 | `/m` → Message/Project Session → Resident | 390px 指令台、Message 上下文、手机创建的共享 Session 与语音关闭失败边界可恢复 | contract |
 
 contract 的最低 smoke 为 J01、J03、J08、J09；Full smoke 额外以 J11 的三机真实模型链作为发布硬门。
 其余可按代码路径和风险逐步加入，但仍从同一个命令选择，不形成新的入口。桌面 Chromium 是最低持续门；
@@ -143,7 +145,7 @@ contract 的最低 smoke 为 J01、J03、J08、J09；Full smoke 额外以 J11 �
 
 | 旧入口 | 原本试图证明 | 终局承接方式 |
 |---|---|---|
-| Next browser E2E | 路由、布局、a11y、故障呈现以及大量 mock 业务动作 | 视觉/异常继续留在 `ui-contract`；真实业务动作映射到 J01–J12 |
+| Next browser E2E | 路由、布局、a11y、故障呈现以及大量 mock 业务动作 | 视觉/异常继续留在 `ui-contract`；真实业务动作映射到 J01–J14 |
 | Legacy browser E2E | 项目创建、Task/DAG、Session、权限、Team、Runtime、Workbench SSO 等旧体验不变量 | 在对应 Next Journey 跑绿前保留为迁移库存；不再新增 Legacy Journey |
 | Golden/provider + capability/boundary | 真实 Hand、automatic Task、Resident、Provider cost/cleanup，以及部署面认证/能力合同 | 真实模型与跨机路径进入 J11/J12；纯协议探针留作 integration/release gate，不再称 E2E |
 
@@ -298,7 +300,7 @@ Checkpoint 填写 `符合 / 有摩擦 / 错误` 与一句原因。敏感的一�
 - `e2e/system/resident_capture.py:1`：获批 Resident 使用认证 MCP 写入 Notebook，并由 owner 页面验证结果。
 - `e2e/system/information_turn.py:1`：Information Officer 经认证 MCP 完成 enrich/triage/outbox，真实 Worker 回写送达 receipt。
 - `cockpit/web-next/playwright.system.config.ts:1`：唯一系统浏览器配置和 artifact 位置。
-- `e2e/coverage-manifest.json:1`：J01–J12 的业务义务、证据等级与增量选择映射。
+- `e2e/coverage-manifest.json:1`：J01–J14 的业务义务、证据等级与增量选择映射。
 - `e2e/select.mjs:1`：单一入口下的 smoke/affected/area/Journey/Case 选择。
 - `e2e/founder-review.mjs:1`：自动证据到 Founder Acceptance Receipt 的生成。
 - `cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts:1`：J03 Persona Journey 与三层断言。

@@ -19,7 +19,7 @@ def require_schedule(actor: ScheduleActor) -> str:
 
 def require_owner(actor: ScheduleActor, owner: str | None) -> str:
     principal = require_schedule(actor)
-    if owner is None:
+    if owner is None or owner != principal:
         raise KeyError("schedule job not found")
     return principal
 

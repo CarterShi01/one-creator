@@ -59,7 +59,7 @@ from ..modules.schedule.adapters import FileScheduleOwnership, HermesSchedulePro
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.assistant.adapters import HermesResidentAssistantProvider
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
-from ..modules.speech import OpenAISpeechProvider, SpeechActor, SpeechApplication
+from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -510,7 +510,7 @@ class ApplicationServices:
         # Speech wraps the text conversation boundary; it never replaces or
         # configures the Resident Hermes provider above.
         self.speech_api = SpeechApplication(
-            OpenAISpeechProvider.from_environment(),
+            speech_provider_from_environment(),
             actor=lambda: SpeechActor(
                 ref=self.caller().ref,
                 permissions=self.caller().permissions,

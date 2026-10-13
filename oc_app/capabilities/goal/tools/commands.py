@@ -10,6 +10,7 @@ from oc_app.modules.goal.api import (
     FocusItem,
     Horizon,
     ObjectNames,
+    RequestId,
     Revision,
     Slug,
     Standard,
@@ -27,9 +28,11 @@ class UpsertArea(Tool):
         super().__init__(name="upsert-area", description="Create or revise an Area without changing human-owned budget or status.")
 
     async def invoke(self, slug: Slug, why: Why, title: Title | None = None, standard: Standard | None = None,
-                     objects: ObjectNames | None = None, expected_revision: Revision | None = None) -> dict:
+                     objects: ObjectNames | None = None, expected_revision: Revision | None = None,
+                     request_id: RequestId | None = None) -> dict:
         return _api(self).upsert_area(slug=slug, why=why, title=title, standard=standard,
-                                      objects=objects, expected_revision=expected_revision)
+                                      objects=objects, expected_revision=expected_revision,
+                                      request_id=request_id)
 
 
 class UpsertGoal(Tool):
@@ -38,9 +41,11 @@ class UpsertGoal(Tool):
 
     async def invoke(self, slug: Slug, why: Why, area: Slug | None = None, title: Title | None = None,
                      horizon: Horizon | None = None, success: Criteria | None = None,
-                     expected_revision: Revision | None = None) -> dict:
+                     expected_revision: Revision | None = None,
+                     request_id: RequestId | None = None) -> dict:
         return _api(self).upsert_goal(slug=slug, why=why, area=area, title=title,
-                                      horizon=horizon, success=success, expected_revision=expected_revision)
+                                      horizon=horizon, success=success, expected_revision=expected_revision,
+                                      request_id=request_id)
 
 
 class UpdateFocus(Tool):

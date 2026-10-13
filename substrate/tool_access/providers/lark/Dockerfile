@@ -30,6 +30,23 @@ RUN apt-get update \
 RUN npm install -g @larksuiteoapi/lark-mcp@0.5.1 \
   && npm cache clean --force
 
+# 0.5.1's streamable transport unconditionally overwrites the process-level
+# USER_ACCESS_TOKEN with `undefined` when a request has no Bearer header.  OC's
+# gateway deliberately strips its own Authorization credential before this
+# leaf, so retain the configured token as the final fallback.  Keep the patch
+# exact and fail the image build if upstream changes the statement.
+RUN python3 - <<'PY'
+from pathlib import Path
+
+path = Path('/usr/local/lib/node_modules/@larksuiteoapi/lark-mcp/dist/mcp-server/transport/streamable.js')
+source = path.read_text()
+old = 'userAccessToken: data.userAccessToken || token }, authHandler);'
+new = 'userAccessToken: data.userAccessToken || token || userAccessToken }, authHandler);'
+if source.count(old) != 1:
+    raise SystemExit('unexpected lark-mcp streamable token fallback source')
+path.write_text(source.replace(old, new))
+PY
+
 RUN mkdir -p ${XDG_RUNTIME_DIR} \
   && mkdir -p /home/node/.local/state /home/node/.local/share/lark-mcp \
   && chown -R node:node ${XDG_RUNTIME_DIR} /home/node/.local

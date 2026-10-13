@@ -174,6 +174,14 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(page.getByText("由自动化管理 · Task 协作已生效", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
+        case_id: "C031", step: "automatic-task-dag-entered", visible: "automatic Root Task 的 DAG 详情显示就绪状态、OC 自动执行、材料已发布和协作上下文已建立",
+        authority: { project: "system-e2e", task_id: automaticTaskId, execution_mode: "automatic", materials_committed: true },
+        founder_review: "进入 DAG 后，业务 Task 身份、自动推进方式和可派发材料状态是否先于运行技术细节被理解",
+      });
+      const executionPanel = page.locator(".oc-m5-execution");
+      await executionPanel.scrollIntoViewIfNeeded();
+      await expect(executionPanel.locator(".oc-m5-execution-stats")).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, {
         case_id: "C031", step: "prefect-attempt-and-session-bound", visible: "automatic Task 进入运行中，并只显示 1 个 Prefect Attempt 与 1 个由自动化管理的 Session",
         authority: { project: "system-e2e", task_id: automaticTaskId, attempts: 1, sessions: 1, origin: "automation", collaboration: "active" },
         founder_review: "从 Task 详情能否清楚理解 Prefect Attempt、Agent Session 与当前业务任务的关系",
@@ -202,6 +210,9 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible({ timeout: 30_000 });
       await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
       await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
+      const executionPanel = page.locator(".oc-m5-execution");
+      await executionPanel.scrollIntoViewIfNeeded();
+      await expect(executionPanel.getByRole("button", { name: "人工接管" })).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C032", step: "attempt-taken-and-returned", visible: "同一 Attempt 从自动控制切到人工控制再归还，刷新后仍只有原 Attempt 与原 Session",
         authority: { attempt_id: returnedPayload.attempt?.attempt_id, control_mode: "automation_control", control_revision: 5, attempts: 1, sessions: 1 },
@@ -227,15 +238,33 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
         has: page.locator("summary strong").filter({ hasText: /^验收证据$/ }),
       });
       await expect(acceptance).toContainText("OC-ACCEPTANCE: PASS");
+      await findings.scrollIntoViewIfNeeded();
+      await expect(findings).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C033", step: "agent-evidence-published", visible: "完成后的 Task Context 展示 Agent 发布的执行发现，并标明验收证据已有内容",
+        authority: { project: "system-e2e", task_id: automaticTaskId, attempt_outcome: "succeeded", findings: true, acceptance_passed: true },
+        founder_review: "执行发现、逐项验收与自动完成之间的证据顺序是否足以支持交付判断",
+      });
+      const acceptanceBody = acceptance.locator("pre");
+      await acceptanceBody.scrollIntoViewIfNeeded();
+      await expect(acceptanceBody).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C033", step: "agent-acceptance-passed", visible: "验收证据正文直接显示 OC-ACCEPTANCE: PASS 与逐项通过结果",
+        authority: { project: "system-e2e", task_id: automaticTaskId, acceptance_passed: true },
+        founder_review: "PASS 是否由逐项证据支持，而不是只显示一个无来源的完成徽标",
+      });
 
       await page.goto(taskUrl);
       await expect(page.getByRole("heading", { level: 2, name: "系统 E2E：Prefect 自动执行闭环" })).toBeVisible({ timeout: 30_000 });
       const done = page.locator(".oc-m5-board > section").filter({
         has: page.locator("header > strong").filter({ hasText: /^完成$/ }),
       });
-      await expect(done.getByRole("button", { name: /系统 E2E：Prefect 自动执行闭环/ })).toBeVisible();
+      const doneCard = done.getByRole("button", { name: /系统 E2E：Prefect 自动执行闭环/ });
+      await expect(doneCard).toBeVisible();
+      await doneCard.scrollIntoViewIfNeeded();
+      await expect(doneCard).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C033", step: "agent-evidence-completed-root", visible: "Agent 通过 OC MCP 发布 findings 与 PASS 验收，Prefect 将同一 Root Task 推进到完成列",
+        case_id: "C033", step: "agent-evidence-completed-root", visible: "同一 Root Task 经 Prefect 推进到完成列；完成卡片与右侧完整任务状态同时进入视口",
         authority: { project: "system-e2e", task_id: automaticTaskId, task_status: "done", attempt_outcome: "succeeded", findings: true, acceptance_passed: true },
         founder_review: "自动完成后，已完成状态、执行发现与逐项验收证据是否足以让 Founder 判断结果可信",
       });

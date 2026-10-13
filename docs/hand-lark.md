@@ -1,94 +1,94 @@
 ---
 doc: runbook
-title: "手:Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)"
+title: "Lark / 飞书外部工具 —— Information Officer 经 AgentGatewayChannel 使用"
 status: current
-summary: "Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)"
-last_reconciled: "2026-07-03"
+summary: "维护 lark-mcp leaf、AgentGateway 路由、用户令牌续期与真实调用证据。"
+last_reconciled: "2026-09-24"
 ---
 
-# 手:Lark / 飞书 —— 独立 MCP 服务(用户身份 + 持久化)
+# Lark / 飞书外部工具
 
-飞书能力经官方 [larksuite/lark-openapi-mcp](https://github.com/larksuite/lark-openapi-mcp) 接入。
-**架构 = 独立服务容器(和 playwright 同构)**,不是 agent 容器里的 stdio 子进程——这样才能在
-headless 容器里把**用户身份(user_access_token)**的令牌持久化 + 自动刷新。
+飞书能力使用官方 `@larksuiteoapi/lark-mcp@0.5.1`。它是一个私有 leaf，不是 Hand 直接连接的
+MCP。当前产品链路为：
 
-## 为什么是服务,不是 stdio(演进)
-
-最初按 tenant/机器人身份用 stdio 子进程跑通了 IM+文档(见 git 历史)。但**个人日历只认
-user_access_token**,而用户令牌要持久化就得让 lark-mcp 的 keytar 存储工作——容器没 libsecret
-会退回内存存储,且 `login` 与 server 是两个进程、内存存储传不过去。
-
-业界 + 官方的解法收敛到一处:**lark-mcp 官方 Dockerfile 自带 gnome-keyring**(headless 下让 keytar
-可用 → 令牌加密落盘 + refresh_token 自动刷新)。所以改成:vendor 官方 Dockerfile → 独立服务容器
-→ `--mode streamable` 暴露 HTTP → 大脑连 URL → 令牌存在 named volume,重启免登录。
-
-## 组成
-
-- **镜像**:`substrate/tool_access/providers/lark/Dockerfile`(逐字 vendor 官方,钉 `@0.5.1`;含 libsecret+gnome-keyring+dbus
-  + 启动 entrypoint 拉起 keyring 并自动解锁 login collection)。
-- **服务**:`ops/compose/stack.yml` 的 `lark-mcp`(`oc-lark-mcp`)，根 `docker-compose.yml` 只是薄入口。
-  `mcp -m streamable --host 0.0.0.0 -p 3000 -a $ID -s $SECRET --oauth --token-mode auto -t preset.default,preset.calendar.default`。
-  **不发布宿主端口**(3000 被 silverbullet 占;大脑走内网 `lark-mcp:3000` 不需要)。
-- **凭证**:`LARK_APP_ID/SECRET` 在**根 `.env`**(compose 注入;服务化后不再放 hermes-home/.env)。gitignored。
-- **令牌持久化**:named volume `lark-data` → `/home/node/.local/share`(含 `lark-mcp/storage.json` + `keyrings/`)。**含密钥,刻意不进 hermes-home 备份。**
-- **大脑接线**:`hermes-home/config.yaml` 的 `mcp_servers.lark.url: http://lark-mcp:3000/mcp`(streamable endpoint = `/mcp`)。
-
-## 飞书应用前置(用户身份)
-
-- 日历等要的 scope 在权限管理的**「用户身份权限」**列开通(tenant 拿不到"我的"日历)。
-- 想要 refresh_token 自动刷新:OAuth 授权时带上 **`offline_access`** scope。
-- 加完 scope **创建版本并发布**。重定向 URL 里需有 `http://localhost:3000/callback`。
-
-## 上线步骤
-
-```bash
-cd ~/workspace/one-creator
-# 0) 确认根 .env 有 LARK_APP_ID / LARK_APP_SECRET(轮换过的)
-# 1) build 镜像 + 起服务
-./ops/deploy/up.sh --image one-creator/lark-mcp:1
-sudo docker compose logs --tail=30 lark-mcp        # 看 keyring 起没起、有没有报错
+```text
+Hand → OC Contexture MCP → team/info-interaction-officer typed Tool
+     → AgentGatewayChannel → /bindings/lark → lark-mcp
 ```
 
-### 首次 OAuth 登录(只此一次;之后 refresh_token 在卷里自动刷新)
+`lark-mcp` 只承载 Agent 主动操作飞书的 B 面（IM、文档、日历、多维表格等工具）。飞书消息入站、
+原线程回复和可靠 Outbox 属于 Information 的 A 面：LangBot 长连接把传输信封交给 Information，
+`FeishuInformationDispatcher` 消费 Outbox。不要把 A 面改回 Hand 直连或让 `lark-mcp` 代替它。
 
-lark-mcp 用 **loopback 回调**(非 device flow),headless 要把回调送达容器。用一次性 `run`(同镜像
-同卷同 entrypoint → keyring 可用 → 令牌落盘到 lark-data):
+## 当前组成
 
-```bash
-# 临时把容器 3000 映射到宿主(选个不冲突的宿主口,如 3300),跑 login
-sudo docker compose run --rm -p 127.0.0.1:3300:3000 lark-mcp \
-  login -a "$LARK_APP_ID" -s "$LARK_APP_SECRET" --host 0.0.0.0 -p 3000 --scope offline_access
-# 终端会回显一个授权 URL。
-```
+- leaf：`substrate/tool_access/providers/lark/compose.yaml`，容器 `oc-lark-mcp`。固定的 0.5.1
+  镜像包含一处可审计兼容补丁：Streamable HTTP 请求未携带 Bearer 时，保留进程级
+  `USER_ACCESS_TOKEN`；否则上游会用 `undefined` 覆盖该环境变量。
+- Team binding：`info-interaction-officer` 拥有 `lark` 的 24 个冻结 typed Tools。
+- 路由：`substrate/tool_access/gateway/targets.yaml` 的 `lark` target，由生成器产生
+  `/bindings/lark` 单 target 路由和逐工具授权。该 target 必须在转发前移除
+  `Authorization`：它只用于 OC App → Agentgateway 的认证，而 lark-mcp 会把任何透传的 Bearer
+  误认成逐请求 `user_access_token`，进而覆盖 leaf 的 `USER_ACCESS_TOKEN`。
+- 运行连接：OC App 只维护一个 `AgentGatewayChannel`；System → Connections → External Tools
+  显示声明合同与运行时合同是否一致。
+- 凭据：根 `.env` 的 `LARK_APP_ID`、`LARK_APP_SECRET`、`LARK_USER_TOKEN` 和
+  `LARK_USER_REFRESH`。Compose 映射到 lark-mcp 原生 `APP_ID`、`APP_SECRET`、
+  `USER_ACCESS_TOKEN` 环境变量。Secret 和用户 token 不得出现在容器启动参数。
+- 状态：`lark-data` volume 保留官方客户端的本地状态；它不是 Hand 配置，也不向 Hand 分发凭据。
 
-把回调送达的两种方式(任选一,因为 VPS 无浏览器):
-- **A·SSH 隧道**:本地 `ssh -L 3000:localhost:3300 <vps>`,在**本机浏览器**打开授权 URL,授权后浏览器
-  跳到 `localhost:3000/callback?...` → 经隧道 → 宿主 3300 → 容器 3000,登录完成。
-- **B·手动接力 code**:本机浏览器打开授权 URL、授权,地址栏跳到 `localhost:3000/callback?code=...&state=...`
-  (页面打不开没关系),**复制整串**;在 VPS 上 `curl 'http://127.0.0.1:3300/callback?code=...&state=...'`
-  把 code 送给正在等待的 login server。
+## 变更与部署
 
-登录成功 → 令牌写入 `lark-data` 卷。然后正常起服务即可(它会读到持久令牌):
-
-```bash
-./ops/deploy/up.sh --image one-creator/lark-mcp:1 --skip-build --force-recreate
-# 让大脑重连 MCP:
-# 在会话里 /reload-mcp
-```
-
-## 验证
+刷新官方合同只在显式 onboarding/升级时执行：
 
 ```bash
-# 服务健康(streamable endpoint;裸 GET 多半 400/406=活着)
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8931/mcp   # 对照 playwright
-# lark 在内网,无宿主口 → 从 agent 容器内探:
-sudo docker compose exec hermes-agent sh -lc 'curl -s -o /dev/null -w "%{http_code}\n" http://lark-mcp:3000/mcp'
+CONTEXTURE_SRC=$(find .gen/build-sources -maxdepth 1 -type d -name 'contexture-*' | head -n1)
+PYTHONPATH="$CONTEXTURE_SRC:." \
+  .venv/bin/python tools/team/sync_mcp_contract.py --sync \
+  --binding-id lark --url http://127.0.0.1:3001/mcp
+
+PYTHONPATH="$CONTEXTURE_SRC:." \
+  .venv/bin/python tools/architecture/generate_gateway_config.py \
+  --out substrate/tool_access/gateway/config.yaml
 ```
-大脑侧:`/tools` 应见 lark 工具;会话里 `用 lark 看我的主日历`(这次是用户身份,应能读到)。
 
-## 已知边界 / 旗子
+必须评审工具增删与 schema 变化，再一起部署 leaf、agentgateway 和 OC App。不得把 upstream URL
+写回 Hand 配置。
 
-- **首次仍要一次浏览器授权**(loopback,非 device flow)。之后自动刷新,重启免登录。
-- **令牌在 named volume**:`docker volume rm` 或重置会丢 → 需重登。含密钥,不进备份(刻意)。
-- **token-mode auto**:按 API 自动选 user/tenant。IM/文档之前 tenant 已验通;日历走 user。
-- **数据出库隐私线**:飞书是 comms 工具,合理;但别把私人 notebook 内容外发飞书。
+轮换 App Secret 后，从飞书开放平台取得新值，安全写入根 `.env`，随后强制重建 leaf：
+
+```bash
+docker compose --project-name one-creator --project-directory . --env-file .env \
+  -f ops/compose/stack.yml up -d --no-deps --force-recreate lark-mcp
+```
+
+`docker inspect oc-lark-mcp` 的 `Config.Cmd` 不应包含 `-s`、`--app-secret`、`-u` 或
+`--user-access-token`。
+
+## 用户令牌续期
+
+日历等用户身份 API 需要 `user_access_token`。`LARK_USER_REFRESH` 有效时，每小时运行：
+
+```bash
+25 * * * * /home/claude-user/workspace/one-creator/substrate/tool_access/providers/lark/lark-refresh.sh >> /tmp/lark-refresh.log 2>&1
+```
+
+脚本通过 stdin 发送刷新请求，不把 Secret、refresh token 或新 token 放入 argv/日志；成功后原子
+更新 `.env` 并强制重建 leaf。若返回 `20037`，说明 refresh token 已过期，必须重新做一次用户 OAuth；
+在重新授权并验证续期前，不能把一次成功的当前 access token 当成长久在线证据。
+
+## 验证门
+
+验收必须同时满足：
+
+1. leaf 完成 MCP initialize/tools/list，固定为 24 个已评审工具；
+2. `/bindings/lark` 经 AgentGateway Bearer 可见同一合同；
+3. System External Tools 显示 `lark` 为 `ready`，declared/observed 均为 24；
+4. 从 OC Contexture ref 调用一次 tenant 身份只读工具，例如
+   `team/info-interaction-officer/im_v1_chat_list`；
+5. 从同一路径调用一次用户身份只读工具，例如
+   `calendar_v4_calendar_primary(useUAT=true)`；
+6. 刷新 token 后重建 leaf，再重复 4–5，证明不是短期 access token 偶然有效；
+7. A 面另做真实飞书群消息 → Information → 同线程 Outbox 回复验证，不拿 B 面调用冒充。
+
+任何工具合同 drift、网关不可达、用户 token 过期或 A 面未回到原线程，都应保持未验收。

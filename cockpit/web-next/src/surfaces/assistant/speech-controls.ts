@@ -1,14 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { speechApi } from "@/query";
+import { recordingToWav } from "./speech-audio";
 
 export type SpeechLanguage = "auto" | "zh" | "en";
 export type RecordingState = "idle" | "requesting" | "recording" | "transcribing";
 export type PlaybackState = "idle" | "generating" | "ready" | "playing" | "paused";
 
+const MAX_RECORDING_SECONDS = 240;
+
 function preferredMediaType(): string {
   const choices = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/aac"];
   return choices.find((value) => MediaRecorder.isTypeSupported(value)) ?? "";
+}
+
+export function microphoneErrorMessage(error: unknown): string {
+  const name = error instanceof DOMException || error instanceof Error ? error.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return "麦克风权限未开启，请在浏览器或系统设置中允许 Cockpit 使用麦克风。";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "没有检测到可用麦克风，请连接或启用输入设备后重试。";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return "麦克风正被占用或系统音频不可用，请检查输入设备后重试。";
+  }
+  if (name === "AbortError") return "麦克风启动被中断，请重新尝试。";
+  return "无法启动麦克风，请检查浏览器权限和系统输入设备。";
 }
 
 export function useSpeechControls(onTranscript: (text: string) => void, onError: (message: string) => void, enabled = true) {
@@ -97,7 +115,12 @@ export function useSpeechControls(onTranscript: (text: string) => void, onError:
         const current = new AbortController();
         transcriptController.current = current;
         setRecording("transcribing");
-        void speechApi.transcribe(blob, language, current.signal).then((result) => {
+        void recordingToWav(blob).then((normalized) => {
+          if (normalized.size > (capabilities.data?.max_audio_bytes ?? 10 * 1024 * 1024)) {
+            throw new Error("录音超过 10MB 限制，请缩短后重新录制。");
+          }
+          return speechApi.transcribe(normalized, language, current.signal);
+        }).then((result) => {
           onTranscript(result.text);
           setRecording("idle");
         }).catch((error: unknown) => {
@@ -105,16 +128,24 @@ export function useSpeechControls(onTranscript: (text: string) => void, onError:
           setRecording("idle");
         });
       };
-      active.start(500);
+      // Keep the recording as one browser-authored media file. In particular,
+      // Safari's audio/mp4 timeslices are fragmented MP4 chunks; concatenating
+      // those Blob objects preserves the bytes but does not remux the container,
+      // and some ASR providers then accept the request while returning no text.
+      // The 240-second limit keeps common AAC/Opus recordings below the 10MB cap.
+      active.start();
       setRecording("recording");
       tick.current = window.setInterval(() => setRecordingSeconds((value) => {
-        if (value >= 89) { stopRecording(); return 90; }
+        if (value >= MAX_RECORDING_SECONDS - 1) {
+          stopRecording();
+          return MAX_RECORDING_SECONDS;
+        }
         return value + 1;
       }), 1000);
     } catch (error) {
       clearRecording();
       setRecording("idle");
-      onError((error as Error)?.name === "NotAllowedError" ? "麦克风权限未开启，请在 iPhone 设置中允许 Cockpit 使用麦克风。" : "无法启动麦克风。");
+      onError(microphoneErrorMessage(error));
     }
   }, [available, capabilities.data?.max_audio_bytes, clearRecording, language, onError, onTranscript, recording, stopRecording]);
 

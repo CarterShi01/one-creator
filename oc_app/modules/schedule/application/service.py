@@ -85,12 +85,12 @@ class ScheduleApplication:
         return result if result.get("ok") is False else {"ok": True, "job": result}
 
     async def delete_schedule(self, job_id: str) -> dict:
-        self._owned(job_id)
+        principal = self._owned(job_id)
         result = await self._invoke(self.provider.delete, job_id)
         if result.get("ok") is False:
             return result
-        await asyncio.to_thread(self.ownership.release, job_id)
-        return result
+        await asyncio.to_thread(self.ownership.release, job_id, expected_owner=principal)
+        return {"ok": True, **result}
 
     async def pause_schedule(self, job_id: str, reason: str | None = None) -> dict:
         self._owned(job_id)
@@ -104,7 +104,8 @@ class ScheduleApplication:
 
     async def run_schedule_now(self, job_id: str) -> dict:
         self._owned(job_id)
-        return await self._invoke(self.provider.run_now, job_id)
+        result = await self._invoke(self.provider.run_now, job_id)
+        return result if result.get("ok") is False else {"ok": True, **result}
 
     async def schedule_status(self, job_id: str | None = None) -> dict:
         if job_id:

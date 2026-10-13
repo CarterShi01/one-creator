@@ -28,10 +28,10 @@ export function MobileSessionLauncher({ onChat }: { readonly onChat: () => void 
   const [workspaceRef, setWorkspaceRef] = useState("");
   const [agentRef, setAgentRef] = useState("");
   const workspaces = useQuery({ ...runtimeQueries.workspaces(project), enabled: open && Boolean(project) });
-  const candidates = (workspaces.data?.workspaces ?? []).filter(eligible);
+  const candidates = useMemo(() => (workspaces.data?.workspaces ?? []).filter(eligible), [workspaces.data?.workspaces]);
   const sessions = useMemo(() => (runtime.data?.sessions ?? []).filter(manual).slice(0, 5), [runtime.data?.sessions]);
-  const projects = runtime.data?.projects.filter((row) => row.session_ready) ?? [];
-  const agents = runtime.data?.resources.agents ?? [];
+  const projects = useMemo(() => runtime.data?.projects.filter((row) => row.session_ready) ?? [], [runtime.data?.projects]);
+  const agents = useMemo(() => runtime.data?.resources.agents ?? [], [runtime.data?.resources.agents]);
 
   useEffect(() => {
     if (!open || project || !projects.length) return;
@@ -39,7 +39,7 @@ export function MobileSessionLauncher({ onChat }: { readonly onChat: () => void 
   }, [open, project, projects]);
   useEffect(() => {
     setWorkspaceRef(candidates.length === 1 ? candidates[0]!.workspace_ref : "");
-  }, [project, workspaces.data]);
+  }, [candidates, project]);
   useEffect(() => {
     if (!open || agentRef || !agents.length) return;
     const codex = agents.find((row) => row.harness?.startsWith("codex") || row.name?.toLowerCase().includes("codex"));

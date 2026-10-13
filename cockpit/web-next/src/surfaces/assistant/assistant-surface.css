@@ -37,6 +37,11 @@
 .oc-m7-speak:disabled { cursor: wait; opacity: .65; }
 .oc-m7-chat-empty { display: grid; width: min(100%, 44rem); min-height: 100%; align-content: center; justify-self: center; gap: var(--oc-space-5); padding: var(--oc-space-8) var(--oc-page-gutter) var(--oc-space-12); }
 .oc-m7-chat-empty h2 { margin: 0; font: 620 1.3rem/1.25 var(--oc-font-display); text-align: center; }
+.oc-m7-chat-context { display: grid; width: 100%; gap: var(--oc-space-1); padding: var(--oc-space-3) var(--oc-space-4); border-left: 3px solid var(--oc-color-trace); background: var(--oc-color-trace-soft); }
+.oc-m7-chat-context > span { color: var(--oc-color-trace); font: 650 .62rem/1 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
+.oc-m7-chat-context > strong { font-size: .85rem; }
+.oc-m7-chat-context > code { overflow-wrap: anywhere; font: .65rem/1.4 var(--oc-font-data); }
+.oc-m7-chat-context > small { color: var(--oc-color-steel); line-height: 1.45; }
 .oc-m7-transcript > p { color: var(--oc-color-steel); }
 .oc-m7-progress { font: .7rem/1.4 var(--oc-font-data); }
 .oc-m7-turn-timeline { display: flow-root; width: 100%; }

@@ -100,6 +100,16 @@ def _selftest() -> int:
             f"/bindings/{name}" in by_path
             for name in ("context7", "github-mcp", "playwright")
         ),
+        "Lark binding 经 Information Officer 进入 gateway": "/bindings/lark" in by_path,
+        "Lark 上游不继承 gateway Authorization": (
+            by_path.get("/bindings/lark", {})
+            .get("backends", [{}])[0]
+            .get("mcp", {})
+            .get("targets", [{}])[0]
+            .get("policies", {})
+            .get("requestHeaderModifier", {})
+            .get("remove") == ["authorization"]
+        ),
         "Cointent binding 进入 gateway": "/bindings/cointent" in by_path,
         "每条 binding route 都是单 target": all(
             len(route["backends"][0]["mcp"]["targets"]) == 1

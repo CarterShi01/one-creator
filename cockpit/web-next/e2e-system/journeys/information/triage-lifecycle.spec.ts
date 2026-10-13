@@ -20,6 +20,14 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await page.getByRole("button", { name: new RegExp(eventTitle) }).click();
       await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
       await expect(page.getByText("system-e2e-connector", { exact: true })).toBeVisible();
+      const primaryBox = await page.locator(".oc-floorplan__primary").boundingBox();
+      const pipelineBox = await page.locator(".oc-m6-information__pipeline").boundingBox();
+      const detailBox = await page.locator(".oc-floorplan__detail").boundingBox();
+      expect(primaryBox).not.toBeNull();
+      expect(pipelineBox).not.toBeNull();
+      expect(detailBox).not.toBeNull();
+      expect(pipelineBox!.width).toBeLessThanOrEqual(primaryBox!.width + 1);
+      expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(detailBox!.x + 1);
 
       const delegated = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/information/process");

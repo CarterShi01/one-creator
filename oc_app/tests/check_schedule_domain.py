@@ -1,16 +1,27 @@
 """Schedule keeps provider jobs physical and OC ownership fail-closed."""
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
 
 from oc_app.modules.schedule.domain import CronInvalid
+from oc_app.modules.schedule.application import ScheduleApplication
+from oc_app.modules.schedule.domain import ScheduleActor
 from oc_app.modules.schedule.adapters import jobs, ownership
 
 
 class FakeJobs:
     OUTPUT_DIR = ""
+
+
+class FakeProvider:
+    def run_now(self, job_id):
+        return {"status": "running", "job_id": job_id}
+
+    def delete(self, job_id):
+        return {"deleted": True, "id": job_id}
 
 
 def check() -> None:
@@ -49,8 +60,31 @@ def check() -> None:
             ownership.claim("job-1", "founder")
             assert ownership.owned_by("job-1", "founder")
             assert not ownership.owned_by("job-1", "member")
+            application = ScheduleApplication(
+                FakeProvider(), ownership,
+                actor=lambda: ScheduleActor(
+                    principal_id="founder", permissions=frozenset({"schedule.manage"}),
+                ),
+            )
+            assert asyncio.run(application.run_schedule_now("job-1")) == {
+                "ok": True, "status": "running", "job_id": "job-1",
+            }
+            foreign = ScheduleApplication(
+                FakeProvider(), ownership,
+                actor=lambda: ScheduleActor(
+                    principal_id="member", permissions=frozenset({"schedule.manage"}),
+                ),
+            )
+            try:
+                asyncio.run(foreign.run_schedule_now("job-1"))
+            except KeyError:
+                pass
+            else:
+                raise AssertionError("a different schedule.manage principal controlled another owner's job")
             assert ownership.owner_of("unclaimed") is None
-            ownership.release("job-1")
+            assert asyncio.run(application.delete_schedule("job-1")) == {
+                "ok": True, "deleted": True, "id": "job-1",
+            }
             assert ownership.owner_of("job-1") is None
         finally:
             if prior is None:

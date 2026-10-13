@@ -184,13 +184,20 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
 
     await test.step("C110 两个项目的自动化路由必须预先精确绑定到两台 Pi 机器", async () => {
       await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
-      const response = await boundedGet(page, "/api/runtime-center?limit=100");
-      expect(response, "Runtime Center must respond before real spending begins").toBeDefined();
-      expect(response!.ok()).toBe(true);
-      const center = await response.json() as RuntimeCenterPage;
+      let center: RuntimeCenterPage | undefined;
+      await expect.poll(async () => {
+        const response = await boundedGet(page, "/api/runtime-center?limit=100");
+        if (!response?.ok()) return false;
+        center = await response.json() as RuntimeCenterPage;
+        return true;
+      }, {
+        timeout: 60_000,
+        intervals: [1_000, 2_000, 5_000],
+        message: "真实花费前的只读路由预检应从候选边缘瞬时失败中恢复",
+      }).toBe(true);
       for (const target of targets) {
-        const policy = center.projects.find((item) => item.project === target.project);
-        const runner = center.runners.find((item) => item.runner_ref === target.runnerRef);
+        const policy = center!.projects.find((item) => item.project === target.project);
+        const runner = center!.runners.find((item) => item.runner_ref === target.runnerRef);
         expect(policy).toMatchObject({ enabled: true, default_runner_ref: target.runnerRef, workspace: { machine_ref: target.machineRef, verification: "confirmed" } });
         expect(runner).toMatchObject({ status: "enabled", availability: "ready", machine_ref: target.machineRef, resolved_agent_harness: "pi" });
       }

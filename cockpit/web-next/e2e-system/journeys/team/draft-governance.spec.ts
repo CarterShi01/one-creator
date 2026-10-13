@@ -21,8 +21,20 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       const architect = page.getByRole("button", { name: /architect.*role/i });
       await expect(architect).toBeVisible({ timeout: 10_000 });
       await architect.click();
-      await expect(page.getByRole("button", { name: /look-up-library-docs/ })).toBeVisible();
-      await page.getByRole("button", { name: /look-up-library-docs/ }).click();
+      await expect(page.getByRole("heading", { name: "architect", exact: true })).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C064", step: "team-role-located", visible: "能力全景经过搜索只保留相关 Team/Role；从底部键盘索引选择 architect 后，详情身份自动进入视口",
+        authority: { role: "architect", topology: "Team → Role" }, founder_review: "搜索、图中职责定位和 Role 详情身份是否构成清楚的发现路径",
+      });
+      const tool = page.getByRole("button", { name: /look-up-library-docs/ });
+      await expect(tool).toBeVisible();
+      await tool.scrollIntoViewIfNeeded();
+      await expect(tool).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C064", step: "team-role-capability-located", visible: "architect 详情列出所属 Skill 与 Tool；目标 Tool 完整进入视口并标明调用边界",
+        authority: { role: "architect", capability: "tool:look-up-library-docs", topology: "Team → Role → capability member" }, founder_review: "搜索、图中职责定位和右侧能力成员是否共同构成清楚的发现路径",
+      });
+      await tool.click();
       await expect(page).toHaveURL(/obj=tool%3Alook-up-library-docs/);
       await expect(page.getByRole("heading", { level: 1, name: "look-up-library-docs" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
@@ -45,7 +57,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await card.getByRole("button", { name: "批准晋级" }).click();
 
       const dialog = page.getByRole("alertdialog", { name: "确认团队治理动作" });
-      await expect(dialog).toContainText(`确认 approve · ${title}`);
+      await expect(dialog).toContainText(`确认 批准 · ${title}`);
       await expect(dialog).toContainText("不会在浏览器里直接修改 Team 声明");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C060", step: "explicit-confirmation", visible: "批准前展示二次确认以及 PR/apply 权限边界",
@@ -64,10 +76,15 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(payload.result?.result?.applies_to).toBe("oc_app/capabilities/team/profiles/");
       expect(payload.result?.result?.next_step).toContain("open a pull request");
 
-      await expect(page.getByRole("status")).toContainText("trd_system_e2e_review");
+      const approvalReceipt = page.getByRole("status").filter({ hasText: "批准已记录" });
+      await expect(approvalReceipt).toContainText("trd_system_e2e_review");
+      await expect(approvalReceipt).toContainText("尚未应用 Team 声明");
+      await expect(approvalReceipt).toContainText("提交 PR / apply");
       await expect(card).toHaveCount(0);
+      await approvalReceipt.scrollIntoViewIfNeeded();
+      await expect(approvalReceipt).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C060", step: "approved-with-receipt", visible: "待审卡片消失并展示 Authority 回执",
+        case_id: "C060", step: "approved-with-receipt", visible: "待审卡片消失；Authority 回执明确写出已批准、尚未应用以及下一步 PR/apply",
         authority: { status: "approved", applies_to: "oc_app/capabilities/team/profiles/", declaration_applied: false }, founder_review: "批准结果是否清楚表达下一步仍是 PR/apply，而不是已经上线",
       });
     });
@@ -76,6 +93,9 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await page.reload();
       await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
       await expect(page.locator("article.oc-m8-review-card").filter({ hasText: title })).toHaveCount(0);
+      const emptyDraftQueue = page.getByText("没有待审核 Draft。", { exact: true });
+      await emptyDraftQueue.scrollIntoViewIfNeeded();
+      await expect(emptyDraftQueue).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C060", step: "decision-persisted", visible: "整页刷新后 Draft 不再出现在待审队列",
         authority: { status: "approved", repeat_decision: "unavailable" }, founder_review: "刷新后的队列是否让已处理与待处理边界一目了然",
@@ -118,9 +138,12 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(tasksetId).toMatch(/^tset_/);
       expect(payload.taskset).toMatchObject({ reviewed: true, task_count: 2 });
       await expect(page.getByText(`taskset recorded · ${tasksetId}`, { exact: true })).toBeVisible();
-      await expect(build.locator(".oc-m8-taskset-ledger").getByText(tasksetId, { exact: true })).toBeVisible();
+      const tasksetLedgerRow = build.locator(".oc-m8-taskset-ledger article").filter({ hasText: tasksetId });
+      await expect(tasksetLedgerRow).toContainText("2 tasks");
+      await tasksetLedgerRow.scrollIntoViewIfNeeded();
+      await expect(tasksetLedgerRow).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C061", step: "reviewed-evidence-recorded", visible: "未勾选人工审阅时保存被禁用，确认后任务集进入证据账本并显示真实 ID",
+        case_id: "C061", step: "reviewed-evidence-recorded", visible: "人工确认后任务集进入证据账本，画面显示真实 ID、2 条任务与审阅身份",
         authority: { taskset_id: tasksetId, reviewed: true, task_count: 2, split: ["train", "val"] }, founder_review: "任务内容检查与敏感信息授权是否足够明确，证据账本是否可追溯",
       });
     });
@@ -143,7 +166,10 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(runId).toMatch(/^trun_/);
       expect(payload.run).toMatchObject({ taskset_id: tasksetId, backend: "mock", dry_run: true });
       expect(payload.run?.adopted).not.toBe(true);
-      await expect(page.getByText(`evolution rehearsal · ${runId}`, { exact: true })).toBeVisible();
+      const rehearsalReceipt = page.getByText(`evolution rehearsal · ${runId}`, { exact: true });
+      await expect(rehearsalReceipt).toBeVisible();
+      await rehearsalReceipt.scrollIntoViewIfNeeded();
+      await expect(rehearsalReceipt).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C061", step: "bounded-rehearsal", visible: "预演显示真实运行 ID，页面明确最多 8 个任务、编辑预算 2、Authority ceiling 不提升",
         authority: { run_id: runId, backend: "mock", dry_run: true, max_tasks: 8, edit_budget: 2, adopted: false }, founder_review: "预演与真实优化的区别、成本边界和不自动采用边界是否足够醒目",
@@ -167,14 +193,20 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(payload.run).toMatchObject({ accepted: true, has_proposal: true });
       expect(payload.run?.adopted).not.toBe(true);
       await expect(page.getByText(`evolution started · ${candidateRunId}`, { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "审核", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
+      const candidate = page.locator("article.oc-m8-review-card").filter({ hasText: candidateRunId });
+      await expect(candidate).toContainText("候选待送审");
+      await expect(candidate).toContainText("尚未批准 · 尚未应用");
+      await candidate.scrollIntoViewIfNeeded();
+      await expect(candidate).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C062", step: "candidate-staged", visible: "真实 mock 演化通过 gate 后只形成候选，显示运行 ID，未自动采用",
+        case_id: "C062", step: "candidate-staged", visible: "真实 mock 演化通过 gate 后进入机器候选区；画面显示运行 ID、候选待送审、尚未批准且尚未应用",
         authority: { run_id: candidateRunId, accepted: true, has_proposal: true, adopted: false }, founder_review: "候选与已采用能力是否在视觉和措辞上完全不会混淆",
       });
     });
 
     await test.step("C062 人工送审只生成待审 Draft，不绕过第二次治理判断", async () => {
-      await page.getByRole("link", { name: "审核", exact: true }).click();
       await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
       const candidate = page.locator("article.oc-m8-review-card").filter({ hasText: candidateRunId });
       await expect(candidate).toContainText("research");
@@ -195,7 +227,11 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(candidate).toHaveCount(0);
       const pendingDraft = page.locator("article.oc-m8-review-card").filter({ hasText: draftId });
       await expect(pendingDraft).toContainText("优化 Skill：research");
+      await expect(pendingDraft).toContainText("待人工批准");
+      await expect(pendingDraft).toContainText("尚未应用 Team 声明");
       await expect(pendingDraft.getByRole("button", { name: "批准晋级" })).toBeVisible();
+      await pendingDraft.scrollIntoViewIfNeeded();
+      await expect(pendingDraft).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C062", step: "candidate-promoted-to-pending-draft", visible: "送审后候选进入人工 Draft 队列，仍需再次批准",
         authority: { run_id: candidateRunId, draft_id: draftId, draft_status: "pending", declaration_applied: false }, founder_review: "从候选到待审 Draft 的状态升级是否清晰，是否明确仍未应用",
@@ -226,8 +262,13 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(page).toHaveURL(new RegExp(`team_task=${constructionId}`));
       await expect(page.getByRole("heading", { name: /多次 Session 显示研究结论/ })).toBeVisible();
       await expect(page.getByText("研究结论需要更明确的一手来源与失败关闭规则", { exact: false }).first()).toBeVisible();
+      const origin = page.getByRole("region", { name: "人工判断后进入建设" });
+      await expect(origin).toContainText("该缺口重复出现且影响研究可信度，同意建立能力建设记录。");
+      await expect(origin).toContainText("session://system-e2e/research-review");
+      await origin.scrollIntoViewIfNeeded();
+      await expect(origin).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C063", step: "recommendation-became-construction", visible: "推荐只有填写判断理由后才转为 researcher 能力建设记录，页面自动进入该记录",
+        case_id: "C063", step: "recommendation-became-construction", visible: "推荐经人工判断后转为 researcher 能力建设记录；画面保留判断理由与原始 Session 证据",
         authority: { recommendation_id: "rec_system_e2e_research", status: "building", construction_id: constructionId, draft_created: false }, founder_review: "从 Session 证据、判断理由到建设记录的因果链是否可信且可追溯",
       });
     });
@@ -237,9 +278,13 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(page).toHaveURL(new RegExp(`team_task=${constructionId}`));
       await expect(page.getByRole("heading", { name: /多次 Session 显示研究结论/ })).toBeVisible();
       await expect(page.getByText("记录版本 2", { exact: true })).toBeVisible();
-      await expect(page.getByRole("alert")).toContainText("助手启动失败");
+      await expect(page.getByText(constructionId, { exact: true })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "建设记录已保存；团队助手未启动" })).toContainText("连接执行 Provider 后可继续发送要求");
+      const recordHeading = page.locator(".oc-acq-record-heading");
+      await recordHeading.scrollIntoViewIfNeeded();
+      await expect(recordHeading).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C063", step: "construction-persisted", visible: "整页刷新后恢复同一个能力建设记录及版本",
+        case_id: "C063", step: "construction-persisted", visible: "整页刷新后恢复同一个建设记录 ID 与版本；助手未启动被说明为不影响记录，并给出连接 Provider 的下一步",
         authority: { construction_id: constructionId, revision: 2, assistant: "failed honestly; no provider" }, founder_review: "刷新恢复后能否立即理解当前建设状态、助手失败原因和下一步",
       });
     });

@@ -26,6 +26,10 @@ def _timeout_from_environment() -> float:
         return 0.0
 
 
+def _environment_or_default(name: str, default: str) -> str:
+    return os.environ.get(name, "").strip() or default
+
+
 class OpenAISpeechProvider:
     def __init__(self, *, api_key: str = "", base_url: str = "https://api.openai.com",
                  transcription_model: str = "gpt-4o-transcribe",
@@ -44,10 +48,16 @@ class OpenAISpeechProvider:
         key = os.environ.get("OC_SPEECH_OPENAI_API_KEY", "").strip()
         return cls(
             api_key=key if provider in {"openai", ""} else "",
-            base_url=os.environ.get("OC_SPEECH_OPENAI_BASE_URL", "https://api.openai.com"),
-            transcription_model=os.environ.get("OC_SPEECH_TRANSCRIBE_MODEL", "gpt-4o-transcribe"),
-            tts_model=os.environ.get("OC_SPEECH_TTS_MODEL", "gpt-4o-mini-tts"),
-            default_voice=os.environ.get("OC_SPEECH_TTS_VOICE", "marin"),
+            base_url=_environment_or_default(
+                "OC_SPEECH_OPENAI_BASE_URL", "https://api.openai.com",
+            ),
+            transcription_model=_environment_or_default(
+                "OC_SPEECH_TRANSCRIBE_MODEL", "gpt-4o-transcribe",
+            ),
+            tts_model=_environment_or_default(
+                "OC_SPEECH_TTS_MODEL", "gpt-4o-mini-tts",
+            ),
+            default_voice=_environment_or_default("OC_SPEECH_TTS_VOICE", "marin"),
             timeout_seconds=_timeout_from_environment(),
         )
 

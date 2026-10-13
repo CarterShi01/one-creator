@@ -268,6 +268,47 @@ function runResidentCapture(appBase, runId) {
   });
 }
 
+function runResidentGoal(appBase, runId) {
+  return new Promise((resolveAction, rejectAction) => {
+    const name = "Resident approved Goal write";
+    const child = spawn(join(repo, ".venv/bin/python"), [
+      join(here, "resident_goal.py"), "--app", appBase, "--run-id", runId,
+    ], {
+      cwd: repo,
+      env: safeEnvironment({
+        PYTHONPATH: `${repo}:${contextureSource}`,
+        OC_TOKEN: handToken,
+      }),
+      detached: false,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const tail = [];
+    const stdout = [];
+    processTails.set(name, tail);
+    const remember = (chunk) => {
+      for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
+        tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
+        if (tail.length > 80) tail.shift();
+      }
+    };
+    child.stdout.on("data", (chunk) => { stdout.push(String(chunk)); remember(chunk); });
+    child.stderr.on("data", remember);
+    child.once("exit", (code, signal) => {
+      if (code !== 0) {
+        rejectAction(new Error(`Resident Goal write exited (${code ?? signal}): ${tail.slice(-8).join(" | ")}`));
+        return;
+      }
+      try {
+        const lines = stdout.join("").split(/\r?\n/).filter(Boolean);
+        resolveAction(JSON.parse(lines.at(-1) ?? "{}"));
+      } catch (error) {
+        rejectAction(new Error(`Resident Goal write returned an invalid receipt: ${String(error.message ?? error)}`));
+      }
+    });
+    children.push({ name, child });
+  });
+}
+
 async function captureResidentReceipt(appBase, runId) {
   let failure;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -405,9 +446,18 @@ function kanboardWire() {
   const informationSessions = new Map();
   const automationSessions = new Map();
   const residentRuns = new Map();
+  const scheduleJobs = new Map();
+  const scheduleRuns = new Map();
   let nextResidentRun = 1;
   let nextExecutionContextRun = 1;
   let nextAutomationSession = 1;
+  let nextScheduleJob = 1;
+
+  const nextScheduleAt = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const scheduleEnvelope = (response, status, result) => {
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: status < 400, ...(status < 400 ? { result } : { error: result }) }));
+  };
 
   const residentEvent = (run, event, payload) => {
     const event_id = `event_${run.events.length + 1}`;
@@ -543,6 +593,133 @@ function kanboardWire() {
       for await (const chunk of request) chunks.push(chunk);
       return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     };
+    if (requestUrl.pathname.startsWith("/v1/schedules")) {
+      if (request.headers.authorization !== "Bearer synthetic-schedule-wire-key") {
+        scheduleEnvelope(response, 401, { code: "unauthorized", message: "invalid schedule provider credential" });
+        return;
+      }
+      if (requestUrl.pathname === "/v1/schedules/status" && request.method === "GET") {
+        scheduleEnvelope(response, 200, {
+          provider: "hermes-cron", instance_id: "cron-hermes-system-e2e",
+          lifecycle: "persistent", timezone: "Asia/Shanghai",
+          ticker: { alive: true, last_tick_at: Math.floor(Date.now() / 1000) },
+          running_here: {},
+        });
+        return;
+      }
+      if (requestUrl.pathname === "/v1/schedules" && request.method === "GET") {
+        scheduleEnvelope(response, 200, [...scheduleJobs.values()]);
+        return;
+      }
+      if (requestUrl.pathname === "/v1/schedules" && request.method === "POST") {
+        const body = await jsonBody();
+        const id = `system-e2e-cron-${String(nextScheduleJob++).padStart(2, "0")}`;
+        const job = {
+          id, name: String(body.name ?? id), prompt: String(body.prompt ?? ""),
+          schedule: String(body.schedule ?? ""), schedule_display: String(body.schedule ?? ""),
+          enabled: true, state: "idle", next_run_at: nextScheduleAt(),
+          last_run_at: null, last_status: null, last_error: null,
+          profile: "oc-cockpit", model: body.model || null,
+          provider: body.provider || "contract-wire", deliver: body.deliver || "local",
+          skills: Array.isArray(body.skills) ? body.skills : [], no_agent: false,
+        };
+        scheduleJobs.set(id, job);
+        scheduleRuns.set(id, []);
+        scheduleEnvelope(response, 201, job);
+        return;
+      }
+      const scheduleOutput = /^\/v1\/schedules\/([^/]+)\/outputs\/([^/]+)$/.exec(requestUrl.pathname);
+      if (scheduleOutput && request.method === "GET") {
+        const jobId = decodeURIComponent(scheduleOutput[1]);
+        const filename = decodeURIComponent(scheduleOutput[2]);
+        const run = (scheduleRuns.get(jobId) ?? []).find((item) => item.filename === filename);
+        if (!run) scheduleEnvelope(response, 404, { code: "not-found", message: "schedule output not found" });
+        else scheduleEnvelope(response, 200, { job_id: jobId, filename, content: run.content, snippet: run.snippet, usage: run.usage });
+        return;
+      }
+      const scheduleHistory = /^\/v1\/schedules\/([^/]+)\/runs$/.exec(requestUrl.pathname);
+      if (scheduleHistory && request.method === "GET") {
+        const jobId = decodeURIComponent(scheduleHistory[1]);
+        if (!scheduleJobs.has(jobId)) {
+          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
+          return;
+        }
+        const allRuns = scheduleRuns.get(jobId) ?? [];
+        const offset = Math.max(0, Number(requestUrl.searchParams.get("offset") ?? 0));
+        const limit = Math.max(1, Number(requestUrl.searchParams.get("limit") ?? 50));
+        scheduleEnvelope(response, 200, {
+          job_id: jobId,
+          runs: allRuns.slice(offset, offset + limit).map(({ content: _content, snippet: _snippet, ...entry }) => entry),
+          total: allRuns.length,
+          offset,
+        });
+        return;
+      }
+      const scheduleAction = /^\/v1\/schedules\/([^/]+)\/(pause|resume|run)$/.exec(requestUrl.pathname);
+      if (scheduleAction && request.method === "POST") {
+        await jsonBody();
+        const jobId = decodeURIComponent(scheduleAction[1]);
+        const operation = scheduleAction[2];
+        const job = scheduleJobs.get(jobId);
+        if (!job) {
+          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
+          return;
+        }
+        if (operation === "pause") {
+          Object.assign(job, { enabled: false, state: "disabled", next_run_at: null });
+          scheduleEnvelope(response, 200, job);
+          return;
+        }
+        if (operation === "resume") {
+          Object.assign(job, { enabled: true, state: "idle", next_run_at: nextScheduleAt() });
+          scheduleEnvelope(response, 200, job);
+          return;
+        }
+        const now = new Date();
+        const filename = `run-${String((scheduleRuns.get(jobId) ?? []).length + 1).padStart(2, "0")}.md`;
+        const content = "# Cron Hermes 运行结果\n\n**Model:** contract-wire\n**Provider:** system-e2e\n**Total tokens:** 128\n\n## Response\n\n定时任务已在独立 Cron Session 中完成，并保留了可按需读取的运行产物。\n";
+        const run = {
+          filename, size: Buffer.byteLength(content), modified: now.getTime() / 1000,
+          usage: { model: "contract-wire", provider: "system-e2e", total_tokens: 128, duration_seconds: 1.25 },
+          content, snippet: "定时任务已在独立 Cron Session 中完成。",
+        };
+        scheduleRuns.get(jobId).unshift(run);
+        Object.assign(job, {
+          state: "idle", last_run_at: now.toISOString(), last_status: "completed",
+          next_run_at: nextScheduleAt(), last_session_ref: `omnigent-session://cron-${jobId}-01`,
+        });
+        scheduleEnvelope(response, 200, { status: "running", job_id: jobId });
+        return;
+      }
+      const scheduleJob = /^\/v1\/schedules\/([^/]+)$/.exec(requestUrl.pathname);
+      if (scheduleJob) {
+        const jobId = decodeURIComponent(scheduleJob[1]);
+        const job = scheduleJobs.get(jobId);
+        if (!job) {
+          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
+          return;
+        }
+        if (request.method === "GET") {
+          scheduleEnvelope(response, 200, job);
+          return;
+        }
+        if (request.method === "PATCH") {
+          const body = await jsonBody();
+          Object.assign(job, body.updates ?? {});
+          job.schedule_display = job.schedule;
+          job.next_run_at = job.enabled ? nextScheduleAt() : null;
+          scheduleEnvelope(response, 200, job);
+          return;
+        }
+        if (request.method === "DELETE") {
+          scheduleJobs.delete(jobId);
+          scheduleEnvelope(response, 200, { deleted: true, id: jobId });
+          return;
+        }
+      }
+      scheduleEnvelope(response, 404, { code: "not-found", message: "unknown schedule provider route" });
+      return;
+    }
     if (requestUrl.pathname === "/open-apis/auth/v3/tenant_access_token/internal" && request.method === "POST") {
       await jsonBody();
       response.writeHead(200, { "content-type": "application/json" });
@@ -714,6 +891,14 @@ function kanboardWire() {
         run.status = "awaiting_approval";
         run.pending_approval_id = "approval_resident_1";
         residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "允许本次写入 Founder review 收据", choices: ["once", "session", "deny"] });
+      } else if (run.scenario === "goal") {
+        residentEvent(run, "reasoning.delta", { delta: "先读取现有 Area，再把 Goal 草案交给 Founder 裁决。" });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", arguments: { ref: "goal/list-areas" } });
+        residentEvent(run, "tool.done", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", output: { active_area: "quality" } });
+        residentEvent(run, "message.delta", { delta: "Goal 草案\n标题：Founder 批准的 Goal\n领域：质量与可靠性\n期限：2099-Q4\n验收：批准回执与 Goal Authority 事实都能在 Cockpit 中复核。" });
+        run.status = "awaiting_approval";
+        run.pending_approval_id = "approval_goal_1";
+        residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "批准创建 Goal「Founder 批准的 Goal」；尚未写入 Authority", choices: ["once", "session", "deny"] });
       } else if (run.scenario === "clarification") {
         run.status = "awaiting_clarification";
         run.pending_clarification_id = "clarification_resident_1";
@@ -738,17 +923,24 @@ function kanboardWire() {
         run.pending_approval_id = null;
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
-        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: "notebook/capture" } });
+        const isGoal = run.scenario === "goal";
+        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "goal/upsert-goal" : "notebook/capture" } });
         // The panel's provider proxy has a bounded response timeout. A real
         // provider acknowledges an approved action before its asynchronous
         // tool completes, so keep that wire truth here too.
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify({ ok: true, status: run.status }));
-        void captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id).then((notebook) => {
-          residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: "receipt_system_e2e_assistant", notebook } });
-          residentEvent(run, "message.delta", { delta: "已完成本次 Founder review 演练，并保留可追溯收据。" });
+        const action = isGoal
+          ? runResidentGoal(`http://127.0.0.1:${ports.app}`, run.run_id)
+          : captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id);
+        void action.then((result) => {
+          const message = isGoal
+            ? "Goal 已经 Founder 批准并写入 Authority；现在可以在目标页复核。"
+            : "已完成本次 Founder review 演练，并保留可追溯收据。";
+          residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: isGoal ? "receipt_system_e2e_goal" : "receipt_system_e2e_assistant", result } });
+          residentEvent(run, "message.delta", { delta: message });
           residentEvent(run, "usage.final", { total_tokens: 128 });
-          finishResident(run, "completed", "已完成本次 Founder review 演练，并保留可追溯收据。");
+          finishResident(run, "completed", message);
         }).catch((error) => {
           residentEvent(run, "run.failed", { error: String(error) });
           finishResident(run, "failed", "");
@@ -780,7 +972,7 @@ function kanboardWire() {
           ? `run_execution_context_${String(nextExecutionContextRun++).padStart(2, "0")}`
           : `run_resident_${String(nextResidentRun++).padStart(2, "0")}`;
         const message = String(body.input ?? "");
-        const scenario = message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
+        const scenario = message.includes("Goal") ? "goal" : message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
         const run = {
           run_id, session_id: String(body.session_id), status: "running", metadata: body.metadata,
           scenario, events: [], stream: null, last_event_id: null,
@@ -945,6 +1137,8 @@ try {
       // The isolated wire fixture still accepts both loopback authorities.
       OC_HERMES_ASSISTANT_URL: `http://localhost:${ports.provider}`,
       OC_HERMES_ASSISTANT_KEY: "synthetic-resident-wire-key",
+      OC_HERMES_SCHEDULE_URL: `http://127.0.0.1:${ports.provider}`,
+      OC_HERMES_SCHEDULE_KEY: "synthetic-schedule-wire-key",
       OC_HANDS_PROVIDER: "omnigent",
       OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
       OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",

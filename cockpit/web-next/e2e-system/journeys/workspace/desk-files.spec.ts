@@ -88,7 +88,10 @@ test("J08 Persona 在个人 Desk 完成目录、文件、移动、回收与恢�
         && new URL(response.url()).pathname === "/api/desk/trash", { timeout: 60_000 });
       await page.getByRole("button", { name: `回收 ${movedName}` }).click();
       expect((await trashed).status()).toBe(200);
-      await expect(page.getByText("本次会话可撤销")).toBeVisible();
+      const undo = page.getByText("本次会话可撤销");
+      await expect(undo).toBeVisible();
+      await expect(undo).toBeInViewport();
+      await expect(page.getByRole("button", { name: "恢复", exact: true })).toBeInViewport();
       await expect(page.getByRole("button", { name: new RegExp(movedName) })).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C073", step: "trashed-with-visible-receipt", visible: "文件从列表消失，页面显示本次会话可用的恢复入口",

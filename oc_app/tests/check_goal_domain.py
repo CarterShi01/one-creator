@@ -98,8 +98,14 @@ async def check() -> None:
 
         created = await api.invoke("goal/upsert-area", {
             "slug": "writing", "why": "Writing makes the important reasoning inspectable.",
+            "request_id": "create-writing-area",
         })
-        assert created["created"] is True and created["status"] == "paused"
+        assert created["created"] is True and created["deduped"] is False and created["status"] == "paused"
+        replayed = await api.invoke("goal/upsert-area", {
+            "slug": "writing", "why": "Writing makes the important reasoning inspectable.",
+            "request_id": "create-writing-area",
+        })
+        assert replayed["created"] is False and replayed["deduped"] is True and replayed["revision"] == 1
         revised = await api.invoke("goal/upsert-area", {
             "slug": "writing", "why": "Writing keeps important reasoning inspectable.",
             "expected_revision": 1,

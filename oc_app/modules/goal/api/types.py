@@ -17,6 +17,7 @@ ObjectName = Annotated[str, Field(pattern=r"^[A-Z][A-Za-z]{1,30}$")]
 Criteria = Annotated[list[Criterion], Field(min_length=1)]
 ObjectNames = Annotated[list[ObjectName], Field(min_length=1, max_length=12)]
 Revision = Annotated[int, Field(ge=1)]
+RequestId = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "Horizon",
     "ObjectName",
     "ObjectNames",
+    "RequestId",
     "Revision",
     "Slug",
     "Standard",

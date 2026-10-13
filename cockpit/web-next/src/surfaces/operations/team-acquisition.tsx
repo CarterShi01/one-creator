@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SpacePage } from "@oc/contract/experience";
-import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft, TeamAssistantDescriptor, TeamAssistantRun } from "@oc/contract/team-acquisition";
+import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft, TeamAssistantDescriptor, TeamAssistantRun, TeamLearningRecommendation } from "@oc/contract/team-acquisition";
 import { acquisitionApi, acquisitionKeys, operationsApi, queryKeys } from "@/query";
 import { currentPatch, errorText } from "./team-shared";
 import "./team-acquisition.css";
@@ -82,6 +82,7 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
   return <aside className="oc-acq-assistant" aria-label="团队助手">
     <header><div><span>TEAM HERMES</span><h3>团队助手</h3></div><b data-state={available ? "ready" : "offline"}>{available ? "可协作" : "未连接"}</b></header>
     <p className="oc-acq-assistant-detail">{status.data?.assistant?.detail ?? "正在读取协作环境…"}</p>
+    {task.assistant?.status === "failed" && !current ? <section className="oc-acq-assistant-unavailable" role="status"><strong>建设记录已保存；团队助手未启动</strong><p>{task.assistant.error || "当前协作环境暂时不可达。"}。连接执行 Provider 后可继续发送要求。</p></section> : null}
     {status.data?.assistant.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
     <div className="oc-acq-messages" aria-live="polite">
       {visibleMessages.map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{row.content}</p></article>)}
@@ -94,7 +95,7 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
       {current.pending_clarify_id ? <><label>补充必要信息<textarea value={answer} onChange={(event) => setAnswer(event.target.value)} /></label><button disabled={!answer.trim() || mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "clarify", pending_id: current.pending_clarify_id!, response: answer }))}>回复并继续</button></> : null}
       {current.pending_approval_id ? <div className="oc-acq-actions"><button disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "approve", choice: "once" }))}>允许这次工具操作</button><button disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "approve", choice: "deny" }))}>拒绝</button></div> : null}
       {!terminal ? <button className="oc-acq-quiet" disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "stop" }))}>停止本次执行</button> : null}
-    </section> : task.assistant?.status === "failed" ? <p role="alert">助手启动失败：{task.assistant.error || "当前暂时不可达，可直接再次发送目标。"}</p> : null}
+    </section> : null}
     <form className="oc-acq-message-box" onSubmit={send}><label>补充要求<textarea rows={3} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={4000} placeholder="例如：只使用已有工具，先给我一个最小方案" /></label><button disabled={!available || mutation.isPending || !message.trim() || Boolean(current && !terminal)}>发送</button></form>
     {status.isError || session.isError || run.isError || mutation.isError ? <p role="alert">{errorText(status.error ?? session.error ?? run.error ?? mutation.error)}</p> : null}
   </aside>;
@@ -182,14 +183,15 @@ function InlineGovernance({ task, draft }: { readonly task: AcquisitionTask; rea
   </section>;
 }
 
-function ConstructionRecord({ task, busy, act, sourceRows, onBack }: { readonly task: AcquisitionTask; readonly busy: boolean; readonly act: Act; readonly sourceRows: readonly { readonly id: string; readonly label: string; readonly status: string; readonly search: boolean }[]; readonly onBack: () => void }) {
+function ConstructionRecord({ task, origin, busy, act, sourceRows, onBack }: { readonly task: AcquisitionTask; readonly origin: TeamLearningRecommendation | undefined; readonly busy: boolean; readonly act: Act; readonly sourceRows: readonly { readonly id: string; readonly label: string; readonly status: string; readonly search: boolean }[]; readonly onBack: () => void }) {
   const candidate = task.candidates[0];
   const change = task.changes?.at(-1);
   const validations = task.validations?.filter((item) => !change || item.change_digest === change.change_digest) ?? [];
   const draft = task.drafts?.find((item) => item.draft_id === task.current_draft_id) ?? task.drafts?.at(-1);
   return <div className="oc-acq-workspace">
-    <header className="oc-acq-record-heading"><button className="oc-acq-back" type="button" onClick={onBack}>← 能力建设</button><div><span>{goalLabel[task.goal] ?? "能力建设"}{task.target_role ? ` · ${task.target_role}` : ""}</span><h2>{task.title}</h2><p>{task.brief}</p></div><aside><b>{task.status === "paused" ? "已暂停自动推进" : task.pending_action}</b><small>记录版本 {task.revision}</small><button className="oc-acq-quiet" disabled={busy} type="button" onClick={() => act(task.status === "paused" ? "已从最新结果继续" : "已暂停自动推进", () => acquisitionApi.control(task.task_id, task.status === "paused" ? "resume" : "pause", task.revision, task.controller_generation))}>{task.status === "paused" ? "继续推进" : "暂停推进"}</button></aside></header>
+    <header className="oc-acq-record-heading"><button className="oc-acq-back" type="button" onClick={onBack}>← 能力建设</button><div><span>{goalLabel[task.goal] ?? "能力建设"}{task.target_role ? ` · ${task.target_role}` : ""}</span><h2>{task.title}</h2><p>{task.brief}</p></div><aside><b>{task.status === "paused" ? "已暂停自动推进" : task.pending_action}</b><small>记录版本 {task.revision}</small><code>{task.task_id}</code><button className="oc-acq-quiet" disabled={busy} type="button" onClick={() => act(task.status === "paused" ? "已从最新结果继续" : "已暂停自动推进", () => acquisitionApi.control(task.task_id, task.status === "paused" ? "resume" : "pause", task.revision, task.controller_generation))}>{task.status === "paused" ? "继续推进" : "暂停推进"}</button></aside></header>
     <EvidenceRail task={task} />
+    {origin ? <section className="oc-acq-origin" aria-labelledby="acquisition-origin-title"><header><span>SESSION 学习来源</span><strong id="acquisition-origin-title">人工判断后进入建设</strong></header><p>{origin.rationale}</p><dl><div><dt>判断理由</dt><dd>{origin.decision?.reason || "未记录"}</dd></div><div><dt>判断人</dt><dd>{origin.decision?.by || "未记录"}</dd></div><div><dt>来源证据</dt><dd>{origin.evidence_refs.length ? origin.evidence_refs.map((ref) => <code key={ref}>{ref}</code>) : "未标注"}</dd></div></dl></section> : null}
     <div className="oc-acq-record-columns"><main className="oc-acq-record-main">
       <section className="oc-acq-result-summary"><span>当前结果</span><h3>{change ? `建议准备 ${change.name}` : candidate ? `已找到 ${task.candidate_count} 个可复用方案` : "正在检查现有能力与历史记录"}</h3><p>{change ? change.description : candidate ? "助手会比较来源、适配成本和验证证据。默认只突出当前推荐方案。" : "结果会直接出现在这里；无需先选择 Provider 或填写接入参数。"}</p></section>
       {change ? <section className="oc-acq-change" data-state={change.status}><header><span>建议改动</span><b>{change.status === "submitted" ? "已送审" : "已准备"}</b></header><h3>{change.kind} · {change.name}</h3><p>影响对象：{change.target_role || "团队通用或待确认"}</p><dl><div><dt>改动版本</dt><dd>{change.change_digest.slice(0, 12)}</dd></div><div><dt>材料</dt><dd>{change.proposal.adaptation?.files?.length ?? 0} 个文件</dd></div></dl>{validations.length ? <div className="oc-acq-validations"><h4>目标环境验证</h4>{validations.map((validation) => <article key={validation.validation_id}><b>{statusLabel[validation.outcome ?? validation.status] ?? validation.outcome ?? validation.status}</b><p>{validation.summary}</p><small>{validation.target_hand} · {validation.provider_run_ref}</small></article>)}</div> : <p className="oc-acq-awaiting">等待在目标 Hand 完成代表任务验证。</p>}{change.draft_id ? <p className="oc-acq-review-ready">审核单 {change.draft_id} 已进入统一审核。</p> : null}</section> : null}
@@ -212,6 +214,7 @@ export function AcquisitionWorkbench({ page, taskId, onNavigate }: { readonly pa
   const sourceQuery = useQuery({ queryKey: acquisitionKeys.sources, queryFn: ({ signal }) => acquisitionApi.sources(signal) });
   const tasks = useQuery({ queryKey: acquisitionKeys.list, queryFn: ({ signal }) => acquisitionApi.list(signal) });
   const selected = useQuery({ queryKey: acquisitionKeys.task(taskId), queryFn: ({ signal }) => acquisitionApi.get(taskId, signal), enabled: Boolean(taskId), refetchInterval: (query) => ["queued", "running"].includes(query.state.data?.task.assistant?.status ?? "") ? 2000 : false });
+  const learning = useQuery({ queryKey: acquisitionKeys.learning, queryFn: ({ signal }) => acquisitionApi.learning(signal), enabled: Boolean(taskId) });
   const [brief, setBrief] = useState("");
   const [targetRole, setTargetRole] = useState("");
   const [receipt, setReceipt] = useState("");
@@ -219,6 +222,7 @@ export function AcquisitionWorkbench({ page, taskId, onNavigate }: { readonly pa
   const act: Act = (label, action) => mutation.mutate({ label, action });
   const failure = tasks.error ?? sourceQuery.error ?? (taskId ? selected.error : null);
   const rows = tasks.data?.tasks ?? [];
+  const origin = learning.data?.recommendations.find((item) => item.construction_id === taskId);
   const start = (event: FormEvent) => { event.preventDefault(); const requestKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`; act("建设目标已保存，助手已开始准备", () => acquisitionApi.start(brief, targetRole, requestKey)); };
   return <section className="oc-acquisition" aria-label="能力建设">
     {failure ? <div className="oc-acq-error" role="alert"><p>{errorText(failure)}</p><button type="button" onClick={() => void client.invalidateQueries({ queryKey: acquisitionKeys.all })}>重新读取</button></div> : null}
@@ -227,6 +231,6 @@ export function AcquisitionWorkbench({ page, taskId, onNavigate }: { readonly pa
       <form className="oc-acq-create" onSubmit={start}><label>建设目标<textarea required rows={4} value={brief} onChange={(event) => setBrief(event.target.value)} maxLength={4000} autoFocus placeholder="例如：帮 Researcher 补上资料核验能力，优先使用已有工具。也可以直接粘贴一个仓库链接。" /></label><footer><label>影响对象<select value={targetRole} onChange={(event) => setTargetRole(event.target.value)}><option value="">团队通用或由助手判断</option>{page.team.portal?.roster.map((role) => <option key={role.name} value={role.name}>{role.name}</option>)}</select></label><button disabled={mutation.isPending || !brief.trim()}>开始准备 →</button></footer></form>
       <ConstructionList rows={rows} pending={tasks.isPending} onOpen={(id) => onNavigate(currentPatch({ team_task: id }))} />
       <details className="oc-acq-connections"><summary>来源与工具</summary><div>{sourceQuery.data?.sources.map((source) => <span key={source.id}><b>{source.label}</b>{source.status === "ready" ? "可用" : "未连接"}</span>)}{sourceQuery.data?.checkers.map((checker) => <span key={checker.id}><b>{checker.label}</b>{checker.status === "ready" ? "可用" : "未安装"}</span>)}{sourceQuery.data?.executors.map((executor) => <span key={executor.id}><b>{executor.label}</b>{executor.status === "ready" ? "可用" : "未连接"} · {executor.supports_cancel ? "可取消" : "不可取消"} · {executor.supports_resume ? "可恢复" : "重新运行"}</span>)}</div></details>
-    </> : selected.data ? <ConstructionRecord key={taskId} task={selected.data.task} busy={mutation.isPending} act={act} sourceRows={sourceQuery.data?.sources ?? []} onBack={() => { setReceipt(""); onNavigate(currentPatch({ team_task: null })); }} /> : <p>正在读取能力建设…</p>}
+    </> : selected.data ? <ConstructionRecord key={taskId} task={selected.data.task} origin={origin} busy={mutation.isPending} act={act} sourceRows={sourceQuery.data?.sources ?? []} onBack={() => { setReceipt(""); onNavigate(currentPatch({ team_task: null })); }} /> : <p>正在读取能力建设…</p>}
   </section>;
 }

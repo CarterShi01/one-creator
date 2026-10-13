@@ -75,7 +75,9 @@ export async function archiveRuntimeSessions(page: Page, refs: readonly string[]
     expect(archiveStatus).toBeLessThan(300);
     await expect(card).toHaveCount(0);
   }
-  await search.fill("");
+  // Ending the last visible Session legitimately switches Runtime Center to
+  // its empty state, where the search control is no longer rendered.
+  if (await search.isVisible().catch(() => false)) await search.fill("");
 }
 
 /** Clean only interrupted artifacts created by this Full E2E suite. */
@@ -170,9 +172,12 @@ async function runRealSessionOnce(
   const hostLabel = primaryVisibleLabel(await hostOption.innerText());
   await hostOption.click();
   await expect(hostChip, `${target.label} Host selection must settle before Agent inventory is read`)
-    .toContainText(hostLabel);
+    .toHaveAccessibleName(new RegExp(hostLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
   const agentSelect = studio.getByTestId("new-chat-landing-agent-select");
+  await expect(agentSelect, `${target.label} Agent inventory must replace its visible loading state`)
+    .toBeVisible({ timeout: 120_000 });
+  await expect(agentSelect).toBeEnabled({ timeout: 120_000 });
   await agentSelect.click();
   const agentOption = studio.getByTestId(`new-chat-landing-agent-${target.agentId}`);
   if (!await agentOption.isVisible({ timeout: 1_000 }).catch(() => false)) {
@@ -182,44 +187,61 @@ async function runRealSessionOnce(
   const agentLabel = primaryVisibleLabel(await agentOption.innerText());
   await agentOption.click();
   await expect(agentSelect, `${target.label} Agent selection must settle before configuration`)
-    .toContainText(agentLabel);
+    .toHaveAccessibleName(new RegExp(agentLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
   if (target.harness === "codex-native") {
     const modelLabel = process.env.OC_E2E_CODEX_MODEL_LABEL?.trim() || "GPT-5.6-Sol";
     let selected = false;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      await studio.getByTestId("new-chat-landing-config-gear").click();
-      const model = studio.getByTestId("new-chat-landing-config-model");
-      await model.click();
-      const search = studio.getByTestId("new-chat-landing-config-model-search");
-      if (await search.isVisible({ timeout: 1_000 }).catch(() => false)) await search.fill(modelLabel);
-      const option = studio.getByText(modelLabel, { exact: true }).last();
+      await agentSelect.click();
+      const configure = studio.getByTestId(`new-chat-landing-agent-config-${target.agentId}`);
+      if (!await configure.isVisible({ timeout: 1_000 }).catch(() => false)) {
+        const customAgents = studio.getByTestId("new-chat-landing-custom-agents");
+        if (await customAgents.isVisible({ timeout: 1_000 }).catch(() => false)) await customAgents.click();
+      }
+      await configure.click();
+      const models = studio.getByTestId("new-chat-landing-agent-models");
+      await expect(models).toBeVisible();
+      const option = models.getByRole("menuitemcheckbox", { name: modelLabel, exact: true });
       if (await option.isVisible({ timeout: 30_000 }).catch(() => false)) {
         await option.click();
-        await expect(model).toContainText(modelLabel);
-        await studio.getByTestId("new-chat-landing-config-save").click();
+        await expect(option).toBeChecked();
+        await studio.keyboard.press("Escape");
+        await expect(agentSelect).toHaveAccessibleName(new RegExp(modelLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
         selected = true;
         break;
       }
       await studio.keyboard.press("Escape");
-      await studio.getByTestId("new-chat-landing-config-cancel").click();
     }
     expect(selected, `Studio must offer the verified Codex model ${modelLabel} after visible retries`).toBe(true);
   }
 
   const workspaceChip = studio.getByTestId("new-chat-landing-workspace-chip");
-  const workspaceLabel = target.workspace.replace(/\/+$/, "").split("/").at(-1) ?? target.workspace;
   let workspaceSelected = false;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await workspaceChip.click();
+    await studio.getByTestId("new-chat-landing-workspace-open-folder").click();
     const pathInput = studio.getByTestId("workspace-picker-path-input");
+    await expect(pathInput).toBeVisible();
     await pathInput.fill(target.workspace);
-    if (await pathInput.isVisible().catch(() => false)) await pathInput.press("Enter");
-    workspaceSelected = await workspaceChip.getByText(workspaceLabel, { exact: false })
-      .isVisible({ timeout: 10_000 }).catch(() => false);
+    await pathInput.press("Enter");
+    const useFolder = studio.getByTestId("workspace-picker-select");
+    await expect(useFolder).toBeEnabled({ timeout: 30_000 });
+    await useFolder.click();
+    workspaceSelected = await workspaceChip.getAttribute("aria-label")
+      .then((value) => value === `Working directory: ${target.workspace}`);
     if (workspaceSelected) break;
   }
   expect(workspaceSelected, `${target.label} Workspace must settle after visible picker retries`).toBe(true);
+  await expect(hostChip, `${target.label} Host must not drift while the Workspace settles`)
+    .toHaveAccessibleName(new RegExp(hostLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  await expect(agentSelect, `${target.label} Agent must not drift while the Workspace settles`)
+    .toHaveAccessibleName(new RegExp(agentLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  if (target.harness === "codex-native") {
+    const modelLabel = process.env.OC_E2E_CODEX_MODEL_LABEL?.trim() || "GPT-5.6-Sol";
+    await expect(agentSelect, `${target.label} explicit model must survive Workspace selection`)
+      .toHaveAccessibleName(new RegExp(modelLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
 
   const challenges = {
     core: { expression: "17 加 25", answer: "42" },

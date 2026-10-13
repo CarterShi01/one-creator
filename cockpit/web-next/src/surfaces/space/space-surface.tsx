@@ -31,6 +31,21 @@ function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocke
 const intentKind: Record<ProjectIntentNode["kind"], string> = {
   intent: "意图", constraint: "约束", assumption: "假设", decision: "决定", evidence: "证据",
 };
+const intentState: Record<ProjectIntentNode["state"], string> = {
+  proposed: "待确认", accepted: "已确认", rejected: "已否决", superseded: "已替代", archived: "已归档",
+};
+const intentTruth: Record<NonNullable<ProjectIntentNode["truth"]>, string> = {
+  unknown: "未验证", supported: "证据支持", refuted: "证据反驳",
+};
+const goalStatus: Record<GoalCard["status"], string> = {
+  active: "进行中", done: "已完成", dropped: "已放弃",
+};
+const areaStatus: Record<SpaceIndexPage["areas"][number]["status"], string> = {
+  active: "启用", paused: "暂停", archived: "归档",
+};
+const mismatchLevel: Record<NonNullable<SpaceIndexPage["areas"][number]["level"]>, string> = {
+  ok: "正常", warn: "注意", high: "高",
+};
 
 function objectId(route: RouteSnapshot, prefix: string): string {
   const raw = route.params.obj ?? "";
@@ -183,12 +198,12 @@ function GoalIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }: { 
         {!goals.length ? <div className="oc-m5-area-gap"><strong>结构缺口：本领域没有阶段目标</strong><p>领域长期存在，但当前没有带期限和验收条件的目标定义。</p></div> : !visible.length ? <p className="oc-m5-empty">当前搜索或状态筛选下没有目标。</p> : visible.map((goal) => {
           const href = goalHref(goal.slug, route);
           return <a key={goal.slug} href={href} data-restoration-key={`goal:${goal.slug}`} onClick={(event) => { event.preventDefault(); onNavigate(href); }} data-gap={!goal.projects.length || undefined}>
-            <div><small>{goal.status} · {goal.horizon ?? "未设期限"}</small><h2>{goal.title}</h2><p>{goal.why}</p></div><div className="oc-m5-goal-success"><span>验收条件</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></div><footer><span>{goal.success.length} 条判据</span><strong>{goal.projects.length ? `${goal.projects.length} 个承接项目` : "尚无项目承接"}</strong></footer>
+            <div><small>{goalStatus[goal.status]} · {goal.horizon ?? "未设期限"}</small><h2>{goal.title}</h2><p>{goal.why}</p></div><div className="oc-m5-goal-success"><span>验收条件</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></div><footer><span>{goal.success.length} 条判据</span><strong>{goal.projects.length ? `${goal.projects.length} 个承接项目` : "尚无项目承接"}</strong></footer>
           </a>;
         })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多目标 · 已显示 ${visible.length} / ${page.total}`}</button> : null}
       </section>
     </article>}
-    detail={<aside className="oc-m5-area-facts"><span>AREA AUTHORITY</span><dl><div><dt>状态</dt><dd>{area.status}</dd></div><div><dt>注意力配额</dt><dd>{area.budget}%</dd></div><div><dt>实际份额</dt><dd>{area.actual_share == null ? "未知" : `${area.actual_share}%`}</dd></div><div><dt>错配度</dt><dd data-alert={area.level === "high" || undefined}>{area.mismatch == null ? "未知" : `${area.mismatch}% · ${area.level}`}</dd></div><div><dt>测量基准</dt><dd>{area.basis ?? "未声明"}</dd></div></dl><section><h2>一等对象</h2><div>{area.objects.map((item) => <span key={item}>{item}</span>)}</div><p data-gap={!area.objects_backed || undefined}>{area.objects_backed ? "已有项目底座" : "结构缺口：声明存在，但暂无项目底座"}</p></section></aside>}
+    detail={<aside className="oc-m5-area-facts"><span>AREA AUTHORITY</span><dl><div><dt>状态</dt><dd>{areaStatus[area.status]}</dd></div><div><dt>注意力配额</dt><dd>{area.budget}%</dd></div><div><dt>实际份额</dt><dd>{area.actual_share == null ? "未知" : `${area.actual_share}%`}</dd></div><div><dt>错配度</dt><dd data-alert={area.level === "high" || undefined}>{area.mismatch == null ? "未知" : `${area.mismatch}% · ${area.level ? mismatchLevel[area.level] : "未知"}`}</dd></div><div><dt>测量基准</dt><dd>{area.basis ?? "未声明"}</dd></div></dl><section><h2>Goal 写入边界</h2><p>由 Agent 通过 /ocgoal 起草；只有你明确批准后才写入。Cockpit 在这里查看、筛选和复核 Area → Goal → Project 关系。</p></section><section><h2>一等对象</h2><div>{area.objects.map((item) => <span key={item}>{item}</span>)}</div><p data-gap={!area.objects_backed || undefined}>{area.objects_backed ? "已有项目底座" : "结构缺口：声明存在，但暂无项目底座"}</p></section></aside>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Area + Goal declarations" }, { label: "Quota", value: `${area.budget}% read-only` }, { label: "Actual basis", value: area.basis ?? "unknown" }]} />} />;
 }
 
@@ -196,11 +211,11 @@ function GoalObject({ page, goal, route, onNavigate }: { readonly page: Resource
   const area = page.areas.find((item) => item.slug === goal.area);
   const projects = allProjects(page).filter((project) => goal.projects.includes(project.slug));
   return <F2ObjectWorkspace label="目标对象" state={sourceState(page)} route={{ canonicalHref: goalHref(goal.slug, route), restorationKey: "goal-object-title", parent: { href: goalsAreaHref(area?.slug, route), label: "返回目标", restorationKey: `goal:${goal.slug}` } }} onNavigate={onNavigate}
-    identity={<IdentityBand eyebrow={`Goal · ${goal.status}`} title={goal.title} meta={<span>{area?.title ?? "未归属领域"} · {goal.horizon ?? "未设期限"}</span>} />}
+    identity={<IdentityBand eyebrow={`Goal · ${goalStatus[goal.status]}`} title={goal.title} meta={<span>{area?.title ?? "未归属领域"} · {goal.horizon ?? "未设期限"}</span>} />}
     primary={<article className="oc-m5-goal-object" id="goal-object-title" tabIndex={-1}><section><span>WHY NOW</span><h2>{goal.why}</h2></section>
       <section><span>SUCCESS CONDITIONS</span><ol>{goal.success.map((item) => <li key={item}>{item}</li>)}</ol></section>
       <section><span>PROJECT EVIDENCE</span>{projects.length ? <div>{projects.map((project) => <button key={project.slug} type="button" onClick={() => onNavigate(projectHref(project.slug))}><strong>{project.title}</strong><small>{project.description ?? project.slug}</small></button>)}</div> : <p className="oc-m5-empty">权威确认当前没有项目承接这个目标。</p>}</section></article>}
-    detail={<aside className="oc-m5-object-facts"><span>OBJECT FACTS</span><dl><div><dt>状态</dt><dd>{goal.status}</dd></div><div><dt>期限</dt><dd>{goal.horizon ?? "未设置"}</dd></div><div><dt>期限检查</dt><dd>{goal.horizon_expired ? "已到复核点" : "未到期"}</dd></div><div><dt>领域</dt><dd>{area?.title ?? "未归属"}</dd></div></dl></aside>}
+    detail={<aside className="oc-m5-object-facts"><span>OBJECT FACTS</span><dl><div><dt>状态</dt><dd>{goalStatus[goal.status]}</dd></div><div><dt>期限</dt><dd>{goal.horizon ?? "未设置"}</dd></div><div><dt>期限检查</dt><dd>{goal.horizon_expired ? "已到复核点" : "未到期"}</dd></div><div><dt>领域</dt><dd>{area?.title ?? "未归属"}</dd></div></dl></aside>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `goal:${goal.slug}` }, { label: "Truth", value: "Goal declaration" }]} />} />;
 }
 
@@ -219,14 +234,14 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} />}
     primary={<article className="oc-m5-project-overview" id="project-object-title" tabIndex={-1}>
-      <section className="oc-m5-decision-spine"><div><span>01 · IDENTITY</span><strong>{project.description ?? "尚未声明项目派活边界"}</strong><p>{area?.title ?? "未归属领域"} → {goals.map((goal) => goal.title).join(" / ") || "维护型项目"}</p></div>
-      <div data-tone="attention"><span>02 · GAP</span><strong>{project.attention?.note ?? ((project.blocked ?? 0) ? `${project.blocked} 个 Task 阻塞` : unsettled.length ? `${unsettled.length} 条前提未验证` : "当前无已知缺口")}</strong><p>缺失源保持未知，不作为健康证据。</p></div>
-      <div><span>03 · NEXT</span><button type="button" onClick={() => onNavigate(next.href)}>{next.label} →</button><p>下一步始终进入一份可执行材料。</p></div>
-      <div><span>04 · EVIDENCE</span><strong>{project.memory_refs?.length ?? 0} 份记忆 · {project.project_intent?.nodes.length ?? "—"} 个意图节点</strong><p>Project declaration / Work / Intent / Memory</p></div></section>
+      <section className="oc-m5-decision-spine"><div><span>01 · 项目身份</span><strong>{project.description ?? "尚未声明项目派活边界"}</strong><p>{area?.title ?? "未归属领域"} → {goals.map((goal) => goal.title).join(" / ") || "维护型项目"}</p></div>
+      <div data-tone="attention"><span>02 · 当前缺口</span><strong>{project.attention?.note ?? ((project.blocked ?? 0) ? `${project.blocked} 个 Task 阻塞` : unsettled.length ? `${unsettled.length} 条前提未验证` : "当前无已知缺口")}</strong><p>缺失源保持未知，不作为健康证据。</p></div>
+      <div><span>03 · 下一步</span><button type="button" onClick={() => onNavigate(next.href)}>{next.label} →</button><p>下一步始终进入一份可执行材料。</p></div>
+      <div><span>04 · 判断证据</span><strong>{project.memory_refs?.length ?? 0} 份记忆 · {project.project_intent?.nodes.length ?? "—"} 个意图节点</strong><p>项目声明 / 任务 / 意图 / 记忆</p></div></section>
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
       {project.instances?.length ? <section className="oc-m5-instance-list"><span>RUNNING MATERIAL</span>{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.kind} · {instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
     </article>}
-    detail={<aside className="oc-m5-object-facts"><span>PROJECT FACTS</span><dl><div><dt>Board</dt><dd>{project.board ?? "未接线"}</dd></div><div><dt>Exposure</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>Division</dt><dd>{project.division ?? "未归属"}</dd></div><div><dt>Goals</dt><dd>{goals.length}</dd></div></dl></aside>}
+    detail={<aside className="oc-m5-object-facts"><span>项目事实</span><dl><div><dt>看板</dt><dd>{project.board ?? "未接线"}</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>归属部门</dt><dd>{project.division ?? "未归属"}</dd></div><div><dt>关联目标</dt><dd>{goals.length}</dd></div></dl></aside>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
 }
 
@@ -260,7 +275,7 @@ function IntentGraph({ graph, selected, project, route, onNavigate }: { readonly
   return <div className="oc-m5-intent-graph" id="intent-title" tabIndex={-1}>{graph.errors.map((error) => <p key={error} role="alert">图自检：{error}</p>)}
     {[...visible, ...(selectedNode ? [selectedNode] : [])].map((node, index) => <button key={node.ref} type="button" aria-current={selected === node.ref || undefined}
       onClick={() => onNavigate(projectHref(project, "intent", { intent: node.ref }, route))} data-unsettled={node.kind === "assumption" && node.truth !== "supported" || undefined}>
-      <span>{String(index + 1).padStart(2, "0")}</span><div><small>{intentKind[node.kind]} · {node.state}{node.truth ? ` · ${node.truth}` : ""}</small><strong>{node.title}</strong></div><em>{edgeCount.get(node.ref) ?? 0} EDGE</em></button>)}
+      <span>{String(index + 1).padStart(2, "0")}</span><div><small>{intentKind[node.kind]} · {intentState[node.state]}{node.truth ? ` · ${intentTruth[node.truth]}` : ""}</small><strong>{node.title}</strong></div><em>{edgeCount.get(node.ref) ?? 0} 条关系</em></button>)}
     {visibleCount < graph.nodes.length ? <div className="oc-m5-intent-window" role="status"><span>已载入 {visible.length} / {graph.nodes.length} 节点</span><button type="button" onClick={() => setVisibleCount((count) => Math.min(count + 200, graph.nodes.length))}>继续载入 200 个</button></div> : null}</div>;
 }
 
@@ -317,8 +332,8 @@ function ProjectDocumentsMaterial({ page, project, route, onNavigate }: { readon
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="documents" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>六类长期文档</span><span>每类只有一个保存位置</span><span>{draft?.enabled ? "已启用" : "未启用"}</span></div>}
-    secondary={<section className="oc-m5-document-policy"><header><div><span>文档规则</span><strong>保存位置</strong></div>{draft ? <label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />启用多文种</label> : null}</header>
-      {policy.isPending ? <p>正在读取项目文档规则…</p> : policy.isError || !draft ? <p role="alert">项目文档规则暂不可达。</p> : <>{PROJECT_DOCUMENT_GENRES.map((id) => { const item = draft[id]; const label = documentGenreLabels[id]; return <article key={id} data-active={genre === id || undefined}><button type="button" onClick={() => chooseGenre(id)}><strong>{label.title}</strong><small>{label.purpose}</small></button><label><input type="checkbox" checked={item.enabled} onChange={(event) => setDraft({ ...draft, [id]: { ...item, enabled: event.target.checked } })} />启用</label><select aria-label={`${label.title}保存位置`} value={item.location} onChange={(event) => setDraft({ ...draft, [id]: { ...item, location: event.target.value as "desk" | "project-git" } })}><option value="desk">中央文件夹</option><option value="project-git">项目 Git</option></select></article>; })}<button className="oc-m5-document-save" type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "正在保存…" : dirty ? "保存文档规则" : "规则已保存"}</button>{save.isError ? <p role="alert">{save.error instanceof Error ? save.error.message : "保存失败"}</p> : null}</>}
+    secondary={<section className="oc-m5-document-policy"><header><div><span>文档规则</span><strong>保存位置</strong></div>{draft ? <div className="oc-m5-document-policy-controls"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />启用多文种</label><button className="oc-m5-document-save" type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "正在保存…" : dirty ? "保存文档规则" : "规则已保存"}</button></div> : null}</header>
+      {policy.isPending ? <p>正在读取项目文档规则…</p> : policy.isError || !draft ? <p role="alert">项目文档规则暂不可达。</p> : <>{PROJECT_DOCUMENT_GENRES.map((id) => { const item = draft[id]; const label = documentGenreLabels[id]; return <article key={id} data-active={genre === id || undefined}><button type="button" onClick={() => chooseGenre(id)}><strong>{label.title}</strong><small>{label.purpose}</small></button><label><input type="checkbox" checked={item.enabled} onChange={(event) => setDraft({ ...draft, [id]: { ...item, enabled: event.target.checked } })} />启用</label><select aria-label={`${label.title}保存位置`} value={item.location} onChange={(event) => setDraft({ ...draft, [id]: { ...item, location: event.target.value as "desk" | "project-git" } })}><option value="desk">中央文件夹</option><option value="project-git">项目 Git</option></select></article>; })}{save.isError ? <p role="alert">{save.error instanceof Error ? save.error.message : "保存失败"}</p> : null}</>}
     </section>}
     primary={<section className="oc-m5-document-browser" id="project-documents-title" tabIndex={-1}>{!genre ? <div className="oc-m5-document-empty"><strong>选择一种文档</strong><p>产品、设计、决策、调研、运行手册和参考资料各自保持清楚的用途。</p></div> : !draft?.enabled || !selectedPolicy?.enabled ? <div className="oc-m5-document-empty"><strong>{documentGenreLabels[genre].title}当前未启用</strong><p>在左侧规则中启用后才会成为项目长期材料。</p></div> : selectedPolicy.location === "project-git" ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{documentGenreLabels[genre].title}</h2><p>Agent 在项目工作区内直接维护，正文不会复制进 OC Desk。</p><code>{target.data?.relative_path ?? `docs/${genre}`}</code><dl><div><dt>工作区</dt><dd>{target.data?.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{target.data?.machine_ref ?? "尚未确认"}</dd></div></dl>{target.data?.available === false ? <p role="alert">先在运行中心确认这个项目的 Workspace，Agent 才能稳定写入项目 Git。</p> : null}</div> : <><header className="oc-m5-document-path"><button type="button" onClick={() => onNavigate(projectHref(project.slug, "documents", { genre }, route))}>{documentGenreLabels[genre].title}</button><code>desk://projects/{project.slug}/documents/{directory}</code></header>{listing.isPending ? <p>正在读取中央文件夹…</p> : listing.isError ? <p role="alert">{listing.error instanceof Error ? listing.error.message : "目录读取失败"}</p> : !listing.data?.entries.length ? <div className="oc-m5-document-empty"><strong>这里还没有文档</strong><p>Agent 完成任务后，可以把经确认的结论提升到这里。</p></div> : <div className="oc-m5-document-entries">{listing.data.entries.map((entry) => <button type="button" key={entry.ref} onClick={() => entry.kind === "directory" ? onNavigate(projectHref(project.slug, "documents", { genre, path: documentRelative(project.slug, entry.ref) }, route)) : onNavigate(projectHref(project.slug, "documents", { genre, path: directory, doc: entry.ref }, route))}><span>{entry.kind === "directory" ? "目录" : "文档"}</span><strong>{entry.name}</strong><small>{entry.bytes == null ? "" : `${entry.bytes} B`}</small></button>)}</div>}{selected ? <BodyReader label={selected.split("/").at(-1) || "项目文档"} query={body} empty="选择一份文档查看正文。" /> : null}</>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Policy", value: policy.data ? `Project revision ${policy.data.revision}` : "unavailable" }, { label: "Stable ref", value: genre ? `project://${project.slug}/context/${genre}` : "choose a genre" }, { label: "Storage", value: selectedPolicy?.location ?? "not selected" }]} />} />;

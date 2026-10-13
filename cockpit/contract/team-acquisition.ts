@@ -129,6 +129,8 @@ export interface TeamLearningRecommendation {
   readonly status: "pending" | "later" | "building" | "dismissed";
   readonly evidence_refs: readonly string[]; readonly batch_ids: readonly string[];
   readonly construction_id?: string | null; readonly created_at: string; readonly updated_at: string;
+  readonly decision?: { readonly action: "build" | "dismiss" | "later"; readonly reason: string;
+    readonly by: string; readonly at: string } | null;
 }
 export interface TeamLearningOverview {
   readonly tasks: readonly TeamLearningTask[];

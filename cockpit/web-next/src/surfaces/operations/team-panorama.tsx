@@ -35,7 +35,7 @@ function NodeDetail({ model, selected, onSelect, onOpen }: { readonly model: Tea
   const children = selected.childIds.map((id) => model.byId.get(id)).filter((node): node is TeamGraphNode => Boolean(node));
   const skills = selected.members.filter((member) => member.kind === "skill");
   const tools = selected.members.filter((member) => member.kind === "tool");
-  return <aside className="oc-m8-node-detail" aria-label={`${selected.label} 节点详情`}><header><span>{selected.kind}</span><h2>{selected.label}</h2>{selected.kind === "role" ? <strong>{selected.members.length} members</strong> : null}</header><p>{selected.description || "未声明路由描述。"}</p>
+  return <aside id="team-node-detail" className="oc-m8-node-detail" aria-label={`${selected.label} 节点详情`}><header><span>{selected.kind}</span><h2>{selected.label}</h2>{selected.kind === "role" ? <strong>{selected.members.length} members</strong> : null}</header><p>{selected.description || "未声明路由描述。"}</p>
     {selected.portalRole ? <section><h3>运行身份</h3><div className="oc-m8-detail-tags"><small>{selected.portalRole.division}</small><small>Hand · {selected.portalRole.hand}</small>{selected.portalRole.is_orchestrator ? <small>编排器</small> : null}</div></section> : null}
     {children.length ? <section><h3>Role 子树</h3><NodeButtons nodes={children} onSelect={onSelect} /></section> : null}
     {selected.kind === "role" ? <><CapabilityMembers kind="skill" members={skills} onOpen={onOpen} /><CapabilityMembers kind="tool" members={tools} onOpen={onOpen} /></> : null}
@@ -69,7 +69,10 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
     };
   }, [model, projection, selectedId]);
   const [limit, setLimit] = useState(180);
-  const select = (id: string) => onNavigate(currentPatch({ team_node: id }));
+  const select = (id: string) => {
+    onNavigate(currentPatch({ team_node: id }));
+    window.requestAnimationFrame(() => document.getElementById("team-node-detail")?.scrollIntoView({ block: "start" }));
+  };
   const visibleRoleCount = projection?.nodes.filter((node) => node.kind === "role").length ?? 0;
 
   if (roleMap.isPending) return <F7GraphObjectDetail label="团队能力全景" state={sourceState(page)} route={{ canonicalHref: "/?v=map&kind=team", detailParam: "team_node", restorationKey: "team-panorama-title" }} identity={<TeamIdentity page={page} lens="panorama" />} tertiaryNavigation={<TeamTabs current="panorama" onNavigate={onNavigate} />} primary={<section className="oc-m8-state" aria-busy="true"><span>GRAPH ENGINE</span><h1>正在读取 Team 能力全景</h1></section>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "compiled Role Map" }]} />} />;

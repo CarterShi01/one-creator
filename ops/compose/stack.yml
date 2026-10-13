@@ -557,16 +557,12 @@ services:
     - 0.0.0.0
     - -p
     - '3000'
-    - -a
-    - ${LARK_APP_ID}
-    - -s
-    - ${LARK_APP_SECRET}
-    - -u
-    - ${LARK_USER_TOKEN}
-    - --token-mode
-    - auto
-    - -t
-    - preset.default,preset.calendar.default
+    environment:
+      APP_ID: ${LARK_APP_ID}
+      APP_SECRET: ${LARK_APP_SECRET}
+      USER_ACCESS_TOKEN: ${LARK_USER_TOKEN}
+      LARK_TOKEN_MODE: auto
+      LARK_TOOLS: preset.default,preset.calendar.default
     volumes:
     - lark-data:/home/node/.local/share
     ports:
@@ -682,9 +678,11 @@ services:
     - OC_SPEECH_PROVIDER=${OC_SPEECH_PROVIDER:-}
     - OC_SPEECH_OPENAI_API_KEY=${OC_SPEECH_OPENAI_API_KEY:-}
     - OC_SPEECH_OPENAI_BASE_URL=${OC_SPEECH_OPENAI_BASE_URL:-https://api.openai.com}
-    - OC_SPEECH_TRANSCRIBE_MODEL=${OC_SPEECH_TRANSCRIBE_MODEL:-gpt-4o-transcribe}
-    - OC_SPEECH_TTS_MODEL=${OC_SPEECH_TTS_MODEL:-gpt-4o-mini-tts}
-    - OC_SPEECH_TTS_VOICE=${OC_SPEECH_TTS_VOICE:-marin}
+    - OC_SPEECH_TOKENHUB_API_KEY=${OC_SPEECH_TOKENHUB_API_KEY:-}
+    - OC_SPEECH_TOKENHUB_BASE_URL=${OC_SPEECH_TOKENHUB_BASE_URL:-https://tokenhub.tencentmaas.com}
+    - OC_SPEECH_TRANSCRIBE_MODEL=${OC_SPEECH_TRANSCRIBE_MODEL:-}
+    - OC_SPEECH_TTS_MODEL=${OC_SPEECH_TTS_MODEL:-}
+    - OC_SPEECH_TTS_VOICE=${OC_SPEECH_TTS_VOICE:-}
     - OC_SPEECH_TIMEOUT_SECONDS=${OC_SPEECH_TIMEOUT_SECONDS:-45}
     - OC_WEB_PUSH_SUBJECT=${OC_WEB_PUSH_SUBJECT:-}
     - OC_WEB_PUSH_VAPID_PUBLIC_KEY=${OC_WEB_PUSH_VAPID_PUBLIC_KEY:-}

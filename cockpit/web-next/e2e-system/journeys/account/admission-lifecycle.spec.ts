@@ -100,6 +100,10 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       await restoredPermission.click();
       expect((await restored).status()).toBe(200);
       await expect(restoredPermission).toBeChecked();
+      await checkpoint(page, testInfo, timeline, {
+        case_id: "C004", step: "member-active-and-permission-restored", visible: "Founder 成员表显示 Partner 已激活，助理权限恢复为开启；一次性邀请码已不再呈现",
+        authority: { user_id: "e2e-partner", status: "active", assistant_use: true, invite_secret_visible: false }, founder_review: "成员身份、当前状态和权限开关是否能在同一工作面快速核对",
+      });
 
       await partner.reload();
       await expect(partner.getByRole("button", { name: "＋ 新会话" })).toBeVisible();

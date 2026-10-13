@@ -11,6 +11,15 @@ targets:
       backendAuth:
         key:
           value: $GITHUB_PERSONAL_ACCESS_TOKEN
+  lark:
+    host: http://lark-mcp:3000/mcp
+    policies:
+      # Agentgateway authenticates OC App with Authorization, while lark-mcp
+      # interprets any inbound Bearer value as a per-request user token.  Do
+      # not let the gateway credential shadow USER_ACCESS_TOKEN in the leaf.
+      requestHeaderModifier:
+        remove:
+        - authorization
   cointent:
     host: https://cointent.enjoyapier.cloud/mcp
     policies:

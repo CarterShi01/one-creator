@@ -6,14 +6,20 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from contexture import Principal
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from mcp.server.transport_security import (
+    TransportSecurityMiddleware, TransportSecuritySettings,
+)
 
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
+from oc_app.hosts.service.application import ServiceHost
 from oc_app.http_api.notifications import NotificationHttpApplication
 from oc_app.http_api.speech import SpeechHttpApplication
 from oc_app.modules.message import MessageActor, MessageApplication, ObjectDbMessageRepository
@@ -23,7 +29,9 @@ from oc_app.modules.notifications import (
 )
 from oc_app.modules.notifications import PushDeliveryError
 from oc_app.modules.speech.application import SpeechActor, SpeechApplication, SpeechAudio
-from oc_app.modules.speech.adapters import OpenAISpeechProvider
+from oc_app.modules.speech.adapters import (
+    OpenAISpeechProvider, TokenHubSpeechProvider, speech_provider_from_environment,
+)
 from storage.api import StorageRuntime
 
 
@@ -77,6 +85,25 @@ class CapturingOpenAI(OpenAISpeechProvider):
         return b'{"text":"adapter transcript"}' if path.endswith("/transcriptions") else b"aac-audio"
 
 
+class CapturingTokenHub(TokenHubSpeechProvider):
+    def __init__(self) -> None:
+        super().__init__(api_key="server-secret")
+        self.requests: list[tuple[str, dict]] = []
+        self.empty_transcriptions = 0
+
+    def _request(self, path: str, payload: dict) -> bytes:
+        self.requests.append((path, payload))
+        if path.endswith("sync_transcribe"):
+            if self.empty_transcriptions:
+                self.empty_transcriptions -= 1
+                return b'{"status":"completed","output":{"text":""}}'
+            return b'{"status":"completed","output":{"text":"tokenhub transcript"}}'
+        return json.dumps({
+            "data": {"audio": b"mp3-audio".hex(), "status": 2},
+            "base_resp": {"status_code": 0, "status_msg": "success"},
+        }).encode()
+
+
 async def request(app, method: str, path: str, *, raw: bytes = b"", content_type: str = "application/json", token: str = "owner-token"):
     route, _, query = path.partition("?")
     incoming = iter(({"type": "http.request", "body": raw, "more_body": False},))
@@ -91,6 +118,23 @@ async def request(app, method: str, path: str, *, raw: bytes = b"", content_type
     status = next(item["status"] for item in sent if item["type"] == "http.response.start")
     body = b"".join(item.get("body", b"") for item in sent if item["type"] == "http.response.body")
     return status, sent, body
+
+
+async def request_host(app, method: str, path: str, *, raw: bytes, content_type: str):
+    route, _, query = path.partition("?")
+    incoming = iter(({"type": "http.request", "body": raw, "more_body": False},))
+    sent: list[dict] = []
+    await app(
+        {"type": "http", "method": method, "path": route,
+         "query_string": query.encode(),
+         "headers": [(b"authorization", b"Bearer owner-token"),
+                     (b"content-type", content_type.encode())]},
+        lambda: asyncio.sleep(0, result=next(incoming)),
+        lambda message: asyncio.sleep(0, result=sent.append(message)),
+    )
+    status = next(item["status"] for item in sent if item["type"] == "http.response.start")
+    body = b"".join(item.get("body", b"") for item in sent if item["type"] == "http.response.body")
+    return status, body
 
 
 async def speech_checks() -> None:
@@ -109,6 +153,20 @@ async def speech_checks() -> None:
     status, _, _ = await request(http, "GET", "/v1/speech/capabilities", token="bad")
     assert status == 401
 
+    # MCP's transport middleware must retain Host/Origin protection for the
+    # shared facade without imposing MCP's JSON-only POST rule on binary APIs.
+    host = ServiceHost(
+        compiled=None, server=None, mcp=None, http=http, authenticate=Auth(),
+        security=TransportSecurityMiddleware(TransportSecuritySettings(
+            enable_dns_rebinding_protection=False,
+        )),
+    )
+    status, body = await request_host(
+        host, "POST", "/v1/speech/transcriptions?language=zh",
+        raw=b"host-voice", content_type="audio/mpeg",
+    )
+    assert status == 200 and json.loads(body)["text"] == "这是可编辑的转写"
+
     openai = CapturingOpenAI()
     assert not OpenAISpeechProvider(api_key="server-secret", timeout_seconds=0).capabilities()["configured"]
     assert openai.transcribe(b"iphone-audio", media_type="audio/mp4", language="zh") == "adapter transcript"
@@ -123,6 +181,65 @@ async def speech_checks() -> None:
         "instructions": "Speak naturally in English.", "response_format": "aac",
     }
     assert content_type == "application/json" and accept == "audio/aac" and audio.data == b"aac-audio"
+
+    tokenhub = CapturingTokenHub()
+    assert tokenhub.transcribe(b"iphone-audio", media_type="audio/mp4", language="zh") == "tokenhub transcript"
+    path, body = tokenhub.requests[-1]
+    assert path == "/v1/wand/asrproxy/sync_transcribe"
+    assert body == {
+        "model": "hy-asr-3.0-preview",
+        "data": base64.b64encode(b"iphone-audio").decode("ascii"),
+        "voice_encode_format": "m4a",
+        "source": "zh",
+    }
+    tokenhub.empty_transcriptions = 1
+    assert tokenhub.transcribe(
+        b"iphone-audio", media_type="audio/mp4", language="auto",
+    ) == "tokenhub transcript"
+    assert [body["voice_encode_format"] for _, body in tokenhub.requests[-2:]] == [
+        "m4a", "mp4",
+    ]
+    audio = tokenhub.synthesize("Hermes reply", voice="", language="zh")
+    path, body = tokenhub.requests[-1]
+    assert path == "/v1/wand/minimax-tts/sync_tts"
+    assert body["model"] == "minimax-speech-2.8-turbo"
+    assert body["voice_setting"]["voice_id"] == "minimax_55e81114-ce7e-4ca1"
+    assert body["audio_setting"]["format"] == "mp3" and "language_boost" not in body
+    assert audio.data == b"mp3-audio" and audio.media_type == "audio/mpeg"
+
+    tokenhub_environment = {
+        "OC_SPEECH_PROVIDER": "tokenhub",
+        "OC_SPEECH_TOKENHUB_API_KEY": "server-secret",
+    }
+    with patch.dict(os.environ, tokenhub_environment, clear=True):
+        selected = speech_provider_from_environment()
+        assert isinstance(selected, TokenHubSpeechProvider)
+        assert selected.capabilities()["configured"]
+    with patch.dict(os.environ, {
+        "OC_SPEECH_PROVIDER": "openai",
+        "OC_SPEECH_OPENAI_API_KEY": "server-secret",
+        "OC_SPEECH_TRANSCRIBE_MODEL": "",
+        "OC_SPEECH_TTS_MODEL": "",
+        "OC_SPEECH_TTS_VOICE": "",
+    }, clear=True):
+        selected = speech_provider_from_environment()
+        assert isinstance(selected, OpenAISpeechProvider)
+        assert selected.capabilities() == {
+            "configured": True,
+            "provider": "openai",
+            "transcription_model": "gpt-4o-transcribe",
+            "tts_model": "gpt-4o-mini-tts",
+            "default_voice": "marin",
+        }
+    with patch.dict(os.environ, {"OC_SPEECH_PROVIDER": "retired-provider"}, clear=True):
+        selected = speech_provider_from_environment()
+        assert selected.capabilities() == {
+            "configured": False,
+            "provider": "retired-provider",
+            "transcription_model": "",
+            "tts_model": "",
+            "default_voice": "",
+        }
 
 
 def encoded(value: bytes) -> str:

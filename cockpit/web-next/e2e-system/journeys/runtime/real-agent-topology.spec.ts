@@ -22,11 +22,19 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
   try {
     await test.step("C100 Full 前置必须是三台已关联且具备目标 Harness 的在线 Host", async () => {
       await enter(page, "/?v=onboarding&system=health&health_view=connections", "连接诊断");
-      const response = await page.request.get("/api/runtime/onboarding");
-      expect(response.ok()).toBe(true);
-      const onboarding = await response.json() as RuntimeOnboarding;
+      let onboarding: RuntimeOnboarding | undefined;
+      await expect.poll(async () => {
+        const response = await page.request.get("/api/runtime/onboarding");
+        if (!response.ok()) return false;
+        onboarding = await response.json() as RuntimeOnboarding;
+        return true;
+      }, {
+        timeout: 60_000,
+        intervals: [1_000, 2_000, 5_000],
+        message: "只读三机拓扑应从候选边缘的瞬时失败中恢复",
+      }).toBe(true);
       for (const target of targets) {
-        const host = onboarding.hosts.find((item) => item.ref.replace(/^host:\/\//, "") === target.hostId);
+        const host = onboarding!.hosts.find((item) => item.ref.replace(/^host:\/\//, "") === target.hostId);
         expect(host, `${target.label} Host must be visible to the Founder`).toBeTruthy();
         expect(host).toMatchObject({ online: true, machine_ref: target.machineRef });
         const aliases = target.harness === "codex-native" ? ["codex-native", "native-codex"] : ["pi", "pi-native", "native-pi"];
@@ -43,7 +51,9 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
       await page.getByRole("link", { name: "工作台", exact: true }).click();
       await expect(page.getByRole("heading", { name: "全部现场" })).toBeVisible();
       await page.getByRole("link", { name: "执行现场", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "执行现场" })).toBeVisible();
+      // F9 gives the embedded boundary the accessible region name while its
+      // compact layout deliberately hides the normal IdentityBand heading.
+      await expect(page.getByRole("region", { name: "OC Agent 执行现场" })).toBeVisible();
       const studioUrl = /^https:\/\/studio\.enjoyapier\.cloud(?:\/|$)/;
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         const opened = context.waitForEvent("page");

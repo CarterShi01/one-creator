@@ -97,7 +97,8 @@
 .oc-accessible-index button:hover,
 .oc-accessible-index button[aria-current="true"] { background: color-mix(in srgb, var(--oc-color-trace) 9%, transparent); }
 .oc-accessible-index button[aria-current="true"]::before { position: absolute; inset-block: 0; left: 0; width: 3px; background: var(--oc-color-trace); content: ""; }
-.oc-accessible-index small { color: var(--oc-color-steel); }
+.oc-accessible-index button > span { min-width: 0; overflow-wrap: anywhere; }
+.oc-accessible-index small { min-width: 0; grid-column: 1; color: var(--oc-color-steel); overflow-wrap: anywhere; }
 .oc-accessible-index em { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--oc-color-steel); font: normal var(--oc-font-size-utility)/1 var(--oc-font-data); }
 .oc-pattern-empty { max-width: 36rem; margin: auto; padding: var(--oc-space-12); color: var(--oc-color-steel); text-align: center; }
 

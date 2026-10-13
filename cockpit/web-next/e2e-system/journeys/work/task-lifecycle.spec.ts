@@ -91,6 +91,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
   let recoveryContext: BrowserContext | undefined;
   let taskId = "";
   let upstreamId = "";
+  let dagHref = "";
   observeTransport(page, transport);
 
   try {
@@ -106,6 +107,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByLabel("任务目标").fill("验证浏览器操作真实穿过 Next、Panel、OC App 并落到 Task authority。");
       await page.getByLabel(/完成标准/).fill("任务可在刷新后重新找到\n状态变更与权威一致");
       await page.getByLabel(/执行补充/).fill("这是隔离 contract stack 的 synthetic 测试数据。");
+      await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-prepared", visible: "新建完整任务表单已填写目标、两条完成标准、人工推进方式与执行补充", founder_review: "创建前是否能一次看清完整任务需要交代的目标、验收和执行边界" });
       const created = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
@@ -114,11 +116,13 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
         return authority.active && authority.column === "Backlog";
       });
       await openBoard(page);
-      await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+      const readyColumn = page.locator(".oc-m5-board > section").filter({ has: page.locator("header strong", { hasText: "就绪" }) });
+      await expect(readyColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
       taskId = authority.id;
+      dagHref = `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`;
       expect(authority).toMatchObject({ active: true, column: "Backlog" });
-      await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-created", visible: "填写目标、完成标准和执行补充后，新人工任务出现在待办列", authority, founder_review: "完整任务与简单卡片的信息层级是否容易理解" });
+      await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-created", visible: "填写目标、完成标准和执行补充后，无上游依赖的人工任务出现在派生的就绪列", authority: { ...authority, derived_status: "ready" }, founder_review: "完整任务、就绪状态与简单卡片的信息层级是否容易理解" });
     });
 
     await test.step("从任务详情推进到进行中", async () => {
@@ -174,11 +178,12 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "添加上游" }).click();
       await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
-      const dagHref = `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`;
       const twoNodes = page.getByRole("img", { name: /共 2 个节点/ });
       await enterTaskDag(page, dagHref, twoNodes);
       await page.reload({ waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
       await enterTaskDag(page, dagHref, twoNodes);
+      await expect(page.locator(".oc-m5-task-relation").getByText(`#${upstreamId}`, { exact: true })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-restored-after-refresh", visible: "两节点 DAG 与连线在整页刷新后仍存在，根任务详情同时显示直接上游编号", authority: { root_task_id: taskId, upstream_task_id: upstreamId, dependency_present: true }, founder_review: "图、直接上游和依赖关系是否用一致语言表达同一协作关系" });
 
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
@@ -193,7 +198,27 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
       await expect(page.getByText("协作上下文")).toBeVisible();
       const createdAuthority = await authorityTask(page, title);
-      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-and-dag-readable", visible: "从任务详情可进入执行 DAG 并查看协作上下文", authority: createdAuthority, founder_review: "Task Context、DAG 和当前任务的关系是否容易理解" });
+      const contextPanel = page.locator(".oc-m5-task-context");
+      await expect(contextPanel).toBeVisible();
+      await contextPanel.scrollIntoViewIfNeeded();
+      await expect(contextPanel.getByText("事项说明", { exact: true })).toBeVisible();
+      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-summary-readable", visible: "执行 Task 详情列出事项说明、任务约定、上游交接、续做笔记、执行发现和验收证据的当前状态", authority: createdAuthority, founder_review: "Task Context 的材料分工、是否已产生以及与当前执行 Task 的关系是否容易理解" });
+      await contextPanel.getByRole("button", { name: "在记忆中查看 →" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "任务记录" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(page.locator(".oc-m6-task-record-index").getByRole("button", { name: new RegExp(`^ROOT #${taskId}\\b`) })).toBeVisible();
+      const guide = page.locator(".oc-m6-task-record-guide");
+      await expect(guide).toContainText("任务记录是本次执行材料，不会因为出现在 Memory 中就自动成为长期事实");
+      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-record-root-located", visible: "任务记录按同一 Root Task 组织，列出当前执行节点与六类材料，并明确执行材料不会自动成为长期事实", authority: { ...createdAuthority, context_owner: "Memory task scope" }, founder_review: "从 DAG 跳转后，是否能先确认项目、Root Task、执行节点，以及任务记录与长期事实的边界" });
+      await page.getByRole("button", { name: /事项说明/ }).click();
+      const record = page.locator(".oc-m6-bound-reader");
+      await expect(record.getByRole("heading", { name: "事项说明" })).toBeVisible();
+      await expect(record).toContainText("验证浏览器操作真实穿过 Next、Panel、OC App 并落到 Task authority");
+      await expect(record).toContainText("任务可在刷新后重新找到");
+      await record.scrollIntoViewIfNeeded();
+      await expect(record.getByRole("heading", { name: "事项说明" })).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-body-readable", visible: "从执行 DAG 经可见入口进入任务记录，并读到同一 Root Task 的事项说明目标与完成标准正文", authority: { ...createdAuthority, context_owner: "Memory task scope", document: "spec.md" }, founder_review: "从 DAG 到任务记录的跳转、Root 身份、正文来源与工作材料非长期事实边界是否清楚" });
+      await enterTaskDag(page, dagHref, page.getByText("协作上下文", { exact: true }));
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "归档", exact: true }).click();

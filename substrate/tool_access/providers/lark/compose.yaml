@@ -12,16 +12,15 @@ services:
     - 0.0.0.0
     - -p
     - '3000'
-    - -a
-    - ${LARK_APP_ID}
-    - -s
-    - ${LARK_APP_SECRET}
-    - -u
-    - ${LARK_USER_TOKEN}
-    - --token-mode
-    - auto
-    - -t
-    - preset.default,preset.calendar.default
+    environment:
+      # lark-mcp 0.5.1 natively reads these variables. Keep credentials out of
+      # Docker Config.Cmd/process argv so routine diagnostics cannot disclose
+      # them; the leaf remains private behind agentgateway.
+      APP_ID: ${LARK_APP_ID}
+      APP_SECRET: ${LARK_APP_SECRET}
+      USER_ACCESS_TOKEN: ${LARK_USER_TOKEN}
+      LARK_TOKEN_MODE: auto
+      LARK_TOOLS: preset.default,preset.calendar.default
     volumes:
     - lark-data:/home/node/.local/share
     ports:

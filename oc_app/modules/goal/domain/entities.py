@@ -22,6 +22,7 @@ ObjectName = Annotated[str, Field(pattern=r"^[A-Z][A-Za-z]{1,30}$")]
 Criteria = Annotated[list[Criterion], Field(min_length=1)]
 ObjectNames = Annotated[list[ObjectName], Field(min_length=1, max_length=12)]
 Revision = Annotated[int, Field(ge=1)]
+RequestId = Annotated[str, Field(min_length=1, max_length=128)]
 Budget = Annotated[int, Field(ge=0, le=100)]
 
 
@@ -44,6 +45,7 @@ class Area(ManagedValue):
     standard: Standard = "TODO(founder): define what healthy means"
     status: Literal["active", "paused", "archived"] = "paused"
     objects: ObjectNames = Field(default_factory=lambda: ["Note"])
+    last_request_id: RequestId | None = None
 
 
 class Goal(ManagedValue):
@@ -54,6 +56,7 @@ class Goal(ManagedValue):
     horizon: Horizon = "2099-Q4"
     success: Criteria = Field(default_factory=lambda: ["TODO(founder): define what success means"])
     status: Literal["active", "done", "dropped"] = "active"
+    last_request_id: RequestId | None = None
 
 
 class Focus(ManagedValue):
@@ -64,6 +67,6 @@ class Focus(ManagedValue):
 
 __all__ = [
     "Area", "Budget", "Criteria", "Criterion",
-    "Focus", "FocusItem", "Goal", "Horizon", "ObjectName", "ObjectNames", "Revision", "Slug",
+    "Focus", "FocusItem", "Goal", "Horizon", "ObjectName", "ObjectNames", "RequestId", "Revision", "Slug",
     "Standard", "Title", "Why",
 ]

@@ -46,15 +46,15 @@ class ServiceHost:
             raise RuntimeError("ServiceHost supports ASGI http and lifespan scopes")
 
         method = str(scope.get("method") or "GET").upper()
+        path = str(scope.get("path") or "/")
         request = Request(scope, receive=receive)
         rejection = await self.security.validate_request(
-            request, is_post=method in {"POST", "PUT", "PATCH"}
+            request, is_post=path == "/mcp" and method == "POST"
         )
         if rejection is not None:
             await rejection(scope, receive, send)
             return
 
-        path = str(scope.get("path") or "/")
         if await handle_liveness(scope, send):
             return
         if await self.http.try_handle(scope, receive, send):
