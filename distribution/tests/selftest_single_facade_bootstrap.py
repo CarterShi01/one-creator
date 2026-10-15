@@ -299,6 +299,34 @@ def main() -> int:
             assert windows_leave.returncode == 0
             assert "host-managed claude-code adapter" in windows_leave.stdout
 
+            # Any other stdio MCP host follows the same core enrollment and
+            # receives a neutral registration contract for its thin adapter.
+            generic_home = temp / "generic-mcp-home"
+            generic_home.mkdir()
+            generic_env = {**native_env, "HOME": str(generic_home), "OC_HAND": ""}
+            generic = subprocess.run(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | "
+                 "bash -s -- --agent mcp --defer-hand-adapter"],
+                cwd=project, env=generic_env, text=True, capture_output=True, timeout=60,
+            )
+            assert generic.returncode == 0, generic.stderr + generic.stdout
+            generic_client = generic_home / ".oc" / "client"
+            assert json.loads((generic_client / "targets.json").read_text()) == ["mcp"]
+            assert (generic_client / "credentials" / "hands" / "mcp").is_file()
+            registration = json.loads((generic_client / "mcp-registration.json").read_text())
+            assert registration["schema"] == "oc.host-mcp-registration/1"
+            assert registration["transport"] == {
+                "type": "stdio",
+                "command": str(generic_home / ".local" / "bin" / "oc"),
+                "args": ["mcp", "proxy", "--hand", "mcp"],
+            }
+            generic_doctor = subprocess.run(
+                [str(generic_home / ".local" / "bin" / "oc"), "doctor"],
+                cwd=project, env=generic_env, text=True, capture_output=True, timeout=30,
+            )
+            assert generic_doctor.returncode == 0, generic_doctor.stderr + generic_doctor.stdout
+            assert "Agent:mcp" in generic_doctor.stdout
+
             # Normal user path: the native Agent starts a device request and a
             # logged-in browser approves it. No Account password or long-lived
             # token is present in the Agent process.

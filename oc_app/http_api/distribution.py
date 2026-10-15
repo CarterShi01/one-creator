@@ -91,6 +91,8 @@ class DistributionHttpApplication:
         head = method == "HEAD"
         if method in {"GET", "HEAD"} and path in {
             "/oc", "/v1/bootstrap/oc", "/oc.ps1", "/v1/bootstrap/oc.ps1",
+            "/oc-codex.ps1", "/v1/bootstrap/oc-codex.ps1",
+            "/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1",
             "/setup", "/setup-redirect.js",
         }:
             headers = _headers(scope)
@@ -112,7 +114,11 @@ class DistributionHttpApplication:
                     )
                     value = self.api.setup_redirect(verification)
                 elif path in {"/oc.ps1", "/v1/bootstrap/oc.ps1"}:
-                    value = self.api.windows_launcher(base)
+                    value = self.api.windows_launcher(base, "claude")
+                elif path in {"/oc-codex.ps1", "/v1/bootstrap/oc-codex.ps1"}:
+                    value = self.api.windows_launcher(base, "codex")
+                elif path in {"/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1"}:
+                    value = self.api.windows_launcher(base, "mcp")
                 else:
                     value = self.api.launcher(base)
             except ValueError:

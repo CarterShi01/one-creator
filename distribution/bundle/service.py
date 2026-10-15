@@ -125,9 +125,12 @@ def render_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
     return text.encode("utf-8")
 
 
-def render_windows_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
+def render_windows_launcher(*, base_url: str, default_agent: str = "claude",
+                            source: bytes | None = None) -> bytes:
     """Stamp one public OC App base URL into the native Windows launcher."""
 
+    if default_agent not in {"claude", "codex", "mcp"}:
+        raise ValueError("Windows launcher agent must be claude, codex or mcp")
     base = str(base_url or "").rstrip("/")
     if not base.startswith(("http://", "https://")):
         raise ValueError("launcher base_url must be an absolute HTTP(S) URL")
@@ -137,7 +140,13 @@ def render_windows_launcher(*, base_url: str, source: bytes | None = None) -> by
         source = (Path(__file__).resolve().parents[1] / "cli" / "oc.ps1").read_bytes()
     text = source.decode("utf-8")
     text = text.replace("__OC_APP_BASE_URL__", base)
-    text = text.replace("__OC_PS_SRC_URL__", base + "/v1/bootstrap/oc.ps1")
+    source_name = {
+        "claude": "oc.ps1",
+        "codex": "oc-codex.ps1",
+        "mcp": "oc-mcp.ps1",
+    }[default_agent]
+    text = text.replace("__OC_PS_SRC_URL__", base + "/v1/bootstrap/" + source_name)
+    text = text.replace("__OC_DEFAULT_AGENT__", default_agent)
     return text.encode("utf-8")
 
 

@@ -38,7 +38,7 @@ def _visible_projects(account: dict, owner: str, project_api=None) -> set[str]:
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
-ENGINES = frozenset({"cc", "codex", "hermes", "client"})
+ENGINES = frozenset({"cc", "codex", "hermes", "mcp", "client"})
 KINDS = frozenset({"hand", "architecture", "bootstrap", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 

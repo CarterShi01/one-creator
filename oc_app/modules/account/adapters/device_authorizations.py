@@ -25,7 +25,7 @@ from .sql_store import current
 SCHEMA = "oc.account-device-authorizations/1"
 TTL_SECONDS = 10 * 60
 MAX_ACTIVE = 1_000
-AGENTS = frozenset({"pi", "codex", "claude"})
+AGENTS = frozenset({"pi", "codex", "claude", "mcp"})
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 DISPLAY = re.compile(r"^[^\x00-\x1f\x7f]{1,80}$")
 PROJECT_HINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")

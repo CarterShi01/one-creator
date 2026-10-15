@@ -98,9 +98,16 @@ def main() -> int:
             assert base.encode() in windows_launcher
             assert b"__OC_APP_BASE_URL__" not in windows_launcher
             assert b"wsl.exe" in windows_launcher and b'Join-Path $HOME ".claude.json"' in windows_launcher
+            windows_codex = _request(base + "/v1/bootstrap/oc-codex.ps1").read()
+            assert b'$script:DefaultAgent = "codex"' in windows_codex
+            assert b'.codex\\config.toml' in windows_codex
+            windows_mcp = _request(base + "/v1/bootstrap/oc-mcp.ps1").read()
+            assert b'$script:DefaultAgent = "mcp"' in windows_mcp
+            assert b'oc.host-mcp-registration/1' in windows_mcp
             setup = _request(base + "/setup").read()
             assert b"--agent pi" in setup and base.encode() in setup
             assert b"--agent codex" in setup and b"config.toml" in setup
+            assert b"--agent mcp" in setup and b"mcp-registration.json" in setup
             assert b"oc.ps1" in setup and b"windows-vscode" not in setup
             assert b"https://studio.enjoyapier.cloud" in setup
             redirect = _request(base + "/setup-redirect.js").read()

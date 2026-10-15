@@ -57,7 +57,7 @@ class HttpApiApplication:
         if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
             await self.account(scope, receive, send)
             return True
-        if path in {"/oc", "/oc.ps1", "/setup", "/setup-redirect.js", "/v1/bootstrap/oc", "/v1/bootstrap/oc.ps1"} or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
+        if path in {"/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1", "/setup", "/setup-redirect.js", "/v1/bootstrap/oc", "/v1/bootstrap/oc.ps1", "/v1/bootstrap/oc-codex.ps1", "/v1/bootstrap/oc-mcp.ps1"} or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
             await self.distribution(scope, receive, send)
             return True
         if await self.assistant.try_handle(scope, receive, send):

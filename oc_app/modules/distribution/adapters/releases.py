@@ -22,8 +22,8 @@ class ShellLauncherRenderer:
     def render(self, base_url: str) -> bytes:
         return render_launcher(base_url=base_url)
 
-    def render_windows(self, base_url: str) -> bytes:
-        return render_windows_launcher(base_url=base_url)
+    def render_windows(self, base_url: str, agent: str = "claude") -> bytes:
+        return render_windows_launcher(base_url=base_url, default_agent=agent)
 
 
 __all__ = ["PrebuiltReleaseCatalog", "ShellLauncherRenderer"]

@@ -14,9 +14,10 @@ Agent 从稳定公开页读取对应命令。实际安装仍使用原有 `curl |
 Agent 类型并连接 OC 运行面。终端显示一个短码和浏览器地址，用户在浏览器复用已有 OC 登录并点击一次
 “允许接入”。OC 密码、账号 session 和本机长期凭据都不进入 Agent 对话。
 
-Windows 上的 Claude VS Code 扩展使用同一句提示。公开页会让 Claude 自动执行 PowerShell facade；
-facade 在已有 WSL 中安装 OC Client，并在 Windows Claude 配置侧注册 `wsl.exe → oc mcp proxy`。
-Windows 与 Linux 共用 Client、设备身份、Hand 凭据和 MCP bridge；PowerShell 只承担宿主 adapter。
+Windows 上的 Claude、Codex 与其他 stdio MCP Agent 使用同一句提示。公开页会让当前 Agent 自动执行
+PowerShell facade；facade 在已有 WSL 中安装 OC Client，并在 Windows 宿主侧注册或输出
+`wsl.exe → oc mcp proxy`。Windows、macOS 与 Linux 共用 Client、设备身份、Hand 凭据和 MCP bridge；
+PowerShell 只承担宿主 adapter。
 首次接入不以 Session 为完成门，后续运行能力仍由同一 Client 提供，用户不需要手动进入 WSL。
 
 安装后用 `oc agent pi|codex|claude` 从同一目录重开现场。直接运行原生命令仍然可用，但 OC 不扫描、
@@ -27,7 +28,8 @@ Windows 与 Linux 共用 Client、设备身份、Hand 凭据和 MCP bridge；Pow
 - **账号**：Founder 仍通过既有 Account 模块创建成员、发一次性邀请；成员自行设置密码。Cockpit 登录、
   设备批准与后续 OC 使用均是同一个账号。
 - **Machine**：CLI 首次生成稳定的本机引用，以后重复接入复用；浏览器明确显示机器名。
-- **Agent**：只接受 `pi`、`codex`、`claude`，由当前 Agent 显式选择，不做后台进程扫描。
+- **Agent**：接入接受 `pi`、`codex`、`claude` 和中立的 `mcp`；前三者可进入受管 Session，`mcp`
+  只表示任意标准 MCP 宿主。类型由当前 Agent 显式选择，不做后台进程扫描。
 - **Project**：仅从当前 Git 根目录给出项目建议，接入不依赖 Project，也不会自动创建或绑定。
 - **Task**：不是本步前提；手动开发现场仍可完全没有 Task。
 

@@ -6,13 +6,14 @@ param(
     [string[]]$CommandArgs = @()
 )
 
-# Windows facade for the existing WSL OC Client. It keeps credentials and the
-# MCP process inside WSL while registering that bridge with desktop Claude.
+# Windows facade for the existing WSL OC Client. Credentials and the MCP
+# process stay in WSL; only the host Agent registration varies by adapter.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $script:OcBaseUrl = "__OC_APP_BASE_URL__"
 $script:OcSourceUrl = "__OC_PS_SRC_URL__"
+$script:DefaultAgent = "__OC_DEFAULT_AGENT__"
 $script:BinHome = Join-Path $HOME ".oc\bin"
 $script:InstalledScript = Join-Path $script:BinHome "oc.ps1"
 
@@ -48,6 +49,19 @@ function Invoke-WslBash([string]$Script, [string[]]$Arguments = @()) {
 
 function Invoke-WslOc([string[]]$Arguments) {
     Invoke-WslBash 'exec "$HOME/.local/bin/oc" "$@"' $Arguments
+}
+
+function Get-HostSpec {
+    switch ($script:DefaultAgent) {
+        "claude" { return [PSCustomObject]@{ Agent = "claude"; Hand = "cc"; Label = "Claude" } }
+        "codex" { return [PSCustomObject]@{ Agent = "codex"; Hand = "codex"; Label = "Codex" } }
+        "mcp" { return [PSCustomObject]@{ Agent = "mcp"; Hand = "mcp"; Label = "MCP Agent" } }
+        default { throw "OC Windows launcher contains an unsupported host adapter." }
+    }
+}
+
+function Get-WslBridgeArgs([string]$Hand) {
+    return @("--", "bash", "-lc", "exec `"`$HOME/.local/bin/oc`" mcp proxy --hand $Hand")
 }
 
 function Install-ClaudeBridge {
@@ -111,12 +125,112 @@ function Remove-ClaudeBridge {
     Move-Item -Force $temporary $configPath
 }
 
+function Get-CodexManagedBlock {
+    $arguments = ConvertTo-Json -Compress -InputObject (Get-WslBridgeArgs "codex")
+    return "# BEGIN OC managed MCP: oc-app`n[mcp_servers.`"oc-app`"]`ncommand = `"wsl.exe`"`nargs = $arguments`n# END OC managed MCP: oc-app`n"
+}
+
+function Install-CodexBridge {
+    $configPath = Join-Path $HOME ".codex\config.toml"
+    $source = if (Test-Path $configPath) { Get-Content -Raw $configPath } else { "" }
+    $normalized = $source.Replace("`r`n", "`n")
+    $block = Get-CodexManagedBlock
+    if ($normalized.Contains($block)) { return }
+    if ($normalized.Contains("# BEGIN OC managed MCP: oc-app") -or
+        $normalized.Contains("# END OC managed MCP: oc-app")) {
+        throw "Codex 的 OC 管理块已漂移；已保留原配置。"
+    }
+    if ($normalized -match '(?m)^\s*\[mcp_servers\.(?:"oc-app"|oc-app)\]\s*$' -or
+        $normalized -match '(?m)^\s*mcp_servers\s*=') {
+        throw "Codex 已有一个可能冲突的 oc-app MCP 注册；已保留原配置。"
+    }
+    if ($normalized.Length -gt 0 -and -not $normalized.EndsWith("`n")) { $normalized += "`n" }
+    if ($normalized.Length -gt 0) { $normalized += "`n" }
+    $temporary = "$configPath.oc-new"
+    Write-Utf8File $temporary ($normalized + $block)
+    Move-Item -Force $temporary $configPath
+}
+
+function Test-CodexBridge {
+    $configPath = Join-Path $HOME ".codex\config.toml"
+    if (-not (Test-Path $configPath)) { return $false }
+    try {
+        return (Get-Content -Raw $configPath).Replace("`r`n", "`n").Contains((Get-CodexManagedBlock))
+    } catch { return $false }
+}
+
+function Remove-CodexBridge {
+    $configPath = Join-Path $HOME ".codex\config.toml"
+    if (-not (Test-CodexBridge)) { return }
+    $source = (Get-Content -Raw $configPath).Replace("`r`n", "`n")
+    $updated = $source.Replace((Get-CodexManagedBlock), "").TrimEnd() + "`n"
+    $temporary = "$configPath.oc-new"
+    Write-Utf8File $temporary $updated
+    Move-Item -Force $temporary $configPath
+}
+
+function Get-GenericRegistrationPath {
+    return Join-Path $HOME ".oc\mcp-registration.json"
+}
+
+function Install-GenericBridgeContract {
+    $document = [ordered]@{
+        schema = "oc.host-mcp-registration/1"
+        name = "oc-app"
+        transport = [ordered]@{
+            type = "stdio"
+            command = "wsl.exe"
+            args = (Get-WslBridgeArgs "mcp")
+        }
+    }
+    Write-Utf8File (Get-GenericRegistrationPath) (($document | ConvertTo-Json -Depth 10) + "`n")
+}
+
+function Test-GenericBridgeContract {
+    $path = Get-GenericRegistrationPath
+    if (-not (Test-Path $path)) { return $false }
+    try {
+        $transport = (Get-Content -Raw $path | ConvertFrom-Json).transport
+        return ([string]$transport.command -eq "wsl.exe" -and
+            ([string[]]$transport.args -contains 'exec "$HOME/.local/bin/oc" mcp proxy --hand mcp'))
+    } catch { return $false }
+}
+
+function Remove-GenericBridgeContract {
+    if (Test-GenericBridgeContract) { Remove-Item -Force (Get-GenericRegistrationPath) }
+}
+
+function Install-HostBridge {
+    switch ((Get-HostSpec).Agent) {
+        "claude" { Install-ClaudeBridge }
+        "codex" { Install-CodexBridge }
+        "mcp" { Install-GenericBridgeContract }
+    }
+}
+
+function Test-HostBridge {
+    switch ((Get-HostSpec).Agent) {
+        "claude" { return (Test-ClaudeBridge) }
+        "codex" { return (Test-CodexBridge) }
+        "mcp" { return (Test-GenericBridgeContract) }
+    }
+}
+
+function Remove-HostBridge {
+    switch ((Get-HostSpec).Agent) {
+        "claude" { Remove-ClaudeBridge }
+        "codex" { Remove-CodexBridge }
+        "mcp" { Remove-GenericBridgeContract }
+    }
+}
+
 function Start-OcBootstrap {
     Assert-WslReady
     Install-OcWindowsFacade
+    $spec = Get-HostSpec
     if ($script:OcBaseUrl.Contains("'")) { throw "OC public URL contains an unsupported character" }
     $install = "curl -fsSL '$($script:OcBaseUrl)/oc' | bash -s -- " + '"$@"'
-    Invoke-WslBash $install @("--agent", "claude", "--defer-hand-adapter")
+    Invoke-WslBash $install @("--agent", $spec.Agent, "--defer-hand-adapter")
 }
 
 function Complete-OcBootstrap([string]$AuthorizationCode) {
@@ -125,10 +239,15 @@ function Complete-OcBootstrap([string]$AuthorizationCode) {
     }
     Assert-WslReady
     $code = $AuthorizationCode.ToUpperInvariant()
-    Invoke-WslOc @("bootstrap", "--agent", "claude", "--defer-hand-adapter", "--code", $code)
-    Install-ClaudeBridge
-    Write-Host "✅ 当前 Windows 电脑上的 Claude 已接入 OC。"
-    Write-Host "请在 VS Code 中新建一个 Claude 对话；OC 能力会通过 MCP 自动出现。"
+    $spec = Get-HostSpec
+    Invoke-WslOc @("bootstrap", "--agent", $spec.Agent, "--defer-hand-adapter", "--code", $code)
+    Install-HostBridge
+    Write-Host "✅ 当前 Windows 电脑上的 $($spec.Label) 已接入 OC。"
+    if ($spec.Agent -eq "mcp") {
+        Write-Host "请让当前 Agent 按 $((Get-GenericRegistrationPath)) 注册这个标准 stdio MCP server。"
+    } else {
+        Write-Host "请新建一个 $($spec.Label) 对话；OC 能力会通过 MCP 自动出现。"
+    }
 }
 
 # `irm <url> | iex` has no script path. Persist this small Windows facade so
@@ -144,25 +263,27 @@ switch ($Command.ToLowerInvariant()) {
     "join" { Complete-OcBootstrap ([string]($CommandArgs | Select-Object -First 1)) }
     "sync" {
         Assert-WslReady
+        $spec = Get-HostSpec
         Invoke-WslOc @("sync")
         Install-OcWindowsFacade
-        Install-ClaudeBridge
-        Write-Host "✅ WSL Client 与 Windows Claude adapter 已同步。"
+        Install-HostBridge
+        Write-Host "✅ WSL Client 与 Windows $($spec.Label) adapter 已同步。"
     }
     "doctor" {
         Assert-WslReady
+        $spec = Get-HostSpec
         Invoke-WslOc @("doctor")
-        if (Test-ClaudeBridge) { Write-Host "  Windows Claude MCP 注册:✓" }
-        else { throw "Windows Claude MCP 注册缺失或漂移；请运行 oc.cmd sync。" }
+        if (Test-HostBridge) { Write-Host "  Windows $($spec.Label) MCP 注册:✓" }
+        else { throw "Windows MCP 注册缺失或漂移；请运行 oc.cmd sync。" }
     }
     "leave" {
         Assert-WslReady
         $leaveArgs = @($CommandArgs)
         if (($leaveArgs -notcontains "--all") -and ($leaveArgs -notcontains "--hand")) {
-            $leaveArgs += @("--hand", "cc")
+            $leaveArgs += @("--hand", (Get-HostSpec).Hand)
         }
         Invoke-WslOc (@("leave") + $leaveArgs)
-        if ($CommandArgs -contains "--yes") { Remove-ClaudeBridge }
+        if ($CommandArgs -contains "--yes") { Remove-HostBridge }
     }
     default {
         Assert-WslReady

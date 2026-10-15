@@ -16,6 +16,7 @@ def main() -> int:
     body = render_windows_launcher(base_url=base).decode("utf-8")
     assert "__OC_APP_BASE_URL__" not in body
     assert "__OC_PS_SRC_URL__" not in body
+    assert "__OC_DEFAULT_AGENT__" not in body
     assert f'$script:OcBaseUrl = "{base}"' in body
     assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc.ps1"' in body
     assert "wsl.exe" in body
@@ -33,11 +34,24 @@ def main() -> int:
         else:
             raise AssertionError("unsafe Windows launcher URL was accepted")
 
+    codex = render_windows_launcher(base_url=base, default_agent="codex").decode("utf-8")
+    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-codex.ps1"' in codex
+    assert '$script:DefaultAgent = "codex"' in codex
+    assert 'Join-Path $HOME ".codex\\config.toml"' in codex
+    assert '[mcp_servers.`"oc-app`"]' in codex
+    assert 'Get-WslBridgeArgs "codex"' in codex
+
+    generic = render_windows_launcher(base_url=base, default_agent="mcp").decode("utf-8")
+    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-mcp.ps1"' in generic
+    assert '$script:DefaultAgent = "mcp"' in generic
+    assert 'oc.host-mcp-registration/1' in generic
+    assert 'mcp proxy --hand mcp' in generic
+
     shell = (ROOT / "distribution" / "cli" / "oc").read_text(encoding="utf-8")
     assert "--defer-hand-adapter" in shell
     assert "hand-adapter-mode" in shell
     assert "cmd_agent()" in shell
-    print("Windows Claude facade: one prompt, shared Client and host-adapter layering pass")
+    print("Windows MCP facades: one core Client with Claude, Codex and generic adapters pass")
     return 0
 
 

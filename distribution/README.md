@@ -18,13 +18,16 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 
 Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后
 `oc connect --server <运行地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
-Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv。Windows 上的 Claude VS Code 扩展可由
-公开 setup 指南自动使用已有 WSL 安装 Client，并注册 `wsl.exe → oc mcp proxy`；这个 MCP 使用场景
-不以 Session 为首次完成条件，也不要求用户手动进入 WSL。它与 Linux 使用同一套 Client、身份和
-能力模型；后续 `connect`、`agent`、`sync`、`doctor`、`leave` 仍由同一 Client 提供。
+Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv。Windows 上的 Claude、Codex 和其他
+stdio MCP Agent 由公开 setup 指南自动使用已有 WSL 安装同一个 Client；Windows facade 只负责把
+`wsl.exe → oc mcp proxy` 写成宿主所需的配置。这个 MCP 使用场景不以 Session 为首次完成条件，
+也不要求用户手动进入 WSL。各平台共用设备授权、Client、作用域凭据、MCP bridge 及
+`sync`、`doctor`、`leave` 生命周期。
 macOS Codex 桌面应用走相同 bootstrap 和 Codex target adapter。adapter 优先调用官方
 `codex mcp add`；未单独安装 CLI 时，按同样的冲突检查和回滚规则合并用户级
 `~/.codex/config.toml`。桌面应用、CLI 和 IDE 从这份配置读取同一个 `oc-app` stdio bridge。
+未知宿主使用 `mcp` Hand；核心生成 `oc.host-mcp-registration/1` 描述，由当前 Agent 只转换配置位置
+与格式，无需增加新的认证、凭据或代理实现。
 
 连接后，普通用户只使用 OC 入口显式启动受管现场：`oc agent pi`、`oc agent codex` 或
 `oc agent claude`；三者默认都新建现场。只有显式传入 `--resume [SESSION]` 才恢复已有现场；
@@ -61,7 +64,7 @@ Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Pr
 
 | 引导物 | 为什么必须静态 |
 | --- | --- |
-| MCP server 注册(`.mcp.json` / Codex 原生 MCP registry / Hermes `config.overrides`) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
+| MCP server 注册(`.mcp.json` / Codex registry / Hermes overrides / 通用注册描述) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
 | Claude plugin 清单 | Claude Code 从 skills-dir 发现 MCP 声明所需 |
 
 agent 接口内容(profiles、commands、skills、operation filter、披露)**全部 live**,不再进包。
@@ -85,13 +88,14 @@ tests/       install/upgrade/tamper/rollback/uninstall 契约
 文件内容。只有 `RenderedTree` 出现目标路径和 bytes。每个 package 同时携带 plan digest 与
 rendered-tree digest,避免 renderer 变化被误记成上游业务变化。
 
-## 三个目标形态(都只装引导)
+## 宿主适配形态(都只装引导)
 
 - **Claude Code**:`.claude-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；命令与能力 live 走 MCP;
 - **Codex**:`oc sync` 通过官方 `codex mcp add` 注册 Client stdio bridge；本地 plugin/marketplace
   不再是 MCP 可用性的前置条件；
 - **Hermes**:home 级 `config.overrides.yaml` 注册 oc-app(合并进 `config.yaml`,保留用户 key、
   权威设 `mcp_servers`),用户 config/session/memory 分离。
+- **其他 stdio MCP Agent**:领取中立注册描述；宿主只把 `command` 与 `args` 转成自己的配置格式。
 
 Client 统一拥有 `~/.oc/client/` 下的 credential、checkpoint、outbox、transaction 与 migration receipt；
 Hand target 的历史安装账本在 Client upgrade 时迁入该布局。未知文件默认不动；

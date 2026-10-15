@@ -76,6 +76,15 @@ def main() -> None:
         )
         expired = now + timedelta(seconds=grants.TTL_SECONDS + 1)
         assert grants.get(expiring["user_code"], selected=ledger, now=expired)["error"] == "not_found"
+        generic = grants.start(
+            agent="mcp",
+            machine_ref="machine://generic-mcp-c3d4e5f6",
+            machine_label="Generic MCP host",
+            code_challenge=CHALLENGE,
+            selected=ledger,
+            now=now,
+        )
+        assert generic["agent"] == "mcp"
         assert store.rows('oc_account_device')
 
     print("Account device authorization: hash-only, approval and one-shot exchange pass")

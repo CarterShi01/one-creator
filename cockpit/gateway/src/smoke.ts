@@ -24,7 +24,8 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
 
 // the upstream allowlist — the same rule as the server, replicated here so
 // it can be tested as a pure function
-const ALLOW = ["/mcp", "/bundle/", "/oc", "/oc.ps1", "/setup", "/setup-redirect.js", "/v1/bootstrap/", "/v1/distribution/"];
+const ALLOW = ["/mcp", "/bundle/", "/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1",
+  "/setup", "/setup-redirect.js", "/v1/bootstrap/", "/v1/distribution/"];
 function upstreamPathOf(rawPath: string): string | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
@@ -43,6 +44,8 @@ chk("拒绝已退役的 /cockpit/snapshot",
 chk("放行 /bundle/cc", upstreamPathOf("/bundle/cc") === "/bundle/cc");
 chk("放行 /oc", upstreamPathOf("/oc") === "/oc");
 chk("放行 Windows 原生 launcher", upstreamPathOf("/oc.ps1") === "/oc.ps1");
+chk("放行 Windows Codex launcher", upstreamPathOf("/oc-codex.ps1") === "/oc-codex.ps1");
+chk("放行 Windows 通用 MCP launcher", upstreamPathOf("/oc-mcp.ps1") === "/oc-mcp.ps1");
 chk("放行 Agent 可读的 /setup", upstreamPathOf("/setup") === "/setup");
 chk("放行浏览器 setup 跳转", upstreamPathOf("/setup-redirect.js") === "/setup-redirect.js");
 chk("放行 Distribution REST", upstreamPathOf("/v1/distribution/targets/codex/manifest") !== null);

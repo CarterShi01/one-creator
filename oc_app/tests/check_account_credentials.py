@@ -53,6 +53,12 @@ def main() -> int:
         assert client_principal and "client:manage" in client_principal.scopes
         assert client_principal.claims["permissions"] == ("runtime.infrastructure",)
         assert "oc:mcp" not in client_principal.scopes
+        generic_mcp = credentials.issue(
+            "generic-mcp", owner="alice", kind="hand", engine="mcp", selected=ledger
+        )
+        generic_principal = credentials.verify(generic_mcp["token"], selected=ledger)
+        assert generic_principal and generic_principal.claims["engine"] == "mcp"
+        assert "oc:mcp" in generic_principal.scopes
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
                                       "owner": "alice", "engine": "cc", "revoked": False}]))

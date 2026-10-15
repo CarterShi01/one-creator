@@ -708,6 +708,7 @@ _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
     pi) : ;;
     codex) printf 'codex\n' ;;
     claude) printf 'cc\n' ;;
+    mcp) printf 'mcp\n' ;;
     "") _detected_hands ;;
   esac
 }
@@ -718,17 +719,17 @@ cmd_bootstrap() {
   local connect_url saved_runtime runtime_config preserve_existing=0
   local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
   while [ $# -gt 0 ]; do case "$1" in
-    --agent) selected_agent="${2:?--agent 需要 pi|codex|claude}"; shift 2 ;;
+    --agent) selected_agent="${2:?--agent 需要 pi|codex|claude|mcp}"; shift 2 ;;
     --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
     --defer-hand-adapter) defer_hand_adapter=1; shift ;;
     --code) authorization_code="${2:?--code 需要一次性验证码}"; shift 2 ;;
     -h|--help)
-      echo "用法：oc bootstrap [--agent pi|codex|claude] [--runtime URL]"
+      echo "用法：oc bootstrap [--agent pi|codex|claude|mcp] [--runtime URL]"
       echo "默认在浏览器使用一个 OC 账号授权；密码不会进入 Agent 对话。"
       return 0 ;;
     *) echo "✗ 未知 bootstrap 参数：$1" >&2; return 64 ;;
   esac; done
-  case "$selected_agent" in pi|codex|claude|"") ;; *) echo "✗ 不支持的 Agent：$selected_agent" >&2; return 64;; esac
+  case "$selected_agent" in pi|codex|claude|mcp|"") ;; *) echo "✗ 不支持的 Agent：$selected_agent" >&2; return 64;; esac
   _check_pydeps || return 1
   base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   umask 077
@@ -748,7 +749,7 @@ cmd_bootstrap() {
     machine_label="$(hostname 2>/dev/null || printf '%s' "${machine_ref#machine://}")"
     project_hint="$(_project_hint)"
   fi
-  case "$selected_agent" in pi|codex|claude|"") ;; *) echo "✗ 等待中的连接指定了无效 Agent" >&2; return 1;; esac
+  case "$selected_agent" in pi|codex|claude|mcp|"") ;; *) echo "✗ 等待中的连接指定了无效 Agent" >&2; return 1;; esac
   [[ "$machine_ref" =~ ^machine://[a-z0-9][a-z0-9._-]{0,127}$ ]] \
     || { echo "✗ 等待中的连接包含无效机器身份；请重新执行 oc bootstrap" >&2; return 1; }
   machine_slug="${machine_ref#machine://}"
@@ -760,7 +761,7 @@ cmd_bootstrap() {
     [ -n "$selected_agent" ] || selected_agent="$(_detect_hand)"
     [ "$selected_agent" != cc ] || selected_agent=claude
     [ -n "$selected_agent" ] || {
-      echo "✗ 无法判断当前 Agent；请加 --agent pi|codex|claude" >&2; return 64; }
+      echo "✗ 无法判断当前 Agent；请加 --agent pi|codex|claude|mcp" >&2; return 64; }
     if [ -n "$authorization_code" ]; then
       if [ "$(_json_value exchange_complete < "$pending_link")" = True ]; then
         echo "· 继续上次已授权的 OC 接入；不会重复使用一次性验证码。"
@@ -856,6 +857,9 @@ cmd_bootstrap() {
       chmod 600 "$HOME/.oc/client/credentials/hands/$hand"
       printf '%s\thand\t%s\n' "$hand" "$label" >> "$tmp/credential-index.tsv"
     fi
+    # Generic MCP hosts own their product-specific registration. Their OC
+    # credential and proxy are still provisioned by this same core flow.
+    [ "$hand" != mcp ] || defer_hand_adapter=1
     if [ "$defer_hand_adapter" != 1 ]; then
       OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
     fi
@@ -871,6 +875,17 @@ EOF
     'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
     > "$HOME/.oc/client/targets.json"
   chmod 600 "$HOME/.oc/client/targets.json"
+  if printf '%s\n' "$targets" | grep -Eq '(^|[[:space:]])mcp([[:space:]]|$)'; then
+    OC_MCP_COMMAND="$HOME/.local/bin/oc" python3 - "$HOME/.oc/client/mcp-registration.json" <<'PY'
+import json,os,pathlib,sys
+path=pathlib.Path(sys.argv[1])
+value={"schema":"oc.host-mcp-registration/1","name":"oc-app","transport":{
+    "type":"stdio","command":os.environ["OC_MCP_COMMAND"],
+    "args":["mcp","proxy","--hand","mcp"]}}
+path.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+os.chmod(path,0o600)
+PY
+  fi
   if [ "$defer_hand_adapter" = 1 ]; then
     printf 'external\n' > "$HOME/.oc/client/hand-adapter-mode"
   else
@@ -953,7 +968,7 @@ _client_credential() { # workload name; environment remains an explicit override
   local credentials="$HOME/.oc/client/credentials" selected=""
   case "$1" in
     claude-code|cc) selected="$credentials/hands/claude-code" ;;
-    codex|hermes) selected="$credentials/hands/$1" ;;
+    codex|hermes|mcp) selected="$credentials/hands/$1" ;;
     client-device) selected="$credentials/client-device" ;;
   esac
   if [ -n "$selected" ] && [ -s "$selected" ]; then cat "$selected"; return 0; fi
@@ -968,7 +983,7 @@ _desired_targets() {
     python3 - "$state" <<'PY'
 import json,sys
 for target in json.load(open(sys.argv[1])):
-    if target in {"claude-code","codex"}: print(target)
+    if target in {"claude-code","codex","mcp"}: print(target)
 PY
     return
   fi
@@ -1054,12 +1069,13 @@ cmd_doctor() {
     selected_agent=pi
   fi
   if [ "$adapter_mode" = external ] && [ -z "$selected_agent" ]; then
-    case "$(_desired_targets)" in claude-code) selected_agent=claude ;; codex) selected_agent=codex ;; esac
+    case "$(_desired_targets)" in claude-code) selected_agent=claude ;; codex) selected_agent=codex ;; mcp) selected_agent=mcp ;; esac
   fi
   case "$selected_agent" in
     pi) hand=pi ;;
     claude) hand=cc ;;
     codex) hand=codex ;;
+    mcp) hand=mcp ;;
     *) hand="$(_detect_hand)" ;;
   esac
   echo "  Agent:${selected_agent:-${hand:-未登记}}"
@@ -1074,6 +1090,7 @@ cmd_doctor() {
   case "$hand" in
     cc) target=claude-code; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}" ;;
     codex) target=codex; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}" ;;
+    mcp) target=mcp; root="" ;;
     *) target=unknown; root="" ;;
   esac
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
@@ -1205,9 +1222,9 @@ cmd_leave() {
     --yes) yes=1; shift;;
     --dry-run) yes=0; shift;;
     --all) all=1; shift;;
-    --hand) hand="${2:?--hand 需要 cc|codex}"; shift 2;;
+    --hand) hand="${2:?--hand 需要 cc|codex|mcp}"; shift 2;;
     --project) proj="${2:?--project 需要目录}"; shift 2;;
-    *) echo "用法:oc leave [--yes] [--all|--hand cc|codex] [--project <dir>]" >&2; return 64;;
+    *) echo "用法:oc leave [--yes] [--all|--hand cc|codex|mcp] [--project <dir>]" >&2; return 64;;
   esac; done
   if [ "$all" = 1 ]; then
     [ -z "${hand:-}" ] && [ -z "$proj" ] || {
@@ -1246,7 +1263,8 @@ EOF
   case "$hand" in
     cc) target="claude-code"; root="${OC_CC_PLUGIN_ROOT:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/one-creator}"; rules="CLAUDE.md" ;;
     codex) target="codex"; root="${OC_CODEX_MARKETPLACE_ROOT:-$HOME/.oc/marketplaces/one-creator}"; rules="AGENTS.md" ;;
-    *) echo "✗ 未检测到 claude 或 codex —— 用 --hand cc|codex 指定" >&2; return 1 ;;
+    mcp) target="mcp"; root=""; rules="" ;;
+    *) echo "✗ 未检测到 MCP Agent —— 用 --hand cc|codex|mcp 指定" >&2; return 1 ;;
   esac
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
   if [ "$(_hand_adapter_mode)" = external ]; then
@@ -1307,7 +1325,7 @@ EOF
 }
 
 cmd_mcp() {
-  [ "${1:-}" = proxy ] || { echo "用法:oc mcp proxy --hand cc|codex" >&2; return 64; }
+  [ "${1:-}" = proxy ] || { echo "用法:oc mcp proxy --hand cc|codex|mcp" >&2; return 64; }
   shift
   local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
   [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
