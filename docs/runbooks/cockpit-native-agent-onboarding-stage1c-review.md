@@ -14,6 +14,11 @@ Agent 从稳定公开页读取对应命令。实际安装仍使用原有 `curl |
 Agent 类型并连接 OC 运行面。终端显示一个短码和浏览器地址，用户在浏览器复用已有 OC 登录并点击一次
 “允许接入”。OC 密码、账号 session 和本机长期凭据都不进入 Agent 对话。
 
+Windows 上的 Claude VS Code 扩展使用同一句提示。公开页会让 Claude 自动执行 PowerShell facade；
+facade 在已有 WSL 中安装 OC Client，并在 Windows Claude 配置侧注册 `wsl.exe → oc mcp proxy`。
+Windows 与 Linux 共用 Client、设备身份、Hand 凭据和 MCP bridge；PowerShell 只承担宿主 adapter。
+首次接入不以 Session 为完成门，后续运行能力仍由同一 Client 提供，用户不需要手动进入 WSL。
+
 安装后用 `oc agent pi|codex|claude` 从同一目录重开现场。直接运行原生命令仍然可用，但 OC 不扫描、
 追认或接管已经存在的裸进程。本步因此没有伪造“发现了当前对话”。
 

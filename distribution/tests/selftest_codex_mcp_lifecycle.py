@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -213,7 +214,57 @@ def main() -> int:
         )
         assert state(durable_home / "fake-mcp.json") == {}
 
-    print("OC Codex native MCP lifecycle: migration, durable home, no-op, collision, rollback, leave pass")
+        # The macOS desktop app can exist without a separately installed Codex
+        # CLI. In that case the same adapter updates the shared user config
+        # directly, while preserving unrelated settings and retaining the same
+        # collision, rollback, and leave semantics.
+        direct_home = temp / "desktop-only-codex-home"
+        direct_home.mkdir()
+        config_path = direct_home / "config.toml"
+        config_path.write_text('model = "gpt-test"\n', encoding="utf-8")
+        direct_environment = {
+            **environment,
+            "PATH": "/usr/bin:/bin",
+            "OC_CODEX_HOME": str(direct_home),
+        }
+        run_library(library, f'_native_reconcile codex "{root}"', direct_environment)
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        direct = parsed["mcp_servers"]["oc-app"]
+        assert direct["command"] == str(Path(direct_environment["HOME"]) / ".local/bin/oc")
+        assert direct["args"] == ["mcp", "proxy", "--hand", "codex"]
+        assert parsed["model"] == "gpt-test"
+        original = config_path.read_text(encoding="utf-8")
+        run_library(library, f'_native_reconcile codex "{root}"', direct_environment)
+        assert config_path.read_text(encoding="utf-8") == original
+
+        run_library(
+            library,
+            f'_native_reconcile codex "{root}"; _native_rollback codex "{root}"',
+            {**direct_environment, "OC_CODEX_HOME": str(temp / "desktop-rollback")},
+        )
+        rollback_config = temp / "desktop-rollback" / "config.toml"
+        assert not tomllib.loads(rollback_config.read_text(encoding="utf-8")).get("mcp_servers")
+
+        run_library(
+            library,
+            f'_native_deregister codex "{root}" oc-app',
+            direct_environment,
+        )
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert parsed["model"] == "gpt-test"
+        assert not parsed.get("mcp_servers")
+
+        config_path.write_text(
+            '[mcp_servers."oc-app"]\ncommand = "user-server"\nargs = []\n',
+            encoding="utf-8",
+        )
+        result = run_library(
+            library, f'_native_reconcile codex "{root}"', direct_environment, ok=False,
+        )
+        assert "拒绝覆盖" in result.stderr
+        assert tomllib.loads(config_path.read_text(encoding="utf-8"))["mcp_servers"]["oc-app"]["command"] == "user-server"
+
+    print("OC Codex MCP lifecycle: CLI + desktop config, migration, no-op, collision, rollback, leave pass")
     return 0
 
 

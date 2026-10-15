@@ -94,8 +94,14 @@ def main() -> int:
             else:
                 raise AssertionError("OC App did not start within 40 seconds")
             assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
+            windows_launcher = _request(base + "/v1/bootstrap/oc.ps1").read()
+            assert base.encode() in windows_launcher
+            assert b"__OC_APP_BASE_URL__" not in windows_launcher
+            assert b"wsl.exe" in windows_launcher and b'Join-Path $HOME ".claude.json"' in windows_launcher
             setup = _request(base + "/setup").read()
             assert b"--agent pi" in setup and base.encode() in setup
+            assert b"--agent codex" in setup and b"config.toml" in setup
+            assert b"oc.ps1" in setup and b"windows-vscode" not in setup
             assert b"https://studio.enjoyapier.cloud" in setup
             redirect = _request(base + "/setup-redirect.js").read()
             assert b'"https://oc.enjoyapier.cloud"' in redirect

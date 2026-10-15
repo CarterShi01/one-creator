@@ -125,7 +125,23 @@ def render_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
     return text.encode("utf-8")
 
 
+def render_windows_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
+    """Stamp one public OC App base URL into the native Windows launcher."""
+
+    base = str(base_url or "").rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        raise ValueError("launcher base_url must be an absolute HTTP(S) URL")
+    if any(character in base for character in "\"'`$\r\n\t "):
+        raise ValueError("Windows launcher base_url contains an unsafe character")
+    if source is None:
+        source = (Path(__file__).resolve().parents[1] / "cli" / "oc.ps1").read_bytes()
+    text = source.decode("utf-8")
+    text = text.replace("__OC_APP_BASE_URL__", base)
+    text = text.replace("__OC_PS_SRC_URL__", base + "/v1/bootstrap/oc.ps1")
+    return text.encode("utf-8")
+
+
 __all__ = [
     "MAX_ARTIFACT_BYTES", "Release", "ReleaseCatalog", "ReleaseCorrupt",
-    "ReleaseNotFound", "TARGETS", "render_launcher",
+    "ReleaseNotFound", "TARGETS", "render_launcher", "render_windows_launcher",
 ]

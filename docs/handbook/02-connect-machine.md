@@ -9,14 +9,14 @@
 1. 在 Cockpit 打开“系统 → 接入与权限 → 接入新机器”。
 2. 复制页面给出的接入提示，例如“请按照公开设置指南把当前 Agent 和这台机器接入 OC”。
 3. 把这句话发给当前 Agent。
-4. Agent 安装或更新 OC Client，并启动设备授权。
-5. 终端显示 OC 地址和一次性验证码；打开该地址。
+4. Agent 安装或更新 OC Client，并启动设备授权。macOS Codex 桌面应用会使用共享的 `~/.codex/config.toml`；Windows Claude VS Code 扩展会自动使用已有 WSL。用户不需要打开终端、WSL 或输入安装命令。
+5. Agent 显示 OC 授权地址；打开该地址。
 6. 浏览器显示目标机器、Agent 和请求信息。确认无误后选择“允许接入”。
-7. 回到终端等待交换完成，再回到“机器与 Agent”选择“重新检查”。
+7. 把批准页显示的一次性验证码发回同一个 Agent 对话。Agent 完成交换和 MCP 注册后，新建一个 Codex 或 Claude 对话。
 
 密码和 token 不应出现在发给 Agent 的提示中。设备验证码十分钟后失效且单次使用；过期后从终端重新发起。
 
-## 传统方式：没有可用 Agent、WSL 或无浏览器主机
+## 传统方式：没有可用 Agent 或无浏览器主机
 
 展开“其他安装方式”：
 
@@ -37,7 +37,9 @@
 
 ## 完成标准
 
-“系统 → 接入与权限 → 机器与 Agent”应显示：
+Codex 或 Claude 首次接入后，在新对话运行 `/mcp`，应看到 `oc-app` 已连接；macOS、Linux 与 Windows 的完成标准一致。Session 与运行 Host 不是首次 MCP 接入的完成门，后续需要时仍由同一个 Client 接入。
+
+需要 OC 管理运行现场时，“系统 → 接入与权限 → 机器与 Agent”应显示：
 
 - 机器名称与稳定 machine ref；
 - OC 连接为在线；

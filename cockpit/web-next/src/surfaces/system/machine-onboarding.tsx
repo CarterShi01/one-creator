@@ -96,13 +96,14 @@ export function MachineOnboarding({ onNavigate, navigation }: { onNavigate: (hre
     tertiaryNavigation={navigation}
     primary={<main className="oc-machine-onboarding" id="machine-onboarding-title" tabIndex={-1}>
       <ol className="oc-machine-steps" aria-label="接入新机器步骤">
-        <li><span>1</span><section><h2>让当前 Agent 接入 OC</h2><p>在已经安装并登录的 Pi、Codex 或 Claude 中发送下面这句话。Agent 会读取 OC 的公开接入说明，不需要你把账号密码或 token 发给它。</p><CopyText value={NATIVE_AGENT_PROMPT} label="复制给 Agent" /></section></li>
-        <li><span>2</span><section><h2>使用 OC 账号确认</h2><p>终端会显示一个 OC 地址和一次性验证码。打开地址，继续使用当前 OC 账号并点击“允许接入”。验证码十分钟后失效，并且只能使用一次。</p></section></li>
-        <li><span>3</span><section><h2>确认机器和 Agent 可用</h2><p>接入完成后，这台机器会出现在“机器与 Agent”。OC 只检查 Agent 是否安装、是否需要登录以及能否使用；Agent 的原生账号仍由 Agent 自己管理。</p><button type="button" onClick={() => onNavigate("/?v=onboarding")}>查看机器与 Agent</button></section></li>
+        <li><span>1</span><section><h2>给 Agent 发一句话</h2><p>在已经安装并登录的 Pi、Codex 或 Claude 中发送下面这句话。macOS Codex 桌面应用和 Windows Claude VS Code 扩展都支持；Agent 会自行选择本机 adapter，你不需要打开终端或复制安装命令。</p><CopyText value={NATIVE_AGENT_PROMPT} label="复制给 Agent" /></section></li>
+        <li><span>2</span><section><h2>使用 OC 账号确认</h2><p>Agent 会显示一个 OC 地址。打开地址，继续使用当前 OC 账号并点击“允许接入”，再把页面显示的一次性验证码发回同一段对话。验证码十分钟后失效，并且只能使用一次。</p></section></li>
+        <li><span>3</span><section><h2>新建对话开始使用</h2><p>接入完成后，在 Codex 或 Claude 的新对话用 <code>/mcp</code> 确认 <code>oc-app</code> 已连接。macOS、Linux 与 Windows 使用同一套 OC Client 和能力；需要运行现场时，可继续使用同一个 Client 接入并在“机器与 Agent”查看。</p><button type="button" onClick={() => onNavigate("/?v=onboarding")}>查看机器与 Agent</button></section></li>
       </ol>
-      <details className="oc-machine-alternatives"><summary>其他安装方式</summary><div><p>没有可用 Agent，或需要在 WSL、无浏览器环境中接入时，使用下面的传统命令。它仍然进入同一套 OC 账号确认流程。</p>
+      <details className="oc-machine-alternatives"><summary>其他安装方式</summary><div><p>仅在 Agent 无法自动执行接入时使用。它们仍然进入同一套 OC 账号确认流程。</p>
         {query.isPending ? <p role="status">正在读取安装信息…</p> : query.isError ? <div className="oc-machine-warning" role="alert"><p>暂时无法读取安装信息。</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></div> : <>
-          <h3>安装 OC</h3><CopyText value={data?.bootstrap_command ?? null} label="复制安装命令" />
+          <h3>Windows Claude + WSL</h3><CopyText value={data?.windows_claude_command ?? null} label="复制 PowerShell 命令" />
+          <h3>macOS、Linux 或 WSL 终端</h3><CopyText value={data?.bootstrap_command ?? null} label="复制 Shell 命令" />
           <h3>已有 OC 时重新连接</h3><CopyText value={data?.connect_command ?? null} label="复制连接命令" />
         </>}
       </div></details>

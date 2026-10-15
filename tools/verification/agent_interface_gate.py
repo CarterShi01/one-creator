@@ -59,6 +59,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("distribution-contract", [py, "distribution/tests/selftest_v2.py"], 600),
         ("architecture-profile", [py, "distribution/tests/selftest_architecture_profile.py"], 600),
         ("client-mcp-bridge", [py, "distribution/tests/selftest_client_mcp_bridge.py"], 180),
+        ("codex-mcp-lifecycle", [py, "distribution/tests/selftest_codex_mcp_lifecycle.py"], 180),
+        ("windows-claude-wsl-bootstrap", [py, "distribution/tests/check_windows_claude_wsl_bootstrap.py"], 60),
         ("client-state-migration", [py, "distribution/tests/selftest_client_state_migration.py"], 180),
         ("project-binding", [py, "distribution/tests/selftest_project_binding.py"], 180),
         ("project-binding-writers", [py, "distribution/tests/check_project_binding_writers.py"], 60),

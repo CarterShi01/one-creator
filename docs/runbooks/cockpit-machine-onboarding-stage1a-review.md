@@ -74,4 +74,4 @@ npm --prefix cockpit/web-next run lint
 
 发布需同一版本的 OC App HTTP 路由、Panel、Next、Distribution launcher 和 client release；本次仅重建受影响的 client release，未更新 CC/Codex/Hermes adapter 包。未执行线上发布。
 
-当前引导需要 Linux/macOS、Node.js 22+，首次安装 Omnigent 需要 uv；Windows 仅按 WSL 路径说明，未做 Windows/macOS 实机验收。不自动安装 Agent 本体或模型凭据，不接管裸 CLI 活进程，不提供 Session 新建/历史迁移/双端聊天。
+当前引导需要 Linux/macOS、Node.js 22+，首次安装 Omnigent 需要 uv；本阶段当时的 Windows 范围仅为 WSL，且未做 Windows/macOS 实机验收。2026-10-15 已补充 Windows Claude VS Code 的一句话 MCP 接入：自动使用已有 WSL 并写入 Windows 用户级 Claude MCP 配置。Windows 与 Linux 共用 Client 与能力模型，首次接入不把 Session 作为完成门。不自动安装 Agent 本体或模型凭据。

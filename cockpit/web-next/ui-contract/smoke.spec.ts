@@ -273,7 +273,7 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await page.getByRole("navigation", { name: "接入与权限工作视角" }).getByRole("link", { name: "接入新机器" }).click();
   await expect(page).toHaveURL(/connection_view=add/);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "让当前 Agent 接入 OC" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "给 Agent 发一句话" })).toBeVisible();
   await expect(page.getByText("请按照 https://oc.enjoyapier.cloud/setup 把当前 Agent 和这台机器接入 OC。", { exact: true })).toBeVisible();
   await page.getByText("其他安装方式", { exact: true }).click();
   await expect(page.getByText("curl -fsSL https://oc.example.test/oc | bash", { exact: true })).toBeVisible();

@@ -51,9 +51,9 @@ function upstreamOf(rawPath: string): { base: string; path: string } | null {
   if (!rawPath.startsWith("/")) return null;
   if (rawPath.includes("..")) return null;
   const bare = rawPath.split("?", 1)[0]!;
-  if (bare === "/mcp" || bare === "/oc" || bare === "/setup"
+  if (bare === "/mcp" || bare === "/oc" || bare === "/oc.ps1" || bare === "/setup"
       || bare === "/setup-redirect.js" || bare.startsWith("/bundle/")
-      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/sessions"
+      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/oc.ps1" || bare === "/v1/bootstrap/sessions"
       || bare === "/v1/account/device-authorizations"
       || bare === "/v1/account/device-authorizations/exchange"
       || bare === "/v1/account/hands"
@@ -81,8 +81,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (!upstream) return deny(res, 404, "not found");
 
   const bare = path.split("?", 1)[0];
-  if (bare === "/oc" || bare === "/setup" || bare === "/setup-redirect.js"
-      || bare === "/v1/bootstrap/oc"
+  if (bare === "/oc" || bare === "/oc.ps1" || bare === "/setup" || bare === "/setup-redirect.js"
+      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/oc.ps1"
       || bare === "/v1/account/device-authorizations"
       || bare === "/v1/account/device-authorizations/exchange") {
     await proxy(req, res, upstream.path, { hand: "anonymous", user: "" }, config, upstream.base);

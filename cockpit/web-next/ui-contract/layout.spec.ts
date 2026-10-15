@@ -264,7 +264,7 @@ test("System Connections separates operational status, onboarding, program acces
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
 
   await connections.getByRole("link", { name: "接入新机器" }).click();
-  await expect(page.getByRole("heading", { name: "让当前 Agent 接入 OC" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "给 Agent 发一句话" })).toBeVisible();
   await expect(page.getByText("其他安装方式", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });

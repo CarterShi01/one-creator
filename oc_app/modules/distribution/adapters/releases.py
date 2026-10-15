@@ -1,6 +1,6 @@
 """Adapter over immutable releases built by the external Distribution toolchain."""
 
-from distribution.bundle.service import ReleaseCatalog, render_launcher
+from distribution.bundle.service import ReleaseCatalog, render_launcher, render_windows_launcher
 
 
 class PrebuiltReleaseCatalog:
@@ -21,6 +21,9 @@ class PrebuiltReleaseCatalog:
 class ShellLauncherRenderer:
     def render(self, base_url: str) -> bytes:
         return render_launcher(base_url=base_url)
+
+    def render_windows(self, base_url: str) -> bytes:
+        return render_windows_launcher(base_url=base_url)
 
 
 __all__ = ["PrebuiltReleaseCatalog", "ShellLauncherRenderer"]

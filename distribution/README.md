@@ -18,7 +18,13 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 
 Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后
 `oc connect --server <运行地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
-Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv；Windows 在 WSL 内接入。
+Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv。Windows 上的 Claude VS Code 扩展可由
+公开 setup 指南自动使用已有 WSL 安装 Client，并注册 `wsl.exe → oc mcp proxy`；这个 MCP 使用场景
+不以 Session 为首次完成条件，也不要求用户手动进入 WSL。它与 Linux 使用同一套 Client、身份和
+能力模型；后续 `connect`、`agent`、`sync`、`doctor`、`leave` 仍由同一 Client 提供。
+macOS Codex 桌面应用走相同 bootstrap 和 Codex target adapter。adapter 优先调用官方
+`codex mcp add`；未单独安装 CLI 时，按同样的冲突检查和回滚规则合并用户级
+`~/.codex/config.toml`。桌面应用、CLI 和 IDE 从这份配置读取同一个 `oc-app` stdio bridge。
 
 连接后，普通用户只使用 OC 入口显式启动受管现场：`oc agent pi`、`oc agent codex` 或
 `oc agent claude`；三者默认都新建现场。只有显式传入 `--resume [SESSION]` 才恢复已有现场；

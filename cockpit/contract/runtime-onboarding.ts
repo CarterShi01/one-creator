@@ -8,6 +8,7 @@ export interface ManagedAgentLauncher {
 
 export interface RuntimeConnectionSetup {
   bootstrap_command: string | null;
+  windows_claude_command: string | null;
   connect_command: string | null;
   provider_url: string | null;
   can_open_workbench: boolean;
@@ -37,6 +38,7 @@ export interface RuntimeOnboarding {
   }>;
   setup: {
     bootstrap_command: string | null;
+    windows_claude_command: string | null;
     connect_command: string | null;
     provider_url: string | null;
     managed_agent_launchers: ManagedAgentLauncher[];

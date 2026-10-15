@@ -90,7 +90,8 @@ class DistributionHttpApplication:
         path = str(scope.get("path") or "/")
         head = method == "HEAD"
         if method in {"GET", "HEAD"} and path in {
-            "/oc", "/v1/bootstrap/oc", "/setup", "/setup-redirect.js",
+            "/oc", "/v1/bootstrap/oc", "/oc.ps1", "/v1/bootstrap/oc.ps1",
+            "/setup", "/setup-redirect.js",
         }:
             headers = _headers(scope)
             forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
@@ -110,6 +111,8 @@ class DistributionHttpApplication:
                         "https://oc.enjoyapier.cloud/link",
                     )
                     value = self.api.setup_redirect(verification)
+                elif path in {"/oc.ps1", "/v1/bootstrap/oc.ps1"}:
+                    value = self.api.windows_launcher(base)
                 else:
                     value = self.api.launcher(base)
             except ValueError:

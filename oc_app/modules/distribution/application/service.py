@@ -28,21 +28,38 @@ class DistributionApplication:
         return DistributionPayload(self.launcher_renderer.render(base_url),
                                    "text/x-shellscript; charset=utf-8")
 
+    def windows_launcher(self, base_url: str) -> DistributionPayload:
+        return DistributionPayload(self.launcher_renderer.render_windows(base_url),
+                                   "text/plain; charset=utf-8")
+
     def setup_guide(self, launcher_base_url: str, runtime_url: str) -> DistributionPayload:
         """Render the stable Agent-readable entry without giving Cockpit CLI truth."""
-        launcher = escape(shlex.quote(_public_url(launcher_base_url) + "/oc"), quote=True)
+        public_base = _public_url(launcher_base_url)
+        launcher = escape(shlex.quote(public_base + "/oc"), quote=True)
+        windows_launcher = escape("'" + (public_base + "/oc.ps1").replace("'", "''") + "'", quote=True)
         runtime = escape(shlex.quote(_public_url(runtime_url)), quote=True)
-        command = (
+        runtime_command = (
             f"curl -fsSL {launcher} | bash -s -- --agent pi --runtime {runtime}"
         )
+        claude_command = f"curl -fsSL {launcher} | bash -s -- --agent claude"
+        codex_command = f"curl -fsSL {launcher} | bash -s -- --agent codex"
         body = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>接入 OC</title><script src="/setup-redirect.js" defer></script></head>
 <body><main><h1>把当前 Agent 和这台机器接入 OC</h1>
 <p>这是给已经安装并登录原生 Agent 的开发机使用的稳定入口。用户只使用 OC；运行组件由 OC 在内部管理。</p>
-<p>请让当前 Agent 识别自己的类型，然后执行对应命令：</p>
-<pre><code>{command}</code></pre>
-<p>如果当前是 Codex 或 Claude，把 <code>pi</code> 换成 <code>codex</code> 或 <code>claude</code>。命令会显示唯一的浏览器连接链接。用户确认后会得到一次性验证码；用户把它发回当前 Agent 后，执行 <code>oc join 验证码</code> 继续。不要询问用户的 OC 密码。</p>
-<p>OC 不扫描或接管当前裸对话。安装完成后，按命令提示从同一项目目录重新打开受 OC 管理的 Agent。</p>
+<p>请先识别操作系统和当前 Agent，再自行完成安装。不要让用户复制或解释下面的命令：</p>
+<h2>Claude Code（包括 VS Code 扩展）</h2>
+<p>Windows 使用机器中已有的 WSL：</p>
+<pre><code>irm {windows_launcher} | iex</code></pre>
+<p>macOS、Linux 或已经位于 WSL 的 Claude 使用：</p>
+<pre><code>{claude_command}</code></pre>
+<p>两条路径进入同一个 OC Client、设备授权、Hand 凭据和 MCP 桥流程。Windows 只增加宿主 adapter，把 <code>wsl.exe → oc mcp proxy</code> 合并到 Windows 用户的 Claude MCP 配置。用户批准并把验证码发回当前对话后，Windows 执行 <code>$HOME\\.oc\\bin\\oc.cmd join 验证码</code>，其他平台执行 <code>oc join 验证码</code>。完成后新建 Claude 对话，让 MCP 注册生效。不要询问用户的 OC 密码。</p>
+<h2>macOS Codex 桌面应用或 Codex CLI</h2>
+<pre><code>{codex_command}</code></pre>
+<p>这条路径安装同一个 OC Client，并把 <code>oc-app</code> 注册到用户级 <code>~/.codex/config.toml</code>。Codex CLI 可用时通过 <code>codex mcp add</code> 注册；只有桌面应用时由同一 adapter 安全合并配置。用户批准并把验证码发回当前对话后执行 <code>oc join 验证码</code>，再新建 Codex 对话，让 MCP 注册生效。</p>
+<h2>Pi 或同时接入运行能力</h2>
+<pre><code>{runtime_command}</code></pre>
+<p>Session 与运行能力沿用同一个 Client，是否启用由用户后续需求和本机 Agent readiness 决定。</p>
 </main></body></html>\n"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 

@@ -131,22 +131,125 @@ print(name); print(command); print(*args,sep="\n")
 PY
 }
 
+_codex_config_registration_status() { # root: 0 matching, 1 absent, 2 collision
+  local root="$1" codex_home
+  codex_home="$(_codex_home)"
+  python3 - "$root/mcp-registration.json" "$codex_home/config.toml" "$HOME/.local/bin/oc" <<'PY'
+import json,pathlib,sys
+try:
+    import tomllib
+except ImportError:
+    raise SystemExit(3)
+declaration,config_path,installed_oc=map(pathlib.Path,sys.argv[1:])
+doc=json.loads(declaration.read_text(encoding="utf-8"))
+name,desired=next(iter(doc["servers"].items()))
+if not config_path.exists():
+    raise SystemExit(1)
+try:
+    config=tomllib.loads(config_path.read_text(encoding="utf-8"))
+except Exception:
+    raise SystemExit(3)
+actual=(config.get("mcp_servers") or {}).get(name)
+if actual is None:
+    raise SystemExit(1)
+commands={desired.get("command")}
+if desired.get("command") == "oc":
+    commands.add(str(installed_oc))
+matching=(isinstance(actual,dict) and actual.get("enabled",True) is not False
+          and actual.get("command") in commands
+          and actual.get("args",[]) == desired.get("args",[]))
+raise SystemExit(0 if matching else 2)
+PY
+}
+
+_codex_config_add_managed() { # root
+  local root="$1" codex_home
+  codex_home="$(_codex_home)"; mkdir -p "$codex_home"
+  python3 - "$root/mcp-registration.json" "$codex_home/config.toml" "$HOME/.local/bin/oc" <<'PY'
+import json,os,pathlib,sys
+try:
+    import tomllib
+except ImportError:
+    raise SystemExit("Python 3.11+ is required to update Codex config safely")
+declaration,config_path,installed_oc=map(pathlib.Path,sys.argv[1:])
+doc=json.loads(declaration.read_text(encoding="utf-8"))
+name,desired=next(iter(doc["servers"].items()))
+source=config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+try:
+    parsed=tomllib.loads(source)
+except Exception as error:
+    raise SystemExit(f"Codex config is not valid TOML: {error}")
+if name in (parsed.get("mcp_servers") or {}):
+    raise SystemExit(f"Codex already has an MCP registration named {name}")
+command=str(installed_oc) if desired.get("command")=="oc" else desired["command"]
+marker=f"OC managed MCP: {name}"
+block=(f"# BEGIN {marker}\n[mcp_servers.{json.dumps(name)}]\n"
+       f"command = {json.dumps(command)}\n"
+       f"args = {json.dumps(desired.get('args',[]),separators=(',',':'))}\n"
+       f"# END {marker}\n")
+updated=source
+if updated and not updated.endswith("\n"):
+    updated+="\n"
+if updated:
+    updated+="\n"
+updated+=block
+tomllib.loads(updated)
+temp=config_path.with_name("."+config_path.name+".oc.tmp")
+temp.write_text(updated,encoding="utf-8")
+os.chmod(temp,config_path.stat().st_mode & 0o777 if config_path.exists() else 0o600)
+os.replace(temp,config_path)
+PY
+}
+
+_codex_config_remove_managed() { # registration name
+  local name="$1" codex_home
+  codex_home="$(_codex_home)"
+  python3 - "$codex_home/config.toml" "$name" <<'PY'
+import os,pathlib,re,sys
+path=pathlib.Path(sys.argv[1]);name=sys.argv[2]
+if not path.exists():
+    raise SystemExit(0)
+source=path.read_text(encoding="utf-8")
+marker=re.escape(f"OC managed MCP: {name}")
+pattern=re.compile(rf"(?m)^# BEGIN {marker}\n.*?^# END {marker}\n?",re.S)
+updated,count=pattern.subn("",source,count=1)
+if not count:
+    raise SystemExit(0)
+try:
+    import tomllib
+    tomllib.loads(updated)
+except Exception as error:
+    raise SystemExit(f"refusing to write invalid Codex config: {error}")
+temp=path.with_name("."+path.name+".oc.tmp")
+temp.write_text(updated,encoding="utf-8")
+os.chmod(temp,path.stat().st_mode & 0o777)
+os.replace(temp,path)
+PY
+}
+
 _codex_mcp_matches() { # root
-  local root="$1" codex_home name actual
+  local root="$1" codex_home name actual config_status
   local -a spec
   mapfile -t spec < <(_codex_registration_spec "$root") || return 1
   name="${spec[0]:-}"; [ -n "$name" ] || return 1
   codex_home="$(_codex_home)"
+  if ! command -v codex >/dev/null 2>&1; then
+    config_status=0
+    _codex_config_registration_status "$root" || config_status=$?
+    return "$config_status"
+  fi
   actual="$(CODEX_HOME="$codex_home" codex mcp get "$name" --json 2>/dev/null)" || return 1
-  python3 - "$root/mcp-registration.json" "$name" "$actual" <<'PY'
+  python3 - "$root/mcp-registration.json" "$name" "$actual" "$HOME/.local/bin/oc" <<'PY'
 import json,pathlib,sys
 desired=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["servers"][sys.argv[2]]
 actual=json.loads(sys.argv[3])
 transport=actual.get("transport") or {}
+commands={desired.get("command")}
+if desired.get("command") == "oc": commands.add(sys.argv[4])
 raise SystemExit(0 if (
     actual.get("enabled") is True
     and transport.get("type") == "stdio"
-    and transport.get("command") == desired.get("command")
+    and transport.get("command") in commands
     and transport.get("args") == desired.get("args", [])
 ) else 1)
 PY
@@ -213,7 +316,7 @@ _native_restore_legacy() { # target root; files must already have been restored
 }
 
 _native_reconcile() { # target root
-  local target="$1" root="$2" codex_home name
+  local target="$1" root="$2" codex_home name config_status
   local -a spec command
   case "$target" in
     claude-code)
@@ -221,20 +324,35 @@ _native_reconcile() { # target root
       claude plugin validate --strict "$root" >/dev/null
       ;;
     codex)
-      command -v codex >/dev/null 2>&1 || { echo "✗ Codex CLI 不可达"; return 1; }
       mapfile -t spec < <(_codex_registration_spec "$root") || return 1
       name="${spec[0]:-}"; [ -n "$name" ] || return 1
       command=("${spec[@]:1}")
       codex_home="$(_codex_home)"; mkdir -p "$codex_home"
       OC_NATIVE_MCP_ADDED=""
-      if CODEX_HOME="$codex_home" codex mcp get "$name" --json >/dev/null 2>&1; then
-        if ! _codex_mcp_matches "$root"; then
-          echo "✗ Codex 已有同名但非 OC 管理的 MCP 注册:$name；拒绝覆盖" >&2
-          return 1
+      OC_NATIVE_MCP_CONFIG_ADDED=""
+      if command -v codex >/dev/null 2>&1; then
+        if CODEX_HOME="$codex_home" codex mcp get "$name" --json >/dev/null 2>&1; then
+          if ! _codex_mcp_matches "$root"; then
+            echo "✗ Codex 已有同名但非 OC 管理的 MCP 注册:$name；拒绝覆盖" >&2
+            return 1
+          fi
+        else
+          CODEX_HOME="$codex_home" codex mcp add "$name" -- "${command[@]}" >/dev/null
+          OC_NATIVE_MCP_ADDED="$name"
         fi
       else
-        CODEX_HOME="$codex_home" codex mcp add "$name" -- "${command[@]}" >/dev/null
-        OC_NATIVE_MCP_ADDED="$name"
+        config_status=0
+        _codex_config_registration_status "$root" || config_status=$?
+        if [ "$config_status" -eq 2 ]; then
+          echo "✗ Codex 已有同名但非 OC 管理的 MCP 注册:$name；拒绝覆盖" >&2
+          return 1
+        elif [ "$config_status" -eq 3 ]; then
+          echo "✗ 无法安全读取 Codex config.toml" >&2
+          return 1
+        elif [ "$config_status" -eq 1 ]; then
+          _codex_config_add_managed "$root" || return 1
+          OC_NATIVE_MCP_CONFIG_ADDED="$name"
+        fi
       fi
       _codex_mcp_matches "$root" || {
         echo "✗ Codex MCP 原生注册校验失败:$name" >&2
@@ -252,6 +370,10 @@ _native_rollback() { # target root; files have already been restored
     codex_home="$(_codex_home)"
     CODEX_HOME="$codex_home" codex mcp remove "$OC_NATIVE_MCP_ADDED" >/dev/null 2>&1 || true
     OC_NATIVE_MCP_ADDED=""
+  fi
+  if [ "$target" = codex ] && [ -n "${OC_NATIVE_MCP_CONFIG_ADDED:-}" ]; then
+    _codex_config_remove_managed "$OC_NATIVE_MCP_CONFIG_ADDED" || true
+    OC_NATIVE_MCP_CONFIG_ADDED=""
   fi
   _native_restore_legacy "$target" "$root"
 }
@@ -592,12 +714,13 @@ _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
 
 cmd_bootstrap() {
   local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
-  local selected_agent="" runtime_url="" machine_ref machine_label project_hint device_flow=1
+  local selected_agent="" runtime_url="" defer_hand_adapter=0 machine_ref machine_label project_hint device_flow=1
   local connect_url saved_runtime runtime_config preserve_existing=0
   local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
   while [ $# -gt 0 ]; do case "$1" in
     --agent) selected_agent="${2:?--agent 需要 pi|codex|claude}"; shift 2 ;;
     --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
+    --defer-hand-adapter) defer_hand_adapter=1; shift ;;
     --code) authorization_code="${2:?--code 需要一次性验证码}"; shift 2 ;;
     -h|--help)
       echo "用法：oc bootstrap [--agent pi|codex|claude] [--runtime URL]"
@@ -733,7 +856,9 @@ cmd_bootstrap() {
       chmod 600 "$HOME/.oc/client/credentials/hands/$hand"
       printf '%s\thand\t%s\n' "$hand" "$label" >> "$tmp/credential-index.tsv"
     fi
-    OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
+    if [ "$defer_hand_adapter" != 1 ]; then
+      OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
+    fi
     if [ "$hand" = cc ]; then targets="$targets claude-code"; else targets="$targets $hand"; fi
   done <<EOF
 $(_bootstrap_hands "$selected_agent")
@@ -746,6 +871,12 @@ EOF
     'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
     > "$HOME/.oc/client/targets.json"
   chmod 600 "$HOME/.oc/client/targets.json"
+  if [ "$defer_hand_adapter" = 1 ]; then
+    printf 'external\n' > "$HOME/.oc/client/hand-adapter-mode"
+  else
+    printf 'native\n' > "$HOME/.oc/client/hand-adapter-mode"
+  fi
+  chmod 600 "$HOME/.oc/client/hand-adapter-mode"
   python3 - "$tmp/credential-index.tsv" "$HOME/.oc/client/credentials/index.json" <<'PY'
 import json,os,pathlib,sys
 rows={}
@@ -780,7 +911,9 @@ PY
   if [ -n "$project_hint" ]; then
     echo "· 检测到项目建议：$project_hint（接入不依赖 Project，尚未自动绑定）。"
   fi
-  if [ -n "$selected_agent" ]; then
+  if [ "$defer_hand_adapter" = 1 ]; then
+    echo "· OC Client 与 Hand 凭据已就绪；平台 adapter 将完成宿主原生注册。"
+  elif [ -n "$selected_agent" ]; then
     OC_SELECTED_AGENT="$selected_agent" python3 - "$HOME/.oc/client/agent.json" <<'PY'
 import json,os,pathlib,sys
 p=pathlib.Path(sys.argv[1]);value={"schema":"oc.client-agent/1","name":os.environ["OC_SELECTED_AGENT"]}
@@ -848,6 +981,12 @@ $(_detected_hands)
 EOF
 }
 
+_hand_adapter_mode() {
+  local path="$HOME/.oc/client/hand-adapter-mode" value="native"
+  [ ! -s "$path" ] || value="$(cat "$path")"
+  case "$value" in native|external) printf '%s\n' "$value" ;; *) printf 'native\n' ;; esac
+}
+
 _desired_component() { # component [present|absent]; prints current when state omitted
   local component="$1" desired="$HOME/.oc/client/desired.json" state="${2:-}"
   python3 - "$desired" "$component" "$state" <<'PY'
@@ -868,8 +1007,9 @@ PY
 }
 
 cmd_sync() {
-  local repo target hand token found=0
+  local repo target hand token found=0 adapter_mode
   repo="$(_find_repo || true)"
+  adapter_mode="$(_hand_adapter_mode)"
   token="$(_client_credential client-device)" || {
     echo "✗ Client device credential 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
   echo "· sync OC Client substrate"
@@ -880,6 +1020,10 @@ cmd_sync() {
     found=1; hand="$target"; [ "$target" != claude-code ] || hand=cc
     token="$(_client_credential "$target")" || {
       echo "✗ $target 缺少 workload credential；在 Agent 内运行 /oc repair" >&2; return 1; }
+    if [ "$adapter_mode" = external ]; then
+      echo "· sync $target Hand adapter 由宿主平台层完成"
+      continue
+    fi
     if [ -n "$repo" ]; then
       echo "· sync $target(repo fast-path)"
       OC_TOKEN="$token" _local_apply "$repo" "$hand"
@@ -898,8 +1042,9 @@ EOF
 }
 
 cmd_doctor() {
-  local hand base repo token="" selected_agent="" agent_state target state root
+  local hand base repo token="" selected_agent="" agent_state target state root adapter_mode
   echo "== oc doctor =="
+  adapter_mode="$(_hand_adapter_mode)"
   agent_state="$HOME/.oc/client/agent.json"
   if [ -f "$agent_state" ]; then
     selected_agent="$(_json_value name < "$agent_state")"
@@ -907,6 +1052,9 @@ cmd_doctor() {
        && [ "$(_desired_targets | wc -l)" -eq 0 ] \
        && [ -s "$HOME/.oc/client/credentials/client-device" ]; then
     selected_agent=pi
+  fi
+  if [ "$adapter_mode" = external ] && [ -z "$selected_agent" ]; then
+    case "$(_desired_targets)" in claude-code) selected_agent=claude ;; codex) selected_agent=codex ;; esac
   fi
   case "$selected_agent" in
     pi) hand=pi ;;
@@ -931,6 +1079,8 @@ cmd_doctor() {
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
   if [ "$hand" = pi ]; then
     echo "  Agent 接口:✓ Pi 由 OC 运行现场管理，无需本机 MCP adapter"
+  elif [ "$adapter_mode" = external ]; then
+    echo "  装备 release:宿主平台 adapter 管理"
   elif [ -f "$state" ]; then
     echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')"
   else
@@ -940,6 +1090,8 @@ cmd_doctor() {
   # Codex 注册表没有”或“注册存在但链路死”的假绿。
   if [ "$hand" = pi ]; then
     :
+  elif [ "$adapter_mode" = external ]; then
+    echo "  Agent 接口:✓ 等待宿主平台 adapter 原生校验"
   elif [ -n "$root" ] && [ -f "$state" ]; then
     case "$hand" in
       cc) [ -f "$root/.claude-plugin/plugin.json" ] \
@@ -968,8 +1120,12 @@ cmd_doctor() {
     [ -n "$desired" ] || continue
     state="$HOME/.oc/client/installations/$desired/user.json"
     credential="$HOME/.oc/client/credentials/hands/$desired"
-    if [ -f "$state" ] && [ -s "$credential" ]; then
-      echo "    ✓ $desired (ledger + scoped credential)"
+    if { [ "$adapter_mode" = external ] || [ -f "$state" ]; } && [ -s "$credential" ]; then
+      if [ "$adapter_mode" = external ]; then
+        echo "    ✓ $desired (host adapter + scoped credential)"
+      else
+        echo "    ✓ $desired (ledger + scoped credential)"
+      fi
     else
       echo "    ✗ $desired (ledger:$([ -f "$state" ] && echo yes || echo no), credential:$([ -s "$credential" ] && echo yes || echo no))"
     fi
@@ -1010,10 +1166,13 @@ _native_deregister() { # target root registration —— 原生面的反向 adap
   local target="$1" root="$2" registration="${3:-}" codex_home
   case "$target" in
     codex)
-      command -v codex >/dev/null 2>&1 || return 0
       codex_home="$(_codex_home)"
       if [ -n "$registration" ]; then
-        CODEX_HOME="$codex_home" codex mcp remove "$registration" >/dev/null 2>&1 || true
+        if command -v codex >/dev/null 2>&1; then
+          CODEX_HOME="$codex_home" codex mcp remove "$registration" >/dev/null 2>&1 || true
+        else
+          _codex_config_remove_managed "$registration" || true
+        fi
       fi
       _codex_legacy_cleanup
       ;;
@@ -1090,6 +1249,19 @@ EOF
     *) echo "✗ 未检测到 claude 或 codex —— 用 --hand cc|codex 指定" >&2; return 1 ;;
   esac
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
+  if [ "$(_hand_adapter_mode)" = external ]; then
+    if [ "$yes" = 0 ]; then
+      echo "dry-run: remove host-managed $target adapter and revoke its scoped credential"
+      return 0
+    fi
+    if _revoke_subject "$target"; then
+      _forget_target "$target"
+      echo "✅ 已离开($target)；宿主平台层将摘除原生注册。"
+      return 0
+    fi
+    echo "⚠ $target credential 吊销失败；保留在 Client state 供重试" >&2
+    return 1
+  fi
   [ -f "$state" ] || { echo "✗ 没有装机账本($state)—— 本机尚未 bootstrap,或已经 leave 过" >&2; return 1; }
   _check_pydeps || return 1
 

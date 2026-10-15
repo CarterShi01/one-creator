@@ -20,7 +20,7 @@
 
 ### 2. 接入机器
 
-进入“系统 → 接入与权限 → 接入新机器”。推荐把页面提供的一句话发给已经安装并登录的 Codex、Claude Code 或 Pi。Agent 会安装 OC Client，终端会给出一次性验证码；在浏览器用当前账号批准。
+进入“系统 → 接入与权限 → 接入新机器”。推荐把页面提供的一句话发给已经安装并登录的 Codex、Claude Code 或 Pi。Agent 会安装 OC Client 并给出授权地址；在浏览器用当前账号批准，再把一次性验证码发回同一段对话。macOS Codex 桌面应用会使用共享的用户级 Codex MCP 配置；Windows Claude VS Code 扩展会自动使用已有 WSL。两者都不需要用户手动输入安装命令。
 
 完成标准：“机器与 Agent”中出现目标机器，OC 连接为“在线”，至少一个 Agent 显示“可用”。
 

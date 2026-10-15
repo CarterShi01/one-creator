@@ -89,7 +89,9 @@ def main() -> int:
             env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
         try:
-            for _ in range(160):
+            # Contexture cold compilation can cross 16 seconds when frontend
+            # verification is active on the same workstation.
+            for _ in range(400):
                 try:
                     urllib.request.urlopen(base + "/health/live", timeout=1).read()
                     break
@@ -246,6 +248,56 @@ def main() -> int:
             )
             assert repeated.returncode == 0, repeated.stderr + repeated.stdout
             assert json.loads(desired_path.read_text())["components"]["omnigent-host"] == "present"
+
+            # Windows VS Code Claude keeps the Client and credential in WSL,
+            # while its PowerShell facade owns the Windows-side MCP registry.
+            # The WSL half therefore needs no Claude binary. The Windows host
+            # adapter is deferred without narrowing the shared Client API.
+            windows_home = temp / "windows-wsl-home"
+            windows_home.mkdir()
+            windows_env = {
+                **native_env,
+                "HOME": str(windows_home),
+                "CLAUDE_CONFIG_DIR": str(windows_home / ".claude"),
+            }
+            windows = subprocess.run(
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | "
+                 "bash -s -- --agent claude --defer-hand-adapter"],
+                cwd=project, env=windows_env, text=True, capture_output=True, timeout=60,
+            )
+            assert windows.returncode == 0, windows.stderr + windows.stdout
+            windows_client = windows_home / ".oc" / "client"
+            assert json.loads((windows_client / "targets.json").read_text()) == ["claude-code"]
+            assert (windows_client / "lib" / "distribution" / "client" / "mcp_bridge.py").is_file()
+            assert (windows_client / "credentials" / "hands" / "claude-code").is_file()
+            assert not (windows_home / ".claude" / "skills" / "one-creator").exists()
+            assert "平台 adapter" in windows.stdout
+            assert (windows_client / "hand-adapter-mode").read_text().strip() == "external"
+            windows_oc = windows_home / ".local" / "bin" / "oc"
+            windows_sync = subprocess.run(
+                [str(windows_oc), "sync"], cwd=project, env=windows_env,
+                text=True, capture_output=True, timeout=60,
+            )
+            assert windows_sync.returncode == 0, windows_sync.stderr + windows_sync.stdout
+            assert "Hand adapter 由宿主平台层完成" in windows_sync.stdout
+            windows_doctor = subprocess.run(
+                [str(windows_oc), "doctor"], cwd=project, env=windows_env,
+                text=True, capture_output=True, timeout=30,
+            )
+            assert windows_doctor.returncode == 0, windows_doctor.stderr + windows_doctor.stdout
+            assert "装备 release:宿主平台 adapter 管理" in windows_doctor.stdout
+            windows_agent = subprocess.run(
+                [str(windows_oc), "agent", "claude", "--help"], cwd=project,
+                env=windows_env, text=True, capture_output=True,
+            )
+            assert windows_agent.returncode == 0
+            assert "受 OC 管理的 claude Session" in windows_agent.stdout
+            windows_leave = subprocess.run(
+                [str(windows_oc), "leave", "--hand", "cc"], cwd=project,
+                env=windows_env, text=True, capture_output=True,
+            )
+            assert windows_leave.returncode == 0
+            assert "host-managed claude-code adapter" in windows_leave.stdout
 
             # Normal user path: the native Agent starts a device request and a
             # logged-in browser approves it. No Account password or long-lived

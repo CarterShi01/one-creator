@@ -341,6 +341,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   });
   await page.route("**/api/runtime/connection-setup", (route) => route.fulfill({ json: {
     bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
+    windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
     connect_command: "oc connect --server https://runtime.example.test",
     provider_url: "https://runtime.example.test/", can_open_workbench: true, sso_enabled: true,
     managed_agent_launchers: [
@@ -356,6 +357,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
       { ref: "host-bj", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
     ],
     setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
+      windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
       connect_command: "oc connect --server https://runtime.example.test",
       provider_url: "https://runtime.example.test",
       managed_agent_launchers: [

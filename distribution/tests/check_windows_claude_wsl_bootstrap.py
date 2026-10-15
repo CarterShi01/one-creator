@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Static contract for the Windows Claude-to-WSL MCP facade."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from distribution.bundle.service import render_windows_launcher
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main() -> int:
+    base = "https://oc.example.test"
+    body = render_windows_launcher(base_url=base).decode("utf-8")
+    assert "__OC_APP_BASE_URL__" not in body
+    assert "__OC_PS_SRC_URL__" not in body
+    assert f'$script:OcBaseUrl = "{base}"' in body
+    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc.ps1"' in body
+    assert "wsl.exe" in body
+    assert "--defer-hand-adapter" in body
+    assert 'Join-Path $HOME ".claude.json"' in body
+    assert 'command = "wsl.exe"' in body
+    assert 'mcp proxy --hand claude-code' in body
+    assert "expectedCommand -and $expectedArgs" in body
+    assert "Bearer" not in body
+    for unsafe in ('https://oc.example.test/";whoami', "https://oc.example.test/a b"):
+        try:
+            render_windows_launcher(base_url=unsafe)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unsafe Windows launcher URL was accepted")
+
+    shell = (ROOT / "distribution" / "cli" / "oc").read_text(encoding="utf-8")
+    assert "--defer-hand-adapter" in shell
+    assert "hand-adapter-mode" in shell
+    assert "cmd_agent()" in shell
+    print("Windows Claude facade: one prompt, shared Client and host-adapter layering pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
