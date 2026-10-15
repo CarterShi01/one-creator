@@ -4,33 +4,28 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-09-21
+最近更新:2026-10-14
 
 ---
 
-## Mobile Cockpit 旅行前真机验收与运行态收尾
+## Mobile Cockpit Web Push 与冷启动收尾
 
-- **状态**:🟡 代码、公开 Mobile、Resident 对话控制与结构化问答 canary 已通过；真实 iPhone
-  PWA / Web Push 和出发前冷启动仍待验收 · **归属**:founder / mobile-cockpit / runtime
-- **当前事实**:手机与 PC Web 已共用 Omnigent Project Session；Resident 可在“去聊天”中创建、
-  读取、连续指挥、回答 `request_user_input`、切换 Plan/Default、中断、停止和归档，无需先在终端
-  手动运行 `oc agent`。服务端 Web Push 已配置，但当前设备订阅数为 0，尚无真实 iPhone/APNs
-  送达证据。保留的验收 Session 当前 `idle`、Host 在线、runner 离线；本机 Omnigent CLI 管理登录
-  已过期并使 status 上游查询呈黄色，但 OC App 服务凭据仍可读取权威 Host/Session 状态。
-- **堵点**:iOS 要求用户从主屏幕 PWA 内以手势授予通知权限，服务端无法代办；旅行前还需要一次
-  新 Session 冷启动来证明空闲 runner 可由手机链路重新拉起，并需要刷新 CLI 管理登录后复核 Host
-  状态输出。
-- **下一步**:① iPhone Safari 添加 Mobile Cockpit 到主屏幕并登录；② 在“消息”开启通知并发送
-  测试通知；③ 从“进行中”新建 Project Session，进入“去聊天”发送 canary，确认 runner online、
-  多轮仍锁定同一 site_ref；④ 刷新 Omnigent CLI 管理登录并复读 Host/Session；⑤ 记录截图/回执后
-  删除本条。
-- **验收**:真实 iPhone 收到测试 Push，点击回到 `/m`；手机创建的 Session 在 PC Web 可见；仅通过
-  对话完成发令、读取结果和一次结构化问答；退出电脑登录后 Host 仍在线，冷启动 Session 的
-  `runner_online=true`，且 `oc omnigent status --json` 不再返回上游认证错误。
+- **状态**:🟡 iPhone 语音、移动播报、聊天恢复及 Resident 控制已于 2026-10-13 完成 Founder
+  实机验收；Web Push 与空闲 Runner 冷启动仍缺独立证据 · **归属**:founder / mobile-cockpit / runtime
+- **当前事实**:阶段 11 已证明真实手机采集、转写、播放及共享 Session 对话可用，原台账中“真实
+  iPhone 尚未验收”的笼统表述已经失效。现有验收记录没有证明 APNs 实际送达，也没有记录电脑退出
+  后由手机新建 Session 并重新拉起空闲 Runner 的终态，因此这两项继续开放，不沿用 9 月运行状态
+  冒充当前事实。
+- **下一步**:① 从主屏幕 PWA 开启通知并发送测试 Push；② 点击通知回到 `/m`；③ 在电脑退出后，
+  从手机新建 Project Session 并发送 canary；④ 回读权威 Session，确认同一现场、
+  `runner_online=true` 与多轮连续控制；⑤ 保存回执后删除本条。
+- **验收**:真实 iPhone 收到 Push 且点击可回到 `/m`；手机创建的 Session 在 PC Web 可见；空闲
+  Runner 可由手机链路拉起，并仅通过对话完成发令、结果读取和一次结构化问答。
 - **引用**:`cockpit/web-next/src/mobile-next/MobileSessionLauncher.tsx` ·
   `cockpit/web-next/src/mobile-next/MobileResidentChatSurface.tsx` ·
   `cockpit/web-next/src/mobile-next/MobileMessagesSurface.tsx` ·
-  `oc_app/capabilities/hands/role.py` · `hands/providers/omnigent/provider.py`
+  `oc_app/capabilities/hands/role.py` · `hands/providers/omnigent/provider.py` ·
+  `docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 11
 
 ---
 
@@ -71,6 +66,21 @@
   判断及审计责任；④ 如何保证 owner truth 仍只通过 ref 访问；⑤ 如何避免 Agent 自称重要即可直投 Founder。
 - **引用**:[ADR-0134](adr/0134-founder-communication-bus-v1.md) ·
   [`Founder Communication V1 详细设计`](briefs/founder-communication-bus-v1-detailed-design.md)
+
+---
+
+## LOOP 自进化真实 Provider 实验
+
+- **状态**:⏸ 2026-10-13 Founder 决定延期为独立实验，不阻塞 Phase 1–11 发布收口 ·
+  **归属**:founder / team-learning
+- **当前事实**:阶段 7 已证明候选、人工审核、建设记录和来源链的确定性合同；这些 mock/contract
+  结果不能证明真实 Provider 生成的候选质量，也没有证明应用 Team 声明后新 Session 的行为变化。
+- **下一步**:先选定真实实验对象并定义可判定的成功标准、预算、停止条件和回滚方式，再执行
+  “Session 证据 → 受限候选 → 人工审核 → 应用回执 → 新 Session 行为验证”的完整闭环。
+- **验收**:真实 Provider 实验留下可追溯的输入、候选、Founder 决策、应用版本与行为变化证据；
+  失败或无改善也形成明确回执，不以合同 mock 冒充质量结论。
+- **引用**:`docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 7、阶段 12 ·
+  `cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts`
 
 ---
 
@@ -460,12 +470,3 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **引用**:`ops/compose/stack.yml::hermes-agent` ·
   `oc_app/modules/agent_run/adapters/hermes_gateway.py` ·
   `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
-
-### 飞书 lark-refresh token 过期(refresh token expired)
-- **状态**:☐ 历史故障待现场复核(2026-07-03 曾实测过期；仓库无法证明当前 token 状态)
-- **归属**:创始人(需重新授权)
-- **堵点/why**:历史执行曾返回 `code=20037 The refresh token has expired`；但授权可能已在仓外更新，
-  不能继续把旧结果写成当前事实。该脚本未在仓内声明为自动 cron。
-- **下一步**:在核心机只看退出码/错误码运行一次 refresh（不打印 token）→ 若仍为 20037，重新授权并更新
-  Storage Provider secret → 再跑一次确认；若已绿，本项直接删除。是否挂定时刷新另行按真实使用需求决定。
-- **引用**:`substrate/tool_access/providers/lark/lark-refresh.sh` · 根 `.env`(LARK_*)· docs/hand-lark.md

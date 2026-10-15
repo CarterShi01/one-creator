@@ -53,11 +53,17 @@ Policy。Resident worker 只读持久化 Policy，不读取环境变量 Project 
 ## 验证
 
 ```bash
-PYTHONPATH=. .venv/bin/python tools/verification/check_domain_layout.py
-PYTHONPATH=. .venv/bin/python tools/verification/check_oc_app_module_contracts.py
-PYTHONPATH=. .venv/bin/python tools/verification/check_repository_hygiene.py
+.venv/bin/python ops/source_manager.py prepare --id contexture
+CONTEXTURE_SRC="$(.venv/bin/python ops/source_manager.py path --id contexture)"
+export PYTHONPATH="$CONTEXTURE_SRC:."
+.venv/bin/python tools/verification/check_domain_layout.py
+.venv/bin/python tools/verification/check_oc_app_module_contracts.py
+.venv/bin/python tools/verification/check_repository_hygiene.py
 bash storage/storage-ops/run-selftests.sh
 ```
+
+`CONTEXTURE_SRC` 必须指向经过仓库补丁物化的 content-addressed 构建源；直接使用
+`vendor/contexture` 或 `.venv` 中未打补丁的基础包会缺少 OC 使用的扩展合同。
 
 Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应同时跑离线门禁和 Kanboard → Prefect → Omnigent 的真实模型回归。
 
