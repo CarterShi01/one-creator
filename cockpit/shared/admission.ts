@@ -63,6 +63,10 @@ export interface HandIdentity {
 }
 
 const CACHE_MS = 60_000;
+// An unknown token may have been issued moments after the current snapshot.
+// Recheck at most four times per second so first use is immediate without
+// allowing random Bearer values to hammer the private admission endpoint.
+const UNKNOWN_TOKEN_CACHE_MS = 250;
 /**
  * How long the previous list stays usable when the fetch fails.
  *
@@ -133,10 +137,10 @@ function parseAdmission(doc: unknown): HashMap {
   return map;
 }
 
-async function loadHashes(admissionUrl: string): Promise<HashMap> {
+async function loadHashes(admissionUrl: string, maximumAge = CACHE_MS): Promise<HashMap> {
   const key = admissionUrl.replace(/\/+$/, "");
   const hit = cache.get(key);
-  if (hit && hit.fresh && Date.now() - hit.at < CACHE_MS) return hit.map;
+  if (hit && hit.fresh && Date.now() - hit.at < maximumAge) return hit.map;
 
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5_000);
@@ -207,6 +211,14 @@ export async function resolve(
 
   if (!opts.admissionUrl) return null;
   for (const [known, identity] of await loadHashes(opts.admissionUrl)) {
+    if (sameHash(known, h)) return identity;
+  }
+  const cacheKey = opts.admissionUrl.replace(/\/+$/, "");
+  if (!cache.get(cacheKey)?.fresh) return null;
+  // Enrollment writes Account authority before the Agent starts its first
+  // MCP process. A normal 60-second cache would reject that brand-new Hand
+  // until a later conversation. Refresh an old-enough snapshot once on miss.
+  for (const [known, identity] of await loadHashes(opts.admissionUrl, UNKNOWN_TOKEN_CACHE_MS)) {
     if (sameHash(known, h)) return identity;
   }
   return null;

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from distribution.bundle.service import render_windows_launcher
@@ -20,10 +21,13 @@ def main() -> int:
     assert f'$script:OcBaseUrl = "{base}"' in body
     assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc.ps1"' in body
     assert "wsl.exe" in body
+    assert "& wsl.exe -e bash -lc $Script" in body
+    assert "& wsl.exe -- bash -lc" not in body
     assert "--defer-hand-adapter" in body
     assert 'Join-Path $HOME ".claude.json"' in body
     assert 'command = "wsl.exe"' in body
     assert 'mcp proxy --hand claude-code' in body
+    assert 'return @("-e", "bash", "-lc"' in body
     assert "expectedCommand -and $expectedArgs" in body
     assert "Bearer" not in body
     for unsafe in ('https://oc.example.test/";whoami', "https://oc.example.test/a b"):
@@ -46,6 +50,17 @@ def main() -> int:
     assert '$script:DefaultAgent = "mcp"' in generic
     assert 'oc.host-mcp-registration/1' in generic
     assert 'mcp proxy --hand mcp' in generic
+
+    # This is the argv shape used after `wsl.exe -e`: bash receives its $0
+    # sentinel followed by every bootstrap/join argument unchanged.
+    forwarded = subprocess.run(
+        ["bash", "-lc", 'printf "%s\\n" "$@"', "oc-windows",
+         "--agent", "claude", "--defer-hand-adapter", "--code", "ABCD-EFGH-IJKL"],
+        text=True, capture_output=True, check=True,
+    ).stdout.splitlines()
+    assert forwarded == [
+        "--agent", "claude", "--defer-hand-adapter", "--code", "ABCD-EFGH-IJKL",
+    ]
 
     shell = (ROOT / "distribution" / "cli" / "oc").read_text(encoding="utf-8")
     assert "--defer-hand-adapter" in shell

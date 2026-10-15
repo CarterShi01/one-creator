@@ -97,6 +97,9 @@ chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
   let mode: "ok" | "500" = "ok";
   const KEY = "hand-token-under-test";
   const HASH = createHash("sha256").update(KEY, "utf8").digest("hex");
+  const NEW_KEY = "newly-issued-hand-token";
+  const NEW_HASH = createHash("sha256").update(NEW_KEY, "utf8").digest("hex");
+  let issued = false;
 
   const srv = createServer((req, res) => {
     hits++;
@@ -106,7 +109,7 @@ chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
     if (req.url !== "/admission") { res.writeHead(404, head).end("{}"); return; }
     if (mode === "500") { res.writeHead(503, head).end('{"error":"x"}'); return; }
     res.writeHead(200, head);
-    res.end(JSON.stringify({ keys: [HASH] }));
+    res.end(JSON.stringify({ keys: issued ? [HASH, NEW_HASH] : [HASH] }));
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
@@ -121,6 +124,11 @@ chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
   const before = hits;
   await verify(KEY, opts);
   chk("60s 内命中缓存,不重复打 Account", hits === before, `hits +${hits - before}`);
+  issued = true;
+  await new Promise((r) => setTimeout(r, 260));
+  const beforeNewHand = hits;
+  chk("新签发 Hand 首次使用会刷新旧 admission snapshot", await verify(NEW_KEY, opts));
+  chk("未知 token 刷新有界", hits === beforeNewHand + 1, `hits +${hits - beforeNewHand}`);
 
   // an upstream failure falls back to the previous list within the
   // staleness window — see the staleness-constant comment in the shared

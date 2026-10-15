@@ -38,12 +38,14 @@ function Assert-WslReady {
     if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
         throw "未检测到 WSL。请先安装并启动一个 WSL 发行版。"
     }
-    & wsl.exe -- bash -lc "command -v bash >/dev/null && command -v curl >/dev/null && command -v python3 >/dev/null"
+    & wsl.exe -e bash -lc "command -v bash >/dev/null && command -v curl >/dev/null && command -v python3 >/dev/null"
     if ($LASTEXITCODE -ne 0) { throw "WSL 中需要 bash、curl 和 python3。" }
 }
 
 function Invoke-WslBash([string]$Script, [string[]]$Arguments = @()) {
-    & wsl.exe -- bash -lc $Script "oc-windows" @Arguments
+    # --exec bypasses WSL's default command path and makes bash the process
+    # receiving -lc plus the positional bootstrap/join arguments used by "$@".
+    & wsl.exe -e bash -lc $Script "oc-windows" @Arguments
     if ($LASTEXITCODE -ne 0) { throw "WSL 中的 OC 操作失败，退出码 $LASTEXITCODE。" }
 }
 
@@ -61,7 +63,7 @@ function Get-HostSpec {
 }
 
 function Get-WslBridgeArgs([string]$Hand) {
-    return @("--", "bash", "-lc", "exec `"`$HOME/.local/bin/oc`" mcp proxy --hand $Hand")
+    return @("-e", "bash", "-lc", "exec `"`$HOME/.local/bin/oc`" mcp proxy --hand $Hand")
 }
 
 function Install-ClaudeBridge {
