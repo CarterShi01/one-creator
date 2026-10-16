@@ -709,6 +709,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ]);
         return send(res, 200, {
           ok: true,
+          tenant_id: typeof accounts.tenant_id === "string" ? accounts.tenant_id : null,
           users: Array.isArray(accounts.users) ? accounts.users : [],
           password_reset_requests: Array.isArray(accounts.password_reset_requests)
             ? accounts.password_reset_requests : [],

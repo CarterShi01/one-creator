@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { createAsyncTtlCache } from "../dist/panel/src/session.js";
+
+test("members relay preserves the server-selected tenant identity", () => {
+  const source = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
+  const start = source.indexOf('if (path.startsWith("/api/members"))');
+  const end = source.indexOf('if (path === "/api/runtime/onboarding")', start);
+  const section = source.slice(start, end);
+  assert.match(section, /tenant_id: typeof accounts\.tenant_id === "string" \? accounts\.tenant_id : null/);
+});
 
 test("session cache coalesces concurrent live lookups", async () => {
   const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 4 });
