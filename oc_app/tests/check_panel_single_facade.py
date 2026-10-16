@@ -84,6 +84,22 @@ def check() -> None:
         writer = store.factory.connect()
         with bind(store):
             users.ensure_owner("owner-c", plain="correct horse battery staple")
+            accounts = users.list_users()["users"]
+
+        from oc_app.modules.authorization.adapters import (
+            LegacyAccountImporter,
+            SqlAuthorizationRepository,
+        )
+        authorization = SqlAuthorizationRepository(factory=runtime.relational)
+        importer = LegacyAccountImporter(authorization)
+        plan = importer.plan(
+            tenant_id="oc", accounts=accounts,
+            now="2026-10-15T08:00:00+00:00",
+        )
+        importer.apply(
+            plan, approved_digest=plan.source_digest,
+            activated_at="2026-10-15T08:00:00+00:00",
+        )
 
         common = dict(os.environ)
         common.update({
@@ -162,9 +178,10 @@ def check() -> None:
 
             with bind(store):
                 users.revoke_sessions("owner-c")
-            # The Panel intentionally caches successful Account checks for its
-            # documented 60-second revocation SLA. Explicit logout is the
-            # immediate browser boundary and must evict that cache entry.
+            status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
+            assert status == 200 and body["authed"] is False
+            # Logout still clears the browser cookie after server-side
+            # revocation has already taken effect.
             status, body, cleared = _request(
                 panel_base + "/api/logout", method="POST", cookie=cookie,
             )

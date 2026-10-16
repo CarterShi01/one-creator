@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatRoute, patchRoute, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { GoalCard, ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
@@ -462,9 +462,20 @@ function TaskContextPanel({ query, onOpen }: { readonly query: { isPending: bool
 
 function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: TaskExecutionView | undefined }; readonly project: string; readonly task: ProjectTask; readonly onNavigate: (href: string) => void }) {
   const [receipt, setReceipt] = useState("");
+  const client = useQueryClient();
   const terminal = task.status === "done" || task.status === "archived";
-  const refreshKeys = [queryKeys.space.execution(project, task.id), queryKeys.space.candidates(project, task.id), queryKeys.space.task(project, task.id), queryKeys.space.taskBoard(), queryKeys.space.context(project, task.id), queryKeys.runtime.center(), queryKeys.today.overview()];
-  const action = useMutation({ mutationFn: async (run: () => Promise<unknown>) => run(), onSuccess: async () => { setReceipt("权威已确认，执行材料已刷新。"); await invalidateAfterReceipt(refreshKeys); } });
+  const executionKey = queryKeys.space.execution(project, task.id);
+  const refreshKeys = [executionKey, queryKeys.space.candidates(project, task.id), queryKeys.space.task(project, task.id), queryKeys.space.taskBoard(), queryKeys.space.context(project, task.id), queryKeys.runtime.center(), queryKeys.today.overview()];
+  const action = useMutation({ mutationFn: async (run: () => Promise<unknown>) => run(), onSuccess: (result) => {
+    const returnedAttempt = typeof result === "object" && result && "attempt" in result
+      ? (result as { attempt?: Partial<TaskExecutionView["attempts"][number]> }).attempt : undefined;
+    if (returnedAttempt?.attempt_id) client.setQueryData<TaskExecutionView>(executionKey, (current) => current ? {
+      ...current,
+      attempts: current.attempts.map((attempt) => attempt.attempt_id === returnedAttempt.attempt_id ? { ...attempt, ...returnedAttempt } : attempt),
+    } : current);
+    setReceipt("权威已确认，执行材料已刷新。");
+    void invalidateAfterReceipt(refreshKeys);
+  } });
   const candidates = useQuery({ ...spaceQueries.candidates(project, task.id), enabled: !terminal && query.data?.resources.availability === "available" });
   const data = query.data;
   return <section className="oc-m5-execution"><header><span>ATTEMPT / SESSION</span><strong>{data?.partial ? "部分可见" : "执行链路"}</strong></header>

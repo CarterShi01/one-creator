@@ -1,0 +1,354 @@
+version: 1
+status: implementation-baseline
+date: "2026-10-15"
+decision: ../adr/0143-tenant-access-v2-separates-authentication-authorization-and-resource-scope.md
+design: tenant-access-v2-detailed-design.md
+execution_plan: tenant-access-v2-implementation-plan.md
+
+# This registry is the implementation checklist for durable/runtime resources.
+# A resource cannot enter enforcement until every path and migration field is resolved.
+resources:
+  - resource_type: account.principal
+    owner_module: account
+    authority: oc.object-db/account
+    current_scope: platform-global user id with role and permission fields
+    target_scope: subject-secret
+    scope_resolver: authenticated principal
+    paths: [login, activate, self, owner-member-admin]
+    migration: move tenant role and capability assignment to authorization
+    wave: W2
+    tests: [account-domain, account-session, authorization-account-boundary]
+
+  - resource_type: account.session-credential-device
+    owner_module: account
+    authority: oc.object-db/account
+    current_scope: user_id/owner principal
+    target_scope: subject-secret
+    scope_resolver: credential owner from Account authority
+    paths: [browser-session, hand, client, architecture, device-authorization, reset]
+    migration: preserve Account ownership; remove static project/capability authority from claims
+    wave: W2
+    tests: [account-credentials, account-device-authorizations, request-principal]
+
+  - resource_type: authorization.tenant-scope-membership-capability
+    owner_module: authorization
+    authority: oc.object-db/authorization
+    current_scope: absent or split across Account and Project
+    target_scope: tenant
+    scope_resolver: authorization authority
+    paths: [access-context, authorize, query-scope, member-admin, project-member-admin]
+    migration: import Account role/permissions and Project membership/shared visibility
+    wave: W1-W3
+    tests: [authorization-domain, authorization-repository, authorization-application]
+
+  - resource_type: goal.area-goal-focus
+    owner_module: goal
+    authority: oc.object-db/goal plus OpenViking context
+    current_scope: global rows with owner_ref attribution
+    target_scope: tenant
+    scope_resolver: persisted tenant/access scope columns
+    paths: [list, get, upsert, focus, context]
+    migration: backfill existing organization data to default tenant
+    wave: W5
+    tests: [goal-domain, request-principal, cross-tenant-goal]
+
+  - resource_type: project.project
+    owner_module: project
+    authority: oc.object-db/project
+    current_scope: global slug; members persisted but ignored by shared-team-v1
+    target_scope: project
+    scope_resolver: project scope registry keyed by tenant and project ref
+    paths: [list, get, create, update, context, documents, features]
+    migration: create project scopes; backfill explicit memberships; retire members authority
+    wave: W3
+    tests: [project-domain, project-repository, project-use-case, project-access-matrix]
+
+  - resource_type: project.binding-ticket
+    owner_module: project
+    authority: oc.object-db/project_binding_ticket
+    current_scope: owner_ref only
+    target_scope: principal-and-project constrained grant
+    scope_resolver: ticket owner plus target project scope
+    paths: [issue, inspect, apply]
+    migration: add tenant and target project scope; expire unverifiable tickets
+    wave: W3-W6
+    tests: [binding-migration, project-binding-cross-principal]
+
+  - resource_type: project.workspace-instance-route
+    owner_module: project
+    authority: oc.object-db/workspace_instance/project_execution_workspace
+    current_scope: global machine/project refs
+    target_scope: project with execution-site principal/tenant binding
+    scope_resolver: project scope plus HostLink owner
+    paths: [observe, list, select, resolve, revoke, automate]
+    migration: bind known machine refs to tenant/principal; quarantine unresolved
+    wave: W6
+    tests: [project-workspace, runtime-center, workspace-cross-principal]
+
+  - resource_type: project.knowledge-promotion
+    owner_module: project
+    authority: oc.object-db/project_knowledge_promotion
+    current_scope: project field only
+    target_scope: project
+    scope_resolver: parent project
+    paths: [propose, list, decide, apply]
+    migration: backfill tenant/scope from project
+    wave: W5
+    tests: [project-knowledge-promotion, project-access-matrix]
+
+  - resource_type: project-intent.node-edge
+    owner_module: project_intent
+    authority: oc.object-db/project_intent_node
+    current_scope: project field with caller project check inconsistencies
+    target_scope: project
+    scope_resolver: parent project
+    paths: [graph, list, get, create, update, delete]
+    migration: backfill tenant/scope from project
+    wave: W5
+    tests: [project-intent-domain, repository, graph, cross-project]
+
+  - resource_type: project-adoption.run-checkpoint-receipt
+    owner_module: project_adoption
+    authority: oc.object-db/project_adoption
+    current_scope: owner_ref for run/checkpoint
+    target_scope: principal until commit; target project after commit
+    scope_resolver: persisted owner and committed project refs
+    paths: [start, inspect, resume, apply, commit]
+    migration: backfill principal tenant; validate committed project tenant
+    wave: W4
+    tests: [project-adoption-contract, saga, cross-principal]
+
+  - resource_type: work.task-dag-comment
+    owner_module: work
+    authority: Kanboard
+    current_scope: project board with shared-team access
+    target_scope: project
+    scope_resolver: authoritative project-to-board binding
+    paths: [list, get, create, update, transition, dependency, comment]
+    migration: validate every active board has one tenant/project binding
+    wave: W5
+    tests: [work, work-planning, task-execution, cross-project-work]
+
+  - resource_type: work.plan-receipt-evidence
+    owner_module: work
+    authority: oc.object-db/work_plan
+    current_scope: project/task refs in payload and indexes
+    target_scope: project
+    scope_resolver: target project/task
+    paths: [validate, preview, commit, receipt, evidence]
+    migration: backfill tenant/scope from project
+    wave: W5
+    tests: [work-planning, plan-cross-project]
+
+  - resource_type: memory.project-task-document
+    owner_module: memory
+    authority: OpenViking plus recovery Git
+    current_scope: project path and allowed_projects claims
+    target_scope: project
+    scope_resolver: canonical memory URI parent project
+    paths: [list, read, append, write, search, promote]
+    migration: create tenant/project namespace bindings and rebuild scoped index
+    wave: W5-W7
+    tests: [memory-use-cases, content-search, cross-project-memory]
+
+  - resource_type: memory.personal-tenant-document
+    owner_module: memory
+    authority: OpenViking plus recovery Git
+    current_scope: ambiguous global memory
+    target_scope: principal or tenant, explicitly classified
+    scope_resolver: persisted document namespace binding
+    paths: [list, read, append, write, search]
+    migration: classify every global root; quarantine ambiguous entries
+    wave: W5-W7
+    tests: [memory-use-cases, cross-principal-memory, tenant-memory]
+
+  - resource_type: desk.file-tree
+    owner_module: desk
+    authority: OpenViking
+    current_scope: founder-only application gate with provider factory by principal
+    target_scope: principal
+    scope_resolver: authenticated principal namespace binding
+    paths: [metadata, list, read, write, move, trash, restore, search]
+    migration: assign existing Desk to founder; provision per active principal
+    wave: W4
+    tests: [desk-domain, desk-use-cases, cross-principal-desk]
+
+  - resource_type: notebook.vault-document
+    owner_module: notebook
+    authority: external Markdown/Git provider
+    current_scope: shared provider without actor-aware application
+    target_scope: binding-selected principal/project/tenant
+    scope_resolver: Notebook Vault binding
+    paths: [metadata, search, read, capture]
+    migration: bind existing Vault to explicit tenant scope; quarantine unknown Vaults
+    wave: W5-W7
+    tests: [notebook-domain, adapter, surface, cross-scope-notebook]
+
+  - resource_type: assistant.session-run
+    owner_module: assistant
+    authority: Hermes provider with OC metadata/binding
+    current_scope: run owner checked; session list/get provider-prefix only
+    target_scope: principal
+    scope_resolver: OC provider-session binding
+    paths: [list, get, start, continue, run, approve, clarify, stop]
+    migration: import reliable owner metadata; quarantine unknown sessions
+    wave: W4-W6
+    tests: [assistant-domain, assistant-http, resident-boundary, cross-principal-assistant]
+
+  - resource_type: schedule.job
+    owner_module: schedule
+    authority: provider plus oc_schedule_ownership
+    current_scope: mutation ownership but provider-global list
+    target_scope: principal or project
+    scope_resolver: schedule ownership/binding
+    paths: [list, get, create, update, pause, resume, run, delete]
+    migration: add tenant/scope to existing ownership; quarantine unclaimed jobs
+    wave: W4-W6
+    tests: [schedule-domain, transport, cross-principal-schedule]
+
+  - resource_type: message.message-disposition
+    owner_module: message
+    authority: oc.object-db/message
+    current_scope: exact principal recipient
+    target_scope: principal recipient with tenant attribution
+    scope_resolver: recipient principal membership
+    paths: [list, get, read, snooze, acknowledge, producer-publish-resolve]
+    migration: attach tenant to recipient; preserve message semantics
+    wave: W4
+    tests: [message, message-http, message-mcp, cross-principal-message]
+
+  - resource_type: notification.subscription
+    owner_module: notifications
+    authority: oc.object-db/notification_subscription
+    current_scope: principal_id
+    target_scope: principal with tenant attribution
+    scope_resolver: subscription principal
+    paths: [list, create, update, delete, delivery]
+    migration: backfill tenant from principal membership
+    wave: W4
+    tests: [notification-ownership, push-delivery]
+
+  - resource_type: information.connector-event-pipeline
+    owner_module: information
+    authority: oc.object-db/information_event plus provider
+    current_scope: global event rows
+    target_scope: principal/project/tenant selected by trusted connector binding
+    scope_resolver: connector registration
+    paths: [ingress, list, get, enrich, triage, action, outgress]
+    migration: bind existing configured source to default tenant; quarantine unknown source
+    wave: W5-W6
+    tests: [information, enrichment, delivery, cross-scope-information]
+
+  - resource_type: team.declaration-governance-learning-usage
+    owner_module: team
+    authority: Contexture declarations plus oc.object-db/team
+    current_scope: organization-global
+    target_scope: tenant
+    scope_resolver: current tenant plus team capability
+    paths: [catalog, draft, decide, ops, acquisition, learning, usage]
+    migration: backfill default tenant and actor attribution
+    wave: W5
+    tests: [team-domain, ops, drafts, learning, acquisition, tenant-team]
+
+  - resource_type: audit.receipt
+    owner_module: audit
+    authority: oc.object-db/record
+    current_scope: owner_ref with mixed personal/team listing policy
+    target_scope: source resource scope
+    scope_resolver: receipt target scope captured at append
+    paths: [append, list-mine, list-project, list-tenant-security]
+    migration: classify existing receipt from owner/ref metadata; quarantine ambiguous body-free rows
+    wave: W5
+    tests: [audit-domain, audit-scope-views]
+
+  - resource_type: hands.host-link-runtime-session
+    owner_module: hands
+    authority: OC binding plus Omnigent
+    current_scope: host links principal-aware; inventories partly provider-global
+    target_scope: principal/tenant managed execution site
+    scope_resolver: credential owner and host binding
+    paths: [onboard, inventory, runtime-center, session-list-get-control]
+    migration: add tenant and quarantine unbound provider inventory
+    wave: W6
+    tests: [runtime-center, runtime-onboarding, operational-hosts, cross-principal-runtime]
+
+  - resource_type: hands.task-session-binding
+    owner_module: hands.task_sessions
+    authority: oc.object-db/task_session_binding plus Omnigent
+    current_scope: project field; candidates/attach not owner-safe
+    target_scope: project execution record plus principal provider-session binding
+    scope_resolver: task project and provider session binding
+    paths: [candidates, attach, get, release]
+    migration: backfill tenant/project and validate external session ownership
+    wave: W6
+    tests: [task-sessions, cross-principal-attach, cross-project-session]
+
+  - resource_type: automation.runner-policy-attempt
+    owner_module: automation
+    authority: oc.object-db plus Prefect
+    current_scope: project policy/attempt; runner global
+    target_scope: project or tenant-managed runtime
+    scope_resolver: project policy and service-principal binding
+    paths: [runner, policy, dispatch, attempt, retry, cancel, hitl]
+    migration: add tenant/project binding; quarantine orphan flow runs
+    wave: W6
+    tests: [automation-control, task-automation, prefect-control, cross-project-automation]
+
+  - resource_type: operations.deployed-unit-health
+    owner_module: operations
+    authority: declarations and health projection
+    current_scope: global owner_ref projection
+    target_scope: tenant or system
+    scope_resolver: deployment declaration scope
+    paths: [status, health, topology, diagnostics]
+    migration: classify current core units as system; tenant projections as default tenant
+    wave: W5-W7
+    tests: [operations-domain, infra-health-projection, operations-disclosure]
+
+  - resource_type: distribution.release-install-receipt
+    owner_module: distribution
+    authority: release catalog plus audit
+    current_scope: global release and actor-owned audit
+    target_scope: system release; tenant/principal install receipt
+    scope_resolver: release catalog or authenticated installer
+    paths: [release, launcher, artifact, bundle, install]
+    migration: backfill tenant/principal on install receipts where provable
+    wave: W5-W7
+    tests: [distribution-facade, hand-installation-access]
+
+  - resource_type: speech.request-usage
+    owner_module: speech
+    authority: ephemeral provider request plus usage telemetry
+    current_scope: capability-only request
+    target_scope: request principal; tenant/principal usage attribution
+    scope_resolver: AccessContext
+    paths: [capabilities, transcribe, synthesize, usage]
+    migration: no audio migration; add scoped usage metadata
+    wave: W5
+    tests: [speech-authorization, usage-attribution]
+
+cross_cutting:
+  - concern: http-mcp-hand-authentication
+    owner: oc_app/platform
+    target: Account AuthN then Authorization AccessContext; forged headers/claims stripped
+    wave: W2
+  - concern: storage-paths-and-object-db
+    owner: storage
+    target: validated tenant/scope parameters; shared DB allowed
+    wave: W7
+  - concern: search-and-vector-index
+    owner: each content owner adapter
+    target: pre-query tenant/scope filtering and index rebuild
+    wave: W7
+  - concern: cache-and-websocket
+    owner: platform/cockpit/provider adapters
+    target: principal plus access revision keys and revocation
+    wave: W7
+  - concern: export-backup-restore
+    owner: storage/operations
+    target: tenant/scope manifests and scoped restore validation
+    wave: W7-W10
+  - concern: cockpit-system-permissions
+    owner: cockpit/web-next
+    target: minimal member/capability/project-access UI; existing IA unchanged
+    wave: W8

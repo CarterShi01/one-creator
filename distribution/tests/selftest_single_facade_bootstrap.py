@@ -45,7 +45,8 @@ def main() -> int:
         from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
         from storage.api import StorageCatalog
         from oc_app.tests.account_sql_fixture import account_store, bind
-        store = account_store(StorageCatalog(storage_root=storage).location('oc.object-db').path)
+        database = StorageCatalog(storage_root=storage).location('oc.object-db').path
+        store = account_store(database)
         catalog, runtime = configure_storage(storage_root=storage)
         activate_sql_storage(
             catalog=catalog, runtime=runtime, mode="fresh",
@@ -66,6 +67,16 @@ def main() -> int:
 
         with bind(store):
             users.ensure_owner("owner-bootstrap", plain=PASSWORD)
+        from oc_app.bootstrap.authorization_cutover import execute_authorization_cutover
+        cutover = execute_authorization_cutover(
+            "plan", database=str(database), tenant_id="oc",
+        )
+        assert cutover["status"] == "planned", cutover
+        applied = execute_authorization_cutover(
+            "apply", database=str(database), tenant_id="oc",
+            approved_digest=cutover["approved_digest"],
+        )
+        assert applied["status"] == "active", applied
 
         environment = {
             **os.environ,
@@ -74,6 +85,7 @@ def main() -> int:
             "OC_APP_PUBLIC_URL": base,
             "OC_APP_AUTH_ISSUER": base, "OC_APP_AUTH_RESOURCE": base + "/mcp",
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
+            "OC_TENANT_ID": "oc",
             "OC_PLATFORM_ROOT": str(platform), "OC_STORAGE_ROOT": str(storage),
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{selected}",
             "OC_CONTENT_PROVIDER": "openviking",

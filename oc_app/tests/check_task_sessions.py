@@ -152,6 +152,7 @@ def check() -> None:
     app = TaskSessionApplication(
         work, provider, repository, actor=lambda: actor,
         clock=lambda: "2026-08-30T00:00:00Z",
+        session_owner=lambda current, live: current.principal_id == "alice",
     )
     started = app.start("demo", "2", "start-2", provider_agent_ref="agent-1")
     binding_id = started["binding"]["binding_id"]
@@ -254,7 +255,7 @@ def check() -> None:
     empty_app = TaskSessionApplication(
         work, empty_provider, empty_repository,
         actor=lambda: TaskSessionActor(
-            "founder", founder=True,
+            "founder", founder=True, allowed_projects=("demo",),
             permissions=frozenset({"runtime.workbench"}),
         ),
         clock=lambda: "2026-08-30T00:00:00Z",
@@ -291,6 +292,18 @@ def check() -> None:
     else:
         raise AssertionError("revoked caller used the runtime workbench")
 
+    foreign = TaskSessionApplication(
+        work, provider, Repository(), actor=lambda: actor,
+        session_owner=lambda current, live: False,
+    )
+    try:
+        foreign.attach("demo", "2", "existing", "foreign-attach")
+    except PermissionError as error:
+        assert "current principal" in str(error)
+    else:
+        raise AssertionError("a foreign unbound Session was attached")
+    assert foreign.candidates("demo", "2")["sessions"] == []
+
     candidates = app.candidates("demo", "2")
     assert candidates["sessions"][0]["ref"] == "existing"
     assert candidates["sessions"][0]["selectable"] is False
@@ -303,7 +316,12 @@ def check() -> None:
     else:
         raise AssertionError("a terminal Task started a Session")
 
-    assert app.list("shared-project", "2")["count"] == 0
+    try:
+        app.list("shared-project", "2")
+    except PermissionError as error:
+        assert "authorized Project scope" in str(error)
+    else:
+        raise AssertionError("Task Session allowed a non-member Project")
 
 
 def main() -> int:

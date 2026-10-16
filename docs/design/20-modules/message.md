@@ -4,7 +4,7 @@ title: "Message：principal 收件事实与平级处理"
 status: current
 summary: "Message 拥有面向 principal 的可靠投递、生命周期和收件处置；Human HTTP 与 Runtime MCP 共用同一 Application。"
 canon_ref: modules
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-15"
 owns: [message]
 ---
 
@@ -27,6 +27,8 @@ Session、Information Event、Notebook 与健康状态必须回源 owner 解释�
 Cockpit PC/Phone 经 `/v1/messages` 调用 Message Application；Hermes、Codex、Claude 等 Hand 经 Runtime MCP
 `message` Role 调用同一 Application。actor 一律来自认证上下文，请求体不能指定 recipient 或 producer。
 同一 principal 的所有 Agent Session 看到同一 Inbox，没有主 Agent 或专属 handler。
+Tenant role 或管理员身份不授予读取其他 principal Inbox 的权限；list/get/disposition 全部以请求 principal 精确
+匹配 recipient。`subject_refs` 只是回源引用，打开目标时仍由对应 owner Module 重新授权。
 
 Message 不依赖 Assistant、Hands Provider、Runtime Center、Cockpit 或 Session Repository。MCP 不会唤醒、创建或向闲置
 Session 注入 Message；只有当前 Agent 在当前 Session 主动调用 Tool，Message 才进入该上下文。Resident

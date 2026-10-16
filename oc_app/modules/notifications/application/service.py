@@ -173,8 +173,6 @@ class NotificationApplication:
 
     def _principal(self) -> str:
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("Founder notifications are founder-only")
         value = str(actor.principal_id or "").strip()
         if not value:
             raise PermissionError("account identity is required")

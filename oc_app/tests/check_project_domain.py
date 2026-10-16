@@ -50,7 +50,8 @@ async def check() -> None:
         seed_goal_truth(path)
         channels = OneCreatorChannels(goal_db_path=path, storage_root=directory,
                                      content_store=content.store, content_owner="founder",
-                                     principal="founder", founder=True)
+                                     principal="founder", founder=True,
+                                     allowed_projects=("one-creator",))
         compiled = compile_parts(name="project-domain", roots=(GoalRole, ProjectRole),
                                  channels=channels,
                                  resources=(ProjectIndexResource,))

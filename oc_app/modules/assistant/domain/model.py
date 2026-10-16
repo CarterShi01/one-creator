@@ -31,6 +31,7 @@ class AssistantActor:
     ref: str
     founder: bool
     permissions: frozenset[str] = frozenset()
+    tenant_id: str = ""
 
 
 def require_assistant(actor: AssistantActor) -> str:

@@ -110,10 +110,28 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         ),
         account=AccountHttpApplication(
             authenticate, channels.account_api,
+            access_administration=(
+                getattr(channels, "access_admin_api", None)
+                if getattr(channels, "_authorization_enforced", False) else None
+            ),
+            project_access_administration=(
+                getattr(channels, "project_access_admin_api", None)
+                if getattr(channels, "_authorization_enforced", False) else None
+            ),
+            access_resolver=(
+                getattr(channels, "access_resolver", None)
+                if getattr(channels, "_authorization_enforced", False) else None
+            ),
             session_secret=channels.account_session_secret,
             session_ttl=channels.account_session_ttl,
         ),
-        distribution=DistributionHttpApplication(authenticate, channels.distribution_api),
+        distribution=DistributionHttpApplication(
+            authenticate, channels.distribution_api,
+            access_resolver=(
+                getattr(channels, "access_resolver", None)
+                if getattr(channels, "_authorization_enforced", False) else None
+            ),
+        ),
         assistant=AssistantHttpApplication(human, channels.assistant_api),
         notebook_assistant=AssistantHttpApplication(
             human, channels.notebook_assistant_api,

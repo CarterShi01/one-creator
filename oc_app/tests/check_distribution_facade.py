@@ -72,6 +72,7 @@ def main() -> int:
             "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
             "OC_OPENVIKING_COORDINATION_DIR": str(Path(storage) / "openviking-coordination"),
             "OC_DESK_OWNER": "founder",
+            "OC_AUTHORIZATION_ENFORCED": "0",
             "OC_DEVICE_VERIFICATION_URL": "https://oc.enjoyapier.cloud/link",
             "OC_RUNTIME_PUBLIC_URL": "https://studio.enjoyapier.cloud",
         }

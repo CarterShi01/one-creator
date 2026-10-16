@@ -11,7 +11,7 @@
 3. **开始工作**：先问清楚 / 现场做 / 自动做；
 4. **高级与诊断**：Area/Goal、DAG、Machine/Agent/Runner、Team、Architecture、Authority receipt。
 
-当前产品周期固定采用 `shared-team-v1`：一个小型互信组织内的 active 成员共享业务数据，不增加 Project ACL 或“等待分配项目”步骤。能力权限、账号安全、个人 Desk 与未绑定个人 Session 继续独立隔离；未来若切换 `project-scoped-v2`，必须作为新的产品裁决和统一 AccessDecision 迁移，不能靠复活 `members` 字段或零散页面判断完成。
+当前产品采用 `tenant-access-v2`：Account 只负责认证，Authorization 统一按 Tenant、角色、能力与 Project 成员关系实时裁决访问；个人数据按用户隔离，项目数据按成员协作，组织数据按角色治理。该后端边界不会引入新的前端“空间”概念，也不改变既有空间、知识和 Message 导航；权限管理只进入 System。
 
 以下内容不再作为新用户前置知识：十个命令、Host/Harness/Runner 区别、Prefect/Omnigent 品牌、Project 声明的全部字段、先去工作台配置再回项目建 Task。
 
@@ -45,7 +45,7 @@
 | 用聊天记录保存项目进度 | transcript 属于 Provider，无法代替可查询、可验收、可跨 Session 的 Task Context |
 | 自动任务允许人直接点完成 | 会绕过 findings/acceptance 和真实 Session 证据，页面绿色不再可信 |
 | 把 Project 文件都放 Desk | Desk 是 principal 级未分类空间，会制造没有强制力的目录约定和错误归属 |
-| 当前三人团队先建设 Project ACL | 会给首次使用增加“等待分配”并把能力权限、数据范围和协作职责重新混在一起；当前 `shared-team-v1` 明确共享业务数据，未来有真实隔离需求时再整体迁移到 `project-scoped-v2` |
+| 把 ResourceScope 做成新的前端“空间”或导航层级 | ResourceScope 是后端授权边界，不是产品空间；用户进入系统后直接看到其身份与授权范围内的既有功能，权限管理只进入 System |
 | 个人现场与自动执行共用一个 Project Workspace | 会让同事的机器替新成员完成 onboarding，也让 manual Session 依赖团队自动路线；两者必须共享 Project 身份但分别解析物理环境 |
 
 ## 所有新流程的统一页面合同
@@ -340,7 +340,8 @@ Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`�
 | 2026-09-13 | 工作树（未发布） | P3 H02/H10 | Account recovery 领域 1/1、真实 Account HTTP（含空库 bootstrap）通过；Owner module contracts 18/18；Panel 26/26（含精确撤销缓存覆盖）、Cockpit 行为 3/3、布局 2/2、桌面/手机 a11y 4/4；迁移 append/并发/备份抽检通过，生产 build/lint 通过 | 待体验 | Founder 实机体验；review 后升级 system E2E |
 | 2026-09-13 | 工作树（未发布） | P1–P3 浏览器收口与术语 | 本地适用 UI 场景 168 个：167 个在完整串行运行通过；唯一旧账号字段定位修正为“账号 ID”后定向 1/1，通过；release-quality 另行 4/4，Core 13/13。public-release 必须在已部署候选与期望 revision 上独立运行，不计入本地 UI server | 待体验 | Founder 按全章矩阵演练；随后升级 system E2E |
 | 2026-09-13 | 工作树（未发布） | P2 H13/H14 直接现场与 Resident 工作转换 | Task Session 合同通过；Panel 30/30、Owner module 18/18、Core 13/13、迁移清单 28/67/55、生产 lint/build 通过；完整 Smoke 68/68，后续新增的 Project authority 不可达恢复与两个 H14 主路径定向 3/3；另有 M7 桌面/手机 a11y 2/2 和 Start Work 桌面/手机布局 1/1 | 待体验 | Founder 验证真实 Resident 回复质量、历史 Session 转换与直接 Project Session；review 后升级 system E2E |
-| 2026-09-13 | Handbook v1.1 | 账号与 Project 访问心智模型 | 反查 Account permission policy、session/credential project projection、Work shared-team contract 与既有三人协作终态；确认实现显式采用 `shared-team-v1`，并删除 Handbook 中误导性的逐 Project ACL/成员分配旅程 | 待裁决 | Founder 确认当前产品周期仍为小型互信团队；若否，应另立 `project-scoped-v2` 产品与数据迁移项目 |
+| 2026-09-13 | Handbook v1.1（已被 2026-10-15 裁决取代） | 账号与 Project 访问心智模型 | 当时反查 Account permission policy、session/credential project projection 与 Work 共享团队合同，记录了旧的小型互信团队假设 | 已取代 | 以 ADR 0143 与 `tenant-access-v2` 为当前权威 |
+| 2026-10-15 | tenant-access-v2 | 多用户数据隔离 | Account/AuthN 与 Authorization/AuthZ 分离；个人、Project、Tenant 三类 ResourceScope 统一裁决；既有前端信息架构不变，System 增加权限管理 | 已实现 | 按 tenant-access-v2 cutover runbook 完成迁移与发布验收 |
 | 2026-09-13 | 工作树（未发布） | H01/H04/H06/H08 Workspace 语义收口 | Panel 30/30；Project Workspace、Task Session 与 Runtime Center 领域检查通过；生产 build/lint/CSS token 通过；Cockpit 完整流程 66/66；未绑定 Session 按账号 Host 隔离，Task-bound Session 保持团队可见 | 待体验 | Founder 分别用两位成员的机器核实个人 Workspace/未绑定 Session 互不冒用，并确认修改自动路线不影响另一人的 manual Session |
 | 2026-09-13 | 工作树（未发布） | H05/H06/H13 现场工作与 Task 分离 | Project Session、Task Session、Runtime Center、Project Workspace 契约通过；Panel 30/30、Owner module 18/18、应用根 270 个 Tool 编译且新 Tool 可发现；Core 13/13、迁移 28 Surface/67 action/55 route、生产 build/lint 通过；Cockpit 完整 smoke 67/67 | 待体验 | Founder 用同一句意图比较直接现场与跟踪 Task，并以两个兼容 Agent 验证必须明确选择；review 后再升级 J03 system E2E |
 | 2026-09-13 | Handbook v1.2 | Handbook → 实现反向覆盖审计 | 逐章反查 Cockpit、Panel 与 OC authority：H11 仅 Notebook 具备来源 handoff 与可提交表单；H15 领域命令未形成安全的 Cockpit 旅程，Area controller 不能复用通用 intent；H16 Work 已有 validate/commit/digest 领域能力但尚无 HTTP/Panel/UI 合同 | 待裁决 | H11 `partial`；H15、H16 `gap`。Founder 先评审现有 candidate 心智模型，再按 H16 → H15 → H11 补齐并升级 system E2E |

@@ -30,6 +30,7 @@ class TeamApplication:
     drafts: DraftRepository
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
+    authorize: Callable[[str], None] | None = None
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
@@ -41,16 +42,19 @@ class TeamApplication:
         return self.catalog.hands()
 
     def list_roster(self) -> dict:
+        self.require_tenant("read")
         rows = [profile.to_dict() for profile in self.catalog.profiles()]
         return {"count": len(rows), "roles": rows}
 
     def get_role(self, name: str) -> dict:
+        self.require_tenant("read")
         for profile in self.catalog.profiles():
             if profile.name == name:
                 return profile.to_dict()
         raise KeyError(name)
 
     def list_resources(self, kind: str = "") -> dict:
+        self.require_tenant("read")
         seen: dict[tuple[str, str], ResourceDescriptor] = {}
         for profile in self.catalog.profiles():
             for name in profile.skills:
@@ -63,6 +67,7 @@ class TeamApplication:
         return {"count": len(rows), "resources": rows}
 
     def scope_roster(self, selector: str) -> dict:
+        self.require_tenant("read")
         ast = parse_selector(selector)
         rows = [profile.to_dict() for profile in self.catalog.profiles()
                 if matches(ast, {"name": profile.name, "hand": profile.hand,
@@ -103,6 +108,7 @@ class TeamApplication:
         }
 
     def list_hands(self) -> dict:
+        self.require_tenant("read")
         return {"hands": [hand.to_dict() for hand in self.catalog.hands()]}
 
     def capability_material(self, kind: str, name: str) -> dict:
@@ -113,6 +119,7 @@ class TeamApplication:
         change/validation/Draft pipeline as new capability introductions.
         """
         require_permission(self.actor().permissions, "team.optimize")
+        self.require_tenant("read")
         kind, name = str(kind or "").strip(), str(name or "").strip()
         if kind == "skill":
             body = self.catalog.skill_body(name)
@@ -133,6 +140,7 @@ class TeamApplication:
                      project: str = "one-creator", source: str = "cockpit") -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "team.govern")
+        self.require_tenant("create")
         validate_draft(name=name, target_scope=target_scope, body=body)
         row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
                "title": str(title or name), "reason": str(reason or ""),
@@ -149,6 +157,7 @@ class TeamApplication:
         """Submit a construction proposal without granting decision authority."""
         actor = self.actor()
         require_permission(actor.permissions, "team.optimize")
+        self.require_tenant("create")
         if not str(source).startswith("team-construction:"):
             raise ValueError("Team builder drafts require a construction source")
         key = str(idempotency_key or "").strip()
@@ -174,12 +183,14 @@ class TeamApplication:
 
     def list_drafts(self, status: str = "pending") -> dict:
         require_permission(self.actor().permissions, "team.govern")
+        self.require_tenant("read")
         rows = [row for row in self.drafts.rows() if not status or row.get("status") == status]
         return {"ok": True, "count": len(rows),
                 "drafts": [self._public_draft(row) for row in rows]}
 
     def get_draft(self, draft_id: str) -> dict:
         require_permission(self.actor().permissions, "team.govern")
+        self.require_tenant("read")
         row = next((row for row in self.drafts.rows() if row.get("draft_id") == draft_id), None)
         return ({"ok": True, "draft": self._public_draft(row, detail=True)} if row
                 else {"ok": False, "error": "not_found"})
@@ -192,6 +203,7 @@ class TeamApplication:
         exposes no other Draft and does not grant decision authority.
         """
         require_permission(self.actor().permissions, "team.optimize")
+        self.require_tenant("read")
         source = "team-construction:" + str(task_id)
         return [self._public_draft(row) for row in self.drafts.rows()
                 if row.get("source") == source]
@@ -200,6 +212,7 @@ class TeamApplication:
                      note: str | None = None) -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "team.govern")
+        self.require_tenant("approve")
         rows = self.drafts.rows()
         index = next((index for index, row in enumerate(rows)
                       if row.get("draft_id") == draft_id), None)
@@ -219,6 +232,10 @@ class TeamApplication:
     def placements(self) -> dict[str, tuple[str, tuple[str, ...]]]:
         return {profile.name: (profile.hand, profile.fallback_hands)
                 for profile in self.catalog.profiles()}
+
+    def require_tenant(self, action: str) -> None:
+        if self.authorize is not None:
+            self.authorize(action)
 
     def _project_scope(self, project: str) -> str:
         return project_slug(project)

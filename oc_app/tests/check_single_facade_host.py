@@ -123,6 +123,9 @@ def _real_process() -> None:
             }),
             "OC_PLATFORM_ROOT": directory,
             "OC_STORAGE_ROOT": directory,
+            # The fixture intentionally uses a synthetic token principal and
+            # exercises routing/transport compatibility rather than live AuthZ.
+            "OC_AUTHORIZATION_ENFORCED": "0",
         })
         process = subprocess.Popen(
             [sys.executable, "-m", "oc_app.hosts.service.main"],

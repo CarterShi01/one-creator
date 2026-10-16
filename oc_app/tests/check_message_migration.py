@@ -14,10 +14,11 @@ from storage.relational import immediate_transaction
 
 def main() -> None:
     migrations = registered_schemas()
-    assert migrations[-1].migration_id == "message.v1"
+    boundary = next(i for i, migration in enumerate(migrations)
+                    if migration.migration_id == "message.v1")
     with TemporaryDirectory(prefix="oc-message-migration-") as directory:
         path = Path(directory) / "object.db"
-        old = StorageRuntime(path=path, migrations=migrations[:-1])
+        old = StorageRuntime(path=path, migrations=migrations[:boundary])
         old.initialize()
         legacy = {
             "schema": "oc.founder-signal/1", "signal_id": "fs_0123456789abcdef01234567",

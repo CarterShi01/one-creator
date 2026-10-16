@@ -37,6 +37,7 @@ class HandsApplication:
     clock: Callable[[], str] = _now
     machine_exists: Callable[[str], bool] | None = None
     audit: Callable[[dict], object] | None = None
+    session_access: Callable[[HandsActor, object, str], bool] | None = None
 
     @staticmethod
     def _owner_ref(actor: HandsActor) -> str:
@@ -78,9 +79,11 @@ class HandsApplication:
         try:
             values = self.provider.list_hosts()
             observed = values[0].observed_at if values else self.provider.capabilities().observed_at
+            owned = self._owned_host_refs(self.actor())
             return {
                 "provider": self.provider.name, "availability": "available",
-                "observed_at": observed, "data": [item.as_dict() for item in values],
+                "observed_at": observed,
+                "data": [item.as_dict() for item in values if item.ref in owned],
             }
         except RuntimeProviderError as error:
             return self._failure(error)
@@ -138,6 +141,8 @@ class HandsApplication:
 
     def host(self, ref: str) -> dict:
         self._authorize_inventory()
+        if str(ref) not in self._owned_host_refs(self.actor()):
+            raise PermissionError("runtime Host is not linked to the current principal")
         try:
             return self.provider.get_host(ref).as_dict()
         except RuntimeProviderError as error:
@@ -145,6 +150,8 @@ class HandsApplication:
 
     def harnesses(self, host_ref: str | None = None) -> dict:
         self._authorize_inventory()
+        if host_ref is not None and str(host_ref) not in self._owned_host_refs(self.actor()):
+            raise PermissionError("runtime Host is not linked to the current principal")
         try:
             values = self.provider.list_harnesses(host_ref)
             observed = values[0].observed_at if values else self.provider.capabilities().observed_at
@@ -168,9 +175,11 @@ class HandsApplication:
         try:
             values, next_cursor = self.provider.list_sessions(query)
             observed = values[0].observed_at if values else self.provider.capabilities().observed_at
+            actor = self.actor()
+            visible = [value for value in values if self._session_allowed(actor, value, "read")]
             return {
                 "provider": self.provider.name, "availability": "available",
-                "observed_at": observed, "data": [item.as_dict() for item in values],
+                "observed_at": observed, "data": [item.as_dict() for item in visible],
                 "next_cursor": next_cursor,
             }
         except RuntimeProviderError as error:
@@ -179,7 +188,9 @@ class HandsApplication:
     def session(self, ref: str) -> dict:
         self._authorize_inventory()
         try:
-            return self.provider.get_session(ref).as_dict()
+            value = self.provider.get_session(ref)
+            self._require_session(value, "read")
+            return value.as_dict()
         except RuntimeProviderError as error:
             return self._failure(error, data={})
 
@@ -219,6 +230,7 @@ class HandsApplication:
                          limit: int = 20) -> dict:
         self._authorize_workbench()
         session = self.provider.get_session(ref)
+        self._require_session(session, "read")
         items, next_cursor = self.provider.get_session_items(ref, after=after, limit=limit)
         usage = self.provider.get_session_usage(ref)
         # Progress is a request-scoped window, not a transcript export.  Keep
@@ -252,6 +264,7 @@ class HandsApplication:
 
     def pending_elicitations(self, ref: str) -> dict:
         self._authorize_workbench()
+        self._require_session(self.provider.get_session(ref), "read")
         rows = self.provider.get_pending_elicitations(ref)
         return {
             "schema_version": "oc.runtime-session-elicitations/1",
@@ -262,6 +275,7 @@ class HandsApplication:
     def send_session_message(self, ref: str, message: str, *, idempotency_key: str,
                              interrupt: bool = False) -> dict:
         self._authorize_workbench()
+        self._require_session(self.provider.get_session(ref), "execute")
         body = str(message or "").strip()
         if not body or len(body.encode("utf-8")) > 65_536:
             raise ValueError("execution command message is invalid")
@@ -280,6 +294,7 @@ class HandsApplication:
     def answer_elicitation(self, ref: str, elicitation_ref: str, *, action: str,
                            content: dict | None = None) -> dict:
         self._authorize_workbench()
+        self._require_session(self.provider.get_session(ref), "approve")
         selected_action = str(action or "").strip().lower()
         if selected_action not in {"accept", "decline", "cancel"}:
             raise ValueError("elicitation action must be accept, decline, or cancel")
@@ -311,6 +326,7 @@ class HandsApplication:
 
     def interrupt_session(self, ref: str) -> dict:
         self._authorize_workbench()
+        self._require_session(self.provider.get_session(ref), "execute")
         result = self.provider.interrupt_session(ref)
         self._audit_command("interrupt", ref)
         return {
@@ -321,6 +337,7 @@ class HandsApplication:
 
     def stop_session(self, ref: str) -> dict:
         self._authorize_workbench()
+        self._require_session(self.provider.get_session(ref), "execute")
         result = self.provider.stop_session(ref)
         self._audit_command("stop", ref)
         return {
@@ -332,6 +349,7 @@ class HandsApplication:
     def set_session_archived(self, ref: str, archived: bool = True) -> dict:
         self._authorize_workbench()
         current = self.provider.get_session(ref)
+        self._require_session(current, "update")
         if current.archived is bool(archived):
             return {"changed": False, "session": current.as_dict()}
         updated = self.provider.set_session_archived(ref, bool(archived))
@@ -344,6 +362,7 @@ class HandsApplication:
         if selected not in {"default", "plan"}:
             raise ValueError("collaboration mode must be default or plan")
         current = self.provider.get_session(ref)
+        self._require_session(current, "update")
         if current.harness != "codex-native":
             raise RuntimeError("collaboration mode applies only to codex-native Sessions")
         if current.collaboration_mode == selected:
@@ -357,6 +376,26 @@ class HandsApplication:
         require_permission(actor.permissions, "runtime.infrastructure")
         rows = self._repository().host_links(self._owner_ref(actor))
         return {"count": len(rows), "data": [row.model_dump(mode="json") for row in rows]}
+
+    def _owned_host_refs(self, actor: HandsActor) -> frozenset[str]:
+        if self.repository is None:
+            return frozenset()
+        return frozenset(
+            row.provider_host_ref
+            for row in self._repository().host_links(self._owner_ref(actor))
+            if row.provider == self.provider.name
+        )
+
+    def _session_allowed(self, actor: HandsActor, session: object,
+                         action: str = "read") -> bool:
+        if self.session_access is not None:
+            return bool(self.session_access(actor, session, action))
+        host_ref = str(getattr(session, "host_ref", "") or "")
+        return bool(host_ref and host_ref in self._owned_host_refs(actor))
+
+    def _require_session(self, session: object, action: str = "read") -> None:
+        if not self._session_allowed(self.actor(), session, action):
+            raise PermissionError("runtime Session is outside the current principal scope")
 
     def link_host(self, provider_host_ref: str, machine_ref: str, *,
                   expected_revision: int | None = None) -> dict:

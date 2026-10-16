@@ -15,15 +15,15 @@ class DeskApplication:
 
     def _desk(self):
         actor = self.actor()
-        if not actor.founder:
-            raise PermissionError("the private OC Desk is currently founder-only")
+        if not str(actor.principal_id or "").strip():
+            raise PermissionError("authenticated principal is required")
         return self.desks.for_principal(actor.principal_id)
 
     def list_desk(self, path: str = "", limit: int = 200) -> dict:
         return self._desk().list_metadata(path, limit=limit)
 
     def search_desk(self, query: str, path: str = "", limit: int = 20) -> dict:
-        desk = self._desk()  # resolve the real actor and founder gate first
+        desk = self._desk()
         if not isinstance(query, str) or not query.strip() or len(query) > 2000 or any(ord(c) < 32 for c in query):
             raise ValueError("query must contain 1..2000 characters without control characters")
         if type(limit) is not int or not 1 <= limit <= 100:

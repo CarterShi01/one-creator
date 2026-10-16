@@ -49,10 +49,8 @@ export function memoryReadRequest(
  * `oc_app/modules/project_intent/domain/entities.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
  * Loosening it here would let a traversal-shaped ref reach the tool call.
  *
- * shared-team-v1 deliberately gives every active Account the same project
- * corpus. Authentication remains at the route boundary; this validator only
- * validates the ref and byte budget until project-scoped-v2 introduces one
- * central AccessDecision.
+ * The Panel validates only syntax and bounds. OC App resolves the caller's
+ * live Project membership and deliberately maps inaccessible refs to not found.
  */
 export function projectIntentReadRequest(
   url: URL,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from contexture import Channels
@@ -28,9 +29,20 @@ class OcApplicationRuntime(Channels):
         registry = registry or ExternalToolStatusRegistry(bindings)
         self.agent_gateway = (configured_gateway(bindings=bindings, registry=registry)
                               if gateway is None else gateway)
-        self.services = services or ApplicationServices(
-            external_tool_status_registry=registry, **service_options
-        )
+        if services is None:
+            # Every real MCP/HTTP Host runs on Authorization.  The legacy
+            # composition mode exists only for isolated tests and migration
+            # readers that instantiate ApplicationServices directly.
+            configured = os.environ.get("OC_AUTHORIZATION_ENFORCED")
+            service_options.setdefault(
+                "authorization_enforced",
+                True if configured is None else configured == "1",
+            )
+            self.services = ApplicationServices(
+                external_tool_status_registry=registry, **service_options
+            )
+        else:
+            self.services = services
 
     async def open(self) -> None:
         lifecycle = getattr(self.agent_gateway, "lifespan", None)

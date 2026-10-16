@@ -31,7 +31,7 @@ def main() -> int:
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
-        identity = {"founder": True, "allowed": (),
+        identity = {"founder": True, "allowed": ("demo", "fresh", "legacy"),
                     "permissions": {"runtime.infrastructure"}}
         current_time = ["2026-08-31T00:00:00Z"]
         bound_fingerprint = hashlib.sha256("/srv/demo".encode()).hexdigest()
@@ -63,6 +63,7 @@ def main() -> int:
             runtime_machine_for_host=lambda principal, host: {
                 "beijing-host": "machine://beijing",
             }.get(host),
+            runtime_machine_owned=lambda principal, machine: principal == "principal://founder",
         )
         first_binding = app.observe_workspace(
             machine_ref="machine://beijing", workspace="/srv/fresh",
@@ -152,6 +153,19 @@ def main() -> int:
         public = app.get_workspace("demo")["workspace"]
         assert public["workspace"] == "/srv/demo"
         assert public["root_fingerprint"] == bound_fingerprint
+        identity["allowed"] = ()
+        assert app.list_workspaces()["workspaces"] == []
+        assert all(
+            row["project"] is None
+            for row in app.list_workspace_instances()["workspaces"]
+        )
+        try:
+            app.get_workspace("demo")
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("non-member read a Project Workspace")
+        identity["allowed"] = ("demo",)
         revoked = app.revoke_workspace(
             project="demo", workspace_ref=confirmed["workspace_ref"],
             expected_revision=stale["revision"], reason="machine retired",

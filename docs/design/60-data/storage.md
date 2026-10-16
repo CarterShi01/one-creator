@@ -4,7 +4,7 @@ title: "Storage Catalog 与物理 custody"
 status: current
 summary: "Storage Catalog 以版本化 layout 将 store id 和 scope 参数解析到 OC_STORAGE_ROOT 下的受管路径，并统一执行边界、激活、健康、备份与恢复政策。"
 canon_ref: data
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-10-15"
 owns: [storage]
 ---
 
@@ -12,7 +12,8 @@ owns: [storage]
 
 术语索引：[Application](../glossary.md#application)、[principal](../glossary.md#principal)、
 [authority](../glossary.md#authority)、[Task Context](../glossary.md#task-context)、
-[Storage Catalog](../glossary.md#storage-catalog)。
+[Storage Catalog](../glossary.md#storage-catalog)、[Object DB](../glossary.md#object-db)、
+[Capability](../glossary.md#capability)。
 
 Storage Catalog 是逻辑存储地址簿。业务代码请求正常 store id 并提供所需 scope；Catalog 按
 `storage/core/layout.yaml` 解析绝对路径。业务模块不得读取 `OC_STORAGE_ROOT` 后自行拼接子路径。
@@ -34,8 +35,8 @@ provider。Notebook 和原生 Project Git 仍使用各自的 authority。
 ## 2. 路径、SQL 与隔离
 
 解析结果必须位于已验证根内；principal、project 和 unit 参数经过规范化，不允许绝对路径、父目录穿越
-或符号链接逃逸。Task Context 按 Project/Task 隔离。Desk 是 provider content 根下的 founder 私有逻辑
-树，不能越出该根浏览任意文件系统。
+或符号链接逃逸。Task Context 按 Project/Task 隔离。Desk 是 provider content 根下按 principal 分离的私有
+逻辑树；Tenant owner/admin 没有读取其他 principal Desk 的隐式旁路。
 
 `StorageRuntime` 组合 Catalog、SQLiteFactory/UoW 和 FileStore。owner migration 由 bootstrap 统一注册，
 schema、行映射和 lease 仍归 owner。SQL 必须显式 init/upgrade 后才允许正常连接；未知结构或版本失败关闭。
@@ -63,6 +64,10 @@ doctor。缺可靠信号显示 unavailable，而不是绿色。
 
 Git authority、SQLite、Notebook、OpenViking 配置子树和 Provider Home 使用不同程序。备份必须写到根之外
 的故障域，包含可校验 metadata，并通过恢复演练证明可用；文件存在不是恢复成功。
+
+Object DB backup manifest schema 2 还绑定 Authorization authority state/source digest、Tenant/access revision、
+各 Scope 数量、Membership 与 CapabilityAssignment 数量。verify/restore 会从备份数据库重算并比对；篡改或
+Scope 元数据不一致会 fail closed。旧 schema 1 artifact 仅作为兼容恢复输入，不生成新的无 Scope 备份。
 
 Ops recovery 先加密，再向独立私密 file 或显式 SSH 备份仓发布 Git payload。SSH 固定专用 identity 与
 pinned known_hosts，禁 ambient config、agent、proxy 和 forwarding。新 ref 使用 empty-expected lease 原子

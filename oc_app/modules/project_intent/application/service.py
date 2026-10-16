@@ -19,6 +19,15 @@ class ProjectIntentApplication:
     project_api: ProjectAPI
     actor_ref: Callable[[], str]
     clock: Callable[[], str]
+    authorize_project: Callable[[str, str], None] | None = None
+
+    def _authorize(self, project: str, action: str) -> str:
+        slug = str(project or "").removeprefix("project://").strip()
+        if not slug:
+            raise ValueError("project is required")
+        if self.authorize_project is not None:
+            self.authorize_project(slug, action)
+        return slug
 
     def _project_exists(self, project_ref: str) -> bool:
         try:
@@ -28,29 +37,38 @@ class ProjectIntentApplication:
         return True
 
     def get_node(self, node_ref: str) -> dict:
-        return self.repository.node(node_ref).model_dump(mode="json")
+        node = self.repository.node(node_ref)
+        self._authorize(node.project_ref, "read")
+        return node.model_dump(mode="json")
 
     def read_graph(self, project: str) -> dict:
-        return graph_view(project, self.repository.nodes(project))
+        slug = self._authorize(project, "read")
+        return graph_view(slug, self.repository.nodes(slug))
 
     def validate_graph(self, project: str) -> dict:
-        errors = graph_errors(project, self.repository.nodes(project))
+        slug = self._authorize(project, "read")
+        errors = graph_errors(slug, self.repository.nodes(slug))
         return {
             "ok": not errors,
-            "project_ref": f"project://{project.removeprefix('project://')}",
+            "project_ref": f"project://{slug}",
             "errors": errors,
         }
 
     def query_graph(self, project: str, **query: Any) -> dict:
-        return query_graph(project, self.repository.nodes(project), **query)
+        slug = self._authorize(project, "read")
+        return query_graph(slug, self.repository.nodes(slug), **query)
 
     def ask_context(self, project: str) -> dict:
-        return ask_context(project, self.repository.nodes(project))
+        slug = self._authorize(project, "read")
+        return ask_context(slug, self.repository.nodes(slug))
 
     def dream_graph(self, project: str) -> dict:
-        return dream_packet(project, self.repository.nodes(project))
+        slug = self._authorize(project, "read")
+        return dream_packet(slug, self.repository.nodes(slug))
 
     def create_node(self, **command: Any) -> dict:
+        project_ref = str(command.get("project_ref") or "")
+        self._authorize(project_ref, "create")
         return create_node(
             self.repository,
             created_by_ref=self.actor_ref(),
@@ -60,12 +78,18 @@ class ProjectIntentApplication:
         )
 
     def patch_node(self, **command: Any) -> dict:
+        node = self.repository.node(str(command.get("node_ref") or ""))
+        self._authorize(node.project_ref, "update")
         return patch_node(self.repository, now=self.clock, **command)
 
     def replace_links(self, **command: Any) -> dict:
+        node = self.repository.node(str(command.get("node_ref") or ""))
+        self._authorize(node.project_ref, "update")
         return replace_links(self.repository, now=self.clock, **command)
 
     def transition_node(self, **command: Any) -> dict:
+        node = self.repository.node(str(command.get("node_ref") or ""))
+        self._authorize(node.project_ref, "approve")
         return transition_node(self.repository, now=self.clock, **command)
 
 

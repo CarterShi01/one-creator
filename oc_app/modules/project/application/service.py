@@ -27,17 +27,40 @@ class ProjectApplication:
     context_authorize: Callable[[str, bool], None] | None = None
     binding: ProjectBindingApplication | None = None
     knowledge: Any | None = None
+    access_authorize: Callable[[str, str], None] | None = None
+    authorize_create: Callable[[], None] | None = None
+    visible_projects: Callable[[], set[str]] | None = None
+    members_projection: Callable[[str], list[str]] | None = None
+    actor_ref: Callable[[], str] | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
+        if self.visible_projects is not None:
+            visible = self.visible_projects()
+            rows = [row for row in rows if row.slug in visible]
+        if self.members_projection is not None:
+            rows = [row.model_copy(update={"members": self.members_projection(row.slug)}) for row in rows]
         return {"count": len(rows), "projects": [row.model_dump(mode="json") for row in rows]}
 
     def get_project(self, slug: str) -> dict:
-        return self.repository.project(slug).model_dump(mode="json")
+        self._authorize(slug, "read")
+        row = self.repository.project(slug)
+        if self.members_projection is not None:
+            row = row.model_copy(update={"members": self.members_projection(slug)})
+        return row.model_dump(mode="json")
 
     def upsert_project(
         self, *, slug: str, expected_revision: int | None = None, **changes: Any
     ) -> dict:
+        if self.members_projection is not None and changes.get("members") is not None:
+            raise ValueError(
+                "Project.members is migration evidence; manage access through Authorization"
+            )
+        if expected_revision is None:
+            if self.authorize_create is not None:
+                self.authorize_create()
+        else:
+            self._authorize(slug, "update")
         return commands.upsert_project(
             self.repository,
             self.goal_api,
@@ -58,12 +81,18 @@ class ProjectApplication:
         inspected identity is required here, so a supported create operation
         can never produce a Project without a directory-binding workflow.
         """
+        if self.members_projection is not None and changes.get("members") is not None:
+            raise ValueError(
+                "Project.members is migration evidence; grant members after Project creation"
+            )
         try:
             self.repository.project(slug)
         except KeyError:
             pass
         else:
             raise ValueError(f"Project {slug!r} already exists; revise it under CAS")
+        if self.authorize_create is not None:
+            self.authorize_create()
         binding = self._binding()
         binding.validate_intent(
             root_fingerprint=root_fingerprint, machine_ref=machine_ref,
@@ -74,6 +103,8 @@ class ProjectApplication:
             self.repository, self.goal_api, slug=slug, now=self.clock(),
             expected_revision=None, **changes,
         )
+        if self.actor_ref is not None:
+            candidate = candidate.model_copy(update={"owner_ref": self.actor_ref()})
         ticket = binding.issue_create(
             project=candidate, root_fingerprint=root_fingerprint,
             machine_ref=machine_ref, target_id=target_id,
@@ -90,6 +121,7 @@ class ProjectApplication:
         self, *, slug: str, expected_revision: int, **changes: Any
     ) -> dict:
         """Revise an existing Project; this boundary never creates one."""
+        self._authorize(slug, "update")
         self.repository.project(slug)
         return self.upsert_project(
             slug=slug, expected_revision=expected_revision, **changes,
@@ -98,6 +130,7 @@ class ProjectApplication:
     def transition_project(
         self, *, slug: str, expected_revision: int, to: str
     ) -> dict:
+        self._authorize(slug, "update")
         return commands.transition_project(
             self.repository,
             slug=slug,
@@ -109,6 +142,7 @@ class ProjectApplication:
     def replace_components(
         self, *, slug: str, components: dict, expected_revision: int
     ) -> dict:
+        self._authorize(slug, "update")
         return commands.replace_components(
             self.repository,
             slug=slug,
@@ -118,6 +152,7 @@ class ProjectApplication:
         )
 
     def get_document_policy(self, *, slug: str) -> dict:
+        self._authorize(slug, "read")
         project = self.repository.project(slug)
         if self.context_authorize is not None:
             self.context_authorize(slug, False)
@@ -129,6 +164,7 @@ class ProjectApplication:
     def replace_document_policy(
         self, *, slug: str, document_policy: dict, expected_revision: int,
     ) -> dict:
+        self._authorize(slug, "update")
         if self.context_authorize is not None:
             self.context_authorize(slug, True)
         return commands.replace_document_policy(
@@ -142,6 +178,7 @@ class ProjectApplication:
     def issue_binding(self, *, project_slug: str, root_fingerprint: str, machine_ref: str,
                       target_id: str, expected_state_digest: str, request_digest: str,
                       workflow_ref: str | None = None) -> dict:
+        self._authorize(project_slug, "update")
         return self._binding().issue(
             project_slug=project_slug, root_fingerprint=root_fingerprint,
             machine_ref=machine_ref, target_id=target_id,
@@ -220,6 +257,10 @@ class ProjectApplication:
         if self.knowledge is None:
             raise RuntimeError("Project Knowledge Promotion is not configured")
         return self.knowledge
+
+    def _authorize(self, slug: str, action: str) -> None:
+        if self.access_authorize is not None:
+            self.access_authorize(slug, action)
 
     @staticmethod
     def _context_path(slug: str, ref: str) -> str:

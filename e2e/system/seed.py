@@ -40,6 +40,7 @@ from hands.control.domain import RuntimeHostLink
 FIXTURE_USER = "e2e-owner"
 FIXTURE_PASSWORD = "local-system-fixture-password"
 FIXTURE_PROJECT = "system-e2e"
+FIXTURE_TENANT = "oc"
 
 
 def seed(root: Path) -> None:
@@ -398,6 +399,25 @@ def seed(root: Path) -> None:
                 }
             ],
         )
+
+    # Production activates Authorization in a reviewed maintenance window.
+    # This disposable contract authority follows the same deterministic
+    # plan/digest/apply path after all legacy Account and Project facts exist,
+    # so browser login is validated against the real tenant policy boundary.
+    from oc_app.bootstrap.authorization_cutover import execute_authorization_cutover
+    plan = execute_authorization_cutover(
+        "plan", database=None, tenant_id=FIXTURE_TENANT,
+    )
+    if plan.get("status") != "planned":
+        raise RuntimeError("could not plan isolated authorization cutover")
+    applied = execute_authorization_cutover(
+        "apply",
+        database=None,
+        tenant_id=FIXTURE_TENANT,
+        approved_digest=str(plan["approved_digest"]),
+    )
+    if applied.get("status") != "active":
+        raise RuntimeError("could not activate isolated authorization authority")
 
 
 def main() -> int:

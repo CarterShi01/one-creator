@@ -1,6 +1,6 @@
 # 账号、激活与登录恢复
 
-OC 是邀请制的小型单组织协作系统。账号定义“谁在使用”，Project 定义“工作属于哪个业务范围”，机器和 Agent 是该账号可调用的执行环境。active 成员默认共享团队业务数据，但账号秘密、个人 Desk 和未绑定的个人 Session 不共享。
+OC 是邀请制的单组织协作系统。账号定义“谁在使用”，Project 定义“工作属于哪个业务范围”，机器和 Agent 是该账号可调用的执行环境。用户只看到自己有权访问的 Project；账号秘密、个人 Desk、个人 Schedule 和未绑定的个人 Session 始终按用户隔离。
 
 ## 普通成员首次激活
 
@@ -40,10 +40,10 @@ OC 是邀请制的小型单组织协作系统。账号定义“谁在使用”�
 ## 权限是怎样工作的
 
 - 权限来自当前 OC 账号；机器接入不会扩大权限。
-- 当前 `shared-team-v1` 下，active 成员共享 Area、Goal、Project、Task、团队 Notebook 与 OC-bound Session；不要求逐 Project 授权。
-- 权限只控制 Assistant、Schedule、Automation、Runtime、Team、Information 和 Architecture 等能力，不能扩大到账号管理或他人的个人空间。
+- Authorization 按当前 Tenant、用户成员关系、角色、能力和 Project 成员关系实时裁决可见数据；未明确授权时默认拒绝。
+- 能力权限控制用户能做什么，ResourceScope 控制用户能操作哪些数据；两者都不能扩大到他人的个人数据。
 - 页面隐藏按钮只是体验提示，最终授权由 OC App 裁决。
-- 权限变更对活动会话生效，不需要重新安装机器。
+- 角色、能力或 Project 成员关系的变更对活动会话生效，不需要重新登录或安装机器。
 
 ## 完成标准
 

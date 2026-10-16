@@ -1,9 +1,8 @@
-"""Versioned Account capability permissions for one small OC organization.
+"""Legacy Account capability document retained for migration compatibility.
 
-Business-data visibility is deliberately absent from this catalog.  The
-``shared-team-v1`` access model gives every active member the same business
-data; these permissions only answer whether a person may operate a product
-capability such as Assistant or Schedule.
+Authorization owns effective capability assignments. Account keeps this
+normalizer only to read pre-cutover rows and provide deterministic import
+material; business code must not use it as the authorization authority.
 """
 
 from __future__ import annotations

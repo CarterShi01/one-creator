@@ -45,19 +45,29 @@ class OpenVikingDeskFactory:
         genre = _visible(collection)
         if "/" in genre:
             raise ValueError("collection must be one segment")
-        files = OpenVikingDeskContextFiles(self.for_principal(principal),
-                                         f"projects/{slug}/documents/{genre}")
+        # Project documents remain in the shared Project-owned branch; a
+        # caller's personal Desk namespace must never fork Project truth.
+        desk = OpenVikingDesk(self, validate_scope_value("principal", principal),
+                              branch="content/desk")
+        files = OpenVikingDeskContextFiles(desk, f"projects/{slug}/documents/{genre}")
         return ContextTree(None, ref_prefix=f"project://{slug}/context/{genre}", files=files)
 
 
 class OpenVikingDesk:
     """Bound real actor; custody owner never comes from the first caller."""
 
-    def __init__(self, factory: OpenVikingDeskFactory, principal: str):
+    def __init__(self, factory: OpenVikingDeskFactory, principal: str,
+                 *, branch: str | None = None):
         self.principal = validate_scope_value("principal", principal)
         self.owner = factory.owner
         self.store = factory.store
-        self.files = self.store.scope("content/desk")
+        # Preserve the installed owner's historical branch while provisioning
+        # every other principal a disjoint namespace.
+        branch = branch or (
+            "content/desk" if self.principal == self.owner
+            else f"content/desks/{self.principal}"
+        )
+        self.files = self.store.scope(branch)
         self.quota_bytes = factory.quota_bytes
         self.max_file_bytes = self.store.max_file_bytes
         self._audit = factory.audit
@@ -170,7 +180,7 @@ class OpenVikingDesk:
         path = _visible(path, allow_root=True)
         self.store.require_ready()
         files = self.files.scope(path) if path else self.files
-        branch = self.store.config.root_uri + "/content/desk/"
+        branch = self.store.config.root_uri + "/" + self.files.prefix + "/"
         hits = []
         with self._errors():
             for row in files.find(query, limit=limit):
@@ -246,7 +256,7 @@ class OpenVikingDesk:
             actual = self._stat(path)
             if actual["etag"] != expected_etag:
                 raise DeskConflict("etag mismatch")
-            meta = dict(version=1, trash_id=trash_id, principal=self.owner,
+            meta = dict(version=1, trash_id=trash_id, principal=self.principal,
                         deleted_by=self.principal, original_path=path,
                         deleted_at=datetime.now(timezone.utc).isoformat(),
                         etag=actual["etag"], kind=actual["kind"], state="prepared")
@@ -277,7 +287,7 @@ class OpenVikingDesk:
         except (ValueError, UnicodeError) as exc:
             raise DeskError("invalid trash receipt") from exc
         if (not isinstance(meta, dict) or meta.get("version") != 1
-                or meta.get("principal") != self.owner or meta.get("trash_id") != trash_id
+                or meta.get("principal") != self.principal or meta.get("trash_id") != trash_id
                 or meta.get("state") not in {"prepared", "restoring", "restored"}
                 or meta.get("kind") not in {"file", "directory"}):
             raise DeskError("invalid trash receipt identity")

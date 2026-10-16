@@ -38,6 +38,9 @@ from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
 from ..modules.account.adapters.sql_store import AccountStore
+from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
+from ..modules.authorization.application import AuthorizationService
+from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
@@ -57,7 +60,7 @@ from hermes.instances.information.client import InformationHermesClient
 from hermes.instances.notebook.client import NotebookHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
-from ..modules.assistant.adapters import HermesResidentAssistantProvider
+from ..modules.assistant.adapters import HermesResidentAssistantProvider, SqlAssistantSessionBindings
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
 from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
 from ..modules.distribution.adapters import (
@@ -125,6 +128,8 @@ from storage.api import OpenVikingStore
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
+from .live_access import LiveAccessResolver
+from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from ..platform.connectors.agent_gateway import (
     ExternalToolsProjection, ExternalToolStatusRegistry,
 )
@@ -146,6 +151,8 @@ class ApplicationServices:
                  storage_catalog=None, sql_runtime=None,
                  content_store=None, content_owner: str | None = None,
                  account_session_secret=None, account_session_ttl=None,
+                 tenant_id: str | None = None,
+                 authorization_enforced: bool | None = None,
                  external_tool_status_registry: ExternalToolStatusRegistry | None = None) -> None:
         if external_tool_status_registry is None:
             from ..capabilities.team.external_mcp.catalog import declared_bindings
@@ -160,6 +167,11 @@ class ApplicationServices:
         self._test_founder = bool(founder)
         self._test_memory_project = memory_project or ""
         self._test_permissions = frozenset(PERMISSION_IDS if permissions is None else permissions)
+        self.tenant_id = str(tenant_id or os.environ.get("OC_TENANT_ID") or "oc").strip()
+        self._authorization_enforced = (
+            os.environ.get("OC_AUTHORIZATION_ENFORCED") == "1"
+            if authorization_enforced is None else bool(authorization_enforced)
+        )
         self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
@@ -195,6 +207,9 @@ class ApplicationServices:
             self.goal_repository,
             context_storage=GoalContextStorage(self.content_store),
             context_authorize=self._authorize_goal_context,
+            access_authorize=(
+                self._authorize_tenant_resource if self._authorization_enforced else None
+            ),
         )
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
         self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
@@ -202,6 +217,8 @@ class ApplicationServices:
             self.project_repository, self.project_binding_repository,
             actor_ref=lambda: self.caller().ref,
             clock=self.clock,
+            authorize_project=self._authorize_project_access,
+            on_project_created=self._on_project_created,
         )
         self.project_context_storage = ProjectContextStorage(
             authorize=self._project_context_actor,
@@ -219,6 +236,11 @@ class ApplicationServices:
             context_storage=self.project_context_storage,
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
+            access_authorize=self._authorize_project_access,
+            authorize_create=self._authorize_project_create,
+            visible_projects=self._visible_project_ids,
+            members_projection=self._project_member_ids,
+            actor_ref=lambda: self.caller().ref,
         )
         team_catalog = ContextureProfileCatalog(
             profiles=team_declarations.profile_descriptors,
@@ -238,6 +260,9 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
+            authorize=lambda action: self._authorize_tenant_resource(
+                action, "team.declaration-governance-learning-usage",
+            ),
         )
         team_hermes = TeamHermesClient()
         team_executions = CapabilityExecutionRegistry()
@@ -288,11 +313,15 @@ class ApplicationServices:
             planning_context_reader=self._planning_context_closure,
             plan_receipts=ObjectDbPlanReceiptRepository(factory=self.relational),
             clock=self.clock,
+            access_authorize=self._authorize_project_access,
         )
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
         self.audit_api = AuditApplication(
             ObjectDbReceiptRepository(factory=self.relational),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),
+            read_authorize=lambda action: self._authorize_tenant_resource(
+                action, "audit.receipt",
+            ),
         )
         self.account_api = AccountApplication(
             self.account_store.adapter(account_users),
@@ -306,6 +335,35 @@ class ApplicationServices:
             session_tokens=account_session_tokens,
             device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
+        )
+        self.authorization_repository = SqlAuthorizationRepository(factory=self.relational)
+        self.authorization_api = AuthorizationService(
+            repository=self.authorization_repository,
+            principals=AccountPrincipalDirectory(self.account_api),
+        )
+        self.access_resolver = LiveAccessResolver(
+            accounts=self.account_api,
+            authorization=self.authorization_api,
+            tenant_id=self.tenant_id,
+        )
+        self.access_admin_api = TenantAccessAdministration(
+            tenant_id=self.tenant_id,
+            accounts=self.account_api,
+            authorization=self.authorization_api,
+            caller=self.caller,
+            clock=self.clock,
+        )
+        if self._authorization_enforced:
+            # Account owns identity lifecycle, while this composition callback
+            # keeps Authorization's principal projection synchronized for
+            # every transport, including MCP—not only the browser endpoints.
+            self.account_api.authorization_reconcile = self.access_admin_api.reconcile_account
+            self.account_api.access_administration = self.access_admin_api
+        self.project_access_admin_api = ProjectAccessAdministration(
+            tenant_id=self.tenant_id,
+            authorization=self.authorization_api,
+            caller=self.caller,
+            clock=self.clock,
         )
         information_repository = ObjectDbInformationRepository(factory=self.relational)
         information_store = LazySqliteOutboxStore(factory=self.relational)
@@ -321,6 +379,9 @@ class ApplicationServices:
             processor=InformationHermesClient(),
             catalog=InformationConnectionCatalog(),
             uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
+            authorize=lambda action: self._authorize_tenant_resource(
+                action, "information.connector-event-pipeline",
+            ),
         )
         self.notification_repository = ObjectDbNotificationRepository(factory=self.relational)
         self.notification_publisher = NotificationPublisher(
@@ -356,6 +417,9 @@ class ApplicationServices:
             ),
             clock=self.clock,
             authorize=self._authorize_project_context,
+            decision_authorize=(
+                self._authorize_project_admin if self._authorization_enforced else None
+            ),
             messages=ProjectKnowledgeMessageProjection(BoundMessageSink(
                 self.message_api, "project.knowledge-promotion",
                 configured_message_recipient_ref, self.clock,
@@ -371,6 +435,7 @@ class ApplicationServices:
             self.project_api,
             actor_ref=lambda: self.caller().ref,
             clock=self.project_intent_clock,
+            authorize_project=self._authorize_project_access,
         )
         self.project_adoption_repository = ObjectDbAdoptionRepository(factory=self.relational)
         self.project_adoption_api = ProjectAdoptionApplication(
@@ -382,13 +447,21 @@ class ApplicationServices:
             project_intent_api=self.project_intent_api,
         )
         self.notebook_repository = MarkdownGitNotebook()
-        self.notebook_api = NotebookApplication(self.notebook_repository)
+        self.notebook_api = NotebookApplication(
+            self.notebook_repository,
+            authorize=lambda action: self._authorize_tenant_resource(
+                action, "notebook.vault-document",
+            ),
+        )
         self.machine_declarations = MachineDeclarationRepository()
         self.operations_declarations = OperationsDeclarationRepository()
         operational_projection = PersistedOperationsProjection()
         self.infrastructure_api = MachineCatalog(self.machine_declarations)
         self.operations_api = OperationsApplication(
             self.operations_declarations, operational_projection,
+            authorize=lambda action: self._authorize_tenant_resource(
+                action, "operations.deployed-unit-health",
+            ),
         )
         self.hands_provider = configured_hands_provider()
         self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
@@ -418,6 +491,8 @@ class ApplicationServices:
                     )
                 ) else None
             ),
+            runtime_machine_owned=self._runtime_machine_owned_by_principal,
+            access_authorize=self._authorize_project_access,
             audit=self._audit_automation_control,
         )
         self.automation_control_repository = AutomationControlRepository(factory=self.relational)
@@ -436,6 +511,7 @@ class ApplicationServices:
             agent_resolver=self._runtime_agent,
             clock=self.clock,
             audit=self._audit_automation_control,
+            access_authorize=self._authorize_project_access,
         )
         self.task_sessions_repository = TaskSessionRepository(factory=self.relational)
         self.task_sessions_api = TaskSessionApplication(
@@ -449,6 +525,8 @@ class ApplicationServices:
             clock=self.clock,
             workspace_resolver=self.project_workspace_api.resolve_confirmed,
             host_resolver=self._runtime_host_for_current_owner,
+            session_owner=self._runtime_session_owned_by_actor,
+            access_authorize=self._authorize_project_access,
         )
         self.automation_repository = AutomationAttemptRepository(factory=self.relational)
         prefect_control = PrefectAttemptControl()
@@ -470,6 +548,7 @@ class ApplicationServices:
             clock=self.clock,
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             audit=self._audit_execution_session_control,
+            session_access=self._runtime_session_access,
         )
         self.runtime_center_api = RuntimeCenterApplication(
             self.automation_control_api, self.project_workspace_api,
@@ -499,13 +578,21 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
         )
+        assistant_bindings = (
+            SqlAssistantSessionBindings(factory=self.relational)
+            if self._authorization_enforced else None
+        )
         self.assistant_api = ResidentAssistantApplication(
             HermesResidentAssistantProvider(),
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
+                tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
+            bindings=assistant_bindings,
+            provider_id="resident-hermes",
+            clock=self.clock,
         )
         # Speech wraps the text conversation boundary; it never replaces or
         # configures the Resident Hermes provider above.
@@ -522,13 +609,18 @@ class ApplicationServices:
                 ref=self.caller().ref,
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
+                tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
+            bindings=assistant_bindings,
+            provider_id="notebook-hermes",
+            clock=self.clock,
         )
         self.team_ops_api.learning = TeamLearning(
             repository=LearningRepository(factory=self.relational),
             sessions=self.assistant_api, scheduler=team_hermes,
             constructions=self.team_ops_api,
             actor=self.team_ops_api.actor, clock=self.clock,
+            authorize=self.team_api.require_tenant,
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
@@ -618,6 +710,46 @@ class ApplicationServices:
             )
         return rows[0].provider_host_ref
 
+    def _runtime_machine_owned_by_principal(
+        self, principal_id: str, machine_ref: str,
+    ) -> bool:
+        owner = (
+            principal_id if principal_id.startswith("principal://")
+            else f"principal://{principal_id}"
+        )
+        return any(
+            row.owner_ref == owner
+            for row in self.hands_repository.host_links_for_machine(
+                "omnigent", str(machine_ref),
+            )
+        )
+
+    def _runtime_session_owned_by_actor(self, actor: object, session: object) -> bool:
+        principal = str(getattr(actor, "principal_id", "") or "")
+        owner = principal if principal.startswith("principal://") else f"principal://{principal}"
+        host_ref = str(getattr(session, "host_ref", "") or "")
+        if not principal or not host_ref:
+            return False
+        return self.hands_repository.host_link(
+            owner, getattr(self.hands_provider, "name", ""), host_ref,
+        ) is not None
+
+    def _runtime_session_access(self, actor: object, session: object,
+                                action: str = "read") -> bool:
+        if self._runtime_session_owned_by_actor(actor, session):
+            return True
+        session_ref = str(getattr(session, "ref", "") or "")
+        binding = self.task_sessions_repository.by_session(
+            getattr(self.hands_provider, "name", ""), session_ref,
+        )
+        allowed = bool(
+            binding is not None
+            and binding.project in set(getattr(actor, "allowed_projects", ()) or ())
+        )
+        if allowed:
+            self._authorize_project_access(binding.project, action)
+        return allowed
+
     def _runtime_agent(self, agent_ref: str) -> object:
         selected = str(agent_ref).removeprefix("agent://")
         agent = next(
@@ -703,19 +835,104 @@ class ApplicationServices:
         })
 
     def _authorize_goal_context(self, slug: str, write: bool) -> None:
-        # shared-team-v1: resolving the Goal proves it exists; Account/Hand
-        # authentication is the human admission boundary. project-scoped-v2
-        # will replace this seam with one centralized AccessDecision.
         self.goal_repository.goal(slug)
+        self._authorize_tenant_resource("update" if write else "read")
+
+    def _authorize_tenant_resource(
+        self, action: str, resource_type: str = "goal.organization",
+    ) -> None:
+        if not self._authorization_enforced:
+            return
+        caller = self.caller()
+        decision = self.authorization_api.decide(
+            caller.principal_id,
+            self.tenant_id,
+            AccessRequest(
+                ResourceScope.tenant(self.tenant_id),
+                action,
+                resource_type,
+            ),
+        )
+        if not decision.allowed:
+            raise PermissionError("tenant_resource_forbidden")
 
     def _authorize_project_context(self, slug: str, write: bool) -> None:
-        # shared-team-v1 intentionally applies no per-member Project filter.
-        # The Project application still validates existence and invariants.
-        return None
+        self._authorize_project_access(slug, "update" if write else "read")
+
+    def _authorize_project_access(self, slug: str, action: str) -> None:
+        if not self._authorization_enforced:
+            return
+        caller = self.caller()
+        decision = self.authorization_api.decide(
+            caller.principal_id,
+            self.tenant_id,
+            AccessRequest(
+                ResourceScope.project(self.tenant_id, slug),
+                action,
+                "project.project",
+            ),
+        )
+        if not decision.allowed:
+            raise PermissionError("project_not_found")
+
+    def _authorize_project_create(self) -> None:
+        if not self._authorization_enforced:
+            return
+        caller = self.caller()
+        decision = self.authorization_api.decide(
+            caller.principal_id,
+            self.tenant_id,
+            AccessRequest(
+                ResourceScope.tenant(self.tenant_id),
+                "create",
+                "project.project",
+            ),
+        )
+        if not decision.allowed:
+            raise PermissionError("project_create_forbidden")
+
+    def _authorize_project_admin(self, slug: str) -> None:
+        if not self._authorization_enforced:
+            return
+        caller = self.caller()
+        decision = self.authorization_api.decide(
+            caller.principal_id,
+            self.tenant_id,
+            AccessRequest(
+                ResourceScope.project(self.tenant_id, slug),
+                "administer",
+                "project.knowledge-promotion",
+            ),
+        )
+        if not decision.allowed:
+            raise PermissionError("project_not_found")
+
+    def _visible_project_ids(self) -> set[str]:
+        if not self._authorization_enforced:
+            return {row.slug for row in self.project_repository.projects()}
+        caller = self.caller()
+        return set(self.authorization_api.visible_project_ids(
+            caller.principal_id, self.tenant_id,
+        ))
+
+    def _project_member_ids(self, slug: str) -> list[str]:
+        if not self._authorization_enforced:
+            return list(self.project_repository.project(slug).members or ())
+        return [
+            membership.principal_id
+            for membership in self.authorization_api.project_members(self.tenant_id, slug)
+        ]
+
+    def _on_project_created(self, project) -> None:
+        if not self._authorization_enforced:
+            return
+        owner_id = str(project.owner_ref).removeprefix("principal://")
+        self.authorization_api.create_project_scope(
+            self.tenant_id, project.slug, owner_id, now=self.clock(),
+        )
 
     def _project_context_actor(self, slug: str, write: bool) -> str:
-        # Trusted in-process owner policy, not a caller-controlled founder bit.
-        # Preserve shared-team-v1 admission and Project lifecycle semantics.
+        # Trusted in-process owner policy, backed by live Project membership.
         project = self.project_repository.project(slug)
         self._authorize_project_context(slug, write)
         if write and project.status == "archived":
@@ -739,6 +956,7 @@ class ApplicationServices:
             test_founder=self._test_founder,
             test_memory_project=self._test_memory_project,
             test_permissions=self._test_permissions,
+            access_resolver=self.access_resolver if self._authorization_enforced else None,
         )
 
     @property

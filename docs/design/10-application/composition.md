@@ -4,13 +4,13 @@ title: "组合根与调用生命周期"
 status: current
 summary: "Bootstrap 用普通 ApplicationServices 共享内部对象图，用 OcApplicationRuntime(Channels) 只管理真正的外部连接生命周期。"
 canon_ref: application
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-10-15"
 owns: [composition]
 ---
 
 # 组合根与调用生命周期
 
-术语索引：[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)。
+术语索引：[Role](../glossary.md#role)、[Capability](../glossary.md#capability)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[authority](../glossary.md#authority)、[owner Module](../glossary.md#owner-module)。
 
 ## 1. 两个组合入口
 
@@ -44,14 +44,20 @@ OC App 可以编译 `HandsRole` 和 Infrastructure facade，但具体 applicatio
 ## 2. 请求生命周期
 
 ```text
-transport security → bearer authentication → principal binding
-→ protocol decoding → Module API → Application/Domain → Adapter
+transport security → Account authentication → principal binding
+→ live Authorization AccessContext → protocol decoding → Module API
+→ AccessDecision + business policy → Adapter
 → protocol response → principal context released
 ```
 
 MCP 由 Contexture Host 绑定 principal；HTTP adapter 用 `contexture.bound` 将认证结果绑定在
 单次调用范围。`ApplicationServices.caller()` 每次读取当前 principal，不把第一个请求身份缓存进
 长生命周期对象。
+
+真实 `OcApplicationRuntime` 默认启用 Authorization；只有显式设置
+`OC_AUTHORIZATION_ENFORCED=0` 的迁移回滚/隔离合同环境可进入旧投影。生产缺少 active Authorization authority
+时请求拒绝，不从 token、Account permission 字段或 `Project.members` 回退。Account 生命周期与 Authorization
+投影的跨模块编排位于 `bootstrap/access_administration.py`，两个 owner Module 不互相读取私表。
 
 ## 3. 启动与惰性
 

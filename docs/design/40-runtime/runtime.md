@@ -4,7 +4,7 @@ title: "运行时架构"
 status: current
 summary: "Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。"
 canon: runtime
-last_reconciled: "2026-09-17"
+last_reconciled: "2026-10-15"
 owns: [runtime]
 acceptance_questions:
   - "Kanboard、Prefect、Omnigent 与 OC App 分别拥有哪些运行事实？"
@@ -21,7 +21,7 @@ acceptance_questions:
 [Module API](../glossary.md#module-api)、[Object DB](../glossary.md#object-db)、
 [Role](../glossary.md#role)、[Task Context](../glossary.md#task-context)、
 [principal](../glossary.md#principal)、[Application](../glossary.md#application)、
-[canon](../glossary.md#canon)。
+[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)。
 
 ## 1. 进程与 authority
 
@@ -46,12 +46,19 @@ ref；正文由 Agent 按需 list/read，不进入 attempt 或 binding 表。bin
 
 该链路只有一张业务 DAG，不增加平行生命周期、机器 claim 或执行工作区实体。
 
+Runtime Center、Task Session、Workspace 与 Automation policy 都在 Provider I/O 前检查 Project action；空的
+Project 集合保持为空，绝不退化为全量 inventory。未绑定 Session 只对拥有对应 Host link 的 principal 可见。
+自动 Worker 的 enabled Project policy 是显式、可撤销的 service delegation；start/retry/continue 会重新读取
+policy、workspace、Task/Session binding，不能靠 Session 前缀或启动时快照维持权限。
+
 ## 3. Resident Hermes
 
 Hermes native Session、Schedule 与外部事件共享唯一 Resident Provider identity 与 Home。Cockpit「助理」
 通过 OC App 的窄 Assistant adapter 创建和继续普通 native Session；Hermes 拥有 transcript、run event、
 approval/clarification 与会话恢复。OC App 不复制 Session，Assistant adapter 只负责 principal 授权并传递 opaque
 `context_ref`，不预解析 Message 或执行现场。业务处理由 Session 内的 Agent 调用 OC MCP 完成。
+Assistant Session binding 同时记录 provider、Tenant 与 principal；list/get/continue/control 都按同一 owner
+过滤。SSE 每个事件前重新解析 live AccessContext，Capability/Membership 撤销会关闭现有流。
 
 通用交互式 Agent 仍在 Omnigent Workbench，automatic Task 仍由 Prefect 驱动 Omnigent Session。
 Omnigent 能问 OC 问题与 Cockpit 固定进入 Resident Hermes 不冲突：二者共享 OC App 门面，但属于不同的

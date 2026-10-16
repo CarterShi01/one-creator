@@ -102,7 +102,9 @@ class P3aTests(unittest.TestCase):
         with old.relational.read() as c:
             before=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current=storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],7)
+        # Account v1 is followed by the existing owners plus Assistant
+        # bindings and Authorization authority introduced by tenant-access-v2.
+        self.assertEqual(current.upgrade()['registered'],9)
         with current.relational.read() as c:
             after=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

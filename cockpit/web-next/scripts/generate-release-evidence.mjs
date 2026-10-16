@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const packageDocument = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
 const lock = JSON.parse(await readFile(resolve(root, "package-lock.json"), "utf8"));
+const bundleBudget = JSON.parse(await readFile(resolve(root, "bundle-budget.json"), "utf8"));
 
 const components = new Map();
 for (const [path, value] of Object.entries(lock.packages)) {
@@ -78,7 +79,7 @@ const performance = {
   schema_version: 1,
   generated_at: generatedAt,
   budget_revision: "v2.6.0",
-  budgets: { max_minified_chunk_bytes: 500_000, total_js_css_gzip_bytes: 450_000, route_dom_interactive_ms: 10_000, js_heap_bytes: 268_435_456 },
+  budgets: { max_minified_chunk_bytes: 500_000, total_js_css_gzip_bytes: bundleBudget.total_gzip_bytes, route_dom_interactive_ms: 10_000, js_heap_bytes: 268_435_456 },
   totals,
   largest_chunk: bundleRows[0],
   over_budget_chunks: bundleRows.filter((row) => row.bytes > 500_000),

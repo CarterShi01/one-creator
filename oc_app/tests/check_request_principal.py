@@ -23,6 +23,8 @@ def check() -> None:
             storage_root=Path(directory), content_store=content.store,
             content_owner="founder",
         )
+        content.store.mkdir("content/desks")
+        content.store.mkdir("content/desks/member")
         try:
             channels.caller()
         except PermissionError:
@@ -34,16 +36,8 @@ def check() -> None:
             assert channels.memory_principal == "member"
             assert channels.memory_allowed_projects == ("alpha",)
             assert not channels.memory_founder
-            for operation in (
-                lambda: channels.desk_api.write_desk("scope.txt", b"member"),
-                lambda: channels.desk_api.read_desk("scope.txt"),
-            ):
-                try:
-                    operation()
-                except PermissionError as error:
-                    assert "founder-only" in str(error)
-                else:
-                    raise AssertionError("a member accessed the private OC Desk")
+            channels.desk_api.write_desk("scope.txt", b"member")
+            assert channels.desk_api.read_desk("scope.txt")["data"] == b"member"
 
         with bound(Principal(subject="founder", scopes=frozenset({"oc:founder"}),
                              claims={"projects": ["beta"]})):
@@ -51,6 +45,7 @@ def check() -> None:
             assert channels.memory_founder
             channels.desk_api.write_desk("scope.txt", b"founder")
             assert channels.desk_api.read_desk("scope.txt")["data"] == b"founder"
+            assert content.store.read("content/desks/member/scope.txt")["data"] == b"member"
 
         fixture = OneCreatorChannels(storage_root=Path(directory), principal="fixture",
                                      allowed_projects=("fixture-project",), founder=True)

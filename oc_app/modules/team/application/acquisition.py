@@ -51,6 +51,7 @@ class TeamAcquisition:
 
     def _authorize(self):
         require_permission(self.actor().permissions, "team.optimize")
+        self.team.require_tenant("update")
 
     def acquisition_sources(self) -> dict:
         self._authorize()

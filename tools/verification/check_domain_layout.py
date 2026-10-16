@@ -9,7 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "modules"
 MODULES = frozenset({
-    "account", "assistant", "audit", "information",
+    "account", "assistant", "audit", "authorization", "information",
     "distribution", "goal", "memory", "message", "notebook", "notifications", "operations",
     "project", "project_adoption", "project_intent", "schedule", "speech", "team",
     "work", "desk",

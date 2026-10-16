@@ -288,18 +288,14 @@ def notification_checks() -> None:
         member = NotificationApplication(
             repository, publisher, lambda: NotificationActor("member", False), lambda: NOW,
         )
-        try:
-            member.capabilities()
-        except PermissionError:
-            pass
-        else:
-            raise AssertionError("a non-founder managed Founder notifications")
+        assert member.capabilities()["ok"]
+        assert member.list_subscriptions()["subscriptions"] == []
         try:
             other.subscribe(
                 endpoint="https://web.push.apple.com/QPUSH/abc",
                 p256dh=encoded(b"\x04" + b"o" * 64), auth=encoded(b"o" * 16),
             )
-        except PermissionError:
+        except Exception:
             pass
         else:
             raise AssertionError("another account adopted an existing push endpoint")
@@ -325,14 +321,16 @@ def notification_checks() -> None:
         messages.publish("automation.prefect", **command)
         assert len(observed) == 1 and observed[0]["priority"] == "urgent"
 
-    # Message is the one-way authority cutover appended after prior owners.
+    # Message remains the one-way authority cutover after its historical
+    # predecessors; later owners may only append to the registry.
     migrations = registered_schemas()
-    assert migrations[-1].migration_id == "message.v1"
+    boundary = next(i for i, migration in enumerate(migrations)
+                    if migration.migration_id == "message.v1")
     with TemporaryDirectory() as directory:
         path = Path(directory) / "old-object.db"
-        StorageRuntime(path=path, migrations=migrations[:-1]).initialize()
-        storage_runtime(path).upgrade()
-        assert storage_runtime(path).check()["migrations"] == len(migrations)
+        StorageRuntime(path=path, migrations=migrations[:boundary]).initialize()
+        StorageRuntime(path=path, migrations=migrations[:boundary + 1]).upgrade()
+        assert StorageRuntime(path=path, migrations=migrations[:boundary + 1]).check()["migrations"] == boundary + 1
 
 
 async def notification_http_checks() -> None:

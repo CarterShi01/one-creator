@@ -139,6 +139,12 @@ export async function mockM5Api(page: Page) {
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }],
   }) }));
+  await page.route("**/api/projects/algorithm_practice/tasks/305", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+    description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"],
+    context_ref: "task-context://algorithm_practice/305", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
+    execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
+  }) }));
   await page.route("**/api/projects/algorithm_practice/tasks/305/execution", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-execution/2", observed_at: "2026-09-01T20:11:00+08:00", partial: false,
     task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
@@ -317,6 +323,12 @@ export async function mockM6TodayApi(page: Page) {
 
 export async function mockM6KnowledgeSystemApi(page: Page) {
   const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
+  await page.route("**/api/my-permissions", (route) => route.fulfill({ json: {
+    ok: true, tenant_id: "oc", principal_id: "e2e", tenant_role: "owner",
+    capabilities: ["account.manage", "assistant.use", "runtime.workbench"],
+    access_revision: 1, permission_revision: 1,
+    memberships: [{ scope_kind: "tenant", scope_ref: "tenant://oc", role: "owner", revision: 1 }],
+  } }));
   await page.route("**/api/knowledge", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T21:05:00+08:00",
     notebook: [

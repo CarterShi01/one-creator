@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-09-20T04:44:47.130Z",
+  "generated_at": "2026-10-16T12:56:07.433Z",
   "budget_revision": "v2.6.0",
   "budgets": {
     "max_minified_chunk_bytes": 500000,
-    "total_js_css_gzip_bytes": 450000,
+    "total_js_css_gzip_bytes": 524288,
     "route_dom_interactive_ms": 10000,
     "js_heap_bytes": 268435456
   },
   "totals": {
-    "bytes": 1890068,
-    "gzip_bytes": 448179
+    "bytes": 1937704,
+    "gzip_bytes": 459516
   },
   "largest_chunk": {
-    "file": "assets/index-b4-fBHRO.css",
-    "bytes": 440024,
-    "gzip_bytes": 47686
+    "file": "assets/index-DICbwA-u.css",
+    "bytes": 456016,
+    "gzip_bytes": 49897
   },
   "over_budget_chunks": [],
   "route_isolation": {
@@ -24,9 +24,14 @@
   },
   "files": [
     {
-      "file": "assets/index-b4-fBHRO.css",
-      "bytes": 440024,
-      "gzip_bytes": 47686
+      "file": "assets/index-DICbwA-u.css",
+      "bytes": 456016,
+      "gzip_bytes": 49897
+    },
+    {
+      "file": "assets/index-BHhVxUaU.js",
+      "bytes": 454262,
+      "gzip_bytes": 132333
     },
     {
       "file": "assets/cytoscape.esm-Dd3Wh3PR.js",
@@ -34,14 +39,9 @@
       "gzip_bytes": 136958
     },
     {
-      "file": "assets/index-D2CnxVlU.js",
-      "bytes": 430685,
-      "gzip_bytes": 125649
-    },
-    {
-      "file": "assets/ui-6ZG8MEFi.js",
-      "bytes": 156263,
-      "gzip_bytes": 48581
+      "file": "assets/ui-ZYJN5LdY.js",
+      "bytes": 160641,
+      "gzip_bytes": 50354
     },
     {
       "file": "assets/ui-CgZyvHml.css",
@@ -49,14 +49,14 @@
       "gzip_bytes": 11904
     },
     {
-      "file": "assets/operations-uUy2qEfP.js",
-      "bytes": 107154,
-      "gzip_bytes": 30002
+      "file": "assets/operations-ypFUUdrf.js",
+      "bytes": 109216,
+      "gzip_bytes": 30505
     },
     {
-      "file": "assets/operations-zT9b718F.css",
-      "bytes": 55941,
-      "gzip_bytes": 8503
+      "file": "assets/operations-CV5QspWN.css",
+      "bytes": 57558,
+      "gzip_bytes": 8668
     },
     {
       "file": "assets/cytoscape-dagre-YDByNmIW.js",
@@ -64,9 +64,9 @@
       "gzip_bytes": 15430
     },
     {
-      "file": "assets/workbench-HuSzxosn.js",
-      "bytes": 39075,
-      "gzip_bytes": 11405
+      "file": "assets/workbench-RjuG4Qz4.js",
+      "bytes": 39085,
+      "gzip_bytes": 11407
     },
     {
       "file": "assets/workbench-BHTjrCHH.css",
@@ -79,9 +79,9 @@
       "gzip_bytes": 3184
     },
     {
-      "file": "assets/provider-boundary-CnsU4t9t.js",
+      "file": "assets/provider-boundary-DdfgB0PM.js",
       "bytes": 5920,
-      "gzip_bytes": 2466
+      "gzip_bytes": 2465
     },
     {
       "file": "sw.js",

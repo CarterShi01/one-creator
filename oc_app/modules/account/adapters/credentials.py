@@ -16,25 +16,11 @@ from pathlib import Path
 
 from contexture import Principal
 from .sql_store import current
-from oc_app.modules.project.api import ProjectAPI
-
 from . import users
 
 
-def configure_project_api(api: ProjectAPI) -> None:
+def configure_project_api(api: object) -> None:
     raise RuntimeError('inject project_api into AccountStore; global configuration is retired')
-
-
-def _visible_projects(account: dict, owner: str, project_api=None) -> set[str]:
-    api = current().projects(project_api)
-    if api is None:
-        raise RuntimeError("Account credential adapter needs ProjectAPI")
-    projects = api.list_projects()["projects"]
-    return {
-        str(project["slug"])
-        for project in projects
-        if project.get("status") != "archived"
-    }
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
@@ -91,8 +77,6 @@ def _active(row: dict, now: datetime | None = None) -> bool:
     owner = users.get(str(row.get("owner") or ""))
     if not owner or owner.get("status") != "active":
         return False
-    if row.get("kind") == "architecture":
-        return "architecture.use" in set(owner.get("effective_permissions") or ())
     return True
 
 
@@ -105,15 +89,13 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     if credential_kind not in KINDS: raise ValueError("invalid_credential_kind")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
-    if credential_kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
-        raise PermissionError("permission_required:architecture.use")
     ttl = None
     if credential_kind == "bootstrap":
         ttl = int(ttl_seconds or 900)
         if ttl < 60 or ttl > MAX_BOOTSTRAP_TTL: raise ValueError("invalid_bootstrap_ttl")
-    visible = _visible_projects(account, who)
-    selected_projects = sorted(set(str(value) for value in (projects or visible) if str(value)))
-    if not set(selected_projects).issubset(visible): raise PermissionError("credential project is not Account-visible")
+    if projects:
+        raise ValueError("credential project claims are retired; Authorization resolves scope live")
+    selected_projects: list[str] = []
     target = selected or path()
     with file_lock(str(target) + ".lock"):
         rows = _load(target)
@@ -139,10 +121,7 @@ def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: s
     if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
     account = users.get(owner)
     if not account: raise PermissionError("Account owner does not exist")
-    if kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
-        raise PermissionError("permission_required:architecture.use")
-    visible = _visible_projects(account, owner)
-    projects = sorted(visible)
+    projects: list[str] = []
     target = selected or path()
     with file_lock(str(target) + ".lock"):
         rows = _load(target)
@@ -197,33 +176,18 @@ def verify(token: str, *, selected: Path | None = None, project_api=None) -> Pri
     account = users.get(owner)
     if not account or account.get("status") != "active":
         return None
-    if kind == "architecture" and "architecture.use" not in set(account.get("effective_permissions") or ()):
-        return None
-    visible = _visible_projects(account, owner, project_api)
-    projects = tuple(sorted(visible))
-    founder = account.get("role") == "owner"
     scopes = set()
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "client": scopes.add("client:manage")
-    if founder:
-        scopes.add("oc:founder")
     # A machine Client has exactly the infrastructure capability needed by its
     # dedicated Host-link route.  It still has no oc:mcp scope and cannot enter
     # human business routes; bootstrap credentials remain capability-free.
-    human_permissions = (
-        ("runtime.infrastructure",) if kind == "client"
-        else () if kind == "bootstrap"
-        else tuple(account.get("effective_permissions") or ())
-    )
     return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
                      "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
-                     "projects": projects, "founder": founder,
-                     "account_role": account.get("role"),
-                     "permissions": human_permissions,
-                     "permission_revision": int(account.get("permission_revision", 1))})
+                     "account_epoch": int(account.get("session_epoch", 1))})
 
 
 class AccountCredentialTokenVerifier:

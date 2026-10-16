@@ -14,5 +14,6 @@ export const probeQueries = {
     queryFn: ({ signal }) => probeApi.principal(signal),
     retry: false,
     staleTime: 10_000,
+    refetchInterval: 10_000,
   }),
 };

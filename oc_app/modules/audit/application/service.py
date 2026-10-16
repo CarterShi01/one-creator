@@ -11,6 +11,7 @@ from .ports import ReceiptRepository
 class AuditApplication:
     repository: ReceiptRepository
     actor: Callable[[], AuditActor]
+    read_authorize: Callable[[str], None] | None = None
 
     def append(self, payload: dict) -> dict:
         return self.append_owned(self.actor().owner_ref, payload)
@@ -22,11 +23,15 @@ class AuditApplication:
 
     def list_receipts(self, limit: int = 200) -> dict:
         """Return shared-team business receipts without Account security events."""
+        if self.read_authorize is not None:
+            self.read_authorize("read")
         bounded = max(1, min(int(limit), 500))
         return {"records": self.repository.list_team(bounded)}
 
     def list_security_receipts(self, limit: int = 200) -> dict:
         """Return Account lifecycle evidence only to account.manage."""
+        if self.read_authorize is not None:
+            self.read_authorize("export")
         require_permission(self.actor().permissions, "account.manage")
         bounded = max(1, min(int(limit), 500))
         return {"records": self.repository.list_security(bounded)}

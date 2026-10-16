@@ -22,8 +22,14 @@ class InformationApplication:
     processor: object | None = None
     catalog: object | None = None
     uow: Callable[[], InformationUnitOfWork] | None = None
+    authorize: Callable[[str], None] | None = None
+
+    def _authorize(self, action: str) -> None:
+        if self.authorize is not None:
+            self.authorize(action)
 
     def _manage(self) -> None:
+        self._authorize("update")
         require_permission(self.actor().permissions, "information.manage")
 
     def _event(self, event_id: str) -> dict:
@@ -33,6 +39,7 @@ class InformationApplication:
         return event
 
     def overview(self, status: str = "", limit: int = 100) -> dict:
+        self._authorize("read")
         stage = str(status or "").strip().lower()
         if stage and stage not in STAGES:
             raise ValueError("unknown information stage")
@@ -56,9 +63,11 @@ class InformationApplication:
         }
 
     def get_event(self, event_id: str) -> dict:
+        self._authorize("read")
         return {"ok": True, "event": self._event(event_id)}
 
     def connections(self) -> dict:
+        self._authorize("read")
         descriptor = self.processor.descriptor() if self.processor is not None else {
             "status": "unavailable", "detail": "Information Hermes 未配置",
             "instance_id": "information", "role": "info-interaction-officer",

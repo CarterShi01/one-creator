@@ -42,12 +42,15 @@ class ProjectWorkspaceApplication:
     binding_evidence: Callable[..., object] | None = None
     revoke_binding_evidence: Callable[..., int] | None = None
     runtime_machine_for_host: Callable[[str, str], str | None] | None = None
+    runtime_machine_owned: Callable[[str, str], bool] | None = None
+    access_authorize: Callable[[str, str], None] | None = None
     audit: Callable[[dict], object] | None = None
     workspace_stale_after_seconds: int = 30 * 24 * 60 * 60
 
     def list_workspaces(self) -> dict:
         actor = self.actor()
-        rows = self.repository.workspaces()
+        allowed = set(actor.allowed_projects)
+        rows = [row for row in self.repository.workspaces() if row.project in allowed]
         return {"count": len(rows),
                 "workspaces": [self._public(row, actor) for row in rows]}
 
@@ -57,17 +60,23 @@ class ProjectWorkspaceApplication:
                                  limit: int = 50) -> dict:
         actor = self.actor()
         size = max(1, min(int(limit), 100))
+        selected_project = self._authorize_project(project, "read") if project else None
         rows = self.repository.instances(
             machine_ref=str(machine_ref).strip() if machine_ref else None,
-            project=self._project(project) if project else None,
+            project=selected_project,
             after=str(cursor).strip() if cursor else None,
             limit=size + 1,
         )
-        page = rows[:size]
+        allowed = set(actor.allowed_projects)
+        visible = [
+            row for row in rows
+            if (row.project in allowed if row.project else self._machine_owned(actor, row.machine_ref))
+        ]
+        page = visible[:size]
         return {
             "count": len(page),
             "workspaces": [self._public_instance(row, actor) for row in page],
-            "next_cursor": page[-1].workspace_ref if len(rows) > size else None,
+            "next_cursor": page[-1].workspace_ref if len(visible) > size else None,
         }
 
     def observe_workspace(self, *, machine_ref: str, workspace: str,
@@ -97,7 +106,9 @@ class ProjectWorkspaceApplication:
         # proves this exact Machine/root pair.  A stale local anchor must not
         # make the explicitly opened development scene disappear.
         candidate = str(project or "").removeprefix("project://").strip()
-        slug = candidate if candidate and self.project_exists(candidate) else None
+        slug = self._authorize_project(candidate, "update") if candidate else None
+        if not self._machine_owned(actor, machine):
+            raise PermissionError("Workspace Machine is not owned by the current principal")
         stamp = self.clock()
         fingerprint = str(root_fingerprint).strip()
         normalized = ProjectWorkspace(
@@ -158,7 +169,7 @@ class ProjectWorkspaceApplication:
         }
 
     def get_workspace(self, project: str) -> dict:
-        slug = self._authorize_project(project)
+        slug = self._authorize_project(project, "read")
         row = self.repository.workspace(slug)
         return {"project": slug, "configured": row is not None,
                 "workspace": self._public(row, self.actor()) if row else None}
@@ -166,10 +177,20 @@ class ProjectWorkspaceApplication:
     def workspace_for_root(self, machine_ref: str,
                            root_fingerprint: str) -> dict | None:
         row = self.repository.instance_for_root(machine_ref, root_fingerprint)
-        return self._public_instance(row, self.actor()) if row else None
+        if row is None:
+            return None
+        actor = self.actor()
+        if row.project:
+            if row.project not in set(actor.allowed_projects):
+                return None
+            if self.access_authorize is not None:
+                self.access_authorize(row.project, "read")
+        elif not self._machine_owned(actor, row.machine_ref):
+            return None
+        return self._public_instance(row, actor)
 
     def resolve_confirmed(self, project: str) -> ProjectWorkspace:
-        slug = self._authorize_project(project)
+        slug = self._authorize_project(project, "read")
         row = self.repository.workspace(slug)
         if row is None:
             raise RuntimeError(f"Project {slug!r} has no execution workspace")
@@ -187,10 +208,12 @@ class ProjectWorkspaceApplication:
     def set_workspace(self, *, project: str, machine_ref: str, workspace: str,
                       expected_revision: int | None = None) -> dict:
         actor = self._infrastructure_manager()
-        slug = self._project(project)
+        slug = self._authorize_project(project, "administer")
         machine = str(machine_ref).strip()
         if not self.machine_exists(machine):
             raise KeyError(machine)
+        if not self._machine_owned(actor, machine):
+            raise PermissionError("Workspace Machine is not owned by the current principal")
         current = self.repository.workspace(slug)
         self._check_revision(current, expected_revision)
         stamp = self.clock()
@@ -212,10 +235,12 @@ class ProjectWorkspaceApplication:
                          expected_revision: int | None = None) -> dict:
         """Choose one already bound instance as the Project automation target."""
         actor = self._infrastructure_manager()
-        slug = self._project(project)
+        slug = self._authorize_project(project, "administer")
         instance = self.repository.instance(str(workspace_ref).strip())
         if instance is None:
             raise KeyError(workspace_ref)
+        if not self._machine_owned(actor, instance.machine_ref):
+            raise PermissionError("Workspace Machine is not owned by the current principal")
         if (instance.project != slug or instance.verification != "bound"
                 or not self._public_instance(instance, actor)["eligible"]):
             raise PermissionError(
@@ -243,10 +268,12 @@ class ProjectWorkspaceApplication:
     def confirm_workspace(self, *, project: str, expected_revision: int,
                           root_fingerprint: str) -> dict:
         actor = self._infrastructure_manager()
-        slug = self._project(project)
+        slug = self._authorize_project(project, "administer")
         current = self.repository.workspace(slug)
         if current is None:
             raise KeyError(slug)
+        if not self._machine_owned(actor, current.machine_ref):
+            raise PermissionError("Workspace Machine is not owned by the current principal")
         self._check_revision(current, expected_revision)
         fingerprint = str(root_fingerprint).strip()
         evidence = self._binding_evidence(
@@ -319,11 +346,13 @@ class ProjectWorkspaceApplication:
         Workspace documents as audit evidence.
         """
         actor = self._infrastructure_manager()
-        slug = self._project(project)
+        slug = self._authorize_project(project, "administer")
         ref = str(workspace_ref or "").strip()
         current = self.repository.instance(ref)
         if current is None:
             raise KeyError(ref)
+        if not self._machine_owned(actor, current.machine_ref):
+            raise PermissionError("Workspace Machine is not owned by the current principal")
         if current.project != slug:
             raise PermissionError("Workspace does not belong to this Project")
         if current.revision != int(expected_revision):
@@ -388,13 +417,24 @@ class ProjectWorkspaceApplication:
             raise KeyError(value)
         return slug
 
-    def _authorize_project(self, value: str) -> str:
-        return self._project(value)
+    def _authorize_project(self, value: str, action: str = "read") -> str:
+        slug = self._project(value)
+        if slug not in set(self.actor().allowed_projects):
+            raise PermissionError("Workspace is outside the authorized Project scope")
+        if self.access_authorize is not None:
+            self.access_authorize(slug, action)
+        return slug
 
     def _infrastructure_manager(self) -> ProjectWorkspaceActor:
         actor = self.actor()
         require_permission(actor.permissions, "runtime.infrastructure")
         return actor
+
+    def _machine_owned(self, actor: ProjectWorkspaceActor, machine_ref: str) -> bool:
+        return bool(
+            self.runtime_machine_owned
+            and self.runtime_machine_owned(actor.principal_id, str(machine_ref))
+        )
 
     @staticmethod
     def _check_revision(current: ProjectWorkspace | None,
@@ -404,9 +444,12 @@ class ProjectWorkspaceApplication:
         if current is not None and current.revision != expected_revision:
             raise RuntimeError("Project workspace revision conflict")
 
-    @staticmethod
-    def _public(row: ProjectWorkspace, actor: ProjectWorkspaceActor) -> dict:
+    def _public(self, row: ProjectWorkspace, actor: ProjectWorkspaceActor) -> dict:
         value = row.model_dump(mode="json")
+        if not self._machine_owned(actor, row.machine_ref):
+            value["machine_ref"] = None
+            value["workspace"] = None
+            value["root_fingerprint"] = None
         return value
 
     def _public_instance(self, row: WorkspaceInstance,
@@ -414,6 +457,10 @@ class ProjectWorkspaceApplication:
         # Human operators may inspect paths; provider/session projections only
         # exchange workspace_ref and never copy an absolute path.
         value = row.model_dump(mode="json")
+        if not self._machine_owned(actor, row.machine_ref):
+            value["machine_ref"] = None
+            value["workspace"] = None
+            value["root_fingerprint"] = None
         verification = (
             "bound" if row.verification == "bound" or self._confirmed_route_matches(row)
             else row.verification

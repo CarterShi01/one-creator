@@ -34,7 +34,7 @@ ROUTING_DESCRIPTIONS = {
     "memory": "Manage durable Memory; not Goal Context or Project knowledge.",
 }
 
-EXPECTED_COUNTS = {"role": 73, "skill": 47, "tool": 344}
+EXPECTED_COUNTS = {"role": 73, "skill": 47, "tool": 368}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"

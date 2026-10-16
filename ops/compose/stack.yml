@@ -637,6 +637,7 @@ services:
     - PYTHONUNBUFFERED=1
     - PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    - OC_TENANT_ID=${OC_TENANT_ID:?explicit tenant id required}
     - OC_CONTENT_PROVIDER=openviking
     - OC_OPENVIKING_URL=${OC_OPENVIKING_URL:?explicit OpenViking endpoint required}
     - OC_OPENVIKING_API_KEY=${OC_OPENVIKING_API_KEY:?OpenViking API key required}
@@ -754,6 +755,7 @@ services:
     - PYTHONUNBUFFERED=1
     - PYTHONPATH=/one-creator:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    - OC_TENANT_ID=${OC_TENANT_ID:?explicit tenant id required}
     - LARK_APP_ID=${LARK_APP_ID:-}
     - LARK_APP_SECRET=${LARK_APP_SECRET:-}
     - OC_INFORMATION_DELIVERY_BATCH=${OC_INFORMATION_DELIVERY_BATCH:-20}
@@ -787,6 +789,7 @@ services:
     - PYTHONUNBUFFERED=1
     - PYTHONPATH=/one-creator:/opt/contexture
     - OC_STORAGE_ROOT=/var/lib/one-creator/storage
+    - OC_TENANT_ID=${OC_TENANT_ID:?explicit tenant id required}
     - OC_ARCHITECTURE_HOST=0.0.0.0
     - OC_ARCHITECTURE_PORT=8933
     - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.authentication:EnvironmentTokenVerifier

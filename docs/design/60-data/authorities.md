@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-15"
 owns: [object-db, external-authorities]
 ---
 
@@ -14,11 +14,13 @@ owns: [object-db, external-authorities]
 
 术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
-[principal](../glossary.md#principal)。
+[principal](../glossary.md#principal)、[Capability](../glossary.md#capability)。
 
 | 数据 | Authority | OC 是否复制 |
 |---|---|---|
-| Project、Goal、Account 权限、Schedule ownership | OC Object DB owner 表 | 原始 OC 业务事实；人工声明不自动覆盖 SQL |
+| Account 身份、session、credential | Account owner 表 | AuthN；旧 role/permission 仅作迁移证据 |
+| Tenant、ResourceScope、Membership、Capability | Authorization owner 表 | 唯一运行 AuthZ authority；active marker 与 access revision |
+| Project、Goal、Schedule ownership | 各 OC Object DB owner 表 | 业务事实；Project 成员 DTO 由 Authorization 投影 |
 | Team Draft/Ops/Acquisition/Learning/taskset/suggestions | OC SQL，逐记录 payload | 一条领域记录一个 row；内嵌 proposal/body/evidence 保真，不是整份旧 ledger 大 blob |
 | OC Usage event/cursor/sweep | OC SQL；event/cursor 同事务 | OC 自有计量，不复制 provider session/transcript authority |
 | Task、状态、评论、DAG | Kanboard | 否 |
@@ -36,7 +38,9 @@ owns: [object-db, external-authorities]
 通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。Omnigent 实时 session 用量仍属 provider；
 OC Usage 另保存自己的事件/聚合与采集进度，不能把二者合成双主或宣称全源 exactly-once。
 
-Account/Schedule/Team/Usage 共用 `oc.object-db` 物理资源，但各有独立 verified/active marker。
+Account/Authorization/Schedule/Team/Usage 共用 `oc.object-db` 物理资源，但 owner 边界、Repository 与
+verified/active marker 独立。Authorization import 先输出稳定 digest、计数、未知成员和 blocker，只有同一
+批准 digest 才能 apply；不完整 authority 永不回退旧字段。
 旧 JSON/JSONL 只作显式 import/quarantine，查询不 fallback；Team taskset 文件仅由 SQL 单向导出，损坏可重建，
 SQL 不读回。SQL 中内嵌审批正文不是独立 Markdown authority；不要求为“外置”改写业务 payload。
 新记录类型须声明 owner/粒度/敏感性/恢复，禁止把整个机器 ledger 封进一个新 JSON blob 规避门禁。

@@ -74,6 +74,24 @@ def _invoke_as(principal: Principal, operation: Any) -> Any:
         return operation()
 
 
+def _service_error_status(error: Exception) -> int:
+    """Map stable application reason codes without importing owner internals."""
+
+    reason = str(error)
+    if isinstance(error, PermissionError):
+        return 404 if reason == "project_not_found" else 403
+    if isinstance(error, RuntimeError):
+        if (error.__class__.__name__ == "AuthorizationUnavailable"
+                or reason in {"authorization_authority_inactive", "authorization_unavailable"}):
+            return 503
+        return 422
+    if reason.endswith("_conflict") or reason.startswith("last_"):
+        return 409
+    if reason.endswith("_not_found"):
+        return 404
+    return 422
+
+
 async def _body(receive: Any) -> dict:
     raw = bytearray()
     while True:
@@ -124,6 +142,9 @@ class LoginThrottle:
 class AccountHttpApplication:
     authenticate: BearerAuthenticator
     account_api: AccountAPI
+    access_administration: Any | None = None
+    project_access_administration: Any | None = None
+    access_resolver: Any | None = None
     throttle: LoginThrottle = field(default_factory=LoginThrottle)
     device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
     recovery_throttle: LoginThrottle = field(default_factory=LoginThrottle)
@@ -197,6 +218,12 @@ class AccountHttpApplication:
                 await _json(send, 400, result)
                 return
             account = result["user"]
+            if self.access_administration is not None:
+                try:
+                    self.access_administration.reconcile_account(account)
+                except (ValueError, RuntimeError, PermissionError) as error:
+                    await _json(send, _service_error_status(error), {"error": str(error)})
+                    return
             token = self.account_api.issue_session(
                 account, secret=self.session_secret, ttl_seconds=self.session_ttl,
             )
@@ -243,9 +270,16 @@ class AccountHttpApplication:
                     return
                 account = result["account"]
             else:
-                result = self.account_api.activate_account(
-                    str(body.get("code", "")), str(body.get("password", ""))
+                activate = (
+                    self.access_administration.activate_account
+                    if self.access_administration is not None
+                    else self.account_api.activate_account
                 )
+                try:
+                    result = activate(str(body.get("code", "")), str(body.get("password", "")))
+                except (ValueError, RuntimeError, PermissionError) as error:
+                    await _json(send, _service_error_status(error), {"error": str(error)})
+                    return
                 if result.get("ok") is not True:
                     self.throttle.fail(source, now)
                     await _json(send, 400, result)
@@ -336,7 +370,20 @@ class AccountHttpApplication:
         account_session = credential_kind == "account_session"
         client_manager = credential_kind == "client" and "client:manage" in principal.scopes
         credential_manager = account_session or client_manager
-        effective_permissions = set(account.get("effective_permissions") or ())
+        access_context = None
+        if self.access_resolver is not None:
+            try:
+                access_context = self.access_resolver(principal.subject, principal)
+            except PermissionError as error:
+                await _json(send, 403, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                await _json(send, 503, {"error": str(error)})
+                return
+        effective_permissions = set(
+            access_context.capabilities if access_context is not None
+            else account.get("effective_permissions") or ()
+        )
         account_manager = "account.manage" in effective_permissions
         device_detail = (
             path[len(device_root) + 1:]
@@ -461,24 +508,96 @@ class AccountHttpApplication:
             return
 
         if method == "GET" and path == "/v1/account/self":
+            account_view = dict(account)
+            if access_context is not None:
+                account_view.update({
+                    "role": "owner" if access_context.tenant_role == "owner" else "member",
+                    "tenant_role": access_context.tenant_role,
+                    "effective_permissions": sorted(access_context.capabilities),
+                    "permission_revision": access_context.permission_revision,
+                    "access_revision": access_context.membership_revision,
+                })
             await _json(send, 200, {
                 "ok": True,
-                "account": account,
-                "projects": list(principal.claims.get("projects") or ()),
+                "account": account_view,
+                "projects": sorted(
+                    grant.scope_ref.removeprefix("project://")
+                    for grant in (access_context.scope_grants if access_context else ())
+                    if grant.scope_kind == "project"
+                ) if access_context is not None else list(principal.claims.get("projects") or ()),
             })
             return
         if method == "GET" and path == "/v1/account/projects":
             await _json(send, 200, {
                 "ok": True,
-                "projects": list(principal.claims.get("projects") or ()),
+                "projects": sorted(
+                    grant.scope_ref.removeprefix("project://")
+                    for grant in (access_context.scope_grants if access_context else ())
+                    if grant.scope_kind == "project"
+                ) if access_context is not None else list(principal.claims.get("projects") or ()),
             })
+            return
+        if method == "GET" and path == "/v1/account/access":
+            if self.access_administration is None:
+                await _json(send, 503, {"error": "authorization_unavailable"})
+                return
+            await _json(send, 200, _invoke_as(principal, self.access_administration.my_access))
+            return
+        project_access_prefix = "/v1/account/project-access/"
+        if path.startswith(project_access_prefix):
+            if self.project_access_administration is None:
+                await _json(send, 503, {"error": "authorization_unavailable"})
+                return
+            relative = path[len(project_access_prefix):].split("/")
+            if len(relative) != 2 or relative[1] != "members" or not relative[0]:
+                await _json(send, 404, {"error": "not_found"})
+                return
+            project_id = relative[0]
+            try:
+                if method == "GET":
+                    result = _invoke_as(
+                        principal,
+                        lambda: self.project_access_administration.list_members(project_id),
+                    )
+                elif method in {"POST", "DELETE"}:
+                    body = await _body(receive)
+                    if method == "DELETE" or body.get("status") == "removed":
+                        result = _invoke_as(
+                            principal,
+                            lambda: self.project_access_administration.remove_member(
+                                project_id, str(body.get("principal_id") or ""),
+                                expected_revision=int(body.get("expected_revision") or 0),
+                            ),
+                        )
+                    else:
+                        expected = body.get("expected_revision")
+                        result = _invoke_as(
+                            principal,
+                            lambda: self.project_access_administration.set_member(
+                                project_id, str(body.get("principal_id") or ""),
+                                str(body.get("role") or "viewer"),
+                                expected_revision=(
+                                    int(expected) if expected is not None else None
+                                ),
+                            ),
+                        )
+                else:
+                    await _json(send, 405, {"error": "method_not_allowed"})
+                    return
+            except (ValueError, RuntimeError, PermissionError) as error:
+                await _json(send, _service_error_status(error), {"error": str(error)})
+                return
+            await _json(send, 200, result)
             return
         admin_prefix = "/v1/account/accounts"
         if path == "/v1/account/permission-catalog" and method == "GET":
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})
                 return
-            await _json(send, 200, self.account_api.permission_catalog())
+            catalog = (self.access_administration.permission_catalog()
+                       if self.access_administration is not None
+                       else self.account_api.permission_catalog())
+            await _json(send, 200, catalog)
             return
         if path == admin_prefix and method == "GET":
             if not account_session or not account_manager:
@@ -486,7 +605,12 @@ class AccountHttpApplication:
                     "error": "permission_required", "permission": "account.manage",
                 })
                 return
-            accounts = _invoke_as(principal, self.account_api.list_accounts)
+            accounts = _invoke_as(
+                principal,
+                self.access_administration.list_members
+                if self.access_administration is not None
+                else self.account_api.list_accounts,
+            )
             resets = _invoke_as(principal, self.account_api.pending_password_resets)
             await _json(send, 200, {**accounts, "password_reset_requests": resets["requests"]})
             return
@@ -498,23 +622,25 @@ class AccountHttpApplication:
         if path == admin_prefix + "/invite" and method == "POST":
             try:
                 body = await _body(receive)
-                result = _invoke_as(principal, lambda: self.account_api.invite_account(
+                administration = self.access_administration or self.account_api
+                result = _invoke_as(principal, lambda: administration.invite_account(
                     str(body.get("user_id") or ""), str(body.get("display_name") or ""),
                     str(body.get("role") or "member"), int(body.get("ttl_days") or 7),
                 ))
             except (ValueError, RuntimeError) as error:
-                await _json(send, 422, {"error": str(error)})
+                await _json(send, _service_error_status(error), {"error": str(error)})
                 return
             await _json(send, 201 if result.get("ok") else 409, result)
             return
         if path == admin_prefix + "/status" and method == "POST":
             try:
                 body = await _body(receive)
-                result = _invoke_as(principal, lambda: self.account_api.set_account_status(
+                administration = self.access_administration or self.account_api
+                result = _invoke_as(principal, lambda: administration.set_account_status(
                     str(body.get("user_id") or ""), str(body.get("status") or "")
                 ))
             except (ValueError, RuntimeError) as error:
-                await _json(send, 422, {"error": str(error)})
+                await _json(send, _service_error_status(error), {"error": str(error)})
                 return
             await _json(send, 200 if result.get("ok") else 409, result)
             return
@@ -532,29 +658,50 @@ class AccountHttpApplication:
                     str(body.get("user_id") or ""), int(body.get("ttl_minutes") or 30),
                 ))
             except (ValueError, RuntimeError) as error:
-                await _json(send, 422, {"error": str(error)})
+                await _json(send, _service_error_status(error), {"error": str(error)})
                 return
             await _json(send, 201 if result.get("ok") else 409, result)
             return
         if path == admin_prefix + "/permissions" and method == "GET":
             user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]
-            result = _invoke_as(principal, lambda: self.account_api.get_account_permissions(user_id))
+            result = _invoke_as(
+                principal,
+                lambda: self.access_administration.get_member(user_id)
+                if self.access_administration is not None
+                else self.account_api.get_account_permissions(user_id),
+            )
             await _json(send, 200 if result.get("ok") else 404, result)
             return
         if path == admin_prefix + "/permissions" and method == "POST":
             try:
                 body = await _body(receive)
-                result = _invoke_as(principal, lambda: self.account_api.set_account_permissions(
+                administration = self.access_administration or self.account_api
+                result = _invoke_as(principal, lambda: administration.set_account_permissions(
                     str(body.get("user_id") or ""),
                     str(body.get("permission_profile") or ""),
                     body.get("permission_overrides"),
                     body.get("expected_revision"),
                 ))
             except (ValueError, RuntimeError) as error:
-                await _json(send, 422, {"error": str(error)})
+                await _json(send, _service_error_status(error), {"error": str(error)})
                 return
             status = 200 if result.get("ok") else 409 if result.get("error") == "revision_conflict" else 404
             await _json(send, status, result)
+            return
+        if path == admin_prefix + "/role" and method == "POST":
+            if self.access_administration is None:
+                await _json(send, 503, {"error": "authorization_unavailable"})
+                return
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.access_administration.set_tenant_role(
+                    str(body.get("user_id") or ""), str(body.get("role") or ""),
+                    expected_revision=int(body.get("expected_revision") or 0),
+                ))
+            except (ValueError, RuntimeError, PermissionError) as error:
+                await _json(send, _service_error_status(error), {"error": str(error)})
+                return
+            await _json(send, 200, result)
             return
         if path == admin_prefix + "/credentials" and method == "GET":
             user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]

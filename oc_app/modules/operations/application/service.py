@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Callable, Protocol
 
 from ..domain import normalize_owner_ref, owned_by
 
@@ -16,12 +16,19 @@ class OperationalProjection(Protocol):
 class OperationsApplication:
     declarations: object
     projection: OperationalProjection
+    authorize: Callable[[str], None] | None = None
+
+    def _authorize(self) -> None:
+        if self.authorize is not None:
+            self.authorize("read")
 
     def catalog(self) -> dict:
+        self._authorize()
         return self.projection.catalog(self.declarations)
 
     def status(self, owner_ref: str) -> dict:
         """Return only units owned by ``owner_ref`` or one of its child Roles."""
+        self._authorize()
         catalog = self.projection.catalog(self.declarations)
         return self._owner_status(owner_ref, catalog)
 
@@ -49,6 +56,7 @@ class OperationsApplication:
 
     def resident_status(self, resident_id: str) -> dict:
         """Project one Resident's owned units and explicitly consumed runtimes."""
+        self._authorize()
         wanted = str(resident_id or "").strip()
         descriptors = self.declarations.runtime_descriptors()
         resident = next(
@@ -91,6 +99,7 @@ class OperationsApplication:
         }
 
     def owner_refs(self) -> tuple[str, ...]:
+        self._authorize()
         return tuple(sorted({
             str(row.get("owner_ref") or "")
             for row in self.declarations.raw().get("deployed_units", [])
@@ -98,6 +107,7 @@ class OperationsApplication:
         }))
 
     def validate(self) -> dict:
+        self._authorize()
         errors = list(self.declarations.validation_errors())
         new, stale = self.declarations.unregistered_findings()
         errors.extend(f"unregistered finding: {item}" for item in new)

@@ -4,7 +4,7 @@ title: "知识系统：Memory、Project 文档与 Notebook"
 status: current
 summary: "Memory 管 Task 执行记录和长期记忆正文，Project 管六文种路由政策，Notebook 适配人的外部知识库。"
 canon_ref: modules
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-10-15"
 owns: [memory, notebook]
 ---
 
@@ -30,14 +30,15 @@ Task Context 出现在 Memory 页面不等于长期事实。跨任务复用时�
 Project 固定支持 product、design、adr、research、runbook、reference。Project 保存 revisioned
 `document_policy`，逐文种决定是否启用以及唯一写目标：
 
-- `desk`：默认。正文位于中央 founder 私有 Desk 的 `projects/<slug>/documents/<genre>`。
+- `desk`：默认。正文位于当前 principal 的中央私有 Desk `projects/<slug>/documents/<genre>`；Project 内容访问
+  仍需对应 Project Membership。
 - `project-git`：显式。正文只位于已确认 ProjectWorkspace 的 `docs/<genre>`，由 Agent 使用原生文件和 Git 编辑。
 
 业务 ref 始终是 `project://<slug>/context/<genre>/<path>`。选择 Git 时中央 API 只解析 Machine、workspace
 和相对路径，不代理文件、不建镜像；任一文种禁止 Desk/Git 双写。
 
 Task 结果进入六文种必须走 Project-owned Knowledge Promotion。Agent 从同一 Task Context 选取来源并提交
-候选，Founder 在 Project 的知识提升入口审核。Desk 目标在批准时由中心写入；Project Git 目标返回
+候选，具备 Project `administer` 动作的成员在知识提升入口审核。Desk 目标在批准时由中心写入；Project Git 目标返回
 application manifest，Machine Agent 提交并回传 commit receipt 后才完成。Object DB 只保存候选状态和
 provenance，不保存候选或文档长正文。
 
@@ -53,6 +54,8 @@ Desk 不是同一 authority：前者保留外部 Vault，后者属于中央私�
 
 Desk、全局/项目 Memory、Task Context、Project 的 Desk 文档、Project notes/resources 和 Goal Context
 共用同一个 OpenViking 正文源，但各 owner 继续负责授权、归档政策、业务 ref、CAS 与审计。
+Desk 使用 principal namespace；Project/Task Memory 只接受 live Project membership；global Memory 与 Notebook
+按 Tenant 组织 Scope 授权。Tenant 管理员没有跨 principal Desk 的正文旁路。
 `ApplicationServices` 在编译期只构造冷句柄；真实服务入口要求完整 provider 配置。正文或搜索不可用时
 明确失败，不切换到另一套后端。
 

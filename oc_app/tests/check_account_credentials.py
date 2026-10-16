@@ -45,13 +45,13 @@ def main() -> int:
                                       ttl_seconds=60, selected=ledger)
         principal = credentials.verify(bootstrap["token"], selected=ledger)
         assert principal and principal.claims["credential_kind"] == "bootstrap"
-        assert principal.claims["permissions"] == ()
+        assert "permissions" not in principal.claims
         assert "oc:mcp" not in principal.scopes and "distribution:read" in principal.scopes
         client = credentials.issue("laptop-client", owner="alice", kind="client",
                                    engine="client", selected=ledger)
         client_principal = credentials.verify(client["token"], selected=ledger)
         assert client_principal and "client:manage" in client_principal.scopes
-        assert client_principal.claims["permissions"] == ("runtime.infrastructure",)
+        assert "permissions" not in client_principal.claims
         assert "oc:mcp" not in client_principal.scopes
         generic_mcp = credentials.issue(
             "generic-mcp", owner="alice", kind="hand", engine="mcp", selected=ledger
@@ -68,7 +68,7 @@ def main() -> int:
         credentials.register_digest('a'*64,label='old',owner='alice',engine='cc')
         migrated = next(row for row in store.rows('oc_account_credential')
                         if row["hash"] == "a" * 64)
-        assert migrated["projects"] == sorted(project_declarations.active_slugs())
+        assert migrated["projects"] == []
         assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
         invited = users.invite("member-a", role="member")
         assert users.activate(invited["code"], "member secure password")["ok"]
@@ -78,23 +78,22 @@ def main() -> int:
         )
         member_principal = credentials.verify(member_architecture["token"], selected=ledger)
         assert member_principal and "oc:architecture" in member_principal.scopes
-        assert "architecture.use" in member_principal.claims["permissions"]
+        assert "permissions" not in member_principal.claims
         changed = users.set_permissions(
             "member-a", "full-collaborator", {"architecture.use": False}, 1
         )
         assert changed["ok"] and changed["user"]["permission_revision"] == 2
-        assert credentials.verify(member_architecture["token"], selected=ledger) is None
-        try:
-            credentials.issue(
-                "member-architect-2", owner="member-a", kind="architecture",
-                engine="cc", selected=ledger,
-            )
-        except PermissionError as error:
-            assert "permission_required:architecture.use" in str(error)
-        else:
-            raise AssertionError("member without architecture.use issued a credential")
+        # Credential verification is AuthN-only. Capability revocation is
+        # enforced live by Authorization at the application boundary.
+        assert credentials.verify(member_architecture["token"], selected=ledger)
+        assert credentials.issue(
+            "member-architect-2", owner="member-a", kind="architecture",
+            engine="cc", selected=ledger,
+        )["ok"]
         assert users.set_status("alice", "suspended")["ok"]
-        assert credentials.public_admission(selected=ledger)["principals"] == []
+        assert {
+            row["u"] for row in credentials.public_admission(selected=ledger)["principals"]
+        } == {"member-a"}
     print("Account credentials: issue, scope, revoke, reconcile and suspension gates pass")
     return 0
 

@@ -17,6 +17,12 @@ class FakeJobs:
 
 
 class FakeProvider:
+    def list_jobs(self):
+        return [{"id": "job-1"}, {"id": "job-2"}, {"id": "unclaimed"}]
+
+    def status(self, job_id=None):
+        return {"provider": "fake", "job_id": job_id}
+
     def run_now(self, job_id):
         return {"status": "running", "job_id": job_id}
 
@@ -58,6 +64,7 @@ def check() -> None:
             assert shaped["last_session_ref"] == "omnigent-session://session-1"
             assert "owner_ref" not in shaped
             ownership.claim("job-1", "founder")
+            ownership.claim("job-2", "member")
             assert ownership.owned_by("job-1", "founder")
             assert not ownership.owned_by("job-1", "member")
             application = ScheduleApplication(
@@ -75,6 +82,8 @@ def check() -> None:
                     principal_id="member", permissions=frozenset({"schedule.manage"}),
                 ),
             )
+            assert [row["id"] for row in asyncio.run(application.list_schedules())["jobs"]] == ["job-1"]
+            assert [row["id"] for row in asyncio.run(foreign.list_schedules())["jobs"]] == ["job-2"]
             try:
                 asyncio.run(foreign.run_schedule_now("job-1"))
             except KeyError:

@@ -137,8 +137,8 @@ class AccountRole(Role):
             name="account",
             description="Manage accounts, admission, permissions and session revocation.",
             instructions=(
-                "Account authentication establishes request identity. shared-team-v1 gives "
-                "active human Accounts one business corpus; product operations use live permissions."
+                "Account establishes request identity and credential lifecycle. Authorization "
+                "resolves Tenant roles, capabilities and Project membership live per request."
             ),
             tools=[
                 GetMyAccount(), AuthenticateAccount(), AccountSessionEpoch(), MyProjects(),

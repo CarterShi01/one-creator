@@ -70,9 +70,9 @@ class OnboardingTests(unittest.TestCase):
             self.provider.online = online
             self.assertFalse(any(row["usable"] for row in self.app.onboarding()["hosts"][0]["checks"]))
 
-    def test_machine_link_is_optional(self):
+    def test_unlinked_provider_host_is_quarantined(self):
         self.repository.host_links = lambda owner: []
-        self.assertIsNone(self.app.onboarding()["hosts"][0]["machine_ref"])
+        self.assertEqual(self.app.onboarding()["hosts"], [])
 
     def test_unavailable_is_not_empty_success(self):
         self.provider.failure = True

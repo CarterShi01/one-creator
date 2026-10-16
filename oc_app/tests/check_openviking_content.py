@@ -13,7 +13,7 @@ from contexture import Principal
 from contexture.core.principal import bound
 from storage import (OpenVikingConfig, OpenVikingStore, OpenVikingNotReady,
                      OpenVikingUnknownOutcome, FileConflict, DeskConflict,
-                     DeskQuotaExceeded, DeskAuditError, UnsafePath, FileStore,
+                     DeskQuotaExceeded, DeskAuditError, DeskNotFound, UnsafePath, FileStore,
                      FileTooLarge)
 # Test fixture only; business adapters exclusively use Storage public imports.
 from storage.providers.openviking.test_openviking import FakeOV, ROOT, FAKE_KEY
@@ -139,7 +139,9 @@ class ContentTests(unittest.TestCase):
             faulty.write("committed", b"retained")
         self.assertTrue(failure.exception.committed)
         self.assertEqual(failure.exception.envelope["principal"], "member")
-        self.assertEqual(self.desk.read("committed")["data"], b"retained")
+        self.assertEqual(faulty.read("committed")["data"], b"retained")
+        with self.assertRaises(DeskNotFound):
+            self.desk.read("committed")
 
     def test_trash_persistent_directory_and_no_clobber(self):
         self.active()
@@ -147,7 +149,14 @@ class ContentTests(unittest.TestCase):
         old = self.desk.stat("directory")
         receipt = self.desk.trash("directory", expected_etag=old["etag"])
         self.assertEqual(self.desk.list_metadata()["entries"], [])
-        restored_desk = OpenVikingDeskFactory(OpenVikingStore(self.store.config), "custodian").for_principal("bob")
+        other_desk = OpenVikingDeskFactory(
+            OpenVikingStore(self.store.config), "custodian",
+        ).for_principal("bob")
+        with self.assertRaises(DeskNotFound):
+            other_desk.restore(receipt["trash_id"])
+        restored_desk = OpenVikingDeskFactory(
+            OpenVikingStore(self.store.config), "custodian",
+        ).for_principal("alice")
         restored = restored_desk.restore(receipt["trash_id"])
         self.assertEqual(restored["etag"], old["etag"])
         self.assertEqual(restored_desk.read("directory/a")["data"], b"payload")
@@ -157,8 +166,8 @@ class ContentTests(unittest.TestCase):
         self.desk.write("directory/a", b"occupied")
         with self.assertRaises(DeskConflict):
             restored_desk.restore(again["trash_id"])
-        meta_uri = ROOT + "/content/desk/.oc-meta/trash/" + again["trash_id"] + "/meta.json"
-        self.assertEqual(json.loads(self.http.nodes[meta_uri])["principal"], "custodian")
+        meta_uri = ROOT + "/content/desks/alice/.oc-meta/trash/" + again["trash_id"] + "/meta.json"
+        self.assertEqual(json.loads(self.http.nodes[meta_uri])["principal"], "alice")
         self.assertTrue(any("/payload" in uri for uri in self.http.nodes))
         for path in (self.root / "coord").rglob("*"):
             if path.is_file():
@@ -228,7 +237,8 @@ class ContentTests(unittest.TestCase):
         first = project.write("demo", "design/spec.md", "first", expected_etag=None)
         second = project.write("demo", "design/spec.md", "second", expected_etag=None)
         self.assertNotEqual(first["etag"], second["etag"])
-        self.assertEqual(self.desk.read("projects/demo/documents/design/spec.md")["data"], b"second")
+        shared = self.desks.for_principal("custodian")
+        self.assertEqual(shared.read("projects/demo/documents/design/spec.md")["data"], b"second")
         self.assertEqual(self.events[-1]["principal"], "member")
         with self.assertRaises(RuntimeError):
             project.write("demo", "design/spec.md", "stale", expected_etag=first["etag"])
@@ -293,11 +303,14 @@ class ContentTests(unittest.TestCase):
                 patch("http.client.HTTPConnection", side_effect=AssertionError("network")):
             host = build_service_host(options_from_environment())
             channels = host.compiled.index.channels
-            self.assertIs(channels, host.http.module_routes.channels)
+            self.assertIs(channels.services, host.http.module_routes.channels)
             self.assertIs(channels, host.server.index.channels)
-            self.assertIs(channels.work_api.context_storage, channels.memory_api.task_context)
-            self.assertIsInstance(channels.memory_repository, OpenVikingMemoryRepository)
-            self.assertIs(channels.memory_repository.store, channels.content_store)
+            self.assertIs(
+                channels.services.work_api.context_storage,
+                channels.services.memory_api.task_context,
+            )
+            self.assertIsInstance(channels.services.memory_repository, OpenVikingMemoryRepository)
+            self.assertIs(channels.services.memory_repository.store, channels.services.content_store)
         environment.pop("OC_DESK_OWNER")
         with patch.dict("os.environ", environment, clear=True):
             with self.assertRaisesRegex(ValueError, "OC_DESK_OWNER"):
@@ -317,10 +330,8 @@ class ContentTests(unittest.TestCase):
         with patch.object(app.project_repository, "project", return_value=project), \
                 patch.object(app.notebook_repository, "read", side_effect=AssertionError("Notebook touched")):
             with bound(Principal(subject="member", claims={"projects": ["demo"]})):
-                with self.assertRaises(PermissionError):
-                    app.desk_api.write_desk("private", b"denied")
-                with self.assertRaises(PermissionError):
-                    app.desk_api.read_desk("private")
+                app.desk_api.write_desk("private", b"member-private")
+                self.assertEqual(app.desk_api.read_desk("private")["data"], b"member-private")
                 app.project_api.write_context("project://demo", ref="design/spec.md", body="delegated")
                 app.project_api.write_context("project://demo", ref="memory/memory.md", body="single")
                 self.assertEqual(app.memory_api.read("memory://project/demo")["body"], "single")
@@ -331,7 +342,14 @@ class ContentTests(unittest.TestCase):
                 with self.assertRaises(PermissionError):
                     app.project_api.write_context("project://demo", ref="design/spec.md", body="late")
             with bound(Principal(subject="founder", scopes=frozenset({"oc:founder"}))):
-                self.assertEqual(app.desk_api.read_desk("projects/demo/documents/design/spec.md")["data"], b"delegated")
+                with self.assertRaises(DeskNotFound):
+                    app.desk_api.read_desk("private")
+                self.assertEqual(
+                    app.project_api.read_context(
+                        "project://demo", ref="design/spec.md",
+                    )["content"],
+                    "delegated",
+                )
                 app.desk_api.write_desk("private", b"founder only")
         self.assertFalse(any("notebook" in key.lower() or "/goal" in key for key in self.http.nodes))
         self.assertFalse(app._storage_catalog.location("project.memory", project="demo", purpose="recovery").path.exists())
@@ -348,7 +366,7 @@ class ContentTests(unittest.TestCase):
             with self.assertRaises(OpenVikingUnknownOutcome) as failure:
                 self.desk.trash("original", expected_etag=written["etag"])
         trash_id = failure.exception.trash_id
-        meta_uri = ROOT + f"/content/desk/.oc-meta/trash/{trash_id}/meta.json"
+        meta_uri = ROOT + f"/content/desks/alice/.oc-meta/trash/{trash_id}/meta.json"
         self.assertEqual(json.loads(self.http.nodes[meta_uri])["original_path"], "original")
         self.assertEqual(self.http.nodes[meta_uri.replace("meta.json", "payload")], b"body")
         reconstructed = OpenVikingDeskFactory(OpenVikingStore(self.store.config), "custodian").for_principal("alice")
@@ -374,7 +392,7 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(reconstructed.read("original")["data"], b"body")
         with self.assertRaises(DeskConflict):
             reconstructed.restore(receipt["trash_id"])
-        uri = ROOT + f"/content/desk/.oc-meta/trash/{receipt['trash_id']}/meta.json"
+        uri = ROOT + f"/content/desks/alice/.oc-meta/trash/{receipt['trash_id']}/meta.json"
         self.assertEqual(json.loads(self.http.nodes[uri])["state"], "restoring")
 
     def test_exact_8mib_and_append_budget_and_quota_includes_trash(self):
@@ -393,7 +411,10 @@ class ContentTests(unittest.TestCase):
         small = OpenVikingDeskFactory(self.store, "custodian", quota_bytes=len(payload) + 1024).for_principal("alice")
         with self.assertRaises(DeskQuotaExceeded):
             small.write("another", b"y" * 2048)
-        self.assertIn(ROOT + f"/content/desk/.oc-meta/trash/{receipt['trash_id']}/payload", self.http.nodes)
+        self.assertIn(
+            ROOT + f"/content/desks/alice/.oc-meta/trash/{receipt['trash_id']}/payload",
+            self.http.nodes,
+        )
 
     def test_cas_race_and_context_none_create_only_distinction(self):
         self.active()
@@ -438,7 +459,7 @@ class ContentTests(unittest.TestCase):
         start = len(self.http.requests)
         self.desk.write("new", b"new")
         downloads = [r[2].get("uri") for r in self.http.requests[start:] if r[1].endswith("/download")]
-        self.assertNotIn(ROOT + "/content/desk/large-unrelated", downloads)
+        self.assertNotIn(ROOT + "/content/desks/alice/large-unrelated", downloads)
         children = [dict(path=f"child{i}", name=f"child{i}", kind="file", size=0, etag=None)
                     for i in range(10000)]
         with patch.object(self.desk.files, "list", return_value=children):

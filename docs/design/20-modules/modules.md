@@ -4,7 +4,7 @@ title: "Owner Module 地图"
 status: current
 summary: "Owner Module 按事实权威切分；Message 拥有 principal 收件事实，Task、Session 与自动化 Attempt 仍由各自 owner 承重。"
 canon: modules
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-15"
 acceptance_questions:
   - "什么条件使一类能力值得成为独立 owner Module？"
   - "当前模块分别拥有哪些事实？"
@@ -19,6 +19,7 @@ acceptance_questions:
 [Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[principal](../glossary.md#principal)、
 [authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
 [Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+[Capability](../glossary.md#capability)、
 [Deployed Unit](../glossary.md#deployed-unit)。
 
 一个 [owner Module](../glossary.md#owner-module) 对一类业务事实拥有命名、不变量、授权与持久化端口，
@@ -29,7 +30,7 @@ acceptance_questions:
 | 组 | Module / authority | 拥有的事实 |
 |---|---|---|
 | 方向 | Goal | Area、Goal、Focus 与注意力预算 |
-| 方向 | Project | 持续工作线、成员、可见性、组件与项目上下文 |
+| 方向 | Project | 持续工作线、业务状态、组件与项目上下文；成员 DTO 投影自 Authorization |
 | 方向 | Project Adoption | 受控采纳 saga、阶段回执与最终 checkpoint |
 | 方向 | Project Intent | 项目内部规范节点与有类型的边 |
 | 工作 | Work / Kanboard | Project Task、生命周期与唯一依赖 DAG |
@@ -37,6 +38,7 @@ acceptance_questions:
 | 工作 | Automation / Prefect | Task revision↔Flow Run↔Session binding 引用；重试和暂停归 Prefect |
 | 工作 | Desk | principal Desk 文件生命周期 |
 | 协作 | Account | 账户、会话和 credential 生命周期 |
+| 协作 | Authorization | Tenant、ResourceScope、Membership/Role、CapabilityAssignment 与 AccessDecision |
 | 协作 | Team | Profile/Skill/Tool/Hand 投影与 DraftDecision |
 | 协作 | Hands / Omnigent | Agent、Host、Harness、Session 的受限 facade；实时真相归 Omnigent |
 | 协作 | Audit | 不可变操作收据 |

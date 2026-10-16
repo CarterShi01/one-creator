@@ -421,6 +421,135 @@
       "server": "mcp-server://oc-app"
     },
     {
+      "contract_digest": "sha256:5a1b151a499e1036e9a2239c9576bbf5cff606f6ed80cd87d4cb68204a44e825",
+      "description": "team/info-interaction-officer via AgentGatewayChannel",
+      "operations": [
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableField_list",
+          "wire_name": "bitable_v1_appTableField_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_create",
+          "wire_name": "bitable_v1_appTableRecord_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_search",
+          "wire_name": "bitable_v1_appTableRecord_search"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_update",
+          "wire_name": "bitable_v1_appTableRecord_update"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTable_create",
+          "wire_name": "bitable_v1_appTable_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTable_list",
+          "wire_name": "bitable_v1_appTable_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_app_create",
+          "wire_name": "bitable_v1_app_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_create",
+          "wire_name": "calendar_v4_calendarEvent_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_get",
+          "wire_name": "calendar_v4_calendarEvent_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_patch",
+          "wire_name": "calendar_v4_calendarEvent_patch"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendar_primary",
+          "wire_name": "calendar_v4_calendar_primary"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_freebusy_list",
+          "wire_name": "calendar_v4_freebusy_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/contact_v3_user_batchGetId",
+          "wire_name": "contact_v3_user_batchGetId"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/docx_builtin_import",
+          "wire_name": "docx_builtin_import"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/docx_builtin_search",
+          "wire_name": "docx_builtin_search"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/docx_v1_document_rawContent",
+          "wire_name": "docx_v1_document_rawContent"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/drive_v1_permissionMember_create",
+          "wire_name": "drive_v1_permissionMember_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chatMembers_get",
+          "wire_name": "im_v1_chatMembers_get"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chat_create",
+          "wire_name": "im_v1_chat_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chat_list",
+          "wire_name": "im_v1_chat_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/im_v1_message_create",
+          "wire_name": "im_v1_message_create"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/im_v1_message_list",
+          "wire_name": "im_v1_message_list"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/wiki_v1_node_search",
+          "wire_name": "wiki_v1_node_search"
+        },
+        {
+          "primitive": "tool",
+          "ref": "oc-app://tool/team/info-interaction-officer/wiki_v2_space_getNode",
+          "wire_name": "wiki_v2_space_getNode"
+        }
+      ],
+      "ref": "team://binding/lark",
+      "route": "/bindings/lark",
+      "server": "mcp-server://oc-app"
+    },
+    {
       "contract_digest": "sha256:0e980c3e4229b17b5db984706fa34ea345d4cbd1de2f675b1159aafb83468970",
       "description": "team/windows-vps-operation/browser via AgentGatewayChannel",
       "operations": [
@@ -648,7 +777,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:e4a628695ac05d8343501a469b846922ef8c2c6addf8124d00d9a93518d67f90",
+  "content_digest": "sha256:0e0709a45c3957d49f5d71685a4e93bd57e814769fec7bfd4ef3d4dba840a7ed",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2251,6 +2380,198 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTableField_list",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableField_list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTableRecord_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTableRecord_search",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_search",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTableRecord_update",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTableRecord_update",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTable_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTable_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_appTable_list",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_appTable_list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/bitable_v1_app_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/bitable_v1_app_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/calendar_v4_calendarEvent_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/calendar_v4_calendarEvent_get",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/calendar_v4_calendarEvent_patch",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendarEvent_patch",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/calendar_v4_calendar_primary",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_calendar_primary",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/calendar_v4_freebusy_list",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/calendar_v4_freebusy_list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/contact_v3_user_batchGetId",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/contact_v3_user_batchGetId",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/docx_builtin_import",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/docx_builtin_import",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/docx_builtin_search",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/docx_builtin_search",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/docx_v1_document_rawContent",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/docx_v1_document_rawContent",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/drive_v1_permissionMember_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/drive_v1_permissionMember_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/im_v1_chatMembers_get",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chatMembers_get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/im_v1_chat_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chat_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/im_v1_chat_list",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/im_v1_chat_list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/im_v1_message_create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/im_v1_message_create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/im_v1_message_list",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/im_v1_message_list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/wiki_v1_node_search",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/wiki_v1_node_search",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/info-interaction-officer/wiki_v2_space_getNode",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/info-interaction-officer/wiki_v2_space_getNode",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "team/ops/develop/check-capability",
       "primitive": "tool",
       "read_only": false,
@@ -3440,5 +3761,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:c0fd7e77d77c0b1432c7cf21914a16c7b5b3adffd73eb8a8523dfc3f9e0d015e"
+  "source_revision": "sha256:cbfc88d191f7dc4519c2ade7509d38542e4f823759b1e9dea3bbcac589874726"
 }

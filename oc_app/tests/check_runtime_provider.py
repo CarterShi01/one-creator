@@ -232,6 +232,7 @@ def check() -> None:
         actor=lambda: HandsActor("founder", founder=True,
                                  permissions=frozenset({"runtime.workbench"})),
         clock=lambda: NOW,
+        session_access=lambda actor, session, action: actor.principal_id == "founder",
     )
     progress = workbench.session_progress("session-created")
     assert progress["schema_version"] == "oc.runtime-session-progress/1"

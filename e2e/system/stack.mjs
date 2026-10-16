@@ -18,7 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const panel = join(repo, "cockpit/panel");
 const webNext = join(repo, "cockpit/web-next");
-const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 15, 15, 120);
+const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 600, 60, 600);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
 const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
@@ -68,6 +68,7 @@ const expectedExits = new WeakSet();
 const detachedProcesses = new WeakSet();
 let stopping = false;
 let automationProcess;
+let automationAdmissionTrigger = () => {};
 
 function writeDiagnostics(exitCode) {
   const output = join(repo, "output/playwright/system");
@@ -507,7 +508,12 @@ function kanboardWire() {
     }
     if (method === "getTaskMetadata") return { ...(metadata.get(String(params.task_id)) ?? {}) };
     if (method === "saveTaskMetadata") {
-      metadata.set(String(params.task_id), { ...(metadata.get(String(params.task_id)) ?? {}), ...(params.values ?? {}) });
+      const taskId = String(params.task_id);
+      const values = { ...(metadata.get(taskId) ?? {}), ...(params.values ?? {}) };
+      metadata.set(taskId, values);
+      if (values.oc_execution_mode === "automatic" && values.oc_materials_committed === "1") {
+        automationAdmissionTrigger();
+      }
       return true;
     }
     if (method === "getAllTaskLinks") return links
@@ -1102,6 +1108,7 @@ try {
     ...contentEnvironment,
     OC_PLATFORM_ROOT: fixtureRoot,
     OC_STORAGE_ROOT: fixtureRoot,
+    OC_TENANT_ID: "oc",
     OC_ACCOUNT_SESSION_SECRET: "synthetic-system-e2e-session-material-32-bytes",
     OC_ACCOUNT_SESSION_TTL_SECONDS: "3600",
     PREFECT_API_URL: prefectApi,
@@ -1119,7 +1126,12 @@ try {
       OC_APP_TOKEN_VERIFIER: "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
       OC_APP_TOKENS_JSON: JSON.stringify({
         [handToken]: {
-          subject: "system-e2e-agent",
+          // EnvironmentTokenVerifier is only the authentication adapter for
+          // this isolated machine credential. Its subject must still be the
+          // live Account owner, exactly like AccountCredentialTokenVerifier
+          // in production; Authorization derives actor_type=agent from the
+          // credential_kind claim and resolves every scope server-side.
+          subject: "e2e-owner",
           scopes: ["oc:mcp"],
           claims: {
             credential_kind: "hand",
@@ -1160,9 +1172,9 @@ try {
     }),
   });
 
-  automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", String(automationInterval)], {
-    cwd: repo,
-    env: safeEnvironment({
+  const startAutomationWorker = () => {
+    if (automationProcess || stopping) return;
+    const automationEnvironment = safeEnvironment({
       ...common,
       PYTHONPATH: `${repo}:${contextureSource}`,
       PREFECT_HOME: join(fixtureRoot, "prefect-client"),
@@ -1174,9 +1186,42 @@ try {
       OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
       KANBOARD_URL: `http://127.0.0.1:${ports.provider}/jsonrpc.php`,
       KANBOARD_API_TOKEN: "synthetic-wire-credential",
-    }),
-    detached: true,
-  });
+    });
+    automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", String(automationInterval)], {
+      cwd: repo,
+      env: automationEnvironment,
+      detached: true,
+    });
+    const dispatchOnce = (attempt = 1) => {
+      if (stopping) return;
+      const child = start(`Automation Initial Dispatch ${attempt}`, join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "dispatch"], {
+        cwd: repo,
+        env: automationEnvironment,
+      });
+      // A successful one-shot dispatch is expected to exit. Retry only the
+      // narrow startup race where Prefect has not registered deployments yet.
+      expectedExits.add(child);
+      child.once("exit", (code) => {
+        if (stopping || code === 0) return;
+        if (attempt < 3) setTimeout(() => dispatchOnce(attempt + 1), 5_000);
+        else void stop(1);
+      });
+    };
+    setTimeout(() => dispatchOnce(), 20_000);
+  };
+  // The disposable Prefect server uses SQLite. Starting recurring deployments
+  // during runner/policy setup creates a maintenance backlog; starting them in
+  // the same instant as the first Task commit can starve its Cockpit read.
+  // Use the real Kanboard metadata publication as the admission edge, then let
+  // the Task/DAG read settle before launching the real Prefect worker. A single
+  // real dispatch scan admits the Task; long recurring intervals keep the
+  // disposable Prefect SQLite server from starving unrelated browser reads.
+  let automationStartScheduled = false;
+  automationAdmissionTrigger = () => {
+    if (automationStartScheduled || automationProcess || stopping) return;
+    automationStartScheduled = true;
+    setTimeout(startAutomationWorker, 20_000);
+  };
 
   const panelProcess = start("Panel", process.execPath, ["dist/panel/src/server.js"], {
     cwd: panel,

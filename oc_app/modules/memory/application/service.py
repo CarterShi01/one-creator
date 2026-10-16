@@ -44,7 +44,7 @@ class MemoryApplication:
         except MemoryReferenceError:
             task_ref = None
         if task_ref is not None:
-            if not actor.founder and task_ref.project not in set(actor.allowed_projects):
+            if task_ref.project not in set(actor.allowed_projects):
                 raise MemoryUnauthorized(task_ref.uri)
             if self.task_context is None:
                 raise RuntimeError("Task Context Memory storage is unavailable")

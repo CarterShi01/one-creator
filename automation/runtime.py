@@ -58,15 +58,24 @@ def _project_workspaces(factory,
                         principal: str) -> ProjectWorkspaceApplication:
     projects = ObjectDbProjectRepository(factory=factory)
     machines = MachineDeclarationRepository()
+    policies = AutomationControlRepository(factory=factory)
+    project_slugs = lambda: tuple(
+        row.project for row in policies.policies() if row.enabled
+    )
+    host_links = ObjectDbHandsRepository(factory=factory)
     return ProjectWorkspaceApplication(
         ObjectDbProjectWorkspaceRepository(factory=factory),
         actor=lambda: ProjectWorkspaceActor(
             principal_id=principal, founder=True,
+            allowed_projects=project_slugs(),
             permissions=frozenset({"runtime.infrastructure"}),
         ),
         project_exists=lambda slug: projects.project(slug) is not None,
         machine_exists=lambda ref: ref in machines.machine_refs(),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        runtime_machine_owned=lambda actor, machine: _machine_delegated(
+            host_links, machine,
+        ),
     )
 
 
@@ -95,6 +104,16 @@ def _host_for_machine(repository: ObjectDbHandsRepository, machine_ref: str) -> 
     return rows[0].provider_host_ref
 
 
+def _machine_delegated(
+    repository: ObjectDbHandsRepository, machine_ref: str,
+) -> bool:
+    try:
+        _host_for_machine(repository, machine_ref)
+        return True
+    except RuntimeError:
+        return False
+
+
 def build_automation_control_application(
     *, object_db_path: str | Path | None = None,
     principal: str = "automation://prefect",
@@ -105,6 +124,7 @@ def build_automation_control_application(
                                          catalog=storage_catalog, runtime=sql_runtime)
     factory = runtime.relational
     projects = ObjectDbProjectRepository(factory=factory)
+    policies = AutomationControlRepository(factory=factory)
     machines = MachineDeclarationRepository()
     team = _team(principal, factory)
     workspaces = _project_workspaces(factory, principal)
@@ -113,6 +133,9 @@ def build_automation_control_application(
         AutomationControlRepository(factory=factory),
         actor=lambda: AutomationControlActor(
             principal_id=principal, founder=True,
+            allowed_projects=tuple(
+                row.project for row in policies.policies() if row.enabled
+            ),
             permissions=frozenset({"automation.manage"}),
         ),
         project_exists=lambda slug: projects.project(slug) is not None,
@@ -134,10 +157,21 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     projects = ObjectDbProjectRepository(factory=factory)
     team = _team(principal, factory)
     content = content_store if content_store is not None else OpenVikingStore(OpenVikingConfig.from_env())
+    policies = AutomationControlRepository(factory=factory)
+    # An enabled Project automation policy is the worker's explicit,
+    # revocable delegation.  The service principal never receives every
+    # Project merely because it runs inside the deployment.
+    visible_projects = lambda: tuple(
+        row.project for row in policies.policies() if row.enabled
+    )
     work = WorkApplication(
         KanboardWorkStore(),
-        actor=lambda: WorkActor(principal_id=principal, founder=True),
+        actor=lambda: WorkActor(
+            principal_id=principal, founder=True,
+            allowed_projects=visible_projects(),
+        ),
         project_lookup=projects.project, team=team,
+        project_slugs=visible_projects,
         context_storage=OpenVikingTaskContextStorage(content),
         plan_receipts=ObjectDbPlanReceiptRepository(factory=factory),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -149,6 +183,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         work, provider, TaskSessionRepository(factory=factory),
         actor=lambda: TaskSessionActor(
             principal_id=principal, founder=True,
+            allowed_projects=visible_projects(),
             permissions=frozenset({"runtime.workbench"}),
         ),
         workspace_resolver=workspaces.resolve_confirmed,

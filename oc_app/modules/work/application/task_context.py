@@ -24,6 +24,7 @@ class TaskContextApplication:
     normalize_project: Callable[[str], str]
     normalize_task_id: Callable[[object], str]
     require_task: Callable[[str, str], dict]
+    authorize_project: Callable[[str, bool], None] | None = None
 
     def ensure_storage(self) -> None:
         """Fail fast when durable Task Context storage is unavailable."""
@@ -72,6 +73,7 @@ class TaskContextApplication:
         """Rebuild direct predecessor findings before a Task Session starts."""
 
         slug = self.normalize_project(project)
+        self._authorize(slug, True)
         task = self.get_task(slug, task_id)
         findings: dict[str, dict] = {}
         for dependency in task.get("dependencies") or ():
@@ -118,6 +120,7 @@ class TaskContextApplication:
 
     def completion(self, project: str, task_id: str) -> dict:
         slug = self.normalize_project(project)
+        self._authorize(slug, False)
         task = self.get_task(slug, task_id)
         try:
             view = self.view(slug, str(task["id"]), byte_budget=262_144)
@@ -138,6 +141,7 @@ class TaskContextApplication:
         self, project: str, task_id: str, byte_budget: int = 262_144,
     ) -> dict:
         slug = self.normalize_project(project)
+        self._authorize(slug, False)
         task = self.get_task(slug, task_id)
         task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
         remaining = max(0, min(int(byte_budget), 1_048_576))
@@ -206,11 +210,16 @@ class TaskContextApplication:
         if not separator or "/" in tail:
             raise ValueError("TaskContext subject_ref must identify one _work Task")
         slug = self.normalize_project(project)
+        self._authorize(slug, write)
         task_id = self.normalize_task_id(tail)
         task = self.require_task(slug, task_id)
         if write and task.get("status") == "archived":
             raise PermissionError(f"archived Task context is read-only: {value}")
         return slug, task_id, task
+
+    def _authorize(self, project: str, write: bool) -> None:
+        if self.authorize_project is not None:
+            self.authorize_project(project, write)
 
     def _store(self):
         if self.storage is None:

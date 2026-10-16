@@ -73,7 +73,7 @@ export interface PrincipalProbe {
   login_required: boolean;
   authed: boolean;
   user: string | null;
-  principal: { kind: string; id: string; permissions?: string[]; permission_revision?: number } | null;
+  principal: { kind: string; id: string; permissions?: string[]; permission_revision?: number; access_revision?: number } | null;
   bypass?: boolean;
 }
 

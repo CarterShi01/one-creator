@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CockpitApiError, canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
-import { admissionApi, probeQueries, type PrincipalProbe } from "@/query";
+import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
 import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface, SpaceTasksSurface } from "@/surfaces";
@@ -305,17 +305,42 @@ export function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
 export function CockpitNextApplication() {
   const principal = useQuery(probeQueries.principal());
   const refetchPrincipal = principal.refetch;
+  const priorAccess = useRef<string | null>(null);
+  const accessKey = principal.data?.principal
+    ? `${principal.data.principal.id}:${principal.data.principal.permission_revision ?? 0}:${principal.data.principal.access_revision ?? 0}`
+    : "anonymous";
   useEffect(() => {
-    const refresh = () => void refetchPrincipal();
-    const resume = () => { if (document.visibilityState === "visible") refresh(); };
-    window.addEventListener("cockpit-authentication-required", refresh);
-    window.addEventListener("cockpit-platform-resume", refresh);
+    // A full-page boot has no previous identity to invalidate. Waiting for the
+    // principal probe prevents the pending state from becoming a false
+    // `anonymous -> account` transition that resets newly mounted queries.
+    if (principal.isPending) return;
+    if (priorAccess.current !== null && priorAccess.current !== accessKey) {
+      // Reset (and therefore refetch) active principal-scoped queries only for
+      // a real in-document login or live permission-revision transition.
+      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
+    }
+    priorAccess.current = accessKey;
+  }, [accessKey, principal.isPending]);
+  useLayoutEffect(() => {
+    const refreshPrincipal = () => {
+      // Coalesce simultaneous 401s without resetting the query that produced
+      // them. Resetting business queries here would immediately replay each
+      // unauthorized request and continuously cancel the principal probe.
+      void refetchPrincipal({ cancelRefetch: false });
+    };
+    const refreshAll = () => {
+      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
+      refreshPrincipal();
+    };
+    const resume = () => { if (document.visibilityState === "visible") refreshAll(); };
+    window.addEventListener("cockpit-authentication-required", refreshPrincipal);
+    window.addEventListener("cockpit-platform-resume", refreshAll);
     document.addEventListener("visibilitychange", resume);
-    return () => { window.removeEventListener("cockpit-authentication-required", refresh); window.removeEventListener("cockpit-platform-resume", refresh); document.removeEventListener("visibilitychange", resume); };
+    return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
   }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
   if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;
   const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
-  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => void principal.refetch()); }} /></WorkspaceUiProvider></PreferencesProvider>;
+  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => { queryClient.removeQueries(); void principal.refetch(); }); }} /></WorkspaceUiProvider></PreferencesProvider>;
 }

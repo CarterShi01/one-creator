@@ -104,7 +104,7 @@ export interface ActionFlowDescriptor {
   /** Required explicitly when `commits` is empty (a pure guidance/explanation
   action), or the build fails. */
   advisory?: true;
-  /** Who can see it. shared-team-v1 keeps both human audiences identical. */
+  /** Product audience hint only; backend Authorization remains authoritative. */
   audiences: readonly ActionAudience[];
   /**
    * Zero-friction direct submission: skips clarify → draft → confirm, input

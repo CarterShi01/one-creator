@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:2340731cdef8119eff4bf446cbb8489f5e8c5bec92f277e67ed60cfaef4df4e3",
+  "content_digest": "sha256:4323c8f20e93813a3e54096a5a82e14d078101fa3d4f718216f65e7635b12810",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
@@ -13842,7 +13842,7 @@
         },
         {
           "description": "Manage accounts, admission, permissions and session revocation.",
-          "instructions": "Account authentication establishes request identity. shared-team-v1 gives active human Accounts one business corpus; product operations use live permissions.",
+          "instructions": "Account establishes request identity and credential lifecycle. Authorization resolves Tenant roles, capabilities and Project membership live per request.",
           "name": "account",
           "post_process": null,
           "pre_process": null,

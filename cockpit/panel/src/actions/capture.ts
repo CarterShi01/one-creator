@@ -79,8 +79,8 @@ export function acceptCapture(
       title: request.title ?? null,
       source_ref: request.source_ref ?? null,
       context: parsedContext,
-      // shared-team-v1 has one knowledge inbox. Attribution remains explicit,
-      // but the author's Account role does not choose a different datastore.
+      // Notebook is tenant-scoped by OC App. Attribution remains explicit;
+      // the browser never chooses a datastore or security scope.
       inbox_scope: "",
       author: principal.id,
     },

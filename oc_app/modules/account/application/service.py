@@ -22,6 +22,8 @@ class AccountApplication:
     session_tokens: SessionTokenIssuer
     device_authorizations: DeviceAuthorizationStore
     audit: Callable[[dict], object] | None = None
+    authorization_reconcile: Callable[[dict], dict] | None = None
+    access_administration: Any | None = None
 
     def _audit_lifecycle(
         self, actor: AccountActor, action: str, target: str, revision: int,
@@ -78,7 +80,10 @@ class AccountApplication:
         return {"ok": True, "account": account}
 
     def activate_account(self, code: str, password: str) -> dict:
-        return self.accounts.activate(code, password)
+        result = self.accounts.activate(code, password)
+        if result.get("ok") is True and self.authorization_reconcile is not None:
+            self.authorization_reconcile(result["user"])
+        return result
 
     def account_session_epoch(self, user_id: str) -> dict:
         account = self.accounts.get(user_id)
@@ -110,11 +115,22 @@ class AccountApplication:
     ) -> dict:
         actor = self._account_manager()
         result = self.accounts.invite(user_id, display_name, role, ttl_days)
+        if result.get("ok") is True and self.authorization_reconcile is not None:
+            self.authorization_reconcile(result["user"])
         return self._with_lifecycle_receipt(result, actor, "member-invited", user_id)
 
     def set_account_status(self, user_id: str, status: str) -> dict:
         actor = self._account_manager()
+        if status == "suspended" and self.authorization_reconcile is not None:
+            current = self.accounts.get(user_id)
+            if current is not None:
+                # Revoke access first.  A failed Account write can only leave
+                # the identity more restricted and is safe to reconcile.
+                self.authorization_reconcile({**current, "status": "suspended"})
         result = self.accounts.set_status(user_id, status)
+        if (result.get("ok") is True and status != "suspended"
+                and self.authorization_reconcile is not None):
+            self.authorization_reconcile(result["user"])
         return self._with_lifecycle_receipt(result, actor, f"member-{status}", user_id)
 
     def revoke_account_sessions(self, user_id: str) -> dict:
@@ -156,6 +172,8 @@ class AccountApplication:
         result = self.accounts.activate_owner_bootstrap(
             code, user_id, display_name, password,
         )
+        if result.get("ok") is True and self.authorization_reconcile is not None:
+            self.authorization_reconcile(result["user"])
         return self._with_lifecycle_receipt(
             result,
             AccountActor(principal_id="bootstrap://install-session"),
@@ -168,6 +186,8 @@ class AccountApplication:
         return {"ok": True, "catalog": catalog_projection()}
 
     def get_account_permissions(self, user_id: str) -> dict:
+        if self.access_administration is not None:
+            return self.access_administration.get_member(user_id)
         self._account_manager()
         account = self.accounts.get(user_id)
         if account is None:
@@ -181,6 +201,11 @@ class AccountApplication:
         permission_overrides: dict[str, bool] | None,
         expected_revision: int,
     ) -> dict:
+        if self.access_administration is not None:
+            return self.access_administration.set_account_permissions(
+                user_id, permission_profile, permission_overrides,
+                expected_revision,
+            )
         actor = self._account_manager()
         result = self.accounts.set_permissions(
             user_id,
@@ -255,7 +280,6 @@ class AccountApplication:
             credential = self.credentials.issue(
                 label, owner=owner, engine="client", kind="client"
             )
-            visible = set(self.my_projects()["projects"])
             project_hint = str(row.get("project_hint") or "")
             return {
                 "ok": True,
@@ -263,7 +287,10 @@ class AccountApplication:
                 "machine_ref": machine_ref,
                 "agent": row["agent"],
                 "project_hint": project_hint or None,
-                "project_match": project_hint if project_hint in visible else None,
+                # A device-provided Project hint is routing metadata only.
+                # Live Project access is resolved after authentication by
+                # Authorization; Account never signs it as authority.
+                "project_match": None,
                 "client_credential": credential["token"],
                 "credential_label": credential["label"],
             }

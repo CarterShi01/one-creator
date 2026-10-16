@@ -87,16 +87,19 @@ def _applications(factory):
         ObjectDbProjectWorkspaceRepository(factory=factory),
         actor=lambda: ProjectWorkspaceActor(
             principal_id=principal, founder=True,
+            allowed_projects=tuple(row.slug for row in projects.projects()),
             permissions=frozenset({"runtime.infrastructure"}),
         ),
         project_exists=project_exists,
         machine_exists=lambda ref: ref in machines.machine_refs(),
         clock=_now,
+        runtime_machine_owned=lambda actor, machine: True,
     )
     control = AutomationControlApplication(
         AutomationControlRepository(factory=factory),
         actor=lambda: AutomationControlActor(
             principal_id=principal, founder=True,
+            allowed_projects=tuple(row.slug for row in projects.projects()),
             permissions=frozenset({"automation.manage"}),
         ),
         project_exists=project_exists, team=team, project_workspaces=workspaces,

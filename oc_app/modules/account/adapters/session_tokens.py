@@ -12,12 +12,10 @@ import time
 from dataclasses import dataclass
 
 from contexture import Principal
-from oc_app.modules.project.api import ProjectAPI
-
 from . import users
 
 
-def configure_project_api(api: ProjectAPI) -> None:
+def configure_project_api(api: object) -> None:
     raise RuntimeError('inject ProjectAPI into AccountStore; global configuration is retired')
 
 
@@ -68,20 +66,21 @@ def _signature(payload: str, secret: str) -> str:
 
 
 def issue(account: dict, *, secret: str, ttl_seconds: int, now: int | None = None) -> str:
-    """Issue one opaque-to-the-browser session bound to Account's epoch."""
+    """Issue one opaque-to-the-browser AuthN session bound to Account's epoch.
+
+    Tenant roles, capabilities and Project membership deliberately do not
+    enter this token.  They are resolved live by Authorization per request.
+    """
 
     subject = str(account.get("id") or "")
-    role = str(account.get("role") or "")
     epoch = account.get("session_epoch")
-    if not subject or role not in users.ROLES or not isinstance(epoch, int):
+    if not subject or not isinstance(epoch, int):
         raise ValueError("an active Account projection is required")
     issued = int(time.time() if now is None else now)
     body = {
-        "v": 1,
+        "v": 2,
         "sub": subject,
-        "role": role,
         "epoch": epoch,
-        "permission_revision": int(account.get("permission_revision", 1)),
         "iat": issued,
         "exp": issued + int(ttl_seconds),
         "jti": secrets.token_urlsafe(12),
@@ -109,14 +108,13 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
         claims = json.loads(_unb64(payload))
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return None
-    if not isinstance(claims, dict) or claims.get("v") != 1:
+    if not isinstance(claims, dict) or claims.get("v") not in {1, 2}:
         return None
     subject = claims.get("sub")
-    role = claims.get("role")
     epoch = claims.get("epoch")
     issued = claims.get("iat")
     expires = claims.get("exp")
-    if not isinstance(subject, str) or role not in users.ROLES:
+    if not isinstance(subject, str):
         return None
     if not all(isinstance(value, int) for value in (epoch, issued, expires)):
         return None
@@ -126,31 +124,42 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
     account = users.get(subject)
     if not account or account.get("status") != "active":
         return None
-    if account.get("role") != role or int(account.get("session_epoch", 0)) != epoch:
+    # v1 tokens carried Account's bootstrap role.  Continue accepting them
+    # during the bounded rollout, but never project that claim as authority.
+    if claims.get("v") == 1 and claims.get("role") != account.get("role"):
         return None
-    founder = role == "owner"
-    from .sql_store import current
-    api = current().projects(project_api)
-    if api is None:
+    if int(account.get("session_epoch", 0)) != epoch:
         return None
-    allowed_projects = tuple(sorted(
-        str(project["slug"])
-        for project in api.list_projects()["projects"]
-        if project.get("status") != "archived"
-    ))
+    principal_scopes: frozenset[str] = frozenset()
+    principal_claims: dict[str, object] = {
+        "account_epoch": epoch,
+        "session_epoch": epoch,
+        "credential_kind": "account_session",
+    }
+    if os.environ.get("OC_AUTHORIZATION_ENFORCED") == "0":
+        # Explicit rollback/test mode resolves the deprecated projection from
+        # live server stores.  These facts are never present in the signed
+        # token and production hosts default to Authorization.
+        from .sql_store import current
+        founder = account.get("role") == "owner"
+        api = current().projects(project_api)
+        projects = tuple(sorted(
+            str(row["slug"])
+            for row in (api.list_projects()["projects"] if api is not None else ())
+            if row.get("status") != "archived"
+        ))
+        principal_scopes = frozenset({"oc:founder"} if founder else ())
+        principal_claims.update({
+            "founder": founder,
+            "projects": projects,
+            "permissions": tuple(account.get("effective_permissions") or ()),
+            "permission_revision": int(account.get("permission_revision", 1)),
+        })
     return Principal(
         subject=subject,
         client_id="oc-cockpit-panel",
-        scopes=frozenset({"oc:founder"} if founder else ()),
-        claims={
-            "founder": founder,
-            "projects": allowed_projects,
-            "roles": ("founder" if founder else "partner",),
-            "session_epoch": epoch,
-            "permissions": tuple(account.get("effective_permissions") or ()),
-            "permission_revision": int(account.get("permission_revision", 1)),
-            "credential_kind": "account_session",
-        },
+        scopes=principal_scopes,
+        claims=principal_claims,
     )
 
 

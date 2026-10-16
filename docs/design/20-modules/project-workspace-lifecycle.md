@@ -4,7 +4,7 @@ title: "Project Workspace 生命周期"
 status: current
 summary: "Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。"
 canon_ref: modules
-last_reconciled: "2026-09-20"
+last_reconciled: "2026-10-15"
 ---
 
 # Project Workspace 生命周期
@@ -13,6 +13,12 @@ last_reconciled: "2026-09-20"
 [principal](../glossary.md#principal)、[canon](../glossary.md#canon)。
 
 Project、机器上的目录、运行现场和自动化路由是四个不同对象。它们共享稳定引用，不能共享一套隐含状态机。
+
+所有入口在解析 Workspace、签发 Binding、创建 Session 或选择自动化路由前，先由 Authorization 对当前
+Tenant 的 `project://<slug>` ResourceScope 作实时裁决。Project Membership 决定主体能否进入这条生命周期；
+Binding receipt 只证明已获准 Project 与机器目录之间的关系，不能授予 Project 访问。异步执行必须携带原始
+主体、Tenant 和 Project scope，恢复或重放时重新授权；Authorization 不可用时不得回退到 receipt、owner_ref
+或 Token 中的历史 Project 列表。
 
 ## 三层模型
 

@@ -38,7 +38,7 @@ class ScheduleApplication:
             }}
 
     async def list_schedules(self) -> dict:
-        self._principal()
+        principal = self._principal()
         result = await self._invoke(self.provider.list_jobs)
         if isinstance(result, dict) and result.get("ok") is False:
             return result
@@ -47,7 +47,11 @@ class ScheduleApplication:
             runtime = {"provider": "hermes-cron", "state": "degraded"}
         else:
             runtime = {**runtime, "state": "ready"}
-        return {"ok": True, "jobs": list(result), "scheduler": runtime}
+        jobs = [
+            job for job in list(result) if isinstance(job, dict)
+            and self.ownership.owner_of(str(job.get("id") or "")) == principal
+        ]
+        return {"ok": True, "jobs": jobs, "scheduler": runtime}
 
     async def get_schedule(self, job_id: str) -> dict:
         self._owned(job_id)

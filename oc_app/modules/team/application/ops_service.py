@@ -525,6 +525,7 @@ class TeamOpsApplication:
 
     def _require_team_optimizer(self) -> None:
         require_permission(self.actor().permissions, "team.optimize")
+        self.team.require_tenant("update")
 
     def _skill_body(self, skill: str) -> bytes:
         body = self.catalog.skill_body(skill)

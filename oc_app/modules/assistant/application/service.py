@@ -16,13 +16,16 @@ from ..domain import (
     require_resident_capabilities,
     shape_run,
 )
-from .ports import ResidentAssistantProvider
+from .ports import AssistantSessionBindings, ResidentAssistantProvider
 
 
 @dataclass(slots=True)
 class ResidentAssistantApplication:
     provider: ResidentAssistantProvider
     actor: Callable[[], AssistantActor]
+    bindings: AssistantSessionBindings | None = None
+    provider_id: str = "resident-hermes"
+    clock: Callable[[], str] = lambda: ""
 
     def _actor(self) -> AssistantActor:
         value = self.actor()
@@ -42,14 +45,27 @@ class ResidentAssistantApplication:
         }
 
     async def list_sessions(self) -> dict:
-        self._actor()
+        actor = self._actor()
         value = await self._provider(self.provider.list_sessions)
-        # Provider-native inventory remains the only session index; capability
-        # authorization does not copy runtime truth into OC storage.
+        if self.bindings is not None:
+            allowed = self.bindings.session_ids(
+                self.provider_id, actor.tenant_id, actor.ref,
+            )
+            sessions = value.get("sessions") if isinstance(value, dict) else None
+            data = value.get("data") if isinstance(value, dict) else None
+            key = "sessions" if isinstance(sessions, list) else "data" if isinstance(data, list) else None
+            if key is None:
+                raise RuntimeError("Resident Hermes returned an invalid Session inventory")
+            rows = sessions if key == "sessions" else data
+            value = {**value, key: [
+                row for row in rows if isinstance(row, dict)
+                and str(row.get("id") or row.get("session_id") or "") in allowed
+            ]}
         return {"ok": True, "sessions": value}
 
     async def get_session(self, session_id: str) -> dict:
-        self._actor()
+        actor = self._actor()
+        self._require_session(actor, session_id)
         value = await self._provider(self.provider.get_session, session_id)
         return {"ok": True, "session": value}
 
@@ -60,6 +76,8 @@ class ResidentAssistantApplication:
         context_ref: str | None = None,
     ) -> dict:
         actor = self._actor()
+        if session_id is not None:
+            self._require_session(actor, session_id)
         target = authorize_target(context_ref)
         metadata = {
             "schema": "oc.resident-assistant-entry/1",
@@ -80,7 +98,18 @@ class ResidentAssistantApplication:
         shaped = shape_run(value)
         if not shaped["run_id"] or not shaped["session_id"]:
             raise RuntimeError("Resident Hermes returned no native run/session id")
+        if self.bindings is not None:
+            self.bindings.claim(
+                self.provider_id, shaped["session_id"], actor.tenant_id,
+                actor.ref, self.clock(),
+            )
         return {"ok": True, **shaped}
+
+    def _require_session(self, actor: AssistantActor, session_id: str) -> None:
+        if self.bindings is not None and not self.bindings.owned(
+            self.provider_id, str(session_id), actor.tenant_id, actor.ref,
+        ):
+            raise KeyError("assistant Session not found")
 
     async def _context_envelope(self, actor: AssistantActor, context_ref: str) -> dict:
         return {
@@ -114,8 +143,18 @@ class ResidentAssistantApplication:
     ) -> Iterable[dict]:
         await self._owned_run(run_id)
         # The iterator reads directly from Hermes.  It is not a replay journal
-        # and is deliberately never materialized in OC App.
-        return self.provider.events(run_id, cursor=cursor)
+        # and is deliberately never materialized in OC App. Re-resolve the
+        # actor before every emitted event so a capability or membership
+        # revocation closes the stream instead of retaining admission from
+        # connection establishment.
+        source = self.provider.events(run_id, cursor=cursor)
+
+        def guarded():
+            for event in source:
+                self._actor()
+                yield event
+
+        return guarded()
 
     async def stop(self, run_id: str) -> dict:
         await self._owned_run(run_id)

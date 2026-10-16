@@ -107,9 +107,12 @@ def check_reconciler_preserves_takeover():
         by_flow_run=lambda _: repository.get(attempt.attempt_id),
         recent=lambda *_, **__: [],
     )
+    runtime = SimpleNamespace(check=lambda: {"status": "ready"})
     with patch.object(prefect_flows, "get_client", return_value=Client()), \
             patch.object(app, "repository", lookup), \
-            patch.object(prefect_flows, "build_automation_application", return_value=app):
+            patch.object(prefect_flows, "build_automation_application", return_value=app), \
+            patch("oc_app.bootstrap.storage.configure_storage",
+                  return_value=(SimpleNamespace(), runtime)):
         result = prefect_flows.reconcile_human_waits.fn()
     return {
         "id": "reconciler-preserves-human-control",
@@ -133,7 +136,8 @@ def check_recovery_after_create_before_message():
     app = TaskSessionApplication(
         SessionWork(), provider, repository,
         actor=lambda: TaskSessionActor(
-            "audit", permissions=frozenset({"runtime.workbench"}),
+            "audit", allowed_projects=("demo",),
+            permissions=frozenset({"runtime.workbench"}),
         ),
     )
     try:

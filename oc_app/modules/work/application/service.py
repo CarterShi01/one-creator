@@ -43,6 +43,7 @@ class WorkApplication:
     planning_context_reader: Any | None = None
     plan_receipts: PlanReceiptRepository | None = None
     clock: Callable[[], str] | None = None
+    access_authorize: Callable[[str, str], None] | None = None
     _board_cache: dict[str, tuple[float, list[dict]]] = field(
         default_factory=dict, init=False, repr=False,
     )
@@ -56,6 +57,9 @@ class WorkApplication:
             normalize_project=self._project,
             normalize_task_id=self._task_id,
             require_task=self._require_task,
+            authorize_project=lambda project, write: self._authorize_project(
+                project, "update" if write else "read",
+            ),
         )
 
     @staticmethod
@@ -249,9 +253,7 @@ class WorkApplication:
             return (self._project(project),)
         actor = self.actor()
         declared = tuple(self.project_slugs() if self.project_slugs else actor.allowed_projects)
-        visible = declared if actor.founder else tuple(
-            slug for slug in declared if slug in actor.allowed_projects
-        )
+        visible = tuple(slug for slug in declared if slug in actor.allowed_projects)
         return tuple(dict.fromkeys(sorted(visible)))
 
     @staticmethod
@@ -848,7 +850,7 @@ class WorkApplication:
         plan_receipt_ref: str | None = None,
         _publish_materials: bool = True,
     ) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="create")
         clean_title = str(title or "").strip()
         if not clean_title:
             raise ValueError("title is required")
@@ -967,7 +969,7 @@ class WorkApplication:
         host_selector: str | None = None,
         expected_revision: str | None = None,
     ) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="update")
         selected = self._require_task(slug, task_id)
         if title is not None and not str(title).strip():
             raise ValueError("title must not be empty")
@@ -1027,7 +1029,7 @@ class WorkApplication:
 
     def move_task(self, project: str, task_id: str, status: str,
                   expected_revision: str | None = None) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="update")
         selected = self._require_task(slug, task_id)
         target = str(status or "").lower().strip()
         if target == "ready":
@@ -1040,7 +1042,11 @@ class WorkApplication:
             raise PermissionError(
                 "automatic Task completion requires the automation evidence check"
             )
-        if target == "done" and not self.actor().founder:
+        if target == "done" and self.access_authorize is not None:
+            # Completion is an explicit Project approval action.  Tenant-wide
+            # owner/founder status is irrelevant; Project role decides.
+            self.access_authorize(slug, "approve")
+        elif target == "done" and not self.actor().founder:
             decision = self.completion_decision(slug, str(selected["id"]))
             if not decision["allowed"]:
                 raise ValueError(
@@ -1060,7 +1066,7 @@ class WorkApplication:
         return result
 
     def add_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="update")
         child = self._require_task(slug, task_id)
         parent = self._require_task(slug, depends_on)
         if parent.get("status") == "archived":
@@ -1089,7 +1095,7 @@ class WorkApplication:
         return result
 
     def remove_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="update")
         child = self._require_task(slug, task_id)
         dependency = self._task_id(depends_on)
         dependencies = [
@@ -1107,7 +1113,7 @@ class WorkApplication:
         return result
 
     def archive_task(self, project: str, task_id: str) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="delete")
         selected = self._require_task(slug, task_id)
         dependants = [
             task["id"] for task in self.store.list_tasks(slug)
@@ -1124,7 +1130,7 @@ class WorkApplication:
         return result
 
     def add_comment(self, project: str, task_id: str, body: str) -> dict:
-        slug = self._project(project)
+        slug = self._project(project, action="create")
         self._require_task(slug, task_id)
         text = str(body or "").strip()
         if not text:
@@ -1329,13 +1335,18 @@ class WorkApplication:
             f"{extra}\n"
         )
 
-    def _project(self, project: str) -> str:
+    def _project(self, project: str, *, action: str = "read") -> str:
         slug = str(project or "").removeprefix("project://").strip()
         if not slug or "/" in slug or len(slug) > 128:
             raise ValueError("project must be a project slug or project:// ref")
         if self.project_lookup is not None:
             self.project_lookup(slug)
+        self._authorize_project(slug, action)
         return slug
+
+    def _authorize_project(self, project: str, action: str) -> None:
+        if self.access_authorize is not None:
+            self.access_authorize(project, action)
 
     @staticmethod
     def _task_id(value: object) -> str:

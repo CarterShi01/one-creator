@@ -181,7 +181,9 @@ async def check_content_routes() -> None:
         content.desks.for_principal("alice").write("artifact.bin", b"\x00\xff")
         desk = await request(app, "GET", "/v1/desk/read?path=artifact.bin&byte_budget=10")
         assert desk[0] == 200 and base64.b64decode(desk[1]["content"]) == b"\x00\xff"
-        assert content.store.read("content/desk/artifact.bin", byte_budget=10)["data"] == b"\x00\xff"
+        assert content.store.read(
+            "content/desks/alice/artifact.bin", byte_budget=10,
+        )["data"] == b"\x00\xff"
         appended = await request(app, "POST", "/v1/memory/append", body={
             "uri": "memory://project/demo", "body": "HTTP durable fact",
         })

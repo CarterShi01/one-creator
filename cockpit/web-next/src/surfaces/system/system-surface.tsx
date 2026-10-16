@@ -7,7 +7,7 @@ import type { ExternalToolState } from "@oc/contract/external-tools";
 import { F3IndexReader, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type DeskEntry, type MembersPage } from "@/query";
+import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type DeskEntry, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
 import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
 import { InformationConnections } from "../assistant/information-connections";
@@ -57,7 +57,9 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
 
 function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
-  const canManageAccounts = principal.data?.principal?.permissions?.includes("account.manage") === true;
+  const access = useQuery(systemQueries.myAccess());
+  const canManageAccounts = access.data?.capabilities.includes("account.manage")
+    ?? principal.data?.principal?.permissions?.includes("account.manage") === true;
   const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "machines";
   const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
@@ -73,10 +75,19 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   return <MachineConnections onNavigate={onNavigate} navigation={navigation} />;
 }
 
+const tenantRoleLabels: Record<TenantRole, string> = {
+  owner: "所有者", admin: "管理员", member: "成员", auditor: "审计员",
+};
+const projectRoleLabels: Record<ProjectRole, string> = {
+  owner: "项目所有者", editor: "编辑者", contributor: "贡献者", viewer: "只读",
+};
+
 function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const client = useQueryClient();
   const members = useQuery(systemQueries.members());
+  const myAccess = useQuery(systemQueries.myAccess());
   const [invite, setInvite] = useState({ userId: "", displayName: "" });
+  const [projectGrant, setProjectGrant] = useState<{ projectId: string; principalId: string; role: ProjectRole }>({ projectId: "", principalId: "", role: "viewer" });
   const [oneTime, setOneTime] = useState<{ user: string; code: string } | null>(null);
   const [oneTimeReset, setOneTimeReset] = useState<{ user: string; link: string } | null>(null);
   const [resetPreview, setResetPreview] = useState<string | null>(null);
@@ -87,8 +98,8 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   });
   const permissionMutation = useMutation({
     mutationFn: ({ member, permission, enabled }: { member: AccountMember; permission: string; enabled: boolean }) => {
-      const definition = members.data?.catalog.permissions.find((item) => item.id === permission);
-      const defaultEnabled = definition?.default_profiles.includes(member.permission_profile) === true;
+      const definition = members.data?.catalog.capabilities.find((item) => item.id === permission);
+      const defaultEnabled = definition?.default_profiles.includes(member.permission_profile ?? "") === true;
       const next = { ...member.permission_overrides };
       if (enabled === defaultEnabled) delete next[permission]; else next[permission] = enabled;
       return systemApi.updateMemberPermissions(member, next);
@@ -112,7 +123,19 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     },
     onSettled: refresh,
   });
+  const roleMutation = useMutation({
+    mutationFn: ({ member, role }: { member: AccountMember; role: TenantRole }) => systemApi.updateMemberRole(member, role),
+    onSuccess: refresh,
+  });
   const statusMutation = useMutation({ mutationFn: ({ id, status }: { id: string; status: "active" | "suspended" }) => systemApi.updateMemberStatus(id, status), onSuccess: refresh });
+  const projectMutation = useMutation({
+    mutationFn: () => systemApi.updateProjectMembership(projectGrant.projectId, projectGrant.principalId, projectGrant.role),
+    onSuccess: async () => { setProjectGrant((value) => ({ ...value, principalId: "", role: "viewer" })); await refresh(); },
+  });
+  const projectRemoval = useMutation({
+    mutationFn: ({ member, projectId, revision }: { member: string; projectId: string; revision: number }) => systemApi.removeProjectMembership(projectId, member, revision),
+    onSuccess: refresh,
+  });
   const resetMutation = useMutation({
     mutationFn: (id: string) => systemApi.issuePasswordReset(id),
     onSuccess: async (result) => {
@@ -123,22 +146,34 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   });
   if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
   if (members.isError) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
+  const ownerProjects = (myAccess.data?.memberships ?? [])
+    .filter((membership) => membership.scope_kind === "project" && membership.role === "owner")
+    .map((membership) => membership.scope_ref.replace(/^project:\/\//, ""));
+  const projectRows = members.data.users.flatMap((member) => member.project_memberships
+    .filter((membership) => membership.status === "active")
+    .map((membership) => ({ member, membership })));
+  const canChangeTenantRoles = myAccess.data?.tenant_role === "owner";
   return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "members" }), restorationKey: "members-title" }}
-    identity={<IdentityBand eyebrow="System · Account" title="成员与权限" meta={<span>{members.data.users.length} 个账号 · 权限目录 v{members.data.catalog.version}</span>} />}
+    identity={<IdentityBand eyebrow="System · Authorization" title="成员与权限" meta={<span>{members.data.users.length} 个账号 · 租户 {members.data.tenant_id} · 权限目录 v{members.data.catalog.version}</span>} />}
     tertiaryNavigation={navigation}
     primary={<div className="oc-m6-members" id="members-title" tabIndex={-1}>
-      <section className="oc-m6-member-invite"><header><h2>邀请 Partner</h2><p>邀请码只展示一次；激活前可先收窄账号能力。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern="[a-z0-9][a-z0-9-]{1,31}" value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "生成一次性邀请码"}</button></form>
+      <section className="oc-m6-member-invite"><header><h2>邀请成员</h2><p>邀请码只展示一次；激活前可预设产品能力，激活后可分配租户角色与项目访问。</p></header><form onSubmit={(event) => { event.preventDefault(); inviteMutation.mutate(); }}><label>账号 ID<input required pattern="[a-z0-9][a-z0-9-]{1,31}" value={invite.userId} onChange={(event) => setInvite({ ...invite, userId: event.target.value })} /></label><label>显示名称<input value={invite.displayName} onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label><button type="submit" disabled={inviteMutation.isPending}>{inviteMutation.isPending ? "正在邀请…" : "生成一次性邀请码"}</button></form>
         {oneTime ? <div className="oc-m6-member-invite-code" role="status"><strong>{oneTime.user} 的邀请码</strong><p>请通过独立安全渠道发送；关闭后无法再次读取。</p><code>{oneTime.code}</code><button type="button" onClick={() => setOneTime(null)}>我已保存并清除</button></div> : null}
         {inviteMutation.isError ? <p role="alert">{textError(inviteMutation.error)}</p> : null}
       </section>
       {resetPreview ? <section className="oc-m6-member-reset-preview" aria-label="密码重置签发预览"><div><strong>为 {resetPreview} 签发密码重置链接？</strong><p>新链接有效 30 分钟，并立即作废该账号此前未使用的重置链接；当前会话只会在用户成功设置新密码后失效。</p></div><span><button type="button" disabled={resetMutation.isPending} onClick={() => resetMutation.mutate(resetPreview)}>{resetMutation.isPending ? "正在签发…" : "确认签发"}</button><button type="button" onClick={() => setResetPreview(null)}>取消</button></span></section> : null}
       {oneTimeReset ? <section className="oc-m6-member-invite-code" role="status"><strong>{oneTimeReset.user} 的密码重置链接</strong><p>30 分钟内单次有效；请通过独立安全渠道发送。关闭后无法再次读取。</p><code>{oneTimeReset.link}</code><button type="button" onClick={() => setOneTimeReset(null)}>我已发送并清除</button></section> : null}
-      <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>能力矩阵</h2><p>勾选后立即生效；账号管理固定属于 Founder。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
-        <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span>{members.data.catalog.permissions.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">操作</span></div>
-        {members.data.users.map((member) => { const requested = (members.data.password_reset_requests ?? []).find((item) => item.user_id === member.id); return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · {member.role === "owner" ? "Founder" : "Partner"}</small></span><span role="cell">{member.status === "invited" ? "待激活" : member.status === "active" ? requested ? <><strong>请求恢复</strong><small>{new Date(requested.requested_at).toLocaleString()}</small></> : "使用中" : "已停用"}</span>{members.data.catalog.permissions.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || member.role === "owner" && permission.id === "account.manage"} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.status === "active" ? <button type="button" disabled={resetMutation.isPending} onClick={() => setResetPreview(member.id)}>{requested ? "签发重置" : "重置密码"}</button> : null}{member.role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.status === "invited" ? "—" : null}</span></span></div>; })}
-      </div>{permissionMutation.isError || statusMutation.isError || resetMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? statusMutation.error ?? resetMutation.error)}</p> : null}</section>
+      <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>租户角色与产品能力</h2><p>账号管理由所有者和管理员角色派生；其余能力可独立收窄，变更按修订号即时生效。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
+        <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span><span role="columnheader">租户角色</span>{members.data.catalog.capabilities.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">账号操作</span></div>
+        {members.data.users.map((member) => { const requested = (members.data.password_reset_requests ?? []).find((item) => item.user_id === member.id); const canChangeCapabilities = member.membership_status === "active" || member.membership_status === "pending"; return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · AuthN {member.account_role}</small></span><span role="cell">{member.status === "invited" ? "待激活" : member.status === "active" ? requested ? <><strong>请求恢复</strong><small>{new Date(requested.requested_at).toLocaleString()}</small></> : "使用中" : "已停用"}</span><span role="cell">{member.tenant_role ? <select aria-label={`${member.display_name || member.id}：租户角色`} value={member.tenant_role} disabled={!canChangeTenantRoles || roleMutation.isPending || member.membership_status !== "active"} onChange={(event) => roleMutation.mutate({ member, role: event.target.value as TenantRole })}>{(Object.keys(tenantRoleLabels) as TenantRole[]).map((role) => <option key={role} value={role}>{tenantRoleLabels[role]}</option>)}</select> : <small>未配置</small>}</span>{members.data.catalog.capabilities.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || !canChangeCapabilities} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.status === "active" ? <button type="button" disabled={resetMutation.isPending} onClick={() => setResetPreview(member.id)}>{requested ? "签发重置" : "重置密码"}</button> : null}{member.account_role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.status === "invited" ? "—" : null}</span></span></div>; })}
+      </div>{permissionMutation.isError || roleMutation.isError || statusMutation.isError || resetMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? roleMutation.error ?? statusMutation.error ?? resetMutation.error)}</p> : null}</section>
+      <section className="oc-m6-project-access" aria-label="项目访问"><header><div><h2>项目访问</h2><p>项目成员关系决定数据边界；租户角色不会自动获得项目访问。</p></div></header>
+        {ownerProjects.length ? <form onSubmit={(event) => { event.preventDefault(); projectMutation.mutate(); }}><label>项目<select required value={projectGrant.projectId} onChange={(event) => setProjectGrant({ ...projectGrant, projectId: event.target.value })}><option value="">选择项目</option>{ownerProjects.map((project) => <option key={project} value={project}>{project}</option>)}</select></label><label>成员<select required value={projectGrant.principalId} onChange={(event) => setProjectGrant({ ...projectGrant, principalId: event.target.value })}><option value="">选择成员</option>{members.data.users.filter((member) => member.status === "active").map((member) => <option key={member.id} value={member.id}>{member.display_name || member.id}</option>)}</select></label><label>项目角色<select value={projectGrant.role} onChange={(event) => setProjectGrant({ ...projectGrant, role: event.target.value as ProjectRole })}>{(Object.keys(projectRoleLabels) as ProjectRole[]).map((role) => <option key={role} value={role}>{projectRoleLabels[role]}</option>)}</select></label><button type="submit" disabled={!projectGrant.projectId || !projectGrant.principalId || projectMutation.isPending}>授予访问</button></form> : <p className="oc-m6-project-access-note">当前账号不是任何项目的所有者，因此不能修改项目成员关系。</p>}
+        <div className="oc-m6-project-access-list">{projectRows.length ? projectRows.map(({ member, membership }) => <article key={`${membership.project_id}:${member.id}`}><span><strong>{membership.project_id}</strong><small>{member.display_name || member.id} · {member.id}</small></span><b>{projectRoleLabels[membership.role]}</b>{ownerProjects.includes(membership.project_id) && membership.role !== "owner" ? <button type="button" disabled={projectRemoval.isPending} onClick={() => projectRemoval.mutate({ member: member.id, projectId: membership.project_id, revision: membership.revision })}>移除</button> : <span>—</span>}</article>) : <p>尚无项目成员关系。</p>}</div>
+        {projectMutation.isError || projectRemoval.isError ? <p role="alert">{textError(projectMutation.error ?? projectRemoval.error)}</p> : null}
+      </section>
     </div>}
-    evidence={<EvidenceFooter items={[{ label: "Authority", value: "Account ObjectDB" }, { label: "Invite", value: "one-time · hashed at rest" }, { label: "Permissions", value: "revision CAS · live sessions" }]} />} />;
+    evidence={<EvidenceFooter items={[{ label: "Identity", value: "Account ObjectDB" }, { label: "Authorization", value: "Authorization ObjectDB" }, { label: "Enforcement", value: "default deny · revision CAS" }]} />} />;
 }
 
 function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {

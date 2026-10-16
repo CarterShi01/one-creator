@@ -17,29 +17,37 @@ class GoalApplication:
     clock: Callable[[], str] = lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     context_storage: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
+    access_authorize: Callable[[str], None] | None = None
 
     def list_areas(self) -> dict:
+        self._authorize("read")
         return queries.list_areas(self.repository)
 
     def list_goals(self) -> dict:
+        self._authorize("read")
         return queries.list_goals(self.repository)
 
     def get_area(self, slug: str) -> dict:
+        self._authorize("read")
         return queries.get_area(self.repository, slug)
 
     def get_goal(self, slug: str) -> dict:
+        self._authorize("read")
         return queries.get_goal(self.repository, slug)
 
     def current_focus(self) -> str:
+        self._authorize("read")
         return queries.current_focus(self.repository)
 
     def object_shapes(self) -> str:
         return queries.object_shapes()
 
     def upsert_area(self, **command: Any) -> dict:
+        self._authorize("update" if command.get("expected_revision") is not None else "create")
         return commands.upsert_area(self.repository, now=self.clock(), **command)
 
     def upsert_goal(self, **command: Any) -> dict:
+        self._authorize("update" if command.get("expected_revision") is not None else "create")
         return commands.upsert_goal(self.repository, now=self.clock(), **command)
 
     def update_focus(
@@ -49,6 +57,7 @@ class GoalApplication:
         week_top: list[str] | None = None,
         not_doing: list[str] | None = None,
     ) -> dict:
+        self._authorize("update")
         return commands.update_focus(
             self.repository,
             main_thread=main_thread,
@@ -95,6 +104,10 @@ class GoalApplication:
         if self.context_storage is None:
             raise RuntimeError("GoalContext storage is not configured")
         return self.context_storage
+
+    def _authorize(self, action: str) -> None:
+        if self.access_authorize is not None:
+            self.access_authorize(action)
 
     @staticmethod
     def _context_path(slug: str, ref: str) -> str:

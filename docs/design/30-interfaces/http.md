@@ -4,14 +4,14 @@ title: "Human HTTP 合同"
 status: current
 summary: "Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。"
 canon_ref: interfaces
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-15"
 owns: [human-http]
 ---
 
 # Human HTTP 合同
 
 术语索引：[Application](../glossary.md#application)、[Hand](../glossary.md#hand)、
-[principal](../glossary.md#principal)。
+[principal](../glossary.md#principal)、[Capability](../glossary.md#capability)。
 
 `HUMAN_ROUTES` 为每个 route 声明 method、path、目标 channel、operation、成功状态和参数 adapter。
 
@@ -24,9 +24,15 @@ owns: [human-http]
 | Team / Schedule | 人类治理与计划任务；Omnigent Session 不经过该 HTTP 面 |
 | Operations / Storage / Audit | 声明诊断、健康与收据 |
 | Message | principal-scoped list/detail/read/snooze/acknowledge；不提供通用 publish |
+| Account / Authorization | `/self`、`/access`、成员邀请/状态、Tenant role、Capability 与 Project Membership 管理 |
 
 GET 必须只读；POST 的成功状态由路由声明。客户端不能指定 Python channel 或任意 operation。认证失败、
 授权失败、输入错误和业务冲突分别映射为稳定 HTTP 状态；最终资源授权仍在 Module Application。
+
+Account endpoint 先验证 credential 与 live account epoch，再由 Authorization 解析服务端选定 Tenant。`/self`
+返回实时 role/capability/project/access revision，不回显 token 静态权限。成员管理要求 `account.manage`；
+Tenant role 变更要求 owner；Project members 写入要求该 Project 的 `administer` 动作。不可见 Project 与不存在
+资源采用同一拒绝语义，Capability/Membership CAS 冲突不被前端覆盖。
 
 隔离的 Idea Factory 定时进程使用独立 `credential_kind=producer` 凭据调用唯一的
 `POST /internal/v1/message-commands/idea-top3`。服务端固定 producer、message type、priority、summary 与 refs；

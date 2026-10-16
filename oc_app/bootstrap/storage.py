@@ -15,15 +15,21 @@ def registered_schemas():
     from hands.control.adapters.persistence import schema_contributions as hands_schemas
     from oc_app.platform.messaging.sqlite_store import schema_contributions as messaging_schemas
     from oc_app.modules.account.adapters.sql_store import schema_contributions as account_schemas
+    from oc_app.modules.authorization.adapters import schema_contributions as authorization_schemas
+    from oc_app.modules.assistant.adapters import schema_contributions as assistant_schemas
     from oc_app.modules.schedule.adapters.ownership import schema_contributions as schedule_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions
     from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
     from oc_app.modules.message.adapters import schema_contributions as message_schemas
+    # The registry order is an append-only production contract.  New owners
+    # must follow the complete historical prefix even when their dependencies
+    # would permit an earlier topological position.
     return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
             *account_schemas(), *schedule_schemas(), *team_schemas(), *usage_schemas(),
-            *recovery_schema_contributions(), *notification_schemas(), *message_schemas())
+            *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
+            *authorization_schemas(), *assistant_schemas())
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

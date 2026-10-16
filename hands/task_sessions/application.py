@@ -58,12 +58,14 @@ class TaskSessionApplication:
     clock: Callable[[], str] = _now
     workspace_resolver: Callable[[str], object] | None = None
     host_resolver: Callable[[str], str] | None = None
+    session_owner: Callable[[TaskSessionActor, RuntimeSessionView], bool] | None = None
+    access_authorize: Callable[[str, str], None] | None = None
 
     _create_lock = threading.Lock()
 
     def list(self, project: str, task_id: str, *, include_released: bool = False,
              limit: int = 100) -> dict:
-        slug = self._authorize(project)
+        slug = self._authorize(project, "read")
         task = self.work.get_task(slug, task_id)
         return self.list_for_authorized_task(
             {**task, "project": str(task.get("project") or slug)},
@@ -75,7 +77,7 @@ class TaskSessionApplication:
     ) -> dict:
         """Read bindings after the caller already resolved the Work authority."""
 
-        slug = self._authorize(str(task.get("project") or ""))
+        slug = self._authorize(str(task.get("project") or ""), "read")
         task_id = str(task.get("id") or "").strip()
         if not task_id:
             raise ValueError("authorized Task id is required")
@@ -89,7 +91,7 @@ class TaskSessionApplication:
         binding = self.repository.get(str(binding_id))
         if binding is None:
             raise KeyError(binding_id)
-        self._authorize(binding.project)
+        self._authorize(binding.project, "read")
         live = self.provider.get_session(binding.provider_session_ref)
         usage = self.provider.get_session_usage(binding.provider_session_ref)
         return {
@@ -105,7 +107,7 @@ class TaskSessionApplication:
         binding = self.repository.get(str(binding_id))
         if binding is None:
             raise KeyError(binding_id)
-        self._authorize(binding.project)
+        self._authorize(binding.project, "execute")
         if binding.origin != "automation" or binding.released_at is not None:
             raise PermissionError("only an active automatic Session can be continued")
         if not callable(getattr(self.provider, "ensure_message", None)):
@@ -126,7 +128,7 @@ class TaskSessionApplication:
         binding = self.repository.get(str(binding_id))
         if binding is None:
             raise KeyError(binding_id)
-        self._authorize(binding.project)
+        self._authorize(binding.project, "execute")
         if binding.released_at is not None:
             raise RuntimeError("a released Task Session cannot enter collaboration")
         if binding.collaboration_state == "active" or (
@@ -163,14 +165,20 @@ class TaskSessionApplication:
         }
 
     def candidates(self, project: str, task_id: str, *, limit: int = 100) -> dict:
-        slug = self._authorize(project)
+        slug = self._authorize(project, "read")
         task = self.work.get_task(slug, task_id)
         values, next_cursor = self.provider.list_sessions(RuntimeSessionQuery(
             limit=max(1, min(int(limit), 200)), include_archived=False,
         ))
         rows = []
+        actor = self.actor()
         for session in values:
             occupied = self.repository.by_session(self.provider.name, session.ref)
+            if occupied is not None:
+                if occupied.project not in set(actor.allowed_projects):
+                    continue
+            elif not self._owns_unbound_session(actor, session):
+                continue
             rows.append({
                 "ref": session.ref, "title": session.title,
                 "agent_ref": session.agent_ref, "agent_name": session.agent_name,
@@ -184,7 +192,7 @@ class TaskSessionApplication:
 
     def attach(self, project: str, task_id: str, provider_session_ref: str,
                idempotency_key: str) -> dict:
-        slug = self._authorize(project)
+        slug = self._authorize(project, "execute")
         task = self.work.get_task(slug, task_id)
         key = self._key(idempotency_key)
         existing = self.repository.by_key(slug, str(task["id"]), key)
@@ -199,6 +207,8 @@ class TaskSessionApplication:
         occupied = self.repository.by_session(self.provider.name, live.ref)
         if occupied is not None:
             raise RuntimeError("Session already has an active Task binding")
+        if not self._owns_unbound_session(self.actor(), live):
+            raise PermissionError("Session is not owned by the current principal")
         binding = self._binding(
             slug, task, live, key, agent_ref=live.agent_ref,
             origin="manual_attached",
@@ -216,7 +226,7 @@ class TaskSessionApplication:
         origin: str = "manual_created", runner_ref: str | None = None,
         runner_revision: int | None = None, attempt_ref: str | None = None,
     ) -> dict:
-        slug = self._authorize(project)
+        slug = self._authorize(project, "execute")
         task = self.work.get_task(slug, task_id)
         if task.get("status") in {"done", "archived"}:
             raise ValueError("a terminal Task cannot start a new Session")
@@ -339,7 +349,7 @@ class TaskSessionApplication:
         binding = self.repository.get(str(binding_id))
         if binding is None:
             raise KeyError(binding_id)
-        self._authorize(binding.project)
+        self._authorize(binding.project, "update")
         if binding.origin == "automation" and binding.released_at is None:
             raise PermissionError("an automatic Session binding cannot be released while managed")
         updated = self.repository.release(
@@ -347,13 +357,24 @@ class TaskSessionApplication:
         )
         return {"ok": True, "binding": updated.model_dump(mode="json")}
 
-    def _authorize(self, project: str) -> str:
+    def _authorize(self, project: str, action: str = "read") -> str:
         slug = str(project or "").removeprefix("project://").strip()
         actor = self.actor()
         if not slug or "/" in slug:
             raise ValueError("project is invalid")
         require_permission(actor.permissions, "runtime.workbench")
+        if slug not in set(actor.allowed_projects):
+            raise PermissionError("Task Session is outside the authorized Project scope")
+        if self.access_authorize is not None:
+            self.access_authorize(slug, action)
         return slug
+
+    def _owns_unbound_session(
+        self, actor: TaskSessionActor, session: RuntimeSessionView,
+    ) -> bool:
+        """Require positive OC ownership evidence before adopting Provider state."""
+
+        return bool(self.session_owner and self.session_owner(actor, session))
 
     @staticmethod
     def _key(value: str) -> str:

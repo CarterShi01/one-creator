@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+from collections.abc import Callable
 
 from oc_app.platform.invocation.permissions import require_permission
 
@@ -27,12 +28,16 @@ def _row(rows: list[dict], key: str, value: str) -> dict:
 
 
 class TeamLearning:
-    def __init__(self, *, repository, sessions, scheduler, constructions, actor, clock):
+    def __init__(self, *, repository, sessions, scheduler, constructions, actor, clock,
+                 authorize: Callable[[str], None] | None = None):
         self.repository, self.sessions, self.scheduler = repository, sessions, scheduler
         self.constructions, self.actor, self.clock = constructions, actor, clock
+        self.authorize = authorize
 
     def _authorize(self):
         require_permission(self.actor().permissions, "team.optimize")
+        if self.authorize is not None:
+            self.authorize("update")
 
     def overview(self) -> dict:
         self._authorize()

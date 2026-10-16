@@ -64,6 +64,25 @@ class FakeProvider:
         return {"ok": True}
 
 
+class Bindings:
+    def __init__(self):
+        self.rows = {}
+
+    def claim(self, provider_id, session_id, tenant_id, principal_ref, created_at):
+        key = (provider_id, session_id)
+        value = (tenant_id, principal_ref)
+        if key in self.rows and self.rows[key] != value:
+            raise PermissionError("foreign Session")
+        self.rows[key] = value
+
+    def owned(self, provider_id, session_id, tenant_id, principal_ref):
+        return self.rows.get((provider_id, session_id)) == (tenant_id, principal_ref)
+
+    def session_ids(self, provider_id, tenant_id, principal_ref):
+        return frozenset(session for (provider, session), owner in self.rows.items()
+                         if provider == provider_id and owner == (tenant_id, principal_ref))
+
+
 async def _checks() -> None:
     provider = FakeProvider()
     actor = AssistantActor(
@@ -128,6 +147,27 @@ async def _checks() -> None:
     assert list(events)[0]["event"] == "message.delta"
     assert provider.calls[-1] == ("events", "run-1", "event-0")
 
+    live_permissions = {"assistant.use"}
+    provider.events = lambda run_id, *, cursor: iter((
+        {"event": "message.delta", "payload": {"delta": "first"}},
+        {"event": "message.delta", "payload": {"delta": "second"}},
+    ))
+    stream_app = ResidentAssistantApplication(
+        provider,
+        actor=lambda: AssistantActor(
+            "principal://founder", True, frozenset(live_permissions),
+        ),
+    )
+    stream = iter(await stream_app.events("run-1"))
+    assert next(stream)["payload"]["delta"] == "first"
+    live_permissions.clear()
+    try:
+        next(stream)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("Assistant stream survived live capability revocation")
+
     provider.runs["run-1"].update({
         "pending_approval_id": "approval-1",
         "pending_clarification_id": "clarification-1",
@@ -178,6 +218,42 @@ async def _checks() -> None:
         pass
     else:
         raise AssertionError("cross-principal run control was accepted")
+
+    bindings = Bindings()
+    isolated = ResidentAssistantApplication(
+        provider,
+        actor=lambda: AssistantActor(
+            "principal://founder", True, frozenset({"assistant.use"}), "acme",
+        ),
+        bindings=bindings,
+        clock=lambda: "2026-10-15T08:00:00Z",
+    )
+    await isolated.start_turn("Private")
+    assert len((await isolated.list_sessions())["sessions"]["sessions"]) == 1
+    foreign = ResidentAssistantApplication(
+        provider,
+        actor=lambda: AssistantActor(
+            "principal://partner", False, frozenset({"assistant.use"}), "acme",
+        ),
+        bindings=bindings,
+        clock=lambda: "2026-10-15T08:00:00Z",
+    )
+    assert (await foreign.list_sessions())["sessions"]["sessions"] == []
+    # The production Hermes adapter returns its native inventory under `data`;
+    # ownership filtering must preserve that provider wire shape too.
+    provider.list_sessions = lambda: {"data": [{"id": "session-1", "title": "Native"}], "has_more": False}
+    assert len((await isolated.list_sessions())["sessions"]["data"]) == 1
+    assert (await foreign.list_sessions())["sessions"]["data"] == []
+    for operation in (
+        lambda: foreign.get_session("session-1"),
+        lambda: foreign.start_turn("Steal", session_id="session-1"),
+    ):
+        try:
+            await operation()
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("a principal accessed another assistant Session")
 
 
 def check() -> None:

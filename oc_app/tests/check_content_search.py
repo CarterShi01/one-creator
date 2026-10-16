@@ -108,9 +108,9 @@ class SearchTests(unittest.TestCase):
                 scoped.find("topic")
 
     def test_desk_actor_gate_and_paths(self):
-        path = "content/desk/folder/a.md"
+        path = "content/desks/alice/folder/a.md"
         self.present(path)
-        self.http.hits = [hit(path), hit("content/desk/other/secret.md")]
+        self.http.hits = [hit(path), hit("content/desks/alice/other/secret.md")]
         app = DeskApplication(self.desks, lambda: DeskActor("alice", founder=True))
         result = app.search_desk("topic", "folder")
         self.assertEqual(result["hits"][0]["ref"], "desk://alice/folder/a.md")
@@ -118,9 +118,8 @@ class SearchTests(unittest.TestCase):
         for path in ("../escape", ".oc-meta", "folder/.secret", "/absolute"):
             with self.assertRaises((UnsafePath, ValueError)):
                 app.search_desk("topic", path)
-        factory = SimpleNamespace(for_principal=lambda _: self.fail("unauthorized adapter lookup"))
-        with self.assertRaises(PermissionError):
-            DeskApplication(factory, lambda: DeskActor("outsider")).search_desk("topic")
+        outsider = DeskApplication(self.desks, lambda: DeskActor("outsider"))
+        self.assertEqual(outsider.search_desk("topic")["count"], 0)
 
     def test_memory_scopes_and_owner_ref_postfilter(self):
         paths = ["global/USER.md", "global/not-public.md", "projects/demo/memory.md",
@@ -160,8 +159,8 @@ class SearchTests(unittest.TestCase):
         memory = MemoryApplication(self.memory, lambda: MemoryActor("alice", allowed_projects=("demo",)))
         channels = SimpleNamespace(desk_api=desk, memory_api=memory)
         http = build_module_route_api(channels, Auth())
-        self.present("content/desk/a.md")
-        self.http.hits = [hit("content/desk/a.md")]
+        self.present("content/desks/alice/a.md")
+        self.http.hits = [hit("content/desks/alice/a.md")]
         status, result = asyncio.run(request(http, "GET", "/v1/desk/search?query=topic"))
         self.assertEqual((status, result["count"]), (200, 1))
         for owner in ("desk", "memory"):
@@ -172,8 +171,8 @@ class SearchTests(unittest.TestCase):
                 status, _ = asyncio.run(request(http, "GET", path + query))
                 self.assertEqual(status, 422)
         channels.desk_api = DeskApplication(self.desks, lambda: DeskActor("outsider"))
-        status, _ = asyncio.run(request(http, "GET", "/v1/desk/search?query=x"))
-        self.assertEqual(status, 403)
+        status, result = asyncio.run(request(http, "GET", "/v1/desk/search?query=x"))
+        self.assertEqual((status, result["count"]), (200, 0))
         unconfigured = OpenVikingStore()
         channels.desk_api = DeskApplication(OpenVikingDeskFactory(unconfigured, "custodian"), lambda: DeskActor("alice", founder=True))
         channels.memory_api = MemoryApplication(OpenVikingMemoryRepository(unconfigured), lambda: MemoryActor("alice"))

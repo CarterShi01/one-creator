@@ -5,6 +5,7 @@ export type Principal = (
   credential?: string;
   permissions: string[];
   permissionRevision: number;
+  accessRevision: number;
 };
 
 export interface AccountUser {
@@ -13,6 +14,7 @@ export interface AccountUser {
   session_epoch: number;
   effective_permissions: string[];
   permission_revision: number;
+  access_revision?: number;
 }
 
 export function roleToKind(role: AccountUser["role"]): Principal["kind"] {
@@ -28,6 +30,7 @@ export function principalOf(user: AccountUser, projects: string[], credential: s
     credential,
     permissions: user.effective_permissions,
     permissionRevision: user.permission_revision,
+    accessRevision: user.access_revision ?? 0,
   };
   return user.role === "owner"
     ? { kind: "founder", id: user.id, ...common }

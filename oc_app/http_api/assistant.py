@@ -70,7 +70,12 @@ async def _sse(send: Any, iterator: Iterator[dict]) -> None:
     })
     try:
         while True:
-            available, event = await asyncio.to_thread(_next, iterator)
+            try:
+                available, event = await asyncio.to_thread(_next, iterator)
+            except PermissionError:
+                # A live Authorization lookup inside the guarded iterator can
+                # terminate a stream immediately after suspension/revocation.
+                break
             if not available:
                 break
             payload = json.dumps(

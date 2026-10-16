@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 业务页经 Panel 查询 OC App；一级聊天经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-15"
 owns: [cockpit]
 ---
 
@@ -73,6 +73,8 @@ Panel 不发布本地概念目录，也不做关键词语义检索或 prompt 拼
 
 Web 使用 TanStack Query，以资源身份构造 query key。路由拥有 loading/empty/partial/unavailable/error
 边界；写后只失效受影响的 query。导航、弹层和筛选可保留在本地或 URL 中，业务对象不复制到全局 store。
+principal、permission revision 或 access revision 变化时 Desktop/Phone 清空除身份探针外的全部 query；
+logout/401 同样清理，Panel 不缓存 Account self 授权投影。
 
 ## 3. 写动作与 Agent
 
@@ -109,6 +111,10 @@ Assistant adapter 不解析 Message，Runtime Center 也不把它翻译为 Site�
 工具数、ready/degraded/unavailable/contract-drift 和最近成功。它是 Team binding 与 Runtime observation 的
 只读投影，不是 Team Resource、Machine 或修复控制台；手动刷新只重读状态。机器页面继续回答基础设施身份，
 Team 页面继续回答业务责任，两者不会因同一次 Windows 操作而合并。
+
+“成员与权限”消费 `/v1/account/access`、成员角色/Capability 与 Project Membership API，支持邀请、状态、
+Tenant Role、能力覆盖和 Project role。它仍位于既有“系统”Tab，不增加新的一级导航，也不改变“空间”、
+“知识”或 Message 的产品含义；按钮可见性只是体验，后端对 direct API 重新裁决。
 
 聊天请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。

@@ -11,7 +11,6 @@ from contexture.web import WebRequest
 
 from oc_app.platform.http import BearerAuthenticator
 from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
-from oc_app.platform.invocation.principal import caller_from_principal
 
 
 def _headers(scope: dict) -> dict[str, str]:
@@ -35,18 +34,15 @@ async def _json(send: Any, status: int, value: object) -> None:
 
 
 def _may_read(principal: Principal) -> bool:
-    claims = principal.claims
     return bool(
-        {"distribution:read", "oc:founder", "founder"} & set(principal.scopes)
-        or claims.get("founder")
-        or claims.get("credential_kind") == "account_session"
+        "distribution:read" in set(principal.scopes)
+        or principal.claims.get("credential_kind") == "account_session"
     )
 
 
 def _may_write(principal: Principal) -> bool:
     return _may_read(principal) and bool(
-        {"distribution:write-receipt", "oc:founder", "founder"} & set(principal.scopes)
-        or principal.claims.get("founder")
+        "distribution:write-receipt" in set(principal.scopes)
         or principal.claims.get("credential_kind") == "account_session"
     )
 
@@ -81,9 +77,11 @@ async def _body(receive: Any, maximum: int = 16 * 1024) -> dict:
 
 
 class DistributionHttpApplication:
-    def __init__(self, authenticate: BearerAuthenticator, api: DistributionAPI) -> None:
+    def __init__(self, authenticate: BearerAuthenticator, api: DistributionAPI,
+                 access_resolver: Any | None = None) -> None:
         self.authenticate = authenticate
         self.api = api
+        self.access_resolver = access_resolver
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         method = str(scope.get("method") or "GET").upper()
@@ -131,11 +129,19 @@ class DistributionHttpApplication:
         if principal is None:
             await _json(send, 401, {"error": "unauthorized"})
             return
+        if self.access_resolver is not None:
+            try:
+                self.access_resolver(principal.subject, principal)
+            except (PermissionError, RuntimeError) as error:
+                await _json(send, 403, {"error": str(error)})
+                return
         actor = DistributionActor(
             principal_id=principal.subject,
-            actor_ref=caller_from_principal(principal).ref,
-            may_read=_may_read(principal),
-            may_write_receipt=_may_write(principal),
+            actor_ref=f"principal://{principal.subject}",
+            may_read=True if self.access_resolver is not None else _may_read(principal),
+            may_write_receipt=(
+                True if self.access_resolver is not None else _may_write(principal)
+            ),
         )
         try:
             if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/targets/") and path.endswith("/manifest"):

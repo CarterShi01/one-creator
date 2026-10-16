@@ -21,7 +21,8 @@ from oc_app.modules.account.adapters.session_tokens import issue, verify
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.account.domain import PERMISSIONS
-from oc_app.http_api.account import LoginThrottle
+from oc_app.modules.authorization.domain.errors import AuthorizationUnavailable
+from oc_app.http_api.account import LoginThrottle, _service_error_status
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -70,9 +71,12 @@ def _token_contract(directory: str) -> None:
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
         principal = verify(token, secret=SECRET, now=1_001)
         assert principal is not None and principal.subject == "owner-a"
-        assert "oc:founder" in principal.scopes
-        assert "account.manage" in principal.claims["permissions"]
-        assert principal.claims["permission_revision"] == 1
+        assert not principal.scopes
+        assert principal.claims == {
+            "account_epoch": 1,
+            "session_epoch": 1,
+            "credential_kind": "account_session",
+        }
         assert verify(token + "x", secret=SECRET, now=1_001) is None
         assert verify(token, secret=SECRET, now=1_300) is None
         users.revoke_sessions("owner-a")
@@ -114,6 +118,9 @@ def _http_contract(directory: str) -> None:
         "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
         "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
         "OC_DESK_OWNER": "founder",
+        # This contract exercises the bounded legacy HTTP fixture.  Production
+        # hosts default to Authorization; access-v2 has dedicated live tests.
+        "OC_AUTHORIZATION_ENFORCED": "0",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
@@ -429,6 +436,7 @@ def _bootstrap_http_contract(directory: str) -> None:
         "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
         "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
         "OC_DESK_OWNER": "founder",
+        "OC_AUTHORIZATION_ENFORCED": "0",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
@@ -487,6 +495,12 @@ def _bootstrap_http_contract(directory: str) -> None:
 
 
 def check() -> None:
+    assert _service_error_status(AuthorizationUnavailable("authorization_authority_inactive")) == 503
+    assert _service_error_status(RuntimeError("owner_role_is_not_delegable")) == 422
+    assert _service_error_status(ValueError("membership_revision_conflict")) == 409
+    assert _service_error_status(PermissionError("project_not_found")) == 404
+    assert _service_error_status(PermissionError("tenant_owner_required")) == 403
+    assert _service_error_status(ValueError("invalid_tenant_role")) == 422
     throttle = LoginThrottle()
     for _ in range(8):
         throttle.fail("source-a", 1_000.0)

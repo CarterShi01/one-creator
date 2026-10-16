@@ -31,7 +31,7 @@ for (const viewport of [
     { name: "M6 memory", path: "/?v=memory&memory_view=long-term", readyText: "长期记忆" },
     { name: "M6 notebook", path: "/?v=memory&knowledge=notebook&notebook=source", readyText: "人的笔记" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },
-    { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "让当前 Agent 接入 OC" },
+    { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "给 Agent 发一句话" },
     { name: "M6 program access", path: "/?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 library", path: "/?v=memory", readyText: "在本目录查找" },
     { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "数据源健康" },

@@ -1,7 +1,7 @@
 ---
 id: "0091"
 title: "认证是唯一的权限边界 —— 退役 hand/orchestrator 双面与 partner 分级;能力无差别、数据按归属隔离"
-status: accepted
+status: superseded
 date: 2026-08-05
 deciders: [founder, architect]
 tags: [architecture, security, persona, tenancy, ownership, admission, cockpit, brain-mcp, simplification]
@@ -10,11 +10,15 @@ why: "创始人的原话:『我现在就想让系统设计和实现变的简单�
 design_refs: ["mcp", "security", "cockpit"]
 project: "one-creator"
 supersedes: "0011"
-superseded_by: null
+superseded_by: "0143"
 depends_on: ["0009", "0072"]
 related_to: ["0062", "0071", "0088", "0090"]
 kanban: ""
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0143](0143-tenant-access-v2-separates-authentication-authorization-and-resource-scope.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0091. 认证是唯一的权限边界
 

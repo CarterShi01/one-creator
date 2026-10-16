@@ -57,6 +57,8 @@ class ProjectBindingApplication:
     binding_repository: ProjectBindingRepository
     actor_ref: Callable[[], str]
     clock: Callable[[], str]
+    authorize_project: Callable[[str, str], None] | None = None
+    on_project_created: Callable[[Project], None] | None = None
 
     @staticmethod
     def validate_intent(*, root_fingerprint: str, machine_ref: str,
@@ -122,7 +124,10 @@ class ProjectBindingApplication:
         )
         owner = self.actor_ref()
         principal_id = owner.removeprefix("principal://")
-        if owner != project.owner_ref and principal_id not in set(project.members or ()):
+        if self.authorize_project is not None:
+            if operation != "create":
+                self.authorize_project(project.slug, "update")
+        elif owner != project.owner_ref and principal_id not in set(project.members or ()):
             raise PermissionError(f"project://{project.slug}")
         raw_ticket = secrets.token_hex(32)
         ticket_id = f"pbt_{secrets.token_hex(16)}"
@@ -215,6 +220,8 @@ class ProjectBindingApplication:
                     raise RuntimeError(
                         "Project identity changed before its required binding completed"
                     )
+            if self.on_project_created is not None:
+                self.on_project_created(candidate)
         applied = row.model_copy(update={"state": "applied", "receipt": normalized,
                                          "updated_at": self.clock()})
         self.binding_repository.update_ticket(applied, expected_state="issued")

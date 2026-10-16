@@ -158,6 +158,9 @@ class RuntimeCenterApplication:
         request_key = str(idempotency_key or "").strip()
         if not slug or len(slug) > 128:
             raise ValueError("Project is required")
+        if slug not in set(actor.allowed_projects):
+            raise PermissionError("Project Session is outside the authorized Project scope")
+        self.control.require_project_access(slug, "execute")
         if (self.project_allows_new_sessions is not None
                 and not self.project_allows_new_sessions(slug)):
             raise PermissionError("archived Project cannot start a new Session")
@@ -292,7 +295,10 @@ class RuntimeCenterApplication:
             return any(row.get("eligible") is True for row in page.get("workspaces", []))
         if self.project_slugs is not None:
             configured_projects = {row["project"] for row in policies["policies"]}
-            known_projects = self.project_slugs()
+            known_projects = tuple(
+                project for project in self.project_slugs()
+                if project in set(actor.allowed_projects)
+            )
             for project in known_projects:
                 if project not in configured_projects:
                     policies["policies"].append({
@@ -387,9 +393,20 @@ class RuntimeCenterApplication:
                 "errors": provider_errors,
             }
 
-        visible_projects = None if actor.founder else actor.allowed_projects
-        bindings = self.task_sessions.active(visible_projects, limit=200)
-        attempt_rows = self.attempts.recent(visible_projects, limit=200)
+        # Tenant administration never implies Project visibility. An empty
+        # membership set must remain empty, not degrade into provider-global.
+        visible_projects = frozenset(actor.allowed_projects)
+        # Repository filters are an optimization, never the authorization
+        # boundary.  Re-check every returned row so an adapter regression (or
+        # an empty-list-as-all implementation) cannot widen visibility.
+        bindings = [
+            row for row in self.task_sessions.active(tuple(visible_projects), limit=200)
+            if row.project in visible_projects
+        ]
+        attempt_rows = [
+            row for row in self.attempts.recent(tuple(visible_projects), limit=200)
+            if row.project in visible_projects
+        ]
         binding_by_session = {row.provider_session_ref: row for row in bindings}
         attempt_by_binding = {
             row.task_session_binding_id: row for row in attempt_rows
@@ -415,6 +432,10 @@ class RuntimeCenterApplication:
         # Machine is still a first-class OC fact whenever the current account
         # has explicitly linked the Provider Host to an OC Machine.
         session_host_links = self._session_host_links(actor.principal_id)
+        owned_host_refs = {
+            str(row["provider_host_ref"]) for row in session_host_links
+        }
+        hosts = [row for row in hosts if str(row.get("ref") or "") in owned_host_refs]
         machine_by_host = {
             str(row["provider_host_ref"]): str(row["machine_ref"])
             for row in session_host_links
@@ -436,7 +457,19 @@ class RuntimeCenterApplication:
         active_sessions = []
         recent_idle = 0
         for session in sessions:
-            binding = binding_by_session.get(str(session.get("ref") or ""))
+            session_ref = str(session.get("ref") or "")
+            binding = binding_by_session.get(session_ref)
+            if binding is None and session_ref:
+                # Do not reinterpret a Session bound to an inaccessible
+                # Project as an unbound/personal Session merely because the
+                # scoped bulk query correctly omitted its binding.
+                actual_binding = self.task_sessions.by_session(
+                    getattr(self.provider, "name", ""), session_ref,
+                )
+                if (actual_binding is not None
+                        and actual_binding.project not in visible_projects):
+                    continue
+                binding = actual_binding
             attempt = attempt_by_binding.get(binding.binding_id) if binding else None
             historical_attempt = bool(
                 attempt and latest_attempt_by_task.get(
@@ -451,6 +484,10 @@ class RuntimeCenterApplication:
                     continue
                 recent_idle += 1
             host_ref = str(session.get("host_ref") or "")
+            if binding is None and host_ref not in owned_host_refs:
+                # Provider inventory without an OC owner binding is
+                # quarantined, never reinterpreted as a personal Session.
+                continue
             agent = agent_by_ref.get(str(session.get("agent_ref") or ""), {})
             harness_ref = str(session.get("harness") or agent.get("harness") or "")
             harness = next((
@@ -476,7 +513,7 @@ class RuntimeCenterApplication:
                     "project": workspace.get("project") if workspace else None,
                     "task_id": None, "origin": "manual",
                 }
-            if (not actor.founder and actor.allowed_projects
+            if (context.get("project")
                     and context.get("project") not in actor.allowed_projects):
                 continue
             active_sessions.append({
@@ -782,6 +819,8 @@ class RuntimeCenterApplication:
             session_limit=bounded, session_cursor=str(cursor) if cursor else None,
         )
         selected_project = str(project or "").removeprefix("project://").strip()
+        if selected_project:
+            self.control.require_project_access(selected_project, "read")
         selected_category = str(category or "").strip().lower()
         sites = []
         for row in projection.get("sessions", []):
@@ -839,7 +878,16 @@ class RuntimeCenterApplication:
         actor = self.control.actor()
         require_permission(actor.permissions, "runtime.workbench")
         ref = self._session_ref(site_ref)
+        binding = self.task_sessions.by_session(self.provider.name, ref)
+        if binding is not None:
+            self.control.require_project_access(binding.project, "read")
         session = self.provider.get_session(ref).as_dict()
+        owned_host_refs = {
+            str(row["provider_host_ref"])
+            for row in self._session_host_links(actor.principal_id)
+        }
+        if binding is None and str(session.get("host_ref") or "") not in owned_host_refs:
+            raise PermissionError("execution site is outside the current principal scope")
         try:
             harnesses = self.provider.list_harnesses()
             capability_refs = _harness_capability_refs(session.get("harness"))
@@ -849,7 +897,6 @@ class RuntimeCenterApplication:
             }
         except RuntimeProviderError:
             session["runtime_capabilities"] = {"interrupt": None}
-        binding = self.task_sessions.by_session(self.provider.name, ref)
         attempt, historical = self._attempt_for_binding(binding)
         project = None
         workspace_ref = None
@@ -868,12 +915,12 @@ class RuntimeCenterApplication:
             if workspace:
                 project = str(workspace.get("project") or "") or None
                 workspace_ref = str(workspace.get("workspace_ref") or "") or None
-        if (binding is not None and actor.allowed_projects
-                and binding.project not in actor.allowed_projects and not actor.founder):
+        if binding is not None and binding.project not in actor.allowed_projects:
             raise PermissionError("execution site is outside the authorized Project scope")
-        if (binding is None and project and actor.allowed_projects
-                and project not in actor.allowed_projects and not actor.founder):
+        if binding is None and project and project not in actor.allowed_projects:
             raise PermissionError("execution site is outside the authorized Project scope")
+        if binding is None and project:
+            self.control.require_project_access(project, "read")
         return self._execution_site(
             session, binding=binding, attempt=attempt, historical=historical,
             project=project, workspace_ref=workspace_ref,
@@ -918,6 +965,10 @@ class RuntimeCenterApplication:
     def set_session_archived(self, session_ref: str, archived: bool = True) -> dict:
         require_permission(self.control.actor().permissions, "runtime.workbench")
         ref = str(session_ref or "").strip()
+        self.get_execution_site(f"session://omnigent/{ref}")
+        binding = self.task_sessions.by_session(self.provider.name, ref)
+        if binding is not None:
+            self.control.require_project_access(binding.project, "update")
         current = self.provider.get_session(ref)
         if current.archived is bool(archived):
             return {"changed": False, "session": current.as_dict()}

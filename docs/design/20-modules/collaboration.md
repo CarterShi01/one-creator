@@ -1,25 +1,32 @@
 ---
 doc: design
-title: "身份与协作：Account、Team、Hands、Audit"
+title: "身份与协作：Account、Authorization、Team、Hands、Audit"
 status: current
 summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
 canon_ref: modules
-last_reconciled: "2026-09-20"
-owns: [account, team, audit]
+last_reconciled: "2026-10-15"
+owns: [account, authorization, team, audit]
 ---
 
 # 身份与协作
 
 术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[canon](../glossary.md#canon)。
+[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)。
 
 ## 1. Account
 
-Account 拥有账户、session 和 credential。它签发人类、Hand 与 bootstrap 等不同 credential kind，
-在 claims 中携带项目 scope 和机器 label。认证器只验证并形成 [principal](../glossary.md#principal)；
-具体资源授权仍由目标模块执行。
+Account 只拥有账户、invite/activate/recovery、session epoch 和 credential 生命周期。它签发人类、Hand、
+Client、Architecture 与 bootstrap 等 credential kind，但不再签入 Tenant role、Capability 或 Project 列表。
+Account 表中的旧 role/permission 字段仅作 bootstrap 与迁移证据，不是运行授权 truth。
 
-## 2. Team
+## 2. Authorization
+
+Authorization 是本轮唯一新增一级 Module，拥有 Tenant、ResourceScope、Membership/Role、CapabilityAssignment、
+AccessContext/Decision 与 access revision。Account public PrincipalDirectory 是其身份状态端口；Project、Work、
+Hands、Automation 等只调用公开授权 API，不 join 私表。`Project.members` 保留为迁移证据并冻结写入，成员管理
+统一写 Authorization。最后一个 active Tenant/Project owner 由领域层保护。
+
+## 3. Team
 
 Team 的声明本身就是一棵 Contexture 对象树，而不是另外维护一张 roster 表：`Team` 根节点的每个子
 `Role` 是一个编译后的业务 `Profile`，Role 组合它掌握的 `Skill` 和可调用的 `Tool`。Profile 是“谁”的
@@ -33,7 +40,7 @@ Cockpit 查询。Team 的 active model 不包含 Squad 或运行时安装范围�
 并冻结该 Profile 的 Hand；运行时再按 ProjectWorkspace 的 Machine 精确匹配同 Hand Runner。Team selector
 只用于目录查询，不参与 Task 派发。Team 不拥有 Project Task、机器位置或 Session 完成状态。
 
-### 2.1 MCP 化适配原则
+### 3.1 MCP 化适配原则
 
 Team 把“外部能力都可以 MCP 化”作为适配方向，但不把所有概念抹成同一种节点。外部成熟方法论、命令、
 plugin、function 或 resource 可以先包装为一个职责独立、合同稳定的 MCP 服务；Team 再用自己的 Role、
@@ -62,7 +69,7 @@ Resource 或新的顶级业务 Role。
 `windows-vps-operation` 是 Team 责任，Windows VPS 是 Machine，三个 a-* 是实现；三者是正交纬度。
 DevCodex、CodeReviewerCodex 与 OfficeDocsCodex 不再直接声明 a-*。
 
-### 2.2 学习与声明治理
+### 3.2 学习与声明治理
 
 `/learn` 是高质量人工策展入口，不是后台自动学习任务。它回顾当前 Session 后把项目知识写入 Memory，
 或把 Role/Skill/Tool/绑定/下线建议写成 `team/ops/govern/create-draft`；只有明确的人类决定才调用
@@ -70,7 +77,7 @@ DevCodex、CodeReviewerCodex 与 OfficeDocsCodex 不再直接声明 a-*。
 `/learn` 与自动优化共用同一声明治理终点，但入口不同：前者由人主动策展，后者只消费显式审核过的
 Taskset。Team 不运行独立的学习周报或维护第二份学习汇总与 freshness 状态。
 
-### 2.3 Team 内部运营
+### 3.3 Team 内部运营
 
 `team/ops` 是系统内部元 Role，不是可派工 Profile。它用 `inspect / discover / develop / govern / operate`
 五个子 Role 组织渐进披露；Agent 的 Contexture Tool、Cockpit Human HTTP 和后台 Provider routine 复用
@@ -82,7 +89,7 @@ DraftDecision，最后仍由 PR/apply 修改 Contexture 声明。
 已审 Taskset、运行参数、权限上限与状态；当前支持粒度就是上游的每日时分。没有系统 cron 的部署会如实
 报告 unavailable，而不会落一条仅存在于 OC 的伪日程。
 
-## 3. Hands 与 Omnigent
+## 4. Hands 与 Omnigent
 
 Omnigent 原生拥有 Agent、Host、Harness、Session、消息、批准、终端、文件与 usage。用户在 Workbench
 手动切换 Agent，并可为同一 Agent 打开多个 Session。OC 的 Hands facade 只做受限的 inventory 和业务
@@ -94,12 +101,12 @@ Agent declaration 仅保存 executor、model、sandbox 与 Tool 连接差异；�
 生成物，不可单独维护；新增、删除或改名 Agent 不需要修改共享指令或 roster。具体 Task Role、Tool 与
 Publication 由当前 Session 和 Contexture disclosure 提供，不进入静态 bundle。
 
-## 4. Audit
+## 5. Audit
 
 Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用于追踪高影响操作和 Distribution 安装，
 不承担业务对象的当前状态查询。失败的审计写必须按调用政策显式处理，不能默默伪造成功。
 
-## 5. 边界示例
+## 6. 边界示例
 
 团队能力变更先形成 Draft，由可信主体决策后才进入运行治理；Agent 自己不能通过一条消息给自己
 增加权限。Omnigent Session 回答“交互和执行怎样”，Kanboard Task 回答“业务工作处于什么状态”，

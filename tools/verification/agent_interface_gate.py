@@ -13,6 +13,25 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 
 
+def materialized_python_sources() -> list[str]:
+    """Resolve patched runtime sources from the same lock authority as deploy."""
+    result = subprocess.run(
+        [sys.executable, "ops/source_manager.py", "path", "--environment", "core", "--id", "contexture"],
+        cwd=REPO,
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise RuntimeError(
+            "could not resolve the locked Contexture source for verification: "
+            f"{result.stderr.strip()}"
+        )
+    source = Path(result.stdout.strip()).resolve()
+    if not (source / ".oc-source.json").is_file():
+        raise RuntimeError(f"Contexture source is not a managed materialization: {source}")
+    return [str(source)]
+
+
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
@@ -125,9 +144,10 @@ def main() -> int:
     atomic_json(receipt_path, receipt)
     child_env = os.environ.copy()
     inherited_pythonpath = child_env.get("PYTHONPATH")
-    child_env["PYTHONPATH"] = (
-        str(REPO) + (os.pathsep + inherited_pythonpath if inherited_pythonpath else "")
-    )
+    python_paths = [str(REPO), *materialized_python_sources()]
+    if inherited_pythonpath:
+        python_paths.append(inherited_pythonpath)
+    child_env["PYTHONPATH"] = os.pathsep.join(python_paths)
     for label, command, timeout in commands(args.mode, report):
         print(f"\n== {label} ==", flush=True)
         started = dt.datetime.now(dt.timezone.utc)

@@ -95,16 +95,18 @@ class Tests(unittest.TestCase):
         imp.activate(plan,factory=self.factory,approved_plan_digest=plan.digest,writers_frozen=True)
         return plan
 
-    def test_frozen_eighteen_upgrade(self):
+    def test_frozen_pre_team_upgrade(self):
         schemas = registered_schemas()
         boundary = next(i for i, m in enumerate(schemas) if m.migration_id == 'team.v1')
+        # The production migration ledger is append-only: the historical Team
+        # boundary remains unchanged and new owners follow the full old prefix.
         self.assertEqual(boundary, 18)
         old = StorageRuntime(path=self.root/'old.db',migrations=schemas[:boundary])
         old.initialize()
         with old.relational.read() as c:
             before = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current = storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],5)
+        self.assertEqual(current.upgrade()['registered'],7)
         with current.relational.read() as c:
             after = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

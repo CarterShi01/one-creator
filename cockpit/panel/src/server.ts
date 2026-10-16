@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { onboardingSetup } from "./runtime-onboarding.js";
 import type { RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
@@ -9,7 +9,6 @@ import {
   SESSION_COOKIE,
   clearedCookie,
   cookieFrom,
-  createAsyncTtlCache,
   createLoginThrottle,
   sessionCookie,
 } from "./session.js";
@@ -111,22 +110,15 @@ const recoveryThrottle = createLoginThrottle();
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
-const accountPrincipalCache = createAsyncTtlCache<Principal>({
-  ttlMs: 60_000,
-  maxEntries: 1024,
-});
-
-function sessionCacheKey(token: string): string {
-  return createHash("sha256").update(token).digest("base64url");
-}
-
 function publicPrincipal(principal: Principal): {
-  kind: Principal["kind"]; id: string; permissions: string[]; permission_revision: number;
+  kind: Principal["kind"]; id: string; permissions: string[];
+  permission_revision: number; access_revision: number;
 } {
   return {
     kind: principal.kind, id: principal.id,
     permissions: principal.permissions,
     permission_revision: principal.permissionRevision,
+    access_revision: principal.accessRevision,
   };
 }
 
@@ -135,9 +127,9 @@ function publicPrincipal(principal: Principal): {
  *
  * Two steps: verify the signature to extract the claim (a pure function), then
  * check the epoch is still current — this is where kicking a user out lands.
- * The epoch query is cached for 60s, the same SLA as admission revocation.
- * Without caching, every request tunnels through; without checking it at all, a
- * kicked-out user stays logged in until the session TTL expires.
+ * Every request is revalidated against Account and Authorization. This avoids
+ * a browser-edge cache extending a suspension, role change, or project
+ * revocation after the authority revision has advanced.
  */
 /** Ask the native Account adapter to verify a password once; unreachable returns null, leaving the
  * env fallback or an honest failure. */
@@ -163,6 +155,7 @@ async function authenticateAgainstAccount(user: string, password: string): Promi
         effective_permissions: Array.isArray(u.effective_permissions)
           ? u.effective_permissions.filter((value): value is string => typeof value === "string") : [],
         permission_revision: typeof u.permission_revision === "number" ? u.permission_revision : 1,
+        access_revision: typeof u.access_revision === "number" ? u.access_revision : 0,
       },
       ...(typeof doc.session_token === "string" ? { sessionToken: doc.session_token } : {}),
     };
@@ -178,34 +171,32 @@ async function authenticateAgainstAccount(user: string, password: string): Promi
  * at read time. This replaces an env list that needed a restart to change and
  * was a second copy of the declaration layer's own truth.
  *
- * Cached for 60s. Unavailable returns empty rather than guessing: guessing too
- * much is a privilege escalation, guessing too little is only a temporarily
- * empty page plus a downstream 503, which is recoverable.
+ * Unavailable fails closed rather than guessing: stale scope is a privilege
+ * escalation, while a temporary authentication failure is recoverable.
  */
 async function accountPrincipal(cookie: string | null): Promise<Principal | null> {
   if (!cookie?.startsWith("oc1.")) return null;
-  return accountPrincipalCache.get(sessionCacheKey(cookie), async () => {
-    try {
-      const doc = await accountRequest("/v1/account/self", "GET", ACCOUNT_API, undefined, cookie);
-      if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
-      const row = doc.account as Record<string, unknown>;
-      if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
-      const user: AccountUser = {
-        id: row.id,
-        role: row.role,
-        session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
-        effective_permissions: Array.isArray(row.effective_permissions)
-          ? row.effective_permissions.filter((value): value is string => typeof value === "string") : [],
-        permission_revision: typeof row.permission_revision === "number" ? row.permission_revision : 1,
-      };
-      const projects = Array.isArray(doc.projects)
-        ? doc.projects.filter((project): project is string => typeof project === "string")
-        : [];
-      return principalOf(user, projects, cookie);
-    } catch {
-      return null;
-    }
-  });
+  try {
+    const doc = await accountRequest("/v1/account/self", "GET", ACCOUNT_API, undefined, cookie);
+    if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
+    const row = doc.account as Record<string, unknown>;
+    if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
+    const user: AccountUser = {
+      id: row.id,
+      role: row.role,
+      session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
+      effective_permissions: Array.isArray(row.effective_permissions)
+        ? row.effective_permissions.filter((value): value is string => typeof value === "string") : [],
+      permission_revision: typeof row.permission_revision === "number" ? row.permission_revision : 1,
+      access_revision: typeof row.access_revision === "number" ? row.access_revision : 0,
+    };
+    const projects = Array.isArray(doc.projects)
+      ? doc.projects.filter((project): project is string => typeof project === "string")
+      : [];
+    return principalOf(user, projects, cookie);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -566,9 +557,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 502, { error: "account_response_invalid" });
       }
       if (typeof doc.session_token !== "string") return send(res, 502, { error: "account_session_missing" });
-      if (path === "/api/password-reset") {
-        accountPrincipalCache.deleteWhere((candidate) => candidate.id === user.id);
-      }
       recoveryThrottle.reset(source);
       const admitted = principalOf(user, [], doc.session_token);
       return send(res, 200, {
@@ -584,7 +572,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "POST" && path === "/api/logout") {
-    if (cookie) accountPrincipalCache.delete(sessionCacheKey(cookie));
     return send(res, 200, { ok: true }, { "set-cookie": clearedCookie(config.login) });
   }
 
@@ -617,6 +604,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         {
           id: identity.user, role: "member", session_epoch: 1,
           effective_permissions: [], permission_revision: 0,
+          access_revision: 0,
         },
         [],
         token ?? "",
@@ -662,21 +650,38 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/my-permissions") {
     try {
-      const catalog = await accountRequest(
-        "/v1/account/permission-catalog", "GET", ACCOUNT_API, undefined, principal.credential,
+      const access = await accountRequest(
+        "/v1/account/access", "GET", ACCOUNT_API, undefined, principal.credential,
       );
-      return send(res, 200, {
-        ok: true,
-        effective_permissions: principal.permissions,
-        permission_revision: principal.permissionRevision,
-        catalog: catalog.catalog ?? null,
-      });
+      return send(res, 200, access);
     } catch (error) {
       if (error instanceof AccountApiUnreachable) {
         return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
       }
       if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
       return send(res, 502, { error: "permission_catalog_unavailable" });
+    }
+  }
+
+  const projectAccess = path.match(/^\/api\/project-access\/([a-z0-9][a-z0-9._-]{0,62})\/members$/);
+  if (projectAccess) {
+    try {
+      const body = req.method === "GET" ? undefined : await readBody(req) as Record<string, unknown>;
+      if (!new Set(["GET", "POST", "DELETE"]).has(req.method ?? "")) {
+        return send(res, 405, { error: "method_not_allowed" });
+      }
+      const value = await accountRequest(
+        `/v1/account/project-access/${projectAccess[1]}/members`,
+        req.method as "GET" | "POST" | "DELETE", ACCOUNT_API, body,
+        principal.credential,
+      );
+      return send(res, 200, value);
+    } catch (error) {
+      if (error instanceof AccountApiUnreachable) {
+        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+      }
+      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
+      return send(res, 502, { error: "project_access_unavailable" });
     }
   }
 
@@ -695,9 +700,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (path.startsWith("/api/members")) {
-    if (!hasPermission(principal, "account.manage")) {
-      return send(res, 403, { error: "permission_required", permission: "account.manage" });
-    }
     const bearer = principal.credential;
     try {
       if (req.method === "GET" && path === "/api/members") {
@@ -732,6 +734,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         "/api/members/revoke-sessions": "/v1/account/accounts/revoke-sessions",
         "/api/members/password-reset": "/v1/account/accounts/password-reset",
         "/api/members/permissions": "/v1/account/accounts/permissions",
+        "/api/members/role": "/v1/account/accounts/role",
         "/api/members/credentials/revoke": "/v1/account/accounts/credentials/revoke",
       };
       const target = upstream[path];
@@ -1675,7 +1678,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   // Capturing a thought or surfacing a conclusion is placed before the read-only
-  // gate deliberately. shared-team-v1 uses one knowledge inbox with forced
+  // gate deliberately. OC App performs the tenant policy check and preserves
   // author attribution.
   if (req.method === "POST" && path === "/api/notebook/capture") {
     const checked = acceptCapture(await readBody(req), principal);
@@ -1720,10 +1723,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   /*
-   * There is no general Partner write gate. Product capabilities are checked
-   * by their owning OC App domains, while shared-team-v1 gives every active
-   * human Account the same business corpus. The Panel never infers authority
-   * from founder/partner kind.
+   * There is no general Partner write gate. Product capabilities and resource
+   * membership are checked by OC App using live Authorization. The Panel never
+   * infers authority from founder/partner presentation kind.
    */
 
   // ── Notebook bodies, read on demand ────────────────────────────────────
@@ -1731,9 +1733,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // The page query already returned the index; bodies never enter it, so this route
   // is hit only when a person explicitly opens one entry.
   //
-  // Notes are a shared team knowledge base in shared-team-v1. Authentication
-  // is still required by the outer route boundary and author attribution is
-  // preserved on capture.
+  // Notes are tenant-scoped. Authentication is required by the outer route;
+  // OC App performs live authorization and preserves capture attribution.
   if (path === "/api/notebook/read") {
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
     const rel = (url.searchParams.get("path") ?? "").trim();

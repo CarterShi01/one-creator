@@ -113,6 +113,55 @@ def _metadata(path):
         raise SQLiteBackupError("database cannot be verified") from error
 
 
+def _access_scope_metadata(path):
+    """Bind a physical backup to its logical tenant/scope authority state."""
+    try:
+        with closing(_readonly(path, sealed=True)) as connection:
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_schema WHERE type='table'"
+                )
+            }
+            required = {
+                "oc_authorization_authority", "oc_tenant", "oc_resource_scope",
+                "oc_scope_membership", "oc_capability_assignment", "oc_access_revision",
+            }
+            if not required.issubset(tables):
+                return {"schema": "tenant-access-v2/1", "authority_state": "legacy-unscoped",
+                        "source_digest": None, "tenants": [], "scope_counts": {}}
+            authority = connection.execute(
+                "SELECT state,source_digest FROM oc_authorization_authority WHERE id=1"
+            ).fetchone()
+            tenants = [{
+                "tenant_id": row[0], "status": row[1], "revision": row[2],
+                "access_revision": row[3],
+            } for row in connection.execute(
+                "SELECT t.tenant_id,t.status,t.revision,r.revision "
+                "FROM oc_tenant t LEFT JOIN oc_access_revision r USING(tenant_id) "
+                "ORDER BY t.tenant_id"
+            ).fetchall()]
+            return {
+                "schema": "tenant-access-v2/1",
+                "authority_state": "not-started" if authority is None else authority[0],
+                "source_digest": None if authority is None else authority[1],
+                "tenants": tenants,
+                "scope_counts": {
+                    row[0]: row[1] for row in connection.execute(
+                        "SELECT scope_kind,count(*) FROM oc_resource_scope "
+                        "GROUP BY scope_kind ORDER BY scope_kind"
+                    ).fetchall()
+                },
+                "membership_count": connection.execute(
+                    "SELECT count(*) FROM oc_scope_membership"
+                ).fetchone()[0],
+                "assignment_count": connection.execute(
+                    "SELECT count(*) FROM oc_capability_assignment"
+                ).fetchone()[0],
+            }
+    except sqlite3.DatabaseError as error:
+        raise SQLiteBackupError("authorization scope metadata cannot be read") from error
+
+
 def _integrity(path):
     metadata = _metadata(path)
     return "ok", metadata["sqlite_user_version"]
@@ -172,12 +221,13 @@ def create_backup(source, destination):
                     sqlite3.connect(temporary)) as copy:
                 live.backup(copy)
             document = {
-                "schema": 1,
+                "schema": 2,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "bytes": temporary.stat().st_size,
                 "sha256": _hash(temporary),
                 "sqlite_engine_version": sqlite3.sqlite_version,
                 **_metadata(temporary),
+                "access_scope": _access_scope_metadata(temporary),
             }
             with temporary.open("rb") as stream:
                 os.fsync(stream.fileno())
@@ -212,7 +262,7 @@ def verify_backup(database, manifest=None):
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise SQLiteBackupError("backup manifest is invalid") from error
         if (not isinstance(document, dict) or type(document.get("schema")) is not int
-                or document["schema"] != 1):
+                or document["schema"] not in {1, 2}):
             raise SQLiteBackupError("unsupported backup manifest schema")
         if (type(document.get("bytes")) is not int or document["bytes"] < 0
                 or not isinstance(document.get("sha256"), str)
@@ -226,7 +276,14 @@ def verify_backup(database, manifest=None):
             # Schema 1 legacy artifacts only included user_version.
             if (key in document or key == "sqlite_user_version") and document.get(key) != value:
                 raise SQLiteBackupError("backup SQLite metadata does not match manifest")
-        return {"ok": True, "bytes": document["bytes"], "sha256": document["sha256"], **metadata}
+        if document["schema"] == 2:
+            access_scope = document.get("access_scope")
+            if not isinstance(access_scope, dict) or access_scope != _access_scope_metadata(database):
+                raise SQLiteBackupError("backup authorization scope metadata does not match database")
+        else:
+            access_scope = None
+        return {"ok": True, "bytes": document["bytes"], "sha256": document["sha256"],
+                **metadata, **({"access_scope": access_scope} if access_scope is not None else {})}
 
 
 def restore_backup(database, target, manifest=None):

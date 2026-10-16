@@ -17,4 +17,13 @@ class ResidentAssistantProvider(Protocol):
     def message(self, run_id: str, message: str, mode: str) -> dict: ...
 
 
-__all__ = ["ResidentAssistantProvider"]
+class AssistantSessionBindings(Protocol):
+    def claim(self, provider_id: str, session_id: str, tenant_id: str,
+              principal_ref: str, created_at: str) -> None: ...
+    def owned(self, provider_id: str, session_id: str, tenant_id: str,
+              principal_ref: str) -> bool: ...
+    def session_ids(self, provider_id: str, tenant_id: str,
+                    principal_ref: str) -> frozenset[str]: ...
+
+
+__all__ = ["AssistantSessionBindings", "ResidentAssistantProvider"]

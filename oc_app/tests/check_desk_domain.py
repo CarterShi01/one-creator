@@ -49,12 +49,22 @@ async def check() -> None:
             content.desks,
             actor=lambda: DeskActor("member", (), False),
         )
+        content.store.mkdir("content/desks")
+        content.store.mkdir("content/desks/member")
+        outsider.write_desk("private.txt", b"member")
+        assert outsider.read_desk("private.txt")["data"] == b"member"
         try:
-            outsider.list_desk()
-        except PermissionError as error:
-            assert "founder-only" in str(error)
+            outsider.read_desk("notes/b.txt")
+        except Exception:
+            pass
         else:
-            raise AssertionError("central private Desk was visible to a non-founder")
+            raise AssertionError("a member read the installed owner's Desk")
+        try:
+            await api.invoke_read_only("desk/read", {"path": "private.txt"})
+        except Exception:
+            pass
+        else:
+            raise AssertionError("the installed owner read another principal's Desk")
 
 
 def main() -> int:

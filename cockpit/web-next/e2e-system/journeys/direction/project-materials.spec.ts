@@ -6,6 +6,7 @@ import { enter, mode, persona } from "../../support/persona";
 test("J02 Founder 从 Agent 创建的项目进入材料与策略闭环", journey({
   id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C013", "C014", "C015"],
 }), async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

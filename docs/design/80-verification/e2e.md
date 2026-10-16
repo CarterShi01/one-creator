@@ -118,7 +118,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 
 | ID | Persona 意图 | 必须经过 | 关键持久终态 | 环境资格 |
 |---|---|---|---|---|
-| J01 | 账号准入、身份与恢复 | Admission → Account Session | 错误凭据关闭失败；深链、退出、重登和权限成立 | contract |
+| J01 | 账号准入、身份与恢复 | Admission → Account Session | 错误凭据关闭失败；深链、退出、重登和认证身份成立 | contract |
 | J02 | 方向到项目材料 | Area → Goal → Project → Intent / Memory / Documents | 项目身份、意图、记忆、文档策略和关系可恢复 | contract |
 | J15 | Cron Hermes 定时任务 | 调度身份 → 创建 → 立即运行 → 产物 → 暂停/恢复 → 修改/删除 | 任务始终由独立 Schedule Provider 承载，历史可读且删除后无幽灵排期 | contract |
 | J03 | 人工工作与 Task DAG | Task board → Work/Memory → Kanboard | Task、状态、依赖、Context 和归档一致 | contract/full |
@@ -133,9 +133,16 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | J12 | 双项目真实自动执行 | Project Task → Prefect → Runner → Pi Hand → OC MCP | 两台 Pi 各自完成 findings/acceptance；每 Task 恰好 1 Attempt/1 Session 且不换机 | full/real-agent |
 | J13 | 对话优先的执行现场控制 | Message/Execution context → Resident → OC MCP/Hands | 执行上下文进入同一 Resident 对话；首轮命令携带 target 且不由浏览器本地处理 | isolated/live |
 | J14 | 手机消息与共享现场控制 | `/m` → Message/Project Session → Resident | 390px 指令台、Message 上下文、手机创建的共享 Session 与语音关闭失败边界可恢复 | contract |
+| J16 | 多用户授权与数据隔离 | System 权限管理 → Authorization → Project/个人/组织资源 | 新成员默认无 Project；授予、撤销即时生效；A/B 与 T1/T2 不泄漏 | contract/full |
 
-contract 的最低 smoke 为 J01、J03、J08、J09；Full smoke 额外以 J11 的三机真实模型链作为发布硬门。
+contract 的最低 smoke 为 J01、J03、J08、J09、J16；Full smoke 额外以 J11 的三机真实模型链作为发布硬门。
 其余可按代码路径和风险逐步加入，但仍从同一个命令选择，不形成新的入口。桌面 Chromium 是最低持续门；
+
+J16 必须使用至少两个 Principal，并覆盖个人、Project、Tenant 三类 ResourceScope。测试不能只断言按钮隐藏：
+还要用同一活跃 Session 直调 REST/MCP，验证猜测 ID、list/search/count、缓存、流和异步重放均由服务端拒绝；
+权限或 Membership revision 更新后不得等待重新登录。当前发布允许一个部署内的多用户单 Tenant；T1/T2 用
+Authorization 领域与迁移隔离测试验证，直到所有业务 Owner 表具备 Tenant 复合键前，不在同一运行实例 seed
+两个 Tenant 的业务行。
 390px PWA 和 Firefox/WebKit 用同一 Journey 的设备 project 扩展，
 不能复制另一套业务步骤。
 

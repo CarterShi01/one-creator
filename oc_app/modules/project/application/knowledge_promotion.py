@@ -45,6 +45,7 @@ class ProjectKnowledgeApplication:
     actor: Callable[[], ProjectKnowledgeActor]
     clock: Callable[[], str]
     authorize: Callable[[str, bool], None] | None = None
+    decision_authorize: Callable[[str], None] | None = None
     messages: KnowledgePromotionMessages | None = None
 
     def propose(
@@ -137,7 +138,9 @@ class ProjectKnowledgeApplication:
                note: str = "") -> dict:
         value = self._promotion(promotion_id, write=True)
         actor = self.actor()
-        if not actor.founder:
+        if self.decision_authorize is not None:
+            self.decision_authorize(value.project)
+        elif not actor.founder:
             raise PermissionError("knowledge promotion decisions are founder-only")
         if value.revision != int(expected_revision):
             raise RuntimeError("knowledge promotion revision conflict")

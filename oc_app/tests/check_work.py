@@ -250,13 +250,13 @@ def check() -> None:
     }, "a direct archived Root link must reopen its complete historical DAG"
 
     assert app.list_tasks("secret")["tasks"] == [], (
-        "shared-team-v1 must not retain the legacy per-member project gate"
+        "tenant-access-v2 must deny a Project outside the caller's explicit scope"
     )
 
 
 def main() -> int:
     check()
-    print("Work: project board, Task DAG, derived ready and shared-team access pass")
+    print("Work: project board, Task DAG, derived ready and scoped Project access pass")
     return 0
 
 

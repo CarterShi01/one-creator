@@ -283,6 +283,7 @@ def application(provider=Provider(), prefect=None, *, session_repository=None,
     control = AutomationControlApplication(
         ControlRepository(), actor=lambda: AutomationControlActor(
             "founder", founder=True,
+            allowed_projects=("demo",),
             permissions=frozenset({"automation.manage", "runtime.workbench"}),
         ),
         project_exists=lambda project: project == "demo", team=Team(),
@@ -356,6 +357,20 @@ def check() -> None:
     }
     assert page["sessions"][1]["category"] == "resumable"
     assert page["sessions"][1]["workspace_name"] == "demo"
+
+    no_projects = application()
+    no_projects.control.actor = lambda: AutomationControlActor(
+        "principal://tenant-admin", founder=True, allowed_projects=(),
+        permissions=frozenset({"automation.manage", "runtime.workbench"}),
+    )
+    empty = no_projects.runtime_center()
+    assert empty["sessions"] == [] and empty["attempts"] == []
+    try:
+        no_projects.get_execution_site("session://omnigent/session-1")
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("tenant admin without Project membership read an execution site")
 
     sites = application().list_execution_sites(project="demo")
     assert sites["schema_version"] == "oc.execution-sites/1"

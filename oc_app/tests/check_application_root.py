@@ -116,7 +116,11 @@ async def check() -> None:
     assert all(not factory().model_may_open for factory in app.prompts)
     with tempfile.TemporaryDirectory(prefix="oc-app-root-") as directory:
         previous = os.environ.get("OC_STORAGE_ROOT")
+        previous_authorization = os.environ.get("OC_AUTHORIZATION_ENFORCED")
         os.environ["OC_STORAGE_ROOT"] = directory
+        # This is a declaration/compilation contract without an authenticated
+        # request. Live Authorization behavior has dedicated composition tests.
+        os.environ["OC_AUTHORIZATION_ENFORCED"] = "0"
         try:
             # This contract intentionally compiles against a fresh root.  The
             # read-only calls below still require the explicit SQLite lifecycle
@@ -149,6 +153,10 @@ async def check() -> None:
                 os.environ.pop("OC_STORAGE_ROOT", None)
             else:
                 os.environ["OC_STORAGE_ROOT"] = previous
+            if previous_authorization is None:
+                os.environ.pop("OC_AUTHORIZATION_ENFORCED", None)
+            else:
+                os.environ["OC_AUTHORIZATION_ENFORCED"] = previous_authorization
     roles = {node.name for node in compiled.index.roots if getattr(node, "kind", None) == "role"}
     assert roles == expected | {"oc"}, roles
     actual_tools = {ref for ref, node in compiled.index.walk() if getattr(node, "kind", None) == "tool"}

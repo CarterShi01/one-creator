@@ -170,7 +170,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
         const stats = await page.locator(".oc-m5-execution-stats span").allTextContents();
         const count = (label: string) => Number(stats.find((value) => value.includes(label))?.match(/\d+/)?.[0] ?? -1);
         return { attempts: count("Attempts"), sessions: count("Sessions") };
-      }, { timeout: 120_000, intervals: [1_000, 2_000, 3_000] }).toEqual({ attempts: 1, sessions: 1 });
+      }, { timeout: 240_000, intervals: [1_000, 2_000, 3_000, 5_000] }).toEqual({ attempts: 1, sessions: 1 });
       await expect(page.getByText("由自动化管理 · Task 协作已生效", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {

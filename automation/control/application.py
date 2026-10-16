@@ -35,6 +35,7 @@ class AutomationControlApplication:
     agent_resolver: Callable[[str], object] | None = None
     clock: Callable[[], str] = _now
     audit: Callable[[dict], object] | None = None
+    access_authorize: Callable[[str, str], None] | None = None
 
     def list_runners(self) -> dict:
         actor = self.actor()
@@ -116,7 +117,7 @@ class AutomationControlApplication:
 
     def get_project_policy(self, project: str) -> dict:
         require_permission(self.actor().permissions, "automation.manage")
-        slug = self._authorize_project(project)
+        slug = self._authorize_project(project, "read")
         policy = self.repository.policy(slug)
         return {"project": slug, "configured": policy is not None,
                 "policy": self._policy(policy) if policy else None}
@@ -124,13 +125,15 @@ class AutomationControlApplication:
     def list_project_policies(self) -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "automation.manage")
-        rows = self.repository.policies()
+        allowed = set(actor.allowed_projects)
+        rows = [row for row in self.repository.policies() if row.project in allowed]
         return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
 
     def observe_project_policies(self) -> dict:
         """Read Project automation admission without granting policy mutation."""
         require_permission(self.actor().permissions, "runtime.workbench")
-        rows = self.repository.policies()
+        allowed = set(self.actor().allowed_projects)
+        rows = [row for row in self.repository.policies() if row.project in allowed]
         return {"count": len(rows), "policies": [self._policy(row) for row in rows]}
 
     def set_project_policy(self, *, project: str, enabled: bool,
@@ -138,7 +141,7 @@ class AutomationControlApplication:
                            default_runner_ref: str | None = None,
                            expected_revision: int | None = None) -> dict:
         actor = self._automation_manager()
-        slug = self._project(project)
+        slug = self._authorize_project(project, "administer")
         current = self.repository.policy(slug)
         if current is None and expected_revision is not None:
             raise RuntimeError("Project automation policy revision conflict")
@@ -171,7 +174,7 @@ class AutomationControlApplication:
 
     def resolve_task_runner(self, project: str, assignee: str | None,
                             hand: str | None) -> AutomationResolution:
-        slug = self._project(project)
+        slug = self._authorize_project(project, "execute")
         policy = self.repository.policy(slug)
         if policy is None or not policy.enabled:
             raise RuntimeError(f"automation is not enabled for Project {slug!r}")
@@ -287,8 +290,18 @@ class AutomationControlApplication:
             raise KeyError(project)
         return slug
 
-    def _authorize_project(self, project: str) -> str:
-        return self._project(project)
+    def _authorize_project(self, project: str, action: str = "read") -> str:
+        slug = self._project(project)
+        if slug not in set(self.actor().allowed_projects):
+            raise PermissionError("Automation is outside the authorized Project scope")
+        if self.access_authorize is not None:
+            self.access_authorize(slug, action)
+        return slug
+
+    def require_project_access(self, project: str, action: str) -> str:
+        """Expose the shared project policy to composed runtime projections."""
+
+        return self._authorize_project(project, action)
 
     def _required_runner(self, runner_ref: str) -> AutomationRunner:
         row = self.repository.runner(str(runner_ref))

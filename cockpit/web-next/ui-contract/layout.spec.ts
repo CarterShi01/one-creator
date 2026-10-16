@@ -259,7 +259,10 @@ test("System Connections separates operational status, onboarding, program acces
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=onboarding");
   const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
-  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具"]);
+  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具", "成员与权限"]);
+  await expect(connections.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
+    "href", "/?v=onboarding&connection_view=members",
+  );
   await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
 
