@@ -6,6 +6,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && uv pip install --system --no-cache \
        prefect==3.8.3 \
+       fastapi==0.139.0 \
        sqlalchemy==2.0.52 \
        kanboard==1.1.8 \
        httpx==0.28.1 \

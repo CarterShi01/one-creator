@@ -10,6 +10,7 @@ RUN apt-get update \
        kanboard==1.1.8 \
        mcp==2.0.0 \
        prefect==3.8.3 \
+       fastapi==0.139.0 \
        sqlalchemy==2.0.52 \
        pydantic==2.13.4 \
        PyYAML==6.0.3 \
