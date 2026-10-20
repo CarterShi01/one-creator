@@ -22,20 +22,13 @@ function chk(desc: string, cond: boolean, got?: unknown): void {
   else fails.push(`${desc}${got === undefined ? "" : `  | got: ${JSON.stringify(got)}`}`);
 }
 
-// the upstream allowlist — the same rule as the server, replicated here so
-// it can be tested as a pure function
-const ALLOW = ["/mcp", "/bundle/", "/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1",
-  "/setup", "/setup-redirect.js", "/v1/bootstrap/", "/v1/distribution/"];
+// the server's own upstream rule over the generated public surface
+const { publicPathOf } = await import("./surface.js");
 function upstreamPathOf(rawPath: string): string | null {
-  if (!rawPath.startsWith("/")) return null;
-  if (rawPath.includes("..")) return null;
-  const bare = rawPath.split("?", 1)[0]!;
-  return (ALLOW.some((p) => (p.endsWith("/") ? bare.startsWith(p) : bare === p))
-    || bare === "/v1/account/device-authorizations"
-    || bare === "/v1/account/device-authorizations/exchange"
-    || bare === "/v1/account/hands"
-    || bare === "/v1/hands/host-links"
-    || bare === "/v1/workspaces/observe") ? rawPath : null;
+  return publicPathOf(rawPath) ? rawPath : null;
+}
+function authOf(rawPath: string): string | null {
+  return publicPathOf(rawPath)?.auth ?? null;
 }
 
 chk("放行 /mcp", upstreamPathOf("/mcp") === "/mcp");
@@ -57,6 +50,14 @@ chk("放行本机显式登记当前 Workspace", upstreamPathOf("/v1/workspaces/o
 chk("拒绝机器网关读取 Workspace 管理列表", upstreamPathOf("/v1/workspaces") === null);
 chk("拒绝 Workspace 子路径借精确路由穿透", upstreamPathOf("/v1/workspaces/observe/extra") === null);
 chk("拒绝设备授权详情穿过机器网关", upstreamPathOf("/v1/account/device-authorizations/ABCD-EFGH") === null);
+chk("放行 Client 拉 Project Binding manifest", upstreamPathOf("/v1/project-binding?ticket=t") !== null);
+chk("放行 Client 回传 Project Binding receipt", upstreamPathOf("/v1/project-binding/receipt") !== null);
+chk("放行 oc leave 撤销本机凭证", upstreamPathOf("/v1/account/credentials/hand/x-cc") !== null);
+chk("拒绝密码登录出现在公网面", upstreamPathOf("/v1/account/authenticate") === null);
+chk("Project Binding 必须经准入", authOf("/v1/project-binding") === "bearer");
+chk("安装脚本匿名放行", authOf("/oc") === "anonymous");
+chk("首次设备授权匿名放行", authOf("/v1/account/device-authorizations") === "anonymous");
+chk("/mcp 必须经准入", authOf("/mcp") === "bearer");
 chk("拒未列前缀", upstreamPathOf("/admin") === null);
 chk("拒 /mcpx(前缀不等于精确匹配)", upstreamPathOf("/mcpx") === null);
 chk("拒路径穿越", upstreamPathOf("/cockpit/../../etc/passwd") === null);

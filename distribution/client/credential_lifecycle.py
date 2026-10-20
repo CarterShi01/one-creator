@@ -58,7 +58,8 @@ def _revoke(subject: str, selected: ClientLayout) -> dict:
         with urllib.request.urlopen(request, timeout=15) as response:
             result = json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
-        if error.code != 404:
+        # A gateway that did not forward the call proves nothing was revoked.
+        if error.code != 404 or error.headers.get("x-oc-gateway") == "not-forwarded":
             raise RuntimeError(f"credential revocation failed ({error.code})") from error
         result = {"ok": True, "already_revoked": True}
     credential = _path(selected, subject)

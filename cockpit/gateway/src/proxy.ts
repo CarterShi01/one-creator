@@ -28,11 +28,10 @@ const HOP_BY_HOP = new Set([
   "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length",
 ]);
 
-/** Client-supplied credentials are stripped from generic forwarding. The
- *  admitted Bearer credential is added back only for Contexture's `/mcp`
- *  endpoint, where the OC App verifies the same principal independently;
- *  it must never reach Distribution. Every `x-oc-*` header is stripped and
- *  re-injected — these
+/** Client-supplied credentials are stripped from generic forwarding. A
+ *  well-formed Bearer credential is added back for every forwarded path, so
+ *  the OC App verifies the same principal independently; cookies never pass.
+ *  Every `x-oc-*` header is stripped and re-injected — these
  *  four headers are the gateway's own assertion, and a caller must never be
  *  able to forge them.
  *

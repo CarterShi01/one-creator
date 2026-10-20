@@ -67,6 +67,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-resident-assistant", [py, "-m", "oc_app.tests.check_assistant_domain"], 180),
         ("oc-app-resident-assistant-http", [py, "-m", "oc_app.tests.check_assistant_http"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
+        ("public-gateway-surface", [py, "-m", "oc_app.tests.check_public_surface"], 60),
         ("account-credentials", [py, "-m", "oc_app.tests.check_account_credentials"], 180),
         ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),
         ("resident-hermes-topology", [py, "-m", "oc_app.tests.check_resident_hermes_topology"], 180),

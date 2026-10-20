@@ -18,6 +18,9 @@ class ApiRoute:
     operation: str
     status: int = 200
     adapter: str = "kwargs"
+    #: Reachable through the public machine gateway. The gateway allowlist is
+    #: generated from this flag; see ``public_surface.py``.
+    public: bool = False
 
     @property
     def read_only(self) -> bool:
@@ -80,8 +83,10 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/project-knowledge/promotions", "project_api", "propose_knowledge", 201),
     ApiRoute("POST", "/v1/project-knowledge/decision", "project_api", "decide_knowledge_promotion"),
     ApiRoute("POST", "/v1/project-knowledge/receipt", "project_api", "record_knowledge_promotion_receipt"),
-    ApiRoute("GET", "/v1/project-binding", "project_api", "get_binding_manifest"),
-    ApiRoute("POST", "/v1/project-binding/receipt", "project_api", "record_binding_receipt"),
+    # The installed OC Client fetches the manifest and returns the receipt.
+    ApiRoute("GET", "/v1/project-binding", "project_api", "get_binding_manifest", public=True),
+    ApiRoute("POST", "/v1/project-binding/receipt", "project_api", "record_binding_receipt",
+             public=True),
     ApiRoute("POST", "/v1/goals", "goal_api", "upsert_goal", 201),
     ApiRoute("POST", "/v1/areas", "goal_api", "upsert_area", 201),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
@@ -183,8 +188,9 @@ HUMAN_ROUTES = (
 # this non-MCP surface; HandsApplication validates the Provider Host plus the
 # declared OC Machine before writing the link.
 HANDS_CONTROL_ROUTES = (
-    ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host"),
-    ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace"),
+    ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host", public=True),
+    ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace",
+             public=True),
 )
 
 __all__ = ["ApiRoute", "HANDS_CONTROL_ROUTES", "HUMAN_ROUTES"]

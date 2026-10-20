@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { config } from "./config.js";
 import { identityOf, proxy } from "./proxy.js";
+import { publicPathOf } from "./surface.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 
 /**
@@ -43,33 +44,17 @@ const ADMISSION = {
   guardedElsewhere: true,
 };
 
-/** The upstream path allowlist — only these prefixes may be forwarded,
- preventing the gateway from becoming an arbitrary SSRF pivot. */
-function upstreamOf(rawPath: string): { base: string; path: string } | null {
-  // takes only the path and query, discarding any scheme or host-shaped
-  // input to block an absolute URL from being smuggled through
-  if (!rawPath.startsWith("/")) return null;
-  if (rawPath.includes("..")) return null;
-  const bare = rawPath.split("?", 1)[0]!;
-  if (bare === "/mcp" || bare === "/oc" || bare === "/oc.ps1"
-      || bare === "/oc-codex.ps1" || bare === "/oc-mcp.ps1" || bare === "/setup"
-      || bare === "/setup-redirect.js" || bare.startsWith("/bundle/")
-      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/oc.ps1"
-      || bare === "/v1/bootstrap/oc-codex.ps1" || bare === "/v1/bootstrap/oc-mcp.ps1"
-      || bare === "/v1/bootstrap/sessions"
-      || bare === "/v1/account/device-authorizations"
-      || bare === "/v1/account/device-authorizations/exchange"
-      || bare === "/v1/account/hands"
-      || bare === "/v1/hands/host-links"
-      || bare === "/v1/workspaces/observe"
-      || bare.startsWith("/v1/distribution/")) return { base: config.appUrl, path: rawPath };
-  return null;
-}
-
-function deny(res: ServerResponse, code: number, error: string): void {
-  res.writeHead(code, { "content-type": "application/json" });
+function deny(
+  res: ServerResponse, code: number, error: string,
+  headers: Record<string, string> = {},
+): void {
+  res.writeHead(code, { "content-type": "application/json", ...headers });
   res.end(JSON.stringify({ error }));
 }
+
+/** Marks a 404 the gateway produced itself, so a Client never mistakes "not
+ forwarded" for the App's "not found" (e.g. an already revoked credential). */
+const NOT_FORWARDED = { "x-oc-gateway": "not-forwarded" };
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const path = req.url ?? "/";
@@ -80,17 +65,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
 
-  const upstream = upstreamOf(path);
-  if (!upstream) return deny(res, 404, "not found");
+  const entry = publicPathOf(path);
+  if (!entry) return deny(res, 404, "not found", NOT_FORWARDED);
 
-  const bare = path.split("?", 1)[0];
-  if (bare === "/oc" || bare === "/oc.ps1" || bare === "/oc-codex.ps1"
-      || bare === "/oc-mcp.ps1" || bare === "/setup" || bare === "/setup-redirect.js"
-      || bare === "/v1/bootstrap/oc" || bare === "/v1/bootstrap/oc.ps1"
-      || bare === "/v1/bootstrap/oc-codex.ps1" || bare === "/v1/bootstrap/oc-mcp.ps1"
-      || bare === "/v1/account/device-authorizations"
-      || bare === "/v1/account/device-authorizations/exchange") {
-    await proxy(req, res, upstream.path, { hand: "anonymous", user: "" }, config, upstream.base);
+  if (entry.auth === "anonymous") {
+    await proxy(req, res, path, { hand: "anonymous", user: "" }, config, config.appUrl);
     return;
   }
 
@@ -103,8 +82,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   await proxy(
-    req, res, upstream.path, identityOf(token, config, identity),
-    config, upstream.base,
+    req, res, path, identityOf(token, config, identity),
+    config, config.appUrl,
   );
 }
 

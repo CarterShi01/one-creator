@@ -32,6 +32,26 @@ class ModuleQueryHttpApplication:
         return False
 
 
+_DISTRIBUTION_PATHS = frozenset({
+    "/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1", "/setup", "/setup-redirect.js",
+    "/v1/bootstrap/oc", "/v1/bootstrap/oc.ps1", "/v1/bootstrap/oc-codex.ps1",
+    "/v1/bootstrap/oc-mcp.ps1",
+})
+
+
+def path_owner(path: str) -> str | None:
+    """Name the path-dispatched application for ``path``, if any.
+
+    Shared with the public-surface contract so a gateway entry is proven to
+    reach a real App handler by the same rule the App routes with.
+    """
+    if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
+        return "account"
+    if path in _DISTRIBUTION_PATHS or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
+        return "distribution"
+    return None
+
+
 @dataclass(slots=True)
 class HttpApiApplication:
     """Own all human/general HTTP routing; expose one mount to the Host."""
@@ -54,10 +74,11 @@ class HttpApiApplication:
             return True
         if await self.module_queries.try_handle(scope, send):
             return True
-        if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
+        owner = path_owner(path)
+        if owner == "account":
             await self.account(scope, receive, send)
             return True
-        if path in {"/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1", "/setup", "/setup-redirect.js", "/v1/bootstrap/oc", "/v1/bootstrap/oc.ps1", "/v1/bootstrap/oc-codex.ps1", "/v1/bootstrap/oc-mcp.ps1"} or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
+        if owner == "distribution":
             await self.distribution(scope, receive, send)
             return True
         if await self.assistant.try_handle(scope, receive, send):
