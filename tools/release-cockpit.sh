@@ -145,6 +145,14 @@ load_required_env OC_KANBOARD_API_TOKEN
 load_required_env OC_APP_PUBLIC_URL
 load_required_env OC_STORAGE_ROOT
 
+# Use the repository-locked Contexture source for every release-time OC App
+# import.  The developer virtualenv may contain an older compatible package,
+# but release composition must match the source lock used by builds and gates.
+CONTEXTURE_SRC="$(uv run python ops/source_manager.py path --id contexture)"
+[ -f "$CONTEXTURE_SRC/contexture/__init__.py" ] || \
+  die "locked Contexture source is unavailable: $CONTEXTURE_SRC"
+export PYTHONPATH="$CONTEXTURE_SRC${PYTHONPATH:+:$PYTHONPATH}"
+
 if [ "$VERIFY" = 1 ]; then
   log "full serial verification (--verify)"
   export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"

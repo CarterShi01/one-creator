@@ -58,6 +58,8 @@ def check() -> None:
     assert "oc-hermes-cockpit" in release  # explicit one-time retirement
     assert "oc-runner-hermes" not in release
     assert "omnigent-server" in release and "oc-work-automation" in release
+    assert "source_manager.py path --id contexture" in release
+    assert 'export PYTHONPATH="$CONTEXTURE_SRC${PYTHONPATH:+:$PYTHONPATH}"' in release
 
 
 def main() -> int:
