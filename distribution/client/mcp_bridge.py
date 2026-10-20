@@ -17,9 +17,9 @@ import urllib.request
 from pathlib import Path
 
 try:
-    from .connection import ConnectionRegistry
+    from .connection import HAND_ALIASES, ConnectionRegistry
 except ImportError:  # Executed directly from a source checkout during migration.
-    from connection import ConnectionRegistry
+    from connection import HAND_ALIASES, ConnectionRegistry
 
 
 def _client_home() -> Path:
@@ -35,7 +35,9 @@ def _connection(hand: str, surface: str = "runtime") -> tuple[str, str]:
             registry.endpoint(surface) + "/architecture/mcp",
             registry.token(hand, surface=surface, allow_legacy=False),
         )
-    return registry.endpoint() + "/mcp", registry.token(hand)
+    return registry.endpoint() + "/mcp", registry.token(
+        hand, allow_legacy=hand not in {"mcp", "generic-mcp"},
+    )
 
 
 def _events(body: bytes, content_type: str) -> list[bytes]:
@@ -147,7 +149,7 @@ def _initialize_retry_delay(attempt: int) -> float:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="oc mcp proxy")
     parser.add_argument("--hand", default="claude-code",
-                        choices=("cc", "claude-code", "codex", "hermes"))
+                        choices=tuple(HAND_ALIASES))
     parser.add_argument("--surface", default="runtime",
                         choices=("runtime", "architecture"))
     args = parser.parse_args(argv)

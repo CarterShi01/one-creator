@@ -1035,7 +1035,7 @@ cmd_sync() {
     found=1; hand="$target"; [ "$target" != claude-code ] || hand=cc
     token="$(_client_credential "$target")" || {
       echo "✗ $target 缺少 workload credential；在 Agent 内运行 /oc repair" >&2; return 1; }
-    if [ "$adapter_mode" = external ]; then
+    if [ "$adapter_mode" = external ] || [ "$target" = mcp ]; then
       echo "· sync $target Hand adapter 由宿主平台层完成"
       continue
     fi
@@ -1096,7 +1096,7 @@ cmd_doctor() {
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
   if [ "$hand" = pi ]; then
     echo "  Agent 接口:✓ Pi 由 OC 运行现场管理，无需本机 MCP adapter"
-  elif [ "$adapter_mode" = external ]; then
+  elif [ "$adapter_mode" = external ] || [ "$target" = mcp ]; then
     echo "  装备 release:宿主平台 adapter 管理"
   elif [ -f "$state" ]; then
     echo "  装备 release:$(python3 -c "import json;print(json.load(open('$state')).get('release_digest','?'))" 2>/dev/null || echo '?')"
@@ -1107,7 +1107,7 @@ cmd_doctor() {
   # Codex 注册表没有”或“注册存在但链路死”的假绿。
   if [ "$hand" = pi ]; then
     :
-  elif [ "$adapter_mode" = external ]; then
+  elif [ "$adapter_mode" = external ] || [ "$target" = mcp ]; then
     echo "  Agent 接口:✓ 等待宿主平台 adapter 原生校验"
   elif [ -n "$root" ] && [ -f "$state" ]; then
     case "$hand" in
@@ -1137,8 +1137,8 @@ cmd_doctor() {
     [ -n "$desired" ] || continue
     state="$HOME/.oc/client/installations/$desired/user.json"
     credential="$HOME/.oc/client/credentials/hands/$desired"
-    if { [ "$adapter_mode" = external ] || [ -f "$state" ]; } && [ -s "$credential" ]; then
-      if [ "$adapter_mode" = external ]; then
+    if { [ "$adapter_mode" = external ] || [ "$desired" = mcp ] || [ -f "$state" ]; } && [ -s "$credential" ]; then
+      if [ "$adapter_mode" = external ] || [ "$desired" = mcp ]; then
         echo "    ✓ $desired (host adapter + scoped credential)"
       else
         echo "    ✓ $desired (ledger + scoped credential)"
@@ -1203,16 +1203,6 @@ _revoke_subject() {
     python3 -m distribution.client.credential_lifecycle "$1" >/dev/null
 }
 
-_forget_target() {
-  local target="$1" state="$HOME/.oc/client/targets.json"
-  [ -f "$state" ] || return 0
-  python3 - "$state" "$target" <<'PY'
-import json,os,pathlib,sys
-p=pathlib.Path(sys.argv[1]);rows=[x for x in json.loads(p.read_text()) if x!=sys.argv[2]]
-t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(rows,sort_keys=True)+"\n");os.chmod(t,0o600);os.replace(t,p)
-PY
-}
-
 cmd_leave() {
   # oc leave —— Client install 的逆动词。**只读账本**:装的时候写下什么就摘什么,
   # 外加 target 描述符声明的运行期路径(账本天然claim不到,因为不是 apply 写的)。
@@ -1246,7 +1236,16 @@ EOF
     if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
       cmd_omnigent leave --force || failed=1
     fi
-    _revoke_subject client-device || failed=1
+    # Sweep the current index under one lock: a Hand may have been registered
+    # after the targets snapshot above. Keep the Client if recovery is pending.
+    if [ "$failed" = 0 ]; then
+      PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
+        python3 -m distribution.client.credential_lifecycle --all >/dev/null || failed=1
+    fi
+    if [ "$failed" != 0 ]; then
+      echo "⚠ 凭据清理未完成；保留 Client 与恢复记录，请解决后重试。" >&2
+      return 1
+    fi
     if [ -f "$client_state" ]; then
       PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
         python3 -m distribution.client.managed_units remove \
@@ -1267,13 +1266,12 @@ EOF
     *) echo "✗ 未检测到 MCP Agent —— 用 --hand cc|codex|mcp 指定" >&2; return 1 ;;
   esac
   state="${OC_INSTALL_STATE:-$HOME/.oc/client/installations/$target/user.json}"
-  if [ "$(_hand_adapter_mode)" = external ]; then
+  if [ "$(_hand_adapter_mode)" = external ] || [ "$target" = mcp ]; then
     if [ "$yes" = 0 ]; then
       echo "dry-run: remove host-managed $target adapter and revoke its scoped credential"
       return 0
     fi
     if _revoke_subject "$target"; then
-      _forget_target "$target"
       echo "✅ 已离开($target)；宿主平台层将摘除原生注册。"
       return 0
     fi
@@ -1315,9 +1313,7 @@ EOF
   fi
   python3 "$remover" "$@" --yes || return 1
   _native_deregister "$target" "$root" "$native_registration"
-  if _revoke_subject "$target"; then
-    _forget_target "$target"
-  else
+  if ! _revoke_subject "$target"; then
     echo "⚠ 本地 adapter 已摘除，但 $target credential 吊销失败；保留在 Client state 供重试" >&2
     return 1
   fi
@@ -1325,11 +1321,16 @@ EOF
 }
 
 cmd_mcp() {
-  [ "${1:-}" = proxy ] || { echo "用法:oc mcp proxy --hand cc|codex|mcp" >&2; return 64; }
+  local action="${1:-}" module
+  case "$action" in
+    proxy) module=mcp_bridge ;;
+    register) module=mcp_registration ;;
+    *) echo "用法:oc mcp proxy --hand cc|codex|mcp | oc mcp register" >&2; return 64 ;;
+  esac
   shift
   local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
   [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
-  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m distribution.client.mcp_bridge "$@"
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m "distribution.client.$module" "$@"
 }
 
 _omnigent_client_root() {

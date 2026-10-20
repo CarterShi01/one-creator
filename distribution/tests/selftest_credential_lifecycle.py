@@ -25,6 +25,7 @@ def main() -> int:
         atomic_private_write(layout.root / "app-base-url", b"https://oc.example\n")
         atomic_private_write(layout.root / "credentials" / "client-device", b"manager\n")
         atomic_private_write(layout.root / "credentials" / "hands" / "claude-code", b"hand\n")
+        atomic_private_write(layout.root / "targets.json", b'["claude-code", "mcp"]')
         atomic_private_write(
             layout.root / "credentials" / "architecture" / "codex", b"architecture\n"
         )
@@ -48,6 +49,7 @@ def main() -> int:
         assert not (layout.root / "credentials" / "hands" / "claude-code").exists()
         index = json.loads((layout.root / "credentials" / "index.json").read_text())
         assert "claude-code" not in index["credentials"] and "client-device" in index["credentials"]
+        assert json.loads((layout.root / "targets.json").read_text()) == ["mcp"]
         assert captured[0][0].endswith("/v1/account/credentials/hand/laptop-cc")
         assert captured[0][1]["Authorization"] == "Bearer manager"
         with patch("urllib.request.urlopen", opened):

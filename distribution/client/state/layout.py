@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,4 +68,21 @@ def atomic_private_write(path: Path, body: bytes) -> None:
             pass
 
 
-__all__ = ["ClientLayout", "atomic_private_write"]
+@contextmanager
+def credential_lock(layout: ClientLayout):
+    """Serialize Client credential edits on Linux/macOS (Windows uses WSL)."""
+    import fcntl
+
+    path = layout.root / "credentials" / ".lock"
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "rb") as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(stream, fcntl.LOCK_UN)
+
+
+__all__ = ["ClientLayout", "atomic_private_write", "credential_lock"]

@@ -62,15 +62,15 @@ class ConnectionRegistry:
     def resolve(cls, root: str | Path | None = None) -> "ConnectionRegistry":
         return cls(ClientLayout.resolve(root))
 
-    def endpoint(self, surface: str = "runtime") -> str:
+    def endpoint(self, surface: str = "runtime", *, allow_environment: bool = True) -> str:
         if surface not in {"runtime", "architecture"}:
             raise ClientConnectionError(f"unknown OC surface: {surface!r}")
         if surface == "architecture":
-            value = os.environ.get("OC_ARCHITECTURE_BASE_URL") or _private_value(
+            value = (os.environ.get("OC_ARCHITECTURE_BASE_URL") if allow_environment else None) or _private_value(
                 self.layout.root / "architecture-base-url"
             )
         else:
-            value = os.environ.get("OC_APP_BASE_URL") or _private_value(
+            value = (os.environ.get("OC_APP_BASE_URL") if allow_environment else None) or _private_value(
                 self.layout.root / "app-base-url"
             )
         if not value.startswith(("http://", "https://")):

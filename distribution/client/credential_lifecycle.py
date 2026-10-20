@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .connection import ConnectionRegistry
 from .state import ClientLayout
-from .state.layout import atomic_private_write
+from .state.layout import atomic_private_write, credential_lock
 
 
 def _index(layout: ClientLayout) -> dict:
@@ -32,15 +32,25 @@ def _path(layout: ClientLayout, subject: str) -> Path:
 
 def revoke(subject: str, *, layout: ClientLayout | None = None) -> dict:
     selected = (layout or ClientLayout.resolve()).ensure()
+    with credential_lock(selected):
+        return _revoke(subject, selected)
+
+
+def _revoke(subject: str, selected: ClientLayout) -> dict:
+    if subject in {"mcp", "client-device"} and (
+        selected.root / "credentials/mcp-registration-pending.json"
+    ).exists():
+        raise RuntimeError("MCP registration is pending; resume or resolve issuance before leaving")
     value = _index(selected)
     row = (value.get("credentials") or {}).get(subject)
     if not isinstance(row, dict):
+        _forget_target(selected, subject)
         return {"ok": True, "subject": subject, "state": "absent"}
     manager = ConnectionRegistry(selected).token(
         "client-device", allow_legacy=False, allow_environment=False,
     )
     kind, label = str(row.get("kind") or ""), str(row.get("label") or "")
-    url = (ConnectionRegistry(selected).endpoint() + "/v1/account/credentials/"
+    url = (ConnectionRegistry(selected).endpoint(allow_environment=False) + "/v1/account/credentials/"
            + urllib.parse.quote(kind, safe="") + "/" + urllib.parse.quote(label, safe=""))
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + manager},
                                      method="DELETE")
@@ -59,14 +69,27 @@ def revoke(subject: str, *, layout: ClientLayout | None = None) -> dict:
     value["credentials"].pop(subject, None)
     atomic_private_write(selected.root / "credentials" / "index.json",
                          (json.dumps(value, indent=2, sort_keys=True) + "\n").encode())
+    _forget_target(selected, subject)
     return {"ok": True, "subject": subject, "state": "revoked", **result}
+
+
+def _forget_target(layout: ClientLayout, subject: str) -> None:
+    path = layout.root / "targets.json"
+    if not path.exists():
+        return
+    targets = json.loads(path.read_text(encoding="utf-8"))
+    if subject in targets:
+        atomic_private_write(path, (json.dumps([t for t in targets if t != subject]) + "\n").encode())
 
 
 def revoke_all(*, layout: ClientLayout | None = None) -> list[dict]:
     selected = (layout or ClientLayout.resolve()).ensure()
-    subjects = list((_index(selected).get("credentials") or {}).keys())
-    subjects.sort(key=lambda item: item == "client-device")
-    return [revoke(subject, layout=selected) for subject in subjects]
+    with credential_lock(selected):
+        if (selected.root / "credentials/mcp-registration-pending.json").exists():
+            raise RuntimeError("MCP registration is pending; resolve issuance before leaving")
+        subjects = list((_index(selected).get("credentials") or {}).keys())
+        subjects.sort(key=lambda item: item == "client-device")
+        return [_revoke(subject, selected) for subject in subjects]
 
 
 def main(argv: list[str] | None = None) -> int:

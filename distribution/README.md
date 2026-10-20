@@ -29,6 +29,24 @@ macOS Codex 桌面应用走相同 bootstrap 和 Codex target adapter。adapter �
 未知宿主使用 `mcp` Hand；核心生成 `oc.host-mcp-registration/1` 描述，由当前 Agent 只转换配置位置
 与格式，无需增加新的认证、凭据或代理实现。
 
+### 已接入机器追加 Copilot / 通用 MCP 宿主
+
+已完成设备授权的机器使用 `oc mcp register`，不要再次执行 `bootstrap`。
+该命令使用既有 Client 管理凭据签发独立 `mcp` Hand，只增补 targets 和凭据索引，保留
+Claude/Codex 凭据、运行连接以及原有 adapter mode。重复执行不会重新签发有效凭据；
+进程中断后可从私有 journal 恢复。若签发结果不明确，命令停止而非静默轮换凭据。
+
+命令输出不含密钥的 `oc.host-mcp-registration/1` 声明。VS Code/Copilot 将其 transport
+映射为用户级 MCP 配置的 `servers.oc-app`（VS Code 格式）；不要把 token 放进配置。
+Windows 的 stdio 命令使用 `wsl.exe -d Ubuntu --exec`，再启动 WSL 中的 OC Client，
+参数为 `mcp proxy --hand mcp`；发行版名称以本机实际安装为准。
+注册后必须验证 initialize、tools/list 和一个只读调用，不能只验证声明文件存在。
+这仅接通 MCP 工具，不会把当前 Copilot 对话注册为受管 Omnigent Session。
+
+发布桥接修改时须重建并发布 Client bundle；客户端 `oc sync` 才能取得修复。
+未发布前的本机验证可将标准 bundle 安装到独立 lib 根及独立安装账本，在 MCP 启动进程
+设置 `OC_CLIENT_LIB_ROOT` 指向该根；不要修改共享安装文件，也不要对该验证根运行远端 sync。
+
 连接后，普通用户只使用 OC 入口显式启动受管现场：`oc agent pi`、`oc agent codex` 或
 `oc agent claude`；三者默认都新建现场。只有显式传入 `--resume [SESSION]` 才恢复已有现场；
 Codex 也兼容 `oc agent codex resume [SESSION]`。OC 只把这些入口转换成 Omnigent 公开的

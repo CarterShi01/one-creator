@@ -103,7 +103,8 @@ def main() -> int:
         try:
             # Contexture cold compilation can cross 16 seconds when frontend
             # verification is active on the same workstation.
-            for _ in range(400):
+            deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "40"))
+            while time.monotonic() < deadline:
                 try:
                     urllib.request.urlopen(base + "/health/live", timeout=1).read()
                     break
@@ -197,6 +198,40 @@ def main() -> int:
                 text=True, capture_output=True, timeout=60,
             )
             assert synced.returncode == 0 and "noop" in synced.stdout, synced.stderr + synced.stdout
+            # An already-enrolled native Claude install can add Copilot's generic
+            # Hand without a second bootstrap, token rotation, or mode switch.
+            preserved = {name: (client / name).read_bytes() for name in (
+                "credentials/client-device", "credentials/hands/claude-code",
+                "hand-adapter-mode", "principal-ref", "machine-ref", "desired.json",
+            )}
+            prior_index = json.loads((client / "credentials/index.json").read_text())
+            for _ in range(2):
+                registered = subprocess.run(
+                    [str(launcher), "mcp", "register"], cwd=project, env=agent_env,
+                    text=True, capture_output=True, timeout=30,
+                )
+                assert registered.returncode == 0, registered.stderr
+                declaration = json.loads(registered.stdout)
+                assert declaration["transport"]["args"] == ["mcp", "proxy", "--hand", "mcp"]
+            for name, original in preserved.items():
+                assert (client / name).read_bytes() == original, name
+            current_index = json.loads((client / "credentials/index.json").read_text())
+            assert all(current_index["credentials"][key] == value
+                       for key, value in prior_index["credentials"].items())
+            assert json.loads((client / "targets.json").read_text()) == ["claude-code", "mcp"]
+            generic_agent = subprocess.run(
+                [str(launcher), *declaration["transport"]["args"]], cwd=project, env=agent_env,
+                input="".join(json.dumps(row) + "\n" for row in messages),
+                text=True, capture_output=True, timeout=30,
+            )
+            assert generic_agent.returncode == 0, generic_agent.stderr
+            assert all("result" in json.loads(line) for line in generic_agent.stdout.splitlines())
+            synced = subprocess.run(
+                [str(launcher), "sync"], cwd=project, env=agent_env,
+                text=True, capture_output=True, timeout=60,
+            )
+            assert synced.returncode == 0, synced.stderr + synced.stdout
+            assert "mcp Hand adapter 由宿主平台层完成" in synced.stdout
             retired = subprocess.run(
                 [str(launcher), "join", "forbidden"], cwd=project, env=agent_env,
                 text=True, capture_output=True,
@@ -332,6 +367,16 @@ def main() -> int:
                 "command": str(generic_home / ".local" / "bin" / "oc"),
                 "args": ["mcp", "proxy", "--hand", "mcp"],
             }
+            generic_agent = subprocess.run(
+                [registration["transport"]["command"], *registration["transport"]["args"]],
+                cwd=project, env=generic_env,
+                input="".join(json.dumps(row) + "\n" for row in messages),
+                text=True, capture_output=True, timeout=30,
+            )
+            assert generic_agent.returncode == 0, generic_agent.stderr
+            replies = [json.loads(line) for line in generic_agent.stdout.splitlines()]
+            assert [reply["id"] for reply in replies] == [1, 2], replies
+            assert all("result" in reply for reply in replies), replies
             generic_doctor = subprocess.run(
                 [str(generic_home / ".local" / "bin" / "oc"), "doctor"],
                 cwd=project, env=generic_env, text=True, capture_output=True, timeout=30,

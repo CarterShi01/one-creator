@@ -20,11 +20,12 @@ class Handler(BaseHTTPRequestHandler):
     seen: list[dict] = []
     requests = 0
     transient_initialize_failures = 1
+    hand_token = "private-hand-token"
 
     def do_POST(self) -> None:  # noqa: N802
         Handler.requests += 1
         expected = {
-            "/mcp": "private-hand-token",
+            "/mcp": Handler.hand_token,
             "/architecture/mcp": "private-architecture-token",
         }
         assert self.path in expected
@@ -63,6 +64,7 @@ def main() -> int:
     Handler.seen = []
     Handler.requests = 0
     Handler.transient_initialize_failures = 1
+    Handler.hand_token = "private-hand-token"
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -94,6 +96,9 @@ def main() -> int:
             }
             environment.pop("OC_TOKEN", None)
             environment.pop("OC_APP_BASE_URL", None)
+            environment.pop("OC_CLIENT_HOME", None)
+            environment.pop("OC_ARCHITECTURE_TOKEN", None)
+            environment.pop("OC_ARCHITECTURE_BASE_URL", None)
             result = subprocess.run(
                 [sys.executable, "-m", "distribution.client.mcp_bridge"], cwd=ROOT,
                 env=environment, input="".join(json.dumps(row) + "\n" for row in messages),
@@ -117,6 +122,38 @@ def main() -> int:
             replies = [json.loads(line) for line in result.stdout.splitlines()]
             assert [row["id"] for row in replies] == [1, 2]
             assert Handler.seen[0]["body"]["method"] == "initialize"
+
+            # Exercise the exact generic-host CLI, not just its JSON declaration.
+            credential = client / "credentials" / "hands" / "mcp"
+            credential.write_text("private-mcp-token\n", encoding="utf-8")
+            credential.chmod(0o600)
+            Handler.hand_token = "private-mcp-token"
+            for hand in ("mcp", "generic-mcp"):
+                Handler.seen = []
+                result = subprocess.run(
+                    [sys.executable, "-m", "distribution.client.mcp_bridge", "--hand", hand],
+                    cwd=ROOT, env=environment,
+                    input="".join(json.dumps(row) + "\n" for row in messages),
+                    text=True, capture_output=True, timeout=10,
+                )
+                assert result.returncode == 0, result.stderr
+                replies = [json.loads(line) for line in result.stdout.splitlines()]
+                assert all("result" in row for row in replies), replies
+                assert [row["id"] for row in replies] == [1, 2]
+                assert Handler.seen[1]["session"] == "session-1"
+                assert "private-mcp-token" not in result.stdout + result.stderr
+            credential.unlink()
+            legacy = client / "credentials" / "access-token"
+            legacy.write_text("private-mcp-token\n", encoding="utf-8")
+            legacy.chmod(0o600)
+            before = Handler.requests
+            result = subprocess.run(
+                [sys.executable, "-m", "distribution.client.mcp_bridge", "--hand", "mcp"],
+                cwd=ROOT, env=environment, input=json.dumps(messages[0]) + "\n",
+                text=True, capture_output=True, timeout=10,
+            )
+            assert "error" in json.loads(result.stdout)
+            assert Handler.requests == before, "generic MCP must not fall back to legacy credentials"
     finally:
         server.shutdown()
         server.server_close()
