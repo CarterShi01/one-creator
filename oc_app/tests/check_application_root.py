@@ -17,7 +17,7 @@ async def check() -> None:
     expected = {
         "audit", "desk", "goal", "infrastructure", "memory", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
-        "account", "schedule", "information", "message",
+        "account", "schedule", "information", "message", "oc",
     }
     expected_tools = {
         "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
@@ -112,8 +112,9 @@ async def check() -> None:
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)
-    assert {factory().name for factory in app.prompt_roots} == {"oc"}
-    assert all(not factory().model_may_open for factory in app.prompts)
+    # Commands are Agent-reachable; the person keeps the named Prompt door.
+    assert not app.prompt_roots
+    assert all(factory().model_may_open for factory in app.prompts)
     with tempfile.TemporaryDirectory(prefix="oc-app-root-") as directory:
         previous = os.environ.get("OC_STORAGE_ROOT")
         previous_authorization = os.environ.get("OC_AUTHORIZATION_ENFORCED")
@@ -132,7 +133,10 @@ async def check() -> None:
             assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
             discovered = await api.discover()
-            assert "oc" not in {card["ref"] for card in discovered["roles"]}
+            assert "oc" in {card["ref"] for card in discovered["roles"]}
+            project_command = json.dumps(await api.open("oc/project"), ensure_ascii=False)
+            assert "我将按 OC 的 `/project` 命令流程办理这件事" in project_command
+            assert "oc project inspect" in project_command
             candidates = await api.inspect(["team/architect", "team/cto"])
             assert [item["node"]["ref"] for item in candidates["items"]] == [
                 "team/architect", "team/cto",

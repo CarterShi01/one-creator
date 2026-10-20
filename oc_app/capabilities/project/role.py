@@ -42,8 +42,11 @@ class CreateProject(Tool):
         super().__init__(
             name="create-project",
             description=(
-                "Create a Project with a required Agent-inspected directory binding. "
-                "The returned ticket must be applied locally to finish creation."
+                "Create a Project with a required directory binding; follow `oc/project`. "
+                "root_fingerprint, machine_ref, target_id and expected_state_digest are copied "
+                "verbatim from `oc project inspect`; request_digest is the sha256 of the "
+                "canonical JSON of the draft the user confirmed. The Project exists only after "
+                "the returned ticket is applied with `oc project apply`."
             ),
         )
 
@@ -105,7 +108,12 @@ class UpdateProjectFeatures(Tool):
 
 class IssueProjectBinding(Tool):
     def __init__(self) -> None:
-        super().__init__(name="issue-project-binding", description="Issue a short-lived ticket for the shared OC Client Project binding workflow.")
+        super().__init__(name="issue-project-binding", description=(
+            "Bind an existing Project to a directory; follow `oc/project bind`. Identity fields "
+            "come verbatim from `oc project inspect`; request_digest is the sha256 of the "
+            "canonical JSON of the BIND preview the user confirmed. Returns a 10-minute "
+            "ticket for `oc project apply`; never print the ticket."
+        ))
 
     async def invoke(self, project_slug: str, root_fingerprint: str, machine_ref: str,
                      target_id: str, expected_state_digest: str, request_digest: str,
@@ -176,10 +184,11 @@ class ProjectRole(Role):
                          instructions=("Projects point to active Areas and Goals. Read first; updates require the "
                                        "revision read. Enter the `knowledge` child Role to read curated "
                                        "documents, govern six-genre policy, or process promotion review and "
-                                       "receipts. New Project creation requires Agent-inspected Workspace identity; "
-                                       "the OC Client applies the binding, observes it, and fixes the first route "
-                                       "as one completion flow. New candidates originate in a Root "
-                                       "Task Publication."),
+                                       "receipts. To create a Project or bind a directory to one, open the "
+                                       "`oc/project` command and follow it: it runs `oc project inspect`, "
+                                       "takes one confirmation, issues the ticket, and finishes with "
+                                       "`oc project apply`. Never guess directory identity fields. "
+                                       "New candidates originate in a Root Task Publication."),
                          children=[ProjectKnowledgeRole()],
                          tools=[ListProjects(), GetProject(), CreateProject(), UpdateProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),

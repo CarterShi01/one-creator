@@ -1,8 +1,10 @@
 """The OC MCP command surface: one Skill per command, one Prompt that opens it.
 
-A command is a **user-controlled** entrance — a person who already knows what
-they want asks for it by name. That is exactly Contexture's Prompt primitive, so
-each command is a Skill (the procedure) reached by a Prompt (the named door).
+A person who already knows what they want asks for a command by name — that
+is Contexture's Prompt primitive, so each command is a Skill (the procedure)
+reached by a Prompt (the named door).  An Agent may open the same Skill when a
+request matches it; ``AGENT_ENTRY_NOTICE`` makes it tell the person first, so
+the person is never surprised by which procedure is running.
 The commands moved here from the retired ``distribution/entrypoints`` so the
 declaration lives with the application, not with the installer.
 """
@@ -52,9 +54,19 @@ COMMAND_USES: dict[str, tuple[str, ...]] = {
 }
 
 
+#: Prepended to every procedure.  It is the reminder owed to the person when
+#: an Agent, not the person, entered the command.
+AGENT_ENTRY_NOTICE = (
+    "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/{name}`"
+    " 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/{name}` 命令流程办理这件事」,"
+    "并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n"
+)
+
+
 def skills() -> list[Skill]:
     """One Skill per command, holding its procedure as instructions."""
-    return [Skill(name=name, description=desc, instructions=_body(name),
+    return [Skill(name=name, description=desc,
+                  instructions=AGENT_ENTRY_NOTICE.format(name=name) + _body(name),
                   uses=COMMAND_USES.get(name, ()))
             for name, (desc, _hint) in COMMANDS.items()]
 
@@ -66,7 +78,7 @@ def _prompt_type(name: str, description: str) -> type[Prompt]:
                 opens=f"oc/{name}",
                 description=description,
                 name=name,
-                model_may_open=False,
+                model_may_open=True,
             )
     _CommandPrompt.__name__ = f"{name.capitalize()}Prompt"
     return _CommandPrompt
@@ -78,4 +90,4 @@ PROMPTS: tuple[type[Prompt], ...] = tuple(
 )
 
 
-__all__ = ["COMMANDS", "PROMPTS", "skills"]
+__all__ = ["AGENT_ENTRY_NOTICE", "COMMANDS", "PROMPTS", "skills"]

@@ -59,8 +59,11 @@ class GoalObjectShapesResource(Resource):
                          description="Validated field shapes for Area, Goal, and Focus.")
 
 
-app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, InformationRole, MessageRole, NotebookRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, AuditRole),
-                 prompt_roots=(CommandsRole,), channels=OcApplicationRuntime,
+# Commands are an ordinary root: a person still has the named Prompt door, and
+# an Agent may open the same procedure after telling the person (see
+# `CommandsRole`).
+app = Contexture(name="one-creator", roots=(GoalRole, ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, InformationRole, MessageRole, NotebookRole, DeskRole, ProjectMemoryRole, AccountRole, ScheduleRole, AuditRole, CommandsRole),
+                 channels=OcApplicationRuntime,
                  prompts=COMMAND_PROMPTS,
                  resources=(AreasResource, GoalsResource, ProjectIndexResource, CurrentFocusResource,
                             GoalObjectShapesResource))
