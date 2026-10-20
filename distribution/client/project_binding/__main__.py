@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -28,8 +29,21 @@ def _request(url: str, token: str, *, body: dict | None = None) -> dict:
     request = urllib.request.Request(url, data=data, method="GET" if body is None else "POST",
                                      headers={"Authorization": f"Bearer {token}",
                                               "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=15) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        path = urllib.parse.urlsplit(url).path
+        if error.headers.get("x-oc-gateway") == "not-forwarded":
+            raise RuntimeError(
+                f"OC gateway does not forward {path}; the gateway is older than this Client "
+                "and must be redeployed") from error
+        try:
+            detail = json.loads(error.read() or b"{}").get("error")
+        except (ValueError, AttributeError):
+            detail = None
+        raise RuntimeError(f"OC App rejected {path} (HTTP {error.code}"
+                           + (f": {detail}" if detail else "") + ")") from error
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,9 +84,19 @@ def main(argv: list[str] | None = None) -> int:
                              body={"ticket": args.ticket, "receipt": receipt})
     # Applying a binding is the local completion boundary.  Registration and
     # first-route selection are part of it, not a second command the human has
-    # to discover and run.
-    observe_current_workspace(args.root, client_root=layout.root)
-    print(json.dumps(confirmed, ensure_ascii=False, sort_keys=True))
+    # to discover and run.  The receipt is already durable here, so a failed
+    # registration is reported as such and retried with the same ticket.
+    try:
+        observation = observe_current_workspace(args.root, client_root=layout.root)
+    except Exception as error:  # noqa: BLE001 - surfaced verbatim to the Agent
+        print(json.dumps({
+            "binding": confirmed,
+            "workspace": {"registered": False, "error": str(error),
+                          "retry": "rerun `oc project apply` with the same ticket"},
+        }, ensure_ascii=False, sort_keys=True))
+        return 3
+    print(json.dumps({"binding": confirmed, "workspace": observation["observation"]},
+                     ensure_ascii=False, sort_keys=True))
     return 0
 
 

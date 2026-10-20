@@ -36,6 +36,7 @@ def main() -> int:
         current_time = ["2026-08-31T00:00:00Z"]
         bound_fingerprint = hashlib.sha256("/srv/demo".encode()).hexdigest()
         fresh_fingerprint = hashlib.sha256("/srv/fresh".encode()).hexdigest()
+        fresh_dev_fingerprint = hashlib.sha256("/srv/fresh-dev".encode()).hexdigest()
         evidence_applied_at = ["2026-08-30T00:00:00Z"]
 
         def binding_evidence(**evidence: str) -> dict | None:
@@ -45,6 +46,9 @@ def main() -> int:
             }, {
                 "project_ref": "project://fresh", "machine_ref": "machine://beijing",
                 "root_fingerprint": fresh_fingerprint,
+            }, {
+                "project_ref": "project://fresh", "machine_ref": "machine://beijing",
+                "root_fingerprint": fresh_dev_fingerprint,
             }):
                 return {"applied_at": evidence_applied_at[0]}
             return None
@@ -71,6 +75,7 @@ def main() -> int:
         )
         assert first_binding["workspace"]["verification"] == "bound"
         assert first_binding["project_workspace"]["verification"] == "confirmed"
+        assert first_binding["route"]["state"] == "selected"
         assert app.resolve_confirmed("fresh").workspace == "/srv/fresh"
         legacy_path = "/srv/legacy"
         legacy_fingerprint = hashlib.sha256(legacy_path.encode()).hexdigest()
@@ -143,6 +148,20 @@ def main() -> int:
         current_time[0] = "2026-10-02T00:00:00Z"
         stale = app.list_workspace_instances(project="demo")["workspaces"][0]
         assert stale["availability"] == "stale" and stale["eligible"] is False
+        # A later binding never takes the route, but it reports a dead one.
+        second_root = app.observe_workspace(
+            machine_ref="machine://beijing", workspace="/srv/fresh-dev",
+            root_fingerprint=fresh_dev_fingerprint, project="fresh",
+        )
+        report = second_root["route"]
+        assert second_root["project_workspace"] is None
+        assert report["state"] == "other-workspace" and report["eligible"] is False
+        assert report["availability"] == "stale"
+        assert report["proposal"]["arguments"] == {
+            "project": "fresh", "workspace_ref": second_root["workspace"]["workspace_ref"],
+            "expected_revision": report["revision"],
+        }
+        assert app.get_workspace("fresh")["workspace"]["workspace"] == "/srv/fresh"
         try:
             app.resolve_confirmed("demo")
         except RuntimeError as error:

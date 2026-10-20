@@ -82,11 +82,12 @@ Project 管的是“这件长期对象是谁、归哪个 area/goal、用哪块 b
 1. 选定目录。没有额外说明时使用当前目录；用户指定其他路径时使用该路径。通过已安装 Client 运行
    `~/.local/bin/oc project inspect --root "<选定目录>"`，绝不能由模型猜 Machine、fingerprint 或 state digest。
 2. 摊出 Project 草案，同时单列“绑定目录 = <canonical root>”；只要求一次明确确认。
-3. 以这份确认内容的 canonical digest 作为 `request_digest`，调用
+3. 以这份确认内容的 canonical digest（确认内容 JSON 按 key 排序、紧凑分隔后的 sha256）作为 `request_digest`，调用
    `contexture_invoke(ref="project/create-project", arguments={slug, description, title, category, division, area, goals, members, root_fingerprint, machine_ref, target_id, expected_state_digest, request_digest})`。
    所有目录身份字段必须原样来自第 1 步。工具返回 binding ticket 才算进入本地完成阶段。
 4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --root "<选定目录>"`。Client 会事务写入锚、回传 receipt、登记 Workspace，并在首次绑定时设为 Project 默认自动化目录；不再运行独立 observe/select 命令。
 5. 回读 `project://{slug}` 并报告最终声明和首个绑定目录。网络结果不确定时先回读与重试同一 ticket，不得再次创建 Project。
+   `apply` 的输出与失败处理见 F。
 
 更新流程：回读 revision，确认变更后调用
 `contexture_invoke(ref="project/update-project", arguments={slug, ..., expected_revision})`。更新声明不会隐式改变已有 Workspace 或默认自动化路由。
@@ -131,3 +132,21 @@ uv run python oc_app/modules/goal/adapters/declarations/validate.py
    ticket 不打印给用户、不写项目文件。Client 直连 OC App 拉 immutable manifest、事务落盘并回传 receipt。
 5. Client 会同时登记 Workspace。新增绑定不会静默切换默认自动化路由；手动 Session 可在 Cockpit 选择任一可用绑定。
    回报最终 Project ref/revision。失败时保留 ticket/journal 供相同请求恢复，绝不能用裸 slug fallback。
+   `apply` 的输出与失败处理见 F。
+
+## F. `oc project apply` 的结果
+
+成功时输出 `{"binding": <receipt>, "workspace": <登记结果>}`，退出码 0。按 `workspace.route.state` 向用户说明自动化在哪里跑：
+
+- `selected`：本目录已成为 Project 的自动化目录。
+- `this-workspace`：本目录本来就是自动化目录。
+- `other-workspace` 且 `eligible: true`：自动化仍在另一目录，照常可用；只报告，不切换。
+- `other-workspace` 且带 `proposal`：现有自动化目录已不可用（`availability` 给出原因，如 stale）。
+  把它和本目录一起摆给用户，问是否切换；用户同意后才按 `proposal` 调 `project/select-project-workspace`。
+
+失败处理：
+
+- 退出码 3：binding 已生效，但 Workspace 登记失败（`workspace.error`）。不要重新签发 ticket；
+  修好原因后用**同一个 ticket** 重跑 `apply`，它会跳过已完成的写入并重新登记。
+- 报错 `OC gateway does not forward …`：OC 公网网关版本落后于 Client，Agent 无法自行修复；
+  如实告诉用户需要重新部署 gateway，ticket 过期后再重来。

@@ -156,8 +156,8 @@ class ProjectWorkspaceApplication:
         )
         self._audit_instance("workspace-observed", row, actor.principal_id)
         route = None
-        if (slug and bound and lifecycle_state == "active"
-                and self.repository.workspace(slug) is None):
+        current_route = self.repository.workspace(slug) if slug else None
+        if slug and bound and lifecycle_state == "active" and current_route is None:
             route = self.select_workspace(
                 project=slug, workspace_ref=row.workspace_ref,
                 expected_revision=None,
@@ -166,7 +166,46 @@ class ProjectWorkspaceApplication:
             "created": created,
             "workspace": self._public_instance(row, actor),
             "project_workspace": route,
+            "route": self._route_report(slug, row, current_route, route, actor),
         }
+
+    def _route_report(self, slug: str | None, row: WorkspaceInstance,
+                      current: ProjectWorkspace | None, selected: dict | None,
+                      actor: ProjectWorkspaceActor) -> dict | None:
+        """Say where Project automation now runs, without switching it.
+
+        A later binding never silently replaces the route.  When the existing
+        route can no longer run anything (stale, revoked, unbound), the report
+        names it and proposes this bound root, so the Agent can ask the human.
+        """
+        if not slug:
+            return None
+        if selected is not None:
+            return {"state": "selected", "workspace_ref": row.workspace_ref}
+        if current is None:
+            return {"state": "none", "workspace_ref": None}
+        if current.workspace_ref == row.workspace_ref:
+            return {"state": "this-workspace", "workspace_ref": row.workspace_ref}
+        instance = self.repository.instance(current.workspace_ref)
+        public = self._public_instance(instance, actor) if instance else None
+        eligible = bool(
+            current.lifecycle_state == "active" and public and public["eligible"]
+        )
+        report: dict = {
+            "state": "other-workspace", "workspace_ref": current.workspace_ref,
+            "eligible": eligible,
+            "availability": public["availability"] if public else "unknown",
+            "revision": current.revision,
+        }
+        this = self._public_instance(row, actor)
+        if not eligible and this["eligible"]:
+            report["proposal"] = {
+                "tool": "project/select-project-workspace",
+                "arguments": {"project": slug, "workspace_ref": row.workspace_ref,
+                              "expected_revision": current.revision},
+                "reason": "the current automation route cannot run; ask before switching",
+            }
+        return report
 
     def get_workspace(self, project: str) -> dict:
         slug = self._authorize_project(project, "read")
