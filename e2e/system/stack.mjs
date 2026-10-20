@@ -413,7 +413,6 @@ async function startContentFixture() {
     OC_OPENVIKING_API_KEY: receipt.api_key,
     OC_OPENVIKING_ROOT_URI: receipt.root_uri,
     OC_OPENVIKING_COORDINATION_DIR: join(fixtureRoot, "providers/openviking/coordination"),
-    OC_DESK_OWNER: "e2e-owner",
   };
 }
 
@@ -898,13 +897,13 @@ function kanboardWire() {
         run.pending_approval_id = "approval_resident_1";
         residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "允许本次写入 Founder review 收据", choices: ["once", "session", "deny"] });
       } else if (run.scenario === "goal") {
-        residentEvent(run, "reasoning.delta", { delta: "先读取现有 Area，再把 Goal 草案交给 Founder 裁决。" });
-        residentEvent(run, "tool.started", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", arguments: { ref: "goal/list-areas" } });
-        residentEvent(run, "tool.done", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", output: { active_area: "quality" } });
-        residentEvent(run, "message.delta", { delta: "Goal 草案\n标题：Founder 批准的 Goal\n领域：质量与可靠性\n期限：2099-Q4\n验收：批准回执与 Goal Authority 事实都能在 Cockpit 中复核。" });
+        residentEvent(run, "reasoning.delta", { delta: "先读取 Project 树，再把带 goal 标签的 Project 草案交给 Founder 裁决。" });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", arguments: { ref: "project/list-projects" } });
+        residentEvent(run, "tool.done", { tool_call_id: "tool_goal_read_1", name: "mcp__oc_app__contexture_invoke_read_only", output: { parent_project: "quality" } });
+        residentEvent(run, "message.delta", { delta: "goal 标签 Project 草案\n标题：Founder 批准的 Goal\n上级项目：质量与可靠性\n标签：goal · state:active\n期限：2099-Q4\n验收：批准回执与 Project Resource 事实都能在 Cockpit 中复核。" });
         run.status = "awaiting_approval";
         run.pending_approval_id = "approval_goal_1";
-        residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "批准创建 Goal「Founder 批准的 Goal」；尚未写入 Authority", choices: ["once", "session", "deny"] });
+        residentEvent(run, "approval.requested", { approval_id: run.pending_approval_id, summary: "批准创建带 goal 标签的 Project「Founder 批准的 Goal」及其约束资源；尚未写入 Authority", choices: ["once", "session", "deny"] });
       } else if (run.scenario === "clarification") {
         run.status = "awaiting_clarification";
         run.pending_clarification_id = "clarification_resident_1";
@@ -930,7 +929,7 @@ function kanboardWire() {
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
         const isGoal = run.scenario === "goal";
-        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "goal/upsert-goal" : "notebook/capture" } });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "notebook/capture" } });
         // The panel's provider proxy has a bounded response timeout. A real
         // provider acknowledges an approved action before its asynchronous
         // tool completes, so keep that wire truth here too.
@@ -941,7 +940,7 @@ function kanboardWire() {
           : captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id);
         void action.then((result) => {
           const message = isGoal
-            ? "Goal 已经 Founder 批准并写入 Authority；现在可以在目标页复核。"
+            ? "goal 标签 Project 已经 Founder 批准并写入 Authority；现在可以在项目资源页复核。"
             : "已完成本次 Founder review 演练，并保留可追溯收据。";
           residentEvent(run, "tool.done", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", output: { receipt_id: isGoal ? "receipt_system_e2e_goal" : "receipt_system_e2e_assistant", result } });
           residentEvent(run, "message.delta", { delta: message });
@@ -978,7 +977,7 @@ function kanboardWire() {
           ? `run_execution_context_${String(nextExecutionContextRun++).padStart(2, "0")}`
           : `run_resident_${String(nextResidentRun++).padStart(2, "0")}`;
         const message = String(body.input ?? "");
-        const scenario = message.includes("Goal") ? "goal" : message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
+        const scenario = /(?:goal|ocgoal)/i.test(message) ? "goal" : message.includes("澄清") ? "clarification" : message.includes("控制") ? "control" : "approval";
         const run = {
           run_id, session_id: String(body.session_id), status: "running", metadata: body.metadata,
           scenario, events: [], stream: null, last_event_id: null,

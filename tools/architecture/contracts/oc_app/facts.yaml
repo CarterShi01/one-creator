@@ -22,29 +22,16 @@ facts:
     cas/idempotency: hash-only token and owner-bound revocation
     projection: none
     recovery: reissue after explicit revocation
-  - fact: goal-area-focus
-    owner_module: goal
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#area,goal,focus
-    writer: goal application
-    readers: [goal, project, cockpit-read-models]
-    transaction: repository unit of work
-    cas/idempotency: object revision
-    projection: goal resources and cockpit snapshot
-    recovery: object database backup
-    migration_shadow: oc_app/modules/goal/adapters/declarations/data/*.yaml
-    shadow_mode: read-only compatibility seed/catalog; never a production writer
-    deletion_gate: all declaration consumers query GoalAPI and bootstrap data has an explicit migration path
   - fact: project
     owner_module: project
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#project
-    writer: project application
+    authority_location: storage://oc.object-db#project plus provider://openviking/content/projects/<project>
+    writer: project application and its Project Resource adapter
     readers: [account, work, project-intent, cockpit-read-models]
-    transaction: repository unit of work
-    cas/idempotency: project revision
-    projection: project resource index
-    recovery: object database backup
+    transaction: repository unit of work or one atomic Resource mutation
+    cas/idempotency: project revision and Resource etag
+    projection: nested Project and Resource tree
+    recovery: object database plus Project Resource provider backup
     migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
     shadow_mode: read-only compatibility seed/catalog; never a production writer
     deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
@@ -69,14 +56,14 @@ facts:
     projection: Task list, detail, Ready set and dependency graph
     recovery: Kanboard backup and graph validation
   - fact: task-context-execution-documents
-    owner_module: memory
+    owner_module: project
     authority_kind: oc-authority
-    authority_location: storage://memory.task-context/projects/<project>/tasks/<task>/context
+    authority_location: provider://openviking/content/projects/<project>/work/tasks/<task>/context
     writer: work context application plus Task-scoped Agent tools
     readers: [work, task-sessions, automation, project, cockpit-read-models]
     transaction: one atomic Markdown document write; inherited document deterministically recompiled before Session activation
     cas/idempotency: document etag plus stable Task Context ref; managed spec/brief/inherited deny Agent overwrite
-    projection: Memory Task record and Task execution detail
+    projection: Project Resource and Task execution detail
     recovery: durable Git history plus recompilation from Kanboard direct dependencies
   - fact: project-knowledge-promotion
     owner_module: project
@@ -84,10 +71,10 @@ facts:
     authority_location: storage://oc.object-db#project_knowledge_promotion plus Memory draft ref
     writer: Project knowledge promotion application; Founder decides; target Agent records Git receipt
     readers: [project, cockpit-read-models]
-    transaction: proposal metadata CAS followed by Desk atomic write or immutable Project Git application manifest
+    transaction: proposal metadata CAS followed by Project Resource atomic write or immutable Project Git application manifest
     cas/idempotency: Project plus Task plus request id; promotion revision; target etag or manifest digest plus commit receipt
     projection: composition-bound Message event and Project knowledge promotion queue
-    recovery: Object DB and Task Context backup; exact Desk provenance body or Git receipt resumes partial application
+    recovery: Object DB and Project Resource backup; exact provenance body or Git receipt resumes partial application
   - fact: principal-addressed-message
     owner_module: message
     authority_kind: oc-authority
@@ -128,16 +115,6 @@ facts:
     cas/idempotency: content digest plus installation id
     projection: target manifest
     recovery: rebuild artifact; retain receipts
-  - fact: memory
-    owner_module: memory
-    authority_kind: oc-authority
-    authority_location: storage://memory.markdown
-    writer: memory application
-    readers: [project, agent, cockpit-read-models]
-    transaction: atomic file replace or git commit
-    cas/idempotency: unit revision and source provenance
-    projection: searchable memory index
-    recovery: Git or storage backup
   - fact: notebook
     owner_module: notebook
     authority_kind: external-authority
@@ -148,16 +125,6 @@ facts:
     cas/idempotency: revision and capture id
     projection: notebook metadata and search index
     recovery: upstream Git history
-  - fact: desk
-    owner_module: desk
-    authority_kind: oc-authority
-    authority_location: storage://desk-and-work-unit
-    writer: desk application
-    readers: [distribution, cockpit-read-models]
-    transaction: atomic filesystem operation
-    cas/idempotency: path policy revision and content digest
-    projection: desk listing
-    recovery: trash restore and storage backup
   - fact: schedule
     owner_module: schedule
     authority_kind: external-authority

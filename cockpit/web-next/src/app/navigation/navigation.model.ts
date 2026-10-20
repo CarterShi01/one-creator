@@ -1,7 +1,7 @@
 import { resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
 
-export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "knowledge" | "system";
+export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "notebook" | "system";
 
 export interface NavigationLeaf {
   readonly id: string;
@@ -26,15 +26,14 @@ export const navigationBranches: readonly NavigationBranch[] = [
     { id: "execution", label: "执行现场", href: "/?v=workbench&workbench=execution" },
   ] },
   { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
-    { id: "goals", label: "目标", href: "/?v=map&kind=goals" },
     { id: "projects", label: "项目", href: "/?v=map&kind=projects" },
-    { id: "tasks", label: "任务", href: "/?v=map&kind=tasks" },
     { id: "team", label: "团队", href: "/?v=map&kind=team" },
+    { id: "tasks", label: "工作", href: "/?v=map&kind=tasks" },
     { id: "architecture", label: "架构", href: "/?v=map&kind=architecture" },
   ] },
-  { id: "knowledge", label: "知识", href: "/?v=memory", icon: "knowledge", children: [
-    { id: "memory", label: "记忆", href: "/?v=memory" },
-    { id: "notebook", label: "笔记", href: "/?v=memory&knowledge=notebook&notebook=source" },
+  { id: "notebook", label: "笔记", href: "/?v=notebook&notebook=source", icon: "notebook", children: [
+    { id: "source", label: "笔记速览", href: "/?v=notebook&notebook=source" },
+    { id: "agent", label: "笔记管理", href: "/?v=notebook&notebook=agent" },
   ] },
   { id: "system", label: "系统", href: "/?v=onboarding", icon: "system", children: [
     { id: "connections", label: "接入与权限", href: "/?v=onboarding" },
@@ -47,7 +46,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
 export function activeDomain(route: RouteSnapshot): DomainId {
   if (!route.params.v) return "today";
   if (route.params.v === "map") return "space";
-  if (route.params.v === "memory") return "knowledge";
+  if (route.params.v === "notebook") return "notebook";
   if (route.params.v === "onboarding") return "system";
   if (route.params.v === "chat" || route.params.v === "automation" || route.params.v === "workbench") return route.params.v;
   return "today";
@@ -56,7 +55,7 @@ export function activeDomain(route: RouteSnapshot): DomainId {
 export function navigationLeafIsCurrent(item: NavigationLeaf, currentSurfaceId: string): boolean {
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
-  if (item.id === "memory" && currentSurfaceId === "knowledge.memory") return true;
+  if ((item.id === "source" || item.id === "agent") && currentSurfaceId === "notebook") return true;
   return item.id === "projects" && currentSurfaceId.startsWith("space.project.");
 }
 

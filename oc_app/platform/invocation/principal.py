@@ -44,7 +44,6 @@ class Caller:
     principal_id: str
     allowed_projects: tuple[str, ...] = ()
     founder: bool = False
-    memory_project: str = ""
     permissions: frozenset[str] = frozenset()
     permission_revision: int = 0
     tenant_id: str | None = None
@@ -105,7 +104,6 @@ def caller_from_principal(
         or bool(claims.get("founder"))
         or bool({"owner", "founder"} & roles)
     )
-    memory_project = str(claims.get("memory_project") or "").strip()
     raw_permissions = frozenset(_strings(claims.get("permissions")))
     # Account-issued principals always carry this claim.  A legacy or custom
     # principal stays fail-closed, except that the historic founder identity
@@ -120,14 +118,13 @@ def caller_from_principal(
     revision = claims.get("permission_revision", 0)
     permission_revision = revision if type(revision) is int and revision >= 0 else 0
     return Caller(principal_id=principal_id, allowed_projects=allowed_projects,
-                  founder=founder, memory_project=memory_project,
+                  founder=founder,
                   permissions=permissions, permission_revision=permission_revision)
 
 
 def caller_from_current_principal(*, test_principal: str | None = None,
                                   test_allowed_projects: tuple[str, ...] = (),
                                   test_founder: bool = False,
-                                  test_memory_project: str = "",
                                   test_permissions: frozenset[str] | None = None,
                                   access_resolver: Callable[[str, Principal], AccessContextView] | None = None) -> Caller:
     """Return the caller for this invocation, with explicit test-only injection.
@@ -146,7 +143,7 @@ def caller_from_current_principal(*, test_principal: str | None = None,
         if test_founder:
             permissions = permissions | {ACCOUNT_MANAGE}
         return Caller(principal_id=value, allowed_projects=tuple(test_allowed_projects),
-                      founder=bool(test_founder), memory_project=test_memory_project,
+                      founder=bool(test_founder),
                       permissions=permissions, permission_revision=1)
     raise PermissionError("authenticated principal is required")
 

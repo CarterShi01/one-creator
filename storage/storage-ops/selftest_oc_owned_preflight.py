@@ -70,10 +70,10 @@ class PreflightTests(unittest.TestCase):
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", team_sql + usage_sql))
         self.assertEqual(declared, tables)
         # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 8
-        # + Schedule 2 + Message 3 + Team 11 + Usage 4; no migration-only
-        # cutover guard or Storage migration ledger.
-        self.assertEqual(len(tables), 54)
-        self.assertEqual(len(declared), 54)
+        # + Schedule 2 + Message 3 + Team 11 + Usage 4 + the Project Tree
+        # cutover marker; the Storage migration ledger remains excluded.
+        self.assertEqual(len(tables), 55)
+        self.assertEqual(len(declared), 55)
 
     def test_account_recovery_keeps_original_rows_in_shared_sqlite_backup(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

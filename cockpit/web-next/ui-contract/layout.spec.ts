@@ -52,8 +52,8 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=map&kind=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await expect(navigation.getByRole("link", { name: /目标/ })).toBeVisible();
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "工作", "架构"]);
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: /团队/ }).click();
 
@@ -69,12 +69,12 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await capture(page, "team-desktop");
 });
 
-test("Space and Knowledge keep the requested second-level information architecture", async ({ page }) => {
+test("Space, Notebook and System keep the requested second-level information architecture", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/?v=map&kind=tasks");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["目标", "项目", "任务", "团队", "架构"]);
-  await expect(navigation.getByRole("link", { name: "任务" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "工作", "架构"]);
+  await expect(navigation.getByRole("link", { name: "工作", exact: true })).toHaveAttribute("aria-current", "page");
   const taskTabs = page.getByRole("navigation", { name: "任务工作视角" });
   await expect(taskTabs.getByRole("link")).toHaveText(["任务看板", "执行 DAG"]);
   await expect(taskTabs.getByRole("link", { name: "任务看板" })).toHaveAttribute("aria-current", "page");
@@ -95,53 +95,17 @@ test("Space and Knowledge keep the requested second-level information architectu
   await expect(page).toHaveURL(/task_scope=project%3Aalgorithm_practice/);
   await page.getByRole("link", { name: "返回任务看板" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
-  await page.goto("/?v=memory&memory_view=long-term");
-  await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { level: 1, name: "长期记忆" })).toBeVisible();
-  const memoryOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
-  expect(memoryOrder.indexOf("oc-floorplan__identity")).toBeLessThan(memoryOrder.indexOf("oc-floorplan__tertiary-navigation"));
-  expect(memoryOrder.indexOf("oc-floorplan__tertiary-navigation")).toBeLessThan(memoryOrder.indexOf("oc-floorplan__canvas"));
+  await page.goto("/?v=notebook&notebook=source");
+  await expect(navigation.getByRole("link", { name: "笔记速览", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link")).toHaveText(["笔记速览", "笔记管理"]);
   await page.goto("/?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
-  await page.goto("/?v=memory");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["记忆", "笔记"]);
-  await expect(navigation.getByRole("link", { name: "记忆" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { level: 1, name: "资料库" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "记忆工作视角" }).getByRole("link")).toHaveText(["资料库", "长期记忆", "任务记录"]);
-  const filesOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
-  expect(filesOrder.indexOf("oc-floorplan__identity")).toBeLessThan(filesOrder.indexOf("oc-floorplan__toolbar"));
-  expect(filesOrder.indexOf("oc-floorplan__toolbar")).toBeLessThan(filesOrder.indexOf("oc-floorplan__canvas"));
   await page.goto("/?v=onboarding&system=infra");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
-});
-
-test("Desk uses the same index-reader proportions as Notebook", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const proportions = async () => {
-    const [index, reader] = await Promise.all([
-      page.locator(".oc-floorplan__secondary").boundingBox(),
-      page.locator(".oc-floorplan__primary").boundingBox(),
-    ]);
-    expect(index).not.toBeNull();
-    expect(reader).not.toBeNull();
-    return { index: Math.round(index!.width), reader: Math.round(reader!.width) };
-  };
-
-  await page.goto("/?v=memory&knowledge=notebook&notebook=source&note=inbox%2Fdp-review.md");
-  await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
-  const notebookOrder = await page.locator(".oc-floorplan").evaluate((floorplan) => [...floorplan.children].map((child) => child.className));
-  expect(notebookOrder.indexOf("oc-floorplan__identity")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__tertiary-navigation"));
-  expect(notebookOrder.indexOf("oc-floorplan__tertiary-navigation")).toBeLessThan(notebookOrder.indexOf("oc-floorplan__canvas"));
-  const notebook = await proportions();
-  await page.goto("/?v=memory&desk_path=inbox%2Fbrief.txt");
-  const desk = await proportions();
-
-  expect(desk).toEqual(notebook);
-  await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
-  await capture(page, "desk-index-reader");
 });
 
 test("mobile Team keeps the selected graph node detail in the reading flow", async ({ page }) => {
@@ -181,47 +145,38 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
   await capture(page, "team-mobile-navigation");
 });
 
-test("Goal areas are the level-three authority index in declared order", async ({ page }) => {
+test("Project hierarchy and tags replace Goal and Area navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=goals");
-  const tabs = page.getByRole("navigation", { name: "目标领域" }).getByRole("link");
-  await expect(tabs).toHaveCount(1);
-  await expect(tabs).toHaveText(["学习"]);
-  await expect(tabs.locator("small")).toHaveCount(0);
-  await expect(page.getByText("实际份额")).toBeVisible();
-  await expect(page.getByText("cards-only").first()).toBeVisible();
-  await capture(page, "goals-desktop");
+  await page.goto("/?v=map&kind=projects");
+  await expect(page.locator('a[data-restoration-key="project:learning"]')).toBeVisible();
+  await expect(page.getByRole("link", { name: /algorithm_practice/ })).toBeVisible();
+  await page.goto("/?v=map&kind=projects&tag=goal");
+  await expect(page.getByText("#goal")).toBeVisible();
+  await expect(page.getByRole("link", { name: /algorithm_practice/ })).toBeVisible();
+  await expect(page.locator('a[data-restoration-key="project:learning"]')).toHaveCount(0);
+  await capture(page, "project-tree-desktop");
 });
 
 test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects&q=algorithm");
+  await page.goto("/?v=map&kind=projects&tag=goal&q=algorithm");
   await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
   const project = page.getByRole("link", { name: /algorithm_practice/ });
   await project.click();
 
   const back = page.getByRole("link", { name: "返回项目" });
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
   await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "意图" }).click();
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await capture(page, "project-object-semantic-back");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "project-object-semantic-back-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await back.click();
-  await expect(page).toHaveURL(/\?v=map&kind=projects&q=algorithm$/);
+  await expect(page).toHaveURL(/\?v=map&kind=projects&tag=goal&q=algorithm$/);
   await expect(project).toBeFocused();
-
-  await page.goto("/?v=map&kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active");
-  const goal = page.getByRole("link", { name: /算法推导流畅度/ });
-  await goal.click();
-  const goalBack = page.getByRole("link", { name: "返回目标" });
-  await expect(goalBack).toHaveAttribute("href", "/?v=map&kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active");
-  await goalBack.click();
-  await expect(page).toHaveURL(/kind=goals&area=learning&q=%E7%AE%97%E6%B3%95&f=active$/);
-  await expect(goal).toBeFocused();
 });
 
 test("Runtime Center and Infra expose stable level-three work modes", async ({ page }) => {
@@ -328,7 +283,7 @@ test("desktop business tree scrolls independently while the OC version stays fix
   await page.setViewportSize({ width: 1440, height: 560 });
   await page.goto("/?v=map&kind=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["工作台", "知识", "系统"]) {
+  for (const label of ["工作台", "笔记", "系统"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();
   }
   const scroll = page.locator(".oc-application-navigation__scroll");

@@ -132,7 +132,7 @@ async def check() -> None:
 
     manifest["operations"] = [
         item for item in json.loads(manifest_path.read_text(encoding="utf-8"))["operations"]
-        if item.get("contexture_ref") != "goal/list-goals"
+        if item.get("contexture_ref") != "project/list-projects"
     ]
     with tempfile.TemporaryDirectory(prefix="oc-business-drift-") as directory:
         changed = Path(directory) / "manifest.json"
@@ -140,7 +140,7 @@ async def check() -> None:
         try:
             validate_architecture(first, runtime_manifest=changed)
         except ValueError as error:
-            assert "goal/list-goals" in str(error)
+            assert "project/list-projects" in str(error)
         else:
             raise AssertionError("Architecture business-domain drift was accepted")
 

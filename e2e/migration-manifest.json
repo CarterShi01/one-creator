@@ -20,7 +20,7 @@
     { "id": "J05", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts", "absorbs": ["provider:resident", "legacy:assistant"] },
     { "id": "J06", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/information/triage-lifecycle.spec.ts", "absorbs": ["legacy:cross-module-navigation", "legacy:performance-surfaces"] },
     { "id": "J07", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts", "absorbs": ["legacy:team-panorama"] },
-    { "id": "J08", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/workspace/desk-files.spec.ts", "absorbs": ["next:desk"] },
+    { "id": "J08", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/workspace/project-resources.spec.ts", "absorbs": ["next:project-resources"] },
     { "id": "J09", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/account/program-access.spec.ts", "absorbs": ["next:program-access"] },
     { "id": "J10", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/system/health-and-architecture.spec.ts", "absorbs": ["legacy:system-navigation"] },
     {

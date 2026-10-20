@@ -12,9 +12,6 @@ import json
 import os
 from pathlib import Path
 
-from ..modules.goal.adapters import ObjectDbGoalRepository
-from ..modules.goal.application import GoalApplication
-from ..modules.goal.context_storage import GoalContextStorage
 from ..modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
     ObjectDbProjectWorkspaceRepository,
@@ -26,6 +23,7 @@ from ..modules.project.application import (
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.openviking import OpenVikingProjectContextStorage
+from ..modules.project.adapters.resource_search import OpenVikingProjectResourceSearch
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
@@ -96,14 +94,9 @@ from ..modules.operations.adapters import (
 from ..modules.operations.application import OperationsApplication
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
-from ..modules.desk.adapters import OpenVikingDeskFactory
-from ..modules.desk.application import DeskApplication
-from ..modules.desk.api import DeskActor
-from ..modules.memory.adapters import (
-    OpenVikingMemoryRepository, OpenVikingTaskContextStorage,
+from ..modules.project.adapters.openviking_resources import (
+    OpenVikingTaskContextStorage,
 )
-from ..modules.memory.application import MemoryApplication
-from ..modules.memory.api import MemoryActor
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
 from hands.providers.omnigent import configured_hands_provider
@@ -128,6 +121,7 @@ from storage.api import OpenVikingStore
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
+from ..platform.storage_health import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from ..platform.connectors.agent_gateway import (
@@ -146,10 +140,10 @@ class ApplicationServices:
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
-                 memory_project: str | None = None, project_intent_clock=None,
+                 project_intent_clock=None,
                  permissions: frozenset[str] | None = None,
                  storage_catalog=None, sql_runtime=None,
-                 content_store=None, content_owner: str | None = None,
+                 content_store=None,
                  account_session_secret=None, account_session_ttl=None,
                  tenant_id: str | None = None,
                  authorization_enforced: bool | None = None,
@@ -165,7 +159,6 @@ class ApplicationServices:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
-        self._test_memory_project = memory_project or ""
         self._test_permissions = frozenset(PERMISSION_IDS if permissions is None else permissions)
         self.tenant_id = str(tenant_id or os.environ.get("OC_TENANT_ID") or "oc").strip()
         self._authorization_enforced = (
@@ -180,37 +173,17 @@ class ApplicationServices:
         )
         self.relational = self.storage_runtime.relational
         self._storage_catalog = catalog
+        self.storage_health_api = StorageHealthApplication(catalog)
         self.content_store = content_store if content_store is not None else OpenVikingStore()
-        desks = OpenVikingDeskFactory(self.content_store, content_owner, audit=self._record_desk_mutation)
-        self.memory_repository = OpenVikingMemoryRepository(self.content_store)
         task_context = OpenVikingTaskContextStorage(self.content_store)
         self.project_content_repository = OpenVikingProjectContextStorage(self.content_store)
+        self.project_resource_search = OpenVikingProjectResourceSearch(self.content_store)
 
         def context_factory(principal, slug, collection):
-            if collection == "memory":
-                return self.memory_repository.project_context(principal, slug, collection)
-            if collection in {"notes", "resources"}:
-                return self.project_content_repository.project_context(principal, slug, collection)
-            return desks.project_context(principal, slug, collection)
-
-        self.desk_api = DeskApplication(
-            desks,
-            actor=lambda: DeskActor(
-                principal_id=self.caller().principal_id,
-                allowed_projects=self.caller().allowed_projects,
-                founder=self.caller().founder,
-            ),
-        )
+            return self.project_content_repository.project_context(
+                principal, slug, collection,
+            )
         self.project_intent_clock = project_intent_clock or self.clock
-        self.goal_repository = ObjectDbGoalRepository(factory=self.relational)
-        self.goal_api = GoalApplication(
-            self.goal_repository,
-            context_storage=GoalContextStorage(self.content_store),
-            context_authorize=self._authorize_goal_context,
-            access_authorize=(
-                self._authorize_tenant_resource if self._authorization_enforced else None
-            ),
-        )
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
         self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
         self.project_binding_api = ProjectBindingApplication(
@@ -232,15 +205,16 @@ class ApplicationServices:
         )
         self.project_api = ProjectApplication(
             self.project_repository,
-            self.goal_api,
             context_storage=self.project_context_storage,
+            resource_search=self.project_resource_search,
+            task_context=task_context,
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
             access_authorize=self._authorize_project_access,
             authorize_create=self._authorize_project_create,
             visible_projects=self._visible_project_ids,
-            members_projection=self._project_member_ids,
             actor_ref=lambda: self.caller().ref,
+            on_project_created=self._on_project_created,
         )
         team_catalog = ContextureProfileCatalog(
             profiles=team_declarations.profile_descriptors,
@@ -442,7 +416,6 @@ class ApplicationServices:
             self.project_adoption_repository,
             actor_ref=lambda: self.caller().ref,
             clock=self.clock,
-            goal_api=self.goal_api,
             project_api=self.project_api,
             project_intent_api=self.project_intent_api,
         )
@@ -625,23 +598,8 @@ class ApplicationServices:
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
         )
-        # Content authorities remain Storage-owned.  Request identity is read
-        # from Contexture at invocation time; these explicit values exist only
-        # for isolated controller tests that do not stand up an MCP server.
-        self.memory_api = MemoryApplication(
-            self.memory_repository,
-            actor=lambda: MemoryActor(
-                principal_id=self.caller().principal_id,
-                allowed_projects=self.caller().allowed_projects,
-                founder=self.caller().founder,
-                selected_project=self.caller().memory_project,
-            ),
-            task_context=task_context,
-        )
-        self.project_adoption_api.memory_api = self.memory_api
-
     def _planning_context_closure(self, project: str, byte_budget: int) -> dict:
-        """Read the Project and linked Goal closure without changing state."""
+        """Read one Project's Resource closure without changing state."""
 
         project_row = self.project_api.get_project(project)
         remaining = max(0, min(int(byte_budget), 1_048_576))
@@ -686,14 +644,7 @@ class ApplicationServices:
 
         return {
             "project": project_row,
-            "project_context": documents(self.project_api, f"project://{project}"),
-            "goals": [
-                {
-                    "goal": self.goal_api.get_goal(goal),
-                    "context": documents(self.goal_api, f"goal://{goal}"),
-                }
-                for goal in (project_row.get("goals") or [])
-            ],
+            "project_resources": documents(self.project_api, f"project://{project}"),
         }
 
     def _project_exists(self, slug: str) -> bool:
@@ -834,10 +785,6 @@ class ApplicationServices:
             "evidence_refs": [f"oc-app://execution-control/{event['action']}/{evidence}"],
         })
 
-    def _authorize_goal_context(self, slug: str, write: bool) -> None:
-        self.goal_repository.goal(slug)
-        self._authorize_tenant_resource("update" if write else "read")
-
     def _authorize_tenant_resource(
         self, action: str, resource_type: str = "goal.organization",
     ) -> None:
@@ -915,14 +862,6 @@ class ApplicationServices:
             caller.principal_id, self.tenant_id,
         ))
 
-    def _project_member_ids(self, slug: str) -> list[str]:
-        if not self._authorization_enforced:
-            return list(self.project_repository.project(slug).members or ())
-        return [
-            membership.principal_id
-            for membership in self.authorization_api.project_members(self.tenant_id, slug)
-        ]
-
     def _on_project_created(self, project) -> None:
         if not self._authorization_enforced:
             return
@@ -939,45 +878,18 @@ class ApplicationServices:
             raise PermissionError("archived Project context is read-only")
         return self.caller().principal_id
 
-    def _record_desk_mutation(self, event: dict) -> None:
-        import uuid
-        receipt_id = "desk-" + uuid.uuid4().hex
-        self.audit_api.append_owned("principal://" + event["principal"], {
-            "receipt_id": receipt_id, "type": "change",
-            "timestamp": self.clock(), "actor": event["principal"],
-            "target_refs": [event["ref"]], "outcome": "applied",
-            "evidence_refs": ["oc-app://storage/desk/" + event["op"] + "/" + receipt_id],
-        })
-
     def caller(self) -> Caller:
         return caller_from_current_principal(
             test_principal=self._test_principal,
             test_allowed_projects=self._test_allowed_projects,
             test_founder=self._test_founder,
-            test_memory_project=self._test_memory_project,
             test_permissions=self._test_permissions,
             access_resolver=self.access_resolver if self._authorization_enforced else None,
         )
 
     @property
-    def memory_principal(self) -> str:
-        return self.caller().principal_id
-
-    @property
     def project_intent_created_by_ref(self) -> str:
         return self.caller().ref
-
-    @property
-    def memory_allowed_projects(self) -> tuple[str, ...]:
-        return self.caller().allowed_projects
-
-    @property
-    def memory_founder(self) -> bool:
-        return self.caller().founder
-
-    @property
-    def memory_project(self) -> str:
-        return self.caller().memory_project
 
 # Compatibility name for focused tests and older bootstrap helpers. It remains
 # a plain in-process service graph; only OcApplicationRuntime is a Channel.

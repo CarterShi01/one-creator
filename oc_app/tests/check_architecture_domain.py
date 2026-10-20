@@ -25,11 +25,11 @@ def check() -> None:
     assert "one-creator-system" in architecture_refs
     assert "one-creator-system/brain" in architecture_refs
     assert "one-creator-business" in architecture_refs
-    assert "one-creator-business/goal" in architecture_refs
+    assert "one-creator-business/project" in architecture_refs
     assert "one-creator-business/work" in architecture_refs
     assert "one-creator-business/automation" in architecture_refs
     assert "one-creator-business/legacy-work-compatibility" not in architecture_refs
-    assert "one-creator-business/goal" not in refs
+    assert "one-creator-business/project" not in refs
     assert not architecture.index.is_bound
 
 

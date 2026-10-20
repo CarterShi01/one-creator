@@ -8,10 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 Action = Literal[
-    "reuse_area", "create_area", "reuse_goal", "create_goal", "update_goal",
-    "link_project", "create_project", "update_project", "create_intent",
+    "reuse_project", "create_project", "update_project", "create_intent",
     "update_intent", "link_intents", "accept_intent",
-    "append_project_memory", "bind_project", "skip_evidence",
+    "append_project_resource", "bind_project", "skip_evidence",
 ]
 Confidence = Literal["high", "medium", "low"]
 RunState = Literal[
@@ -45,7 +44,7 @@ class AdoptionOperation(BaseModel):
 class AdoptionPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: Literal["oc.adoption.plan/1"] = "oc.adoption.plan/1"
+    schema_version: Literal["oc.adoption.plan/2"] = "oc.adoption.plan/2"
     plan_id: str = Field(pattern=r"^ap_[a-f0-9]{32}$")
     run_id: str = Field(pattern=r"^ar_[a-f0-9]{32}$")
     candidate_cursor_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -60,7 +59,7 @@ class AdoptionPlan(BaseModel):
         if len(values) != len(set(values)):
             raise ValueError("operation_id must be unique within a plan")
         projects = [item for item in self.operations
-                    if item.action in {"link_project", "create_project", "update_project"}]
+                    if item.action in {"reuse_project", "create_project", "update_project"}]
         if len(projects) != 1:
             raise ValueError("every Adoption preview must reconcile exactly one Project")
         if sum(item.action == "bind_project" for item in self.operations) != 1:

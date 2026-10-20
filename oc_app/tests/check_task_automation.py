@@ -27,7 +27,7 @@ class Work:
             "title": "Implement", "description": "Do it", "status": "ready",
             "assignee": "automation-operator",
             "dependencies": ["1"], "revision": "7",
-            "context_ref": "memory://project/demo/tasks/2/context",
+            "context_ref": "project://demo/work/tasks/2/context",
             "dag": {"role": "task", "root_id": "9", "root_ids": ["9"]},
             "execution": {
                 "mode": "automatic", "hand": "pi", "materials_committed": True,

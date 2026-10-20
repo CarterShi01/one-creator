@@ -48,14 +48,13 @@ export type ConsultProfile = (typeof PROFILE_PROFILES)[number];
 export type ConsultTask = (typeof PROFILE_TASKS)[number];
 
 /**
- * Scope: exactly these four keys — the private-side validator is a
+ * Scope: exactly these three keys — the private-side validator is a
  * constructive allowlist, and any extra key never gets through.
  *
  * These parameters are the same slicing parameters the checkup tool takes;
  * the function schema allows only this closed set.
  */
 export interface ConsultScope {
-  goal?: string;
   project?: string;
   infra?: string;
   /** YYYY-MM-DD */
@@ -105,7 +104,7 @@ export interface BotContext {
   selection?: string;
 }
 
-export const BOT_OBJECT_KINDS = ["area", "goal", "project", "role", "team-resource", "infra"] as const;
+export const BOT_OBJECT_KINDS = ["project", "role", "team-resource", "infra"] as const;
 export type BotObjectKind = (typeof BOT_OBJECT_KINDS)[number];
 
 export interface BotSelection {

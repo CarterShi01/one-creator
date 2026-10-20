@@ -158,8 +158,8 @@ class ProjectKnowledgeApplication:
         }
         if action == "approve":
             content = self._application_body(value)
-            if value.target_location == "desk":
-                self._write_desk(value, content)
+            if value.target_location == "project-resource":
+                self._write_project_resource(value, content)
                 changes.update({
                     "state": "applied",
                     "receipt": {
@@ -168,7 +168,7 @@ class ProjectKnowledgeApplication:
                         "target_ref": value.target_ref,
                         "document_digest": hashlib.sha256(content.encode()).hexdigest(),
                         "applied_by": actor.principal_id, "applied_at": stamp,
-                        "location": "desk",
+                        "location": "project-resource",
                     },
                 })
             else:
@@ -211,7 +211,7 @@ class ProjectKnowledgeApplication:
         self.repository.update(updated, expected_revision=value.revision)
         return self._result(updated, deduped=False, ensure_message=False)
 
-    def _write_desk(self, value: KnowledgePromotion, content: str) -> None:
+    def _write_project_resource(self, value: KnowledgePromotion, content: str) -> None:
         path = f"{value.genre}/{value.path}"
         existing = None
         try:
@@ -222,7 +222,7 @@ class ProjectKnowledgeApplication:
         except FileNotFoundError:
             pass
         if existing is not None and str(existing.get("content") or "") == content:
-            # Recover a crash after the durable Desk write but before ObjectDB
+            # Recover a crash after the durable Resource write but before ObjectDB
             # state advanced. Provenance makes an exact match promotion-specific.
             return
         if existing is not None and value.expected_target_etag is None:

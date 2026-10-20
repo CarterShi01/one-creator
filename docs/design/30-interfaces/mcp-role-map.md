@@ -22,19 +22,17 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 73 / 47 / 368 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 26 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 70 / 57 / 346 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
-├── `goal` — Set Areas, finite outcomes, and current Focus; not Projects or Tasks.
-│   └── `goal/context` — Maintain long-lived knowledge that coordinates one Goal across projects.
-├── `project` — Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.
-│   └── `project/knowledge` — Govern a Project's curated documents and promotion queue.
+├── `project` — Manage the Project tree, lifecycle, resources and features; not Tasks.
+│   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
 ├── `project-adoption` — Review and adopt local Agent evidence into a Project.
-├── `work` — Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity.
+├── `work` — Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
 │   │   └── `work/task-execution/task-result` — Publish reviewable Task findings and acceptance evidence.
@@ -95,23 +93,20 @@ owns: [mcp-role-map]
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
 ├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
 ├── `message` — Read and disposition this principal's durable Inbox.
-├── `notebook` — Manage Obsidian Vault notes; not Desk or OC Memory.
-├── `desk` — Manage the principal's Central Desk files; Obsidian Vault is notebook.
-├── `memory` — Manage durable Memory; not Goal Context or Project knowledge.
+├── `notebook` — Manage Obsidian Vault notes independently from Project Resources.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
 ├── `schedule` — Manage scheduled work and provider jobs.
-└── `audit` — Maintain metadata-only change receipts.
+├── `audit` — Maintain metadata-only change receipts.
+└── `oc` — OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `goal` | Set Areas, finite outcomes, and current Focus; not Projects or Tasks. | 1 | 1 | 9 |
-| `goal/context` | Maintain long-lived knowledge that coordinates one Goal across projects. | 0 | 0 | 4 |
-| `project` | Manage Project identity, owners, lifecycle and features; not outcomes or Tasks. | 1 | 0 | 12 |
-| `project/knowledge` | Govern a Project's curated documents and promotion queue. | 0 | 0 | 9 |
+| `project` | Manage the Project tree, lifecycle, resources and features; not Tasks. | 1 | 0 | 12 |
+| `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Review and adopt local Agent evidence into a Project. | 0 | 0 | 6 |
-| `work` | Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity. | 3 | 0 | 12 |
+| `work` | Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity. | 3 | 0 | 12 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
@@ -172,12 +167,11 @@ owns: [mcp-role-map]
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |
-| `notebook` | Manage Obsidian Vault notes; not Desk or OC Memory. | 0 | 0 | 8 |
-| `desk` | Manage the principal's Central Desk files; Obsidian Vault is notebook. | 0 | 0 | 9 |
-| `memory` | Manage durable Memory; not Goal Context or Project knowledge. | 0 | 0 | 4 |
+| `notebook` | Manage Obsidian Vault notes independently from Project Resources. | 0 | 0 | 8 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 13 |
 | `schedule` | Manage scheduled work and provider jobs. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
+| `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 11 | 0 |
 
 ## 3. Architecture MCP
 
@@ -190,11 +184,10 @@ owns: [mcp-role-map]
 │   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
 │   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
 │   ├── `one-creator-system/resident-automation` — Describe the resident schedule and event-provider boundary.
-│   ├── `one-creator-system/knowledge-context` — Own durable context policy while preserving external knowledge authority.
+│   ├── `one-creator-system/knowledge-context` — Own durable Project Resources while preserving Notebook authority.
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
-    ├── `one-creator-business/goal` — Own enduring Areas, finite Goals, current Focus, and goal-scoped context.
-    ├── `one-creator-business/project` — Own Project identity, lifecycle, membership, capability scope, and project context.
+    ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
     ├── `one-creator-business/project-intent` — Own the typed normative intent graph inside a Project.
     ├── `one-creator-business/project-adoption` — Reconcile historical local Agent evidence into a reviewable OC adoption plan.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
@@ -203,8 +196,6 @@ owns: [mcp-role-map]
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
     ├── `one-creator-business/notebook` — Own the OC-facing contract for external Markdown and Git knowledge.
-    ├── `one-creator-business/desk` — Own the authenticated principal's Central Desk file surface through Storage.
-    ├── `one-creator-business/memory` — Own durable project and global memory plus work-context documents.
     ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
     ├── `one-creator-business/schedule` — Own scheduled-work semantics, authorization, and provider-job ownership.
     └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
@@ -220,11 +211,10 @@ owns: [mcp-role-map]
 | `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
 | `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
 | `one-creator-system/resident-automation` | Describe the resident schedule and event-provider boundary. | 0 | 0 | 1 |
-| `one-creator-system/knowledge-context` | Own durable context policy while preserving external knowledge authority. | 0 | 0 | 1 |
+| `one-creator-system/knowledge-context` | Own durable Project Resources while preserving Notebook authority. | 0 | 0 | 1 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 15 | 0 | 0 |
-| `one-creator-business/goal` | Own enduring Areas, finite Goals, current Focus, and goal-scoped context. | 0 | 0 | 0 |
-| `one-creator-business/project` | Own Project identity, lifecycle, membership, capability scope, and project context. | 0 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 12 | 0 | 0 |
+| `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
 | `one-creator-business/project-adoption` | Reconcile historical local Agent evidence into a reviewable OC adoption plan. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
@@ -233,8 +223,6 @@ owns: [mcp-role-map]
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/notebook` | Own the OC-facing contract for external Markdown and Git knowledge. | 0 | 0 | 0 |
-| `one-creator-business/desk` | Own the authenticated principal's Central Desk file surface through Storage. | 0 | 0 | 0 |
-| `one-creator-business/memory` | Own durable project and global memory plus work-context documents. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
 | `one-creator-business/schedule` | Own scheduled-work semantics, authorization, and provider-job ownership. | 0 | 0 | 0 |
 | `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |

@@ -14,8 +14,8 @@ _OUTCOMES = {
     "change": frozenset(("applied", "failed")),
     "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "area", "goal", "project", "workspace", "team", "memory", "infra", "message", "kanban", "project-intent", "distribution", "automation", "session", "desk"))
-_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "runlog", "records", "artifact", "semantic", "https"))
+_TARGET_SCHEMES = frozenset(("cockpit", "project", "workspace", "team", "infra", "message", "kanban", "project-intent", "distribution", "automation", "session", "desk"))
+_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "project", "runlog", "records", "artifact", "semantic", "https"))
 
 
 def _timestamp(value: object) -> str:
@@ -74,8 +74,10 @@ def receipt_document(payload: dict) -> dict:
         "outcome": outcome,
         "evidence_refs": _refs(payload.get("evidence_refs"), "evidence_refs", _EVIDENCE_SCHEMES),
     }
-    if payload.get("memory_ref") is not None:
-        record["memory_ref"] = _refs([payload["memory_ref"]], "memory_ref", frozenset(("memory",)))[0]
+    if payload.get("resource_ref") is not None:
+        record["resource_ref"] = _refs(
+            [payload["resource_ref"]], "resource_ref", frozenset(("project",)),
+        )[0]
     return record
 
 

@@ -90,10 +90,10 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "系统 E2E：来源核验规则" })).toBeVisible();
       await expect(page.getByText("项目研究结论必须引用一手来源", { exact: false })).toBeVisible();
-      await expect(page.getByText("memory://project/system-e2e/tasks/9001/context/findings.md", { exact: true })).toBeVisible();
+      await expect(page.getByText("project://system-e2e/work/tasks/9001/context/findings.md", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C053", step: "promotion-evidence-reviewed", visible: "知识候选同时展示正文、Root Task、目标位置、Founder 策略和 findings 来源",
-        authority: { promotion_id: promotionId, state: "pending", task_id: "9001", target_location: "desk" }, founder_review: "批准前的正文、来源与保存位置是否足以判断这条知识值得长期保留",
+        authority: { promotion_id: promotionId, state: "pending", task_id: "9001", target_location: "project-resource" }, founder_review: "批准前的正文、来源与保存位置是否足以判断这条知识值得长期保留",
       });
 
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
@@ -102,17 +102,15 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       const response = await approved;
       expect(response.status()).toBe(200);
       const payload = await response.json() as { promotion?: { state?: string; revision?: number; receipt?: { location?: string } } };
-      expect(payload.promotion).toMatchObject({ state: "applied", revision: 2, receipt: { location: "desk" } });
+      expect(payload.promotion).toMatchObject({ state: "applied", revision: 2, receipt: { location: "project-resource" } });
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
 
-      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "文档" }).click();
-      await page.locator(".oc-m5-document-policy").getByRole("button", { name: /^产品 / }).click();
-      const document = page.locator(".oc-m5-document-entries").getByRole("button", { name: /source-policy\.md/ });
+      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
+      await page.getByRole("button", { name: /产品.*product|product/ }).first().click();
+      const document = page.getByRole("button", { name: /source-policy\.md/ }).first();
       await expect(document).toBeVisible();
       await document.click();
-      const documentBody = page.locator("article").filter({
-        has: page.getByRole("heading", { level: 2, name: "source-policy.md" }),
-      });
+      const documentBody = page.locator("article.oc-m5-resource-document");
       await expect(documentBody).toContainText("OC provenance");
       await expect(documentBody).toContainText(`Promotion: project-knowledge://${promotionId}`);
       await page.reload();
@@ -124,7 +122,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
     });
 
     await test.step("C052 在 Cockpit Next 快速记录并立即读回 Notebook 原文", async () => {
-      await page.goto("/?v=memory&knowledge=notebook&notebook=source");
+      await page.goto("/?v=notebook&notebook=source");
       await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
       await page.getByRole("button", { name: "＋ 快速记下" }).click();
       await expect(page.getByRole("heading", { level: 2, name: "快速记下" })).toBeVisible();
@@ -152,7 +150,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
     });
 
     await test.step("C054 从 Notebook 索引按需读取人的原始笔记", async () => {
-      await page.goto("/?v=memory&knowledge=notebook&notebook=source");
+      await page.goto("/?v=notebook&notebook=source");
       await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
       await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("founder-review-path");
       const note = page.getByRole("button", { name: /founder-review-path\.md/ });

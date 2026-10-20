@@ -64,8 +64,8 @@ class ReviewTests(unittest.TestCase):
         from oc_app.modules.project.application import ProjectApplication
         ca, a = configure_storage(storage_root=self.root/'a')
         cb, b = configure_storage(storage_root=self.root/'b')
-        pa = ProjectApplication(ObjectDbProjectRepository(factory=a.relational), None)
-        pb = ProjectApplication(ObjectDbProjectRepository(factory=b.relational), None)
+        pa = ProjectApplication(ObjectDbProjectRepository(factory=a.relational))
+        pb = ProjectApplication(ObjectDbProjectRepository(factory=b.relational))
         with patch('sqlite3.connect', side_effect=AssertionError('cold I/O')):
             store = AccountStore(factory=a.relational, project_api=pa)
             for bad in (pb, SimpleNamespace(repository=pa.repository, list_projects=pb.list_projects), object()):

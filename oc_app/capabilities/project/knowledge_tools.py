@@ -5,6 +5,51 @@ from contexture import Tool
 from oc_app.capabilities.access import services
 
 
+class ListProjectResources(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="list", description="List one Project Resource directory without reading bodies.", read_only=True)
+
+    async def invoke(self, project: str, path: str = "", limit: int = 200) -> dict:
+        return services(self).project_api.list_resources(
+            f"project://{project}", path=path, limit=limit,
+        )
+
+
+class ReadProjectResource(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="read", description="Read one selected Project Resource.", read_only=True)
+
+    async def invoke(self, project: str, ref: str, byte_budget: int = 262_144) -> dict:
+        return services(self).project_api.read_resource(
+            f"project://{project}", ref=ref, byte_budget=byte_budget,
+        )
+
+
+class WriteProjectResource(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="write", description="Create or replace one Project Resource with optional etag CAS.")
+
+    async def invoke(self, project: str, ref: str, body: str,
+                     expected_etag: str | None = None) -> dict:
+        return services(self).project_api.write_resource(
+            f"project://{project}", ref=ref, body=body,
+            expected_etag=expected_etag,
+        )
+
+
+class AppendProjectResource(Tool):
+    def __init__(self) -> None:
+        super().__init__(name="append", description="Append one durable entry to a Project Resource.")
+
+    async def invoke(self, project: str, destination: str, body: str,
+                     title: str | None = None,
+                     expected_etag: str | None = None) -> dict:
+        return services(self).project_api.append_resource(
+            f"project://{project}", destination=destination, body=body,
+            title=title, expected_etag=expected_etag,
+        )
+
+
 class GetDocumentPolicy(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -21,7 +66,7 @@ class ResolveDocumentTarget(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="resolve-document",
-            description="Resolve one stable Project document ref to Desk or Project Git.",
+            description="Resolve one stable Project document ref to Project Resource or Project Git.",
             read_only=True,
         )
 
@@ -131,8 +176,38 @@ class RecordKnowledgeReceipt(Tool):
         )
 
 
+class SearchProjectResources(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="search",
+            description="Semantic-search Resource text in authorized Projects.",
+            read_only=True,
+        )
+
+    async def invoke(self, query: str, project: str | None = None,
+                     tag: str | None = None, limit: int = 20) -> dict:
+        return services(self).project_api.search_resources(
+            query, project=project, tag=tag, limit=limit,
+        )
+
+
+class IngestProjectAdr(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="ingest-adr",
+            description="Ingest one ADR into an authorized Project's durable Resource tree.",
+        )
+
+    async def invoke(self, project: str, markdown: str) -> dict:
+        return services(self).project_api.ingest_resource_adr(
+            project=project, markdown=markdown,
+        )
+
+
 __all__ = [
-    "DecideKnowledgePromotion", "GetDocumentPolicy", "GetKnowledgePromotion",
-    "ListKnowledgePromotions", "ProposeKnowledge", "RecordKnowledgeReceipt",
+    "AppendProjectResource", "DecideKnowledgePromotion", "GetDocumentPolicy", "GetKnowledgePromotion",
+    "IngestProjectAdr", "ListKnowledgePromotions", "ProposeKnowledge", "RecordKnowledgeReceipt",
+    "ListProjectResources", "ReadProjectResource", "WriteProjectResource",
     "ResolveDocumentTarget", "UpdateDocumentPolicy",
+    "SearchProjectResources",
 ]

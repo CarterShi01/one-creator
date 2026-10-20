@@ -43,10 +43,10 @@ CONTRACTS = (
     ),
     SourceContract(
         "product-direction",
-        "Goal + Project + Work",
+        "Project + Work",
         "owner-module-contract",
         "docs/design/20-modules/work.md",
-        ("goal/list-goals", "project/list-projects", "work/task-graph"),
+        ("project/list-projects", "work/task-graph"),
     ),
     SourceContract(
         "hand-management",
@@ -106,10 +106,10 @@ CONTRACTS = (
     ),
     SourceContract(
         "knowledge",
-        "Memory + Notebook",
+        "Project Resources + Notebook",
         "owner-module-contract",
         "docs/design/60-data/authorities.md",
-        ("notebook/search", "memory/append"),
+        ("notebook/search", "project/resource/search"),
     ),
     SourceContract(
         "silverbullet",

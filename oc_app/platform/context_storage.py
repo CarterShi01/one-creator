@@ -7,6 +7,9 @@ P4 retires domain legacy routes, not this text facade. No second lock/temp write
 from __future__ import annotations
 
 import hashlib
+import base64
+import binascii
+import mimetypes
 from pathlib import Path
 from typing import Protocol, ContextManager
 from storage import FileConflict, FileStore, UnsafePath, normalize_relative_path
@@ -27,6 +30,10 @@ class ContextFiles(Protocol):
     def read(self, path: str, *, byte_budget: int) -> dict: ...
     def write(self, path: str, data: bytes, *, expected_etag: str | None = None,
               create_only: bool = False, max_bytes: int | None = None) -> dict: ...
+    def mkdir(self, path: str) -> dict: ...
+    def move(self, source: str, target: str, *, expected_etag: str) -> dict: ...
+    def trash(self, path: str, *, expected_etag: str) -> dict: ...
+    def restore(self, trash_id: str) -> dict: ...
 
 
 class ContextTree:
@@ -52,10 +59,13 @@ class ContextTree:
         entries = []
         for row in rows[:limit]:
             entry = {"ref": self._ref(row["path"]), "name": row["name"],
-                     "kind": "directory" if row["kind"] == "directory" else "document"}
+                     "kind": "directory" if row["kind"] == "directory" else "file"}
             if row["kind"] == "file":
                 entry.update(bytes=row["size"], etag=row["etag"].removeprefix("sha256:"),
                              updated_at=row["mtime_ns"])
+            elif isinstance(row.get("etag"), str):
+                entry.update(bytes=row.get("size", 0),
+                             etag=row["etag"].removeprefix("sha256:"))
             entries.append(entry)
         return {"ref": self._ref(path), "kind": "listing", "entries": entries}
 
@@ -67,6 +77,26 @@ class ContextTree:
                 "content": row["data"].decode("utf-8", errors="replace"),
                 "bytes": row["size"], "etag": row["etag"].removeprefix("sha256:"),
                 "truncated": row["truncated"]}
+
+    def read_blob(self, path: str, *, byte_budget: int = 262_144) -> dict:
+        relative = self._entry(path)
+        row = self._files.read(relative, byte_budget=byte_budget)
+        data = row["data"]
+        try:
+            content = data.decode("utf-8")
+            if "\x00" in content:
+                raise UnicodeError("NUL-bearing content is binary")
+            encoding = "utf-8"
+        except UnicodeError:
+            content = base64.b64encode(data).decode("ascii")
+            encoding = "base64"
+        return {
+            "ref": self._ref(relative), "kind": "file", "content": content,
+            "encoding": encoding, "mime_type": mimetypes.guess_type(relative)[0]
+            or "application/octet-stream", "bytes": row["size"],
+            "etag": row["etag"].removeprefix("sha256:"),
+            "truncated": row["truncated"],
+        }
 
     def write(self, path: str, body: str, *, expected_etag: str | None = None) -> dict:
         if not isinstance(body, str):
@@ -81,6 +111,30 @@ class ContextTree:
         except FileConflict as error:
             raise RuntimeError("context etag mismatch") from error
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
+
+    def write_blob(self, path: str, content: str, *, encoding: str,
+                   expected_etag: str | None = None) -> dict:
+        relative = self._entry(path)
+        if encoding == "utf-8":
+            data = content.encode("utf-8")
+        elif encoding == "base64":
+            try:
+                data = base64.b64decode(content, validate=True)
+            except (binascii.Error, ValueError) as error:
+                raise ValueError("content is not valid base64") from error
+        else:
+            raise ValueError("encoding must be utf-8 or base64")
+        if len(data) > 8 * 1024 * 1024:
+            raise ValueError("Project Resource file exceeds 8388608 bytes")
+        try:
+            self._files.write(
+                relative, data,
+                expected_etag=None if expected_etag is None else "sha256:" + expected_etag,
+                create_only=expected_etag is None, max_bytes=8 * 1024 * 1024,
+            )
+        except (FileConflict, FileExistsError) as error:
+            raise RuntimeError("context etag mismatch") from error
+        return {"ref": self._ref(relative), "bytes": len(data), "etag": etag(data)}
 
     def append(self, path: str, body: str, *, title: str | None = None,
                expected_etag: str | None = None) -> dict:
@@ -107,27 +161,65 @@ class ContextTree:
                               create_only=row is None, max_bytes=4_194_304)
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
 
+    def mkdir(self, path: str) -> dict:
+        relative = self._entry(path)
+        operation = getattr(self._files, "mkdir", None)
+        if operation is None:
+            raise ValueError("this Project Resource collection does not support directories")
+        row = operation(relative)
+        return {"ref": self._ref(relative), "name": relative.rsplit("/", 1)[-1],
+                "kind": "directory", **self._revision(row)}
+
+    def move(self, source: str, target: str, *, expected_etag: str) -> dict:
+        source, target = self._entry(source), self._entry(target)
+        operation = getattr(self._files, "move", None)
+        if operation is None:
+            raise ValueError("this Project Resource collection does not support move")
+        row = operation(source, target, expected_etag="sha256:" + expected_etag)
+        return {"ref": self._ref(target), "name": target.rsplit("/", 1)[-1],
+                "kind": str(row.get("kind") or "file"), **self._revision(row)}
+
     def trash(self, path: str, *, expected_etag: str) -> dict:
+        relative = self._entry(path)
         operation = getattr(self._files, "trash", None)
         if operation is None:
-            raise ValueError("only central Project documents support Desk trash")
-        return operation(self._document(path), expected_etag="sha256:" + expected_etag)
+            raise ValueError("this Project Resource collection does not support trash")
+        row = operation(relative, expected_etag="sha256:" + expected_etag)
+        return {**row, "ref": self._ref(relative)}
 
     def restore(self, trash_id: str) -> dict:
         operation = getattr(self._files, "restore", None)
         if operation is None:
-            raise ValueError("only central Project documents support Desk restore")
-        return operation(trash_id)
+            raise ValueError("this Project Resource collection does not support restore")
+        row = operation(trash_id)
+        relative = self._entry(str(row["path"]))
+        return {"ref": self._ref(relative), "name": relative.rsplit("/", 1)[-1],
+                "kind": str(row.get("kind") or "file"), **self._revision(row)}
+
+    @staticmethod
+    def _entry(path: str) -> str:
+        try:
+            return normalize_relative_path(path)
+        except UnsafePath as error:
+            raise ValueError("invalid context path") from error
 
     @staticmethod
     def _document(path: str) -> str:
-        try:
-            relative = normalize_relative_path(path)
-        except UnsafePath as error:
-            raise ValueError("invalid context path") from error
+        relative = ContextTree._entry(path)
         if Path(relative).suffix.lower() not in _TEXT_SUFFIXES:
             raise ValueError("Context document must use .md, .txt, .yaml, .yml, or .json")
         return relative
+
+    @staticmethod
+    def _revision(row: object) -> dict:
+        if not isinstance(row, dict):
+            return {}
+        result = {}
+        if isinstance(row.get("size"), int):
+            result["bytes"] = row["size"]
+        if isinstance(row.get("etag"), str):
+            result["etag"] = row["etag"].removeprefix("sha256:")
+        return result
 
     def _ref(self, path: str) -> str:
         value = str(path or "").strip("/")

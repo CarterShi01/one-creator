@@ -76,7 +76,6 @@ class RelationalTests(unittest.TestCase):
 
     def test_cold_construct_and_missing_database(self):
         modules = (
-            ("oc_app.modules.goal.adapters", "ObjectDbGoalRepository"),
             ("oc_app.modules.project.adapters", "ObjectDbProjectRepository"),
             ("oc_app.modules.project.adapters", "ObjectDbProjectBindingRepository"),
             ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository"),

@@ -29,7 +29,7 @@ iPhone/iPad 需要 iOS/iPadOS 16.4 或更高版本。先在 Safari 打开 Cockpi
 
 ### 3. 查看当前主线
 
-当前主线只展示本周期的 focus、最重要 Goal 和支撑它的 Project。Area/Goal 全量治理留在“空间”，首页不加载完整库存。
+当前主线只展示本周期带 `focus` Tag 的 Project 和它最重要的子 Project。完整 Project 树留在“空间”，首页不加载全部库存。
 
 ### 4. 发起一件新工作
 
@@ -41,7 +41,7 @@ iPhone/iPad 需要 iOS/iPadOS 16.4 或更高版本。先在 Safari 打开 Cockpi
 
 1. 直接现场确认本次结果；若有关联 Task，再逐项验收 Task 结果；
 2. 如果直接现场已经演变为需要续做或交接的工作，先从原 Session 建立 Task，不靠 transcript 保存进度；
-3. 把会改变后续工作的结论沉淀到 Project Memory、Documents 或 Knowledge；
+3. 把会改变后续工作的结论沉淀到该 Project 的 Resource 目录；
 4. 仅当形成跨项目可复用能力时创建 Team draft；
 5. 回到“今天”，确认没有遗留的阻塞或人工控制现场。
 
@@ -57,7 +57,7 @@ iPhone/iPad 需要 iOS/iPadOS 16.4 或更高版本。先在 Safari 打开 Cockpi
 
 - **要决定什么**：需要人的阻塞、批准或澄清；
 - **从哪里继续**：最近 Project、Task、Session；
-- **为什么现在做**：当前 focus 与 Goal。
+- **为什么现在做**：当前带 `focus` Tag 的 Project 及其目标。
 
 Project 库存、Team 全景、系统健康、所有 Session 历史和所有外部信息都应由下一层按需查看。
 

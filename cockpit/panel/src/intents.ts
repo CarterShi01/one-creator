@@ -23,25 +23,15 @@ import {
  * sides diverge, the public side can pass its own tests while the private
  * side rejects everything — this has happened.
  *
- * Semantics of the five targets:
+ * Semantics of the three targets:
  *
- * memory  goes through the same existing write path used by hands syncing
- *         learnings back. It requires a slug naming an existing project — an
- *         ordering requirement (a project must exist before memory is
- *         written to it), not a restriction on the public side creating projects.
+ * resource appends a page inside an existing Project.
  * project writes the declaration layer, with content mapped to description.
  *         exposure cannot be written: it is a one-way door on data scope,
  *         changed only by the founder on the private side.
  * team    edits the declaration files directly. scope distinguishes two
  *         declaration sources; safety comes from the private side's
  *         validator — a failure rolls back the whole file.
- * goal    writes the goals declaration, content mapped to why. status cannot
- *         be written; budget is no longer a goal field at all.
- * area    writes the areas declaration, content mapped to why (a permanent
- *         reason). budget/status cannot be written — they are the
- *         denominator the learner is measured against, and a metric must not
- *         be changeable by the party being measured. A newly created area
- *         always lands as an empty shell with budget=0/status=paused.
  */
 
 export interface IntentRequest {
@@ -51,25 +41,12 @@ export interface IntentRequest {
   title?: unknown;
   content?: unknown;
   scope?: unknown;
-  category?: unknown;
-  division?: unknown;
-  /** Shared by project/goal: the owning area, single-valued. */
-  area?: unknown;
-  /** goal only. */
-  horizon?: unknown;
-  /** goal only. */
-  success?: unknown;
-  /** area only: what counts as healthy — an area has no success criteria,
-  only a maintenance standard. */
-  standard?: unknown;
-  /** area only: this domain's first-class object nouns. */
-  objects?: unknown;
-  /** project only: which goals it serves, many-to-many. */
-  goals?: unknown;
-  /** The next three are controllers, rejected with 400 if received; declared
+  parent?: unknown;
+  tags?: unknown;
+  destination?: unknown;
+  /** The next two are controllers, rejected with 400 if received; declared
   only so they can be detected. */
   exposure?: unknown;
-  budget?: unknown;
   status?: unknown;
 }
 
@@ -95,11 +72,10 @@ export function accept(req: IntentRequest): IntentCheck {
   if (!content.trim()) return { ok: false, reason: "upsert 缺 content" };
   if (content.length > MAX_CONTENT) return { ok: false, reason: `content 超长(>${MAX_CONTENT})` };
 
-  // scope's meaning depends on target, matching the private side exactly:
-  //   memory allows only project, team requires resource|role, project ignores scope
+  // Resource content is always scoped by an existing Project.
   const scope = String(req.scope ?? "project");
-  if (target === "memory" && scope !== "project") {
-    return { ok: false, reason: `scope 越界:${scope}(公网回流只允许 project)` };
+  if (target === "resource" && scope !== "project") {
+    return { ok: false, reason: `scope 越界:${scope}(Resource 只允许 project)` };
   }
   if (target === "team" && scope !== "resource" && scope !== "role") {
     return { ok: false, reason: `team 意图的 scope 须是 resource | role,收到:${scope}` };
@@ -111,29 +87,14 @@ export function accept(req: IntentRequest): IntentCheck {
   }
   // fail fast rather than wasting a cross-domain round trip; a missing slug on
   // any of these is always rejected on the private side
-  if (target === "memory" && !slug) {
-    return { ok: false, reason: "memory 写入需要 slug(项目维度记忆,scope=project)" };
-  }
-  if (target === "project" && !slug) {
-    return { ok: false, reason: "project 意图缺 slug(项目标识 = 看板名 = 记忆 namespace)" };
-  }
-  if (target === "team" && !slug) {
-    return { ok: false, reason: "team 意图缺 slug(= 条目 name)" };
-  }
-  if (target === "goal" && !slug) {
-    return { ok: false, reason: "goal 意图缺 slug(目标标识 = project 侧 goals[] 的引用值)" };
-  }
-  if (target === "area" && !slug) {
-    return { ok: false, reason: "area 意图缺 slug(领域标识 = goals/projects 侧 area 的引用值)" };
-  }
+  if (!slug) return { ok: false, reason: `${target} 意图缺 slug` };
 
   // controller fields are rejected explicitly, never silently dropped — a
   // silent drop would make a user believe the change succeeded. Deliberately
   // different from the private side's constructive allowlist (an unpicked
   // field simply does not exist): the public layer must give visible
   // feedback. exposure is a one-way door, what left cannot be recalled;
-  // budget/status are the denominator a metric is measured against, and must
-  // not be changeable by the party being measured.
+  // status is lifecycle control and never part of this generic proposal.
   const forbidden = INTENT_READONLY_FIELDS.filter((f) => req[f as keyof IntentRequest] != null);
   if (forbidden.length) {
     return {
@@ -142,43 +103,19 @@ export function accept(req: IntentRequest): IntentCheck {
     };
   }
 
-  // the owning area; whether it is required on create is judged by the private
-  // side, this only checks shape
-  const area = req.area == null ? null : String(req.area);
-  if (area !== null && !SLUG_RE.test(area)) {
-    return { ok: false, reason: `area 非法:${area.slice(0, 40)}(须匹配 ${SLUG_RE.source})` };
+  const parent = req.parent == null ? null : String(req.parent);
+  if (parent !== null && !SLUG_RE.test(parent)) return { ok: false, reason: "parent 非法" };
+  const tags = req.tags == null ? [] : req.tags;
+  if (!Array.isArray(tags) || tags.length > 64 || tags.some((tag) =>
+    typeof tag !== "string" || !/^[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)?$/.test(tag))
+    || new Set(tags).size !== tags.length) {
+    return { ok: false, reason: "tags 必须是最多 64 个不重复的合法标签" };
   }
-
-  // an area's first-class objects: capitalized English nouns, the same regex
-  // as the private side
-  let objects: string[] | null = null;
-  if (req.objects != null) {
-    if (!Array.isArray(req.objects)) return { ok: false, reason: "objects 必须是数组" };
-    for (const o of req.objects) {
-      if (typeof o !== "string" || !/^[A-Z][A-Za-z]{1,30}$/.test(o)) {
-        return {
-          ok: false,
-          reason: `objects 含非法名:${String(o).slice(0, 40)}(须大写开头的英文名词,如 Opportunity)`,
-        };
-      }
-    }
-    objects = req.objects as string[];
-  }
-
-  // a project's goals, many-to-many. Whether it is required on create is
-  // judged by the private side, which holds the closed set; the public side
-  // does shape checking only, since it cannot see the active-goals closed set
-  // and would misjudge.
-  let goals: string[] | null = null;
-  if (req.goals != null) {
-    if (!Array.isArray(req.goals)) return { ok: false, reason: "goals 必须是数组" };
-    for (const g of req.goals) {
-      if (typeof g !== "string" || !SLUG_RE.test(g)) {
-        return { ok: false, reason: `goals 含非法 slug:${String(g).slice(0, 40)}` };
-      }
-    }
-    goals = req.goals as string[];
-  }
+  const destination = req.destination == null ? null : String(req.destination);
+  if (target === "resource" && destination !== null && (
+    !destination || destination.startsWith("/") || destination.includes("..")
+    || destination.length > 4096
+  )) return { ok: false, reason: "destination 必须是 Project 内的安全相对路径" };
   return {
     ok: true,
     intent: {
@@ -188,21 +125,10 @@ export function accept(req: IntentRequest): IntentCheck {
       title: req.title == null ? null : String(req.title).slice(0, 200),
       scope: scope as Intent["scope"],
       slug,
-      category: req.category == null ? null : String(req.category).slice(0, 40),
-      division: req.division == null ? null : String(req.division).slice(0, 40),
-      area,
+      parent,
+      tags: [...tags].sort(),
+      destination,
       content,
-      ...(target === "goal" && req.horizon != null
-        ? { horizon: String(req.horizon).slice(0, 12) }
-        : {}),
-      ...(target === "goal" && Array.isArray(req.success)
-        ? { success: (req.success as unknown[]).map((s) => String(s).slice(0, 200)).slice(0, 10) }
-        : {}),
-      ...(target === "area" && req.standard != null
-        ? { standard: String(req.standard).slice(0, 300) }
-        : {}),
-      ...(target === "area" && objects ? { objects: objects.slice(0, 12) } : {}),
-      ...(goals ? { goals } : {}),
       submitted_at: new Date().toISOString(),
     },
   };

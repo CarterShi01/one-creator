@@ -34,7 +34,7 @@ def main() -> int:
         removed = adapter.delete("growth/new.md", expected_mtime_ns=moved["mtime_ns"])
         assert removed["recoverable"] and (root / removed["trash_path"]).is_file()
         assert all(row["path"] != "growth/new.md" for row in adapter.list_metadata()["entries"])
-        captured = adapter.capture(note_kind="deposit", body="a durable note", source_ref="goal://ship", inbox_scope="project")
+        captured = adapter.capture(note_kind="deposit", body="a durable note", source_ref="project://ship", inbox_scope="project")
         assert captured["path"].startswith("inbox/project/")
     print("oc_app Notebook: safe Markdown/Git adapter reads and capture pass")
     return 0

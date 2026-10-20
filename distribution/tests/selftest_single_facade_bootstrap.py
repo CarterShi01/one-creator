@@ -93,7 +93,6 @@ def main() -> int:
             "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
             "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
             "OC_OPENVIKING_COORDINATION_DIR": str(storage / "openviking-coordination"),
-            "OC_DESK_OWNER": "founder",
         }
         environment.pop("OC_APP_TOKEN_VERIFIER", None)
         server = subprocess.Popen(

@@ -4,7 +4,7 @@ import { CockpitApiError, canonicalizeRoute, formatRoute, resolveSurface, type R
 import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
-import { M5SpaceSurface, M6KnowledgeSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface, SpaceTasksSurface } from "@/surfaces";
+import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface, NotebookSurface, SpaceTasksSurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { PreferencesProvider, WorkspaceUiProvider, selectContextNavCollapsed, usePreferences } from "@/state";
 import { SystemTopBar } from "@/app/chrome/SystemTopBar";
@@ -80,21 +80,19 @@ function SurfaceWorkspace({ route, active }: {
     window.addEventListener("cockpit-focus-restoration", restore);
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [title]);
-  const isM5Space = surface.surfaceId === "space.goals.index"
-    || surface.surfaceId === "space.goal.object"
-    || surface.surfaceId === "space.projects.index"
+  const isM5Space = surface.surfaceId === "space.projects.index"
     || surface.surfaceId === "space.tasks"
     || surface.surfaceId.startsWith("space.project.");
   const isToday = surface.surfaceId === "today.attention";
-  const isKnowledge = surface.surfaceId === "knowledge.memory" || surface.surfaceId === "knowledge.notebook";
+  const isNotebook = surface.surfaceId === "notebook";
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
-  const isM6 = isToday || isKnowledge || isM6System;
+  const isM6 = isToday || isNotebook || isM6System;
   const isM7Assistant = surface.surfaceId === "chat.conversation" || surface.surfaceId === "automation.schedules";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
   const isM9Workbench = surface.surfaceId.startsWith("workbench.");
   return <div className={`oc-next-surface${isM9Workbench ? " oc-next-surface--workbench" : ""}`}>
     <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>WORKBENCH</span><h1>正在载入工作台</h1><p>现场与 Agent 工作区只在进入工作台时载入。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isKnowledge ? <M6KnowledgeSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : surface.surfaceId === "space.tasks" ? <SpaceTasksSurface route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>WORKBENCH</span><h1>正在载入工作台</h1><p>现场与 Agent 工作区只在进入工作台时载入。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isNotebook ? <NotebookSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : surface.surfaceId === "space.tasks" ? <SpaceTasksSurface route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。"
     />}
@@ -124,7 +122,7 @@ function MobileNavigation({ active, moreOpen, onOpenMore, moreButtonRef }: { rea
   const primary = navigationBranches.filter((item) => ["today", "chat", "automation", "workbench"].includes(item.id));
   return <nav className="oc-next-mobile-nav" aria-label="手机主要导航">
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><span>{item.label.slice(0, 1)}</span><small>{item.label}</small></AppLink>)}
-    <button ref={moreButtonRef} type="button" aria-current={active === "space" || active === "knowledge" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
+    <button ref={moreButtonRef} type="button" aria-current={active === "space" || active === "notebook" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
   </nav>;
 }
 
@@ -188,7 +186,7 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} /></div>}
       transientLayer={navigationOpen ? <MobileSheet label="业务导航" onClose={() => setNavigationOpen(false)}><div className="oc-next-context-sheet">
         <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
-      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>空间、知识与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{navigationBranches.filter((item) => item.id === "space" || item.id === "knowledge" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.label.slice(0, 1)}</span><strong>{item.label}</strong></AppLink>)}</div></MobileSheet> : undefined}
+      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>空间、笔记与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header>{navigationBranches.filter((item) => item.id === "space" || item.id === "notebook" || item.id === "system").map((item) => <AppLink key={item.id} href={item.href} current={item.id === active} onNavigate={() => setMoreOpen(false)}><span>{item.label.slice(0, 1)}</span><strong>{item.label}</strong></AppLink>)}</div></MobileSheet> : undefined}
     />
     <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>
     <MobileNavigation active={active} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />

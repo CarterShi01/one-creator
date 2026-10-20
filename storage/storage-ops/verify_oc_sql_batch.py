@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 BUSINESS_CHECKS = (
     "check_information", "check_platform_boundaries", "check_task_join_persistence",
     "check_automation_control", "check_binding_migration", "check_workspace_runner_migration",
-    "check_goal_domain", "check_project_domain", "check_project_repository",
+    "check_project_domain", "check_project_repository", "check_project_resources",
     "check_project_use_case", "check_project_workspace", "check_project_intent_domain",
     "check_project_intent_repository", "check_project_intent_use_cases",
     "check_project_knowledge_promotion", "check_project_adoption_contract",

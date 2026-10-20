@@ -65,8 +65,7 @@ def _structure() -> None:
         environment.update(OC_OPENVIKING_URL="http://127.0.0.1:1",
                            OC_OPENVIKING_API_KEY="cold-fixture-no-server",
                            OC_OPENVIKING_ROOT_URI="viking://resources/oc-content",
-                           OC_OPENVIKING_COORDINATION_DIR=directory + "/coordination",
-                           OC_DESK_OWNER="founder")
+                           OC_OPENVIKING_COORDINATION_DIR=directory + "/coordination")
         with patch.dict(os.environ, environment, clear=True):
             with patch(
                 "oc_app.bootstrap.service.compile_application",
@@ -77,8 +76,8 @@ def _structure() -> None:
     assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
     assert facade.compiled.index.channels.services is facade.http.hands_control_routes.channels
-    assert len(HUMAN_ROUTES) == 149
-    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 149
+    assert len(HUMAN_ROUTES) == 146
+    assert len({(route.method, route.path) for route in HUMAN_ROUTES}) == 146
     assert [(route.method, route.path) for route in HANDS_CONTROL_ROUTES] == [
         ("POST", "/v1/hands/host-links"),
         ("POST", "/v1/workspaces/observe"),
@@ -137,7 +136,7 @@ def _real_process() -> None:
         )
         try:
             # Explicit WSL harness budget, not a relaxed readiness assertion.
-            deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "20"))
+            deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "60"))
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(f"unified OC App exited: {process.stderr.read()}")

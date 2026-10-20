@@ -12,7 +12,7 @@
     {
       "id": "project-materials",
       "title": "项目与长期材料",
-      "paths": ["oc_app/modules/goal/**", "oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"],
+      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"],
       "journeys": ["J02"],
       "review_journeys": []
     },
@@ -26,7 +26,7 @@
     {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/memory/adapters/task_context.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"],
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"],
       "journeys": ["J03"],
       "review_journeys": ["J03"]
     },
@@ -62,7 +62,7 @@
     {
       "id": "information-lifecycle",
       "title": "信息分诊与知识沉淀",
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/memory/**", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"],
+      "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/project/application/knowledge_promotion.py", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"],
       "journeys": ["J06"],
       "review_journeys": []
     },
@@ -74,9 +74,9 @@
       "review_journeys": []
     },
     {
-      "id": "personal-desk",
-      "title": "个人 Desk 文件",
-      "paths": ["oc_app/modules/desk/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"],
+      "id": "project-resources",
+      "title": "Project Resource 文件闭环",
+      "paths": ["oc_app/modules/project/context_storage.py", "oc_app/modules/project/adapters/project_files.py", "cockpit/web-next/src/surfaces/space/space-surface.tsx", "cockpit/web-next/src/query/space.api.ts"],
       "journeys": ["J08"],
       "review_journeys": ["J08"]
     },
@@ -114,14 +114,14 @@
       "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/direction/project-materials.spec.ts",
       "cases": [
-        { "id": "C010", "title": "area, goal and project navigation preserves identity", "state": "covered" },
+        { "id": "C010", "title": "project hierarchy and tag navigation preserve identity", "state": "covered" },
         { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
         { "id": "C012", "title": "project document policy survives reload", "state": "covered" },
         { "id": "C013", "title": "project intent graph and on-demand node body survive reload", "state": "covered" },
-        { "id": "C014", "title": "project memory index and on-demand body survive reload", "state": "covered" },
-        { "id": "C015", "title": "Agent drafts a Goal and writes it only after Founder approval", "state": "covered" }
+        { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" },
+        { "id": "C015", "title": "Agent drafts a goal-tagged Project and writes it only after Founder approval", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/goal/**", "oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
+      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
     },
     {
       "id": "J03",
@@ -139,7 +139,7 @@
         { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },
         { "id": "C025", "title": "archive removes the Task from active work", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/memory/adapters/task_context.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
     },
     {
       "id": "J04",
@@ -189,7 +189,7 @@
         { "id": "C054", "title": "browse and read a Notebook authority body on demand", "state": "covered" },
         { "id": "C055", "title": "Officer completes enrichment, triage, action and Outbox delivery", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/memory/**", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"]
+      "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/project/application/knowledge_promotion.py", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"]
     },
     {
       "id": "J07",
@@ -211,19 +211,19 @@
     {
       "id": "J08",
       "area": "workspace",
-      "title": "Personal Desk file lifecycle",
+      "title": "Project Resource file lifecycle",
       "risk": "high",
       "modes": ["contract", "full"],
       "evidence": "deployed",
-      "spec": "cockpit/web-next/e2e-system/journeys/workspace/desk-files.spec.ts",
+      "spec": "cockpit/web-next/e2e-system/journeys/workspace/project-resources.spec.ts",
       "cases": [
-        { "id": "C070", "title": "create an isolated directory", "state": "covered" },
-        { "id": "C071", "title": "upload and read a file body", "state": "covered" },
+        { "id": "C070", "title": "create a directory in one Project tree", "state": "covered" },
+        { "id": "C071", "title": "upload and read a Project Resource body", "state": "covered" },
         { "id": "C072", "title": "move with the current etag", "state": "covered" },
         { "id": "C073", "title": "trash and restore with a receipt", "state": "covered" },
         { "id": "C074", "title": "file result survives reload", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/desk/**", "cockpit/web-next/src/surfaces/system/system-surface.tsx", "cockpit/web-next/src/query/system.api.ts"]
+      "paths": ["oc_app/modules/project/context_storage.py", "oc_app/modules/project/adapters/project_files.py", "cockpit/web-next/src/surfaces/space/space-surface.tsx", "cockpit/web-next/src/query/space.api.ts"]
     },
     {
       "id": "J09",

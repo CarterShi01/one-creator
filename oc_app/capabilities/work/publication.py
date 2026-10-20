@@ -13,8 +13,8 @@ class TaskPublication(PostProcess):
             name="task-result",
             description="Publish reviewable Task findings and acceptance evidence.",
             instructions=(
-                "Publish the selected Task's result into its existing Memory-owned Context; "
-                "do not create another mailbox, lifecycle, or memory record. Read brief.md and "
+                "Publish the selected Task's result into its existing Project Resource context; "
+                "do not create another mailbox, lifecycle, or parallel record. Read brief.md and "
                 "the current result documents when needed. Write concise, durable findings: "
                 "outcomes, decisions, changed refs, evidence links, blockers, and unexpected "
                 "discoveries that a person or direct dependent Task can use. Record evidence "

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 from .features import ProjectFeatures
@@ -22,8 +22,6 @@ def next_revision(current: Project | None, *, now: str) -> dict[str, Any]:
 def decide_upsert(
     *,
     current: Project | None,
-    active_areas: Iterable[str],
-    active_goals: Iterable[str],
     now: str,
     slug: str,
     expected_revision: int | None,
@@ -34,23 +32,20 @@ def decide_upsert(
     values = current.model_dump(mode="json") if current else {
         "slug": slug,
         "title": slug,
-        "category": "lab",
         "description": "TODO(founder): describe this project",
-        "area": changes.get("area"),
+        "parent": changes.get("parent"),
+        "tags": [],
     }
     values.update(next_revision(current, now=now))
+    if current is None and changes.get("owner_ref") is not None:
+        values["owner_ref"] = changes["owner_ref"]
     for name in (
-        "title", "category", "area", "division", "goals", "members", "description",
+        "title", "parent", "tags", "description", "exposure", "board",
     ):
         if changes.get(name) is not None:
             values[name] = changes[name]
-    if not values.get("area"):
-        raise ProjectDomainError("a Project requires one active Area")
-    if values["area"] not in set(active_areas):
-        raise ProjectDomainError(f"area {values['area']!r} is not active")
-    missing = sorted(set(values.get("goals") or []) - set(active_goals))
-    if missing:
-        raise ProjectDomainError(f"Project goals are not active: {missing}")
+    if changes.get("tags") is not None:
+        values["tags"] = sorted(changes["tags"])
     return Project.model_validate(values)
 
 

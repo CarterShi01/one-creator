@@ -15,25 +15,23 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "audit", "desk", "goal", "infrastructure", "memory", "notebook",
+        "audit", "infrastructure", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
         "account", "schedule", "information", "message", "oc",
     }
     expected_tools = {
-        "goal/list-areas", "goal/list-goals", "goal/get-area", "goal/get-goal", "goal/upsert-area",
-        "goal/upsert-goal", "goal/update-focus", "goal/current-focus", "goal/object-shapes",
-        "goal/context/list", "goal/context/read", "goal/context/write", "goal/context/append",
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/pause-project",
         "project/resume-project", "project/archive-project", "project/update-project-components",
         "project/issue-project-binding",
         "project/list-project-workspaces", "project/select-project-workspace",
         "project/revoke-project-workspace",
-        "project/knowledge/document-policy", "project/knowledge/resolve-document",
-        "project/knowledge/update-document-policy",
-        "project/knowledge/list", "project/knowledge/read",
-        "project/knowledge/list-knowledge-promotions", "project/knowledge/get-knowledge-promotion",
-        "project/knowledge/decide-knowledge-promotion",
-        "project/knowledge/record-knowledge-receipt",
+        "project/resource/document-policy", "project/resource/resolve-document",
+        "project/resource/update-document-policy",
+        "project/resource/list", "project/resource/read", "project/resource/write",
+        "project/resource/append", "project/resource/search", "project/resource/ingest-adr",
+        "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
+        "project/resource/decide-knowledge-promotion",
+        "project/resource/record-knowledge-receipt",
         "project-intent/get-intent-node", "project-intent/read-intent-graph", "project-intent/query-intent-graph",
         "project-intent/validate-intent-graph", "project-intent/ask-intent-context", "project-intent/dream-intent-graph",
         "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
@@ -91,9 +89,6 @@ async def check() -> None:
         "infrastructure/machines/validate",
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "notebook/create", "notebook/edit", "notebook/move", "notebook/delete",
-        "desk/list", "desk/stat", "desk/read", "desk/write", "desk/mkdir", "desk/move", "desk/trash", "desk/restore",
-        "desk/search", "memory/search",
-        "memory/read", "memory/append", "memory/ingest-adr",
         "audit/append",
         "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
@@ -130,7 +125,6 @@ async def check() -> None:
             storage_runtime().initialize()
             compiled = compile_application(app)
             api = SystemAPI(compiled.disclosure)
-            assert (await api.invoke_read_only("goal/list-areas"))["count"] == 0
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
             discovered = await api.discover()
             assert "oc" in {card["ref"] for card in discovered["roles"]}

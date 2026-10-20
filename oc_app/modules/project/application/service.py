@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import re
 from typing import Any
-
-from oc_app.modules.goal.api import GoalAPI
+from urllib.parse import unquote
 
 from . import commands
 from .ports import ProjectRepository
@@ -21,54 +21,52 @@ def utc_now() -> str:
 @dataclass(slots=True)
 class ProjectApplication:
     repository: ProjectRepository
-    goal_api: GoalAPI
     clock: Callable[[], str] = utc_now
     context_storage: Any | None = None
+    resource_search: Any | None = None
+    task_context: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
     binding: ProjectBindingApplication | None = None
     knowledge: Any | None = None
     access_authorize: Callable[[str, str], None] | None = None
     authorize_create: Callable[[], None] | None = None
     visible_projects: Callable[[], set[str]] | None = None
-    members_projection: Callable[[str], list[str]] | None = None
     actor_ref: Callable[[], str] | None = None
+    on_project_created: Callable[[Any], None] | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
         if self.visible_projects is not None:
             visible = self.visible_projects()
             rows = [row for row in rows if row.slug in visible]
-        if self.members_projection is not None:
-            rows = [row.model_copy(update={"members": self.members_projection(row.slug)}) for row in rows]
         return {"count": len(rows), "projects": [row.model_dump(mode="json") for row in rows]}
 
     def get_project(self, slug: str) -> dict:
         self._authorize(slug, "read")
         row = self.repository.project(slug)
-        if self.members_projection is not None:
-            row = row.model_copy(update={"members": self.members_projection(slug)})
         return row.model_dump(mode="json")
 
     def upsert_project(
         self, *, slug: str, expected_revision: int | None = None, **changes: Any
     ) -> dict:
-        if self.members_projection is not None and changes.get("members") is not None:
-            raise ValueError(
-                "Project.members is migration evidence; manage access through Authorization"
-            )
         if expected_revision is None:
             if self.authorize_create is not None:
                 self.authorize_create()
         else:
             self._authorize(slug, "update")
-        return commands.upsert_project(
+        changes = dict(changes)
+        if expected_revision is None and self.actor_ref is not None:
+            changes["owner_ref"] = self.actor_ref()
+        result = commands.upsert_project(
             self.repository,
-            self.goal_api,
             slug=slug,
             expected_revision=expected_revision,
             now=self.clock(),
             **changes,
         )
+        if expected_revision is None and self.on_project_created is not None:
+            self.on_project_created(self.repository.project(slug))
+        return result
 
     def create_project_with_binding(
         self, *, slug: str, root_fingerprint: str, machine_ref: str,
@@ -81,10 +79,6 @@ class ProjectApplication:
         inspected identity is required here, so a supported create operation
         can never produce a Project without a directory-binding workflow.
         """
-        if self.members_projection is not None and changes.get("members") is not None:
-            raise ValueError(
-                "Project.members is migration evidence; grant members after Project creation"
-            )
         try:
             self.repository.project(slug)
         except KeyError:
@@ -100,7 +94,7 @@ class ProjectApplication:
             request_digest=request_digest, workflow_ref=workflow_ref,
         )
         candidate = commands.prepare_project(
-            self.repository, self.goal_api, slug=slug, now=self.clock(),
+            self.repository, slug=slug, now=self.clock(),
             expected_revision=None, **changes,
         )
         if self.actor_ref is not None:
@@ -231,6 +225,133 @@ class ProjectApplication:
             slug, self._context_path(slug, destination), body, title=title,
             expected_etag=expected_etag)
 
+    # Resource is the public product term. Context remains the storage
+    # protocol and a short-lived compatibility operation name.
+    def list_resources(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
+        return self.list_context(subject_ref, path=path, limit=limit)
+
+    def read_resource(self, subject_ref: str, *, ref: str,
+                      byte_budget: int = 262_144) -> dict:
+        slug = self._context_subject(subject_ref, write=False)
+        task = self._task_resource(slug, ref)
+        if task is None:
+            return self._context_store().read(
+                slug, self._context_path(slug, ref), byte_budget=byte_budget)
+        if self.task_context is None:
+            raise RuntimeError("Task Context Resource storage is unavailable")
+        task_id, path = task
+        value = self.task_context.read(slug, task_id, path, byte_budget=byte_budget)
+        return {**value, "ref": ref, "kind": "document"}
+
+    def write_resource(self, subject_ref: str, *, ref: str, body: str,
+                       expected_etag: str | None = None) -> dict:
+        return self.write_context(
+            subject_ref, ref=ref, body=body, expected_etag=expected_etag,
+        )
+
+    def upload_resource(self, subject_ref: str, *, ref: str, content: str,
+                        encoding: str = "base64",
+                        expected_etag: str | None = None) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().upload(
+            slug, self._context_path(slug, ref), content, encoding=encoding,
+            expected_etag=expected_etag,
+        )
+
+    def append_resource(self, subject_ref: str, *, destination: str, body: str,
+                        title: str | None = None,
+                        expected_etag: str | None = None) -> dict:
+        return self.append_context(
+            subject_ref, destination=destination, body=body, title=title,
+            expected_etag=expected_etag,
+        )
+
+    def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().mkdir(slug, self._context_path(slug, path))
+
+    def move_resource(self, subject_ref: str, *, source: str, target: str,
+                      expected_etag: str) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().move(
+            slug, self._context_path(slug, source), self._context_path(slug, target),
+            expected_etag=expected_etag,
+        )
+
+    def trash_resource(self, subject_ref: str, *, path: str,
+                       expected_etag: str) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        return self._context_store().trash(
+            slug, self._context_path(slug, path), expected_etag=expected_etag,
+        )
+
+    def restore_resource(self, subject_ref: str, *, collection: str,
+                         trash_id: str) -> dict:
+        slug = self._context_subject(subject_ref, write=True)
+        if collection not in {"notes", "resources", "product", "design", "adr",
+                              "research", "runbook", "reference"}:
+            raise ValueError("unsupported Project Resource collection")
+        return self._context_store().restore(slug, collection, trash_id)
+
+    def search_resources(self, query: str, *, project: str | None = None,
+                         tag: str | None = None, limit: int = 20) -> dict:
+        if not isinstance(query, str) or not query.strip() or len(query) > 2000 \
+                or any(ord(char) < 32 for char in query):
+            raise ValueError("query must contain 1..2000 characters without control characters")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        visible = (
+            set(self.visible_projects()) if self.visible_projects is not None
+            else {row.slug for row in self.repository.projects()}
+        )
+        if project is not None:
+            self._authorize(project, "read")
+            self.repository.project(project)
+            visible &= {project}
+        if tag is not None:
+            visible = {
+                slug for slug in visible
+                if tag in self.repository.project(slug).tags
+            }
+        if self.resource_search is None:
+            raise RuntimeError("Project Resource search is not configured")
+        hits = self.resource_search.find(query.strip(), projects=sorted(visible), limit=limit)
+        return {"query": query.strip(), "mode": "semantic", "hits": hits, "count": len(hits)}
+
+    def ingest_resource_adr(self, *, project: str, markdown: str) -> dict:
+        frontmatter = self._adr_frontmatter(markdown)
+        identifier = frontmatter.get("id")
+        if not identifier:
+            raise ValueError("ADR frontmatter requires id/title/status")
+        statement = self._adr_y_statement(markdown)
+        entry = (
+            f"- ADR {identifier} [{frontmatter.get('status', '?')}] "
+            f"{frontmatter.get('title', '')}"
+            + (f" — {statement}" if statement else "")
+        )
+        subject = f"project://{project}"
+        destination = "resources/memory/memory.md"
+        try:
+            current = self.read_resource(
+                subject, ref=f"{subject}/context/{destination}",
+                byte_budget=1_048_576,
+            )
+        except FileNotFoundError:
+            body = "## ADRs(从 repo 吸收)\n" + entry
+        else:
+            if entry in str(current.get("content") or ""):
+                return {
+                    "ref": f"{subject}/context/{destination}", "project": project,
+                    "adr": identifier, "title": frontmatter.get("title"),
+                    "deduped": True, "appended_bytes": 0,
+                }
+            body = entry
+        result = self.append_resource(subject, destination=destination, body=body)
+        return {
+            **result, "project": project, "adr": identifier,
+            "title": frontmatter.get("title"), "deduped": False,
+        }
+
     def _context_subject(self, subject_ref: str, *, write: bool) -> str:
         value = str(subject_ref)
         if not value.startswith("project://"):
@@ -263,11 +384,47 @@ class ProjectApplication:
             self.access_authorize(slug, action)
 
     @staticmethod
+    def _task_resource(slug: str, ref: str) -> tuple[str, str] | None:
+        prefix = f"project://{slug}/work/tasks/"
+        value = str(ref)
+        if not value.startswith(prefix):
+            if value.startswith("project://") and "/work/tasks/" in value:
+                raise PermissionError("resource ref belongs to another Project")
+            return None
+        tail = value[len(prefix):]
+        if "/context/" not in tail:
+            raise ValueError("Task Resource ref requires a context document")
+        task_id, path = tail.split("/context/", 1)
+        if not task_id or not path:
+            raise ValueError("Task Resource ref is incomplete")
+        return task_id, unquote(path)
+
+    @staticmethod
+    def _adr_frontmatter(markdown: str) -> dict[str, str]:
+        match = re.match(r"\s*---\n(.*?)\n---", str(markdown or ""), re.S)
+        found: dict[str, str] = {}
+        if not match:
+            return found
+        for line in match.group(1).splitlines():
+            item = re.match(r'\s*([A-Za-z_]+):\s*"?([^"\n]+?)"?\s*$', line)
+            if item and item.group(1) in {"id", "title", "status", "date"}:
+                found[item.group(1)] = item.group(2).strip()
+        return found
+
+    @staticmethod
+    def _adr_y_statement(markdown: str) -> str:
+        match = re.search(
+            r"^>\s*\*\*Y-statement[^*]*\*\*\s*[:：]?\s*(.+)$",
+            str(markdown or ""), re.M,
+        )
+        return match.group(1).strip().rstrip("。").strip()[:300] if match else ""
+
+    @staticmethod
     def _context_path(slug: str, ref: str) -> str:
         prefix = f"project://{slug}/context/"
         value = str(ref)
         if value.startswith(prefix):
-            return value[len(prefix):]
+            return unquote(value[len(prefix):])
         if "://" in value:
             raise PermissionError("context ref belongs to another subject")
         return value.strip("/")

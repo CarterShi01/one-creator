@@ -10,7 +10,7 @@
 
 - 把模糊想法问清楚；
 - 总结今天的注意力和待决事项；
-- 查找 OC 中已授权的 Project、Task、Memory 或 Notebook；
+- 查找 OC 中已授权的 Project、Task、Project Resource 或 Notebook；
 - 准备一个稍后交给交互式/自动线路的工作摘要；
 - 处理不依赖具体代码目录的日常协助。
 
@@ -18,7 +18,7 @@
 
 - 在远端仓库中长时间编码或运行 terminal；
 - 绕过 Task/Project 权限直接写业务对象；
-- 用 transcript 代替 Task Context 或 Project Memory。
+- 用 transcript 代替 Task Context 或 Project Resource。
 
 ## 在 iPhone 上说话和听取回复
 

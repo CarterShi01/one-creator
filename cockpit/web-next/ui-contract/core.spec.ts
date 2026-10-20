@@ -71,7 +71,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(27);
+  expect(SURFACE_MANIFEST).toHaveLength(23);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
@@ -92,13 +92,10 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["automation.schedules", "10-resident-assistant.html"],
     ["workbench.center", "08-interactive-work.html"],
     ["workbench.execution", "08-interactive-work.html"],
-    ["space.goals.index", "03-direction.html"],
-    ["space.goal.object", "03-direction.html"],
     ["space.projects.index", "04-project.html"],
     ["space.project.overview", "04-project.html"],
     ["space.project.intent", "04-project.html"],
-    ["space.project.memory", "11-information-and-knowledge.html"],
-    ["space.project.documents", "11-information-and-knowledge.html"],
+    ["space.project.resources", "11-information-and-knowledge.html"],
     ["space.project.knowledge", "11-information-and-knowledge.html"],
     ["space.project.tasks", "07-plan-and-track-work.html"],
     ["space.tasks", "07-plan-and-track-work.html"],
@@ -108,8 +105,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["space.team.run", "12-team.html"],
     ["space.team.object", "12-team.html"],
     ["space.architecture", "12-team.html"],
-    ["knowledge.memory", "11-information-and-knowledge.html"],
-    ["knowledge.notebook", "11-information-and-knowledge.html"],
+    ["notebook", "11-information-and-knowledge.html"],
     ["system.connections", "02-connect-machine.html"],
     ["system.integrations", "11-information-and-knowledge.html"],
     ["system.health", "13-recovery.html"],
@@ -148,7 +144,7 @@ test("route patches apply the registered history policy", () => {
     history: "push",
   });
   expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
-    "/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency",
+    "/?v=map&kind=projects&tag=goal&obj=project%3Afluency&q=algorithm",
   );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.live").href).toBe(
     "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",

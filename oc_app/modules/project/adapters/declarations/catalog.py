@@ -9,7 +9,7 @@ It never touches runtime state:
   · local_workdir / substrate / git_remote / remote_host are each hand's
     materialization output, not project attributes — the same project is a
     different path in a container than on Windows
-  · memory / tasks / usage are runtime state owned by their OC App domains
+  · resources / tasks / usage are runtime state owned by their OC App domains
 
 The direction is always declaration → hand, one way. No hand-side target may write
 back here.
@@ -19,7 +19,6 @@ import sys
 
 import yaml
 
-from oc_app.modules.goal.api import GoalDeclarationView
 from oc_app.modules.team.api import TeamDeclarationView
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,52 +86,17 @@ def project_view(rec):
     out = {
         "slug": slug,
         "title": r.get("title"),
-        "category": r.get("category"),
-        "area": r.get("area"),                        # owning area; a None here is reported by invariant 9
+        "parent": r.get("parent"),
+        "tags": sorted(set(str(tag) for tag in (r.get("tags") or []))),
         "description": (r.get("description") or "").strip(),
         "exposure": r.get("exposure") or "private",   # defaults to private: a missing setting must not leak
-        "goals": list(r.get("goals") or []),          # goals served; many-to-many and optional
-        # Who takes part in this project; [] means only the owner sees it.
-        # Membership is not ownership: being in members means you can see others'
-        #   work under this project and create your own under it. Others' work is
-        #   read-only to you, and no action is dispatched.
-        "members": [str(m) for m in (r.get("members") or []) if str(m or "").strip()],
         "status": status,
     }
     # An archived declaration is a resolvable tombstone, not a live Board
     # target. Active/paused projects keep the historical slug default.
     if status != "archived":
         out["board"] = r.get("board") or slug
-    if r.get("division"):
-        out["division"] = r["division"]
     return out
-
-
-def members_of(slug, core=None):
-    """One project's member list; `[]` when the project or its members are absent.
-
-    The only read point for "who can see this project". Deliberately lists people
-    from the project side rather than projects from the person side: a project is
-    the reviewed object, lives in the repo and carries an exposure field, so who has
-    access is a property of the project.
-    """
-    for project in load_projects(core):
-        if project.get("slug") == str(slug or ""):
-            return list(project.get("members") or [])
-    return []
-
-
-def projects_for_member(user, core=None):
-    """The project slugs a user can see: the reverse index of members, computed at read
-    time.
-
-    No second truth is stored; it derives entirely from members.
-    """
-    who = str(user or "")
-    if not who:
-        return []
-    return sorted(p["slug"] for p in load_projects(core)
-                  if who in (p.get("members") or []) and p.get("slug"))
 
 
 def load_raw(core=None):
@@ -174,59 +138,3 @@ def public_slugs(core=None):
 
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
-_goal_view: GoalDeclarationView | None = None
-
-
-def configure_goal_view(view: GoalDeclarationView) -> None:
-    global _goal_view
-    _goal_view = view
-
-
-def load_goals():
-    """Goal-owned normalized declarations used by cross-domain validation."""
-    return _goal_view.load_goals() if _goal_view is not None else None
-
-
-def goal_sets():
-    """(all slugs, active slugs, stopped slugs, 0).
-
-    With the goal layer unreachable, (None, None, None, None) and callers skip.
-
-    The fourth element is always 0: budget lives on areas, not goals. The 4-tuple
-    is kept so existing call sites' unpacking does not change; for quotas use
-    `area_sets()`.
-
-    Stopped means `status ∈ {done, dropped}`: a running project under one means
-    declaration and reality have come apart.
-    """
-    gs = load_goals()
-    if gs is None:
-        return None, None, None, None
-    alls = set(g.get("slug") for g in gs if g.get("slug"))
-    act = set(g["slug"] for g in gs if g.get("slug") and g.get("status") == "active")
-    stopped = set(g["slug"] for g in gs
-                  if g.get("slug") and g.get("status") in ("done", "dropped"))
-    return alls, act, stopped, 0
-
-
-def load_areas():
-    """Area-owned normalized declarations used by cross-domain validation."""
-    return _goal_view.load_areas() if _goal_view is not None else None
-
-
-def area_sets():
-    """(all slugs, active slugs, archived slugs, sum of active budgets).
-
-    With the area layer unreachable, (None, None, None, None) and callers skip.
-
-    The quota lives here: a goal has an end, and a quota on something with an end
-    is meaningless.
-    """
-    ars = load_areas()
-    if ars is None:
-        return None, None, None, None
-    alls = set(a.get("slug") for a in ars if a.get("slug"))
-    act = set(a["slug"] for a in ars if a.get("slug") and a.get("status") == "active")
-    arch = set(a["slug"] for a in ars if a.get("slug") and a.get("status") == "archived")
-    bsum = sum(int(a.get("budget") or 0) for a in ars if a.get("status") == "active")
-    return alls, act, arch, bsum

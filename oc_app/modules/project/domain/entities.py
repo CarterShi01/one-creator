@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .features import ProjectFeatures, default_project_features
 from .document_policy import ProjectDocumentPolicy, default_document_policy
@@ -14,7 +14,14 @@ Slug = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
 Board = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")]
 Principal = Annotated[str, Field(pattern=r"^principal://[a-z][a-z0-9-]*$")]
 Revision = Annotated[int, Field(ge=1)]
-Member = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")]
+Tag = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=64,
+        pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?(?::[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?)?$",
+    ),
+]
 
 
 class Project(BaseModel):
@@ -22,12 +29,9 @@ class Project(BaseModel):
 
     slug: Slug
     title: Annotated[str, Field(min_length=1, max_length=80)]
-    category: Annotated[str, Field(min_length=1)]
-    area: Slug
-    division: Slug | None = None
+    parent: Slug | None = None
+    tags: Annotated[list[Tag], Field(max_length=64)] = Field(default_factory=list)
     exposure: Literal["private", "public"] = "private"
-    goals: Annotated[list[Slug], Field(min_length=1)] | None = None
-    members: Annotated[list[Member], Field(max_length=200)] | None = None
     description: Annotated[str, Field(min_length=1)]
     status: Literal["active", "paused", "archived"] = "active"
     board: Board | None = None
@@ -41,12 +45,20 @@ class Project(BaseModel):
     created_at: str
     updated_at: str
 
-    @field_validator("members")
+    @field_validator("tags")
     @classmethod
-    def unique_members(cls, value: list[str] | None) -> list[str] | None:
-        if value is not None and len(value) != len(set(value)):
-            raise ValueError("project members cannot contain duplicates")
+    def unique_sorted_tags(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("project tags cannot contain duplicates")
+        if value != sorted(value):
+            raise ValueError("project tags must use stable lexical order")
         return value
 
+    @model_validator(mode="after")
+    def parent_is_not_self(self) -> "Project":
+        if self.parent == self.slug:
+            raise ValueError("a Project cannot be its own parent")
+        return self
 
-__all__ = ["Project"]
+
+__all__ = ["Project", "Tag"]

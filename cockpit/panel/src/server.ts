@@ -19,11 +19,10 @@ import {
   type Principal,
 } from "./principal.js";
 import { fetchOcApp, postOcApp, tunnelOptions, TunnelRejected, TunnelUnreachable } from "./tunnel.js";
-import { contentSearchRequest } from "./content-search.js";
 import { assembleAuthorityReadSet, type ExperienceResource } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
-import { boundedText, deskMutationRequest, deskReadRequest, MAX_DESK_WRITE_BYTES,
-  memoryReadRequest, projectIntentReadRequest } from "./authority.js";
+import { boundedText, resourcePath, MAX_RESOURCE_WRITE_BYTES,
+  projectIntentReadRequest, projectResourceReadRequest } from "./authority.js";
 import {
   acceptCronAction,
   buildCronJobDetail,
@@ -60,8 +59,7 @@ import { loadRoleMap } from "./role-map.js";
 import {
   automationPageOf,
   createOptionsOf,
-  deskPageOf,
-  knowledgePageOf,
+  notebookPageOf,
   overviewOf,
   resourcePageOf,
   spacePageOf,
@@ -239,19 +237,6 @@ async function scheduleTool(operation: string, args: Record<string, unknown>, pr
     return { ok: false, error: { code: status === 404 ? "not-found" : "schedule-rejected", message: String((error as Error).message) } };
   }
 }
-async function deskTool(operation: string, args: Record<string, unknown>, principal: Principal): Promise<Record<string, unknown>> {
-  const reads = new Set(["list", "stat", "read"]);
-  const query = new URLSearchParams(Object.entries(args).filter(([, value]) => value != null)
-    .map(([key, value]): [string, string] => [key, String(value)]));
-  const value = (reads.has(operation)
-    ? await fetchOcApp(`/v1/desk/${operation}${query.size ? `?${query}` : ""}`, tunnelAs(principal))
-    : await postOcApp(`/v1/desk/${operation}`, args, tunnelAs(principal))) as Record<string, unknown>;
-  if (operation === "list") return { ok: true, ...value };
-  if (operation === "read") return { ok: true, file: value };
-  if (["stat", "write", "mkdir", "move"].includes(operation)) return { ok: true, entry: value };
-  return { ok: true, ...value };
-}
-
 /** Request-time composition for one browser resource. No cross-request data cache. */
 async function readAuthorityResources(
   principal: Principal,
@@ -306,15 +291,17 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
   // A deliberate Panel submission is the human confirmation boundary.  Every
   // Every declaration target below has a native OC App authority; the retired host
   // approval-binding shim is therefore not part of this path.
-  if (intent.target === "goal" || intent.target === "area") {
-    const args = intent.target === "goal"
-      ? { slug: intent.slug, why: intent.content, area: intent.area, title: intent.title, horizon: intent.horizon, success: intent.success }
-      : { slug: intent.slug, why: intent.content, title: intent.title, standard: intent.standard, objects: intent.objects };
-    return postOcApp(intent.target === "goal" ? "/v1/goals" : "/v1/areas", args, tunnelAs(principal));
+  if (intent.target === "resource") {
+    return postOcApp("/v1/project-resources/append", {
+      subject_ref: `project://${intent.slug}`,
+      destination: intent.destination ?? "resources/notes.md",
+      body: intent.content, title: intent.title,
+    }, tunnelAs(principal));
   }
-  if (intent.target === "memory") {
-    return postOcApp("/v1/memory/append", {
-      uri: `memory://project/${intent.slug}`, body: intent.content, title: intent.title,
+  if (intent.target === "project") {
+    return postOcApp("/v1/projects", {
+      slug: intent.slug, title: intent.title ?? intent.slug,
+      description: intent.content, parent: intent.parent, tags: intent.tags ?? [],
     }, tunnelAs(principal));
   }
   if (intent.target === "team") {
@@ -334,10 +321,8 @@ async function applyIntent(intent: Intent, principal: Principal): Promise<unknow
 
 function evidenceFor(intent: Intent): { label: string; href: string }[] {
   const slug = intent.slug ?? "unknown";
-  if (intent.target === "memory") return [{ label: `${slug} 项目记忆`, href: `memory://project/${slug}` }];
-  if (intent.target === "project") return [{ label: `${slug} 项目声明`, href: `repo://one-creator/oc_app/modules/project/adapters/declarations/data/${slug}.yaml` }];
-  if (intent.target === "goal") return [{ label: `${slug} 目标声明`, href: "repo://one-creator/oc_app/modules/goal/adapters/declarations/goals.yaml" }];
-  if (intent.target === "area") return [{ label: `${slug} 领域声明`, href: "repo://one-creator/oc_app/modules/goal/adapters/declarations/areas.yaml" }];
+  if (intent.target === "resource") return [{ label: `${slug} 项目资源`, href: `project://${slug}/context/${intent.destination ?? "resources/notes.md"}` }];
+  if (intent.target === "project") return [{ label: `${slug} 项目`, href: `project://${slug}` }];
   const href = intent.scope === "role"
     ? "repo://one-creator/oc_app/capabilities/team/profiles"
     : "repo://one-creator/capability/core/catalog.yaml";
@@ -759,35 +744,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/space-index") {
     const kind = url.searchParams.get("kind") ?? "";
-    const area = url.searchParams.get("area") ?? "";
-    const status = url.searchParams.get("status") ?? "";
+    const tag = url.searchParams.get("tag") ?? "";
     const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase();
     const cursor = url.searchParams.get("cursor") ?? "";
     const limit = Number(url.searchParams.get("limit") ?? "30");
-    if (!new Set(["projects", "goals"]).has(kind)
-        || area.length > 128 || status.length > 64 || query.length > 200
+    if (kind !== "projects"
+        || tag.length > 64 || query.length > 200
         || cursor.length > 128 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       return send(res, 400, { error: "invalid_space_index_query" });
     }
     try {
-      const value = await readAuthorityResources(principal, ["projects", "areas", "goals"]);
+      const value = await readAuthorityResources(principal, ["projects"]);
       const page = spacePageOf(value);
-      const effectiveArea = kind === "goals" && !area ? page.areas[0]?.slug ?? "" : area;
-      const sourceRows = kind === "projects"
-        ? page.projects.flatMap((group) => group.projects)
-        : page.goals;
+      const sourceRows = page.projects.flatMap((group) => group.projects);
       const rows = sourceRows.filter((row) => {
         const values = row as unknown as Record<string, unknown>;
-        return (!effectiveArea || values.area === effectiveArea)
-          && (!status || values.status === status)
-          && (!query || `${values.title ?? ""} ${values.slug ?? ""} ${values.description ?? ""} ${values.why ?? ""}`.toLocaleLowerCase().includes(query));
+        return (!tag || row.tags.includes(tag))
+          && (!query || `${values.title ?? ""} ${values.slug ?? ""} ${values.description ?? ""} ${row.tags.join(" ")}`.toLocaleLowerCase().includes(query));
       }).sort((left, right) => left.slug.localeCompare(right.slug));
       const remaining = cursor ? rows.filter((row) => row.slug > cursor) : rows;
       const items = remaining.slice(0, limit);
       const next = remaining.length > limit ? items.at(-1)?.slug ?? null : null;
       return send(res, 200, {
-        kind, observed_at: page.observed_at, areas: page.areas,
-        projects: kind === "projects" ? items : [], goals: kind === "goals" ? items : [],
+        kind: "projects", observed_at: page.observed_at, projects: items,
         count: items.length, total: rows.length, next_cursor: next,
         sources: page.sources,
       });
@@ -798,12 +777,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  const resourceRead = /^\/api\/space\/(area|goal|project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
+  const resourceRead = /^\/api\/space\/(project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
   if (req.method === "GET" && resourceRead) {
     try {
       const value = await readAuthorityResources(principal, [
-        "projects", "areas", "goals", "team", "team_resources",
-        "team_drafts", "team_ops", "infra", "memory",
+        "projects", "team", "team_resources", "team_drafts", "team_ops", "infra",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
       if (resourceRead[1] === "project") {
@@ -1104,6 +1082,147 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const statusCode = error instanceof TunnelRejected ? error.status : 422;
       return send(res, statusCode, { error: statusCode === 404 ? "not_found" : "task_dag_unavailable",
         detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const projectResources = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/resources\/(list|read|search|write|upload|append|mkdir|move|trash|restore|ingest-adr)$/.exec(path);
+  if (projectResources) {
+    const project = projectResources[1];
+    const operation = projectResources[2];
+    const subjectRef = `project://${project}`;
+    try {
+      if (new Set(["list", "read", "search"]).has(operation)) {
+        if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
+        if (operation === "list") {
+          const relative = url.searchParams.get("path") ?? "";
+          if (relative.length > 2048 || relative.split("/").some((part) => part === "..")) {
+            return send(res, 400, { error: "invalid_project_resource_path" });
+          }
+          return send(res, 200, await fetchOcApp(
+            `/v1/project-resources/list?subject_ref=${encodeURIComponent(subjectRef)}&path=${encodeURIComponent(relative)}&limit=200`,
+            tunnelAs(principal),
+          ));
+        }
+        if (operation === "read") {
+          const checked = projectResourceReadRequest(url, project);
+          if ("error" in checked) {
+            return send(res, 400, { error: "invalid_project_resource_ref" });
+          }
+          return send(res, 200, await fetchOcApp(
+            `/v1/project-resources/read?subject_ref=${encodeURIComponent(subjectRef)}&ref=${encodeURIComponent(checked.ref)}&byte_budget=262144`,
+            tunnelAs(principal),
+          ));
+        }
+        const query = (url.searchParams.get("query") ?? "").trim();
+        if (!query || query.length > 2000 || /[\u0000-\u001f]/.test(query)) {
+          return send(res, 400, { error: "invalid_project_resource_search" });
+        }
+        return send(res, 200, await fetchOcApp(
+          `/v1/project-resources/search?query=${encodeURIComponent(query)}&project=${encodeURIComponent(project)}&limit=50`,
+          tunnelAs(principal),
+        ));
+      }
+      if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+      const body = await readBody(req, Math.ceil(MAX_RESOURCE_WRITE_BYTES * 4 / 3) + 8192);
+      const row = body != null && typeof body === "object" && !Array.isArray(body)
+        ? body as Record<string, unknown> : {};
+      if (operation === "ingest-adr") {
+        if (typeof row.markdown !== "string" || !row.markdown || row.markdown.length > 1_048_576
+            || Object.keys(row).some((key) => key !== "markdown")) {
+          return send(res, 400, { error: "invalid_project_resource_adr" });
+        }
+        return send(res, 201, await postOcApp(
+          "/v1/project-resources/ingest-adr", { project, markdown: row.markdown },
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "upload") {
+        const ref = String(row.ref ?? "");
+        const content = row.content;
+        const encoding = row.encoding ?? "base64";
+        if (!ref.startsWith(`${subjectRef}/context/resources/`)
+            || typeof content !== "string" || encoding !== "base64"
+            || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content)
+            || Buffer.from(content, "base64").length > MAX_RESOURCE_WRITE_BYTES
+            || Object.keys(row).some((key) => !["ref", "content", "encoding", "expected_etag"].includes(key))) {
+          return send(res, 400, { error: "invalid_project_resource_upload" });
+        }
+        return send(res, 200, await postOcApp(
+          "/v1/project-resources/upload",
+          { subject_ref: subjectRef, ref, content, encoding,
+            ...(typeof row.expected_etag === "string" ? { expected_etag: row.expected_etag } : {}) },
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "mkdir") {
+        const relative = resourcePath(row.path);
+        if (!relative || !relative.startsWith("resources/")) {
+          return send(res, 400, { error: "invalid_project_resource_path" });
+        }
+        return send(res, 201, await postOcApp(
+          "/v1/project-resources/mkdir", { subject_ref: subjectRef, path: relative },
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "move") {
+        const source = resourcePath(row.source);
+        const target = resourcePath(row.target);
+        if (!source || !target || !source.startsWith("resources/")
+            || !target.startsWith("resources/") || typeof row.expected_etag !== "string"
+            || !row.expected_etag) {
+          return send(res, 400, { error: "invalid_project_resource_move" });
+        }
+        return send(res, 200, await postOcApp(
+          "/v1/project-resources/move",
+          { subject_ref: subjectRef, source, target, expected_etag: row.expected_etag },
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "trash") {
+        const relative = resourcePath(row.path);
+        if (!relative || !relative.startsWith("resources/")
+            || typeof row.expected_etag !== "string" || !row.expected_etag) {
+          return send(res, 400, { error: "invalid_project_resource_trash" });
+        }
+        return send(res, 200, await postOcApp(
+          "/v1/project-resources/trash",
+          { subject_ref: subjectRef, path: relative, expected_etag: row.expected_etag },
+          tunnelAs(principal),
+        ));
+      }
+      if (operation === "restore") {
+        if (row.collection !== "resources" || typeof row.trash_id !== "string"
+            || !/^[0-9a-f]{32}$/.test(row.trash_id)) {
+          return send(res, 400, { error: "invalid_project_resource_restore" });
+        }
+        return send(res, 200, await postOcApp(
+          "/v1/project-resources/restore",
+          { subject_ref: subjectRef, collection: "resources", trash_id: row.trash_id },
+          tunnelAs(principal),
+        ));
+      }
+      const targetName = operation === "write" ? "ref" : "destination";
+      const target = String(row[targetName] ?? "");
+      const text = String(row.body ?? "");
+      if (!target || target.length > 4096 || text.length > 1_048_576
+          || (operation === "write" && !target.startsWith(`${subjectRef}/context/`))) {
+        return send(res, 400, { error: "invalid_project_resource_write" });
+      }
+      const payload = {
+        subject_ref: subjectRef, [targetName]: target, body: text,
+        ...(typeof row.title === "string" ? { title: row.title } : {}),
+        ...(typeof row.expected_etag === "string" ? { expected_etag: row.expected_etag } : {}),
+      };
+      return send(res, operation === "append" ? 201 : 200, await postOcApp(
+        `/v1/project-resources/${operation}`, payload, tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      const statusCode = error instanceof TunnelRejected ? error.status : 422;
+      return send(res, statusCode, {
+        error: statusCode === 409 ? "project_conflict" : "project_resources_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -1478,12 +1597,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   const experienceRoute = req.method === "GET" ? {
-    "/api/space": { project: spacePageOf, resources: ["projects", "areas", "goals", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
+    "/api/space": { project: spacePageOf, resources: ["projects", "team", "team_resources", "team_drafts", "team_ops", "infra"] },
     "/api/automation": { project: automationPageOf, resources: ["cron"] },
-    "/api/knowledge": { project: knowledgePageOf, resources: ["notebook", "memory"] },
-    "/api/desk": { project: deskPageOf, resources: ["desk"] },
+    "/api/notebook": { project: notebookPageOf, resources: ["notebook"] },
     "/api/system/status": { project: systemPageOf, resources: ["storage", "infra"] },
-    "/api/create/options": { project: createOptionsOf, resources: ["projects", "areas", "goals", "team", "team_resources", "infra"] },
+    "/api/create/options": { project: createOptionsOf, resources: ["projects", "team", "team_resources", "infra"] },
   }[path] : undefined;
   if (experienceRoute) {
     try {
@@ -1758,57 +1876,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  // ── Memory body, read on demand through the owner Resource ─────────────
-  if (path === "/api/desk/search" || path === "/api/memory/search") {
-    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
-    const owner = path === "/api/desk/search" ? "desk" : "memory";
-    let params: URLSearchParams;
-    try { params = contentSearchRequest(url, owner); }
-    catch { return send(res, 400, { error: "invalid_search" }); }
-    try {
-      const result = await fetchOcApp(`/v1/${owner}/search?${params.toString()}`, tunnelAs(principal));
-      if (result === null) return send(res, 404, { error: "not_found" });
-      return send(res, 200, result);
-    } catch (error) {
-      if (error instanceof TunnelRejected) return send(res, error.status, {
-        error: error.status === 503 ? "source_unavailable" : "search_rejected",
-        detail: error.status === 503 ? "正文服务暂不可用，请检查服务配置与就绪状态。" : "正文 owner 拒绝了检索请求。",
-      });
-      return send(res, 503, { error: "search_unavailable" });
-    }
-  }
-
-  if (path === "/api/memory/read") {
-    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
-    const checked = memoryReadRequest(url, principal);
-    if ("error" in checked) {
-      return send(res, checked.error === "not_found" ? 404 : 400, { error: checked.error });
-    }
-    try {
-      const raw = await fetchOcApp(
-        `/v1/memory/read?uri=${encodeURIComponent(checked.ref)}&byte_budget=${checked.byteBudget}`,
-        tunnelAs(principal),
-      );
-      const memory = raw != null && typeof raw === "object" && !Array.isArray(raw)
-        ? raw as Record<string, unknown>
-        : null;
-      if (!memory || typeof memory.body !== "string") return send(res, 404, { error: "not_found" });
-      return send(res, 200, {
-        ref: checked.ref,
-        ...boundedText(memory.body, checked.byteBudget),
-      });
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 404, { error: "not_found" });
-    }
-  }
-
   // ── Project Intent node bodies, one at a time ──────────────────────────
   //
   // The project page carries only the graph index; prose lives here, fetched when
-  // a person actually opens a node. Structurally identical to memory reads,
+  // a person actually opens a node. Structurally identical to Resource reads,
   // including the "not_found" answer for an unauthorized project.
   if (path === "/api/project-intent/read") {
     if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
@@ -1827,46 +1898,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         return send(res, 503, { error: "backend_unreachable", detail: error.detail });
       }
       return send(res, 404, { error: "not_found" });
-    }
-  }
-
-  // ── Principal-scoped Central Desk ──────────────────────────────────────
-  const deskRoute = /^\/api\/desk\/(list|stat|read|write|mkdir|move|trash|restore)$/.exec(path);
-  if (deskRoute) {
-    const operation = deskRoute[1] as "list" | "stat" | "read" | "write" | "mkdir" | "move" | "trash" | "restore";
-    const reads = new Set(["list", "stat", "read"]);
-    if (reads.has(operation)) {
-      if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" });
-      const checked = deskReadRequest(url, operation as "list" | "stat" | "read");
-      if ("error" in checked) return send(res, 400, { error: checked.error });
-      try {
-        const raw = await deskTool(operation, checked, principal);
-        return send(res, 200, raw);
-      } catch (error) {
-        if (error instanceof TunnelUnreachable) {
-          return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-        }
-        return send(res, 502, { error: "desk_unavailable" });
-      }
-    }
-    if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
-    let body: unknown;
-    try {
-      body = await readBody(req, MAX_DESK_WRITE_BYTES + 4096);
-    } catch (error) {
-      return send(res, 413, { error: "body_too_large" });
-    }
-    const checked = deskMutationRequest(operation, body);
-    if ("error" in checked) return send(res, checked.error === "body_too_large" ? 413 : 400,
-      { error: checked.error });
-    try {
-      const raw = await deskTool(operation, checked.args, principal);
-      return send(res, 200, raw);
-    } catch (error) {
-      if (error instanceof TunnelUnreachable) {
-        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
-      }
-      return send(res, 502, { error: "desk_unavailable" });
     }
   }
 
@@ -2060,8 +2091,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     const source = acceptRecordSource(body.source_ref);
     if (!source.ok) return send(res, 400, { error: "bad_source_ref", detail: source.reason });
-    if (source.ref && checked.intent.target !== "memory") {
-      return send(res, 400, { error: "bad_source_ref", detail: "source_ref 只用于 project memory 候选" });
+    if (source.ref && checked.intent.target !== "resource") {
+      return send(res, 400, { error: "bad_source_ref", detail: "source_ref 只用于 Project Resource 候选" });
     }
 
     try {

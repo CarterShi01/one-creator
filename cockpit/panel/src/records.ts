@@ -8,7 +8,7 @@ import { signInteraction, verifyInteractionSignature } from "./interaction-signa
 
 const RETRY_DOMAIN = { kind: "record-retry", version: 1 };
 const RECORD_SCHEMES = new Set([
-  "snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "memory", "records",
+  "snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "project", "records",
   "semantic", "runlog", "artifact",
 ]);
 const RECORD_SOURCE = /^records:\/\/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -87,6 +87,6 @@ export function intentRecord(
     target_refs: [`${intent.target}://${slug}`],
     outcome: "applied",
     evidence_refs: recordRefs(evidence.map((ref) => ref.href)),
-    ...(intent.target === "memory" ? { memory_ref: `memory://${slug}` } : {}),
+    ...(intent.target === "resource" ? { resource_ref: `project://${slug}/context/${intent.destination ?? "resources/notes.md"}` } : {}),
   };
 }

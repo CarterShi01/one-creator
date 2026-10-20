@@ -1,5 +1,7 @@
 # Handbook 产品差距与 Cockpit Next Review
 
+> **历史评审快照（2026-09-14）**：本页保留当时的产品审计证据，不再代表当前产品合同。Area、Goal、Memory、Desk 等旧对象已由 `docs/adr/0144-project-tree-is-the-single-content-model.md` 统一到 Project 层级、Tag 与 Resource；当前用户流程以本手册其他章节为准。
+
 这不是另一套用户流程，而是用 handbook 验收产品实现的工作表。handbook 正文描述最终应有的体验；本页记录当前差距、实现顺序、测试证据和 Founder 实际体验路径。
 
 ## 产品裁决

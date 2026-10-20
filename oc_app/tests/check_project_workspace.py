@@ -14,19 +14,19 @@ def main() -> int:
         storage_runtime(database).initialize()
         projects = ObjectDbProjectRepository(database)
         projects.put(Project(
-            slug="demo", title="Demo", category="lab", area="build",
+            slug="demo", title="Demo", tags=["category:lab"],
             description="Project workspace test", owner_ref="principal://founder",
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
         projects.put(Project(
-            slug="fresh", title="Fresh", category="lab", area="build",
+            slug="fresh", title="Fresh", tags=["category:lab"],
             description="Agent-created project", owner_ref="principal://founder",
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",
         ), expected_revision=None)
         projects.put(Project(
-            slug="legacy", title="Legacy", category="lab", area="build",
+            slug="legacy", title="Legacy", tags=["category:lab"],
             description="Pre-binding project", owner_ref="principal://founder",
             revision=1, created_at="2026-08-31T00:00:00Z",
             updated_at="2026-08-31T00:00:00Z",

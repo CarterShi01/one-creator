@@ -1,17 +1,16 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import type { ExternalToolState } from "@oc/contract/external-tools";
-import { F3IndexReader, F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
+import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type DeskEntry, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
+import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
 import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
 import { InformationConnections } from "../assistant/information-connections";
-import { MemoryTabs, memoryHref } from "../knowledge/memory-navigation";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -20,9 +19,6 @@ function systemHref(kind: "connections" | "health", parameter?: { key: string; v
   return `/?${params.toString()}`;
 }
 
-function filesHref(path?: string): string {
-  return memoryHref("library", { desk_path: path });
-}
 
 function healthHref(view: "sources" | "storage" | "connections", source?: string): string {
   const params = new URLSearchParams({ v: "onboarding", system: "health" });
@@ -34,8 +30,6 @@ function healthHref(view: "sources" | "storage" | "connections", source?: string
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }
 function time(value?: string | null): string { return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"; }
 function clientLabel(engine?: string | null): string { return engine === "cc" ? "Claude Code" : engine === "codex" ? "Codex" : "其他程序"; }
-function parentOf(path: string): string { return path.split("/").slice(0, -1).join("/"); }
-function childOf(parent: string, name: string): string { return [parent, name].filter(Boolean).join("/"); }
 function stateOf(source: SourceObservation): "healthy" | "empty" | "unavailable" | "failure" | "unknown" {
   if (source.ok) return source.state === "empty" ? "empty" : "healthy";
   if (source.state === "unavailable") return "unavailable";
@@ -246,99 +240,6 @@ function ExternalToolsSurface({ navigation }: { readonly navigation: ReactNode }
       </div>}
     </section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team McpBinding + runtime registry" }, { label: "Gateway", value: "deployed-unit://core/agentgateway" }, { label: "Refresh", value: "read only" }]} />} />;
-}
-
-type SortKey = "name" | "size" | "mtime";
-interface TrashReceipt { readonly trashId: string; readonly path: string; }
-
-function FilesIdentity({ meta }: { readonly meta: string }) {
-  return <IdentityBand eyebrow="知识 · 记忆 · 资料库" title="资料库" meta={<span>{meta}</span>} />;
-}
-
-function decodeDeskFile(file: { readonly content?: string; readonly encoding?: "utf-8" | "base64" } | undefined): string {
-  if (!file) return "";
-  return file.encoding === "base64" ? `[binary base64]\n${file.content ?? ""}` : file.content ?? "";
-}
-
-export function MemoryLibrarySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const client = useQueryClient();
-  const desk = useQuery(systemQueries.desk());
-  const target = route.params.desk_path ?? "";
-  const stat = useQuery({ ...systemQueries.deskStat(target), enabled: Boolean(target) });
-  const targetEntry = stat.data?.entry;
-  const directory = !target ? "" : targetEntry?.kind === "directory" ? target : parentOf(target);
-  const listing = useQuery({ ...systemQueries.deskList(directory), enabled: !target || Boolean(targetEntry) });
-  const body = useQuery({ ...systemQueries.deskRead(target), enabled: targetEntry?.kind === "file" });
-  const [query, setQuery] = useState("");
-  const [searchMode, setSearchMode] = useState<"name" | "semantic">("name");
-  const [submitted, setSubmitted] = useState({ query: "", path: "" });
-  const search = useQuery(systemQueries.deskSearch(submitted.path, submitted.query));
-  const [sort, setSort] = useState<SortKey>("name");
-  const [newDir, setNewDir] = useState("");
-  const [showNewDir, setShowNewDir] = useState(false);
-  const [moveTarget, setMoveTarget] = useState("");
-  const [trash, setTrash] = useState<TrashReceipt[]>([]);
-  const [operationError, setOperationError] = useState("");
-  const navigatePath = (path: string) => onNavigate(filesHref(path));
-  const refresh = async () => {
-    await Promise.all([client.invalidateQueries({ queryKey: queryKeys.system.desk() }), client.invalidateQueries({ queryKey: queryKeys.system.all })]);
-  };
-  const operation = useMutation({ mutationFn: (run: () => Promise<Record<string, unknown>>) => run(), onSuccess: refresh, onError: (error) => setOperationError(textError(error)) });
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return [...(listing.data?.entries ?? [])].filter((entry) => !needle || String(entry.name ?? "").toLowerCase().includes(needle)).sort((a, b) => {
-      const dirs = Number(b.kind === "directory") - Number(a.kind === "directory");
-      if (dirs) return dirs;
-      if (sort === "size") return (b.size ?? 0) - (a.size ?? 0);
-      if (sort === "mtime") return (b.mtime_ns ?? 0) - (a.mtime_ns ?? 0);
-      return String(a.name ?? "").localeCompare(String(b.name ?? ""));
-    });
-  }, [listing.data?.entries, query, sort]);
-  if (desk.isPending) return <F3IndexReader label="记忆资料库" state="loading" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="正在读取个人资料库" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} />;
-  if (desk.isError) return <F3IndexReader label="记忆资料库" state="error" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="个人资料库暂不可达" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} onRetry={() => void desk.refetch()} />;
-  if (desk.data.desk === null) return <F3IndexReader label="记忆资料库" state="unavailable" route={{ canonicalHref: filesHref(), restorationKey: "files-title" }} identity={<FilesIdentity meta="当前身份没有可用的资料库" />} tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />} onRetry={() => void desk.refetch()} />;
-  const resolving = Boolean(target) && stat.isPending;
-  const missing = Boolean(target) && !stat.isPending && !stat.isError && (!stat.data?.ok || !targetEntry);
-  const failure = stat.error ?? listing.error ?? body.error;
-  const crumbs = directory ? directory.split("/").map((name, index, all) => ({ name, path: all.slice(0, index + 1).join("/") })) : [];
-  const selectedPath = targetEntry?.kind === "file" ? target : "";
-  const upload = async (file: File) => {
-    const encoded = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(reader.error); reader.onload = () => { const value = String(reader.result ?? ""); resolve(value.slice(value.indexOf(",") + 1)); }; reader.readAsDataURL(file); });
-    operation.mutate(() => systemApi.writeDesk(childOf(directory, file.name), encoded, "base64"));
-  };
-  const remove = (entry: DeskEntry) => {
-    const path = childOf(directory, String(entry.name ?? ""));
-    operation.mutate(async () => {
-      // Directory listings are deliberately shallow and do not hash every
-      // entry. Resolve the strong CAS etag only when the user chooses the
-      // destructive action, otherwise every list would read every body/tree.
-      const current = entry.etag ? entry : (await systemApi.statDesk(path)).entry;
-      if (!current?.etag) throw new Error("无法取得对象的当前版本，请刷新后重试。");
-      const result = await systemApi.trashDesk(path, current.etag);
-      const trashId = typeof result.trash_id === "string" ? result.trash_id : "";
-      if (trashId) setTrash((prior) => [{ trashId, path }, ...prior].slice(0, 10));
-      if (target === path) navigatePath(directory);
-      return result;
-    });
-  };
-  return <F3IndexReader label="记忆资料库" route={{ canonicalHref: filesHref(), detailParam: "desk_path", selectionActive: Boolean(selectedPath), restorationKey: "files-title" }}
-    identity={<FilesIdentity meta={`${listing.data?.entries?.length ?? 0} 个当前目录条目 · ${desk.data.desk.root_ref}`} />}
-    tertiaryNavigation={<MemoryTabs active="library" onNavigate={onNavigate} />}
-    toolbar={<div className="oc-m6-file-toolbar"><nav aria-label="资料库路径"><button type="button" onClick={() => navigatePath("")}>资料库</button>{crumbs.map((crumb) => <span key={crumb.path}>/ <button type="button" onClick={() => navigatePath(crumb.path)}>{crumb.name}</button></span>)}</nav>
-      <div><button type="button" onClick={() => void refresh()}>刷新</button><button type="button" onClick={() => setShowNewDir(true)}>新建目录</button><label>上传<input type="file" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} /></label></div></div>}
-    secondary={<section className="oc-m6-file-index"><header><label><span>{searchMode === "name" ? "在本目录查找" : "检索当前目录及子目录正文"}</span><input type="search" maxLength={2000} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchMode === "name" ? "文件名" : "描述要查找的内容"} /></label><label><span>排序</span><select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}><option value="name">名称</option><option value="mtime">时间</option><option value="size">大小</option></select></label></header>
-      <div className="oc-m6-file-search-mode" role="group" aria-label="文件查找模式"><button type="button" aria-pressed={searchMode === "name"} onClick={() => setSearchMode("name")}>名称</button><button type="button" aria-pressed={searchMode === "semantic"} onClick={() => setSearchMode("semantic")}>语义</button>{searchMode === "semantic" ? <button type="button" disabled={!query.trim() || search.isFetching} onClick={() => { const next = { query: query.trim(), path: directory }; if (next.query === submitted.query && next.path === submitted.path) void search.refetch(); else setSubmitted(next); }}>搜索</button> : null}</div>
-      {searchMode === "semantic" ? <div aria-live="polite">{search.isError ? <p role="alert">{textError(search.error)}</p> : search.isFetching ? <p>正在检索…</p> : !submitted.query ? <p>输入内容后点击搜索；不会自动调用模型。</p> : <><p>检索范围：{submitted.path || "Desk"} · {search.data?.count ?? 0} 个正文命中</p>{search.data?.hits.map((hit) => <button key={hit.ref} type="button" onClick={() => navigatePath(hit.path!)}><strong>{hit.name}</strong><small>{hit.ref} · {hit.score.toFixed(3)}</small><p>{hit.snippet}</p></button>)}</>}</div> : null}
-      <div hidden={searchMode === "semantic"}>
-        {showNewDir ? <form onSubmit={(event) => { event.preventDefault(); if (!newDir.trim()) return; operation.mutate(() => systemApi.mkdirDesk(childOf(directory, newDir.trim()))); setNewDir(""); setShowNewDir(false); }}><input autoFocus value={newDir} onChange={(event) => setNewDir(event.target.value)} placeholder="新目录名" aria-label="新目录名" /><button type="submit">创建</button><button type="button" onClick={() => setShowNewDir(false)}>取消</button></form> : null}
-        {missing ? <p className="oc-m6-inline-error" role="alert">这个 Desk 对象不存在，或当前身份不可见。 <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : resolving || listing.isPending ? <p className="oc-m6-empty">正在读取目录…</p> : failure ? <p className="oc-m6-inline-error" role="alert">{textError(failure)} <button type="button" onClick={() => navigatePath("")}>返回根目录</button></p> : !rows.length ? <p className="oc-m6-empty">{query ? "本目录没有匹配条目。" : "这个目录是空的。"}</p> : rows.map((entry) => { const path = childOf(directory, String(entry.name ?? "")); return <div className="oc-m6-file-row" key={entry.ref ?? path} data-active={path === selectedPath || undefined}><button type="button" onClick={() => navigatePath(path)}><span aria-hidden>{entry.kind === "directory" ? "目录" : "文件"}</span><strong>{entry.name}</strong><small>{entry.kind === "directory" ? "目录" : `${entry.size ?? 0} B`}</small></button><button type="button" disabled={operation.isPending} onClick={() => remove(entry)} aria-label={`回收 ${entry.name ?? "条目"}`}>回收</button></div>; })}
-        </div>
-      </section>}
-    primary={<article className="oc-m6-file-reader" id="files-title" tabIndex={-1}><header><button type="button" onClick={() => navigatePath(directory)}>← 返回目录</button><span>按需读取正文</span><h2>{targetEntry?.name ?? "文件预览"}</h2><code>{selectedPath || desk.data.desk.root_ref}</code></header>
-        {operationError ? <p className="oc-m6-inline-error" role="alert">{operationError}</p> : null}{trash.length ? <aside><strong>本次会话可撤销</strong>{trash.map((receipt) => <div key={receipt.trashId}><code>{receipt.path}</code><button type="button" onClick={() => operation.mutate(async () => { const result = await systemApi.restoreDesk(receipt.trashId); setTrash((prior) => prior.filter((item) => item.trashId !== receipt.trashId)); return result; })}>恢复</button></div>)}</aside> : null}
-        {selectedPath ? <><pre>{body.isPending ? "正在读取正文…" : body.isError ? textError(body.error) : decodeDeskFile(body.data?.file)}</pre><form onSubmit={(event) => { event.preventDefault(); if (targetEntry?.etag && moveTarget) { operation.mutate(async () => { const result = await systemApi.moveDesk(selectedPath, moveTarget, targetEntry.etag!); navigatePath(moveTarget); return result; }); } }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder="Desk 相对路径" /></label><button type="submit" disabled={!moveTarget || !targetEntry?.etag}>移动</button></form></> : <p>选择文件按需读取；打开目录只列一层，不递归扫描正文。</p>}
-      </article>}
-    evidence={<EvidenceFooter observedAt={desk.data.observed_at} items={[{ label: "Root", value: desk.data.desk.root_ref }, { label: "Scope", value: "principal, not project" }, { label: "Trash", value: "session receipts only" }]} />} />;
 }
 
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

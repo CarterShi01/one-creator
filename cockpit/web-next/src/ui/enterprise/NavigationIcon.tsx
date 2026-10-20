@@ -12,7 +12,7 @@ import {
   WifiIcon,
 } from "@patternfly/react-icons";
 
-export type NavigationIconName = "today" | "chat" | "automation" | "workbench" | "space" | "knowledge" | "system" | "menu" | "account" | "logout" | "online";
+export type NavigationIconName = "today" | "chat" | "automation" | "workbench" | "space" | "notebook" | "system" | "menu" | "account" | "logout" | "online";
 
 const icons = {
   today: HomeAltIcon,
@@ -20,7 +20,7 @@ const icons = {
   automation: AutomationIcon,
   workbench: TasksIcon,
   space: CubesIcon,
-  knowledge: BookOpenIcon,
+  notebook: BookOpenIcon,
   system: CogIcon,
   menu: BarsIcon,
   account: UserCircleIcon,

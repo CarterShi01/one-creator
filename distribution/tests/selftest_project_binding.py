@@ -13,14 +13,6 @@ from oc_app.modules.project.application import ProjectApplication
 from oc_app.modules.project.application.binding import ProjectBindingApplication, canonical_digest
 
 
-class Goals:
-    def list_areas(self) -> dict:
-        return {"areas": [{"slug": "product", "status": "active"}]}
-
-    def list_goals(self) -> dict:
-        return {"goals": []}
-
-
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-project-binding-") as directory:
         base = Path(directory)
@@ -31,8 +23,8 @@ def check() -> None:
         (root / ".git" / "info").mkdir(parents=True)
         (root / ".git" / "info" / "exclude").write_text("*.tmp\n", encoding="utf-8")
         project_repo = ObjectDbProjectRepository(db)
-        project_api = ProjectApplication(project_repo, Goals(), clock=lambda: "2026-08-26T00:00:00Z")
-        project_api.upsert_project(slug="demo", title="Demo", category="product", area="product",
+        project_api = ProjectApplication(project_repo, clock=lambda: "2026-08-26T00:00:00Z")
+        project_api.upsert_project(slug="demo", title="Demo", tags=["category:product"],
                                    description="A shared Project binding test.")
         binding_repo = ObjectDbProjectBindingRepository(db)
         binding = ProjectBindingApplication(

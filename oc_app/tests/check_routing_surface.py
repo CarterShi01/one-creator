@@ -16,25 +16,22 @@ from oc_app.app import app
 
 
 ROOT_REFS = (
-    "goal", "project", "project-intent", "project-adoption", "work", "hands",
-    "infrastructure", "team", "information", "message", "notebook", "desk", "memory",
-    "account", "schedule", "audit",
+    "project", "project-intent", "project-adoption", "work", "hands",
+    "infrastructure", "team", "information", "message", "notebook",
+    "account", "schedule", "audit", "oc",
 )
 
 ROUTING_DESCRIPTIONS = {
-    "goal": "Set Areas, finite outcomes, and current Focus; not Projects or Tasks.",
-    "project": "Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.",
+    "project": "Manage the Project tree, lifecycle, resources and features; not Tasks.",
     "project-intent": "Manage a Project's normative decisions, constraints, links and review states.",
-    "work": "Manage Tasks, status, dependencies, plans and attempts; not goals or Project identity.",
+    "work": "Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.",
     "infrastructure": "Read Machine identity, platform, trust and recovery; live Hosts are hands.",
     "information": "Ingest, enrich, triage and deliver connector events; not document storage.",
     "message": "Read and disposition this principal's durable Inbox.",
-    "desk": "Manage the principal's Central Desk files; Obsidian Vault is notebook.",
-    "notebook": "Manage Obsidian Vault notes; not Desk or OC Memory.",
-    "memory": "Manage durable Memory; not Goal Context or Project knowledge.",
+    "notebook": "Manage Obsidian Vault notes independently from Project Resources.",
 }
 
-EXPECTED_COUNTS = {"role": 73, "skill": 47, "tool": 368}
+EXPECTED_COUNTS = {"role": 70, "skill": 57, "tool": 346}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"
@@ -84,8 +81,6 @@ async def check() -> None:
                 for kind in EXPECTED_COUNTS
             }
             assert counts == EXPECTED_COUNTS
-            assert compiled.index.find("desk/search").kind == "tool"
-            assert compiled.index.find("memory/search").kind == "tool"
 
             instructions = compiled.server().build().instructions
             assert len(instructions) <= INSTRUCTIONS_LIMIT
@@ -94,9 +89,9 @@ async def check() -> None:
             for ref in ROOT_REFS:
                 assert f"- {ref}: {descriptions[ref]}" in roster
 
-            candidates = await api.inspect(["goal", "project", "work"])
+            candidates = await api.inspect(["project", "work"])
             assert [item["node"]["ref"] for item in candidates["items"]] == [
-                "goal", "project", "work",
+                "project", "work",
             ]
             rendered = json.dumps(candidates)
             assert '"instructions":' not in rendered

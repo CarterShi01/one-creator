@@ -1,7 +1,7 @@
 """OC's adjustable Task-to-Task collaboration rules.
 
 This is deliberately a policy module rather than application plumbing.  Work
-continues to own the Task/DAG lifecycle and Memory owns the Markdown bodies;
+continues to own the Task/DAG lifecycle and Project Resources hold Markdown bodies;
 the functions below only decide which existing facts satisfy OC's current
 collaboration contract.
 """

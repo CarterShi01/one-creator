@@ -26,13 +26,13 @@
 
 ### 3. 打开现有 Project 或创建一个
 
-进入“空间 → 项目”。active 成员会看到团队现有 Project；直接打开最相关的一项。团队确实还没有对应工作范围时，在目标目录启动 Agent，让 Agent 创建 Project。默认绑定当前目录；一次确认名称、结果、领域和目录。
+进入“空间 → Project”。你会看到当前账号获授权的 Project；直接打开最相关的一项。团队确实还没有对应工作范围时，可以从页面或 Agent 创建 Project。Project 可以先作为方向、计划或资料目录存在；需要真实代码现场时，再绑定当前机器上的 Workspace。
 
 完成标准：刷新后仍能从项目列表打开同一个 Project，且能看到目标和归属。
 
 ### 4. 核实固定工作目录
 
-如果刚创建 Project，Agent 已在同一步绑定并登记目录。接管旧 Project 时，在刚接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
+若在仓库目录中由 Agent 创建 Project，可以在同一步确认并登记目录。接管已有 Project 时，在刚接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
 
 回到 Project 页核实首个绑定。Cockpit 开始新工作时选择 Project、本次使用的已绑定 Workspace 和 Agent；浏览器不会创建新的目录绑定。
 

@@ -16,15 +16,6 @@ def sha(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-class Goals:
-    def __init__(self) -> None:
-        self.reads = 0
-
-    def get_area(self, slug: str) -> dict:
-        self.reads += 1
-        return {"slug": slug, "status": "active", "revision": 1}
-
-
 class Projects:
     def __init__(self) -> None:
         self.fail_on_read: int | None = 3
@@ -47,22 +38,24 @@ class Projects:
         return receipt
 
 
-class CreateGoals:
+class CreateProjects(Projects):
     def __init__(self) -> None:
-        self.area: dict | None = None
+        super().__init__()
+        self.fail_on_read = None
+        self.project: dict | None = None
         self.writes = 0
 
-    def get_area(self, slug: str) -> dict:
-        if self.area is None:
+    def get_project(self, slug: str) -> dict:
+        if self.project is None:
             raise KeyError(slug)
-        return dict(self.area)
+        return dict(self.project)
 
-    def upsert_area(self, **payload) -> dict:
+    def upsert_project(self, **payload) -> dict:
         self.writes += 1
-        if self.area is not None:
-            raise AssertionError("crash recovery attempted a duplicate Area write")
-        self.area = {**payload, "revision": 1, "status": "paused", "budget": 0}
-        return dict(self.area)
+        if self.project is not None:
+            raise AssertionError("crash recovery attempted a duplicate Project write")
+        self.project = {**payload, "revision": 1, "status": "active"}
+        return dict(self.project)
 
 
 class StableProjects(Projects):
@@ -83,7 +76,7 @@ class ReceiptGapRepository:
 
     def complete_operation(self, run_id: str, operation_id: str,
                            receipt: dict, *, at: str) -> None:
-        if self.fail_once and receipt.get("action") == "create_area":
+        if self.fail_once and receipt.get("action") == "create_project":
             self.fail_once = False
             raise OSError("injected receipt persistence gap")
         self.delegate.complete_operation(run_id, operation_id, receipt, at=at)
@@ -95,11 +88,11 @@ def check() -> None:
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(base / "object.db").initialize()
         repository = ObjectDbAdoptionRepository(base / "object.db")
-        goals, projects = Goals(), Projects()
+        projects = Projects()
         service = ProjectAdoptionApplication(
             repository, actor_ref=lambda: "principal://founder",
             clock=lambda: "2026-08-26T13:00:00Z",
-            goal_api=goals, project_api=projects,
+            project_api=projects,
         )
         cursors = CursorStore(ClientLayout.resolve(base / "client"))
         source_id = sha("source")
@@ -112,10 +105,9 @@ def check() -> None:
         staged = service.stage(
             run_id=started["run_id"], candidate_cursor_digest=candidate,
             operations=[
-                {"action": "reuse_area", "target_ref": "area://product",
-                 "reason": "reuse the active product Area", "confidence": "high"},
-                {"action": "link_project", "target_ref": "project://demo",
-                 "reason": "the anchor identifies the existing Project", "confidence": "high"},
+                {"action": "reuse_project", "target_ref": "project://demo",
+                 "expected_revision": 1,
+                 "reason": "reuse the existing Project", "confidence": "high"},
                 {"action": "skip_evidence", "payload": {"reason": "already-done"},
                  "reason": "completed evidence needs no active object", "confidence": "high"},
                 {"action": "bind_project", "target_ref": "project://demo",
@@ -131,14 +123,11 @@ def check() -> None:
         else:
             raise AssertionError("fault injection did not stop the first apply")
         assert repository.run(started["run_id"], "principal://founder").state == "failed_retriable"
-        reads_after_failure = goals.reads
-
         applied = service.apply(run_id=started["run_id"], plan_digest=plan_digest)
         assert applied["binding_ticket"] == "opaque-ticket" and projects.issued == 1
         persisted = repository.run(started["run_id"], "principal://founder")
         assert "ticket" not in (persisted.binding or {})
         assert "opaque-ticket" not in (base / "object.db").read_bytes().decode("latin-1")
-        assert goals.reads == reads_after_failure, "successful receipt must suppress a duplicate Area operation"
         binding_receipt = {
             "schema": "oc.project-binding.receipt/1", "state": "applied",
             "ticket_id": "pbt_" + "a" * 32,
@@ -170,11 +159,11 @@ def check_domain_write_receipt_gap() -> None:
         storage_runtime(base / "object.db").initialize()
         durable = ObjectDbAdoptionRepository(base / "object.db")
         repository = ReceiptGapRepository(durable)
-        goals, projects = CreateGoals(), StableProjects()
+        projects = CreateProjects()
         service = ProjectAdoptionApplication(
             repository, actor_ref=lambda: "principal://founder",
             clock=lambda: "2026-08-26T13:30:00Z",
-            goal_api=goals, project_api=projects,
+            project_api=projects,
         )
         candidate = sha("receipt-gap-candidate")
         run = service.start(
@@ -185,12 +174,11 @@ def check_domain_write_receipt_gap() -> None:
         staged = service.stage(
             run_id=run["run_id"], candidate_cursor_digest=candidate,
             operations=[
-                {"action": "create_area", "target_ref": "area://new-domain",
-                 "payload": {"slug": "new-domain", "why": "durable responsibility"},
-                 "reason": "evidence identifies a durable responsibility", "confidence": "high"},
-                {"action": "link_project", "target_ref": "project://demo",
-                 "reason": "reuse the current project", "confidence": "high"},
-                {"action": "bind_project", "target_ref": "project://demo",
+                {"action": "create_project", "target_ref": "project://new-domain",
+                 "payload": {"slug": "new-domain", "title": "New domain",
+                             "description": "Durable responsibility", "tags": ["area"]},
+                 "reason": "evidence identifies a durable Project", "confidence": "high"},
+                {"action": "bind_project", "target_ref": "project://new-domain",
                  "payload": {"target_id": "claude-code", "expected_state_digest": sha("state")},
                  "reason": "bind through the shared local transaction", "confidence": "high"},
             ],
@@ -202,17 +190,17 @@ def check_domain_write_receipt_gap() -> None:
             assert "retriable" in str(error)
         else:
             raise AssertionError("receipt-gap fault did not interrupt apply")
-        assert goals.writes == 1 and goals.area is not None
+        assert projects.writes == 1 and projects.project is not None
         applied = service.apply(run_id=run["run_id"], plan_digest=digest)
         assert applied["binding_ticket"] == "opaque-ticket"
-        assert goals.writes == 1, "started receipt must recover without a duplicate create"
-        area_receipt = next(
+        assert projects.writes == 1, "started receipt must recover without a duplicate create"
+        project_receipt = next(
             durable.receipt(run["run_id"], operation["operation_id"])
             for operation in staged["plan"]["operations"]
-            if operation["action"] == "create_area"
+            if operation["action"] == "create_project"
         )
-        assert area_receipt["outcome"] == "ok"
-        assert area_receipt["result"]["deduped"] is True
+        assert project_receipt["outcome"] == "ok"
+        assert project_receipt["result"]["deduped"] is True
 
 
 def main() -> int:

@@ -24,7 +24,7 @@ async def check() -> None:
         path = Path(directory) / "oc.db"
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(path).initialize()
-        ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "category": "product", "area": "product",
+        ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "tags": ["category:product"],
             "description": "A product for creating and operating projects.", "owner_ref": "principal://founder", "revision": 1,
             "created_at": "t", "updated_at": "t"}), expected_revision=None)
         ref = make_ref("one-creator", "I-ABCDEF123456")

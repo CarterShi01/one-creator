@@ -12,7 +12,7 @@ export interface RecordProjection {
   outcome: RecordOutcome;
   targets: Ref[];
   evidence: Ref[];
-  memory?: Ref;
+  resource?: Ref;
 }
 
 /** Exact private record_append wire payload. It intentionally has no body/result field. */
@@ -24,7 +24,7 @@ export interface RecordAppendRequest {
   target_refs: string[];
   outcome: RecordOutcome;
   evidence_refs: string[];
-  memory_ref?: string;
+  resource_ref?: string;
 }
 
 export type ApprovalSource = `command:/${string}` | `cockpit:${string}`;

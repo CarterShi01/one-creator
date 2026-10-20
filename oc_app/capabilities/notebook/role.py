@@ -59,7 +59,7 @@ class DeleteNotebook(Tool):
 class NotebookRole(Role):
     def __init__(self):
         super().__init__(name="notebook",
-            description="Manage Obsidian Vault notes; not Desk or OC Memory.",
+            description="Manage Obsidian Vault notes independently from Project Resources.",
             instructions=(
                 "Notebook content remains external. Use stable notebook:// refs; read before "
                 "editing, pass mtime_ns for optimistic concurrency, preserve Obsidian Markdown "

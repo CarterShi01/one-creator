@@ -168,8 +168,9 @@ class ProductDirection(Role):
             name="product-direction",
             description="Own why work exists, where it belongs, and how acceptance is judged.",
             instructions=(
-                "Goal owns direction and attention; Project owns durable work lines; "
-                "the Project Task owns the visible unit of change and its lifecycle. "
+                "Projects own direction, hierarchy and durable work lines; tags such as goal or area "
+                "are inert lenses, while requirements and success conditions remain Project Resources. "
+                "The Project Task owns the visible unit of change and its lifecycle. "
                 "Do not infer any of these owners from repository directories."
             ),
         )
@@ -179,10 +180,10 @@ class KnowledgeContext(Role):
     def __init__(self) -> None:
         super().__init__(
             name="knowledge-context",
-            description="Own durable context policy while preserving external knowledge authority.",
+            description="Own durable Project Resources while preserving Notebook authority.",
             instructions=(
-                "Memory owns OC long-term append policy and Notebook owns the OC-facing "
-                "knowledge contract. Open the provider fact only when the physical "
+                "Project Resources own OC long-term documents and memory; Notebook remains the "
+                "separate human reading and thinking surface. Open the provider fact only when the physical "
                 "knowledge store affects a decision."
             ),
             tools=[StructuralFact(

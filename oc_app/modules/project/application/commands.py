@@ -1,37 +1,20 @@
-"""Project command handlers and cross-module Goal queries."""
+"""Project command handlers over the single Project tree."""
 
 from __future__ import annotations
 
 from typing import Any
-
-from oc_app.modules.goal.api import GoalAPI
 
 from ..domain.policies import (
     decide_components_update,
     decide_transition,
     decide_upsert,
 )
-from ..domain import Project, ProjectDocumentPolicy
+from ..domain import Project, ProjectDocumentPolicy, ProjectDomainError
 from .ports import ProjectRepository
-
-
-def _active_goal_refs(goal_api: GoalAPI) -> tuple[set[str], set[str]]:
-    active_areas = {
-        str(area["slug"])
-        for area in goal_api.list_areas()["areas"]
-        if area.get("status") == "active"
-    }
-    active_goals = {
-        str(goal["slug"])
-        for goal in goal_api.list_goals()["goals"]
-        if goal.get("status") == "active"
-    }
-    return active_areas, active_goals
 
 
 def prepare_project(
     repository: ProjectRepository,
-    goal_api: GoalAPI,
     *,
     slug: str,
     now: str,
@@ -42,21 +25,35 @@ def prepare_project(
         current = repository.project(slug)
     except KeyError:
         current = None
-    active_areas, active_goals = _active_goal_refs(goal_api)
-    return decide_upsert(
+    candidate = decide_upsert(
         current=current,
-        active_areas=active_areas,
-        active_goals=active_goals,
         now=now,
         slug=slug,
         expected_revision=expected_revision,
         changes=changes,
     )
+    _validate_parent(repository, candidate)
+    return candidate
+
+
+def _validate_parent(repository: ProjectRepository, candidate: Project) -> None:
+    parent = candidate.parent
+    visited = {candidate.slug}
+    while parent is not None:
+        if parent in visited:
+            raise ProjectDomainError(f"Project parent cycle reaches {parent!r}")
+        visited.add(parent)
+        try:
+            ancestor = repository.project(parent)
+        except KeyError as error:
+            raise ProjectDomainError(f"Project parent {parent!r} does not exist") from error
+        if ancestor.status == "archived":
+            raise ProjectDomainError(f"Project parent {parent!r} is archived")
+        parent = ancestor.parent
 
 
 def upsert_project(
     repository: ProjectRepository,
-    goal_api: GoalAPI,
     *,
     slug: str,
     now: str,
@@ -64,7 +61,7 @@ def upsert_project(
     **changes: Any,
 ) -> dict:
     candidate = prepare_project(
-        repository, goal_api, slug=slug, now=now,
+        repository, slug=slug, now=now,
         expected_revision=expected_revision, **changes,
     )
     created = repository.put(candidate, expected_revision=expected_revision)

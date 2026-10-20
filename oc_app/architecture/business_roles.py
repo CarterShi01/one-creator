@@ -24,17 +24,10 @@ class BusinessDomainSpec:
 
 BUSINESS_DOMAINS = (
     BusinessDomainSpec(
-        "goal",
-        "Goal",
-        "Own enduring Areas, finite Goals, current Focus, and goal-scoped context.",
-        "Human judgement retains attention budget and status; projects consume direction rather than owning it.",
-        "goal/list-goals",
-    ),
-    BusinessDomainSpec(
         "project",
         "Project",
-        "Own Project identity, lifecycle, membership, capability scope, and project context.",
-        "A Project binds work to direction; it does not own Goal truth or execution-provider state.",
+        "Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.",
+        "Project metadata gives structure and classification; Resources retain goals, memory and durable context without creating parallel object types.",
         "project/list-projects",
     ),
     BusinessDomainSpec(
@@ -92,20 +85,6 @@ BUSINESS_DOMAINS = (
         "Own the OC-facing contract for external Markdown and Git knowledge.",
         "Notebook paths are stable refs while content authority remains in the external knowledge provider.",
         "notebook/search",
-    ),
-    BusinessDomainSpec(
-        "desk",
-        "Desk",
-        "Own the authenticated principal's Central Desk file surface through Storage.",
-        "Desk provides scoped file operations and CAS; it does not redefine the business objects stored elsewhere.",
-        "desk/list",
-    ),
-    BusinessDomainSpec(
-        "memory",
-        "Memory",
-        "Own durable project and global memory plus work-context documents.",
-        "Memory stores durable context under host-derived ownership; transient Agent context is not automatically durable truth.",
-        "memory/read",
     ),
     BusinessDomainSpec(
         "account",

@@ -17,7 +17,7 @@ from ..policies import (
 
 @dataclass(slots=True)
 class TaskContextApplication:
-    """Coordinate Work-owned policy with Memory-owned Task Markdown bodies."""
+    """Coordinate Work policy with Task Resources in the owning Project."""
 
     storage: Any
     get_task: Callable[[str, str], dict]
@@ -229,10 +229,13 @@ class TaskContextApplication:
     @staticmethod
     def _path(project: str, task_id: str, ref: str) -> str:
         prefix = f"{task_context_ref(project, task_id)}/"
+        migrated_prefix = f"memory://project/{project}/tasks/{task_id}/context/"
         legacy_prefix = f"kanban://{project}/_work/{task_id}/context/"
         value = str(ref)
         if value.startswith(prefix):
             return value[len(prefix):]
+        if value.startswith(migrated_prefix):
+            return value[len(migrated_prefix):]
         if value.startswith(legacy_prefix):
             return value[len(legacy_prefix):]
         if "://" in value:

@@ -69,7 +69,6 @@ deployment:
       - OC_OPENVIKING_URL
       - OC_OPENVIKING_API_KEY
       - OC_OPENVIKING_ROOT_URI
-      - OC_DESK_OWNER
       - OC_GATEWAY_TOKEN
       - OC_NOTEBOOK_DIR
       - HANDS_WORKSPACE
@@ -113,7 +112,7 @@ deployment:
     - id: windows-bridges
       compose_files: [hands/remote_access/bridges/compose.yaml]
       profiles: []
-    # Sole Desk/Memory body runtime; independent provider project, never optional.
+    # Sole Project Resource body runtime; legacy content branches are migration-only.
     - id: openviking
       compose_files: [storage/providers/openviking/compose.yaml]
       profiles: []

@@ -99,7 +99,7 @@ export function DeploymentProbeView({
         </p>
         <div className="oc-probe-actions">
           {overallState === "failed" ? <Button variant="secondary" onClick={onRetry}>重新验证</Button> : null}
-          {previewHref ? <a className="oc-preview-link" href={previewHref}>查看 M3 界面骨架</a> : null}
+          {previewHref ? <a className="oc-preview-link" href={previewHref}>进入主界面</a> : null}
         </div>
       </footer>
     </main>

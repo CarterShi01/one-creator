@@ -69,7 +69,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
     });
 
     await test.step("C043 获批的 Provider 写入可在 Notebook 所有人页面读取", async () => {
-      await page.goto("/?v=memory&knowledge=notebook&notebook=source");
+      await page.goto("/?v=notebook&notebook=source");
       await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
       await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("system-e2e");
       const note = page.getByRole("button", { name: /deposit\.md/ }).filter({ hasText: "inbox/system-e2e/" });

@@ -42,7 +42,7 @@ async def check() -> None:
         assert removed["recoverable"] and not (root / "growth/new.md").exists()
         captured = await api.invoke("notebook/capture", {
             "note_kind": "deposit", "body": "durable", "title": "A title",
-            "source_ref": "goal://ship", "author": "founder", "inbox_scope": "project",
+            "source_ref": "project://ship", "author": "founder", "inbox_scope": "project",
             "origin": "cockpit", "context_view": "project", "context_selection": "ship",
         })
         body = (root / captured["path"]).read_text(encoding="utf-8")

@@ -8,7 +8,6 @@ from typing import Any
 from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
 from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
-from .goal import GoalHttpQuery
 from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
 from .work import WorkHttpQuery
@@ -104,7 +103,6 @@ class HttpApiApplication:
 def build_module_query_api(channels: Any, authenticate: BearerAuthenticator) -> ModuleQueryHttpApplication:
     return ModuleQueryHttpApplication((
         ProjectHttpQuery(authenticate, channels.project_api),
-        GoalHttpQuery(authenticate, channels.goal_api),
         WorkHttpQuery(authenticate, channels.work_api),
         TeamHttpQuery(authenticate, channels.team_api),
     ))

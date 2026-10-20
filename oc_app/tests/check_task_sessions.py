@@ -30,7 +30,7 @@ class Work:
             "title": "Implement", "description": "Make it work",
             "status": self.status, "dependencies": ["1"], "revision": "7",
             "execution": {"mode": "automatic", "hand": "codex"},
-            "context_ref": f"memory://project/{project}/tasks/{task_id}/context",
+            "context_ref": f"project://{project}/work/tasks/{task_id}/context",
             "dag": {
                 "role": self.dag_role,
                 "root_id": str(task_id) if self.dag_role == "root" else "9",
@@ -45,8 +45,8 @@ class Work:
         self.prepared += 1
         return {
             "task_ref": f"kanban://{project}/_work/{task_id}",
-            "context_ref": f"memory://project/{project}/tasks/{task_id}/context",
-            "inherited_ref": f"memory://project/{project}/tasks/{task_id}/context/inherited.md",
+            "context_ref": f"project://{project}/work/tasks/{task_id}/context",
+            "inherited_ref": f"project://{project}/work/tasks/{task_id}/context/inherited.md",
             "dependencies": 1, "sources": [],
         }
 
@@ -158,7 +158,7 @@ def check() -> None:
     binding_id = started["binding"]["binding_id"]
     assert started["deduped"] is False and provider.created == 1
     assert started["context"]["dependencies"] == 1 and work.prepared == 1
-    assert "Context: memory://project/demo/tasks/2/context" in provider.last_intent.initial_message
+    assert "Context: project://demo/work/tasks/2/context" in provider.last_intent.initial_message
     assert "ref `work/task-execution`" in provider.last_intent.initial_message
     assert len(provider.deliveries) == 1
     repeated = app.start("demo", "2", "start-2")
@@ -182,15 +182,15 @@ def check() -> None:
     assert activated["binding"]["collaboration_policy"] == {
         "policy_id": "oc.hands.task-session-collaboration", "version": 2,
         "task_ref": "kanban://demo/_work/2", "task_revision": "7",
-        "context_ref": "memory://project/demo/tasks/2/context",
-        "inherited_ref": "memory://project/demo/tasks/2/context/inherited.md",
+        "context_ref": "project://demo/work/tasks/2/context",
+        "inherited_ref": "project://demo/work/tasks/2/context/inherited.md",
         "execution_ref": "work/task-execution",
         "publication_ref": "work/task-execution/task-result",
         "execution": {
             "schema_version": "oc.task-execution-descriptor/1",
             "policy_id": "oc.work.task-collaboration", "version": 2,
             "task_ref": "kanban://demo/_work/2", "task_revision": "7",
-            "context_ref": "memory://project/demo/tasks/2/context",
+            "context_ref": "project://demo/work/tasks/2/context",
             "dag_role": "task", "root_task_id": "9",
             "execution_ref": "work/task-execution",
             "publication_ref": "work/task-execution/task-result",

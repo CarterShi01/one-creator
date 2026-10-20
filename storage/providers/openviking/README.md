@@ -36,9 +36,8 @@ clean、origin/master、容量及 required paths/files 门约束。Ops 6 artifac
 | `OC_OPENVIKING_ROOT_URI` | 明确合法 Resource 子树，例如 `viking://resources/oc-content` |
 | `OC_OPENVIKING_COORDINATION_DIR` | 主机 CLI 为 `$OC_STORAGE_ROOT/providers/openviking/coordination`；OC 容器固定为 `/var/lib/one-creator/storage/providers/openviking/coordination`，必须是同一物理目录 |
 | `OC_CONTENT_PROVIDER` | 唯一支持 `openviking`；未设置不启用本地实现，显式 `local` 被拒绝 |
-| `OC_DESK_OWNER` | 切换时已有 OC 可信配置所要求的 Desk owner，不重新分配身份 |
 
-真实 `build_service_host` 与 automation 读取完整 OV 配置；缺配置明确报错。
+真实 `build_service_host` 与 automation 读取完整 OV 配置；缺配置明确报错。Project 的访问主体由请求身份和 Project authorization 决定，不再需要全局内容 owner 环境变量。
 `ApplicationServices` 未注入 content 时仅有 `OpenVikingStore(config=None)` 冷句柄；
 compile/inspect 不初始化网络、目录、锁、DB 或模型，首次正文操作 not-ready，无本地 fallback。
 HTTP/MCP 仍共享同一应用图和公开 API；冷装配成功不是正文 ready 证据。

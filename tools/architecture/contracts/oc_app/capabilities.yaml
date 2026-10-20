@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
 as_of: 2026-09-21
 compiled_baseline:
-  git_sha: 3eae06a9
+  git_sha: 47dad3f5
   command: uv run contexture inspect --all --json
-  expected_tool_count: 368
+  expected_tool_count: 346
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -19,7 +19,6 @@ derivation:
   parity_test: "compiled ref/schema/read_only snapshot plus former business fixture"
   status: current
 aliases:
-  desk: {target_capability: desk, target_module: desk}
   work: {target_capability: project_task, target_module: work}
   project-intent: {target_capability: project_intent, target_module: project_intent}
 profile_delegated_tools:
@@ -82,28 +81,6 @@ tools:
   - {ref: account/set-account-permissions, read_only: false}
   - {ref: account/set-account-status, read_only: false}
   - {ref: audit/append, read_only: false}
-  - {ref: desk/list, read_only: true}
-  - {ref: desk/mkdir, read_only: false}
-  - {ref: desk/move, read_only: false}
-  - {ref: desk/read, read_only: true}
-  - {ref: desk/restore, read_only: false}
-  - {ref: desk/search, read_only: true}
-  - {ref: desk/stat, read_only: true}
-  - {ref: desk/trash, read_only: false}
-  - {ref: desk/write, read_only: false}
-  - {ref: goal/context/append, read_only: false}
-  - {ref: goal/context/list, read_only: true}
-  - {ref: goal/context/read, read_only: true}
-  - {ref: goal/context/write, read_only: false}
-  - {ref: goal/current-focus, read_only: true}
-  - {ref: goal/get-area, read_only: true}
-  - {ref: goal/get-goal, read_only: true}
-  - {ref: goal/list-areas, read_only: true}
-  - {ref: goal/list-goals, read_only: true}
-  - {ref: goal/object-shapes, read_only: true}
-  - {ref: goal/update-focus, read_only: false}
-  - {ref: goal/upsert-area, read_only: false}
-  - {ref: goal/upsert-goal, read_only: false}
   - {ref: hands/activate-task-session, read_only: false}
   - {ref: hands/attach-task-session, read_only: false}
   - {ref: hands/capabilities, read_only: true}
@@ -147,10 +124,6 @@ tools:
   - {ref: infrastructure/machines/validate, read_only: true}
   - {ref: infrastructure/machines/get, read_only: true}
   - {ref: infrastructure/machines/list, read_only: true}
-  - {ref: memory/append, read_only: false}
-  - {ref: memory/ingest-adr, read_only: false}
-  - {ref: memory/read, read_only: true}
-  - {ref: memory/search, read_only: true}
   - {ref: message/acknowledge-message, read_only: false}
   - {ref: message/get-message, read_only: true}
   - {ref: message/list-messages, read_only: true}
@@ -185,21 +158,25 @@ tools:
   - {ref: project-intent/validate-intent-graph, read_only: true}
   - {ref: project/archive-project, read_only: false}
   - {ref: project/create-project, read_only: false}
-  - {ref: project/knowledge/decide-knowledge-promotion, read_only: false}
-  - {ref: project/knowledge/document-policy, read_only: true}
-  - {ref: project/knowledge/get-knowledge-promotion, read_only: true}
-  - {ref: project/knowledge/list, read_only: true}
-  - {ref: project/knowledge/list-knowledge-promotions, read_only: true}
-  - {ref: project/knowledge/read, read_only: true}
-  - {ref: project/knowledge/record-knowledge-receipt, read_only: false}
-  - {ref: project/knowledge/resolve-document, read_only: true}
-  - {ref: project/knowledge/update-document-policy, read_only: false}
   - {ref: project/get-project, read_only: true}
   - {ref: project/issue-project-binding, read_only: false}
   - {ref: project/list-project-workspaces, read_only: true}
   - {ref: project/list-projects, read_only: true}
   - {ref: project/pause-project, read_only: false}
   - {ref: project/resume-project, read_only: false}
+  - {ref: project/resource/append, read_only: false}
+  - {ref: project/resource/decide-knowledge-promotion, read_only: false}
+  - {ref: project/resource/document-policy, read_only: true}
+  - {ref: project/resource/get-knowledge-promotion, read_only: true}
+  - {ref: project/resource/ingest-adr, read_only: false}
+  - {ref: project/resource/list, read_only: true}
+  - {ref: project/resource/list-knowledge-promotions, read_only: true}
+  - {ref: project/resource/read, read_only: true}
+  - {ref: project/resource/record-knowledge-receipt, read_only: false}
+  - {ref: project/resource/resolve-document, read_only: true}
+  - {ref: project/resource/search, read_only: true}
+  - {ref: project/resource/update-document-policy, read_only: false}
+  - {ref: project/resource/write, read_only: false}
   - {ref: project/revoke-project-workspace, read_only: false}
   - {ref: project/select-project-workspace, read_only: false}
   - {ref: project/update-project, read_only: false}

@@ -59,7 +59,7 @@ def main() -> int:
         "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
         "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
-        "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID", "OC_DESK_OWNER",
+        "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
     assert base.post_apply == ("cron-schedules", "host-cron")
@@ -185,7 +185,6 @@ def main() -> int:
             "OC_OPENVIKING_GID": "1000",
             "OC_OPENVIKING_URL": "http://127.0.0.1:1933",
             "OC_OPENVIKING_ROOT_URI": "viking://resources/test",
-            "OC_DESK_OWNER": "selftest-owner",
         })
         (fixture / "openviking.json").write_text("{}", encoding="utf-8")
         (fixture / "storage/providers/openviking/home").mkdir(parents=True)

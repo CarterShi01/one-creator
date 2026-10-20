@@ -1,6 +1,6 @@
 """Project adapters, loaded lazily so declaration reads need no Storage."""
 
-__all__ = ["ObjectDbKnowledgePromotionRepository", "ObjectDbProjectBindingRepository", "ObjectDbProjectRepository", "ObjectDbProjectWorkspaceRepository", "ProjectDocumentNotFound", "ProjectDocuments", "ProjectNotFoundError", "ProjectResources"]
+__all__ = ["ObjectDbKnowledgePromotionRepository", "ObjectDbProjectBindingRepository", "ObjectDbProjectRepository", "ObjectDbProjectWorkspaceRepository", "OpenVikingProjectResourceRepository", "OpenVikingProjectResourceSearch", "OpenVikingTaskContextStorage", "ProjectDocumentNotFound", "ProjectDocuments", "ProjectNotFoundError", "ProjectResources"]
 
 
 def __getattr__(name: str):
@@ -22,4 +22,15 @@ def __getattr__(name: str):
     if name == "ProjectResources":
         from .resources import ProjectResources
         return ProjectResources
+    if name == "OpenVikingProjectResourceSearch":
+        from .resource_search import OpenVikingProjectResourceSearch
+        return OpenVikingProjectResourceSearch
+    if name in {"OpenVikingProjectResourceRepository", "OpenVikingTaskContextStorage"}:
+        from .openviking_resources import (
+            OpenVikingProjectResourceRepository, OpenVikingTaskContextStorage,
+        )
+        return {
+            "OpenVikingProjectResourceRepository": OpenVikingProjectResourceRepository,
+            "OpenVikingTaskContextStorage": OpenVikingTaskContextStorage,
+        }[name]
     raise AttributeError(name)

@@ -21,10 +21,7 @@ def check() -> None:
         storage_runtime(catalog=catalog).initialize()
         channels = OneCreatorChannels(
             storage_root=Path(directory), content_store=content.store,
-            content_owner="founder",
         )
-        content.store.mkdir("content/desks")
-        content.store.mkdir("content/desks/member")
         try:
             channels.caller()
         except PermissionError:
@@ -33,25 +30,22 @@ def check() -> None:
             raise AssertionError("missing request principal became an application caller")
 
         with bound(Principal(subject="member", claims={"projects": ["alpha"]})):
-            assert channels.memory_principal == "member"
-            assert channels.memory_allowed_projects == ("alpha",)
-            assert not channels.memory_founder
-            channels.desk_api.write_desk("scope.txt", b"member")
-            assert channels.desk_api.read_desk("scope.txt")["data"] == b"member"
+            caller = channels.caller()
+            assert caller.principal_id == "member"
+            assert caller.allowed_projects == ("alpha",)
+            assert not caller.founder
 
         with bound(Principal(subject="founder", scopes=frozenset({"oc:founder"}),
                              claims={"projects": ["beta"]})):
-            assert channels.memory_principal == "founder"
-            assert channels.memory_founder
-            channels.desk_api.write_desk("scope.txt", b"founder")
-            assert channels.desk_api.read_desk("scope.txt")["data"] == b"founder"
-            assert content.store.read("content/desks/member/scope.txt")["data"] == b"member"
+            caller = channels.caller()
+            assert caller.principal_id == "founder"
+            assert caller.founder
 
         fixture = OneCreatorChannels(storage_root=Path(directory), principal="fixture",
                                      allowed_projects=("fixture-project",), founder=True)
-        assert fixture.memory_principal == "fixture"
-        assert fixture.memory_allowed_projects == ("fixture-project",)
-        assert fixture.memory_founder
+        assert fixture.caller().principal_id == "fixture"
+        assert fixture.caller().allowed_projects == ("fixture-project",)
+        assert fixture.caller().founder
 
 
 def main() -> int:

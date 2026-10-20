@@ -41,9 +41,8 @@ def main():
             connection.execute("PRAGMA user_version=7")
         projects = ObjectDbProjectRepository(source)
         projects.put(Project.model_validate({
-            "slug": "one-creator", "title": "One Creator", "category": "product",
-            "area": "product", "description": "The current product authority.",
-            "members": ["founder", "qa"], "owner_ref": "principal://founder",
+            "slug": "one-creator", "title": "One Creator", "tags": ["category:product"],
+            "description": "The current product authority.", "owner_ref": "principal://founder",
             "revision": 1, "created_at": "2026-08-22T08:00:00Z",
             "updated_at": "2026-08-22T08:00:00Z",
         }), expected_revision=None)
@@ -62,7 +61,7 @@ def main():
         check("Restore preserves schema version", version == 7)
         recovered = ObjectDbProjectRepository(restored).project("one-creator")
         check("Restore preserves a current oc_app Project aggregate",
-              recovered.title == "One Creator" and recovered.members == ["founder", "qa"]
+              recovered.title == "One Creator" and recovered.tags == ["category:product"]
               and recovered.revision == 1)
 
         try:

@@ -32,7 +32,9 @@ actions:
   - { id: cron.disable, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
   - { id: cron.delete, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
 
-  - { id: project.documents.policy-update, surface: space.project.documents, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
+  - { id: project.documents.policy-update, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.write, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/write", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.append, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/append", authority: project-module, risk: high, migration: migrate }
   - { id: project.knowledge-decision, surface: space.project.knowledge, kind: write, method: POST, endpoint: "/api/projects/{project}/knowledge/promotions/{promotionId}/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: space.project.tasks, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
   - { id: project.automation-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/automation", authority: runtime-center, risk: high, migration: migrate }
@@ -51,14 +53,14 @@ actions:
   - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: /api/hands, authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
   - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/api/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
 
-  - { id: desk.write, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/write, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.mkdir, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/mkdir, authority: desk-storage, risk: medium, migration: migrate }
-  - { id: desk.move, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/move, authority: desk-storage, risk: high, migration: migrate }
-  - { id: desk.trash, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/trash, authority: desk-storage, risk: critical, migration: migrate }
-  - { id: desk.restore, surface: knowledge.memory, kind: write, method: POST, endpoint: /api/desk/restore, authority: desk-storage, risk: high, migration: migrate }
+  - { id: project.resources.upload, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/upload", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.mkdir, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/mkdir", authority: project-module, risk: medium, migration: migrate }
+  - { id: project.resources.move, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/move", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.trash, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/trash", authority: project-module, risk: critical, migration: migrate }
+  - { id: project.resources.restore, surface: space.project.resources, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/restore", authority: project-module, risk: high, migration: migrate }
 
   - { id: notebook.capture, surface: shared.capture, kind: write, method: POST, endpoint: /api/notebook/capture, authority: notebook-owner, risk: medium, migration: migrate }
-  - { id: notebook.manage, surface: knowledge.notebook, kind: write, method: POST, endpoint: /api/notebook-assistant/turns, authority: notebook-hermes, risk: high, migration: migrate, note: "Conversational CRUD is executed by the constrained Notebook Hermes through OC MCP." }
+  - { id: notebook.manage, surface: notebook, kind: write, method: POST, endpoint: /api/notebook-assistant/turns, authority: notebook-hermes, risk: high, migration: migrate, note: "Conversational CRUD is executed by the constrained Notebook Hermes through OC MCP." }
   - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: /api/intent, authority: intent-owner, risk: high, migration: migrate }
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: /api/records/retry, authority: records-owner, risk: high, migration: migrate }
 

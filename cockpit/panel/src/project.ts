@@ -1,14 +1,11 @@
 import type {
-  AreaCard,
   FocusFrame,
-  GoalCard,
   InfraCapability,
   InfraCategory,
   InfraGroup,
   ProjectCard,
   ProjectGroup,
   ProjectInstance,
-  Ref,
   Severity,
   TeamHealthItem,
 	  TeamPortal,
@@ -18,11 +15,9 @@ import type {
   TeamSummary,
 } from "../../contract/cockpit.js";
 import type {
-  AreaRecord,
   AuthorityReadSet,
   InfraAtom,
   ProjectRecord,
-  IndexEntry,
 } from "../../contract/authority-read.js";
 /**
  * The projection layer: request-scoped authority reads → page models organized
@@ -49,7 +44,7 @@ const CATEGORY_ORDER: InfraCategory[] = ["机器", "手", "机制", "硬件", "�
 
 const DOMAIN_LABEL: Record<string, string> = {
   scheduling: "调度·编排",
-  "knowledge-storage": "知识·存储",
+  "knowledge-storage": "Resource·存储",
   "io-access": "接入·IO",
   routing: "路由·调用",
   "runtime-substrate": "运行时基底",
@@ -88,252 +83,57 @@ export function redactPage<T>(value: T): T {
   return value;
 }
 
-// ── The goals channel, split into two altitudes ─────────────────────────
-
-/** Whether the horizon has passed. Format YYYY-Qn or YYYY-MM-DD; unparseable →
- * false, so nothing is falsely reported. */
-export function horizonExpired(h: string | undefined, today = new Date()): boolean {
-  if (!h) return false;
-  const d = today.toISOString().slice(0, 10);
-  const q = /^(\d{4})-Q([1-4])$/.exec(h);
-  if (q) {
-    const end = { "1": "-03-31", "2": "-06-30", "3": "-09-30", "4": "-12-31" }[q[2]]!;
-    return d > q[1] + end;
-  }
-  return /^\d{4}-\d{2}-\d{2}$/.test(h) ? d > h : false;
-}
-
 /**
- * Area card projection: the denominator of attention.
- *
- * `actual_share`/`mismatch`/`level`/`basis` are always computed by the private
- * side and never recomputed here — thresholds and weights
- * live in a private-side file, and a frontend copy would be a second truth that
- * inevitably drifts when the threshold changes. Their absence yields all-null,
- * and the frontend displaying "—" is the correct display, not a defect.
- *
- * `objects_backed` is the one thing this layer computes itself, deliberately:
- * it is not a metric but a structural fact (this domain declared first-class
- * objects but has zero live projects). Computing it needs only two keys already
- * in the same request read set, with no risk of a second truth source.
- */
-export function buildAreas(
-  reads: AuthorityReadSet,
-  goals: GoalCard[],
-): AreaCard[] {
-  const recs = reads.areas;
-  if (!recs) {
-    if (reads.sources?.areas?.ok) throw new Error("Area 源自报 ok 但缺少顶层 areas");
-    return [];
-  }
-
-  const projects = (reads.projects ?? []).filter((project) => project.status !== "archived");
-
-  return recs.map((a) => {
-    const mine = projects.filter((p) => p.area === a.slug).map((p) => p.slug);
-    const myGoals = goals.filter((g) => g.area === a.slug);
-    const objects = a.objects ?? [];
-
-    // whether a first-class object has an implementation means whether a project
-    // under this domain implements it; a domain declaring no objects is not a gap
-    // yet, so it defaults to true
-    const objectsBacked = objects.length === 0 || mine.length > 0;
-
-    const local = localAreaGap(a, myGoals, mine, objectsBacked);
-    const attention = local;
-
-    return {
-      slug: a.slug,
-      title: a.title,
-      why: requiredText(a.why, `area:${a.slug}.why`),
-      standard: requiredText(a.standard, `area:${a.slug}.standard`),
-      budget: a.budget,
-      actual_share: null,
-      mismatch: null,
-      level: null,
-      basis: null,
-      status: a.status,
-      objects,
-      objects_backed: objectsBacked,
-      goals: myGoals.map((g) => g.slug),
-      projects: mine,
-      ...(attention ? { attention } : {}),
-    };
-  });
-}
-
-/**
- * Locally decidable gaps for the area layer, independent of any computed
- * aggregate field, looking only at declarations and today.
- *
- * These must surface even if the messages pipeline and private-side share
- * computation are both unwired. They are all structural gaps (declared but with
- * no landing point), not metrics, so computing them here does not violate the
- * "share is always computed privately" discipline.
- */
-function localAreaGap(
-  a: AreaRecord,
-  myGoals: GoalCard[],
-  projects: string[],
-  objectsBacked: boolean,
-): { severity: Severity; note: string } | undefined {
-  if (a.status !== "active") return undefined;
-  const expired = myGoals.filter((g) => g.status === "active" && g.horizon_expired);
-  if (expired.length) {
-    return {
-      severity: "high",
-      note: `${expired.length} 个目标已过期 —— 续期 / 换目标 / 归档,三选一`,
-    };
-  }
-  const live = myGoals.filter((g) => g.status === "active");
-  if (a.budget > 0 && live.length === 0) {
-    return {
-      severity: "high",
-      note: `占着 ${a.budget}% 配额却没有活目标 —— 要么给它一个目标,要么把配额让出来`,
-    };
-  }
-  if (!objectsBacked) {
-    return {
-      severity: "info",
-      note: `声明了 ${(a.objects ?? []).join(" / ")} 但没有项目在做 —— 只有名字,没有底座`,
-    };
-  }
-  if (a.budget > 0 && projects.length === 0) {
-    return { severity: "info", note: "有配额但一个项目都没挂 —— 这个域现在是空转的" };
-  }
-  return undefined;
-}
-
-/**
- * Goal card projection. A goal no longer carries budget/share/misallocation —
- * those belong to the area layer. A goal only answers what this season should
- * achieve, whether it is due, and whether any project is working it.
- */
-export function buildGoals(reads: AuthorityReadSet): GoalCard[] {
-  const recs = reads.goals;
-  if (!recs) {
-    if (reads.sources?.goals?.ok) throw new Error("Goal 源自报 ok 但缺少顶层 goals");
-    return [];
-  }
-
-  const projectsOf = (g: string) =>
-    (reads.projects ?? []).filter((p) => p.status !== "archived"
-      && (p.goals ?? []).includes(g)).map((p) => p.slug);
-
-  return recs.map((g) => {
-    const expired = horizonExpired(g.horizon);
-    const mine = projectsOf(g.slug);
-
-    let local: { severity: Severity; note: string } | undefined;
-    if (g.status === "active" && expired) {
-      local = { severity: "high", note: `horizon ${g.horizon} 已过 —— 续期 / 改判据 / 归档,三选一` };
-    } else if (g.status === "active" && mine.length === 0) {
-      local = { severity: "info", note: "没有任何项目在做它 —— 只在嘴上的目标" };
-    }
-    const attention = local;
-
-    return {
-      slug: g.slug,
-      title: g.title,
-      why: requiredText(g.why, `goal:${g.slug}.why`),
-      area: g.area,
-      horizon: g.horizon,
-      success: requiredStrings(g.success, `goal:${g.slug}.success`),
-      horizon_expired: expired,
-      status: g.status,
-      projects: mine,
-      ...(attention ? { attention } : {}),
-    };
-  });
-}
-
-/**
- * The focus banner, demoted from an independent truth to a derived projection
- * of the attention chain.
- *
- * The net benefit: eliminating a second truth source, since the banner cannot
- * disagree with the area/goal layers — it is just a view of them. The main
- * thread now takes the highest-quota active area's nearest-horizon active goal;
- * each altitude contributes half — the area answers what matters most, the goal
- * answers what that means this season.
- *
- * Off by default. Migration discipline: display side by side for a week to
- * confirm the derived result reads well before flipping the default, since the
- * existing focus is hand-written and switching outright would change the
- * banner abruptly.
+ * Focus remains an explicit, small projection. Tags classify Projects but do
+ * not silently drive priority, policy, skills, or automation.
  */
 export function buildFocus(
   reads: AuthorityReadSet,
-  areas: AreaCard[],
-  goals: GoalCard[],
 ): FocusFrame {
-  const manual = {
+  return {
     mainline: reads.focus?.main_thread ?? "",
     weekly: reads.focus?.week_top ?? [],
     notdoing: reads.focus?.not_doing ?? [],
     mainline_ref: reads.focus?.mainline_ref,
     weekly_refs: reads.focus?.weekly_refs,
   };
-  if (process.env.OC_FOCUS_DERIVED !== "1") return manual;
-  if (areas.length === 0 && goals.length === 0) return manual;
-
-  const liveGoals = goals.filter((g) => g.status === "active");
-  const byHorizon = (a: GoalCard, b: GoalCard) =>
-    String(a.horizon ?? "9999").localeCompare(String(b.horizon ?? "9999"));
-
-  // the highest-quota active area, ties broken by slug for stable ordering, so
-  // the banner does not jump on every refresh
-  const topArea = [...areas]
-    .filter((a) => a.status === "active")
-    .sort((a, b) => b.budget - a.budget || a.slug.localeCompare(b.slug))[0];
-
-  const inTop = topArea ? liveGoals.filter((g) => g.area === topArea.slug) : [];
-  const main = [...(inTop.length ? inTop : liveGoals)].sort(byHorizon)[0];
-
-  return {
-    mainline: main?.title ?? topArea?.title ?? "",
-    mainline_ref: main
-      ? `/?v=map&kind=goals&obj=goal:${encodeURIComponent(main.slug)}`
-      : topArea ? `/?v=map&kind=goals&obj=area:${encodeURIComponent(topArea.slug)}` : undefined,
-    weekly: (main?.projects ?? topArea?.projects ?? []).slice(0, 3),
-    weekly_refs: (main?.projects ?? topArea?.projects ?? []).slice(0, 3).map((slug) => `project://${slug}`),
-    // not-doing means a paused or archived area — that is what "not touching this
-    // for now" means — plus abandoned goals
-    notdoing: [
-      ...areas.filter((a) => a.status !== "active").map((a) => a.title),
-      ...goals.filter((g) => g.status === "dropped").map((g) => g.title),
-    ],
-  };
 }
 
 // ── The project domain ──────────────────────────────────────────────────
 
 /**
- * The project domain, grouped by area, no longer by category. The grouping key
- * should be attention-chain ownership (whose quota this project draws from),
- * while category answers what type of project this is — an attribute, not
- * ownership. The frontend may still slice by category/division/substrate/
- * exposure as a lens, not as truth.
+ * Build one deterministic hierarchy. Parent is structure; tags are inert
+ * classification. A missing/invisible parent yields a restricted root rather
+ * than inventing a second Scope object.
  */
 export function buildProjects(reads: AuthorityReadSet): ProjectGroup[] {
-  const groups = new Map<string, ProjectCard[]>();
-  const areaTitle = new Map((reads.areas ?? []).map((a) => [a.slug, a.title]));
-
-  for (const rec of (reads.projects ?? []).filter((project) => project.status !== "archived")) {
-    const card = toProjectCard(rec, reads);
-    // no area means the declaration layer never attributed it; never guess or
-    // place it under some area — it forms its own unattributed group, which is
-    // itself a gap card
-    const key = card.area ?? "未归属";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(card);
+  const cards = (reads.projects ?? [])
+    .filter((project) => project.status !== "archived")
+    .map((project) => toProjectCard(project, reads));
+  const bySlug = new Map(cards.map((project) => [project.slug, project]));
+  const children = new Map<string, ProjectCard[]>();
+  for (const project of cards) {
+    if (!project.parent || !bySlug.has(project.parent)) continue;
+    children.set(project.parent, [...(children.get(project.parent) ?? []), project]);
   }
-
-  return [...groups.entries()].map(([key, projects]) => ({
-    key,
-    label: areaTitle.get(key) ?? key,
-    projects,
-  }));
+  for (const rows of children.values()) rows.sort((a, b) => a.slug.localeCompare(b.slug));
+  const roots = cards.filter((project) => !project.parent || !bySlug.has(project.parent))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
+  const visited = new Set<string>();
+  const branch = (root: ProjectCard): ProjectCard[] => {
+    const result: ProjectCard[] = [];
+    const visit = (project: ProjectCard) => {
+      if (visited.has(project.slug)) return;
+      visited.add(project.slug); result.push(project);
+      for (const child of children.get(project.slug) ?? []) visit(child);
+    };
+    visit(root); return result;
+  };
+  const groups = roots.map((root) => ({ key: root.slug, label: root.title, projects: branch(root) }));
+  for (const project of cards.sort((a, b) => a.slug.localeCompare(b.slug))) {
+    if (!visited.has(project.slug)) groups.push({ key: project.slug, label: project.title, projects: branch(project) });
+  }
+  return groups;
 }
 
 function toProjectCard(
@@ -345,21 +145,15 @@ function toProjectCard(
     running: null, blocked: null, ready: null,
   };
 
-  const memoryRefs = projectMemoryRefs(
-    reads.memory?.projects ?? reads.learning?.memory ?? [], rec.slug,
-  );
-  const resourceRefs = projectResourceRefs(reads.learning?.resources ?? [], rec.slug);
-
   return {
     slug: rec.slug,
     title: rec.title || rec.slug,
-    category: rec.category || "未分类",
-    area: rec.area,
-    substrate: rec.substrate ?? "t0",
+    status: rec.status ?? "active",
+    parent: rec.parent,
+    tags: [...(rec.tags ?? [])].sort(),
     // the declaration layer's routing surface, the most important line on a
     // project card
     description: rec.description,
-    division: rec.division,
     exposure: rec.exposure,
     board,
     attention: undefined,
@@ -385,63 +179,7 @@ function toProjectCard(
     project_intent: reads.project_intents == null
       ? null
       : reads.project_intents[rec.slug] ?? null,
-    memory_ref: memoryRefs[0],
-    memory_refs: memoryRefs.length > 0
-      ? memoryRefs
-      : undefined,
-    resource_refs: resourceRefs.length > 0
-      ? resourceRefs
-      : undefined,
-    goals: rec.goals,
   };
-}
-
-function strField(entry: IndexEntry, key: string): string | undefined {
-  const value = entry[key];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function projectMemoryRefs(entries: IndexEntry[], slug: string): Ref[] {
-  const refs: Ref[] = [];
-  const seen = new Set<string>();
-  for (const entry of entries) {
-    const entrySlug = strField(entry, "slug") ?? strField(entry, "project");
-    const declaredRef = strField(entry, "ref");
-    const path = strField(entry, "path") ?? strField(entry, "name") ?? "";
-    const belongs = entrySlug === slug || path === `projects/${slug}/memory.md` || path.startsWith(`projects/${slug}/`);
-    if (!belongs) continue;
-
-    const rel = path.startsWith(`projects/${slug}/`) ? path.slice(`projects/${slug}/`.length) : "memory.md";
-    const href = declaredRef ?? (rel === "memory.md"
-      ? `memory://project/${slug}`
-      : `project-memory://${slug}/${rel}`);
-    if (seen.has(href)) continue;
-    seen.add(href);
-    refs.push({ label: `projects/${slug}/${rel}`, href });
-  }
-  return refs;
-}
-
-function projectResourceRefs(entries: IndexEntry[], slug: string): Ref[] {
-  const refs: Ref[] = [];
-  const seen = new Set<string>();
-  for (const entry of entries) {
-    const project = strField(entry, "project") ?? strField(entry, "slug");
-    const scope = strField(entry, "scope");
-    const path = strField(entry, "path") ?? strField(entry, "name");
-    if (!path || (project && project !== slug)) continue;
-    if (!project && scope === "project") continue;
-    if (!project && path.startsWith("projects/") && !path.startsWith(`projects/${slug}/`)) continue;
-
-    const href = strField(entry, "ref")
-      ?? (project === slug || path.startsWith(`projects/${slug}/`)
-        ? `resource://project/${slug}/${path.replace(/^projects\/[^/]+\//, "")}`
-        : `resource://common/${path.replace(/^resources\//, "")}`);
-    if (seen.has(href)) continue;
-    seen.add(href);
-    refs.push({ label: path, href });
-  }
-  return refs.slice(0, 24);
 }
 
 // ── The team domain ────────────────────────────────────────────────────
@@ -468,18 +206,6 @@ export function buildTeam(reads: AuthorityReadSet): TeamSummary {
       : [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key, count })),
     portal,
   };
-}
-
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== "string" || !value.trim()) throw new Error(`${field} 是对象定义必填字段`);
-  return value;
-}
-
-function requiredStrings(value: unknown, field: string): string[] {
-  if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== "string" || !item.trim())) {
-    throw new Error(`${field} 至少需要一条非空判据`);
-  }
-  return value;
 }
 
 function divisionCounts(roles: TeamRole[]): TeamSummary["divisions"] {

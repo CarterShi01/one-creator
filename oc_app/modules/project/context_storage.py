@@ -37,7 +37,7 @@ def load_genres(path: Path | None = None) -> tuple[dict, ...]:
 
 GENRE_REGISTRY = load_genres()
 GENRES = tuple(row["id"] for row in GENRE_REGISTRY)
-COLLECTIONS = (*GENRES, "memory", "notes", "resources")
+COLLECTIONS = (*GENRES, "notes", "resources")
 
 
 class ProjectContextStorage:
@@ -88,16 +88,46 @@ class ProjectContextStorage:
 
     def read(self, slug: str, path: str, *, byte_budget: int) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug))
-        return tree.read(relative, byte_budget=byte_budget)
+        return (
+            tree.read_blob(relative, byte_budget=byte_budget)
+            if path.strip("/").partition("/")[0] == "resources"
+            else tree.read(relative, byte_budget=byte_budget)
+        )
 
     def write(self, slug: str, path: str, body: str, *, expected_etag: str | None) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.write(relative, body, expected_etag=expected_etag)
 
+    def upload(self, slug: str, path: str, content: str, *, encoding: str,
+               expected_etag: str | None) -> dict:
+        if path.strip("/").partition("/")[0] != "resources":
+            raise ValueError("binary upload is limited to the resources collection")
+        tree, relative = self._route(slug, path, principal=self._access(slug, True))
+        return tree.write_blob(
+            relative, content, encoding=encoding, expected_etag=expected_etag,
+        )
+
     def append(self, slug: str, path: str, body: str, *, title: str | None,
                expected_etag: str | None) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.append(relative, body, title=title, expected_etag=expected_etag)
+
+    def mkdir(self, slug: str, path: str) -> dict:
+        tree, relative = self._route(slug, path, principal=self._access(slug, True))
+        return tree.mkdir(relative)
+
+    def move(self, slug: str, source: str, target: str, *, expected_etag: str) -> dict:
+        source_collection = source.strip("/").partition("/")[0]
+        target_collection = target.strip("/").partition("/")[0]
+        if not source_collection or source_collection != target_collection:
+            raise ValueError("Project Resource move must stay inside one collection")
+        tree, relative_source = self._route(
+            slug, source, principal=self._access(slug, True),
+        )
+        _, relative_target = self._route(
+            slug, target, principal=self._access(slug, True),
+        )
+        return tree.move(relative_source, relative_target, expected_etag=expected_etag)
 
     def resolve(self, slug: str, genre: str, path: str = "") -> dict:
         # Routing metadata is authorized discovery, not a physical file read.
@@ -112,12 +142,13 @@ class ProjectContextStorage:
         policy = self._genre_policy(slug, genre)
         tail = str(path or "").strip("/")
         ref = f"project://{slug}/context/{genre}" + (f"/{tail}" if tail else "")
-        if policy.location == "desk":
-            desk_path = f"projects/{slug}/documents/{genre}" + (f"/{tail}" if tail else "")
+        if policy.location == "project-resource":
+            resource_path = f"documents/{genre}" + (f"/{tail}" if tail else "")
             return {
                 "ref": ref, "genre": genre, "enabled": True,
-                "location": "desk", "access": "project-context-api",
-                "storage_ref": f"desk://{desk_path}", "relative_path": desk_path,
+                "location": "project-resource", "access": "project-context-api",
+                "storage_ref": f"project://{slug}/context/{genre}" + (f"/{tail}" if tail else ""),
+                "relative_path": resource_path,
             }
         workspace = self._workspace(slug) if self._workspace is not None else None
         relative = f"docs/{genre}" + (f"/{tail}" if tail else "")

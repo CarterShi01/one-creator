@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import inspect
 import json
 from urllib.parse import parse_qsl
@@ -63,40 +61,6 @@ def _coerce_query(operation: Any, values: dict[str, str]) -> dict[str, Any]:
     return result
 
 
-def _desk_read(value: object) -> object:
-    result = dict(value)  # type: ignore[arg-type]
-    data = result.pop("data")
-    mime = str(result.get("mime_type") or "")
-    if mime.startswith("text/") or mime in {
-        "application/json", "application/yaml", "application/x-ndjson",
-    }:
-        try:
-            result.update(content=data.decode("utf-8"), encoding="utf-8")
-            return result
-        except UnicodeDecodeError:
-            pass
-    result.update(content=base64.b64encode(data).decode("ascii"), encoding="base64")
-    return result
-
-
-def _desk_write(arguments: dict[str, Any]) -> dict[str, Any]:
-    values = dict(arguments)
-    content = values.pop("content", "")
-    encoding = values.pop("encoding", "utf-8")
-    if not isinstance(content, str):
-        raise ValueError("content must be a string")
-    if encoding == "utf-8":
-        values["data"] = content.encode("utf-8")
-    elif encoding == "base64":
-        try:
-            values["data"] = base64.b64decode(content, validate=True)
-        except (binascii.Error, ValueError) as error:
-            raise ValueError("invalid base64 content") from error
-    else:
-        raise ValueError("encoding must be utf-8 or base64")
-    return values
-
-
 @dataclass(slots=True)
 class ModuleRouteHttpApplication:
     """One protocol adapter over explicit Module API route declarations."""
@@ -121,7 +85,7 @@ class ModuleRouteHttpApplication:
         try:
             api = getattr(self.channels, route.channel)
             operation = getattr(api, route.operation)
-            if route.path in {"/v1/desk/search", "/v1/memory/search"}:
+            if route.path == "/v1/project-resources/search":
                 pairs = parse_qsl(bytes(scope.get("query_string") or b"").decode("utf-8"),
                                   keep_blank_values=True, max_num_fields=3)
                 if len({name for name, _ in pairs}) != len(pairs):
@@ -131,8 +95,6 @@ class ModuleRouteHttpApplication:
                 if route.method == "GET"
                 else await _json_body(receive)
             )
-            if route.adapter == "desk_write":
-                arguments = _desk_write(arguments)
             with bound(principal):
                 # Module APIs are predominantly synchronous and may read
                 # Kanboard, Omnigent, SQLite or the filesystem. Running them
@@ -147,8 +109,6 @@ class ModuleRouteHttpApplication:
                 )
                 if inspect.isawaitable(value):
                     value = await value
-            if route.adapter == "desk_read":
-                value = _desk_read(value)
         except OverflowError as error:
             await send_json(send, 413, {"error": str(error)})
         except PermissionRequired as error:

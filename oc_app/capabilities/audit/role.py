@@ -8,11 +8,11 @@ class AppendReceipt(Tool):
         super().__init__(name="append", description="Append one owner-scoped metadata-only receipt idempotently.")
     async def invoke(self, receipt_id: str, type: str, timestamp: str, actor: str,
                      target_refs: list[str], outcome: str, evidence_refs: list[str],
-                     memory_ref: str | None = None):
+                     resource_ref: str | None = None):
         return services(self).audit_api.append({
             "receipt_id": receipt_id, "type": type, "timestamp": timestamp,
             "actor": actor, "target_refs": target_refs, "outcome": outcome,
-            "evidence_refs": evidence_refs, "memory_ref": memory_ref,
+            "evidence_refs": evidence_refs, "resource_ref": resource_ref,
         })
 
 

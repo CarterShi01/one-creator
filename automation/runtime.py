@@ -19,7 +19,7 @@ from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepo
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.memory.adapters import OpenVikingTaskContextStorage
+from oc_app.modules.project.adapters.openviking_resources import OpenVikingTaskContextStorage
 from oc_app.modules.account.adapters import users as account_users
 from oc_app.modules.account.adapters.sql_store import AccountStore
 from oc_app.modules.message import (

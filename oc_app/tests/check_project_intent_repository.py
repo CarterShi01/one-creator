@@ -17,7 +17,7 @@ def main() -> int:
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(path).initialize()
         projects = ObjectDbProjectRepository(path)
-        projects.put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "category": "product", "area": "product",
+        projects.put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "tags": ["category:product"],
             "description": "A product for creating and operating projects.", "owner_ref": "principal://founder", "revision": 1,
             "created_at": "t", "updated_at": "t"}), expected_revision=None)
         repo = ObjectDbProjectIntentRepository(path)

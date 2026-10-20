@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute one Founder-approved Goal write through OC's authenticated MCP edge."""
+"""Create one Founder-approved, goal-tagged Project through authenticated MCP."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import argparse
 import asyncio
 import json
 import re
-import uuid
 
 from oc_app.platform.connectors.oc_app_client import invoke
 
@@ -23,29 +22,37 @@ _RUN_ID = re.compile(r"^run_resident_[0-9]+$")
 async def run(app: str, run_id: str) -> dict:
     if not _RUN_ID.fullmatch(run_id):
         raise ValueError("invalid Resident run id")
-    request_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"oc-e2e:{run_id}:goal"))
-    arguments = {
+    project = await invoke("project/create-project", {
         "slug": SLUG,
         "title": TITLE,
-        "area": "quality",
-        "why": WHY,
-        "horizon": HORIZON,
-        "success": SUCCESS,
-        "request_id": request_id,
-    }
-    result = await invoke("goal/upsert-goal", arguments, url=app)
-    replay = await invoke("goal/upsert-goal", arguments, url=app)
-    if not result["created"] or not replay["deduped"] or replay["revision"] != result["revision"]:
-        raise RuntimeError("Goal request-id retry did not resolve to the original revision")
+        "parent": "quality",
+        "description": WHY,
+        "tags": ["goal", "state:active"],
+    }, url=app)
+    resource_ref = f"project://{SLUG}/context/resources/goal.md"
+    resource = await invoke("project/resource/write", {
+        "project": SLUG,
+        "ref": resource_ref,
+        "body": (
+            f"# {TITLE}\n\n## Why\n\n{WHY}\n\n"
+            f"## Horizon\n\n{HORIZON}\n\n## Success\n\n"
+            + "\n".join(f"- {item}" for item in SUCCESS) + "\n"
+        ),
+    }, url=app)
+    observed = await invoke(
+        "project/get-project", {"slug": SLUG}, url=app, read_only=True,
+    )
+    if observed.get("tags") != ["goal", "state:active"] or observed.get("parent") != "quality":
+        raise RuntimeError("goal-tagged Project did not round-trip through Authority")
     return {
-        "ref": f"goal://{result['slug']}",
-        "slug": result["slug"],
-        "area": result["area"],
-        "status": result["status"],
-        "revision": result["revision"],
-        "created": result["created"],
-        "deduped_retry": replay["deduped"],
-        "request_id": request_id,
+        "ref": f"project://{observed['slug']}",
+        "resource_ref": resource["ref"],
+        "slug": observed["slug"],
+        "parent": observed["parent"],
+        "tags": observed["tags"],
+        "status": observed["status"],
+        "revision": observed["revision"],
+        "created": project["created"],
         "approval_ref": f"receipt://resident/{run_id}/approval_goal_1",
     }
 

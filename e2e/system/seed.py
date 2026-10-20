@@ -17,13 +17,11 @@ from oc_app.modules.message import ObjectDbMessageRepository
 from oc_app.modules.message.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
-from oc_app.modules.memory.adapters import OpenVikingMemoryRepository, OpenVikingTaskContextStorage
-from oc_app.modules.memory.domain import MemoryRef
-from oc_app.modules.goal.adapters import ObjectDbGoalRepository
-from oc_app.modules.goal.domain import Area, Goal
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
 from oc_app.modules.project.adapters import ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
+from oc_app.modules.project.adapters.openviking import OpenVikingProjectContextStorage
+from oc_app.modules.project.adapters.openviking_resources import OpenVikingTaskContextStorage
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
@@ -51,15 +49,10 @@ def seed(root: Path) -> None:
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
     from storage import OpenVikingConfig, OpenVikingStore
-    from storage.providers.openviking.operations import BASE_BRANCHES
-
     config = OpenVikingConfig.from_env()
-    if os.environ.get("OC_DESK_OWNER") != FIXTURE_USER:
-        raise ValueError("system E2E requires its explicit fixture Desk owner")
     store = OpenVikingStore(config)
     store.initialize()
-    for branch in BASE_BRANCHES:
-        store.mkdir(branch)
+    store.mkdir("content/projects")
 
     catalog, runtime = configure_storage(storage_root=resolved)
     runtime.initialize()
@@ -86,49 +79,33 @@ def seed(root: Path) -> None:
         raise RuntimeError("could not seed isolated owner")
 
     timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    goal_repository = ObjectDbGoalRepository(factory=runtime.relational)
-    goal_repository.save_area(
-        Area(
-            slug="quality",
-            title="质量与可靠性",
-            why="让系统的关键业务路径持续可验证，并让失败保持可诊断。",
-            budget=10,
-            standard="关键 Journey 可重复运行且结果可由 Founder 复核。",
-            status="active",
-            objects=["Journey", "Evidence"],
-            owner_ref=f"principal://{FIXTURE_USER}",
-            revision=1,
-            created_at=timestamp,
-            updated_at=timestamp,
-        ),
-        expected_revision=None,
-    )
-    goal_repository.save_goal(
-        Goal(
-            slug="system-e2e-readiness",
-            area="quality",
-            title="端到端验证闭环",
-            why="Cockpit Next 必须能像真人一样完成并复核关键业务路径。",
-            horizon="2099-Q4",
-            success=["自动 Journey 与 Founder review 都能得到可追溯证据。"],
-            status="active",
-            owner_ref=f"principal://{FIXTURE_USER}",
-            revision=1,
-            created_at=timestamp,
-            updated_at=timestamp,
-        ),
-        expected_revision=None,
-    )
     project_repository = ObjectDbProjectRepository(factory=runtime.relational)
+    project_repository.put(
+        Project(
+            slug="quality", title="质量与可靠性", tags=["area"],
+            description="让系统的关键业务路径持续可验证，并让失败保持可诊断。",
+            owner_ref=f"principal://{FIXTURE_USER}", revision=1,
+            created_at=timestamp, updated_at=timestamp,
+        ),
+        expected_revision=None,
+    )
+    project_repository.put(
+        Project(
+            slug="system-e2e-readiness", title="端到端验证闭环", parent="quality",
+            tags=["goal", "state:active"],
+            description="Cockpit Next 必须能像真人一样完成并复核关键业务路径。",
+            owner_ref=f"principal://{FIXTURE_USER}", revision=1,
+            created_at=timestamp, updated_at=timestamp,
+        ),
+        expected_revision=None,
+    )
     project_repository.put(
         Project(
             slug=FIXTURE_PROJECT,
             title="系统端到端验证",
-            category="verification",
-            area="quality",
-            goals=["system-e2e-readiness"],
+            parent="quality",
+            tags=["category:verification", "goal:system-e2e-readiness"],
             description="仅存在于本次隔离运行中的 Cockpit Next 系统测试项目。",
-            members=[FIXTURE_USER],
             owner_ref=f"principal://{FIXTURE_USER}",
             revision=1,
             created_at=timestamp,
@@ -138,7 +115,7 @@ def seed(root: Path) -> None:
     )
 
     # Current Project deep-management reads are authority-backed and body-on-
-    # demand. Seed a small valid graph plus durable Project Memory so the browser
+    # demand. Seed a small valid graph plus a durable Project Resource so the browser
     # proves the real index/detail boundary instead of merely seeing empty tabs.
     intent_repository = ObjectDbProjectIntentRepository(factory=runtime.relational)
     project_ref = f"project://{FIXTURE_PROJECT}"
@@ -177,8 +154,10 @@ def seed(root: Path) -> None:
         state="accepted", ordinal=40, created_by_ref=f"principal://{FIXTURE_USER}",
         created_at=timestamp, updated_at=timestamp, revision=1,
     ), expected_revision=None)
-    OpenVikingMemoryRepository(store).append(
-        MemoryRef("project", FIXTURE_PROJECT),
+    OpenVikingProjectContextStorage(store).project_context(
+        FIXTURE_USER, FIXTURE_PROJECT, "resources",
+    ).append(
+        "memory.md",
         "当前验收顺序以 Founder 业务递进为准；任务执行材料必须经过人工判断后才能提升为长期项目知识。",
         title="系统 E2E 项目记忆",
     )

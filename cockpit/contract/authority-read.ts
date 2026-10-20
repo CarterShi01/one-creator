@@ -60,24 +60,6 @@ export interface AuthorityReadSet {
   infra: { buckets: Record<string, InfraAtom[]>; findings?: string[] };
   projects: ProjectRecord[];
   /**
-   * Area declarations, the truth source of attention quotas. The denominator
-   * lives here, not on goals.
-   *
-   * Absent means the source failed (the cockpit shows unavailable, never a
-   * degraded view); `[]` confirms there are none, the same discipline as
-   * elsewhere.
-   */
-  areas?: AreaRecord[];
-  /**
-   * Goal declarations.
-   *
-   * Absent means the source failed; `[]` confirms there are none.
-   */
-  goals?: GoalRecord[];
-  /** First-class Authority metadata. null = source unavailable; bodies never enter this shape. */
-  memory?: MemoryProjection | null;
-  desk?: DeskProjection | null;
-  /**
    * Per-project intent graph index, keyed by project slug (ADR 0109).
    *
    * Absent or `null` means the whole source is unreachable; `{}` means it was
@@ -88,8 +70,7 @@ export interface AuthorityReadSet {
   project_intents?: Record<string, ProjectIntentGraph> | null;
   /** Receipt-only Storage administration health; Doctor is never run by page requests. */
   storage?: StorageHealthProjection | null;
-  /** `memory` remains optional for one compatibility release of old fixtures. */
-  learning: { memory?: IndexEntry[]; notebook?: NotebookIndexEntry[]; resources?: IndexEntry[] };
+  learning: { notebook?: NotebookIndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**
@@ -114,12 +95,6 @@ export interface SchedulerProjection {
   ticker_alive: boolean;
   last_tick_at: number | null;
   running_count: number;
-}
-
-export interface MemoryProjection {
-  global: IndexEntry[];
-  projects: IndexEntry[];
-  current: IndexEntry | null;
 }
 
 /**
@@ -176,15 +151,6 @@ export interface ProjectIntentGraph {
   root_intents: string[];
   /** Graph self-check failures: cycles, cross-project edges, illegal target kinds. */
   errors: string[];
-}
-
-export interface DeskProjection {
-  root_ref: string;
-  entries: Array<{
-    ref?: string; name?: string; kind?: "file" | "directory";
-    size?: number; mtime?: number; mime?: string | null;
-  }>;
-  truncated: boolean;
 }
 
 export interface StorageHealthItem {
@@ -314,7 +280,7 @@ export interface SourceRecord {
   target_refs: string[];
   outcome: "answered" | "degraded" | "applied" | "staged" | "completed" | "accepted" | "failed" | "canceled" | "rejected";
   evidence_refs: string[];
-  memory_ref?: string;
+  resource_ref?: string;
 }
 
 /**
@@ -393,21 +359,15 @@ export interface ProjectRecord {
   status?: "active" | "paused" | "archived";
   board?: string;
   title?: string;
-  category?: string;
-  substrate?: "t0" | "t1" | "t2";
   remote: boolean;
   exposure: "private" | "public";
   /** The project declaration's description — the declaration layer's sole
   routing surface. */
   description?: string;
-  /** The owning function, sharing its domain with team's labels. */
-  division?: string;
-  /**
-   * Which area this project belongs to, single-valued. Ownership is unique,
-   * so actual share is exact rather than the old give-up approximation of
-   * splitting weight evenly across attached goals.
-   */
-  area?: string;
+  /** A Project may live below one parent Project. This hierarchy replaces Scope/Area. */
+  parent?: string;
+  /** Flat, inert classification. `goal` and `area` are ordinary tags. */
+  tags?: string[];
   /**
    * Instances this project is currently using (cron/workflow/hand). Absent
    * when the authority query has not produced it, so a project card falls back to
@@ -421,58 +381,6 @@ export interface ProjectRecord {
     `null` when unavailable. */
     last_active_at?: string | null;
   }[];
-  /** Which goals this project serves, many-to-many, merged in from the
-  declaration layer's derived view. */
-  goals?: string[];
-}
-
-/**
- * One area declaration: a never-ending area of responsibility, carrying a
- * quota and a health standard, never `done`. Goals (deadline-bearing,
- * completable) are a different altitude.
- *
- * `why` and `standard` are the area's own definitional fields, explicitly
- * allowed through the private-side allowlist. A missing field means the
- * source contract failed, not a displayable Area.
- */
-export interface AreaRecord {
-  slug: string;
-  title: string;
-  why: string;
-  standard: string;
-  /** The attention quota %, active areas summing to ~100. Read-only display;
-  no tool may write it. */
-  budget: number;
-  status: "active" | "paused" | "archived";
-  /**
-   * The first-class object nouns of this domain, e.g. `Signal`, `Idea`,
-   * `Opportunity`. They are vocabulary, not judgement, so they leave the
-   * private side — and must, since without these names visible the frontend
-   * degrades into a system monitoring panel.
-   */
-  objects?: string[];
-}
-
-/**
- * One goal declaration.
- *
- * `why` and `success` are the goal's own definitional fields, explicitly
- * allowed through the allowlist. A missing field means the source contract
- * failed, not a displayable Goal. It carries no `budget` either — the quota
- * moved to AreaRecord.
- */
-export interface GoalRecord {
-  slug: string;
-  title: string;
-  why: string;
-  /** Which area it belongs to, single-valued and required. */
-  area?: string;
-  /** YYYY-Qn or YYYY-MM-DD. Expiry is a forced review point. */
-  horizon?: string;
-  success: string[];
-  /** Areas have `paused`, goals do not — a goal is only running, done, or
-  abandoned. */
-  status: "active" | "done" | "dropped";
 }
 
 export interface IndexEntry {

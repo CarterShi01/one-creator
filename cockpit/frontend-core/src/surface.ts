@@ -21,13 +21,10 @@ const surfaces = [
   ["automation.schedules", "F3-index-reader", ["v", "job"]],
   ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
-  ["space.goals.index", "F3-list-object", ["v", "kind", "area", "q", "f", "obj"]],
-  ["space.goal.object", "F2-object-workspace", ["v", "kind", "area", "q", "f", "obj"]],
-  ["space.projects.index", "F3-list-object", ["v", "kind", "dim", "group", "q", "obj"]],
+  ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
   ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
-  ["space.project.memory", "F3-index-reader", ["v", "kind", "obj", "ptab", "doc"]],
-  ["space.project.documents", "F3-index-reader", ["v", "kind", "obj", "ptab", "genre", "path", "doc"]],
+  ["space.project.resources", "F3-index-reader", ["v", "kind", "obj", "ptab", "path", "doc", "q"]],
   ["space.project.knowledge", "F3-index-reader", ["v", "kind", "obj", "ptab", "promotion"]],
   ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
   ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"]],
@@ -37,8 +34,7 @@ const surfaces = [
   ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
-  ["knowledge.memory", "F3-index-reader", ["v", "knowledge", "memory_view", "desk_path", "project", "root", "task", "doc", "q"]],
-  ["knowledge.notebook", "F8-conversation", ["v", "knowledge", "notebook", "notebook_session", "note"]],
+  ["notebook", "F8-conversation", ["v", "notebook", "notebook_session", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
@@ -78,7 +74,7 @@ function surfaceId(route: RouteSnapshot): string {
   if (p.v === "chat") return "chat.conversation";
   if (p.v === "automation") return "automation.schedules";
   if (p.v === "workbench") return p.workbench === "execution" ? "workbench.execution" : "workbench.center";
-  if (p.v === "memory") return p.knowledge === "notebook" ? "knowledge.notebook" : "knowledge.memory";
+  if (p.v === "notebook") return "notebook";
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
     if (p.system === "infra") return "system.infrastructure";
@@ -86,13 +82,11 @@ function surfaceId(route: RouteSnapshot): string {
     return "system.connections";
   }
   if (p.v === "map") {
-    if (p.kind === "goals") return p.obj?.startsWith("goal:") ? "space.goal.object" : "space.goals.index";
     if (p.kind === "tasks") return "space.tasks";
     if (p.kind === "projects") {
       if (!p.obj?.startsWith("project:")) return "space.projects.index";
       if (p.ptab === "intent") return "space.project.intent";
-      if (p.ptab === "memory") return "space.project.memory";
-      if (p.ptab === "documents") return "space.project.documents";
+      if (p.ptab === "resources") return "space.project.resources";
       if (p.ptab === "knowledge") return "space.project.knowledge";
       if (p.ptab === "work") return "space.project.tasks";
       return "space.project.overview";

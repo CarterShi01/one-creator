@@ -159,7 +159,6 @@ def check() -> None:
             "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
             "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
             "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
-            "OC_DESK_OWNER": "founder",
             # This fixture verifies the generic environment-token transport
             # and its legacy surface-ceiling claims, not Account/AuthZ cutover.
             "OC_AUTHORIZATION_ENFORCED": "0",

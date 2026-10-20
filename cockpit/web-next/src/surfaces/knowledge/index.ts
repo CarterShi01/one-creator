@@ -1,1 +1,1 @@
-export { M6KnowledgeSurface } from "./knowledge-surface";
+export { NotebookSurface } from "./knowledge-surface";

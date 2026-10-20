@@ -69,35 +69,11 @@ surfaces:
     migration: provider
     status: complete
 
-  - id: space.goals.index
-    title: 空间 / 目标
-    canonical_route: "/?v=map&kind=goals"
-    legacy_match: "v=map&kind=goals|v=goals"
-    route_params: [v, kind, area, q, f, obj]
-    floorplan: F3-list-object
-    reads: [space, resource]
-    actions: [ui.select-object]
-    priority: 10
-    migration: migrate
-    status: complete
-
-  - id: space.goal.object
-    title: Goal 对象
-    canonical_route: "/?v=map&kind=goals&obj=goal%3A%7Bid%7D"
-    legacy_match: "v=map&kind=goals&obj=goal:*"
-    route_params: [v, kind, area, q, f, obj]
-    floorplan: F2-object-workspace
-    reads: [resource]
-    actions: [ui.reveal-evidence, notebook.capture]
-    priority: 11
-    migration: migrate
-    status: complete
-
   - id: space.projects.index
     title: 空间 / 项目
     canonical_route: "/?v=map&kind=projects"
     legacy_match: "v=map&kind=projects|v=projects"
-    route_params: [v, kind, dim, group, q, obj]
+    route_params: [v, kind, tag, dim, group, q, obj]
     floorplan: F3-list-object
     reads: [space, create.options]
     actions: [ui.select-object]
@@ -129,27 +105,15 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.memory
-    title: Project / 记忆
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=memory"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory"
-    route_params: [v, kind, obj, ptab, doc]
+  - id: space.project.resources
+    title: Project / 资源
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=resources"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents"
+    route_params: [v, kind, obj, ptab, path, doc, q]
     floorplan: F3-index-reader
-    reads: [resource, memory.read]
-    actions: [notebook.capture]
+    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy]
+    actions: [project.resources.write, project.documents.policy-update]
     priority: 3
-    migration: migrate
-    status: complete
-
-  - id: space.project.documents
-    title: Project / 文档
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=documents"
-    legacy_match: "none; Project document policy and semantic genre browser"
-    route_params: [v, kind, obj, ptab, genre, path, doc]
-    floorplan: F3-index-reader
-    reads: [resource, project.documents.policy, project.documents.list, project.documents.read]
-    actions: [project.documents.policy-update]
-    priority: 4
     migration: migrate
     status: complete
 
@@ -261,23 +225,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: knowledge.memory
-    title: 知识 / 记忆
-    canonical_route: "/?v=memory"
-    legacy_match: "v=memory&knowledge=files|v=map&kind=memory|v=onboarding&system=files|v=desk"
-    route_params: [v, knowledge, memory_view, desk_path, project, root, task, doc, q]
-    floorplan: F3-index-reader
-    reads: [desk.list, desk.stat, desk.read, knowledge, memory.read]
-    actions: [desk.write, desk.mkdir, desk.move, desk.trash, desk.restore]
-    priority: 22
-    migration: migrate
-    status: complete
-
-  - id: knowledge.notebook
-    title: 知识 / 笔记
-    canonical_route: "/?v=memory&knowledge=notebook"
+  - id: notebook
+    title: 笔记
+    canonical_route: "/?v=notebook&notebook=source"
     legacy_match: "v=memory&knowledge=notebook|v=notebook"
-    route_params: [v, knowledge, notebook, notebook_session, note]
+    route_params: [v, notebook, notebook_session, note]
     floorplan: F8-conversation
     reads: [notebook.list-metadata, notebook.search, notebook.read]
     actions: [notebook.manage]

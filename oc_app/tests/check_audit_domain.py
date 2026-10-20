@@ -19,7 +19,7 @@ async def check() -> None:
         founder = SystemAPI(compile_parts(name="audit-domain", roots=(AuditRole,),
                             channels=founder_channels).disclosure)
         payload = {"receipt_id": "cockpit:test-1", "type": "change", "timestamp": "2026-08-23T00:00:00Z",
-                   "actor": "cockpit", "target_refs": ["goal://test"], "outcome": "applied",
+                   "actor": "cockpit", "target_refs": ["project://test"], "outcome": "applied",
                    "evidence_refs": ["repo://one-creator/README.md"]}
         created = await founder.invoke("audit/append", payload)
         assert created["ok"] and not created["deduped"] and created["ref"] == "records://cockpit:test-1"

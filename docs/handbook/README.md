@@ -2,7 +2,7 @@
 title: OC Handbook
 status: normative
 audience: user
-last_reviewed: 2026-09-14
+last_reviewed: 2026-10-21
 ---
 
 # OC Handbook
@@ -28,7 +28,7 @@ last_reviewed: 2026-09-14
 | 0 | [从这里开始](00-start-here.md) | 用 30 分钟完成首个可工作的闭环 |
 | 1 | [账号、激活与登录恢复](01-account.md) | 建立身份，安全恢复或退出会话 |
 | 2 | [接入第一台机器和 Agent](02-connect-machine.md) | 让自己的开发环境在 OC 中可用 |
-| 3 | [方向：Area、Goal 与 Focus](03-direction.md) | 解释为什么现在做这个 Project；普通新成员可跳过 |
+| 3 | [方向：Project 层级、Tag 与 Resource](03-direction.md) | 用同一棵 Project 树表达方向和约束；普通新成员可跳过 |
 | 4 | [打开、创建或接管 Project](04-project.md) | 建立 Project 身份并关联真实仓库目录 |
 | 5 | [选择正确的使用方式](05-choose-a-work-mode.md) | 在“先问清楚、现场做、自动做”之间选择 |
 | 6 | [每天从“今天”开始](06-daily-loop.md) | 处理需要自己决定的事项并恢复上次现场 |
@@ -36,7 +36,7 @@ last_reviewed: 2026-09-14
 | 8 | [使用交互式 Agent](08-interactive-work.md) | 在本机 Agent 或 Cockpit 执行现场持续开发 |
 | 9 | [让 OC 自动执行](09-automatic-work.md) | 配置一次项目运行路线并处理 HITL |
 | 10 | [使用聊天与自动化](10-resident-assistant.md) | 对话、批准动作和管理日程自动化 |
-| 11 | [信息、文件、记忆与知识](11-information-and-knowledge.md) | 把不同材料放到唯一正确的位置 |
+| 11 | [信息、Project Resource 与 Notebook](11-information-and-knowledge.md) | 把项目材料放入统一目录，并保留独立 Notebook |
 | 12 | [团队能力与治理](12-team.md) | 咨询角色、审核能力草案并持续改进团队 |
 | 13 | [诊断、恢复与安全退出](13-recovery.md) | 判断故障层次并安全恢复工作 |
 | 14 | [Owner：成员、权限与凭据](14-owner-administration.md) | 邀请成员、配置权限和撤销访问 |
@@ -52,7 +52,7 @@ last_reviewed: 2026-09-14
 
 三种入口共享同一个账号范围和 OC App 业务规则。浏览器缓存、Agent 聊天记录、运行日志和本地文件都不能成为第二份 Project、Task 或权限事实。
 
-当前产品面向一个小型、互信的单组织团队：所有 active 成员共享 Area、Goal、Project、Task、团队 Notebook 与绑定到团队 Task 的工作现场，不需要逐 Project 申请访问。能力权限只决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Desk，以及尚未绑定团队 Task 的 Session（包括直接 Project 现场）仍各自隔离。`private/public` 描述 Project 是否允许向组织外出境，不是组织内成员 ACL。
+当前产品面向一个小型、互信的单组织团队。Project 是方向、工作和长期材料的共同归属；成员只看到当前账号获授权的 Project，以及其中的 Task、Resource 和团队工作现场。能力权限决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Schedule、Notebook 权限和尚未绑定团队 Task 的 Session 仍按各自 authority 隔离。`private/public` 描述 Project 是否允许向组织外出境，不代替组织内授权。
 
 ## 文档约定
 

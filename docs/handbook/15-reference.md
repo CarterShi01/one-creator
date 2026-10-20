@@ -10,11 +10,13 @@
 | 查看 Information 能力与渠道 | 系统 → 信息集成 |
 | 恢复 Session、处理自动执行 | 工作台 → 运行中心 |
 | 进入上游 Agent Web 现场 | 工作台 → 执行现场 |
-| 查看 Area / Goal / Project / Task | 空间 |
-| 管理资料库、长期记忆、任务记录和 Notebook | 知识 |
+| 查看 Project 层级、Tag、Resource 和 Task | 空间 → Project |
+| 管理团队能力与角色 | 空间 → Team |
+| 查看任务与运行现场 | 空间 → Work |
+| 查看系统结构和 Role Map | 空间 → 架构 |
+| 阅读和整理个人主动输入的材料 | Notebook |
 | 接入机器、程序、成员 | 系统 → 接入与权限 |
-| 查看来源、存储和连接状态 | 系统 → 健康 |
-| 查看基础设施与架构 Role Map | 系统/空间 → 基础设施或架构 |
+| 查看来源、存储和连接诊断 | 系统 → 健康 |
 
 ## Agent 快捷入口
 
@@ -23,7 +25,7 @@
 | 入口 | 用途 | 是否写入 |
 | --- | --- | ---: |
 | `/oc` | Client status、upgrade、repair、leave | 视子命令 |
-| `/ocgoal` | 查看/治理 Area、Goal、focus | 查看默认只读 |
+| `/ocgoal` | 创建或筛选带 `goal`、`area`、`focus` Tag 的 Project | 预览确认后 |
 | `/project` | 查看、创建、绑定、同步 Project | 预览确认后 |
 | `/ask` | 落地前检查目标、约束和重复 | 否 |
 | `/do` | 直接完成或规划 Task/DAG | 预览确认后 |
@@ -38,6 +40,8 @@
 | 术语 | 用户应该怎样理解 |
 | --- | --- |
 | Project | 一项长期业务/工程对象，连接方向、工作、知识和工作目录 |
+| Tag | Project 的轻量分类，如 `goal`、`area`、`focus`；不创建第二套对象 |
+| Resource | Project 目录中的文件或文件夹，承载目标、约束、资料和长期结论 |
 | Workspace | Project 在某台机器上的已确认真实目录 |
 | Task | 可独立推进、恢复和验收的一项工作 |
 | Root Task | 一件完整工作的最终汇点；项目看板上的一张卡 |
@@ -48,10 +52,9 @@
 | Session | 一次可恢复的 Agent 工作现场，由运行 Provider 持有 |
 | Attempt | 一次自动 Task 调度尝试，由 Prefect 持有 |
 | Resident Assistant | 长驻的 Hermes 助理，用于对话、事件和 Schedule |
-| Desk | 个人未分类文件空间，不属于某个 Project |
-| Notebook | 带来源的原始或半整理资料 |
-| Memory | 会改变后续行为的短结论和约定 |
-| Team Profile | 可复用职责/能力声明，不是用户账号或临时 Squad |
+| Notebook | 与 Obsidian 打通、由用户主动阅读和思考形成的独立笔记 |
+| Team | 组织可复用的角色、能力和协作资源，不是 Project 的替代品 |
+| Team Resource | Team 下的 Skill、规则或能力资料；不形成独立顶层对象 |
 | receipt | 一次写入、绑定、批准或运行的不可变证据摘要 |
 | authority | 某类事实唯一可以最终裁决的系统 |
 
@@ -60,9 +63,10 @@
 | 事实 | Authority |
 | --- | --- |
 | 账号、权限、凭据台账 | OC Account |
-| Project、Goal、Team 业务声明 | 对应 OC owner Module |
-| Task、状态、依赖 | Kanboard |
-| Task Context / OC-owned 文件 | OC Storage / Memory owner |
+| Project、Tag、层级与 Resource | Project owner |
+| Team 与 Team Resource | Team owner |
+| Task 生命周期、状态、依赖 | Kanboard / Work owner |
+| Task Context 的物理文件 | Project Resource；生命周期由 Work owner 管理 |
 | 自动调度、暂停、重试 | Prefect |
 | Agent、Host、Session、实时用量 | Omnigent 等 Hands Provider |
 | Resident Conversation 和 cron 现场 | Hermes Provider |

@@ -203,21 +203,16 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await contextPanel.scrollIntoViewIfNeeded();
       await expect(contextPanel.getByText("事项说明", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-summary-readable", visible: "执行 Task 详情列出事项说明、任务约定、上游交接、续做笔记、执行发现和验收证据的当前状态", authority: createdAuthority, founder_review: "Task Context 的材料分工、是否已产生以及与当前执行 Task 的关系是否容易理解" });
-      await contextPanel.getByRole("button", { name: "在记忆中查看 →" }).click();
-      await expect(page.getByRole("heading", { level: 1, name: "任务记录" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: title })).toBeVisible();
-      await expect(page.locator(".oc-m6-task-record-index").getByRole("button", { name: new RegExp(`^ROOT #${taskId}\\b`) })).toBeVisible();
-      const guide = page.locator(".oc-m6-task-record-guide");
-      await expect(guide).toContainText("任务记录是本次执行材料，不会因为出现在 Memory 中就自动成为长期事实");
-      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-record-root-located", visible: "任务记录按同一 Root Task 组织，列出当前执行节点与六类材料，并明确执行材料不会自动成为长期事实", authority: { ...createdAuthority, context_owner: "Memory task scope" }, founder_review: "从 DAG 跳转后，是否能先确认项目、Root Task、执行节点，以及任务记录与长期事实的边界" });
-      await page.getByRole("button", { name: /事项说明/ }).click();
-      const record = page.locator(".oc-m6-bound-reader");
-      await expect(record.getByRole("heading", { name: "事项说明" })).toBeVisible();
+      await contextPanel.getByRole("button", { name: "在资源中查看 →" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
+      const record = page.locator(".oc-m5-resource-document");
+      await expect(record.getByRole("heading", { name: "spec.md" })).toBeVisible();
+      await expect(record).toContainText(`project://${project}/work/tasks/${taskId}/context/spec.md`);
       await expect(record).toContainText("验证浏览器操作真实穿过 Next、Panel、OC App 并落到 Task authority");
       await expect(record).toContainText("任务可在刷新后重新找到");
       await record.scrollIntoViewIfNeeded();
-      await expect(record.getByRole("heading", { name: "事项说明" })).toBeInViewport();
-      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-body-readable", visible: "从执行 DAG 经可见入口进入任务记录，并读到同一 Root Task 的事项说明目标与完成标准正文", authority: { ...createdAuthority, context_owner: "Memory task scope", document: "spec.md" }, founder_review: "从 DAG 到任务记录的跳转、Root 身份、正文来源与工作材料非长期事实边界是否清楚" });
+      await expect(record.getByRole("heading", { name: "spec.md" })).toBeInViewport();
+      await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-resource-body-readable", visible: "从执行 DAG 直接进入统一 Project Resource 阅读器，并读到同一 Task 的事项说明与完成标准", authority: { ...createdAuthority, resource_ref: `project://${project}/work/tasks/${taskId}/context/spec.md`, document: "spec.md" }, founder_review: "Task 执行材料进入统一 Resource UI 后，Project、Task 与正文来源是否仍清楚" });
       await enterTaskDag(page, dagHref, page.getByText("协作上下文", { exact: true }));
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });

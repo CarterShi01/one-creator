@@ -14,6 +14,12 @@ function rows(value: unknown, key: string): Row[] {
   return Array.isArray(found) ? found.filter((item): item is Row => item != null && typeof item === "object" && !Array.isArray(item)) : [];
 }
 
+function jsonBody(value: unknown): Row {
+  const content = object(value).content;
+  if (typeof content !== "string") return {};
+  try { return object(JSON.parse(content)); } catch { return {}; }
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -46,9 +52,9 @@ async function probe<T>(sources: Record<string, SourceStatus>, name: string, cal
   }
 }
 
-export type ExperienceResource = "projects" | "areas" | "goals" | "focus"
-  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "desk" | "notebook"
-  | "memory" | "records" | "storage" | "infra";
+export type ExperienceResource = "projects" | "focus"
+  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "notebook"
+  | "records" | "storage" | "infra";
 
 export async function assembleAuthorityReadSet(
   options: TunnelOptions,
@@ -57,12 +63,13 @@ export async function assembleAuthorityReadSet(
 ): Promise<AuthorityReadSet> {
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
-  const [projectDoc, areaDoc, goalDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
-    scheduleDoc, deskDoc, notebookDoc, memoryDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
+  const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
+    scheduleDoc, notebookDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => fetchOcApp("/v1/projects", options)) : Promise.resolve(null),
-    take("areas") ? probe(sources, "areas", () => fetchOcApp("/v1/areas", options)) : Promise.resolve(null),
-    take("goals") ? probe(sources, "goals", () => fetchOcApp("/v1/goals", options)) : Promise.resolve(null),
-    take("focus") ? probe(sources, "focus", () => fetchOcApp("/v1/focus", options)) : Promise.resolve(null),
+    take("focus") ? probe(sources, "focus", () => fetchOcApp(
+      `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
+      options,
+    )) : Promise.resolve(null),
     take("team") ? probe(sources, "team", () => fetchOcApp("/v1/team/roster", options)) : Promise.resolve(null),
     take("team_resources") ? probe(sources, "team_resources", () => fetchOcApp("/v1/team/resources", options)) : Promise.resolve(null),
     permissions.has("team.govern") && take("team_drafts")
@@ -74,19 +81,13 @@ export async function assembleAuthorityReadSet(
     permissions.has("schedule.manage") && take("cron")
       ? probe(sources, "cron", () => fetchOcApp("/v1/schedule/list", options))
       : Promise.resolve(null),
-    take("desk") ? probe(sources, "desk", () => fetchOcApp("/v1/desk/list?path=&limit=200", options)) : Promise.resolve(null),
     take("notebook") ? probe(sources, "notebook", () => fetchOcApp("/v1/notebook/list?limit=300", options)) : Promise.resolve(null),
-    take("memory") ? probe(sources, "memory", () => fetchOcApp("/v1/memory/list", options)) : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => fetchOcApp("/v1/receipts?limit=200", options)) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => fetchOcApp("/v1/storage/health", options)) : Promise.resolve(null),
     take("infra") ? probe(sources, "infra", () => fetchOcApp("/v1/operations/catalog", options)) : Promise.resolve(null),
   ]);
   const rawProjects = rows(projectDoc, "projects");
   if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";
-  const areaRows = rows(areaDoc, "areas");
-  if (sources.areas?.ok) sources.areas.state = areaRows.length ? "ok" : "empty";
-  const goalRows = rows(goalDoc, "goals");
-  if (sources.goals?.ok) sources.goals.state = goalRows.length ? "ok" : "empty";
   // Project intent graphs are detail resources and are fetched only when a
   // project workspace opens its Intent tab.
   const intentPairs: readonly (readonly [string, unknown])[] = [];
@@ -109,20 +110,14 @@ export async function assembleAuthorityReadSet(
     const opsRows = rows(teamOpsDoc, "runs").length + rows(teamOpsDoc, "routines").length;
     sources.team_ops.state = opsRows ? "ok" : "empty";
   }
-  const focus = object(focusDoc);
+  const focus = jsonBody(focusDoc);
   if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
   const schedule = object(scheduleDoc);
   const cronRows = Array.isArray(schedule.jobs) ? schedule.jobs.map(object) : [];
   const rawScheduler = object(schedule.scheduler);
   if (sources.cron?.ok) sources.cron.state = cronRows.length ? "ok" : "empty";
-  const desk = object(deskDoc);
-  const deskEntries = rows(deskDoc, "entries");
-  if (sources.desk?.ok) sources.desk.state = deskEntries.length ? "ok" : "empty";
   const notebookEntries = notebookIndexEntries(rows(notebookDoc, "entries"));
   if (sources.notebook?.ok) sources.notebook.state = notebookEntries.length ? "ok" : "empty";
-  const memoryEntries = rows(memoryDoc, "entries");
-  const memoryCurrent = object(memoryDoc).current;
-  if (sources.memory?.ok) sources.memory.state = memoryEntries.length ? "ok" : "empty";
   const cronStates = new Set(["idle", "running", "disabled", "error", "unknown"]);
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);
   const validOutcomes = new Set(["answered", "degraded", "applied", "staged", "completed", "accepted", "failed", "canceled", "rejected"]);
@@ -139,7 +134,11 @@ export async function assembleAuthorityReadSet(
       target_refs: Array.isArray(entry.target_refs) ? entry.target_refs.map(String) : [],
       outcome: outcome as SourceRecord["outcome"],
       evidence_refs: Array.isArray(entry.evidence_refs) ? entry.evidence_refs.map(String) : [],
-      ...(typeof entry.memory_ref === "string" ? { memory_ref: entry.memory_ref } : {}),
+      ...(typeof entry.resource_ref === "string"
+        ? { resource_ref: entry.resource_ref }
+        : typeof entry.memory_ref === "string" && entry.memory_ref.startsWith("project://")
+          ? { resource_ref: entry.memory_ref }
+          : {}),
     }];
   });
   if (sources.records?.ok) sources.records.state = records.length ? "ok" : "empty";
@@ -214,26 +213,6 @@ export async function assembleAuthorityReadSet(
       findings: Array.isArray(infra.findings) ? infra.findings.map(String) : [],
     },
     projects: rawProjects as unknown as AuthorityReadSet["projects"],
-    ...(areaDoc == null ? {} : { areas: areaRows as unknown as NonNullable<AuthorityReadSet["areas"]> }),
-    ...(goalDoc == null ? {} : { goals: goalRows as unknown as NonNullable<AuthorityReadSet["goals"]> }),
-    memory: memoryDoc == null ? null : {
-      global: memoryEntries.filter((entry) => entry.scope === "global"),
-      projects: memoryEntries.filter((entry) => entry.scope === "project"),
-      current: memoryCurrent != null && typeof memoryCurrent === "object" && !Array.isArray(memoryCurrent)
-        ? memoryCurrent as NonNullable<AuthorityReadSet["memory"]>["current"] : null,
-    },
-    desk: deskDoc == null ? null : {
-      root_ref: typeof desk.ref === "string" ? desk.ref : "",
-      entries: deskEntries.map((entry) => ({
-        ref: typeof entry.ref === "string" ? entry.ref : undefined,
-        name: typeof entry.name === "string" ? entry.name : undefined,
-        kind: entry.kind === "file" || entry.kind === "directory" ? entry.kind : undefined,
-        size: typeof entry.size === "number" ? entry.size : undefined,
-        mtime: typeof entry.mtime_ns === "number" ? entry.mtime_ns : undefined,
-        mime: typeof entry.mime_type === "string" ? entry.mime_type : null,
-      })),
-      truncated: desk.truncated === true,
-    },
     storage: storageDoc == null ? null : storage as unknown as NonNullable<AuthorityReadSet["storage"]>,
     project_intents: projectDoc == null ? null : Object.fromEntries(
       intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),

@@ -44,7 +44,6 @@ class ObjectDbProjectRepository(SQLiteRepository):
         # document.  Preserve that physical representation so a cut-over write
         # remains indistinguishable from the established Project authority.
         document = candidate.model_dump(mode="json", exclude_none=True)
-        members = document.pop("members", None) or []
         for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at"):
             document.pop(name, None)
         values = {
@@ -74,17 +73,27 @@ class ObjectDbProjectRepository(SQLiteRepository):
                 if result.rowcount != 1:
                     raise ProjectConflictError(f"project {candidate.slug!r} changed during update")
                 created = False
-            connection.execute("DELETE FROM project_member WHERE project=?", (candidate.slug,))
-            connection.executemany("INSERT INTO project_member(project, principal_ref) VALUES(?, ?)",
-                                    [(candidate.slug, f"principal://{member}") for member in sorted(set(members))])
         return created
 
     @staticmethod
     def _decode(connection: Any, row: Any) -> Project:
         value = json.loads(row["doc"])
+        # Read-only bridge for a database that has not yet run the explicit
+        # Project Tree cutover. New writes never emit these legacy fields.
+        legacy_area = value.pop("area", None)
+        legacy_category = value.pop("category", None)
+        legacy_division = value.pop("division", None)
+        legacy_goals = value.pop("goals", None) or []
+        value.pop("members", None)
+        value.setdefault("parent", legacy_area)
+        tags = set(value.get("tags") or [])
+        if legacy_category:
+            tags.add(f"category:{legacy_category}")
+        if legacy_division:
+            tags.add(f"division:{legacy_division}")
+        tags.update(f"goal:{goal}" for goal in legacy_goals)
+        value["tags"] = sorted(tags)
         value.update({name: row[name] for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at")})
-        value["members"] = [member[0].removeprefix("principal://") for member in connection.execute(
-            "SELECT principal_ref FROM project_member WHERE project=? ORDER BY principal_ref", (row["slug"],)).fetchall()]
         return Project.model_validate(value)
 
 

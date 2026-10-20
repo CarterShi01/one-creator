@@ -1,17 +1,11 @@
 import type { CronJobProjection } from "./board.js";
 import type {
-  AreaCard,
   FocusFrame,
-  GoalCard,
   InfraGroup,
   ProjectGroup,
   TeamSummary,
 } from "./cockpit.js";
-import type {
-  DeskProjection,
-  MemoryProjection,
-  StorageHealthProjection,
-} from "./authority-read.js";
+import type { StorageHealthProjection } from "./authority-read.js";
 import type { NotebookIndexEntry } from "./notebook.js";
 
 /** One independently observed section of a composed experience response. */
@@ -35,11 +29,9 @@ export interface CockpitOverview {
   sources: Record<string, SourceObservation>;
 }
 
-/** Space route composition for Goal, Project, Team and Infra navigation. */
+/** Space route composition for Project, Team, Work and Architecture. */
 export interface SpacePage {
   observed_at: string;
-  areas: AreaCard[];
-  goals: GoalCard[];
   projects: ProjectGroup[];
   team: TeamSummary;
   infra: InfraGroup[];
@@ -48,11 +40,9 @@ export interface SpacePage {
 }
 
 export interface SpaceIndexPage {
-  kind: "projects" | "goals";
+  kind: "projects";
   observed_at: string;
-  areas: AreaCard[];
   projects: import("./cockpit.js").ProjectCard[];
-  goals: GoalCard[];
   count: number;
   total: number;
   next_cursor: string | null;
@@ -68,17 +58,10 @@ export interface AutomationPage {
   source: SourceObservation;
 }
 
-export interface KnowledgePage {
+export interface NotebookPage {
   observed_at: string;
   notebook: NotebookIndexEntry[] | null;
-  memory: MemoryProjection | null;
   sources: Record<string, SourceObservation>;
-}
-
-export interface DeskPage {
-  observed_at: string;
-  desk: DeskProjection | null;
-  source: SourceObservation;
 }
 
 export interface SystemPage {
@@ -90,8 +73,6 @@ export interface SystemPage {
 export interface CreateOptions {
   observed_at: string;
   projects: ProjectGroup[];
-  areas: AreaCard[];
-  goals: GoalCard[];
   team: TeamSummary;
   infra: InfraGroup[];
 }

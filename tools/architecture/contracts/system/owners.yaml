@@ -3,8 +3,8 @@ components:
   - id: openviking
     class: product-provider
     lifecycle_owner: storage/providers/openviking
-    authority: Managed Desk, Memory, Task Context, Project material and Goal content bodies
-    consumers: [oc-app-desk, oc-app-memory, oc-work-automation]
+    authority: Managed Project Resources and Task Context bodies
+    consumers: [oc-app-project, oc-app-work, oc-work-automation]
     state_custody: [storage://provider.openviking.home, storage://provider.openviking.coordination]
     current_paths: [storage/providers/openviking]
     target_paths: [storage/providers/openviking]

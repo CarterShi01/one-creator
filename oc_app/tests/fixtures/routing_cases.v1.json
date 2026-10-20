@@ -6,7 +6,7 @@
       "kind": "activation",
       "message": "用 OC 系统把本季度目标的成功标准补齐。",
       "activation": "explicit",
-      "expected_refs": ["goal"]
+      "expected_refs": ["project"]
     },
     {
       "id": "explicit-project",
@@ -65,11 +65,11 @@
       "expected_refs": ["information"]
     },
     {
-      "id": "desk-not-notebook",
+      "id": "project-resource-not-notebook",
       "kind": "near-neighbor",
-      "message": "用 OC 系统在 Central Desk 创建一个目录。",
+      "message": "用 OC 系统在项目 P 的资源里创建一个目录。",
       "activation": "explicit",
-      "expected_refs": ["desk"]
+      "expected_refs": ["project"]
     },
     {
       "id": "infrastructure-not-hands",
@@ -79,11 +79,11 @@
       "expected_refs": ["infrastructure"]
     },
     {
-      "id": "cross-domain-goal-project-work",
+      "id": "cross-domain-project-work",
       "kind": "cross-domain",
       "message": "用 OC 系统为了目标 G，在项目 P 建一个任务 T。",
       "activation": "explicit",
-      "expected_refs": ["goal", "project", "work"]
+      "expected_refs": ["project", "work"]
     },
     {
       "id": "ambiguous-write",

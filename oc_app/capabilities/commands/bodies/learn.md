@@ -7,7 +7,7 @@ oc:
   requirements:
     profiles: []
     operations:
-    - oc-app://tool/memory/append
+    - oc-app://tool/project/resource/append
     - oc-app://tool/team/ops/govern/create-draft
     - oc-app://tool/team/ops/govern/decide-draft
     resources: []
@@ -18,8 +18,8 @@ oc:
 这是**人工策展**入口:由你主动触发,我(手)读这次 session + 项目记忆,先判断学到的东西属于哪种形态,
 再放到对应落点。**skill/team 只是其中一种落点**,不要把 `/learn` 默认理解成"炼 skill"。
 
-> 跟低摩擦回流分工:平台原生 memory 管本地学习;
-> 本命令是高质量人工策展入口,可以显式分流到 project-memory/resource/team-draft 等落点。
+> 跟低摩擦回流分工:平台原生 memory 管 Agent 本地学习;
+> 本命令是高质量人工策展入口,统一写入 Project Resource 或 Team draft。
 
 ## 做法(必须停下来等我确认)
 
@@ -46,7 +46,7 @@ oc:
 3. **生成最小必要沉淀项**:
    - 默认只产 1 条;如果同一件学习必须拆为 memory + resource + skill draft,逐项说明原因。
    - `project-memory` / `project-doc` / `project-note` / `project-resource` / `resource` →
-     调 `contexture_invoke(ref="memory/append", arguments={project, title, content, kind: <destination>})`。
+     调 `contexture_invoke(ref="project/resource/append", arguments={project, destination: "resources/<明确路径>.md", title, body: content})`。
    - 若是 skill,用官方 skill-creator 最佳实践写成型 `SKILL.md`:description 主动、只写 agent 不知道的、讲 why、渐进披露、name 小写连字符。
    - 若这套经验跨多个 Role，在 SKILL.md 正文中把参与职责、先后关系和交接条件写清；当前 Team
      没有独立 workflow schema 或运行时，不引用已退役的 `team/governance` 路径。
@@ -55,14 +55,14 @@ oc:
    - 必须写清 `reason`、`effect`、`targets`,让 `/next`/cockpit 上的人不用读聊天上下文也能判断。
 
 4. **★停下来★**,把分流方案摆给我看,并问:
-   - **写入这个落点?**(memory/resource 写对应 Storage)。
+   - **写入这个落点?**(写入所选 Project 的普通 Resource)。
    - **放入 team 候选?**(team skill/resource/role/binding 走 draft)。
    - **立即晋级 team draft?**(只有我明确要马上生效时才走)。
    - **驳回/让你改?**
    没等到明确回复之前,不写高影响真相源。
 
-5. 我确认"写入 memory/resource"后,调用
-   `contexture_invoke(ref="memory/append", arguments={project, title, content, kind: <destination>})`。
+5. 我确认"写入 Project Resource"后,调用
+   `contexture_invoke(ref="project/resource/append", arguments={project, destination: "resources/<明确路径>.md", title, body: content})`。
 
 6. 我确认"放入 team 候选"后,严格按当前 Tool schema 调用
    `contexture_invoke(ref="team/ops/govern/create-draft", arguments={kind, title, reason, name, target_scope, body, effect, project})`。

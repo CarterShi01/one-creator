@@ -7,18 +7,15 @@ export const NAV_KEYS = [
   "runtime",
   "cron",
   "map",
-  "goals",
   "projects",
   "team",
   "infra",
   "notebook",
-  "memory",
-  "desk",
   "storage",
   "onboarding",
 ] as const;
 
-export type DomainKey = "goals" | "projects" | "team" | "infra";
+export type DomainKey = "projects" | "team" | "infra";
 export type GuideKey = "onboarding";
 
 /**
@@ -35,10 +32,7 @@ export type GuideKey = "onboarding";
  * Cockpit writes are conversational and pass through Notebook Hermes and the
  * OC MCP Notebook Authority rather than a public filesystem or rich editor.
  */
-export type LoreKey = "notebook" | "memory" | "storage";
-
-/** @deprecated Legacy direct route. Desk now lives at onboarding/files. */
-export type StoreKey = "desk";
+export type LoreKey = "notebook" | "storage";
 
 /**
  * The left column's first section: the human-agent boundary. Two
@@ -61,7 +55,7 @@ export type RuntimeKey = "workbench";
 
 /** The left column's clickable navigation items, excluding map drill-down
  and detail sub-routes. */
-export type RailKey = EdgeKey | FlowKey | RuntimeKey | LoreKey | StoreKey;
+export type RailKey = EdgeKey | FlowKey | RuntimeKey | LoreKey;
 
 /** The active surface, listed separately since the mobile bottom bar and
  command palette need to reference it on its own. */

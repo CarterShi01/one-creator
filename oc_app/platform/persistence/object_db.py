@@ -85,6 +85,17 @@ CREATE INDEX IF NOT EXISTS ix_project_binding_owner
   ON project_binding_ticket(owner_ref, state, expires_at);
 """
 
+PROJECT_TREE_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS project_tree_cutover (
+  id            INTEGER PRIMARY KEY CHECK(id = 1),
+  state         TEXT NOT NULL,
+  source_digest TEXT NOT NULL,
+  format_version INTEGER NOT NULL,
+  applied_at    TEXT NOT NULL,
+  doc           TEXT NOT NULL
+);
+"""
+
 PROJECT_KNOWLEDGE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_knowledge_promotion (
   promotion_id TEXT PRIMARY KEY,
@@ -382,8 +393,14 @@ def schema_contributions() -> tuple[Migration, ...]:
     ("information", INFORMATION_SCHEMA_SQL, ()),
     ("founder.communication", PREDECESSOR_INBOX_SCHEMA_SQL, ()),
   )
-  return tuple(Migration(owner + ".v1", owner, 1, sql, dependencies, baseline=True)
-         for owner, sql, dependencies in definitions)
+  baseline = tuple(Migration(owner + ".v1", owner, 1, sql, dependencies, baseline=True)
+                   for owner, sql, dependencies in definitions)
+  return baseline + (
+    Migration(
+      "project.v2", "project", 2, PROJECT_TREE_SCHEMA_SQL,
+      ("project.v1", "goal.v1"), baseline=False,
+    ),
+  )
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_TREE_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]

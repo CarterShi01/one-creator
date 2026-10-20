@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from dataclasses import replace
-import os
 
 from storage import OpenVikingConfig, OpenVikingStore
 
@@ -22,9 +21,6 @@ def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_
         raise ValueError("the unified OC App Host requires streamable-http transport")
     config = OpenVikingConfig.from_env()
     content_store = OpenVikingStore(config)
-    content_owner = os.environ.get("OC_DESK_OWNER")
-    if not content_owner:
-        raise ValueError("OpenViking content requires explicit OC_DESK_OWNER")
     from .runtime import OcApplicationRuntime
     from .storage import configure_storage
     catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
@@ -32,7 +28,7 @@ def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_
     class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):
             super().__init__(storage_catalog=catalog, sql_runtime=runtime,
-                             content_store=content_store, content_owner=content_owner)
+                             content_store=content_store)
 
     application = replace(oc_application, channels=ConfiguredRuntime)
     compiled = compile_application(application)

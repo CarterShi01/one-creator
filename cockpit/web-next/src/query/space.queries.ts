@@ -4,13 +4,13 @@ import { spaceApi } from "./space.api";
 
 export const spaceQueries = {
   page: () => queryOptions({ queryKey: queryKeys.space.page(), queryFn: ({ signal }) => spaceApi.page(signal), staleTime: 15_000 }),
-  index: (kind: "projects" | "goals", area = "", status = "", query = "") => ({
-    queryKey: queryKeys.space.index(kind, area, status, query), initialPageParam: "",
-    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) => spaceApi.index(kind, area, status, query, pageParam, signal),
+  index: (tag = "", query = "") => ({
+    queryKey: queryKeys.space.index(tag, query), initialPageParam: "",
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) => spaceApi.index(tag, query, pageParam, signal),
     getNextPageParam: (last: import("@oc/contract/experience").SpaceIndexPage) => last.next_cursor ?? undefined,
     staleTime: 15_000,
   }),
-  resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string) => queryOptions({
+  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string) => queryOptions({
     queryKey: queryKeys.space.resource(kind, id), queryFn: ({ signal }) => spaceApi.resource(kind, id, signal), staleTime: 10_000,
   }),
   task: (project: string, taskId: string) => queryOptions({
@@ -45,6 +45,21 @@ export const spaceQueries = {
   document: (project: string, ref: string) => queryOptions({
     queryKey: queryKeys.space.document(project, ref), queryFn: ({ signal }) => spaceApi.document(project, ref, signal), staleTime: 30_000,
   }),
+  resources: (project: string, path = "") => queryOptions({
+    queryKey: queryKeys.space.resources(project, path),
+    queryFn: ({ signal }) => spaceApi.resources(project, path, signal),
+    staleTime: 15_000,
+  }),
+  resourceBody: (project: string, ref: string) => queryOptions({
+    queryKey: queryKeys.space.resourceBody(project, ref),
+    queryFn: ({ signal }) => spaceApi.resourceBody(project, ref, signal),
+    staleTime: 30_000,
+  }),
+  resourceSearch: (project: string, query: string) => queryOptions({
+    queryKey: queryKeys.space.resourceSearch(project, query),
+    queryFn: ({ signal }) => spaceApi.searchResources(project, query, signal),
+    staleTime: 15_000,
+  }),
   knowledgePromotions: (project: string, state = "") => ({
     queryKey: queryKeys.space.knowledgePromotions(project, state), initialPageParam: "",
     queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
@@ -60,6 +75,5 @@ export const spaceQueries = {
   candidates: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.candidates(project, taskId), queryFn: ({ signal }) => spaceApi.candidates(project, taskId, signal), staleTime: 5_000,
   }),
-  memory: (ref: string) => queryOptions({ queryKey: queryKeys.space.memory(ref), queryFn: ({ signal }) => spaceApi.memory(ref, signal), staleTime: 60_000 }),
   intent: (ref: string) => queryOptions({ queryKey: queryKeys.space.intent(ref), queryFn: ({ signal }) => spaceApi.intent(ref, signal), staleTime: 60_000 }),
 };

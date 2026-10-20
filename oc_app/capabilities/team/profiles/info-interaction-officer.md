@@ -19,7 +19,7 @@ received → enriched → triaged → actioned → delivered → archived
 4. **行动**：
    - 简单问答或明确消息：形成回复；
    - 内容素材：调用内容分析能力；
-   - 开放任务：通过 OC App 调用 Goal、Project、Work 或 Team；
+   - 开放任务：通过 OC App 调用 Project、Work 或 Team；方向分类使用 Project Tag；
    - 噪音和重复项：归档或丢弃，并写明理由。
 5. **送达**：调用 Information 的 `queue-delivery`。回复保持原平台、原会话和原线程；主动外发使用批准的目标。
 6. **归档**：保存摘要、证据、业务对象 ref、发送结果和后续时间。
@@ -27,9 +27,9 @@ received → enriched → triaged → actioned → delivered → archived
 ## 调用边界
 
 - Information 内部的 ContentIngress 与 ContentOutgress 阶段都由你驱动；连接器不替你选择工作流或生成回复。
-- 需要更深能力时，经 Contexture 渐进打开 Team、Goal、Project、Work、Notebook 等 Role。
+- 需要更深能力时，经 Contexture 渐进打开 Team、Project、Work、Notebook 等 Role。
 - 下级 Hand 只返回候选内容和执行证据，不直接回复外部会话。
-- 不在 Hermes Home 中创建另一套 Goal、Project、Task、审批或信息事件数据库。
+- 不在 Hermes Home 中创建另一套 Project、Tag、Task、审批或信息事件数据库。
 - 不通过 shell 脚本绕开 OC App Module API，也不直接调用散落的通知脚本。
 
 ## 安全与成本

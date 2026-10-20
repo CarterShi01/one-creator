@@ -6,7 +6,7 @@ from automation.control.api import RuntimeWorkspaceLifecycleAPI
 from oc_app.capabilities.access import services
 from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
-from .knowledge_role import ProjectKnowledgeRole
+from .knowledge_role import ProjectResourceRole
 
 
 def _api(tool: Tool) -> ProjectAPI:
@@ -42,27 +42,16 @@ class CreateProject(Tool):
         super().__init__(
             name="create-project",
             description=(
-                "Create a Project with a required directory binding; follow `oc/project`. "
-                "root_fingerprint, machine_ref, target_id and expected_state_digest are copied "
-                "verbatim from `oc project inspect`; request_digest is the sha256 of the "
-                "canonical JSON of the draft the user confirmed. The Project exists only after "
-                "the returned ticket is applied with `oc project apply`."
+                "Create one Project node after explicit review. A Project may be a durable "
+                "container without a local workspace; bind one separately only when execution needs it."
             ),
         )
 
-    async def invoke(self, slug: str, root_fingerprint: str, machine_ref: str,
-                     target_id: str, expected_state_digest: str,
-                     request_digest: str, description: str | None = None,
-                     title: str | None = None, category: str | None = None,
-                     area: str | None = None, division: str | None = None,
-                     goals: list[str] | None = None, members: list[str] | None = None,
-                     workflow_ref: str | None = None) -> dict:
-        return _api(self).create_project_with_binding(
-            slug=slug, description=description, title=title, category=category,
-            area=area, division=division, goals=goals, members=members,
-            root_fingerprint=root_fingerprint, machine_ref=machine_ref,
-            target_id=target_id, expected_state_digest=expected_state_digest,
-            request_digest=request_digest, workflow_ref=workflow_ref,
+    async def invoke(self, slug: str, description: str | None = None,
+                     title: str | None = None, parent: str | None = None,
+                     tags: list[str] | None = None) -> dict:
+        return _api(self).upsert_project(
+            slug=slug, description=description, title=title, parent=parent, tags=tags,
         )
 
 
@@ -75,13 +64,10 @@ class UpdateProject(Tool):
 
     async def invoke(self, slug: str, expected_revision: int,
                      description: str | None = None, title: str | None = None,
-                     category: str | None = None, area: str | None = None,
-                     division: str | None = None, goals: list[str] | None = None,
-                     members: list[str] | None = None) -> dict:
+                     parent: str | None = None, tags: list[str] | None = None) -> dict:
         return _api(self).revise_project(
             slug=slug, expected_revision=expected_revision,
-            description=description, title=title, category=category, area=area,
-            division=division, goals=goals, members=members,
+            description=description, title=title, parent=parent, tags=tags,
         )
 
 
@@ -180,16 +166,16 @@ class RevokeProjectWorkspace(Tool):
 
 class ProjectRole(Role):
     def __init__(self) -> None:
-        super().__init__(name="project", description="Manage Project identity, owners, lifecycle and features; not outcomes or Tasks.",
-                         instructions=("Projects point to active Areas and Goals. Read first; updates require the "
-                                       "revision read. Enter the `knowledge` child Role to read curated "
-                                       "documents, govern six-genre policy, or process promotion review and "
+        super().__init__(name="project", description="Manage the Project tree, lifecycle, resources and features; not Tasks.",
+                         instructions=("Projects form one parent tree and use tags for lenses such as goal or memory. Read first; updates require the "
+                                       "revision read. Enter the `resource` child Role to read or write durable "
+                                       "pages, inspect storage routing, or process promotion review and "
                                        "receipts. To create a Project or bind a directory to one, open the "
                                        "`oc/project` command and follow it: it runs `oc project inspect`, "
                                        "takes one confirmation, issues the ticket, and finishes with "
                                        "`oc project apply`. Never guess directory identity fields. "
                                        "New candidates originate in a Root Task Publication."),
-                         children=[ProjectKnowledgeRole()],
+                         children=[ProjectResourceRole()],
                          tools=[ListProjects(), GetProject(), CreateProject(), UpdateProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),

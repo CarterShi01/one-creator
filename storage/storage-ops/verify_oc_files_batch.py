@@ -8,8 +8,8 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 CHECKS = (
-    "check_desk_domain", "check_desk_use_cases", "check_context_role", "check_work_context",
-    "check_memory_use_cases", "check_memory_append_domain", "check_notebook_adapter",
+    "check_project_resources", "check_project_tree_cutover", "check_work_context",
+    "check_notebook_adapter",
     "check_notebook_domain", "check_notebook_surface", "check_platform_boundaries",
 )
 CONTENT_CHECKS = (
@@ -17,10 +17,6 @@ CONTENT_CHECKS = (
     "storage.providers.openviking.test_operations",
     "storage.providers.openviking.test_pack",
     "storage.providers.openviking.test_recovery",
-    "oc_app.tests.check_openviking_content",
-    "oc_app.tests.check_content_retirement",
-    "oc_app.tests.check_managed_content",
-    "oc_app.tests.check_content_search",
 )
 
 

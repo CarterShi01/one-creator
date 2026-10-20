@@ -1,5 +1,4 @@
-import type { DeskPage, SystemPage } from "@oc/contract/experience";
-import type { ContentSearchResult } from "@oc/contract/content-search";
+import type { SystemPage } from "@oc/contract/experience";
 import type { RuntimeConnectionSetup, RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import type { ExternalToolsPage } from "@oc/contract/external-tools";
 import { apiClient } from "./api-client";
@@ -43,19 +42,6 @@ export interface MyAccess {
   readonly access_revision: number; readonly permission_revision: number;
   readonly memberships: readonly { readonly scope_kind: string; readonly scope_ref: string; readonly role: string; readonly revision: number }[];
 }
-export interface DeskEntry {
-  readonly ref?: string; readonly path?: string; readonly name?: string; readonly kind?: "file" | "directory";
-  readonly size?: number; readonly mtime_ns?: number; readonly mime_type?: string | null; readonly etag?: string | null;
-}
-export interface DeskListing { readonly ok: boolean; readonly entries?: DeskEntry[]; readonly count?: number; readonly truncated?: boolean; }
-export interface DeskFileResult { readonly ok: boolean; readonly file?: DeskEntry & { readonly content?: string; readonly encoding?: "utf-8" | "base64"; readonly truncated?: boolean }; }
-
-function deskMutation(path: string, body: Record<string, unknown>) {
-  return apiClient.request<Record<string, unknown>>(`/desk/${path}`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-}
-
 export const systemApi = {
   connectionSetup: (signal?: AbortSignal) => apiClient.get<RuntimeConnectionSetup>("/runtime/connection-setup", signal),
   onboarding: (signal?: AbortSignal) => apiClient.get<RuntimeOnboarding>("/runtime/onboarding", signal),
@@ -89,14 +75,4 @@ export const systemApi = {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label, engine }),
   }),
   revokeHand: (label: string) => apiClient.request<{ ok: true; note: string }>(`/hands/${encodeURIComponent(label)}`, { method: "DELETE" }),
-  desk: (signal?: AbortSignal) => apiClient.get<DeskPage>("/desk", signal),
-  searchDesk: (query: string, path: string, signal?: AbortSignal) => apiClient.get<ContentSearchResult>(`/desk/search?${new URLSearchParams({ query, path, limit: "20" })}`, signal),
-  listDesk: (path: string, signal?: AbortSignal) => apiClient.get<DeskListing>(`/desk/list?path=${encodeURIComponent(path)}&limit=200`, signal),
-  statDesk: (path: string, signal?: AbortSignal) => apiClient.get<{ ok: boolean; entry?: DeskEntry }>(`/desk/stat?path=${encodeURIComponent(path)}`, signal),
-  readDesk: (path: string, signal?: AbortSignal) => apiClient.get<DeskFileResult>(`/desk/read?path=${encodeURIComponent(path)}&byte_budget=262144`, signal),
-  mkdirDesk: (path: string) => deskMutation("mkdir", { path }),
-  writeDesk: (path: string, content: string, encoding: "utf-8" | "base64" = "utf-8") => deskMutation("write", { path, content, encoding }),
-  moveDesk: (source: string, target: string, expectedEtag: string) => deskMutation("move", { source, target, expected_etag: expectedEtag }),
-  trashDesk: (path: string, expectedEtag: string) => deskMutation("trash", { path, expected_etag: expectedEtag }),
-  restoreDesk: (trashId: string) => deskMutation("restore", { trash_id: trashId }),
 };

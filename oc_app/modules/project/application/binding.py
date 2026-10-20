@@ -123,11 +123,10 @@ class ProjectBindingApplication:
             request_digest=request_digest, workflow_ref=workflow_ref,
         )
         owner = self.actor_ref()
-        principal_id = owner.removeprefix("principal://")
         if self.authorize_project is not None:
             if operation != "create":
                 self.authorize_project(project.slug, "update")
-        elif owner != project.owner_ref and principal_id not in set(project.members or ()):
+        elif owner != project.owner_ref:
             raise PermissionError(f"project://{project.slug}")
         raw_ticket = secrets.token_hex(32)
         ticket_id = f"pbt_{secrets.token_hex(16)}"

@@ -23,7 +23,7 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   const project = String(row.project ?? "");
   return {
     id, ref: String(row.ref ?? ""),
-    context_ref: String(row.context_ref ?? `memory://project/${project}/tasks/${id}/context`),
+    context_ref: String(row.context_ref ?? `project://${project}/work/tasks/${id}/context`),
     project,
     board: String(row.board ?? ""), title: String(row.title ?? ""),
     description: String(row.description ?? ""), status: status as ProjectTask["status"],

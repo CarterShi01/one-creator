@@ -26,21 +26,21 @@ import { accept, type IntentRequest } from "./intents.js";
 
 const CASES: { name: string; req: IntentRequest }[] = [
   {
-    name: "memory · 最小合法",
-    req: { target: "memory", slug: "one-creator", content: "bundle 按 version 判变,不按字节。" },
+    name: "resource · 最小合法",
+    req: { target: "resource", slug: "one-creator", content: "bundle 按 version 判变,不按字节。" },
   },
   {
-    name: "memory · 带标题",
+    name: "resource · 带标题",
     req: {
-      target: "memory",
+      target: "resource",
       slug: "monge-ai",
-      title: "一条来自公网面板的记忆",
+      title: "一条来自公网面板的资源",
       content: "公网面板写的是提案,私域校验后才落盘。",
     },
   },
   {
-    name: "memory · 显式 op/scope",
-    req: { target: "memory", op: "upsert", scope: "project", slug: "one-creator", content: "显式填全字段。" },
+    name: "resource · 显式 op/scope",
+    req: { target: "resource", op: "upsert", scope: "project", slug: "one-creator", content: "显式填全字段。" },
   },
   {
     name: "team · 推荐(无 slug)",

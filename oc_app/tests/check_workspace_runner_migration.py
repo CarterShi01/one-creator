@@ -21,7 +21,7 @@ def main() -> int:
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(path).initialize()
         ObjectDbProjectRepository(path).put(Project(
-            slug="demo", title="Demo", category="lab", area="build",
+            slug="demo", title="Demo", tags=["category:lab"],
             description="migration fixture", owner_ref="principal://founder",
             revision=1, created_at=NOW, updated_at=NOW,
         ), expected_revision=None)

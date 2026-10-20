@@ -16,8 +16,8 @@ def main() -> int:
         path = Path(directory) / "oc.db"
         from oc_app.bootstrap.storage import storage_runtime
         storage_runtime(path).initialize()
-        ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator", "category": "product",
-            "area": "product", "description": "Product.", "owner_ref": "principal://founder", "revision": 1,
+        ObjectDbProjectRepository(path).put(Project.model_validate({"slug": "one-creator", "title": "One Creator",
+            "tags": ["category:product"], "description": "Product.", "owner_ref": "principal://founder", "revision": 1,
             "created_at": "t", "updated_at": "t"}), expected_revision=None)
         repo = ObjectDbProjectIntentRepository(path)
         now = lambda: "2026-08-22T00:00:00Z"

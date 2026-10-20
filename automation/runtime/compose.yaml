@@ -80,7 +80,6 @@ services:
       - OC_OPENVIKING_API_KEY=${OC_OPENVIKING_API_KEY:?OpenViking API key required}
       - OC_OPENVIKING_ROOT_URI=${OC_OPENVIKING_ROOT_URI:?explicit OpenViking resource root required}
       - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
-      - OC_DESK_OWNER=${OC_DESK_OWNER:?explicit Desk owner required}
       - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient principal required}
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
       - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}

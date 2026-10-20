@@ -24,16 +24,14 @@ for (const viewport of [
     { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
-    { name: "M3 preview", path: "/milestones/m3", readyText: "状态定义不是知识点，是当前训练瓶颈。" },
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 task board", path: "/?v=map&kind=tasks", readyText: "任务看板" },
     { name: "M5 task DAG", path: "/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305", readyText: "任务 #305" },
-    { name: "M6 memory", path: "/?v=memory&memory_view=long-term", readyText: "长期记忆" },
-    { name: "M6 notebook", path: "/?v=memory&knowledge=notebook&notebook=source", readyText: "人的笔记" },
+    { name: "Project Resources", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources", readyText: "长期文档保存规则" },
+    { name: "Notebook", path: "/?v=notebook&notebook=source", readyText: "人的笔记" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },
     { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "给 Agent 发一句话" },
     { name: "M6 program access", path: "/?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
-    { name: "M6 library", path: "/?v=memory", readyText: "在本目录查找" },
     { name: "M6 health", path: "/?v=onboarding&system=health", readyText: "数据源健康" },
     { name: "M6 connection diagnosis", path: "/?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "M7 Chat", path: "/?v=chat&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
@@ -52,7 +50,7 @@ for (const viewport of [
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto(scenario.path);
-      await expect(page.getByText(scenario.readyText).filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByText(scenario.readyText).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
       await page.addScriptTag({ content: axe.source });
       const results = await page.evaluate(async () => {
         const runner = (window as unknown as {

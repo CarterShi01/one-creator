@@ -1,5 +1,4 @@
 import type { CreateOptions } from "../../contract/experience.js";
-import { PROJECT_CATEGORY_VALUES } from "../../contract/creation.js";
 import { MAX_CONTENT, SLUG_RE, type Intent } from "../../contract/intent.js";
 import { accept as acceptIntent } from "./intents.js";
 
@@ -9,10 +8,8 @@ const PROJECT_KEYS = new Set([
   "slug",
   "title",
   "content",
-  "area",
-  "goals",
-  "category",
-  "division",
+  "parent",
+  "tags",
 ]);
 
 function object(raw: unknown): Record<string, unknown> | null {
@@ -35,7 +32,7 @@ function requiredString(
 }
 
 export function acceptProjectCreate(
-  catalog: Pick<CreateOptions, "projects" | "areas" | "goals" | "team">,
+  catalog: Pick<CreateOptions, "projects">,
   raw: unknown,
 ): Accepted<Intent> {
   const source = object(raw);
@@ -50,28 +47,10 @@ export function acceptProjectCreate(
   const slug = requiredString(source, "slug", 64);
   const title = requiredString(source, "title", 80);
   const content = requiredString(source, "content", MAX_CONTENT);
-  const area = requiredString(source, "area", 64);
-  const category = requiredString(source, "category", 40);
   if (!slug.ok) return slug;
   if (!title.ok) return title;
   if (!content.ok) return content;
-  if (!area.ok) return area;
-  if (!category.ok) return category;
   if (!SLUG_RE.test(slug.value)) return { ok: false, reason: "slug 非法" };
-  if (
-    !PROJECT_CATEGORY_VALUES.includes(
-      category.value as (typeof PROJECT_CATEGORY_VALUES)[number],
-    )
-  ) {
-    return { ok: false, reason: "category 不在受控值域" };
-  }
-  if (
-    !catalog.areas.some(
-      (item) => item.status === "active" && item.slug === area.value,
-    )
-  ) {
-    return { ok: false, reason: "area 不在当前 active authority 选项中" };
-  }
   if (
     catalog.projects.some((group) =>
       group.projects.some((item) => item.slug === slug.value),
@@ -83,32 +62,18 @@ export function acceptProjectCreate(
     };
   }
 
-  const goals = source.goals ?? [];
+  const tags = source.tags ?? [];
   if (
-    !Array.isArray(goals) ||
-    goals.length > 64 ||
-    goals.some((goal) => typeof goal !== "string" || !SLUG_RE.test(goal))
+    !Array.isArray(tags) || tags.length > 64 ||
+    tags.some((tag) => typeof tag !== "string" || !/^[a-z0-9][a-z0-9._-]*(?::[a-z0-9][a-z0-9._-]*)?$/.test(tag)) ||
+    new Set(tags).size !== tags.length
   ) {
-    return { ok: false, reason: "goals 必须是最多 64 个合法 slug" };
+    return { ok: false, reason: "tags 必须是最多 64 个不重复的合法标签" };
   }
-  const activeGoals = new Set(
-    catalog.goals
-      .filter((goal) => goal.status === "active")
-      .map((goal) => goal.slug),
-  );
-  if (goals.some((goal) => !activeGoals.has(goal)))
-    return { ok: false, reason: "goals 含未知或非 active Goal" };
-
-  let division: string | undefined;
-  if (source.division != null && source.division !== "") {
-    if (
-      typeof source.division !== "string" ||
-      source.division.length > 64 ||
-      !catalog.team.divisions.some((item) => item.key === source.division)
-    ) {
-      return { ok: false, reason: "division 不在当前 authority 选项中" };
-    }
-    division = source.division;
+  const parent = source.parent == null || source.parent === "" ? null : String(source.parent);
+  if (parent !== null && (!SLUG_RE.test(parent) || !catalog.projects.some((group) =>
+    group.projects.some((item) => item.slug === parent && item.status !== "archived")))) {
+    return { ok: false, reason: "parent 必须是当前可见且未归档的 Project" };
   }
 
   const accepted = acceptIntent({
@@ -116,10 +81,8 @@ export function acceptProjectCreate(
     slug: slug.value,
     title: title.value,
     content: content.value,
-    area: area.value,
-    category: category.value,
-    goals,
-    ...(division ? { division } : {}),
+    parent,
+    tags: [...tags].sort(),
   });
   return accepted.ok
     ? { ok: true, value: accepted.intent }

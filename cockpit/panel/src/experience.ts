@@ -2,8 +2,7 @@ import type {
   AutomationPage,
   CockpitOverview,
   CreateOptions,
-  DeskPage,
-  KnowledgePage,
+  NotebookPage,
   ResourcePage,
   SourceObservation,
   SpacePage,
@@ -12,9 +11,7 @@ import type {
 import type { AuthorityReadSet } from "../../contract/authority-read.js";
 import { buildCronJobs } from "./cron.js";
 import {
-  buildAreas,
   buildFocus,
-  buildGoals,
   buildInfra,
   buildProjects,
   buildTeam,
@@ -36,27 +33,17 @@ function observations(value: AuthorityReadSet): Record<string, SourceObservation
   );
 }
 
-function spaceParts(value: AuthorityReadSet) {
-  const goals = buildGoals(value);
-  const areas = buildAreas(value, goals);
-  return { goals, areas };
-}
-
 export function overviewOf(value: AuthorityReadSet): CockpitOverview {
-  const { goals, areas } = spaceParts(value);
   return redactPage({
     assembled_at: value.observed_at,
-    focus: buildFocus(value, areas, goals),
+    focus: buildFocus(value),
     sources: observations(value),
   });
 }
 
 export function spacePageOf(value: AuthorityReadSet): SpacePage {
-  const { goals, areas } = spaceParts(value);
   return redactPage({
     observed_at: value.observed_at,
-    areas,
-    goals,
     projects: buildProjects(value),
     team: buildTeam(value),
     infra: buildInfra(value),
@@ -83,30 +70,13 @@ export function automationPageOf(value: AuthorityReadSet): AutomationPage {
   });
 }
 
-export function knowledgePageOf(value: AuthorityReadSet): KnowledgePage {
+export function notebookPageOf(value: AuthorityReadSet): NotebookPage {
   const notebook = Array.isArray(value.learning?.notebook) ? value.learning.notebook : null;
-  const memory = value.memory ?? (Array.isArray(value.learning?.memory)
-    ? { global: [], projects: value.learning.memory, current: null }
-    : null);
   return redactPage({
     observed_at: value.observed_at,
     notebook,
-    memory,
     sources: Object.fromEntries(Object.entries(observations(value)).filter(([name]) =>
-      name === "notebook" || name === "memory")),
-  });
-}
-
-export function deskPageOf(value: AuthorityReadSet): DeskPage {
-  const desk = value.desk ?? null;
-  return redactPage({
-    observed_at: value.observed_at,
-    desk,
-    source: observations(value).desk ?? {
-      ok: desk !== null,
-      state: desk === null ? "unavailable" : "ok",
-      fetched_at: value.observed_at,
-    },
+      name === "notebook")),
   });
 }
 
@@ -119,12 +89,9 @@ export function systemPageOf(value: AuthorityReadSet): SystemPage {
 }
 
 export function createOptionsOf(value: AuthorityReadSet): CreateOptions {
-  const { goals, areas } = spaceParts(value);
   return redactPage({
     observed_at: value.observed_at,
     projects: buildProjects(value),
-    areas,
-    goals,
     team: buildTeam(value),
     infra: buildInfra(value),
   });

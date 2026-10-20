@@ -1,135 +1,46 @@
 ---
-description: "OC 目标域入口:查看 area/goal/focus,审查 Project 与目标链,起草或更新 Goal/Area 声明"
-argument-hint: "[areas | goals | focus | goal <slug> | area <slug> | new <目标> | area new <领域> | review | check]"
+description: "用 Project + Tag + Resource 管理目标、领域与当前焦点"
+argument-hint: "[list | new <目标> | area <描述> | focus | review]"
 oc:
   schema: oc.entrypoint/1
   ref: entrypoint://oc/ocgoal
   requirements:
     profiles: []
     operations:
-    - oc-app://tool/goal/upsert-goal
-    - oc-app://tool/goal/upsert-area
-    resources: []
-# surfaces 退役(flat-artifact-kinds):投哪些手 = capability catalog hand label + capability-matrix。注意:这里的 ocgoal 不是 Codex thread goal。
+    - oc-app://tool/project/create-project
+    - oc-app://tool/project/update-project
+    - oc-app://tool/project/resource/write
+    resources: [project://index]
 ---
 
-> `/ocgoal` 管 OC 自己的 Area/Goal 声明与焦点,不是当前聊天线程的 goal。
-> 普通执行目标仍走 `/do`;业务项验收走 `/work` / `/result`。
+> `/ocgoal` 是一条便捷工作流，不是一种新的业务对象。Goal、Area 和 Focus 都是普通 Project；差异只来自父子层级、Tag 与 Resource。
 
-# /ocgoal — OC 目标一等对象
+# /ocgoal — 创建和复核带目标语义的 Project
 
-Area 是注意力预算的分母;Goal 是一个周期内要拿下的结果;Focus 是当前主线与不做什么。
-按 `$ARGUMENTS` 分派:
+始终先读 `project://index`。Tag 只分类，不自动绑定 Team、Skill、Policy、定时任务或状态机。
 
-- **`/ocgoal` / `/ocgoal focus`** → 看当前焦点 + active area/goal(A)
-- **`/ocgoal areas`** → 看领域与预算(B)
-- **`/ocgoal goals`** → 看目标名册(C)
-- **`/ocgoal goal <slug>` / `/ocgoal area <slug>`** → 看单个声明(D)
-- **`/ocgoal new <描述>`** → 起草或更新 Goal(E)
-- **`/ocgoal area new <描述>`** → 起草或更新 Area(F)
-- **`/ocgoal review`** → 审查 Project→Area→Goal 链(G)
-- **`/ocgoal check`** → 跑声明校验(H)
+- `/ocgoal`、`/ocgoal list`：筛选带 `goal` Tag 的 Project，并展示父 Project、状态和资源入口。
+- `/ocgoal area <描述>`：起草普通 Project，Tag 必须含 `area`。
+- `/ocgoal new <描述>`：起草普通 Project，Tag 必须含 `goal`；已有上级时写入 `parent`。
+- `/ocgoal focus`：打开带 `focus` Tag 的 Project；没有时可起草一个普通 Project。
+- `/ocgoal review`：检查父引用、重复 slug、归档父项以及 goal/area/focus Project 是否有清楚的描述和要求资源。
 
-## 先加载目标真相
+## 创建流程
 
-1. 优先读 MCP Resources:`goal://focus`、`area://index`、`goal://index`、`project://index`。
-2. 需要写 Goal 才调用 `contexture_invoke(ref="goal/upsert-goal", ...)`;需要写 Area 才调用 `contexture_invoke(ref="goal/upsert-area", ...)`。
-3. 只有资源/tool 不可用且当前目录是 one-creator repo 时,才读 `oc_app/modules/goal/adapters/declarations/*.yaml` 与
-   `goal/.gen/views/goals.v1.json` 与 `project/.gen/views/projects.v1.json`。
+1. 从用户描述起草 `slug`、`title`、`description`、`parent` 和排序后的 `tags`。除 `goal` / `area` / `focus` 外，不擅自发明控制型 Tag。
+2. 单独起草 Resource：目标通常写入 `resources/goal.md`，长期领域写入 `resources/area.md`，当前焦点写入 `resources/focus.md`。其中可以自由表达 Why、期限、成功条件、约束、数据要求和明确不做；这些是内容，不是新的结构字段。
+3. 展示 Project 与 Resource 的完整预演，等用户一次明确确认。
+4. 调用 `project/create-project`。创建成功后调用 `project/resource/write` 写入 `project://<slug>/context/resources/<name>.md`。
+5. 回读 Project 与 Resource；任一步结果不确定时先回读，不要重复创建。
 
-不要调用 Codex 的 `create_goal` / `update_goal` 来改 OC Goal。那两个只管当前对话线程。
+Project 不要求本地 Workspace。只有它确实需要代码目录或自动执行时，才另走 `/project bind <slug>`。
 
-## A. `/ocgoal` / `/ocgoal focus`
+## 更新流程
 
-先读 `goal://focus`,再读 `area://index` 和 `goal://index`:
+回读 Project revision 后调用 `project/update-project`；正文使用 Resource etag 做 CAS。更新 Tag 不会触发 Skill、Team、Policy 或自动化。
 
-- 用三行以内说当前 `main_thread`、`week_top`、`not_doing`。
-- 列 active areas 的 `budget` 与 `standard`。
-- 列 active goals 的 `horizon` 与 `success`。
-- 发现 `goal://focus` 不可读时,降级为只展示 areas/goals,并说明 focus 未配置或暂时不可用。
+## 边界
 
-## B. `/ocgoal areas`
-
-读 `area://index`,按 `status` 分组。每个 area 显示:
-
-- `slug` / `title` / `budget` / `status`
-- `why` 一句话
-- `standard`
-- `objects`
-
-预算总和不是 100 或 active area budget 为 0 时,只提示风险,不要自动改。
-
-## C. `/ocgoal goals`
-
-读 `goal://index`,按 `area` 分组。每个 goal 显示:
-
-- `slug` / `title` / `horizon` / `status`
-- `why` 一句话
-- `success`
-
-目标过期、无 active project 引用、或 active goal 挂到 archived/paused area 时,标为需要审查。
-
-## D. 单项查看
-
-`/ocgoal goal <slug>` 先读 `goal://{slug}`;确认 subject 存在后再读 `goal://{slug}/session`,
-将返回的 `SessionEnvelope` 作为本命令余下流程的 active session context。按 inventory 按需读取,
-不要在命令侧复制或重拼 guide/instructions/inventory。`/ocgoal area <slug>` 只读 `area://{slug}`:
-Area 不是 Context-enabled host,不得创建假 Context。
-找不到时先读 index 给候选,不要自动新建。
-
-## E. `/ocgoal new <描述>` — 起草并写 Goal
-
-从描述中起草:
-
-- `slug`、`title`、`area`、`why`、`horizon`、`success`
-
-红线:
-
-- 新 goal 必须挂到已有 area;推不出就问一个问题。
-- `horizon` 必须是 `YYYY-QN` 或 `YYYY-MM-DD`。
-- `success` 必须是可判定列表。
-- `status` 不可由 `goal/upsert-goal` 写;新 goal 默认 active。要 done/dropped,需要创始人改声明。
-
-流程:先展示草案,等用户明确点头后调用
-`contexture_invoke(ref="goal/upsert-goal", arguments={slug, why, area, title, horizon, success, request_id: <UUID>})`。
-确认由 Contexture 宿主边界统一处理，不另传 approval 参数。`request_id` 是幂等键，重试复用同一个。
-最后回读 `goal://{slug}`。
-
-## F. `/ocgoal area new <描述>` — 起草并写 Area
-
-从描述中起草:
-
-- `slug`、`title`、`why`、`standard`、`objects`
-
-红线:
-
-- `budget` 和 `status` 不可由 `goal/upsert-area` 写。新 area 会以 `budget: 0`、`status: paused` 落地。
-- 要调整预算或启停 area,必须由创始人在 `oc_app/modules/goal/adapters/declarations/areas.yaml` 显式改。
-
-流程同 Goal:草案 → 用户确认 →
-`contexture_invoke(ref="goal/upsert-area", arguments={slug, why, title, standard, objects, request_id: <UUID>})`。
-确认由 Contexture 宿主边界统一处理，不另传 approval 参数。
-→ 回读 `area://{slug}`。
-
-## G. `/ocgoal review`
-
-读 `project://index` + `area://index` + `goal://index`,做四项审查:
-
-- Project 是否都有 area
-- Project 的 goals 是否存在且 active
-- Active goal 是否至少被一个 active/public-facing project 支撑
-- Area budget 与实际项目分布是否明显错位
-
-输出按严重度排:断链 / 过期 / 无承载 / 预算错位。只给建议,不自动写。
-
-## H. `/ocgoal check`
-
-如果在 one-creator repo 内,运行:
-
-```bash
-uv run python oc_app/modules/goal/adapters/declarations/validate.py
-python3 tools/project/generate_declaration_view.py
-python3 tools/project/validate_declarations.py
-```
-
-不在 repo 或没有 shell 权限时,用资源做轻量检查并说明覆盖范围。
+- 不调用线程级 `create_goal` / `update_goal`；它们只管理当前对话目标。
+- 不写旧 `area://`、`goal://`、`memory://`，也不修改旧 Goal 表。
+- 不把期限、成功条件、预算或约束重新扩成 Project 顶层字段；它们属于 Resource 正文。

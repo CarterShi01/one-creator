@@ -46,7 +46,7 @@ Codex 或 Claude 首次接入后，在新对话运行 `/mcp`，应看到 `oc-app
 - 目标 Agent 为可用；
 - 最近检查时间是本次操作之后。
 
-接入成功不代表已经有 Project。要新建时，在目标目录启动 Agent 并确认创建；Agent 会把首个目录绑定作为必填步骤。之后 Cockpit 会列出已有 Project，并在开始现场时显示它的可用 Workspace。
+接入成功不代表已经有 Project。Project 可以先在 Cockpit 中作为方向或资料目录创建，不要求绑定机器；需要代码现场时，在目标目录启动 Agent，并在预览后确认创建或绑定。之后 Cockpit 会列出已有 Project，并在开始现场时显示它的可用 Workspace。
 
 ## 常见状态
 
@@ -65,5 +65,5 @@ Codex 或 Claude 首次接入后，在新对话运行 `/mcp`，应看到 `oc-app
 ## 下一步
 
 - **推荐**：加入现有工作时，继续[打开 Project 并关联真实工作目录](04-project.md)。
-- 准备创建一个新的长期 Project、且你负责方向治理时，先确认 [Area、Goal 与 Focus](03-direction.md)，再进入 Project。
+- 准备创建一个新的长期 Project、且你负责方向治理时，先确认 [Project 层级、Tag 与 Resource](03-direction.md)，再进入 Project。
 - 机器没有达到“在线 + Agent 可用”时不要继续绑定目录，按[诊断与恢复](13-recovery.md)留在原机器 identity 上处理。

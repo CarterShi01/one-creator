@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class KnowledgePromotion(BaseModel):
@@ -26,7 +26,7 @@ class KnowledgePromotion(BaseModel):
     draft_ref: str
     source_refs: tuple[str, ...] = Field(min_length=1, max_length=20)
     target_ref: str
-    target_location: Literal["desk", "project-git"]
+    target_location: Literal["project-resource", "project-git"]
     target: dict
     expected_target_etag: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     policy: dict
@@ -38,6 +38,11 @@ class KnowledgePromotion(BaseModel):
     decision_note: str | None = Field(default=None, max_length=2000)
     application_manifest: dict | None = None
     receipt: dict | None = None
+
+    @field_validator("target_location", mode="before")
+    @classmethod
+    def migrate_legacy_location(cls, value):
+        return "project-resource" if value == "desk" else value
 
 
 __all__ = ["KnowledgePromotion"]

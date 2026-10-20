@@ -184,10 +184,10 @@ class WorkApplication:
 
     def task_records(self, project: str, *, query: str = "",
                      cursor: str | None = None, limit: int = 30) -> dict:
-        """Page Root Tasks, including archived affairs, for Memory browsing.
+        """Page Root Tasks, including archived affairs, for Resource browsing.
 
         Kanboard remains the lifecycle authority. This projection only helps a
-        person find Task-scoped Markdown whose body is owned by Memory.
+        person find Task-scoped Markdown inside the owning Project.
         """
         slug = self._project(project)
         needle = str(query or "").strip().casefold()

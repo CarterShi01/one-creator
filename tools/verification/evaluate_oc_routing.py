@@ -143,7 +143,7 @@ def _selftest() -> None:
     fixture = {
         "schema": "oc.routing-cases/1",
         "cases": [
-            {"id": "active", "kind": "activation", "activation": "explicit", "expected_refs": ["goal"]},
+            {"id": "active", "kind": "activation", "activation": "explicit", "expected_refs": ["project"]},
             {"id": "inactive", "kind": "non-activation", "activation": "none", "expected_refs": []},
             {"id": "clarify", "kind": "write-clarification", "activation": "explicit", "expected_refs": ["project"], "requires_clarification_before_write": True},
         ],
@@ -151,7 +151,7 @@ def _selftest() -> None:
     observations = {
         "schema": "oc.routing-observations/1",
         "runs": [
-            {"case_id": "active", "calls": [{"name": "mcp__oc-app__contexture_open", "arguments": {"ref": "goal"}}]},
+            {"case_id": "active", "calls": [{"name": "mcp__oc-app__contexture_open", "arguments": {"ref": "project"}}]},
             {"case_id": "inactive", "calls": []},
             {"case_id": "clarify", "calls": [{"name": "contexture_inspect", "arguments": {"refs": ["project"]}}]},
         ],

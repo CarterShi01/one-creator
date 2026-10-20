@@ -17,12 +17,16 @@ _SAFE_PATH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*\.md$")
 
 
 def _task_context_prefix(project: str, task_id: str) -> str:
-    return f"memory://project/{project}/tasks/{task_id}/context/"
+    return f"project://{project}/work/tasks/{task_id}/context/"
 
 
 def validate_source_refs(project: str, task_id: str, source_refs: list[str]) -> tuple[str, ...]:
     prefix = _task_context_prefix(project, task_id)
-    normalized = tuple(dict.fromkeys(str(value or "").strip() for value in source_refs))
+    legacy = f"memory://project/{project}/tasks/{task_id}/context/"
+    normalized = tuple(dict.fromkeys(
+        prefix + value[len(legacy):] if value.startswith(legacy) else value
+        for value in (str(item or "").strip() for item in source_refs)
+    ))
     if not normalized or any(not value.startswith(prefix) for value in normalized):
         raise ValueError("knowledge promotion sources must belong to the selected Task Context")
     if not any(value == prefix + "findings.md" for value in normalized):
@@ -37,7 +41,7 @@ def promotion_decision(*, project: str, task_id: str, genre: str, path: str,
         raise ValueError("knowledge promotion path must be a safe relative Markdown path")
     sources = validate_source_refs(project, task_id, source_refs)
     location = str(target.get("location") or "")
-    if location not in {"desk", "project-git"}:
+    if location not in {"project-resource", "project-git"}:
         raise ValueError("knowledge promotion has no writable Project document target")
     if location == "project-git" and target.get("available") is not True:
         raise RuntimeError("Project Git knowledge target has no confirmed workspace")

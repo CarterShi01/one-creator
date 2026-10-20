@@ -32,10 +32,8 @@ class ProjectAdoptionApplication:
     repository: AdoptionRepository
     actor_ref: Callable[[], str]
     clock: Callable[[], str] = _now
-    goal_api: Any = None
     project_api: Any = None
     project_intent_api: Any = None
-    memory_api: Any = None
 
     def start(self, *, source_id: str, machine_ref: str, root_fingerprint: str,
               candidate_cursor_digest: str, scan_summary: dict | None = None) -> dict:
@@ -69,11 +67,9 @@ class ProjectAdoptionApplication:
             raise ValueError("an explicit skip_evidence operation is required for a no-op preview")
         plan_id = _identifier("ap")
         order = {
-            "reuse_area": 10, "create_area": 11,
-            "reuse_goal": 20, "create_goal": 21, "update_goal": 22,
-            "link_project": 30, "create_project": 31, "update_project": 32,
+            "reuse_project": 30, "create_project": 31, "update_project": 32,
             "create_intent": 40, "update_intent": 41, "link_intents": 42, "accept_intent": 43,
-            "append_project_memory": 60, "skip_evidence": 70, "bind_project": 80,
+            "append_project_resource": 60, "skip_evidence": 70, "bind_project": 80,
         }
         sorted_operations = sorted(enumerate(operations), key=lambda item: (order.get(str(item[1].get("action")), 999), item[0]))
         normalized = []
@@ -83,7 +79,7 @@ class ProjectAdoptionApplication:
             normalized.append(AdoptionOperation.model_validate(value))
         stamp = self.clock()
         unsigned = {
-            "schema_version": "oc.adoption.plan/1", "plan_id": plan_id,
+            "schema_version": "oc.adoption.plan/2", "plan_id": plan_id,
             "run_id": run_id, "candidate_cursor_digest": candidate_cursor_digest,
             "operations": [item.model_dump(mode="json") for item in normalized],
             "scan_summary": scan_summary or current.scan_summary, "staged_at": stamp,
@@ -243,71 +239,43 @@ class ProjectAdoptionApplication:
     @staticmethod
     def _validate_plan_shape(plan: AdoptionPlan) -> None:
         changing = {
-            "create_area", "create_goal", "update_goal", "create_project", "update_project",
+            "create_project", "update_project",
             "create_intent", "update_intent", "link_intents", "accept_intent",
-            "append_project_memory",
+            "append_project_resource",
         }
         if not any(item.action in changing for item in plan.operations) and not any(
                 item.action == "skip_evidence" for item in plan.operations):
             raise ValueError("a no-op Adoption preview needs an explicit skip_evidence decision")
         for operation in plan.operations:
             action, payload = operation.action, operation.payload
-            if action.startswith("create_") and action != "create_intent":
+            if action == "create_project":
                 slug = str(payload.get("slug") or "")
-                if not slug or operation.target_ref != f"{action.removeprefix('create_')}://{slug}":
+                if not slug or operation.target_ref != f"project://{slug}":
                     raise ValueError(f"{action} target_ref must match payload.slug")
-            if action in {"reuse_area", "reuse_goal", "link_project", "update_goal",
-                          "update_project", "update_intent", "link_intents",
+            if action in {"reuse_project", "update_project", "update_intent", "link_intents",
                           "accept_intent"} and not operation.target_ref:
                 raise ValueError(f"{action} needs target_ref")
             if action.startswith("update_") and operation.expected_revision is None:
                 raise ValueError(f"{action} needs expected_revision")
-            if action == "create_area":
-                if not payload.get("why"):
-                    raise ValueError("create_area needs why")
-                if {"budget", "status"} & set(payload):
-                    raise ValueError("Adoption may not change Area budget/status")
-            if action in {"create_goal", "update_goal"} and "status" in payload:
-                raise ValueError("Adoption may not change Goal status")
-            if action == "create_goal" and not all(payload.get(key) for key in ("why", "area")):
-                raise ValueError("create_goal needs why and an active area")
             if action in {"create_project", "update_project"}:
                 if {"status", "exposure"} & set(payload):
                     raise ValueError("Adoption may not change Project status/exposure")
-                if action == "create_project" and not payload.get("area"):
-                    raise ValueError("create_project needs an active area")
+                if "tags" in payload and not isinstance(payload["tags"], list):
+                    raise ValueError("Project tags must be a list")
             if action == "bind_project":
                 if not payload.get("target_id"):
                     raise ValueError("bind_project needs target_id")
                 state = str(payload.get("expected_state_digest") or "")
                 if len(state) != 64 or any(char not in "0123456789abcdef" for char in state):
                     raise ValueError("bind_project needs a valid expected_state_digest")
-            if action == "append_project_memory" and not payload.get("body"):
-                raise ValueError("append_project_memory needs body")
+            if action == "append_project_resource" and (
+                    not payload.get("body") or not payload.get("destination")):
+                raise ValueError("append_project_resource needs destination and body")
             if action == "skip_evidence" and not payload.get("reason"):
                 raise ValueError("skip_evidence needs an explicit reason")
 
     def _validate_revisions(self, plan: AdoptionPlan, *, allow_unconfigured: bool = False) -> None:
         for operation in plan.operations:
-            if operation.action == "create_area":
-                if self.goal_api is None and allow_unconfigured:
-                    continue
-                self._require_absent(
-                    lambda: self.goal_api.get_area(str(operation.payload.get("slug") or "")),
-                    operation.payload.get("slug"),
-                )
-                continue
-            if operation.action == "create_goal":
-                if self.goal_api is None and allow_unconfigured:
-                    continue
-                self._require_absent(
-                    lambda: self.goal_api.get_goal(str(operation.payload.get("slug") or "")),
-                    operation.payload.get("slug"),
-                )
-                area = self.goal_api.get_area(str(operation.payload.get("area") or ""))
-                if area.get("status") != "active":
-                    raise RuntimeError("a new Goal needs an existing active Area")
-                continue
             if operation.action == "create_project":
                 if self.project_api is None and allow_unconfigured:
                     continue
@@ -315,21 +283,9 @@ class ProjectAdoptionApplication:
                     lambda: self.project_api.get_project(str(operation.payload.get("slug") or "")),
                     operation.payload.get("slug"),
                 )
-                if self.goal_api is not None:
-                    area = self.goal_api.get_area(str(operation.payload.get("area") or ""))
-                    if area.get("status") != "active":
-                        raise RuntimeError("a new Project needs an existing active Area")
                 continue
             expected = operation.expected_revision
-            if operation.action in {"reuse_area"}:
-                if self.goal_api is None and allow_unconfigured:
-                    continue
-                actual = self.goal_api.get_area(str(operation.target_ref).removeprefix("area://"))
-            elif operation.action in {"reuse_goal", "update_goal"}:
-                if self.goal_api is None and allow_unconfigured:
-                    continue
-                actual = self.goal_api.get_goal(str(operation.target_ref).removeprefix("goal://"))
-            elif operation.action in {"link_project", "update_project"}:
+            if operation.action in {"reuse_project", "update_project"}:
                 if self.project_api is None and allow_unconfigured:
                     continue
                 actual = self.project_api.get_project(str(operation.target_ref).removeprefix("project://"))
@@ -386,27 +342,7 @@ class ProjectAdoptionApplication:
         payload = dict(operation.payload)
         action = operation.action
         request_id = str(uuid.uuid5(uuid.UUID(plan_id[3:]), operation.operation_id))
-        if action == "reuse_area":
-            return self.goal_api.get_area(str(operation.target_ref).removeprefix("area://"))
-        if action == "create_area":
-            slug = str(payload["slug"])
-            return self._recover_upsert(
-                reader=lambda: self.goal_api.get_area(slug),
-                writer=lambda: self.goal_api.upsert_area(**payload), desired=payload,
-                expected_revision=None, recovering=recovering,
-            )
-        if action == "reuse_goal":
-            return self.goal_api.get_goal(str(operation.target_ref).removeprefix("goal://"))
-        if action in {"create_goal", "update_goal"}:
-            if action == "update_goal": payload.setdefault("expected_revision", operation.expected_revision)
-            slug = str(payload["slug"])
-            return self._recover_upsert(
-                reader=lambda: self.goal_api.get_goal(slug),
-                writer=lambda: self.goal_api.upsert_goal(**payload), desired=payload,
-                expected_revision=operation.expected_revision if action == "update_goal" else None,
-                recovering=recovering,
-            )
-        if action == "link_project":
+        if action == "reuse_project":
             return self.project_api.get_project(str(operation.target_ref).removeprefix("project://"))
         if action in {"create_project", "update_project"}:
             if action == "update_project": payload.setdefault("expected_revision", operation.expected_revision)
@@ -429,18 +365,23 @@ class ProjectAdoptionApplication:
         if action == "accept_intent":
             return self.project_intent_api.transition_node(
                 node_ref=str(operation.target_ref), expected_revision=int(operation.expected_revision or 0), to="accepted")
-        if action == "append_project_memory":
+        if action == "append_project_resource":
             project = str(operation.target_ref or payload.pop("project_ref", "")).removeprefix("project://")
             marker = f"<!-- adoption:{operation.operation_id} -->"
-            uri = f"memory://project/{project}"
+            destination = str(payload["destination"]).strip("/")
+            ref = f"project://{project}/context/{destination}"
             try:
-                document = self.memory_api.read(uri)
-                existing = document.get("content", document.get("body", ""))
+                document = self.project_api.read_resource(
+                    f"project://{project}", ref=ref, byte_budget=1_048_576)
+                existing = document.get("content", "")
             except FileNotFoundError:
                 existing = ""
             if marker in existing:
-                return {"deduped": True, "uri": uri}
-            return self.memory_api.append(uri, marker + "\n" + str(payload["body"]), payload.get("title"))
+                return {"deduped": True, "ref": ref}
+            return self.project_api.append_resource(
+                f"project://{project}", destination=destination,
+                body=marker + "\n" + str(payload["body"]), title=payload.get("title"),
+            )
         if action in {"skip_evidence", "bind_project"}:
             return {"recorded": True}
         raise ValueError(f"unsupported Adoption operation: {action}")

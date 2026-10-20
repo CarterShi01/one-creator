@@ -127,7 +127,7 @@ class FilesReview(unittest.TestCase):
         policy = ProjectDocumentPolicy(design={'location':'project-git'})
         store = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
                     policy=lambda slug:policy, workspace=lambda slug:{'workspace':'/native/demo', 'verification':'confirmed'})
-        app = ProjectApplication(None, None, context_storage=store)
+        app = ProjectApplication(None, context_storage=store)
         tool = ResolveDocumentTarget(); tool.channels = SimpleNamespace(project_api=app)
         self.assertEqual(asyncio.run(tool.invoke('demo', 'design', 'a.md'))['relative_path'], 'docs/design/a.md')
         self.assertEqual(calls, [('demo', False)])

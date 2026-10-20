@@ -434,14 +434,14 @@ deployed_units:
     critical: false
     doctor: { check: declared }
     recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
-  # Memory 与 Desk 共用 OpenViking 正文 provider，业务 owner 仍独立。
-  - name: memory-space
+  # Project Resources use one OpenViking content tree per Project.
+  - name: project-resource-space
     owner_ref: storage/durable-workspaces
     layer: data-store
-    area: application-memory
+    area: project-content
     category: mechanism
     domain: knowledge-storage
-    declared_in: oc_app/modules/memory/adapters/openviking.py
+    declared_in: oc_app/modules/project/adapters/openviking.py
     critical: true
     doctor: { check: declared }
     recovery: { how: "按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文", data: "provider-native；生产恢复演练待完成" }

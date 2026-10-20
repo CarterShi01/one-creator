@@ -13,7 +13,7 @@ oc:
 
 # /ask — 先把问题想清楚
 
-先读取当前 Project、Goal、Project Intent 和在途 Task，检查：
+先读取当前 Project、父 Project、Tag、关键 Resource、Project Intent 和在途 Task，检查：
 
 - 是否与已有目标或约束冲突；
 - 是否与现有 Task 重复；

@@ -33,7 +33,6 @@ from oc_app.platform.messaging import SqliteMessageStore, OutboxMessage, OutboxW
 
 
 REPOSITORIES = (
-    ("oc_app.modules.goal.adapters", "ObjectDbGoalRepository", "areas", ()),
     ("oc_app.modules.project.adapters", "ObjectDbProjectRepository", "projects", ()),
     ("oc_app.modules.project.adapters", "ObjectDbProjectBindingRepository", "has_applied_receipt", None),
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
@@ -495,7 +494,7 @@ class TransactionTests(unittest.TestCase):
                    "OC_OPENVIKING_API_KEY": "cold-contract-fixture",
                    "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
                    "OC_OPENVIKING_COORDINATION_DIR": str(Path(self.temp.name) / "coord"),
-                   "OC_DESK_OWNER": "founder", "OC_CONTENT_PROVIDER": "openviking"}
+                   "OC_CONTENT_PROVIDER": "openviking"}
         with patch.dict(os.environ, environment), \
             patch("sqlite3.connect", side_effect=AssertionError("cold service DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold service network")):

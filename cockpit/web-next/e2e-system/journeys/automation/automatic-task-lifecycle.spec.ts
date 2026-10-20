@@ -29,7 +29,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       expect(discoveredMachineRef).toBe("machine://core-host");
 
       await enter(page, "/?v=map&kind=projects", "项目");
-      const projectLink = page.getByRole("link", { name: /系统端到端验证/ }).first();
+      const projectLink = page.locator('a[data-restoration-key="project:system-e2e"]');
       await expect(projectLink).toBeVisible();
       await projectLink.click();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
@@ -87,7 +87,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     });
 
     await test.step("C030 核实 Agent 固定的 Workspace 并选择默认 Agent", async () => {
-      await page.getByRole("button", { name: /system-e2e.*project:system-e2e/ }).click();
+      await page.getByRole("button", { name: "system-e2e project:system-e2e", exact: true }).click();
       await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
       const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
       await expect(actions).toContainText("固定目录：");

@@ -1,90 +1,67 @@
-# 信息、文件、记忆与知识
+# 信息、Project Resource 与 Notebook
 
-OC 中“材料”有多个去处，因为它们承担不同生命周期。最重要的规则是：**先判断归属和成熟度，再选择唯一写入位置；不要把同一正文复制到多个面。**
+OC 现在只有一套长期项目目录：Project Resource。原 Knowledge、Memory、Desk 和 Project Documents 的能力被合并到这棵树中，而不是被删除。Notebook 本次保持独立，因为它连接 Obsidian，强调用户主动阅读、思考和写下的原始材料。
 
-## 先用这张表
+## 先判断唯一落点
 
-| 你手里的东西 | 应去哪里 | 为什么 |
-| --- | --- | --- |
-| 外部消息、链接、事件 | 信息 Inbox | 还需要富化、分诊和决定 |
-| 随手保存的原始资料 | Notebook Source | 保留来源正文，尚未成为结论 |
-| 个人未分类文件 | 知识 → 记忆 → 资料库 | 不属于具体 Project 的个人暂存 |
-| 某个 Project 的短结论、约定、状态 | Project Memory | 后续同 Project Session 会复用 |
-| 某个 Project 的正式产品/设计/决策/runbook | Project Documents 或 Project Git | 长期、可评审、用途明确 |
-| 一张 Task 的输入、续做、发现、验收 | Task Context | 只服务该执行边界和下游交接 |
-| 从 Task/资料中提炼的项目长期结论 | Project Knowledge candidate | 先候选、审核后晋级 |
-| 跨项目可复用的方法、Role、Skill 或 Tool 改进 | Team draft | 需要治理与版本化，不直接改声明 |
+| 你手里的东西 | 唯一落点 |
+| --- | --- |
+| 外部消息、链接、事件 | Information Inbox，分诊后再决定 |
+| 用户主动阅读和思考形成的笔记 | Notebook |
+| 属于某个 Project 的资料、短结论、约定或附件 | `project://<slug>/context/resources/...` |
+| 产品、设计、ADR、调研、runbook、reference | Project Resource 或 Project Git（按文种策略二选一） |
+| Task 输入、续做、发现和验收 | `project://<slug>/work/tasks/<id>/context/...` |
+| 从 Task 提炼的长期结论 | Project 提升候选，审核后进入长期文档 |
+| 跨 Project 的方法或能力改进 | Team Resource draft |
 
-## 信息分诊
+同一正文只写一个 Authority；其他位置保存稳定引用或摘要。
 
-“今天”或“消息”展示 Founder Communication 的持久 Signal/Inbox，而不是页面临时扫描其他模块猜消息。每条信息应显示来源、模式、关联对象和需要的动作。
+## Project Resource
 
-个人操作“稍后处理、已读、恢复”只改变自己的 triage，不冒充源事件已解决。必须回源处理的 Signal 会带 source ref；处理后由 source resolution 更新状态。
+进入“空间 → 项目 → 资源”。根目录同时展示 notes、resources 和长期文档分类，像一套嵌套笔记目录：
 
-Information Officer 的标准链路是：
+- 新建目录；
+- 写入或编辑文本；
+- 上传并原样读取二进制；
+- 语义搜索；
+- 使用 etag 安全移动或更新；
+- 回收并凭本次 receipt 恢复；
+- 从 Task Context 按只读稳定引用进入。
 
-1. 接收外部事件并建立 run identity；
-2. 富化来源信息；
-3. 判断是否需要动作、保存或丢弃；
-4. 经受限 gateway 执行出站；
-5. 形成 Outbox delivery receipt；
-6. 需要长期保存时进入 Notebook/Memory/Knowledge 的明确落点。
+原长期记忆会迁入 `resources/memory/`；原全局记忆与个人资料会进入专门的 `memory` Project。功能仍在，但不再出现独立 Memory/Desk 页面和 ref 体系。
 
 ## Notebook
 
-Notebook 保存来源材料和可按需阅读的正文。索引只显示元数据，选择条目后才读取 body。来源暂不可达时显示 unavailable，不用旧 snapshot 冒充当前正文。
+Notebook 继续通过 Obsidian Vault 管理，Cockpit 提供两种入口：
 
-把 Notebook 内容变成 Project 结论时，创建带来源引用的 Knowledge candidate；不要直接复制一份没有 provenance 的正文。
+- **笔记速览**：按需浏览索引和原始正文；
+- **笔记管理**：通过 Notebook Hermes 对话整理，不在浏览器中伪造第二个编辑器。
 
-## 记忆的三个工作视角
+Notebook 与 Project Resource 的区分是来源和使用方式，不是文件后缀。需要让 Notebook 结论影响一个 Project 时，应带来源引用创建 Project 提升候选。
 
-“知识 → 记忆”不是把三种材料变成一种语义，而是把同一 OpenViking 正文底座上的三个生命周期收进一个入口：
+## Information 分诊
 
-- **资料库**：原 Desk 文件树。用户可新建目录、上传、移动和回收，适合自由管理的个人材料。
-- **长期记忆**：经过筛选、会影响以后做法的全局或 Project 材料，支持名称与语义检索。
-- **任务记录**：按 Project → Root Task → Task → 文档下钻的执行证据；归档后仍可读，但不会自动成为长期事实。
+Information Officer 负责接收、富化、判断、行动与出站 receipt。个人“稍后处理、已读、恢复”只改变个人分诊状态，不冒充源事件已经解决。
 
-共用 provider 只消除了重复存储接线，不会消除三者的 owner、授权、可信度和写入规则。
+需要长期保存时，明确选择 Notebook、某个 Project Resource 或 Team draft；不要复制到多个面。
 
-## 资料库（Desk）
+## Task Context 与长期提升
 
-资料库是 principal 级个人文件空间，不是 Project 仓库。支持目录、上传、按需读取、移动、回收和本次会话内恢复 receipt；稳定业务 ref 仍使用 `desk://`。
+Task 完成时先保存执行发现和验收。只有未来确实会复用、来源可追溯且与现有材料不冲突的内容，才进入 Project 提升审核。Task Context 物理上属于 Project 树，但普通 Resource 写入不能绕过 Task 的协作规则。
 
-- 路径始终相对 Desk root，拒绝 `..` 或越界路径。
-- 删除先进入可恢复回收流程，并用当前 etag 做并发保护。
-- Project 文件夹名称不会自动获得 Project 语义。
-- 二进制预览、大小和正文按需加载，目录列表不递归读取所有内容。
+## `/learn`
 
-## Project Memory、Documents 与 Git
-
-- **Memory**：简短、会改变以后做法的事实；不是文件柜。
-- **Documents**：按产品、设计、决策、调研、runbook、reference 分类的长期材料。
-- **Project Git**：与代码一起评审、分支、发布的文档。OC 只展示已确认 Workspace 和相对路径，不复制远端正文。
-
-每个文种在策略中选择 `project-git` 或 OC-managed storage 之一。变更写入位置是治理动作，应展示迁移影响，不能只改一个前端开关。
-
-## Task Context 与知识晋级
-
-Task 完成时先保存执行发现和验收，不自动把所有输出污染长期记忆。只有经过判断、未来同项目确实会复用的结论才成为 Project Knowledge candidate。审核时检查：
-
-- 结论是否仍成立；
-- 来源 Task/Notebook 是否可追溯；
-- 是否与现有知识重复或冲突；
-- 应进入 Memory、Document、Resource 还是 Team draft。
-
-## `/learn` 的正确定位
-
-`/learn` 是人工策展快捷方式，不是“默认炼 Skill”。它先回顾当前 Session，再提出一个最小分流方案，等待确认后写入。一次性调试、已存在于代码的事实和不确定的全局偏好不应沉淀。
+`/learn` 是人工策展快捷方式。它回顾当前 Session，提出一个最小落点并等待确认；Project 结论追加到 Project Resource，Notebook 保持来源型材料，跨项目能力进入 Team Resource draft。
 
 ## 完成标准
 
-- 同一事实只有一个正文 authority，其他位置只存引用或摘要。
-- 用户能根据归属、成熟度和复用范围选择落点。
-- 外部来源、处理动作和出站结果有完整 provenance/receipt。
-- 刷新后正文与索引一致，来源不可达不显示为“没有内容”。
+- 原记忆中心的追加、检索、Task 记录、二进制、目录和恢复能力没有丢失；
+- Project 与 Resource 使用同一套树形界面和稳定 `project://` 引用；
+- Notebook 的 Obsidian 接线和主动阅读体验不变；
+- 来源不可达显示为不可达，不显示成空；
+- 同一正文没有平行副本。
 
 ## 下一步
 
-- **推荐**：沉淀完成后回到[“今天”](06-daily-loop.md)，确认原工作已收尾且没有遗留阻塞。
-- 结论只影响当前 Project：留在 Memory/Document/Knowledge 生命周期，不创建 Team draft。
-- 有跨 Project 复用证据且确实需要改变 Role、Skill 或 Tool：进入[团队能力与治理](12-team.md)。
+- **推荐**：沉淀完成后回到[每天从“今天”开始](06-daily-loop.md)。
+- 要改变跨项目能力：进入[团队能力与治理](12-team.md)。

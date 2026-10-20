@@ -8,7 +8,7 @@ const chapters = {
   start: { file: "00-start-here.html", title: "从这里开始" },
   account: { file: "01-account.html", title: "账号、激活与登录恢复" },
   machine: { file: "02-connect-machine.html", title: "接入第一台机器和 Agent" },
-  direction: { file: "03-direction.html", title: "方向：Area、Goal 与 Focus" },
+  direction: { file: "03-direction.html", title: "方向：Project 层级、Tag 与 Resource" },
   project: { file: "04-project.html", title: "打开、创建或接管 Project" },
   workMode: { file: "05-choose-a-work-mode.html", title: "选择正确的使用方式" },
   today: { file: "06-daily-loop.html", title: "每天从“今天”开始" },
@@ -16,7 +16,7 @@ const chapters = {
   interactive: { file: "08-interactive-work.html", title: "使用交互式 Agent" },
   automatic: { file: "09-automatic-work.html", title: "让 OC 自动执行" },
   assistant: { file: "10-resident-assistant.html", title: "使用聊天与自动化" },
-  knowledge: { file: "11-information-and-knowledge.html", title: "信息、文件、记忆与知识" },
+  knowledge: { file: "11-information-and-knowledge.html", title: "信息、Project Resource 与 Notebook" },
   team: { file: "12-team.html", title: "团队能力与治理" },
   recovery: { file: "13-recovery.html", title: "诊断、恢复与安全退出" },
   owner: { file: "14-owner-administration.html", title: "Owner：成员、权限与凭据" },
@@ -30,13 +30,12 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "workbench.execution") {
     return p.lane === "automation" ? chapters.automatic : chapters.interactive;
   }
-  if (surfaceId.startsWith("space.goal") || surfaceId === "space.goals.index") return chapters.direction;
   if (surfaceId === "space.projects.index") return chapters.project;
   if (surfaceId === "space.project.overview") return chapters.project;
   if (surfaceId === "space.project.intent") return chapters.project;
   if (surfaceId === "space.project.tasks" || surfaceId === "space.tasks") return chapters.planning;
-  if (["space.project.memory", "space.project.documents", "space.project.knowledge"].includes(surfaceId)
-    || surfaceId.startsWith("knowledge.")) return chapters.knowledge;
+  if (["space.project.resources", "space.project.knowledge"].includes(surfaceId)
+    || surfaceId === "notebook") return chapters.knowledge;
   if (surfaceId === "system.integrations") return chapters.knowledge;
   if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
   if (surfaceId === "system.connections") {

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from oc_app.tests.content_fixture import content_fixture
-from oc_app.modules.memory.domain import task_context_ref
+from oc_app.kernel.references import task_context_ref
 from oc_app.modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
 )
@@ -16,14 +16,6 @@ from oc_app.modules.project.application import (
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.tests.check_work import MemoryStore
-
-
-class Goals:
-    def list_areas(self):
-        return {"areas": [{"slug": "product", "status": "active"}]}
-
-    def list_goals(self):
-        return {"goals": [{"slug": "ship", "status": "active"}]}
 
 
 class Messages:
@@ -49,12 +41,11 @@ def main() -> int:
         storage_runtime(db).initialize()
         project_repository = ObjectDbProjectRepository(db)
         projects = ProjectApplication(
-            project_repository, Goals(), clock=lambda: "2026-09-07T01:00:00Z",
+            project_repository, clock=lambda: "2026-09-07T01:00:00Z",
         )
         projects.upsert_project(
-            slug="demo", title="Demo", category="product",
+            slug="demo", title="Demo", tags=["category:product", "goal:ship"],
             description="Knowledge promotion contract test.",
-            area="product", goals=["ship"],
         )
         task_storage = content.tasks
         work = WorkApplication(
@@ -216,7 +207,7 @@ def main() -> int:
         else:
             raise AssertionError("knowledge was proposed into an archived Project")
 
-    print("Project Knowledge: Task draft, Founder decision, Desk apply and Git receipt pass")
+    print("Project Knowledge: Task draft, Founder decision, Resource apply and Git receipt pass")
     return 0
 
 

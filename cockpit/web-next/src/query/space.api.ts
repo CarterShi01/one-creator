@@ -1,9 +1,9 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { MemoryBody } from "@/query/space.types";
 import type { TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest, TaskRecordPage } from "@oc/contract/task";
 import type { SessionCandidatePage, TaskExecutionView } from "@oc/contract/task-execution";
 import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
-  ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget } from "@oc/contract/project-documents";
+  ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget,
+  ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
 import { apiClient } from "./api-client";
 
@@ -12,14 +12,13 @@ const taskPath = (project: string, taskId: string) => `${projectPath(project)}/t
 
 export const spaceApi = {
   page: (signal?: AbortSignal) => apiClient.get<SpacePage>("/space", signal),
-  index: (kind: "projects" | "goals", area: string, status: string,
-          query: string, cursor: string, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ kind, limit: "30" });
-    if (area) params.set("area", area); if (status) params.set("status", status);
+  index: (tag: string, query: string, cursor: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ kind: "projects", limit: "30" });
+    if (tag) params.set("tag", tag);
     if (query) params.set("q", query); if (cursor) params.set("cursor", cursor);
     return apiClient.get<SpaceIndexPage>(`/space-index?${params.toString()}`, signal);
   },
-  resource: (kind: "area" | "goal" | "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
+  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
     apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
   task: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<import("@oc/contract/task").ProjectTask>(taskPath(project, taskId), signal),
@@ -59,6 +58,41 @@ export const spaceApi = {
     apiClient.get<ProjectDocumentListing>(`${projectPath(project)}/documents/list?path=${encodeURIComponent(path)}`, signal),
   document: (project: string, ref: string, signal?: AbortSignal) =>
     apiClient.get<ProjectDocumentBody>(`${projectPath(project)}/documents/read?ref=${encodeURIComponent(ref)}`, signal),
+  resources: (project: string, path = "", signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentListing>(`${projectPath(project)}/resources/list?path=${encodeURIComponent(path)}`, signal),
+  resourceBody: (project: string, ref: string, signal?: AbortSignal) =>
+    apiClient.get<ProjectDocumentBody>(`${projectPath(project)}/resources/read?ref=${encodeURIComponent(ref)}`, signal),
+  searchResources: (project: string, query: string, signal?: AbortSignal) =>
+    apiClient.get<ProjectResourceSearch>(`${projectPath(project)}/resources/search?query=${encodeURIComponent(query)}`, signal),
+  writeResource: (project: string, ref: string, body: string, expectedEtag?: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/write`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref, body, ...(expectedEtag ? { expected_etag: expectedEtag } : {}) }),
+    }),
+  uploadResource: (project: string, ref: string, content: string, expectedEtag?: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/upload`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref, content, encoding: "base64", ...(expectedEtag ? { expected_etag: expectedEtag } : {}) }),
+    }),
+  mkdirResource: (project: string, path: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/mkdir`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }),
+    }),
+  moveResource: (project: string, source: string, target: string, expectedEtag: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/move`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source, target, expected_etag: expectedEtag }),
+    }),
+  trashResource: (project: string, path: string, expectedEtag: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/trash`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path, expected_etag: expectedEtag }),
+    }),
+  restoreResource: (project: string, trashId: string) =>
+    apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/restore`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ collection: "resources", trash_id: trashId }),
+    }),
   knowledgePromotions: (project: string, state = "", cursor = "", signal?: AbortSignal) => {
     const params = new URLSearchParams({ limit: "50" });
     if (state) params.set("state", state); if (cursor) params.set("cursor", cursor);
@@ -95,8 +129,6 @@ export const spaceApi = {
     apiClient.request<unknown>(`/attempts/${encodeURIComponent(attemptId)}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expected_revision: expectedRevision }),
     }),
-  memory: (ref: string, signal?: AbortSignal) =>
-    apiClient.get<MemoryBody>(`/memory/read?ref=${encodeURIComponent(ref)}&byte_budget=65536`, signal),
   intent: (ref: string, signal?: AbortSignal) =>
-    apiClient.get<MemoryBody>(`/project-intent/read?ref=${encodeURIComponent(ref)}&byte_budget=65536`, signal),
+    apiClient.get<ProjectDocumentBody>(`/project-intent/read?ref=${encodeURIComponent(ref)}&byte_budget=65536`, signal),
 };

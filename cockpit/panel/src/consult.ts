@@ -35,8 +35,8 @@ export type ConsultCheck =
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Isomorphic to the private-side scope validator: a constructive
- allowlist picking exactly four keys. */
+/** A deliberately narrower subset of the private-side scope contract.
+ Project hierarchy and tags replace the former Goal/Area selectors. */
 function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: false; reason: string } {
   if (raw == null) return { ok: true, scope: {} };
   if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, reason: "scope 必须是对象" };
@@ -46,11 +46,11 @@ function acceptScope(raw: unknown): { ok: true; scope: ConsultScope } | { ok: fa
   // deliberately different from the private side's constructive allowlist,
   // where an unpicked field simply does not exist: this public layer must
   // give visible feedback, or a caller would assume the extra parameter took effect
-  const extra = Object.keys(src).filter((k) => !["goal", "project", "infra", "since"].includes(k));
-  if (extra.length) return { ok: false, reason: `scope 只允许 goal|project|infra|since,多了:${extra.join(",")}` };
+  const extra = Object.keys(src).filter((k) => !["project", "infra", "since"].includes(k));
+  if (extra.length) return { ok: false, reason: `scope 只允许 project|infra|since,多了:${extra.join(",")}` };
 
   const scope: ConsultScope = {};
-  for (const k of ["goal", "project", "infra"] as const) {
+  for (const k of ["project", "infra"] as const) {
     const v = src[k];
     if (v == null) continue;
     if (typeof v !== "string" || !SLUG_RE.test(v)) {
@@ -106,7 +106,6 @@ export function acceptBotContext(raw: unknown): BotContext | undefined {
   // whole clue over one bad field
   const parsed = typeof sel === "string" ? parseBotSelection(sel) : null;
   const allowedKinds: Partial<Record<string, readonly string[]>> = {
-    goals: ["area", "goal"],
     projects: ["project"],
     team: ["role", "team-resource"],
     infra: ["infra"],
@@ -192,8 +191,8 @@ export function selftest(): boolean {
     out.push(c);
   };
 
-  const good = accept({ profile: "project-learner", task: "review", scope: { goal: "venture" } });
-  chk("合法请求通过", good.ok && good.req.scope?.goal === "venture", good);
+  const good = accept({ profile: "project-learner", task: "review", scope: { project: "venture" } });
+  chk("合法请求通过", good.ok && good.req.scope?.project === "venture", good);
 
   const manage = accept({ profile: "infra-manager", task: "manage", scope: { infra: "core-host" } });
   chk("显式基建管理组合通过", manage.ok && manage.req.scope?.infra === "core-host", manage);
@@ -214,7 +213,7 @@ export function selftest(): boolean {
   const trav = accept({ profile: "project-learner", task: "review", scope: { project: "../../etc/passwd" } });
   chk("scope slug 路径穿越被拒", !trav.ok && trav.code === "bad_scope", trav);
 
-  const inj = accept({ profile: "project-learner", task: "review", scope: { goal: "a;rm -rf /" } });
+  const inj = accept({ profile: "project-learner", task: "review", scope: { project: "a;rm -rf /" } });
   chk("scope slug 注入形状被拒", !inj.ok && inj.code === "bad_scope", inj);
 
   const extra = accept({ profile: "project-learner", task: "review", scope: { evil: "x" } });
@@ -233,8 +232,8 @@ export function selftest(): boolean {
   // acceptBotContext: accepting the current view — it participates in
   // control (affects the auto-triage scope), so it must be a closed set
   // plus a slug pattern, the opposite treatment from verbatim
-  const ctxGood = acceptBotContext({ view: "goals", selection: "venture" });
-  chk("合法视野带选中项被收下", ctxGood?.view === "goals" && ctxGood?.selection === "venture", ctxGood);
+  const ctxGood = acceptBotContext({ view: "projects", selection: "venture" });
+  chk("合法视野带选中项被收下", ctxGood?.view === "projects" && ctxGood?.selection === "venture", ctxGood);
   const typed = acceptBotContext({ view: "team", selection: "role:team-consult" });
   chk("typed 对象视野按闭集收下", typed?.selection === "role:team-consult", typed);
   const mismatched = acceptBotContext({ view: "projects", selection: "role:team-consult" });

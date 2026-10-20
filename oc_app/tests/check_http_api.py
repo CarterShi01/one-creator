@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
-import tempfile
 import threading
 from types import SimpleNamespace
 
@@ -14,11 +12,6 @@ from contexture import Principal, current_principal
 from oc_app.http_api.application import build_module_route_api
 from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.work import WorkHttpQuery
-from oc_app.modules.desk.api import DeskActor
-from oc_app.modules.desk.application import DeskApplication
-from oc_app.modules.memory.api import MemoryActor
-from oc_app.modules.memory.application import MemoryApplication
-from oc_app.tests.content_fixture import content_fixture
 
 
 class Auth:
@@ -167,40 +160,12 @@ async def request(app, method, target, *, token="human", body=None):
     return sent[0]["status"], json.loads(sent[1]["body"])
 
 
-async def check_content_routes() -> None:
-    with (tempfile.TemporaryDirectory(prefix="oc-http-content-") as directory,
-          content_fixture(directory) as content):
-        channels = SimpleNamespace(
-            desk_api=DeskApplication(content.desks, actor=lambda: DeskActor(
-                current_principal().subject, founder=True)),
-            memory_api=MemoryApplication(content.memory, actor=lambda: MemoryActor(
-                current_principal().subject, allowed_projects=("demo",)),
-                task_context=content.tasks),
-        )
-        app = build_module_route_api(channels, Auth())
-        content.desks.for_principal("alice").write("artifact.bin", b"\x00\xff")
-        desk = await request(app, "GET", "/v1/desk/read?path=artifact.bin&byte_budget=10")
-        assert desk[0] == 200 and base64.b64decode(desk[1]["content"]) == b"\x00\xff"
-        assert content.store.read(
-            "content/desks/alice/artifact.bin", byte_budget=10,
-        )["data"] == b"\x00\xff"
-        appended = await request(app, "POST", "/v1/memory/append", body={
-            "uri": "memory://project/demo", "body": "HTTP durable fact",
-        })
-        assert appended[0] == 201 and appended[1]["ref"] == "memory://project/demo"
-        read = await request(app, "GET", "/v1/memory/read?uri=memory://project/demo")
-        assert read[0] == 200 and "HTTP durable fact" in read[1]["body"]
-        assert b"HTTP durable fact" in content.store.read(
-            "content/memory/projects/demo/memory.md", byte_budget=4096)["data"]
-        assert (await request(app, "GET", "/v1/memory/read?uri=memory://project/private"))[0] == 403
-
-
 async def check() -> None:
-    assert not any(route.method == "POST" and route.path == "/v1/projects"
-                   for route in HUMAN_ROUTES), "human HTTP must not create Projects"
+    assert any(route.method == "POST" and route.path == "/v1/projects"
+               for route in HUMAN_ROUTES), "Project is the single human-created content root"
     api = API()
     channels = SimpleNamespace(
-        work_api=api, desk_api=api, schedule_api=api, audit_api=api,
+        work_api=api, storage_health_api=api, schedule_api=api, audit_api=api,
         team_ops_api=api,
         infrastructure_api=api, operations_api=api, automation_control_api=api,
         project_workspace_api=api,
@@ -222,7 +187,6 @@ async def check() -> None:
     })
     assert moved == (200, {"ok": True, "task": {"id": "41", "status": "running"}})
 
-    await check_content_routes()
     assert await request(app, "GET", "/v1/schedule/list") == (200, {"schedules": []})
     providers = await request(app, "GET", "/v1/team/ops/providers")
     assert providers == (200, {"count": 1, "providers": [{"name": "skillopt-sleep"}]})

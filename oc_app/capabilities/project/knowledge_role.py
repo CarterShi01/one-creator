@@ -2,31 +2,35 @@
 
 from contexture import Role
 
-from oc_app.capabilities.context import ListContext, ReadContext
-
 from .knowledge_tools import (
+    AppendProjectResource,
     DecideKnowledgePromotion,
     GetDocumentPolicy,
     GetKnowledgePromotion,
     ListKnowledgePromotions,
     RecordKnowledgeReceipt,
     ResolveDocumentTarget,
+    SearchProjectResources,
+    IngestProjectAdr,
+    ListProjectResources,
+    ReadProjectResource,
     UpdateDocumentPolicy,
+    WriteProjectResource,
 )
 
 
-class ProjectKnowledgeRole(Role):
+class ProjectResourceRole(Role):
     def __init__(self) -> None:
         super().__init__(
-            name="knowledge",
-            description="Govern a Project's curated documents and promotion queue.",
+            name="resource",
+            description="Read and govern a Project's Resource tree and promotion queue.",
             instructions=(
-                "Use this Role for knowledge that outlives one Task: read curated documents, "
+                "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, "
                 "inspect or change the six-genre storage policy, review pending candidates, "
                 "and close approved Project Git manifests with matching receipts. Stable "
-                "project:// refs do not change when routing changes. Desk is the central "
+                "project:// refs do not change when routing changes. Project Resource is the central "
                 "atomic target; project-git is edited with native filesystem and Git tools in "
-                "the confirmed workspace and is never mirrored into Desk. New candidates are "
+                "the confirmed workspace and is never mirrored into Project Resource. New candidates are "
                 "created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary "
                 "Task Context or transcripts. Archived Projects are read-only."
             ),
@@ -34,9 +38,11 @@ class ProjectKnowledgeRole(Role):
                 GetDocumentPolicy(), ResolveDocumentTarget(), UpdateDocumentPolicy(),
                 ListKnowledgePromotions(), GetKnowledgePromotion(),
                 DecideKnowledgePromotion(), RecordKnowledgeReceipt(),
-                ListContext("project_api"), ReadContext("project_api"),
+                SearchProjectResources(), IngestProjectAdr(),
+                ListProjectResources(), ReadProjectResource(),
+                WriteProjectResource(), AppendProjectResource(),
             ],
         )
 
 
-__all__ = ["ProjectKnowledgeRole"]
+__all__ = ["ProjectResourceRole"]

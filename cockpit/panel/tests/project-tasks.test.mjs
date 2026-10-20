@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   acceptTaskMutation, normalizeTask, taskMutationTarget, taskRecordPage,
 } from "../dist/panel/src/project-tasks.js";
-import { memoryReadRequest } from "../dist/panel/src/authority.js";
+import { projectResourceReadRequest } from "../dist/panel/src/authority.js";
 
 test("automatic Task normalization fails legacy material state closed", () => {
   const task = normalizeTask({
@@ -20,20 +20,19 @@ test("Task record projection retains archived Root Tasks", () => {
     dag: { role: "root", root_id: "9", root_ids: ["9"], size: 3 },
   }] });
   assert.equal(page.tasks[0]?.status, "archived");
-  assert.equal(page.tasks[0]?.context_ref, "memory://project/demo/tasks/9/context");
+  assert.equal(page.tasks[0]?.context_ref, "project://demo/work/tasks/9/context");
 });
 
-test("Memory read boundary accepts Task Context documents but rejects traversal", () => {
-  const principal = { kind: "account", id: "founder" };
-  const accepted = memoryReadRequest(new URL(
-    "https://oc.test/api/memory/read?ref=" + encodeURIComponent(
-      "memory://project/demo/tasks/9/context/findings.md"),
-  ), principal);
+test("Project Resource boundary accepts Task documents but rejects traversal", () => {
+  const accepted = projectResourceReadRequest(new URL(
+    "https://oc.test/api/projects/demo/resources/read?ref=" + encodeURIComponent(
+      "project://demo/work/tasks/9/context/findings.md"),
+  ), "demo");
   assert.equal("ref" in accepted, true);
-  const rejected = memoryReadRequest(new URL(
-    "https://oc.test/api/memory/read?ref=" + encodeURIComponent(
-      "memory://project/demo/tasks/9/context/../secret.md"),
-  ), principal);
+  const rejected = projectResourceReadRequest(new URL(
+    "https://oc.test/api/projects/demo/resources/read?ref=" + encodeURIComponent(
+      "project://demo/work/tasks/9/context/../secret.md"),
+  ), "demo");
   assert.deepEqual(rejected, { error: "not_found" });
 });
 

@@ -826,8 +826,7 @@ class DeclarationTests(unittest.TestCase):
             self.assertIn("${OC_OPENVIKING_CONFIG_FILE}", plan.required_files)
             self.assertIn("${OC_STORAGE_ROOT}/providers/openviking/home", plan.required_paths)
             self.assertTrue({"OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
-                             "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
-                             "OC_DESK_OWNER"}.issubset(plan.required_env))
+                             "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID"}.issubset(plan.required_env))
         core = yaml.safe_load((repo / "ops/environments/core.yaml").read_text())
         self.assertNotIn("openviking", core["deployment"]["optional_features"])
         self.assertFalse(any("openviking" in str(u) for u in core["units"]))
@@ -853,10 +852,10 @@ class DeclarationTests(unittest.TestCase):
             compose = yaml.safe_load((repo / path).read_text())
             env = dict(item.split("=", 1) for item in compose["services"][service]["environment"])
             self.assertEqual(env["OC_CONTENT_PROVIDER"], "openviking")
-            for key in ("OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI", "OC_DESK_OWNER"):
+            for key in ("OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI"):
                 self.assertTrue(env[key].startswith("${" + key + ":?"))
             configurations.append({key: value for key, value in env.items()
-                                   if key.startswith("OC_OPENVIKING_") or key == "OC_DESK_OWNER"})
+                                   if key.startswith("OC_OPENVIKING_")})
         self.assertEqual(*configurations)
 
     def test_legacy_stores_are_recovery_only_remote_bodies_not_git_backup(self):
@@ -883,28 +882,24 @@ class DeclarationTests(unittest.TestCase):
                 self.assertEqual(catalog.spec(row["id"]).path, expected[row["id"]])
         raw = (repo / "storage/core/oc-owned-resources.json").read_text()
         resources = json.loads(raw)
-        remote_datasets = {"files.desk", "files.global-memory", "files.project-memory", "files.task-context",
-                           "files.project-notes-resources", "files.goal-context"}
         declared = {row["dataset_id"]: row for row in resources["datasets"]}
-        self.assertTrue(remote_datasets.issubset(declared))
+        active = declared["files.project-resources"]
+        self.assertEqual(active["authority_kind"], "authority")
+        self.assertEqual(active["media"], "provider-native")
+        self.assertEqual(active["backup_recipe"], "provider-native")
+        self.assertFalse(active["store_ids"])
+        self.assertEqual(active["default_logical_resources"],
+                         ["OC_OPENVIKING_ROOT_URI/content/projects/{project}"])
+        self.assertTrue(all(path.startswith("oc_app/modules/project/")
+                            for path in active["writers"]))
+        legacy_provider = declared["legacy.openviking-content"]
+        self.assertEqual(legacy_provider["authority_kind"], "legacy-content")
+        self.assertEqual(legacy_provider["writers"], [])
         for row in resources["datasets"]:
-            if row["dataset_id"] in remote_datasets:
-                self.assertEqual(row["authority_kind"], "authority")
-                self.assertEqual(row["media"], "provider-native")
-                self.assertEqual(row["backup_recipe"], "provider-native")
-                self.assertFalse(row["store_ids"])
-                self.assertTrue(all(ref.startswith("external:openviking-") for ref in row["resource_ids"]))
-                if row["dataset_id"] not in {"files.project-notes-resources", "files.goal-context"}:
-                    self.assertTrue(all(path.endswith("/adapters/openviking.py") for path in row["writers"]))
             if set(row["store_ids"]) & set(SOURCE_IDS):
                 self.assertIn(row["authority_kind"], ("legacy-content", "recovery"))
                 self.assertEqual(row["writers"], [])
         self.assertEqual(set(declared["legacy.local-content"]["store_ids"]), set(SOURCE_IDS))
-        self.assertEqual(declared["files.project-notes-resources"]["default_logical_resources"],
-                         ["OC_OPENVIKING_ROOT_URI/content/projects/{project}/notes",
-                          "OC_OPENVIKING_ROOT_URI/content/projects/{project}/resources"])
-        self.assertEqual(declared["files.goal-context"]["default_logical_resources"],
-                         ["OC_OPENVIKING_ROOT_URI/content/goals/{goal}/context"])
         recipe = resources["backup_recipes"]["provider-native"]
         self.assertEqual(recipe["status"], "partial")
         self.assertIn("storage/providers/openviking/recovery.json", recipe["source_refs"])
@@ -916,18 +911,15 @@ class DeclarationTests(unittest.TestCase):
 
     def test_capability_content_refs_are_remote_not_legacy_local_authority(self):
         repo = Path(__file__).resolve().parents[3]
-        for owner in ("project", "goal"):
-            raw = (repo / "oc_app/capabilities" / owner / "domain.yaml").read_text()
-            declaration = yaml.safe_load(raw)
-            for sid in SOURCE_IDS:
-                self.assertNotIn("storage://" + sid, raw)
-            paths = declaration["truth"]["paths"]
-            expected = (["provider://openviking/content/projects/{project}/notes",
-                         "provider://openviking/content/projects/{project}/resources"] if owner == "project" else
-                        ["provider://openviking/content/goals/{goal}/context"])
-            self.assertTrue(set(expected).issubset(paths))
-            mutation = next(row for row in declaration["mutations"] if row["name"] == owner + "_context_write")
-            self.assertTrue(set(expected).issubset(mutation["writes"]))
+        raw = (repo / "oc_app/capabilities/project/domain.yaml").read_text()
+        declaration = yaml.safe_load(raw)
+        for sid in SOURCE_IDS:
+            self.assertNotIn("storage://" + sid, raw)
+        expected = "provider://openviking/content/projects/{project}"
+        self.assertIn(expected, declaration["truth"]["paths"])
+        mutation = next(row for row in declaration["mutations"]
+                        if row["name"] == "project_context_write")
+        self.assertIn(expected, mutation["writes"])
 
 
 if __name__ == "__main__":

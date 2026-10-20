@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 DOCUMENT_GENRES = ("product", "design", "adr", "research", "runbook", "reference")
@@ -14,7 +14,12 @@ class GenreDocumentPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = True
-    location: Literal["desk", "project-git"] = "desk"
+    location: Literal["project-resource", "project-git"] = "project-resource"
+
+    @field_validator("location", mode="before")
+    @classmethod
+    def migrate_legacy_location(cls, value):
+        return "project-resource" if value == "desk" else value
 
 
 class ProjectDocumentPolicy(BaseModel):
@@ -38,7 +43,7 @@ class ProjectDocumentPolicy(BaseModel):
 
 
 def default_document_policy() -> ProjectDocumentPolicy:
-    """Desk is the safe default; a Git route is always an explicit Project choice."""
+    """Project Resource is the default; Git is always an explicit Project choice."""
 
     return ProjectDocumentPolicy()
 

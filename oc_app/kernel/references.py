@@ -16,7 +16,7 @@ class StableReferenceError(ValueError):
 def task_context_ref(project: str, task_id: str, path: str = "") -> str:
     selected_project = str(project or "")
     if not _PROJECT.fullmatch(selected_project):
-        raise StableReferenceError("invalid project Memory name")
+        raise StableReferenceError("invalid Project Resource name")
     task = str(task_id or "")
     if not task.isdigit() or int(task) < 1:
         raise StableReferenceError("invalid Task Context id")
@@ -26,7 +26,7 @@ def task_context_ref(project: str, task_id: str, path: str = "") -> str:
     suffix = "" if not parts else "/" + "/".join(
         quote(part, safe="-._~") for part in parts
     )
-    return f"memory://project/{selected_project}/tasks/{task}/context{suffix}"
+    return f"project://{selected_project}/work/tasks/{task}/context{suffix}"
 
 
 __all__ = ["StableReferenceError", "task_context_ref"]

@@ -117,7 +117,6 @@ def _http_contract(directory: str) -> None:
         "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
         "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
         "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
-        "OC_DESK_OWNER": "founder",
         # This contract exercises the bounded legacy HTTP fixture.  Production
         # hosts default to Authorization; access-v2 has dedicated live tests.
         "OC_AUTHORIZATION_ENFORCED": "0",
@@ -435,7 +434,6 @@ def _bootstrap_http_contract(directory: str) -> None:
         "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
         "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
         "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
-        "OC_DESK_OWNER": "founder",
         "OC_AUTHORIZATION_ENFORCED": "0",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
@@ -511,11 +509,11 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-account-session-") as directory:
         _token_contract(directory)
     with (tempfile.TemporaryDirectory(prefix="oc-account-http-") as directory,
-          content_fixture(directory, owner="owner-b") as content,
+          content_fixture(directory) as content,
           patch.dict(os.environ, content.environment)):
         _http_contract(directory)
     with (tempfile.TemporaryDirectory(prefix="oc-account-bootstrap-http-") as directory,
-          content_fixture(directory, owner="bootstrap-owner") as content,
+          content_fixture(directory) as content,
           patch.dict(os.environ, content.environment)):
         _bootstrap_http_contract(directory)
 

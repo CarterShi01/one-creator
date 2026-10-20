@@ -1,13 +1,9 @@
 # OC App Project declaration — 慢变、人写；运行态见各手物化落点,ADR 0069。(modules/project authority)
 slug: monge-ai
 title: Monge AI
-category: venture
-division: product
+parent: venture
+tags: [category:venture, division:product, goal:first-3-users]
 exposure: public
-# ★ 归属领域(**必填单值**,闭集 = OC App Goal areas 声明)。ADR 0076。
-area: venture
-# 服务哪些目标(多对多可选,可跨领域;闭集 = OC App Goal goals 声明)。ADR 0073/0076。
-goals: [first-3-users]
 description: >
   传统蒙古文方向的 AI 产品(创业线)—— 传统蒙文 ≠ 西里尔,服务端按传统蒙文竖排渲染;
   多供应商调用、**不自训模型**;不碰密钥,落地走 worktree。它是 OC 最早的多角色实战场景

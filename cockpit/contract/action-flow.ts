@@ -42,7 +42,7 @@ import type { NavKey } from "./surface.js";
 
 /** Stable product domains used to group ActionFlow entry points. */
 export const ACTION_DOMAINS = [
-  "goal", "project", "task", "team", "infra", "cockpit", "memory", "context", "system",
+  "project", "task", "team", "infra", "cockpit", "notebook", "context", "system",
 ] as const;
 export type ActionDomainKey = (typeof ACTION_DOMAINS)[number];
 
@@ -253,7 +253,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     schema_version: 1,
     id: "notebook.capture.fleeting",
     label: "记录杂思",
-    domain: "memory",
+    domain: "notebook",
     affinity: ["act", "home", "projects"],
     when: "冒出一个想法、一句判断、一条根因,先接住,以后再整理。",
     runtime: "deterministic",
@@ -280,8 +280,8 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     schema_version: 1,
     id: "idea.appraise",
     label: "idea 论证",
-    domain: "goal",
-    affinity: ["act", "goals", "projects", "home"],
+    domain: "project",
+    affinity: ["act", "projects", "home"],
     when: "有个想法,想判断值不值得占注意力;结论可能是做,也可能是明确不做。",
     runtime: "agent",
     prompt:
@@ -320,7 +320,7 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     schema_version: 1,
     id: "notebook.deposit",
     label: "上浮结论",
-    domain: "memory",
+    domain: "notebook",
     // `runs` also carries receipt history; the record view is now a secondary
     // drawer on that page
     affinity: ["act", "home"],

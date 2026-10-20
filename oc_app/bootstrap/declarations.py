@@ -1,12 +1,10 @@
 """Composition-root wiring for Project declaration consumers."""
 
 from oc_app.capabilities.team import declarations as team_declarations
-from oc_app.modules.goal.adapters.declarations import YamlGoalDeclarationView
 from oc_app.modules.project.adapters.declarations import catalog
 from oc_app.modules.team.adapters import ContextureProfileCatalog
 
 
-catalog.configure_goal_view(YamlGoalDeclarationView())
 catalog.configure_team_view(ContextureProfileCatalog(
     profiles=team_declarations.profile_descriptors,
     hands=team_declarations.hand_descriptors,

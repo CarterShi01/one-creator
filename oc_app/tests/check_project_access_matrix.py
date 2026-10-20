@@ -27,8 +27,8 @@ NOW = "2026-10-15T08:00:00+00:00"
 
 def project(slug: str) -> Project:
     return Project.model_validate({
-        "slug": slug, "title": slug.title(), "category": "product", "area": "product",
-        "description": f"Project {slug}.", "members": ["bob"],
+        "slug": slug, "title": slug.title(), "tags": ["category:product"],
+        "description": f"Project {slug}.",
         "owner_ref": "principal://alice", "revision": 1,
         "created_at": NOW, "updated_at": NOW,
     })
@@ -83,9 +83,8 @@ def check() -> None:
         with bound(Principal(subject="bob", claims={"account_epoch": 1})):
             listing = services.project_api.list_projects()
             assert [row["slug"] for row in listing["projects"]] == ["apollo"]
-            assert listing["projects"][0]["members"] == ["alice", "bob"]
+            assert "members" not in listing["projects"][0]
             assert services.project_api.get_project("apollo")["slug"] == "apollo"
-            assert services.goal_api.list_areas()["count"] == 0
             for operation in (
                 lambda: services.project_api.get_project("secret"),
                 lambda: services.project_intent_api.read_graph("secret"),
@@ -102,10 +101,6 @@ def check() -> None:
                 ),
                 lambda: services.task_sessions_api.attach(
                     "apollo", "1", "foreign-session", "viewer-cannot-execute",
-                ),
-                lambda: services.goal_api.upsert_area(
-                    slug="product", title="Product", why="Build useful products.",
-                    budget=100, standard="Used weekly.", status="active", objects=[],
                 ),
             ):
                 try:
@@ -125,8 +120,7 @@ def check() -> None:
             assert services.project_api.list_projects()["count"] == 0
         with bound(Principal(subject="alice", claims={"account_epoch": 1})):
             assert services.project_api.list_projects()["count"] == 2
-            assert services.project_api.get_project("secret")["members"] == ["alice"]
-            assert services.goal_api.list_areas()["count"] == 0
+            assert "members" not in services.project_api.get_project("secret")
             added = services.project_access_admin_api.set_member(
                 "apollo", "carol", "viewer",
             )["membership"]
@@ -145,7 +139,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("Project access matrix: scoped list/get/write, new-user deny, and AuthZ members DTO pass")
+    print("Project access matrix: scoped list/get/write and new-user deny pass")
     return 0
 
 

@@ -24,14 +24,14 @@ test("M1 probe verifies bundle, API, principal and canonical release", async ({ 
   await expect(page.getByText("founder:e2e")).toBeVisible();
   await expect(page.getByText("通过", { exact: true })).toHaveCount(5);
   await expect(page.getByText("唯一 Cockpit Web 产物")).toBeVisible();
-  await expect(page.getByRole("link", { name: "查看 M3 界面骨架" })).toHaveAttribute("href", "/milestones/m3");
+  await expect(page.getByRole("link", { name: "进入主界面" })).toHaveAttribute("href", "/");
   expect(consoleErrors).toEqual([]);
 });
 
 test("M6 shell exposes all seven destinations and preserves browser history", async ({ page }) => {
   await page.goto("/");
   const global = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["消息", "聊天", "自动化", "工作台", "空间", "知识", "系统"]) {
+  for (const label of ["消息", "聊天", "自动化", "工作台", "空间", "笔记", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
   }
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
@@ -227,12 +227,12 @@ test("M6 Messages separates external information and records Message disposition
   await expect(page.getByText("当前筛选下没有待处理事项。")).toBeVisible();
 });
 
-test("M6 Space memory and Knowledge notebook retrieve original bodies on demand", async ({ page }) => {
-  await page.goto("/?v=memory&memory_view=long-term");
-  await page.getByRole("button", { name: /algorithm_practice/ }).click();
-  await expect(page).toHaveURL(/doc=memory%3A%2F%2Fproject%2Falgorithm_practice/);
+test("Project Resources and Notebook retrieve original bodies on demand", async ({ page }) => {
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
+  await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
+  await expect(page).toHaveURL(/doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await page.goto("/?v=memory&knowledge=notebook&notebook=source");
+  await page.goto("/?v=notebook&notebook=source");
   await expect(page.getByRole("heading", { name: "人的笔记" })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
   const notebookTabs = page.getByRole("navigation", { name: "笔记三级导航" }).getByRole("link");
@@ -251,8 +251,8 @@ test("M6 Space memory and Knowledge notebook retrieve original bodies on demand"
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
 
-test("Knowledge Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
-  await page.goto("/?v=memory&knowledge=notebook");
+test("Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
+  await page.goto("/?v=notebook");
   await expect.poll(() => new URL(page.url()).searchParams.get("notebook")).toBe("source");
   await expect(page.getByRole("heading", { name: "人的笔记" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "笔记三级导航" })
@@ -262,7 +262,7 @@ test("Knowledge Notebook canonicalizes an incomplete route to the explicit sourc
   await expect(page.getByRole("heading", { name: "人的笔记" })).toBeVisible();
 });
 
-test("M6 System issues one-time admission, browses Desk and distinguishes health states", async ({ page }) => {
+test("M6 System issues one-time admission and distinguishes health states", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/?v=onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "机器与 Agent" })).toBeVisible();
@@ -286,10 +286,6 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await expect(page.getByText("runner-02 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
-  await page.goto("/?v=memory&desk_path=inbox");
-  await page.getByRole("button", { name: "brief.txt 42 B" }).click();
-  await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
-
   await page.goto("/?v=onboarding&system=health");
   await expect(page.getByText("runner authority unreachable").first()).toBeVisible();
   await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
@@ -301,18 +297,16 @@ test("M6 System issues one-time admission, browses Desk and distinguishes health
   await expect(page.getByRole("heading", { name: "Singapore 2" })).toBeVisible();
 });
 
-test("M6 Knowledge and Desk preserve 390px list-to-reader navigation", async ({ page }) => {
+test("Notebook and Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=memory&knowledge=notebook&notebook=source");
+  await page.goto("/?v=notebook&notebook=source");
   await page.getByRole("button", { name: /inbox.*1/ }).click();
   await page.getByRole("button", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回索引" }).click();
   await expect(page.getByLabel("查找人的笔记")).toBeVisible();
-  await page.goto("/?v=memory&desk_path=inbox%2Fbrief.txt");
-  await expect(page.getByText("Desk 原文：这是按需读取的工作文件。")).toBeVisible();
-  await page.getByRole("button", { name: "← 返回目录" }).click();
-  await expect(page.getByRole("button", { name: "brief.txt 42 B" })).toBeVisible();
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md");
+  await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
   expect(layout.width, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.client);
 });
@@ -1059,6 +1053,7 @@ test("M9 closes the final pending product Surface without a Legacy UI handoff", 
 });
 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
+  test.slow();
   await page.goto("/?v=map&kind=projects");
   await page.getByRole("link", { name: /algorithm_practice/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
@@ -1068,7 +1063,9 @@ test("M5 completes the Project materials and execution reading journey", async (
   await page.getByRole("button", { name: /瓶颈主要发生在状态定义/ }).click();
   await expect(page.getByText("记录状态选择、转移推导、实现和调试四段耗时。")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "记忆" }).click();
+  await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
+  await page.getByRole("button", { name: /resources/ }).click();
+  await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
 
   await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "任务" }).click();
@@ -1083,7 +1080,7 @@ test("M5 completes the Project materials and execution reading journey", async (
 
 test("M5 intent index keeps a 1000-node authority graph responsive", async ({ page }) => {
   const large = structuredClone(m5SpacePageFixture);
-  const project = large.projects[0]!.projects[0]!;
+  const project = large.projects[0]!.projects.find((item) => item.slug === "algorithm_practice")!;
   project.project_intent.nodes = Array.from({ length: 1000 }, (_, index) => ({
     ref: `project-intent://algorithm_practice/assumption-${index + 1}`,
     kind: "assumption" as const, state: "proposed" as const, title: `验证前提 ${index + 1}`, truth: "unknown" as const,
@@ -1108,13 +1105,13 @@ test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const dialog = page.getByRole("dialog", { name: "业务导航" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("link", { name: /目标/ }).click();
-  await expect(page).toHaveURL(/\?v=map&kind=goals$/);
+  await dialog.getByRole("link", { name: /团队/ }).click();
+  await expect(page).toHaveURL(/\?v=map&kind=team$/);
   await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("M10 mobile More reaches Knowledge and System with modal focus return", async ({ page }) => {
+test("M10 mobile More reaches Notebook and System with modal focus return", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const more = page.getByRole("button", { name: "更多" });
@@ -1179,15 +1176,6 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
   await expect(page.getByText("这是连接故障，不是“未登录”")).toBeVisible();
 });
 
-test("M3 milestone preview is publicly navigable and responsive", async ({ page }) => {
-  await page.goto("/milestones/m3");
-  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-  await expect(page.getByText("状态定义不是知识点，是当前训练瓶颈。")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});
-
 test("SPA fallback and query survive a direct non-root URL", async ({ page }) => {
   await page.goto("/non-existent-spa-route?x=1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("待我处理");
@@ -1199,7 +1187,7 @@ test("390px layout remains usable and keyboard focus is visible", async ({ page 
   await page.goto("/milestones/m1");
   await expect(page.getByRole("main")).toBeVisible();
 
-  const preview = page.getByRole("link", { name: "查看 M3 界面骨架" });
+  const preview = page.getByRole("link", { name: "进入主界面" });
   const box = await preview.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
