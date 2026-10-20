@@ -8,7 +8,9 @@ must explicitly call initialize(); a nonempty path is NOT an initialization flag
 from pathlib import Path
 
 from storage.api import StorageRuntime, SQLitePolicy, StorageCatalog, SQLiteFactory, root
-from oc_app.platform.persistence.object_db import object_db_path, schema_contributions
+from oc_app.platform.persistence.object_db import (
+    object_db_path, project_tree_schema_contribution, schema_contributions,
+)
 
 
 def registered_schemas():
@@ -29,7 +31,7 @@ def registered_schemas():
     return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
             *account_schemas(), *schedule_schemas(), *team_schemas(), *usage_schemas(),
             *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
-            *authorization_schemas(), *assistant_schemas())
+            *authorization_schemas(), *assistant_schemas(), project_tree_schema_contribution())
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

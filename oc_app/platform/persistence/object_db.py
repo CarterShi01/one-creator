@@ -395,12 +395,18 @@ def schema_contributions() -> tuple[Migration, ...]:
   )
   baseline = tuple(Migration(owner + ".v1", owner, 1, sql, dependencies, baseline=True)
                    for owner, sql, dependencies in definitions)
-  return baseline + (
-    Migration(
-      "project.v2", "project", 2, PROJECT_TREE_SCHEMA_SQL,
-      ("project.v1", "goal.v1"), baseline=False,
-    ),
+  return baseline
+
+
+def project_tree_schema_contribution() -> Migration:
+  """Return the additive Project Tree marker migration for global tail registration."""
+  return Migration(
+    "project.v2", "project", 2, PROJECT_TREE_SCHEMA_SQL,
+    # Project Tree was introduced after assistant.v1.  This dependency and the
+    # composition-root tail position both preserve the production ledger as an
+    # exact append-only prefix.
+    ("project.v1", "goal.v1", "assistant.v1"), baseline=False,
   )
 
 
-__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_TREE_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "schema_contributions"]
+__all__ = ["AUTOMATION_ATTEMPT_SCHEMA_SQL", "AUTOMATION_CONTROL_SCHEMA_SQL", "GOAL_SCHEMA_SQL", "INFORMATION_SCHEMA_SQL", "NOTIFICATION_SCHEMA_SQL", "PROJECT_SCHEMA_SQL", "PROJECT_TREE_SCHEMA_SQL", "PROJECT_KNOWLEDGE_SCHEMA_SQL", "PROJECT_INTENT_SCHEMA_SQL", "PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL", "PROJECT_ADOPTION_SCHEMA_SQL", "RECORD_SCHEMA_SQL", "TASK_SESSION_SCHEMA_SQL", "WORK_PLANNING_SCHEMA_SQL", "object_db_path", "project_tree_schema_contribution", "schema_contributions"]
