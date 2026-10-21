@@ -135,16 +135,16 @@ class RelationalTests(unittest.TestCase):
     def test_bad_structure_index_constraint_and_partial_baseline_rejected(self):
         # Later baseline-capable owners are applied, never blindly registered.
         schemas = registered_schemas()
-        self.assertEqual(schemas[-5].migration_id, "notification.v1")
-        self.assertTrue(schemas[-5].baseline)
-        self.assertEqual(schemas[-4].migration_id, "message.v1")
-        self.assertFalse(schemas[-4].baseline)
+        self.assertEqual(schemas[-6].migration_id, "notification.v1")
+        self.assertTrue(schemas[-6].baseline)
+        self.assertEqual(schemas[-5].migration_id, "message.v1")
+        self.assertFalse(schemas[-5].baseline)
         self.assertEqual(
-            [migration.migration_id for migration in schemas[-3:]],
-            ["authorization.v1", "assistant.v1", "project.v2"],
+            [migration.migration_id for migration in schemas[-4:]],
+            ["authorization.v1", "assistant.v1", "project.v2", "team.v2"],
         )
         self.assertFalse(schemas[-1].baseline)
-        self.assertIn("assistant.v1", schemas[-1].dependencies)
+        self.assertIn("team.v1", schemas[-1].dependencies)
         variants = (
             ("owner_ref   TEXT NOT NULL", "owner_ref   TEXT"),
             ("CHECK(id = 'current')", "CHECK(id = 'other')"),
@@ -222,10 +222,9 @@ class RelationalTests(unittest.TestCase):
 
     def test_project_tree_upgrade_preserves_the_production_ledger_prefix(self):
         schemas = registered_schemas()
-        previous = tuple(
-            migration for migration in schemas
-            if migration.migration_id != "project.v2"
-        )
+        # The frozen production prefix ends before the two newest append-only
+        # migrations. Team v2 must not be inserted beside historical team.v1.
+        previous = schemas[:-2]
         old_runtime = StorageRuntime(path=self.path, migrations=previous)
         self.assertEqual(old_runtime.initialize()["registered"], len(previous))
         with self.raw() as connection:
@@ -235,13 +234,13 @@ class RelationalTests(unittest.TestCase):
                 )],
                 [migration.migration_id for migration in previous],
             )
-        self.assertEqual(self.runtime.upgrade()["registered"], 1)
+        self.assertEqual(self.runtime.upgrade()["registered"], 2)
         with self.raw() as connection:
             self.assertEqual(
-                connection.execute(
-                    f"SELECT migration_id FROM {LEDGER} ORDER BY rowid DESC LIMIT 1"
-                ).fetchone()[0],
-                "project.v2",
+                [row[0] for row in connection.execute(
+                    f"SELECT migration_id FROM {LEDGER} ORDER BY rowid DESC LIMIT 2"
+                )][::-1],
+                ["project.v2", "team.v2"],
             )
         self.assertEqual(self.runtime.check()["migrations"], len(schemas))
 
