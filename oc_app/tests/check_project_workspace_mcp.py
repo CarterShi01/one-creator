@@ -41,10 +41,9 @@ class ProjectAPI:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict]] = []
 
-    def create_project_with_binding(self, **command):
-        self.calls.append(("create_project_with_binding", command))
-        return {"created": True, "slug": command["slug"],
-                "binding": {"ticket": "opaque"}}
+    def upsert_project(self, **command):
+        self.calls.append(("upsert_project", command))
+        return {"created": True, "slug": command["slug"], "revision": 1}
 
     def revise_project(self, **command):
         self.calls.append(("revise_project", command))
@@ -63,15 +62,15 @@ async def check() -> None:
         name="project-workspace-mcp", roots=(ProjectRole,), channels=channels,
     ).disclosure)
 
+    # A Project node no longer requires a Workspace; binding is a separate step.
     created = await api.invoke("project/create-project", {
-        "slug": "demo", "title": "Demo", "area": "product",
-        "root_fingerprint": "a" * 64, "machine_ref": "machine://workstation",
-        "target_id": "codex", "expected_state_digest": "b" * 64,
-        "request_digest": "c" * 64,
+        "slug": "demo", "title": "Demo", "parent": "product", "tags": ["goal:ship"],
     })
-    assert created["binding"]["ticket"] == "opaque"
-    assert project.calls[-1][0] == "create_project_with_binding"
-    assert project.calls[-1][1]["root_fingerprint"] == "a" * 64
+    assert created["created"] is True
+    assert project.calls[-1] == ("upsert_project", {
+        "slug": "demo", "description": None, "title": "Demo",
+        "parent": "product", "tags": ["goal:ship"],
+    })
 
     revised = await api.invoke("project/update-project", {
         "slug": "demo", "title": "Revised", "expected_revision": 1,
@@ -79,8 +78,7 @@ async def check() -> None:
     assert revised["revision"] == 2
     assert project.calls[-1] == ("revise_project", {
         "slug": "demo", "expected_revision": 1, "description": None,
-        "title": "Revised", "category": None, "area": None,
-        "division": None, "goals": None, "members": None,
+        "title": "Revised", "parent": None, "tags": None,
     })
 
     listed = await api.invoke_read_only(
