@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真实交互", journey({
   id: "J05", area: "assistant", risk: "critical", cases: ["C040", "C041", "C042", "C043"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

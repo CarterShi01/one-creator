@@ -977,11 +977,20 @@ class RuntimeCenterApplication:
 
     def probe_runner(self, runner_ref: str) -> dict:
         require_permission(self.control.actor().permissions, "runtime.workbench")
-        runner = self.control.get_runner(runner_ref)
+        runner = next((row for row in self.control.observe_runners()["runners"]
+                       if row["runner_ref"] == runner_ref), None)
+        if runner is None:
+            raise KeyError(runner_ref)
         observed_at = self.clock()
         try:
-            agents = [row.as_dict() for row in self.provider.list_agents()]
-            hosts = [row.as_dict() for row in self.provider.list_hosts()]
+            # Agent and Host inventories are independent. A focused
+            # post-command readiness read must cost one provider timeout, not
+            # two serial timeout windows.
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="runner-probe") as pool:
+                agents_future = pool.submit(self.provider.list_agents)
+                hosts_future = pool.submit(self.provider.list_hosts)
+                agents = [row.as_dict() for row in agents_future.result()]
+                hosts = [row.as_dict() for row in hosts_future.result()]
             view = self._runner_views([runner], agents, hosts, [])[0]
             return {"observed_at": observed_at, "runner": view,
                     "ready": view["availability"] == "ready"}
@@ -989,6 +998,50 @@ class RuntimeCenterApplication:
             return {"observed_at": observed_at, "runner": runner, "ready": False,
                     "availability": error.availability,
                     "error": {"code": error.code, "message": str(error)}}
+
+    def project_automation_readiness(self, project: str) -> dict:
+        """Focused Project route read for Task creation.
+
+        This deliberately excludes Prefect and Session inventories. Creating
+        a Task needs only the persisted Project policy, its fixed Workspace,
+        and the selected Runner's live placement.
+        """
+
+        actor = self.control.actor()
+        require_permission(actor.permissions, "runtime.workbench")
+        slug = str(project or "").removeprefix("project://").strip()
+        if slug not in set(actor.allowed_projects):
+            raise PermissionError("automation readiness is outside the authorized Project scope")
+        self.control.require_project_access(slug, "read")
+        selected = next((row for row in self.control.observe_project_policies()["policies"]
+                         if row["project"] == slug), None)
+        workspace = self.project_workspaces.get_workspace(slug)["workspace"]
+        instances = self.project_workspaces.list_workspace_instances(
+            project=slug, limit=100,
+        )["workspaces"]
+        policy = {
+            **(selected or {
+                "project": slug, "enabled": False, "max_concurrency": 1,
+                "default_runner_ref": None, "revision": 0,
+            }),
+            "workspace": workspace,
+            "session_ready": any(row.get("eligible") is True for row in instances),
+        }
+        runner_ref = policy.get("default_runner_ref")
+        probe = self.probe_runner(str(runner_ref)) if runner_ref else None
+        return {
+            "schema_version": "oc.project-automation-readiness/1",
+            "observed_at": self.clock(), "project": slug,
+            "policy": policy,
+            "runner": probe.get("runner") if probe else None,
+            "ready": bool(
+                policy["enabled"]
+                and workspace
+                and workspace.get("verification") == "confirmed"
+                and workspace.get("lifecycle_state", "active") == "active"
+                and probe and probe.get("ready") is True
+            ),
+        }
 
     def _runner_views(self, runners: list[dict], agents: list[dict], hosts: list[dict],
                       sessions: list[dict]) -> list[dict]:

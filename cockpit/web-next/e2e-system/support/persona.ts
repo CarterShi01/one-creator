@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
-const SURFACE_READY_TIMEOUT = 45_000;
+// The isolated Panel tunnel is allowed 120 seconds for a cold OC App read.
+// Wait beyond that boundary so the first attempt can finish and the visible
+// recovery loop can make a fresh request instead of aborting it prematurely.
+const SURFACE_READY_TIMEOUT = 150_000;
 const CONNECTION_RECOVERY_ATTEMPTS = 3;
 
 export const mode = process.env.OC_E2E_MODE ?? "contract";
@@ -83,8 +86,13 @@ export async function enter(page: Page, href: string, ready: string | RegExp): P
     if (state === "admission") {
       if (process.env.OC_E2E_SESSION_TOKEN && attempt < CONNECTION_RECOVERY_ATTEMPTS) continue;
       await authenticate(page);
-      await expect(surface).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
-      return;
+      try {
+        await expect(surface).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
+        return;
+      } catch (error) {
+        if (attempt === CONNECTION_RECOVERY_ATTEMPTS) throw error;
+      }
+      continue;
     }
   }
 

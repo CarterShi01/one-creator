@@ -156,6 +156,10 @@ export PYTHONPATH="$CONTEXTURE_SRC${PYTHONPATH:+:$PYTHONPATH}"
 if [ "$VERIFY" = 1 ]; then
   log "full serial verification (--verify)"
   export OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS="${OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS:-600000}"
+  # The release host is shared and the disposable Prefect authority uses
+  # SQLite. Serialize its flow work by default so the gate measures product
+  # behavior instead of creating avoidable SQLite writer contention.
+  export OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY="${OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY:-1}"
   # Offline checks require a configured root to compile the OC App, but must
   # never inherit live data. Supply one fresh, fully initialized root for this
   # gate; individual tests can still create narrower fixtures within it.

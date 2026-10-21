@@ -365,17 +365,21 @@ function WorkViewTabs({ project, route, current, task, onNavigate }: { readonly 
 
 function ProjectBoardMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const query = route.params.q ?? "";
-  const columns = useTaskBoard(project.slug, query);
+  const selectedId = route.params.task ?? "";
+  // A direct Task route is an object read, not a five-column board read. Load
+  // the complete Task first, then hydrate its surrounding board in the
+  // background. This keeps detail latency independent from board fan-out.
+  const selectedQuery = useQuery({ ...spaceQueries.task(project.slug, selectedId),
+    enabled: Boolean(selectedId) });
+  const columns = useTaskBoard(project.slug, query, !selectedId || !selectedQuery.isPending);
   const loaded = columns.flatMap((column) => column.query.data?.pages.flatMap((value) => value.tasks) ?? []);
-  const loadedSelected = loaded.find((task) => task.id === route.params.task);
-  const selectedQuery = useQuery({ ...spaceQueries.task(project.slug, route.params.task ?? ""),
-    enabled: Boolean(route.params.task && !loadedSelected) });
-  const selectedCandidate = loadedSelected ?? selectedQuery.data;
+  const loadedSelected = loaded.find((task) => task.id === selectedId);
+  const selectedCandidate = selectedQuery.data ?? loadedSelected;
   const selected = selectedCandidate?.dag.role === "root" ? selectedCandidate : undefined;
   const mutation = useMutation({ mutationFn: (request: TaskMutationRequest) => spaceApi.mutateTask(project.slug, request),
     onSuccess: () => invalidateAfterReceipt([queryKeys.space.taskBoard(), queryKeys.space.resource("project", project.slug)]) });
   const [creating, setCreating] = useState(false);
-  if (columns.every((column) => column.query.isPending)) return <PageLoading />;
+  if (columns.every((column) => column.query.isPending) && !selected) return <PageLoading />;
   const firstError = columns.find((column) => column.query.isError)?.query.error;
   const board = `${project.slug}/_work`;
   return <F6BoardTaskObject label="项目工作" state={firstError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
@@ -393,9 +397,9 @@ export function CreateTask({ project, kind = "affair", busy, onCancel, onCreate 
   const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [acceptance, setAcceptance] = useState("");
   const [requestId] = useState(() => crypto.randomUUID());
   const [dependencies, setDependencies] = useState(""); const [brief, setBrief] = useState(""); const [mode, setMode] = useState<"manual" | "automatic">("manual");
-  const runtime = useQuery({ ...runtimeQueries.center(), enabled: mode === "automatic" });
-  const policy = runtime.data?.projects.find((item) => item.project === project);
-  const runner = runtime.data?.runners.find((item) => item.runner_ref === policy?.default_runner_ref);
+  const runtime = useQuery({ ...runtimeQueries.projectReadiness(project), enabled: mode === "automatic" });
+  const policy = runtime.data?.policy;
+  const runner = runtime.data?.runner;
   const criteria = acceptance.split("\n").map((item) => item.trim()).filter(Boolean);
   const dependencyIds = dependencies.split(/[\s,，]+/).map((item) => item.trim().replace(/^#/, "")).filter(Boolean);
   const readiness = !policy?.enabled ? "项目尚未开启自动执行" : policy.workspace?.lifecycle_state === "retired" ? "项目工作区绑定已撤销" : policy.workspace?.verification !== "confirmed" ? "项目工作区尚未确认" : !runner ? "项目尚未选择默认 Agent" : runner.availability !== "ready" ? "默认 Agent 当前不可用" : null;
@@ -469,7 +473,11 @@ function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: 
     setReceipt("权威已确认，执行材料已刷新。");
     void invalidateAfterReceipt(refreshKeys);
   } });
-  const candidates = useQuery({ ...spaceQueries.candidates(project, task.id), enabled: !terminal && query.data?.resources.availability === "available" });
+  // Candidate discovery only serves the unbound state. Once a Task already
+  // owns a Session, the candidate list cannot produce an action and its
+  // authority read only competes with execution control and context refreshes.
+  const candidates = useQuery({ ...spaceQueries.candidates(project, task.id),
+    enabled: !terminal && query.data?.bindings.length === 0 && query.data.resources.availability === "available" });
   const data = query.data;
   return <section className="oc-m5-execution"><header><span>ATTEMPT / SESSION</span><strong>{data?.partial ? "部分可见" : "执行链路"}</strong></header>
     {query.isPending ? <p>正在读取执行事实…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行事实不可达"}</p> : <>
@@ -485,7 +493,7 @@ function ProjectDagMaterial({ page, project, route, onNavigate }: { readonly pag
   const task = route.params.task ?? "";
   const [draft, setDraft] = useState(task);
   useEffect(() => setDraft(task), [task]);
-  const dag = useQuery({ queryKey: queryKeys.space.taskDag(project.slug, task), queryFn: ({ signal }) => spaceApi.taskDag(project.slug, task, signal), enabled: /^\d+$/.test(task), staleTime: 15_000 });
+  const dag = useQuery({ ...spaceQueries.taskDag(project.slug, task), enabled: /^\d+$/.test(task) });
   const selectedId = route.params.sel ?? dag.data?.selected_id ?? task;
   const selected = dag.data?.cards.find((card) => card.id === selectedId);
   const upstream = dag.data?.links.filter((link) => link.child === selectedId).map((link) => link.parent) ?? [];

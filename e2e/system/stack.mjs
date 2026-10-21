@@ -21,8 +21,6 @@ const webNext = join(repo, "cockpit/web-next");
 const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 600, 60, 600);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
 const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
-const prefectStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_PREFECT_STARTUP_TIMEOUT_MS", 90_000, 45_000, 300_000);
-const serviceStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_SERVICE_STARTUP_TIMEOUT_MS", 45_000, 45_000, 300_000);
 const reuseVerifiedBuild = process.env.OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD === "1";
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
 const retentionRecord = join(repo, "output/playwright/system/retained-fixture.json");
@@ -65,6 +63,22 @@ const ports = {
   web: Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10),
   prefect: Number.parseInt(process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395", 10),
 };
+const stackStartupTimeoutMs = Number.parseInt(
+  process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "600000",
+  10,
+);
+if (!Number.isSafeInteger(stackStartupTimeoutMs)
+    || stackStartupTimeoutMs < 120_000
+    || stackStartupTimeoutMs > 600_000) {
+  throw new Error("OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS must be an integer between 120000 and 600000");
+}
+// Building the two frontends happens before Prefect starts. Reserve at most
+// half of the bounded stack budget for a fresh Prefect SQLite migration. This
+// keeps infrastructure cold starts independent from Journey assertion SLAs.
+const prefectStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_PREFECT_STARTUP_TIMEOUT_MS",
+  Math.min(300_000, Math.max(90_000, Math.floor(stackStartupTimeoutMs / 2))), 45_000, 300_000);
+const serviceStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_SERVICE_STARTUP_TIMEOUT_MS",
+  Math.min(120_000, Math.max(45_000, Math.floor(stackStartupTimeoutMs / 5))), 45_000, 300_000);
 const children = [];
 const processTails = new Map();
 const expectedExits = new WeakSet();
@@ -355,8 +369,10 @@ function runInformationTurn(eventId, appBase) {
   children.push({ name, child });
 }
 
-async function waitFor(url, name, child, timeoutMs = 45_000) {
-  const deadline = Date.now() + timeoutMs;
+async function waitFor(url, name, child, timeoutMs = serviceStartupTimeoutMs) {
+  const startedAt = Date.now();
+  const deadline = startedAt + timeoutMs;
+  let nextProgressAt = startedAt + 30_000;
   while (Date.now() < deadline) {
     if (child?.exitCode != null) throw new Error(`${name} exited before health check`);
     try {
@@ -364,6 +380,11 @@ async function waitFor(url, name, child, timeoutMs = 45_000) {
       if (response.ok) return;
     } catch {
       // Startup is expected to refuse connections until the dependency is ready.
+    }
+    if (Date.now() >= nextProgressAt) {
+      const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+      process.stdout.write(`[system-e2e] waiting for ${name} health (${elapsedSeconds}s)\n`);
+      nextProgressAt += 30_000;
     }
     await new Promise((done) => setTimeout(done, 100));
   }

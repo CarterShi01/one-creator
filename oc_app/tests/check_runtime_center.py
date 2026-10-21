@@ -59,6 +59,7 @@ class ControlRepository:
     def policies(self):
         return [ProjectAutomationPolicy(
             project="demo", enabled=True, max_concurrency=2,
+            default_runner_ref="beijing-pi",
             revision=1, created_by="founder", updated_by="founder",
             created_at=NOW, updated_at=NOW,
         )]
@@ -78,6 +79,11 @@ class ProjectWorkspaces:
     def resolve_confirmed(self, project):
         assert project == "demo"
         return SimpleNamespace(workspace_ref="workspace://demo")
+
+    def get_workspace(self, project):
+        assert project == "demo"
+        return {"project": project, "configured": True,
+                "workspace": self.list_workspaces()["workspaces"][0]}
 
     def list_workspace_instances(self, *, machine_ref=None, project=None,
                                  cursor=None, limit=50):
@@ -526,6 +532,11 @@ def check() -> None:
         permissions=frozenset({"automation.manage", "runtime.workbench"}),
     )
     assert member.probe_runner("beijing-pi")["ready"]
+    readiness = member.project_automation_readiness("demo")
+    assert readiness["schema_version"] == "oc.project-automation-readiness/1"
+    assert readiness["ready"] is True
+    assert readiness["policy"]["workspace"]["machine_ref"] == "machine://beijing"
+    assert readiness["runner"]["availability"] == "ready"
 
     observer = application()
     observer.control.actor = lambda: AutomationControlActor(

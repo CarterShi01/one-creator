@@ -12,6 +12,19 @@ test("members relay preserves the server-selected tenant identity", () => {
   assert.match(section, /tenant_id: typeof accounts\.tenant_id === "string" \? accounts\.tenant_id : null/);
 });
 
+test("an unavailable Account authority is never reported as an expired session", () => {
+  const source = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
+  const principalStart = source.indexOf("async function accountPrincipal");
+  const principalEnd = source.indexOf("function tunnelAs", principalStart);
+  const principalSection = source.slice(principalStart, principalEnd);
+  assert.match(principalSection, /error instanceof AccountApiUnreachable\) throw error/);
+
+  const admissionStart = source.indexOf("let principal: Principal | null");
+  const admissionEnd = source.indexOf("if \(OIDC && req\.method", admissionStart);
+  const admissionSection = source.slice(admissionStart, admissionEnd);
+  assert.match(admissionSection, /send\(res, 503, \{ error: "account_api_unreachable"/);
+});
+
 test("session cache coalesces concurrent live lookups", async () => {
   const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 4 });
   let calls = 0;

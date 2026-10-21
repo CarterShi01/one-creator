@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事实", journey({
   id: "J10", area: "system", risk: "high", cases: ["C090", "C091", "C092"], modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page }, testInfo) => {
-  test.setTimeout(mode === "full" ? 300_000 : 90_000);
+  test.setTimeout(300_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

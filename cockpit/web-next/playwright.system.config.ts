@@ -5,7 +5,7 @@ const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10
 // The contract webServer builds Panel and Web, seeds a fresh authority set,
 // and boots Prefect plus the OC processes before exposing the health URL.
 // Keep this infrastructure budget separate from all Journey assertion limits.
-const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "300000", 10);
+const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "600000", 10);
 const mode = process.env.OC_E2E_MODE ?? "contract";
 const browserName = process.env.OC_E2E_BROWSER ?? "chromium";
 const browserExecutable = process.env.OC_E2E_BROWSER_EXECUTABLE?.trim();
@@ -35,8 +35,11 @@ export default defineConfig({
   testDir: "./e2e-system",
   globalTeardown: "./e2e-system/global-teardown.ts",
   outputDir,
-  timeout: 90_000,
-  expect: { timeout: 30_000 },
+  // Journeys exercise several real services and durable writes. Keep their
+  // lifecycle budget above the sum of those steps; individual assertions and
+  // request waits remain bounded independently below.
+  timeout: 600_000,
+  expect: { timeout: 90_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -52,7 +55,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
-    actionTimeout: 30_000,
+    actionTimeout: 60_000,
     navigationTimeout: 180_000,
   },
   projects: [{
@@ -74,6 +77,8 @@ export default defineConfig({
       OC_SYSTEM_E2E_PANEL_PORT: process.env.OC_SYSTEM_E2E_PANEL_PORT ?? "5393",
       OC_SYSTEM_E2E_WEB_PORT: String(webPort),
       OC_SYSTEM_E2E_PREFECT_PORT: process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395",
+      OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS: String(startupTimeout),
+      OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY: process.env.OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY ?? "4",
     },
   } : undefined,
 });

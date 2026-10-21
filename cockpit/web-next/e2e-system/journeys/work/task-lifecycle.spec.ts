@@ -83,7 +83,7 @@ async function authorityHasDependency(page: Page, taskId: string, dependencyId: 
 test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", journey({
   id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page, browser }, testInfo) => {
-  test.setTimeout(mode === "full" ? 600_000 : 480_000);
+  test.setTimeout(600_000);
   const title = mode === "full"
     ? `真人路径：Cockpit Next 系统 E2E ${Date.now()}`
     : "真人路径：交付 Cockpit Next 系统 E2E";

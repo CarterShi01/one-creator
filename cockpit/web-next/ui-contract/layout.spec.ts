@@ -106,6 +106,19 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
 });
 
+test("a direct DAG renders its selected Task without a separate project-index read", async ({ page }) => {
+  let indexReads = 0;
+  await page.route("**/api/space-index?*", (route) => {
+    indexReads += 1;
+    return route.abort();
+  });
+
+  await page.goto("/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305&sel=305");
+  await expect(page.getByRole("heading", { level: 2, name: "DP 状态定义复盘" })).toBeVisible();
+  await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+  expect(indexReads).toBe(0);
+});
+
 test("mobile Team keeps the selected Role page in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=map&kind=team&team_node=role%3Ateam%252Foperator");

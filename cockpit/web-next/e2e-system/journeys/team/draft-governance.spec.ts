@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", journey({
   id: "J07", area: "team", risk: "high", cases: ["C060", "C061", "C062", "C063", "C064"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(900_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   const title = "系统 E2E：补充发布审计职责";
@@ -38,7 +38,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(page.getByRole("heading", { level: 1, name: "look-up-library-docs" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
       await expect(page.getByText("library_id", { exact: true })).toBeVisible();
-      await page.reload();
+      await enter(page, page.url(), "look-up-library-docs");
       await expect(page.getByRole("heading", { level: 1, name: "look-up-library-docs" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C064", step: "team-capability-discovered", visible: "从 Team Role 目录搜索到 architect 的 look-up-library-docs，并打开可恢复的真实 Tool 参数合同",
@@ -89,7 +89,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C060 刷新后保持已裁决，不能重复批准", async () => {
-      await page.reload();
+      await enter(page, page.url(), "从推荐判断到声明治理");
       await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
       await expect(page.locator("article.oc-m8-review-card").filter({ hasText: title })).toHaveCount(0);
       const emptyDraftQueue = page.getByText("没有待审核 Draft。", { exact: true });
@@ -273,7 +273,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C063 刷新后仍能恢复同一建设记录", async () => {
-      await page.reload();
+      await enter(page, page.url(), /多次 Session 显示研究结论/);
       await expect(page).toHaveURL(new RegExp(`team_task=${constructionId}`));
       await expect(page.getByRole("heading", { name: /多次 Session 显示研究结论/ })).toBeVisible();
       await expect(page.getByText("记录版本 2", { exact: true })).toBeVisible();

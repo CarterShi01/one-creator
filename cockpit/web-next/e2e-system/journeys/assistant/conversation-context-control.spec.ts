@@ -64,7 +64,7 @@ test("J13 Founder 从 PC 对话携带消息或执行现场上下文进入同一 
   id: "J13", area: "assistant", risk: "critical", cases: ["C120", "C121"],
   modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page }, testInfo) => {
-  test.setTimeout(mode === "full" ? 300_000 : 150_000);
+  test.setTimeout(300_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

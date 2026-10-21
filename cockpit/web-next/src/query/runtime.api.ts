@@ -1,4 +1,4 @@
-import type { ProjectSessionStartReceipt, ProjectSessionStartRequest, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
+import type { AutomationRunnerView, ProjectAutomationReadinessView, ProjectSessionStartReceipt, ProjectSessionStartRequest, RuntimeCenterPage, RuntimeRunnerMutation, WorkspaceInstancePage } from "@oc/contract/runtime-center";
 import { apiClient } from "./api-client";
 
 export const runtimeApi = {
@@ -19,6 +19,12 @@ export const runtimeApi = {
   runner: (request: RuntimeRunnerMutation) => apiClient.request<Record<string, unknown>>(
     request.action === "create" ? "/runtime/runners" : `/runtime/runners/${encodeURIComponent(request.runner_ref)}`,
     { method: request.action === "create" ? "POST" : "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(request) },
+  ),
+  runnerProbe: (runnerRef: string) => apiClient.get<{ readonly runner: AutomationRunnerView; readonly ready: boolean }>(
+    `/runtime/runners/${encodeURIComponent(runnerRef)}/probe`,
+  ),
+  projectReadiness: (project: string, signal?: AbortSignal) => apiClient.get<ProjectAutomationReadinessView>(
+    `/projects/${encodeURIComponent(project)}/automation-readiness`, signal,
   ),
   automation: (project: string, request: { readonly enabled: boolean; readonly max_concurrency?: number; readonly default_runner_ref?: string; readonly expected_revision?: number }) =>
     apiClient.request<Record<string, unknown>>(`/projects/${encodeURIComponent(project)}/automation`, {

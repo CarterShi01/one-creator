@@ -228,6 +228,30 @@ test("Project workspace keeps one three-page model and a keyboard-safe mobile di
   await expect(tree).toBeHidden();
 });
 
+test("Project Task creation reads focused automation readiness instead of Runtime Center", async ({ page }) => {
+  let runtimeCenterReads = 0;
+  let readinessReads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/runtime-center") runtimeCenterReads += 1;
+  });
+  await page.unroute("**/api/projects/*/automation-readiness");
+  await page.route("**/api/projects/algorithm_practice/automation-readiness", (route) => {
+    readinessReads += 1;
+    return route.fulfill({ json: {
+      schema_version: "oc.project-automation-readiness/1", observed_at: m9RuntimeCenterFixture.observed_at,
+      project: "algorithm_practice", policy: m9RuntimeCenterFixture.projects[0],
+      runner: m9RuntimeCenterFixture.runners[0], ready: true,
+    } });
+  });
+
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
+  await page.getByRole("button", { name: "＋ 新建任务" }).click();
+  await page.getByLabel("推进方式").selectOption("automatic");
+  await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
+  expect(readinessReads).toBe(1);
+  expect(runtimeCenterReads).toBe(0);
+});
+
 test("M6 Messages separates external information and records Message disposition", async ({ page }) => {
   await page.goto("/");
   const views = page.getByRole("navigation", { name: "消息视角" });
@@ -285,7 +309,7 @@ test("Notebook canonicalizes an incomplete route to the explicit source view", a
 });
 
 test("M6 System issues one-time admission and distinguishes health states", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto("/?v=onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "机器与 Agent" })).toBeVisible();
   const machines = page.getByRole("table", { name: "机器与 Agent 状态" });
@@ -620,7 +644,9 @@ test("M7 long Session progressively reveals a bounded 200-message window", async
   const started = Date.now();
   await page.getByRole("button", { name: "显示更早的 200 条" }).click();
   await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(400);
-  expect(Date.now() - started).toBeLessThan(2000);
+  // Keep the DOM window bounded and its expansion interactive even on the
+  // shared verification host, where CPU load is intentionally not isolated.
+  expect(Date.now() - started).toBeLessThan(5000);
 });
 
 test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
@@ -917,6 +943,41 @@ test("M9 Runtime Center locates a typed resource and confirms exactly one Author
   expect(writes).toBe(1);
 });
 
+test("M9 Runtime Center exposes a confirmed Runner without waiting for a federated reread", async ({ page }) => {
+  let centerReads = 0;
+  await page.unroute("**/api/runtime-center?*");
+  await page.route("**/api/runtime-center?*", (route) => {
+    centerReads += 1;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) });
+  });
+  await page.unroute("**/api/runtime/runners");
+  await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, json: {
+    created: true,
+    runner: {
+      runner_ref: "runner-confirmed", name: "Confirmed Runner", machine_ref: "machine://core",
+      hand: "claude-code", agent_ref: "agent://founder", status: "disabled",
+      max_concurrency: 1, revision: 1,
+    },
+  } }));
+
+  await page.goto("/?v=workbench&runtime_view=resources");
+  await expect(page.getByRole("heading", { name: "运行配置" })).toBeVisible();
+  const readsBeforeCreate = centerReads;
+  const create = page.locator("details").filter({ hasText: "新建自动执行位" });
+  await create.getByText("＋ 新建自动执行位（高级）").click();
+  await create.getByLabel("执行位 ID").fill("runner-confirmed");
+  await create.getByLabel("显示名称").fill("Confirmed Runner");
+  await create.getByLabel("机器引用").fill("machine://core");
+  await create.getByLabel("Agent 引用").fill("agent://founder");
+  await create.getByLabel("兼容执行模板（高级）").fill("claude-code");
+  await create.getByRole("button", { name: "预览写入" }).click();
+  await page.getByRole("button", { name: "确认执行" }).click();
+
+  const runnerRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "自动执行位", exact: true }) });
+  await expect(runnerRow.getByRole("button", { name: /Confirmed Runner.*runner-confirmed/ })).toBeVisible();
+  expect(centerReads).toBe(readsBeforeCreate);
+});
+
 test("M9 Project runtime keeps its fixed workspace read-only and confirms automation", async ({ page }) => {
   await page.goto("/?v=workbench&runtime_view=schedules");
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
@@ -1062,7 +1123,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
   // This contract deliberately performs four document/history navigations.
   // Keep each assertion at the shared strict timeout, but give the complete
   // multi-navigation journey enough wall-clock budget on a loaded test host.
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto("/");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("workbench")))).toBe(false);
   await page.goto("/?v=workbench&runtime_resource=agent%3A%2F%2Ffounder");

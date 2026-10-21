@@ -97,6 +97,15 @@ export interface ProjectAutomationPolicyView {
   workspace: ProjectWorkspaceView | null;
 }
 
+export interface ProjectAutomationReadinessView {
+  schema_version: "oc.project-automation-readiness/1";
+  observed_at: string;
+  project: string;
+  policy: ProjectAutomationPolicyView;
+  runner: AutomationRunnerView | null;
+  ready: boolean;
+}
+
 export interface ActiveSessionView {
   ref: string;
   title: string | null;

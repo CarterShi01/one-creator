@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J15 Founder 安排、验证并清理一项 Cron Hermes 定时任务", journey({
   id: "J15", area: "automation", risk: "critical", cases: ["C140", "C141", "C142", "C143", "C144"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

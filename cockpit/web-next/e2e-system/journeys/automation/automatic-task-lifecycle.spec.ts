@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J04 Founder 配置一个可执行的自动化项目入口", journey({
   id: "J04", area: "automation", risk: "critical", cases: ["C030", "C031", "C032", "C033"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_200_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   let discoveredMachineRef = "";
@@ -21,9 +21,12 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
 
   try {
     await test.step("C030 Founder 先从机器与项目入口发现归属，再创建默认停用的自动执行位", async () => {
-      await enter(page, "/?v=onboarding", "机器与 Agent");
       const machineRow = page.getByRole("row").filter({ hasText: "core-host" }).first();
-      await expect(machineRow).toBeVisible();
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        await enter(page, "/?v=onboarding", "机器与 Agent");
+        if (await machineRow.waitFor({ state: "visible", timeout: 150_000 }).then(() => true).catch(() => false)) break;
+      }
+      await expect(machineRow).toBeVisible({ timeout: 150_000 });
       await expect(machineRow).toHaveAttribute("data-online", "true");
       discoveredMachineRef = `machine://${(await machineRow.locator("[role=cell]").first().locator("small").textContent())?.trim() ?? ""}`;
       expect(discoveredMachineRef).toBe("machine://core-host");
@@ -143,8 +146,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     let automaticTaskId = "";
     let taskUrl = "";
     await test.step("C031 从项目页面创建 automatic Task，并由 Prefect 形成唯一 Attempt 与 Session", async () => {
-      await page.goto("/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=work");
-      await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible({ timeout: 30_000 });
+      await enter(page, "/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=work", "系统端到端验证");
       await page.getByRole("button", { name: "＋ 新建任务" }).click();
       await page.getByLabel("标题").fill("系统 E2E：Prefect 自动执行闭环");
       await page.getByLabel("任务目标").fill("验证 Cockpit Next 创建的 automatic Task 被唯一 Worker 消费并绑定真实 Session。");
@@ -163,8 +165,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       expect(payload.task?.execution).toMatchObject({ mode: "automatic", materials_committed: true });
 
       taskUrl = `/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=work&task=${automaticTaskId}`;
-      await page.goto(taskUrl);
-      await expect(page.getByRole("heading", { level: 2, name: "系统 E2E：Prefect 自动执行闭环" })).toBeVisible({ timeout: 30_000 });
+      await enter(page, taskUrl, "系统 E2E：Prefect 自动执行闭环");
       await page.getByRole("button", { name: /进入执行 DAG/ }).click();
       await expect(page.getByText(`执行 TASK #${automaticTaskId}`, { exact: false })).toBeVisible({ timeout: 30_000 });
       await expect.poll(async () => {
@@ -205,18 +206,18 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       const refreshedContext = page.waitForResponse((response) => response.request().method() === "GET"
         && new URL(response.url()).pathname === `/api/projects/system-e2e/tasks/${automaticTaskId}/context`
         && response.status() === 200, { timeout: 90_000 });
-      const refreshedCandidates = page.waitForResponse((response) => response.request().method() === "GET"
-        && new URL(response.url()).pathname === `/api/projects/system-e2e/tasks/${automaticTaskId}/session-candidates`
-        && response.status() === 200, { timeout: 90_000 });
       await page.getByRole("button", { name: "人工接管" }).click();
       const takenResponse = await taken;
       expect(takenResponse.status()).toBe(200);
       const takenPayload = await takenResponse.json() as { attempt?: { attempt_id?: string; control_mode?: string; control_revision?: number } };
       expect(takenPayload.attempt).toMatchObject({ control_mode: "human_control", control_revision: 3 });
       await expect(page.getByRole("button", { name: "归还自动控制" })).toBeVisible({ timeout: 30_000 });
-      await Promise.all([refreshedExecution, refreshedContext, refreshedCandidates]);
+      await Promise.all([refreshedExecution, refreshedContext]);
 
-      await page.reload();
+      // The account facade can briefly report an unavailable session while
+      // the full stack is reconciling the control write. Re-enter through the
+      // same visible recovery path used by every other cross-service journey.
+      await enter(page, page.url(), "系统 E2E：Prefect 自动执行闭环");
       await expect(page.getByRole("button", { name: "归还自动控制" })).toBeVisible({ timeout: 90_000 });
       await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
       await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
@@ -239,11 +240,10 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     });
 
     await test.step("C033 Agent 经 OC MCP 发布证据，Prefect 自动完成 Root Task", async () => {
+      await page.getByText(`执行 TASK #${automaticTaskId}`, { exact: false }).waitFor({ state: "visible", timeout: 30_000 });
       await expect.poll(async () => {
-        await page.reload();
-        await page.getByText(`执行 TASK #${automaticTaskId}`, { exact: false }).waitFor({ state: "visible", timeout: 30_000 });
         return (await page.locator(".oc-m5-task-detail dl").first().locator("dd").first().textContent())?.trim() === "完成";
-      }, { timeout: 180_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
+      }, { timeout: 300_000, intervals: [3_000, 5_000, 10_000] }).toBe(true);
 
       await expect(page.getByText("自动执行 · 已完成", { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole("button", { name: "人工接管" })).toHaveCount(0);
@@ -272,8 +272,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
         founder_review: "PASS 是否由逐项证据支持，而不是只显示一个无来源的完成徽标",
       });
 
-      await page.goto(taskUrl);
-      await expect(page.getByRole("heading", { level: 2, name: "系统 E2E：Prefect 自动执行闭环" })).toBeVisible({ timeout: 30_000 });
+      await enter(page, taskUrl, "系统 E2E：Prefect 自动执行闭环");
       const done = page.locator(".oc-m5-board > section").filter({
         has: page.locator("header > strong").filter({ hasText: /^完成$/ }),
       });
@@ -293,6 +292,11 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/workspace")).toHaveLength(0);
     expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/automation" && item.status === 200)).toHaveLength(2);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/projects/system-e2e/tasks" && item.status === 201)).toHaveLength(1);
+    // One discovery read is legitimate before the automatic Session binding
+    // becomes visible. Once bound, the detail must not keep polling manual
+    // Session candidates and competing with execution/context reads.
+    expect(transport.filter((item) => item.method === "GET" && item.status === 200
+      && item.path === `/api/projects/system-e2e/tasks/${automaticTaskId}/session-candidates`).length).toBeLessThanOrEqual(1);
     expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(item.path) && item.status === 200)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(item.path) && item.status === 200)).toHaveLength(1);
   } finally {

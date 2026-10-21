@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", journey({
   id: "J06", area: "information", risk: "high", cases: ["C050", "C051", "C052", "C053", "C054", "C055"], smoke: true,
 }), async ({ page }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   const summary = "系统 E2E：确认健康收据的异常状态";

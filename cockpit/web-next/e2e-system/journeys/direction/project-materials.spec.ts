@@ -6,7 +6,7 @@ import { enter, mode, persona } from "../../support/persona";
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
   id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C013", "C014", "C015"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);

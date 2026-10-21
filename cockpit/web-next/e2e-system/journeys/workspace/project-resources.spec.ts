@@ -17,7 +17,7 @@ function contentEntries(page: Page, name: string) {
 test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭环", journey({
   id: "J08", area: "workspace", risk: "high", cases: ["C070", "C071", "C072", "C073", "C074"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page }, testInfo) => {
-  test.setTimeout(mode === "full" ? 600_000 : 240_000);
+  test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   const suffix = mode === "full" ? Date.now().toString(36) : "contract";

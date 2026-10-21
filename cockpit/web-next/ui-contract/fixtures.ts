@@ -257,6 +257,16 @@ export const m9RuntimeCenterFixture = {
 
 export async function mockM9WorkbenchApi(page: Page) {
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await page.route("**/api/projects/*/automation-readiness", (route) => {
+    const project = new URL(route.request().url()).pathname.split("/")[3] ?? "";
+    const policy = m9RuntimeCenterFixture.projects.find((row) => row.project === project)
+      ?? { project, session_ready: false, enabled: false, max_concurrency: 1, default_runner_ref: null, revision: 0, workspace: null };
+    const runner = m9RuntimeCenterFixture.runners.find((row) => row.runner_ref === policy.default_runner_ref) ?? null;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
+      schema_version: "oc.project-automation-readiness/1", observed_at: m9RuntimeCenterFixture.observed_at,
+      project, policy, runner, ready: Boolean(policy.enabled && runner?.availability === "ready"),
+    }) });
+  });
   await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     count: 2, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
       workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,

@@ -22,6 +22,15 @@ export const spaceQueries = {
     queryKey: queryKeys.space.taskDag(project, taskId),
     queryFn: ({ signal }) => spaceApi.taskDag(project, taskId, signal),
     staleTime: 5_000,
+    // The DAG owns the Task status shown in the detail pane. Keep an active
+    // affair fresh without reloading the whole application, then stop polling
+    // once the root reaches a terminal state.
+    refetchInterval: (query) => {
+      const graph = query.state.data;
+      const root = graph?.cards.find((card) => card.id === graph.root_id);
+      return root?.status === "done" || root?.status === "archived" ? false : 10_000;
+    },
+    refetchIntervalInBackground: false,
   }),
   taskRecords: (project: string, query = "") => ({
     queryKey: queryKeys.space.taskRecords(project, query), initialPageParam: "",

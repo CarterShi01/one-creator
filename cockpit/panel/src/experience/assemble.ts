@@ -56,6 +56,15 @@ export type ExperienceResource = "projects" | "focus"
   | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "notebook"
   | "records" | "storage" | "infra";
 
+export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
+
+/** Read only the authorities consumed by one Space object surface. */
+export function spaceObjectResources(kind: SpaceResourceKind): readonly ExperienceResource[] {
+  if (kind === "project") return ["projects"];
+  if (kind === "infra") return ["infra"];
+  return ["projects", "team", "team_resources", "team_drafts", "team_ops"];
+}
+
 export async function assembleAuthorityReadSet(
   options: TunnelOptions,
   permissions: ReadonlySet<string>,

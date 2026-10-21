@@ -109,8 +109,13 @@ test("J14 Founder 在手机消息、聊天与共享 Session 间保持同一控�
     await test.step("C133 语音不可用时诚实关闭，文字控制不受阻", async () => {
       const voice = page.getByRole("button", { name: "按住说话" });
       await expect(voice).toBeDisabled();
-      await expect(page.getByLabel("发送给 Resident Hermes")).toBeEnabled();
-      await expect(page.getByRole("button", { name: "发送" })).toBeDisabled();
+      const composer = page.getByLabel("发送给 Resident Hermes");
+      const textAction = page.getByRole("button", { name: /^(发送|补充)$/ });
+      await expect(composer).toBeEnabled();
+      await composer.fill("文字控制仍可使用");
+      await expect(textAction).toBeEnabled();
+      await composer.fill("");
+      await expect(textAction).toBeDisabled();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C133", step: "speech-unavailable-fails-closed",
         visible: "隔离环境未配置语音 Provider 时，按住说话明确不可操作；同一页面的文字指令仍可使用。",

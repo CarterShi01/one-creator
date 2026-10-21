@@ -20,7 +20,12 @@ import {
   type Principal,
 } from "./principal.js";
 import { fetchOcApp, postOcApp, tunnelOptions, TunnelRejected, TunnelUnreachable } from "./tunnel.js";
-import { assembleAuthorityReadSet, type ExperienceResource } from "./experience/assemble.js";
+import {
+  assembleAuthorityReadSet,
+  spaceObjectResources,
+  type ExperienceResource,
+  type SpaceResourceKind,
+} from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { boundedText, resourcePath, MAX_RESOURCE_WRITE_BYTES,
   projectIntentReadRequest, projectResourceReadRequest } from "./authority.js";
@@ -193,7 +198,11 @@ async function accountPrincipal(cookie: string | null): Promise<Principal | null
       ? doc.projects.filter((project): project is string => typeof project === "string")
       : [];
     return principalOf(user, projects, cookie);
-  } catch {
+  } catch (error) {
+    // An unreachable Account authority is not evidence that a signed session
+    // expired. Keep admission fail-closed, but preserve the operational truth
+    // so the client can reconnect instead of erasing the user's session state.
+    if (error instanceof AccountApiUnreachable) throw error;
     return null;
   }
 }
@@ -367,11 +376,19 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   const wantsLogin = true;
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
-  let principal = await accountPrincipal(cookie);
-  if (principal === null && config.loginBypass && config.bypassCredential) {
-    // Test-only bypass still resolves through the live Account projection; the
-    // Panel never carries a second copy of the permission catalog.
-    principal = await accountPrincipal(config.bypassCredential);
+  let principal: Principal | null;
+  try {
+    principal = await accountPrincipal(cookie);
+    if (principal === null && config.loginBypass && config.bypassCredential) {
+      // Test-only bypass still resolves through the live Account projection; the
+      // Panel never carries a second copy of the permission catalog.
+      principal = await accountPrincipal(config.bypassCredential);
+    }
+  } catch (error) {
+    if (error instanceof AccountApiUnreachable) {
+      return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
+    }
+    return send(res, 502, { error: "account_projection_unavailable" });
   }
 
   if (OIDC && req.method === "GET" && path === OIDC.authorizePath) {
@@ -783,9 +800,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     try {
       const projectResource = resourceRead[1] === "project";
       const identityOnly = projectResource && url.searchParams.get("scope") === "identity";
-      const value = await readAuthorityResources(principal, projectResource ? ["projects"] : [
-        "projects", "team", "team_resources", "team_drafts", "team_ops", "infra",
-      ]);
+      const value = await readAuthorityResources(principal,
+        spaceObjectResources(resourceRead[1] as SpaceResourceKind));
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
       if (projectResource && !identityOnly) {
         let graph: unknown = null;
@@ -940,6 +956,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  const runtimeRunnerProbe = /^\/api\/runtime\/runners\/([A-Za-z0-9][A-Za-z0-9._~-]{0,127})\/probe$/.exec(path);
+  if (req.method === "GET" && runtimeRunnerProbe) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/automation/runner/probe?runner_ref=${encodeURIComponent(runtimeRunnerProbe[1])}`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 502;
+      return send(res, status, { error: "runner_probe_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const runtimeRunner = /^\/api\/runtime\/runners\/([A-Za-z0-9][A-Za-z0-9._~-]{0,127})$/.exec(path);
   if ((req.method === "POST" && path === "/api/runtime/runners")
       || (req.method === "PATCH" && runtimeRunner)) {
@@ -969,6 +1002,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       const status = error instanceof TunnelRejected ? error.status : 422;
       return send(res, status === 409 ? 409 : 422, { error: "runner_mutation_rejected",
+        detail: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const projectAutomationReadiness = /^\/api\/projects\/([A-Za-z0-9._~-]{1,128})\/automation-readiness$/.exec(path);
+  if (req.method === "GET" && projectAutomationReadiness) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/automation/project/readiness?project=${encodeURIComponent(projectAutomationReadiness[1])}`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 502;
+      return send(res, status, { error: "project_automation_readiness_unavailable",
         detail: error instanceof Error ? error.message : String(error) });
     }
   }

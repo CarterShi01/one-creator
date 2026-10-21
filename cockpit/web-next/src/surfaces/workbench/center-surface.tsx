@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
-import type { ProjectAutomationPolicyView, RuntimeCenterPage, WorkspaceInstanceView } from "@oc/contract/runtime-center";
+import type { AutomationRunnerView, ProjectAutomationPolicyView, RuntimeCenterPage, WorkspaceInstanceView } from "@oc/contract/runtime-center";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { queryKeys, runtimeApi, runtimeQueries } from "@/query";
@@ -17,6 +17,77 @@ function sameRef(left: string, right: string): boolean { return normalizeRef(lef
 function receipt(value: Record<string, unknown>): string {
   const audit = value.audit && typeof value.audit === "object" ? value.audit as Record<string, unknown> : null;
   return String(audit?.receipt_id ?? audit?.state ?? value.receipt_id ?? "Authority confirmed");
+}
+function record(value: unknown): Record<string, unknown> | undefined {
+  return value != null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown> : undefined;
+}
+function runnerReceipt(page: RuntimeCenterPage, value: Record<string, unknown>): AutomationRunnerView | undefined {
+  const source = record(value.runner);
+  if (!source) return undefined;
+  const runnerRef = typeof source.runner_ref === "string" ? source.runner_ref : "";
+  const status = source.status;
+  if (!runnerRef || status !== "enabled" && status !== "draining" && status !== "disabled") return undefined;
+  const previous = page.runners.find((row) => row.runner_ref === runnerRef);
+  const agentRef = String(source.agent_ref ?? previous?.agent_ref ?? "");
+  const agent = page.resources.agents.find((row) => normalizeRef(row.ref) === normalizeRef(agentRef));
+  const availability = source.availability;
+  return {
+    runner_ref: runnerRef,
+    name: String(source.name ?? previous?.name ?? runnerRef),
+    machine_ref: String(source.machine_ref ?? previous?.machine_ref ?? ""),
+    hand: String(source.hand ?? previous?.hand ?? ""),
+    agent_ref: agentRef,
+    status,
+    availability: availability === "ready" || availability === "unavailable"
+      || availability === "draining" || availability === "disabled"
+      ? availability : previous?.availability ?? (status === "enabled" ? "unavailable" : status),
+    availability_reasons: Array.isArray(source.availability_reasons)
+      ? source.availability_reasons.map(String) : previous?.availability_reasons ?? [],
+    max_concurrency: Number(source.max_concurrency ?? previous?.max_concurrency ?? 1),
+    active_count: Number(source.active_count ?? previous?.active_count ?? 0),
+    resolved_host_ref: typeof source.resolved_host_ref === "string"
+      ? source.resolved_host_ref : previous?.resolved_host_ref ?? null,
+    resolved_agent_harness: typeof source.resolved_agent_harness === "string"
+      ? source.resolved_agent_harness : previous?.resolved_agent_harness ?? agent?.harness ?? null,
+    revision: Number(source.revision ?? previous?.revision ?? 1),
+  };
+}
+function policyReceipt(page: RuntimeCenterPage, value: Record<string, unknown>): ProjectAutomationPolicyView | undefined {
+  const source = record(value.policy);
+  if (!source) return undefined;
+  const project = typeof source.project === "string" ? source.project : "";
+  const previous = page.projects.find((row) => row.project === project);
+  if (!project || typeof source.enabled !== "boolean") return undefined;
+  return {
+    project,
+    enabled: source.enabled,
+    max_concurrency: Number(source.max_concurrency ?? previous?.max_concurrency ?? 1),
+    default_runner_ref: typeof source.default_runner_ref === "string"
+      ? source.default_runner_ref : source.default_runner_ref === null ? null : previous?.default_runner_ref ?? null,
+    revision: Number(source.revision ?? previous?.revision ?? 1),
+    session_ready: previous?.session_ready ?? false,
+    workspace: previous?.workspace ?? null,
+  };
+}
+function reconcileRuntimeReceipt(current: InfiniteData<RuntimeCenterPage, string> | undefined,
+                                 value: Record<string, unknown>): InfiniteData<RuntimeCenterPage, string> | undefined {
+  if (!current) return current;
+  return { ...current, pages: current.pages.map((page) => {
+    const runner = runnerReceipt(page, value);
+    const policy = policyReceipt(page, value);
+    const runners = runner
+      ? [...page.runners.filter((row) => row.runner_ref !== runner.runner_ref), runner]
+      : page.runners;
+    const projects = policy
+      ? page.projects.map((row) => row.project === policy.project ? policy : row)
+      : page.projects;
+    return { ...page, runners, projects, summary: { ...page.summary,
+      total_runners: runners.length,
+      available_runners: runners.filter((row) => row.availability === "ready").length,
+      automation_projects: projects.filter((row) => row.enabled).length,
+    } };
+  }) };
 }
 function resourcesOf(page: RuntimeCenterPage): RuntimeResource[] {
   return [
@@ -365,7 +436,18 @@ function LiveSessions({ page, onNavigate, onEnd, hasMore, loadingMore, onMore }:
 
 export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const center = useInfiniteQuery(runtimeQueries.centerPages()); const client = useQueryClient(); const [query, setQuery] = useState(""); const [kind, setKind] = useState<"all" | ResourceKind>("all"); const [limit, setLimit] = useState(250); const [pending, setPending] = useState<PendingAction | null>(null); const [lastReceipt, setLastReceipt] = useState(""); const [startOpen, setStartOpen] = useState(false);
-  const mutation = useMutation({ mutationFn: (action: PendingAction) => action.run(), onSuccess: async (value) => { setLastReceipt(receipt(value)); setPending(null); await client.invalidateQueries({ queryKey: queryKeys.runtime.all }); } });
+  const mutation = useMutation({ mutationFn: (action: PendingAction) => action.run(), onSuccess: async (value) => {
+    setLastReceipt(receipt(value)); setPending(null);
+    const reconcile = (next: Record<string, unknown>) => client.setQueryData<InfiniteData<RuntimeCenterPage, string>>(
+      queryKeys.runtime.centerPages(), (current) => reconcileRuntimeReceipt(current, next),
+    );
+    reconcile(value);
+    await client.invalidateQueries({ queryKey: queryKeys.runtime.all, refetchType: "none" });
+    const runner = record(value.runner);
+    if (runner?.status === "enabled" && typeof runner.runner_ref === "string") {
+      try { reconcile(await runtimeApi.runnerProbe(runner.runner_ref)); } catch { /* The conservative unavailable state remains visible. */ }
+    }
+  } });
   const page = useMemo(() => { const data = center.data; const first = data?.pages[0]; if (!data || !first) return undefined; const sessions = [...new Map(data.pages.flatMap((item) => item.sessions).map((item) => [item.ref, item])).values()]; return { ...first, sessions, session_next_cursor: data.pages.at(-1)?.session_next_cursor ?? null }; }, [center.data]);
   const resources = useMemo(() => page ? resourcesOf(page) : [], [page]);
   const filtered = useMemo(() => { const q = query.trim().toLocaleLowerCase(); return resources.filter((row) => (kind === "all" || row.kind === kind) && (!q || `${row.title} ${row.ref} ${row.state} ${row.relation}`.toLocaleLowerCase().includes(q))); }, [resources, kind, query]);
