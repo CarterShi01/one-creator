@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from oc_app.modules.project.api import ProjectAPI
@@ -275,10 +276,9 @@ class AccountApplication:
         def issue(row: dict) -> dict:
             owner = str(row["approved_by"])
             machine_ref = str(row["machine_ref"])
-            machine_id = machine_ref.removeprefix("machine://")
-            label = (machine_id[:40].rstrip("._-") or "machine") + "-client"
             credential = self.credentials.issue(
-                label, owner=owner, engine="client", kind="client"
+                client_credential_label(machine_ref), owner=owner, engine="client",
+                kind="client", machine_ref=machine_ref,
             )
             project_hint = str(row.get("project_hint") or "")
             return {
@@ -299,5 +299,35 @@ class AccountApplication:
             authorization_code, code_verifier, issue
         )
 
+    def machine_enrolled(self, owner: str, machine_ref: str) -> bool:
+        """Whether ``owner`` approved this Machine and its client credential is live.
 
-__all__ = ["AccountApplication"]
+        Device authorization rows are pruned after use, so the durable evidence
+        is the client credential the approval issued.  Credentials issued before
+        they recorded ``machine_ref`` are matched by their deterministic label.
+        """
+        who = str(owner or "").removeprefix("principal://")
+        machine = str(machine_ref or "").strip()
+        if not who or not machine.startswith("machine://"):
+            return False
+        legacy_label = client_credential_label(machine)
+        now = datetime.now(timezone.utc)
+        for row in self.credentials.list_for_owner(who):
+            if row.get("kind") != "client" or row.get("revoked"):
+                continue
+            expires = row.get("expires_at")
+            if expires and datetime.fromisoformat(str(expires).replace("Z", "+00:00")) <= now:
+                continue
+            recorded = row.get("machine_ref")
+            if recorded == machine or (not recorded and row.get("label") == legacy_label):
+                return True
+        return False
+
+
+def client_credential_label(machine_ref: str) -> str:
+    """The client credential label device authorization issues for a Machine."""
+    machine_id = str(machine_ref).removeprefix("machine://")
+    return (machine_id[:40].rstrip("._-") or "machine") + "-client"
+
+
+__all__ = ["AccountApplication", "client_credential_label"]

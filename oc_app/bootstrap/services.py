@@ -449,7 +449,12 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             project_exists=self._project_exists,
-            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
+            # A Workspace Machine is either declared infrastructure or a
+            # device-authorized Client Machine of the caller.
+            machine_exists=lambda ref: (
+                ref in self.machine_declarations.machine_refs()
+                or self.account_api.machine_enrolled(self.caller().principal_id, ref)
+            ),
             clock=self.clock,
             binding_evidence=self.project_binding_repository.applied_receipt,
             revoke_binding_evidence=(
@@ -464,7 +469,10 @@ class ApplicationServices:
                     )
                 ) else None
             ),
-            runtime_machine_owned=self._runtime_machine_owned_by_principal,
+            runtime_machine_owned=lambda principal_id, machine_ref: (
+                self._runtime_machine_owned_by_principal(principal_id, machine_ref)
+                or self.account_api.machine_enrolled(principal_id, machine_ref)
+            ),
             access_authorize=self._authorize_project_access,
             audit=self._audit_automation_control,
         )

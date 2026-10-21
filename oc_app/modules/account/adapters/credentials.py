@@ -24,6 +24,7 @@ def configure_project_api(api: object) -> None:
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 ENGINES = frozenset({"cc", "codex", "hermes", "mcp", "client"})
 KINDS = frozenset({"hand", "architecture", "bootstrap", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
@@ -82,11 +83,16 @@ def _active(row: dict, now: datetime | None = None) -> bool:
 
 def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
           ttl_seconds: int | None = None, projects: list[str] | tuple[str, ...] | None = None,
-          selected: Path | None = None) -> dict:
+          machine_ref: str | None = None, selected: Path | None = None) -> dict:
     name, who, adapter, credential_kind = str(label).strip(), str(owner).strip(), str(engine).lower(), str(kind).lower()
     if not LABEL.fullmatch(name): raise ValueError("invalid_label")
     if adapter not in ENGINES: raise ValueError("invalid_engine")
     if credential_kind not in KINDS: raise ValueError("invalid_credential_kind")
+    # A client credential issued by device authorization names the Machine it
+    # enrolled; it is that Machine's ownership evidence while it stays live.
+    machine = str(machine_ref or "").strip()
+    if machine and (credential_kind != "client" or not MACHINE_REF.fullmatch(machine)):
+        raise ValueError("invalid_machine_ref")
     account = users.get(who)
     if not account or account.get("status") != "active": raise PermissionError("active Account owner required")
     ttl = None
@@ -104,11 +110,14 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
                 row["revoked"] = True
         token = "oc_" + credential_kind + "_" + secrets.token_urlsafe(32)
         now = _now()
-        rows.append({"label": name, "hash": _hash(token), "owner": who, "engine": adapter,
-                     "kind": credential_kind, "issued_at": _iso(now),
-                     "projects": selected_projects,
-                     "expires_at": _iso(now + timedelta(seconds=ttl)) if ttl else None,
-                     "revoked": False})
+        row = {"label": name, "hash": _hash(token), "owner": who, "engine": adapter,
+               "kind": credential_kind, "issued_at": _iso(now),
+               "projects": selected_projects,
+               "expires_at": _iso(now + timedelta(seconds=ttl)) if ttl else None,
+               "revoked": False}
+        if machine:
+            row["machine_ref"] = machine
+        rows.append(row)
         _save(rows, target)
     return {"ok": True, "label": name, "engine": adapter, "kind": credential_kind,
             "projects": selected_projects,
@@ -145,7 +154,7 @@ def register_provisioned(token: str, **facts) -> None:
 
 
 def list_for_owner(owner: str, *, selected: Path | None = None) -> list[dict]:
-    return [{key: row.get(key) for key in ("label", "engine", "kind", "issued_at", "expires_at", "last_seen", "revoked")}
+    return [{key: row.get(key) for key in ("label", "engine", "kind", "issued_at", "expires_at", "last_seen", "revoked", "machine_ref")}
             for row in _load(selected) if row.get("owner") == owner]
 
 

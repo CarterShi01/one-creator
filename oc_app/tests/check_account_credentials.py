@@ -6,9 +6,13 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from oc_app.modules.account.adapters import credentials, users
+from oc_app.modules.account.application.service import (
+    AccountApplication, client_credential_label,
+)
 from oc_app.modules.project.adapters.declarations import catalog as project_declarations
 
 
@@ -59,6 +63,35 @@ def main() -> int:
         generic_principal = credentials.verify(generic_mcp["token"], selected=ledger)
         assert generic_principal and generic_principal.claims["engine"] == "mcp"
         assert "oc:mcp" in generic_principal.scopes
+        # A device-authorized Machine belongs to its approver while the client
+        # credential it was issued stays live.
+        ownership = AccountApplication(
+            accounts=None, project_api=None, actor=None, session_tokens=None,
+            device_authorizations=None,
+            credentials=SimpleNamespace(
+                list_for_owner=lambda owner: credentials.list_for_owner(owner, selected=ledger)
+            ),
+        )
+        enrolled = credentials.issue(
+            client_credential_label("machine://laptop-1"), owner="alice", kind="client",
+            engine="client", machine_ref="machine://laptop-1", selected=ledger,
+        )
+        assert ownership.machine_enrolled("alice", "machine://laptop-1")
+        assert ownership.machine_enrolled("principal://alice", "machine://laptop-1")
+        assert not ownership.machine_enrolled("bob", "machine://laptop-1")
+        assert not ownership.machine_enrolled("alice", "machine://laptop-2")
+        credentials.issue(client_credential_label("machine://old-box"), owner="alice",
+                          kind="client", engine="client", selected=ledger)
+        assert ownership.machine_enrolled("alice", "machine://old-box"), "pre-record credential"
+        assert credentials.revoke(enrolled["label"], owner="alice", kind="client", selected=ledger)
+        assert not ownership.machine_enrolled("alice", "machine://laptop-1")
+        try:
+            credentials.issue("hand-x", owner="alice", machine_ref="machine://laptop-1",
+                              selected=ledger)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a hand credential claimed a Machine")
         legacy = Path(temporary) / "legacy.json"
         legacy.write_text(json.dumps([{"label": "old", "hash": "a" * 64,
                                       "owner": "alice", "engine": "cc", "revoked": False}]))
