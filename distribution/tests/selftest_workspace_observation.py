@@ -58,6 +58,10 @@ def main() -> int:
         assert seen["body"]["root_fingerprint"] == hashlib.sha256(
             str(project.resolve()).encode(),
         ).hexdigest()
+        # A development Machine without the Omnigent Host still observes its root.
+        os.environ.pop("OC_OMNIGENT_SERVER_URL", None)
+        observe_current_workspace(nested, client_root=client, transport=transport)
+        assert seen["body"]["provider_host_ref"] is None
 
         (project / ".oc").mkdir()
         (project / ".oc" / "project").write_text("algorithm-practice\n")

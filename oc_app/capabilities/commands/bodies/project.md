@@ -40,8 +40,16 @@ Goal、Area、Memory 或 Knowledge 需求都不要创建平行对象：需要结
 1. 运行 `~/.local/bin/oc project inspect --root "<选定目录>"`，目录身份字段不得猜测。
 2. 展示 Project、canonical root 和完整 BIND 预演，等明确确认。
 3. 以确认内容的 canonical JSON sha256 作为 `request_digest` 调 `project/issue-project-binding`。
-4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --root "<选定目录>"`；ticket 不显示、不落项目文件。
+4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --target <target_id> --root "<选定目录>"`，
+   `target_id` 与第 3 步签发时相同；ticket 不显示、不落项目文件。
 5. 回读 Project Workspace。结果不确定时复用同一 ticket 恢复，不重新签发。
+
+`apply` 输出 `{"binding", "workspace"}`：
+
+- 退出码 0：按 `workspace.route.state` 说明自动化在哪里跑；带 `proposal` 表示现有自动化目录已不可用，
+  问用户是否切换，同意后才按 `proposal` 调 `project/select-project-workspace`。
+- 退出码 3：binding 已生效、Workspace 登记失败；按 `workspace.error` 修复后用同一 ticket 重跑。
+- `OC gateway does not forward …`：网关落后于 Client，需重新部署网关，Agent 无法自行修复。
 
 `sync` 只用于已有锚；不得直接写 `.oc/project`、`.oc/project.json`、`CLAUDE.md`、`AGENTS.md` 或 `SOUL.md`。
 

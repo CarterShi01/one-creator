@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from distribution.client.connection import ConnectionRegistry
+from distribution.client.connection import ConnectionRegistry, canonical_hand
 from distribution.client.state import ClientLayout
 from distribution.client.workspace_observation import observe_current_workspace
 
@@ -19,9 +19,11 @@ from .apply import ProjectBindingApplier
 from .manifest import inspect_local_state
 
 
-def _token(layout: ClientLayout) -> str:
+def _hand(layout: ClientLayout, target: str | None) -> str:
+    # The ticket was issued for one target; use that Hand's credential rather
+    # than guessing when several Agents are connected on this machine.
     connections = ConnectionRegistry(layout)
-    return connections.token(connections.default_hand())
+    return canonical_hand(target) if target else connections.default_hand()
 
 
 def _request(url: str, token: str, *, body: dict | None = None) -> dict:
@@ -54,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     apply = sub.add_parser("apply")
     apply.add_argument("--ticket", required=True)
     apply.add_argument("--root", default=os.getcwd())
+    apply.add_argument("--target", default="",
+                       help="the target_id the ticket was issued for")
     apply.add_argument("--app-base", default=os.environ.get("OC_APP_BASE_URL", ""))
     args = parser.parse_args(argv)
     if args.command == "inspect":
@@ -73,9 +77,13 @@ def main(argv: list[str] | None = None) -> int:
             app_base = (layout.root / "app-base-url").read_text(encoding="utf-8").strip()
         except FileNotFoundError as error:
             raise RuntimeError("OC App endpoint is missing; run /oc repair in the Agent") from error
-    token = _token(layout)
+    hand = _hand(layout, args.target or None)
+    token = ConnectionRegistry(layout).token(hand)
     base = app_base.rstrip("/")
     envelope = _request(base + "/v1/project-binding?" + urllib.parse.urlencode({"ticket": args.ticket}), token)
+    if envelope["manifest"]["target_id"] != hand:
+        raise RuntimeError(f"binding ticket was issued for {envelope['manifest']['target_id']}, "
+                           f"not {hand}; pass --target {envelope['manifest']['target_id']}")
     if envelope.get("state") == "applied":
         confirmed = envelope["receipt"]
     else:
