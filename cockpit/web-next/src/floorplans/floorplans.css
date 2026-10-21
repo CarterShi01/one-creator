@@ -163,8 +163,8 @@
   .oc-floorplan[data-floorplan] .oc-floorplan__canvas { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); padding: var(--oc-space-3); }
   .oc-floorplan__main { display: block; min-height: 50dvh; }
   .oc-floorplan__primary { min-height: 50dvh; }
-  .oc-floorplan[data-has-secondary="true"]:not([data-selection-active="true"]) .oc-floorplan__primary { display: none; }
-  .oc-floorplan[data-has-secondary="true"][data-selection-active="true"] .oc-floorplan__secondary { display: none; }
+  .oc-floorplan[data-has-secondary="true"]:not([data-selection-active="true"]):not([data-secondary-selection-active="true"]) .oc-floorplan__primary { display: none; }
+  .oc-floorplan[data-has-secondary="true"]:is([data-selection-active="true"], [data-secondary-selection-active="true"]) .oc-floorplan__secondary { display: none; }
   .oc-floorplan[data-detail-open="true"][data-detail-route="true"][data-selection-active="true"]:not([data-has-secondary="true"]) .oc-floorplan__main { display: none; }
   .oc-floorplan[data-detail-open="true"] .oc-floorplan__detail,
   .oc-floorplan[data-detail-open="true"][data-detail-presentation="drawer"] .oc-floorplan__detail {

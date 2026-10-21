@@ -406,17 +406,40 @@ class TaskAutomationApplication:
         try:
             self.suspend_flow(attempt.prefect_flow_run_ref, attempt.attempt_id)
         except Exception:
-            self.repository.update_control(
-                requested, mode="automation_control",
-                expected_revision=requested.control_revision, updated_at=self.clock(),
-            )
+            # Never overwrite a newer CAS when the owning Flow accepted human
+            # control just before the Prefect acknowledgement read failed.
+            current = self._attempt(attempt_id)
+            if current.control_mode == "takeover_requested":
+                self.repository.update_control(
+                    current, mode="automation_control",
+                    expected_revision=current.control_revision, updated_at=self.clock(),
+                )
             raise
+        current = self._attempt(attempt_id)
+        if current.control_mode == "takeover_requested":
+            # Alternate adapters may synchronously suspend the Flow. The
+            # production adapter returns after confirm_takeover() has landed.
+            controlled = self.confirm_takeover(attempt_id)
+        elif current.control_mode == "human_control":
+            controlled = current
+        else:
+            raise RuntimeError("Attempt takeover changed while Prefect was suspending")
+        return {"ok": True, "attempt": controlled.model_dump(mode="json")}
+
+    def confirm_takeover(self, attempt_id: str) -> AutomationAttemptBinding:
+        """Let the owning Flow durably accept a pending takeover before exit."""
+
+        attempt = self._attempt(attempt_id)
+        if attempt.control_mode == "human_control":
+            return attempt
+        if attempt.control_mode != "takeover_requested":
+            raise RuntimeError("Attempt has no pending takeover request")
         controlled = self.repository.update_control(
-            requested, mode="human_control", expected_revision=requested.control_revision,
+            attempt, mode="human_control", expected_revision=attempt.control_revision,
             updated_at=self.clock(),
         )
         self._audit_control("takeover", controlled)
-        return {"ok": True, "attempt": controlled.model_dump(mode="json")}
+        return controlled
 
     def return_control(self, attempt_id: str, expected_revision: int) -> dict:
         attempt = self._authorized_attempt(attempt_id)

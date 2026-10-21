@@ -92,10 +92,6 @@ def project_view(rec):
         "exposure": r.get("exposure") or "private",   # defaults to private: a missing setting must not leak
         "status": status,
     }
-    # An archived declaration is a resolvable tombstone, not a live Board
-    # target. Active/paused projects keep the historical slug default.
-    if status != "archived":
-        out["board"] = r.get("board") or slug
     return out
 
 

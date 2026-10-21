@@ -6,21 +6,21 @@
   "generated_at": "{{DAYS_AGO:0}}",
 
   "boards": {
-    "alpha":   { "running": [], "blocked": [], "ready": [],
+    "alpha/_work":   { "running": [], "blocked": [], "ready": [],
                  "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:45}}" },
-    "beta":    { "running": [], "blocked": [], "ready": [],
+    "beta/_work":    { "running": [], "blocked": [], "ready": [],
                  "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:120}}" },
-    "gamma":   { "running": ["c1"], "blocked": [], "ready": [],
+    "gamma/_work":   { "running": ["c1"], "blocked": [], "ready": [],
                  "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:2}}" },
-    "delta":   { "running": [], "blocked": ["c2", "c3"], "ready": [],
+    "delta/_work":   { "running": [], "blocked": ["c2", "c3"], "ready": [],
                  "oldest_blocked_at": "{{DAYS_AGO:30}}", "last_move_at": "{{DAYS_AGO:1}}" },
-    "epsilon": { "running": [], "blocked": [], "ready": ["c4"],
+    "epsilon/_work": { "running": [], "blocked": [], "ready": ["c4"],
                  "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:1}}" },
-    "zeta":    { "running": [], "blocked": [], "ready": ["c5"],
+    "zeta/_work":    { "running": [], "blocked": [], "ready": ["c5"],
                  "oldest_blocked_at": null, "last_move_at": "{{DAYS_AGO:3}}" }
   },
 
-  "work_pipeline": { "board": "alpha", "cursor": 0,
+  "work_pipeline": { "board": "alpha/_work", "cursor": 0,
                      "ready": [], "running": [], "blocked": [], "recent_events": [] },
 
   "cost": {

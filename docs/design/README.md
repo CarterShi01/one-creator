@@ -68,7 +68,7 @@ Prefect ── Task Automation ─┘                    │
 | [`10-application/application.md`](10-application/application.md) | OC Runtime 与 Architecture 使用两套独立 Contexture Application：前者绑定业务执行，后者只渐进披露静态架构事实。 |
 | &nbsp;&nbsp;↳ [`10-application/capabilities.md`](10-application/capabilities.md) | Capability 用 Contexture 原生树表达责任；内部 Tool 直调 Module API，外部 MCP Tool 由固定合同和 McpBinding 经统一 Channel 执行。 |
 | &nbsp;&nbsp;↳ [`10-application/composition.md`](10-application/composition.md) | Bootstrap 用普通 ApplicationServices 共享内部对象图，用 OcApplicationRuntime(Channels) 只管理真正的外部连接生命周期。 |
-| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Work 以 Execution Role 和 Publication 收口 Task 结果，Memory 保存执行记录；Root 再把精选知识提交给 Project 六文种治理。 |
+| &nbsp;&nbsp;↳ [`10-application/context.md`](10-application/context.md) | Work 以 Execution Role 和 Publication 收口 Task 结果；Task Context 与长期知识都使用 Project Resource 地址，Root 再提交受治理的知识提升。 |
 | &nbsp;&nbsp;↳ [`10-application/security.md`](10-application/security.md) | Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。 |
 
 ### 20-modules/ — owner Module 分别拥有哪类事实，又怎样协作完成业务用例
@@ -79,9 +79,9 @@ Prefect ── Task Automation ─┘                    │
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理物理底座、内部运营投影、定时委托和交付能力；运行态归 Omnigent。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
-| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Memory 管 Task 执行记录和长期记忆正文，Project 管六文种路由政策，Notebook 适配人的外部知识库。 |
+| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | 项目记忆、长期文档与 Task Context 收敛到 Project Resource；Notebook 保留外部 Markdown/Git Authority。 |
 | &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Message 拥有面向 principal 的可靠投递、生命周期和收件处置；Human HTTP 与 Runtime MCP 共用同一 Application。 |
-| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。 |
+| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 以 parent 和 tag 表达目标、领域与工作边界；Intent 保存项目内部规范图，Adoption 负责受控采纳。 |
 | &nbsp;&nbsp;↳ [`20-modules/project-workspace-lifecycle.md`](20-modules/project-workspace-lifecycle.md) | Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。 |
 | &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
 | &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。 |

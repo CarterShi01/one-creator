@@ -140,7 +140,6 @@ function toProjectCard(
   rec: ProjectRecord,
   reads: AuthorityReadSet,
 ): ProjectCard {
-  const board = `${rec.slug}/_work`;
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> = {
     running: null, blocked: null, ready: null,
   };
@@ -155,7 +154,6 @@ function toProjectCard(
     // project card
     description: rec.description,
     exposure: rec.exposure,
-    board,
     attention: undefined,
     ...counts,
     // instances belong to the project; an unwired source is undefined, left

@@ -144,7 +144,7 @@ def s3_runtime(facts, projects, th):
     out, per = [], {}
     for p in projects:
         slug = p["slug"]
-        bs = boards.get(p.get("board") or slug)
+        bs = boards.get(f"{slug}/_work")
         inst = (snap_by_slug.get(slug) or {}).get("instances")
         idle = None
         cands = [_iso_days_ago((bs or {}).get("last_move_at"))]

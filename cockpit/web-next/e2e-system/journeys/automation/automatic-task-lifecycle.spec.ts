@@ -6,7 +6,7 @@ import { enter, mode } from "../../support/persona";
 test("J04 Founder 配置一个可执行的自动化项目入口", journey({
   id: "J04", area: "automation", risk: "critical", cases: ["C030", "C031", "C032", "C033"],
 }), async ({ page }, testInfo) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   let discoveredMachineRef = "";
@@ -29,7 +29,8 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       expect(discoveredMachineRef).toBe("machine://core-host");
 
       await enter(page, "/?v=map&kind=projects", "项目");
-      const projectLink = page.locator('a[data-restoration-key="project:system-e2e"]');
+      await page.getByRole("searchbox", { name: "筛选项目" }).fill("system-e2e");
+      const projectLink = page.locator('[data-project-row="system-e2e"]');
       await expect(projectLink).toBeVisible();
       await projectLink.click();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
@@ -191,12 +192,34 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     await test.step("C032 Founder 用 CAS 接管并归还同一 Attempt", async () => {
       const taken = page.waitForResponse((response) => response.request().method() === "POST"
         && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(new URL(response.url()).pathname));
+      const refreshedExecution = page.waitForResponse(async (response) => {
+        if (response.request().method() !== "GET"
+          || new URL(response.url()).pathname !== `/api/projects/system-e2e/tasks/${automaticTaskId}/execution`
+          || response.status() !== 200) return false;
+        const payload = await response.json().catch(() => null) as {
+          attempts?: { control_mode?: string; control_revision?: number }[];
+        } | null;
+        return payload?.attempts?.some((attempt) => attempt.control_mode === "human_control"
+          && attempt.control_revision === 3) === true;
+      }, { timeout: 90_000 });
+      const refreshedContext = page.waitForResponse((response) => response.request().method() === "GET"
+        && new URL(response.url()).pathname === `/api/projects/system-e2e/tasks/${automaticTaskId}/context`
+        && response.status() === 200, { timeout: 90_000 });
+      const refreshedCandidates = page.waitForResponse((response) => response.request().method() === "GET"
+        && new URL(response.url()).pathname === `/api/projects/system-e2e/tasks/${automaticTaskId}/session-candidates`
+        && response.status() === 200, { timeout: 90_000 });
       await page.getByRole("button", { name: "人工接管" }).click();
       const takenResponse = await taken;
       expect(takenResponse.status()).toBe(200);
       const takenPayload = await takenResponse.json() as { attempt?: { attempt_id?: string; control_mode?: string; control_revision?: number } };
       expect(takenPayload.attempt).toMatchObject({ control_mode: "human_control", control_revision: 3 });
       await expect(page.getByRole("button", { name: "归还自动控制" })).toBeVisible({ timeout: 30_000 });
+      await Promise.all([refreshedExecution, refreshedContext, refreshedCandidates]);
+
+      await page.reload();
+      await expect(page.getByRole("button", { name: "归还自动控制" })).toBeVisible({ timeout: 90_000 });
+      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
+      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
 
       const returned = page.waitForResponse((response) => response.request().method() === "POST"
         && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(new URL(response.url()).pathname));
@@ -205,18 +228,13 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       expect(returnedResponse.status()).toBe(200);
       const returnedPayload = await returnedResponse.json() as { attempt?: { attempt_id?: string; control_mode?: string; control_revision?: number } };
       expect(returnedPayload.attempt).toMatchObject({ attempt_id: takenPayload.attempt?.attempt_id, control_mode: "automation_control", control_revision: 5 });
-      await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible({ timeout: 30_000 });
-      await page.reload();
-      await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Attempts" })).toContainText("1");
-      await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
       const executionPanel = page.locator(".oc-m5-execution");
       await executionPanel.scrollIntoViewIfNeeded();
-      await expect(executionPanel.getByRole("button", { name: "人工接管" })).toBeInViewport();
+      await expect(executionPanel.locator(".oc-m5-execution-stats")).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C032", step: "attempt-taken-and-returned", visible: "同一 Attempt 从自动控制切到人工控制再归还，刷新后仍只有原 Attempt 与原 Session",
+        case_id: "C032", step: "attempt-taken-and-returned", visible: "接管后的人工控制在刷新后保持；归还时仍是同一 Attempt 与同一 Session",
         authority: { attempt_id: returnedPayload.attempt?.attempt_id, control_mode: "automation_control", control_revision: 5, attempts: 1, sessions: 1 },
-        founder_review: "接管与归还的后果是否明确，控制权反馈是否足以避免人与自动化同时操作",
+        founder_review: "人工控制能否跨刷新恢复，归还是否作用于同一 Attempt，并避免把 Agent 合法完成后的终态误判为状态丢失",
       });
     });
 

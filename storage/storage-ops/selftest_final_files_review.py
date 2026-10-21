@@ -73,6 +73,10 @@ class FilesReview(unittest.TestCase):
             self.assertEqual(files.read('body.md')['data'], b'body')
             with self.assertRaises(PermissionError):
                 files.write('other', b'x')
+            probe = subprocess.run(['unshare', '--user', '--map-root-user', '--mount', 'true'],
+                                   capture_output=True, text=True)
+            if probe.returncode:
+                self.skipTest('unshare unavailable: production mount gate remains BLOCKED')
             result = subprocess.run(['unshare', '--user', '--map-root-user', '--mount',
                 sys.executable, '-B', str(Path(__file__).resolve()), '--mount-read', str(self.root)],
                 capture_output=True, text=True, timeout=30)
@@ -110,7 +114,7 @@ class FilesReview(unittest.TestCase):
         with self.assertRaises(PermissionError): denied.resolve('demo', 'design')
         allowed = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
             require_content_ready=lambda: self.fail('metadata resolution required content readiness'))
-        self.assertEqual(allowed.resolve('demo', 'design')['location'], 'desk')
+        self.assertEqual(allowed.resolve('demo', 'design')['location'], 'project-resource')
         self.assertEqual(calls, [('demo', False)])
 
     def test_public_discovery_without_file_activation_and_internal_authorize_once(self):

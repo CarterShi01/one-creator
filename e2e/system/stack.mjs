@@ -1110,6 +1110,7 @@ try {
     OC_TENANT_ID: "oc",
     OC_ACCOUNT_SESSION_SECRET: "synthetic-system-e2e-session-material-32-bytes",
     OC_ACCOUNT_SESSION_TTL_SECONDS: "3600",
+    OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner",
     PREFECT_API_URL: prefectApi,
   };
   const appBase = `http://127.0.0.1:${ports.app}`;

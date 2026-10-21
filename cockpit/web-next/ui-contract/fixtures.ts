@@ -19,7 +19,7 @@ export async function mockProbeApi(page: Page) {
 export const m5ProjectFixture = {
   slug: "algorithm_practice", title: "algorithm_practice", status: "active", parent: "learning",
   tags: ["goal", "knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
-  board: "algorithm", running: 1, blocked: 1, ready: 2,
+  running: 1, blocked: 1, ready: 2,
   attention: { severity: "high", note: "DP 状态定义仍是当前训练瓶颈" },
   project_intent: {
     project_ref: "project:algorithm_practice", fingerprint: "intent-fixture", root_intents: ["project-intent://algorithm_practice/intent-1"], errors: [],
@@ -199,6 +199,16 @@ export const m8RoleMapFixture = {
   ],
 };
 
+export const m8TeamTreeFixture = {
+  schema: "oc.team-tree/1",
+  content_digest: "m8-team-tree-digest",
+  surfaces: m8RoleMapFixture.surfaces,
+  roster: [
+    { name: "architect", division: "engineering", hand: "claude-code", is_orchestrator: true, description: "约束系统边界。", assignable: true },
+    { name: "operator", division: "operations", hand: "claude-code", is_orchestrator: false, description: "维护运行链路。", assignable: true },
+  ],
+};
+
 export async function mockM8OperationsApi(page: Page) {
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
   for (const path of ["role/architect", "role/operator", "team-resource/source-grounding", "infra/assistant-stream", "infra/core-host"]) {
@@ -206,6 +216,10 @@ export async function mockM8OperationsApi(page: Page) {
   }
   await page.route("**/api/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/tree") && route.request().method() === "GET") {
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
+      return;
+    }
     if (path.endsWith("/acquisition-sources")) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [], executors: [] }) });
       return;

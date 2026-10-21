@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatRoute, patchRoute, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
@@ -13,6 +13,7 @@ import { F2ObjectWorkspace, F3IndexReader, F3ListObject, F4HierarchyBrowser, F6B
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, runtimeQueries, spaceApi, spaceQueries } from "@/query";
 import { useTaskBoard } from "./task-board";
+import { ProjectDirectory } from "./project-directory";
 import "./space-surface.css";
 
 export interface M5SpaceSurfaceProps {
@@ -129,26 +130,11 @@ function ProjectIndex({ page, route, onNavigate, hasMore, loadingMore, onMore }:
   const localQuery = route.params.q ?? "";
   const projects = page.projects;
   const bySlug = new Map(projects.map((project) => [project.slug, project]));
-  const depth = (project: ProjectCard): number => {
-    let result = 0; let parent = project.parent; const seen = new Set([project.slug]);
-    while (parent && bySlug.has(parent) && !seen.has(parent)) {
-      seen.add(parent); result += 1; parent = bySlug.get(parent)?.parent;
-    }
-    return result;
-  };
-  const visible = projects.filter((project) => `${project.title} ${project.slug} ${project.description ?? ""} ${(project.tags ?? []).join(" ")}`.toLowerCase().includes(localQuery.trim().toLowerCase()));
   const roots = projects.filter((project) => !project.parent || !bySlug.has(project.parent)).length;
   return <F3ListObject label="项目索引" state={sourceState(page)} route={{ canonicalHref: projectIndexHref(route), restorationKey: "project-index-title" }}
     identity={<IdentityBand eyebrow="Space · Projects" title="项目" meta={<span>{projects.length} 个项目 · {roots} 个根项目{route.params.tag ? ` · #${route.params.tag}` : ""}</span>} />}
     toolbar={<QueryInput value={localQuery} onChange={(value) => replaceSurfaceHref(patchRoute(formatRoute(route), { q: value || null }).href)} label="筛选项目" />}
-    primary={<div className="oc-m5-project-index" id="project-index-title" tabIndex={-1}>
-      {!visible.length ? <p className="oc-m5-empty">当前筛选没有项目。</p> : visible.map((project, index) => {
-        const href = projectHref(project.slug, undefined, undefined, route);
-        return <a key={project.slug} href={href} data-restoration-key={`project:${project.slug}`} style={{ "--project-depth": depth(project) } as CSSProperties} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>
-          <span className="oc-m5-sequence">{String(index + 1).padStart(2, "0")}</span><div><small>{project.parent ? `${bySlug.get(project.parent)?.title ?? project.parent} /` : "根项目"}</small><h2>{project.title}</h2>
-          <p>{project.description ?? "项目声明暂时没有派活说明。"}</p></div><dl><div><dt>运行</dt><dd>{valueOrUnknown(project.running)}</dd></div>
-          <div><dt>阻塞</dt><dd data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</dd></div><div><dt>标签</dt><dd>{project.tags?.length ?? 0}</dd></div></dl></a>;
-      })}{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多项目 · 已显示 ${projects.length} / ${page.total}`}</button> : null}</div>}
+    primary={<div className="oc-m5-project-index" id="project-index-title" tabIndex={-1}><ProjectDirectory projects={projects} query={localQuery} compact={false} onSelect={(slug) => onNavigate(slug ? projectHref(slug, undefined, undefined, route) : projectIndexHref(route))} />{hasMore ? <button type="button" className="oc-m5-index-more" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载…" : `加载更多项目 · 已显示 ${projects.length} / ${page.total}`}</button> : null}</div>}
     detail={<><aside className="oc-m5-project-create"><header><span>PROJECT ORIGIN</span><h2>项目从 Agent 创建</h2><p>通过 Agent 新建普通 Project；它可以只承载目标、领域、知识或其他资源，不要求先有代码目录。</p></header><p>只有需要在本地执行时，再把 Workspace 显式绑定到 Project。创建完成后，Project 会自动出现在同一棵树里。</p></aside><DecisionLegend /></>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Truth", value: "Project declarations + work authority" }, { label: "Unknown", value: "— 与 0 严格区分" }]} />} />;
 }
@@ -163,13 +149,14 @@ function ProjectIdentity({ page, project }: { readonly page: ResourcePage; reado
     meta={<span>{parent ? `${parent.title} / ` : "根项目 · "}{project.tags.length ? project.tags.map((tag) => `#${tag}`).join(" · ") : "无标签"}</span>} />;
 }
 
-function ProjectOverview({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function ProjectOverview({ page, project, route, directory, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly directory: ReactNode; readonly onNavigate: (href: string) => void }) {
   const parent = project.parent ? allProjects(page).find((item) => item.slug === project.parent) : undefined;
   const unsettled = project.project_intent?.nodes.filter((node) => node.kind === "assumption" && node.truth !== "supported") ?? [];
   const next = unsettled.length ? { label: `裁决 ${unsettled.length} 条未验证前提`, href: projectHref(project.slug, "intent", undefined, route) } : { label: "检查并推进项目任务", href: projectHref(project.slug, "work", undefined, route) };
-  return <F2ObjectWorkspace label="项目概览" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, undefined, undefined, route), restorationKey: "project-object-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F2ObjectWorkspace label="项目概览" state={sourceState(page)} route={{ canonicalHref: projectHref(project.slug, undefined, undefined, route), secondarySelectionActive: true, restorationKey: "project-object-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} />}
+    secondary={directory}
     primary={<article className="oc-m5-project-overview" id="project-object-title" tabIndex={-1}>
       <section className="oc-m5-decision-spine"><div><span>01 · 项目身份</span><strong>{project.description ?? "尚未声明项目派活边界"}</strong><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></div>
       <div data-tone="attention"><span>02 · 当前缺口</span><strong>{project.attention?.note ?? ((project.blocked ?? 0) ? `${project.blocked} 个 Task 阻塞` : unsettled.length ? `${unsettled.length} 条前提未验证` : "当前无已知缺口")}</strong><p>缺失源保持未知，不作为健康证据。</p></div>
@@ -178,23 +165,25 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
       {project.instances?.length ? <section className="oc-m5-instance-list"><span>RUNNING MATERIAL</span>{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.kind} · {instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
     </article>}
-    detail={<aside className="oc-m5-object-facts"><span>项目事实</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>看板</dt><dd>{project.board ?? "未接线"}</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>}
+    detail={<aside className="oc-m5-object-facts"><span>项目事实</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>工作</dt><dd>{project.slug}/_work（派生）</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
 }
 
-function IntentMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function IntentMaterial({ page, project, route, directory, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly directory: ReactNode; readonly onNavigate: (href: string) => void }) {
   const graph = project.project_intent;
   const selected = route.params.intent ?? "";
   const node = graph?.nodes.find((item) => item.ref === selected);
   const body = useQuery({ ...spaceQueries.intent(selected), enabled: Boolean(node) });
-  if (graph === null) return <F4HierarchyBrowser label="项目意图" state="unavailable" route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  if (graph === null) return <F4HierarchyBrowser label="项目意图" state="unavailable" route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), secondarySelectionActive: true, restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="intent" onNavigate={onNavigate} />}
+    secondary={directory}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Source", value: "Project Intent authority · unreachable" }]} />} />;
   const nodes = graph?.nodes ?? [];
-  return <F4HierarchyBrowser label="项目意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), detailParam: "intent", selectionActive: Boolean(selected), restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F4HierarchyBrowser label="项目意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "intent", undefined, route), detailParam: "intent", selectionActive: Boolean(selected), secondarySelectionActive: true, restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="intent" onNavigate={onNavigate} />}
+    secondary={directory}
     toolbar={<div className="oc-m5-inline-stats"><span>{nodes.length} 节点</span><span>{graph?.root_intents.length ?? 0} 根意图</span><span>{nodes.filter((item) => item.kind === "assumption" && item.truth !== "supported").length} 待裁决</span></div>}
     primary={<IntentGraph graph={graph} selected={selected} project={project.slug} route={route} onNavigate={onNavigate} />}
     detail={<BodyReader label={node ? `${intentKind[node.kind]} · ${node.title}` : "节点正文"} query={body} empty="选择一个节点，正文才会按需读取。" />}
@@ -234,12 +223,6 @@ function resourceRelative(project: string, ref: string): string {
     ? ref.slice(`project://${project}/context/`.length) : "";
 }
 
-function resourceKind(entry: ProjectDocumentEntry): string {
-  if (entry.kind === "file") return "文件";
-  if (entry.kind === "directory") return "目录";
-  return "分类";
-}
-
 function resourceParent(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
@@ -277,6 +260,9 @@ function ProjectResourcesMaterial({ page, project, route, onNavigate }: { readon
   const entries = listing.data?.entries ?? [];
   const parts = directory.split("/").filter(Boolean);
   const writable = directory === "resources" || directory.startsWith("resources/");
+  const parentDirectory = resourceParent(directory);
+  const parentListing = useQuery({ ...spaceQueries.resources(project.slug, parentDirectory), enabled: writable && directory !== "resources" });
+  const currentDirectoryEntry = parentListing.data?.entries.find((entry) => resourceRelative(project.slug, entry.ref) === directory);
   const selectedPath = resourceRelative(project.slug, selected);
   const selectedEntry = entries.find((entry) => entry.ref === selected);
   const selectedEtag = body.data?.etag ?? selectedEntry?.etag ?? "";
@@ -329,18 +315,27 @@ function ProjectResourcesMaterial({ page, project, route, onNavigate }: { readon
     if (entry.kind === "file") onNavigate(projectHref(project.slug, "resources", { ...(directory ? { path: directory } : {}), doc: entry.ref }, route));
     else onNavigate(projectHref(project.slug, "resources", { path: resourceRelative(project.slug, entry.ref) }, route));
   };
+  const projectDirectory = <ProjectDirectory projects={allProjects(page)} selected={project.slug} label="项目与资源目录" onSelect={(next) => onNavigate(next ? projectHref(next, undefined, undefined, route) : projectIndexHref(route))} resources={{
+    project: project.slug,
+    path: directory,
+    selectedRef: selected,
+    entries,
+    pending: listing.isPending,
+    ...(listing.isError ? { error: listing.error instanceof Error ? listing.error.message : "项目资源读取失败" } : {}),
+    onPath: (path) => onNavigate(projectHref(project.slug, "resources", path ? { path } : undefined, route)),
+    onOpen: open,
+  }} />;
   return <F3IndexReader label="项目资源" state={listing.isError ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "resources", undefined, route), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "project-resources-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="resources" onNavigate={onNavigate} />}
-    toolbar={<div className="oc-m5-resource-toolbar"><label className="oc-m5-query"><span>搜索项目资源</span><input type="search" value={query} onChange={(event) => replaceSurfaceHref(patchRoute(formatRoute(route), { q: event.target.value || null, doc: null }).href)} placeholder="搜索文档、记忆与任务材料" /></label>{writable ? <><button type="button" onClick={() => setCreatingDirectory((value) => !value)}>新建目录</button><label className="oc-m5-resource-upload">上传资源<input type="file" onChange={async (event) => { const file = event.currentTarget.files?.[0]; if (!file) return; const encoded = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(reader.error); reader.onload = () => { const value = String(reader.result ?? ""); resolve(value.slice(value.indexOf(",") + 1)); }; reader.readAsDataURL(file); }); const target = `${directory}/${file.name}`; mutate.mutate({ action: "upload", ref: `project://${project.slug}/context/${target}`, content: encoded }); event.currentTarget.value = ""; }} /></label></> : <span>进入“resources”目录可管理文件</span>}</div>}
-    secondary={<section className="oc-m5-resource-tree" aria-label="项目资源目录"><header><button type="button" onClick={() => onNavigate(projectHref(project.slug, "resources", undefined, route))}>{project.title}</button>{parts.map((part, index) => <button type="button" key={`${part}:${index}`} onClick={() => onNavigate(projectHref(project.slug, "resources", { path: parts.slice(0, index + 1).join("/") }, route))}>/ {part}</button>)}</header>
+    toolbar={<div className="oc-m5-resource-toolbar"><label className="oc-m5-query"><span>搜索项目资源</span><input type="search" value={query} onChange={(event) => replaceSurfaceHref(patchRoute(formatRoute(route), { q: event.target.value || null, doc: null }).href)} placeholder="搜索文档、记忆与任务材料" /></label>{writable ? <><button type="button" onClick={() => setCreatingDirectory((value) => !value)}>新建目录</button><label className="oc-m5-resource-upload">上传资源<input type="file" onChange={async (event) => { const file = event.currentTarget.files?.[0]; if (!file) return; const encoded = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(reader.error); reader.onload = () => { const value = String(reader.result ?? ""); resolve(value.slice(value.indexOf(",") + 1)); }; reader.readAsDataURL(file); }); const target = `${directory}/${file.name}`; mutate.mutate({ action: "upload", ref: `project://${project.slug}/context/${target}`, content: encoded }); event.currentTarget.value = ""; }} /></label>{currentDirectoryEntry?.etag ? <button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: directory, expectedEtag: currentDirectoryEntry.etag!, name: currentDirectoryEntry.name, parent: parentDirectory })}>回收当前目录</button> : null}</> : <span>进入“resources”目录可管理文件</span>}</div>}
+    secondary={<div className="oc-m5-directory-stack">{projectDirectory}<section className="oc-m5-resource-tree" aria-label="资源管理">
       <ResourcePolicy project={project.slug} />
       {creatingDirectory && writable ? <form className="oc-m5-resource-create" onSubmit={(event: FormEvent) => { event.preventDefault(); const name = directoryName.trim(); if (name) mutate.mutate({ action: "mkdir", path: `${directory}/${name}` }); }}><label>新目录名<input required value={directoryName} onChange={(event) => setDirectoryName(event.target.value)} /></label><button type="submit" disabled={mutate.isPending}>创建</button></form> : null}
       {receipt ? <aside className="oc-m5-resource-undo" role="status"><span>本次会话可撤销</span><strong>{receipt.name}</strong><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "restore", trashId: receipt.trashId, parent: receipt.parent })}>恢复</button></aside> : null}
       {mutate.isError ? <p role="alert">{mutate.error instanceof Error ? mutate.error.message : "资源操作失败"}</p> : null}
-      {listing.isPending ? <p>正在读取项目目录…</p> : listing.isError ? <p role="alert">{listing.error instanceof Error ? listing.error.message : "项目目录读取失败"}</p> : entries.length ? <div>{entries.map((entry) => <article key={entry.ref}><button type="button" disabled={entry.enabled === false} aria-current={entry.ref === selected || undefined} onClick={() => open(entry)}><span>{resourceKind(entry)}</span><strong>{entry.name}</strong><small>{entry.enabled === false ? "未启用" : entry.location === "project-git" ? "项目 Git" : entry.bytes == null ? "" : `${entry.bytes} B`}</small></button>{writable && entry.etag ? <button type="button" aria-label={`回收 ${entry.name}`} disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: resourceRelative(project.slug, entry.ref), expectedEtag: entry.etag!, name: entry.name, parent: directory })}>回收</button> : null}</article>)}</div> : <p>这个目录还没有资源。</p>}
-    </section>}
-    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目资源…</p> : search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目资源搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目资源。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "resources", { ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "资源"}</h2><p>这类资源由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>PROJECT RESOURCE</span><h2>{selected.split("/").at(-1) || "项目资源"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目资源。</p> : body.isError ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="资源正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{selectedPath.startsWith("resources/") && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>选择目录或文件</strong><p>文档、记忆、参考资料和任务上下文都使用同一棵项目资源树。</p></div>}</section>}
+    </section></div>}
+    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目资源…</p> : search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目资源搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目资源。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "resources", { ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "资源"}</h2><p>这类资源由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>PROJECT RESOURCE</span><h2>{selected.split("/").at(-1) || "项目资源"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目资源。</p> : body.isError ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="资源正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{selectedPath.startsWith("resources/") && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<button type="button" disabled={!selectedEtag || mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: selectedPath, expectedEtag: selectedEtag, name: selectedEntry?.name ?? selectedPath.split("/").at(-1) ?? selectedPath, parent: directory })}>回收</button><form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>选择目录或文件</strong><p>文档、记忆、参考资料和任务上下文都使用同一棵项目资源树。</p></div>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Tree", value: `project://${project.slug}/context` }, { label: "Selected", value: selected || directory || "root" }, { label: "Search", value: query.trim() ? "semantic" : "not requested" }]} />} />;
 }
 
@@ -348,7 +343,7 @@ const promotionStateLabel: Record<KnowledgePromotion["state"], string> = {
   pending: "等待确认", approved: "等待写入 Git", applied: "已沉淀", rejected: "已拒绝",
 };
 
-function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function ProjectKnowledgeMaterial({ page, project, route, directory, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly directory: ReactNode; readonly onNavigate: (href: string) => void }) {
   const queue = useInfiniteQuery(spaceQueries.knowledgePromotions(project.slug));
   const rows = queue.data?.pages.flatMap((value) => value.promotions) ?? [];
   const selectedId = route.params.promotion ?? "";
@@ -368,12 +363,12 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="knowledge" onNavigate={onNavigate} />}
     toolbar={<div className="oc-m5-inline-stats"><span>{pending} 条等待确认</span><span>{rows.length} 条已载入</span><span>来源始终可追溯</span></div>}
-    secondary={<section className="oc-m6-promotion-index" aria-label="Resource 提升候选"><header><span>Task 产出</span><strong>审核队列</strong></header>{queue.isPending ? <p>正在读取候选…</p> : !rows.length ? <p>Agent 暂未从 Task 提出长期 Project Resource。</p> : rows.map((value) => <button type="button" key={value.promotion_id} aria-current={value.promotion_id === selectedId || undefined} data-restoration-key={`promotion:${value.promotion_id}`} onClick={() => onNavigate(projectHref(project.slug, "knowledge", { promotion: value.promotion_id }, route))}><span>{promotionStateLabel[value.state]}</span><strong>{value.title}</strong><small>Task #{value.task_id} · {documentGenreLabels[value.genre].title}</small></button>)}{queue.hasNextPage ? <button type="button" disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>{queue.isFetchingNextPage ? "正在加载…" : "加载更多"}</button> : null}</section>}
+    secondary={<div className="oc-m5-directory-stack">{directory}<section className="oc-m6-promotion-index" aria-label="Resource 提升候选"><header><span>Task 产出</span><strong>审核队列</strong></header>{queue.isPending ? <p>正在读取候选…</p> : !rows.length ? <p>Agent 暂未从 Task 提出长期 Project Resource。</p> : rows.map((value) => <button type="button" key={value.promotion_id} aria-current={value.promotion_id === selectedId || undefined} data-restoration-key={`promotion:${value.promotion_id}`} onClick={() => onNavigate(projectHref(project.slug, "knowledge", { promotion: value.promotion_id }, route))}><span>{promotionStateLabel[value.state]}</span><strong>{value.title}</strong><small>Task #{value.task_id} · {documentGenreLabels[value.genre].title}</small></button>)}{queue.hasNextPage ? <button type="button" disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>{queue.isFetchingNextPage ? "正在加载…" : "加载更多"}</button> : null}</section></div>}
     primary={<section className="oc-m6-promotion-detail" id="project-knowledge-title" tabIndex={-1}>{!selectedId ? <div className="oc-m5-document-empty"><strong>从左侧选择一条候选</strong><p>Agent 只提交经过筛选的 Task 发现；批准后才会成为项目长期文档。</p></div> : detail.isPending ? <p>正在读取候选正文与来源…</p> : detail.isError || !selected ? <p role="alert">这条知识候选暂不可达。</p> : <><header><div><span>{promotionStateLabel[selected.state]} · {documentGenreLabels[selected.genre].title}</span><h2>{selected.title}</h2></div><code>{selected.target_ref}</code></header><dl><div><dt>来自</dt><dd>Task #{selected.task_id}</dd></div><div><dt>保存到</dt><dd>{selected.target_location === "project-resource" ? "项目资源" : "项目 Git"}</dd></div><div><dt>策略</dt><dd>Founder 确认 · v{selected.policy.version}</dd></div></dl><section><h3>候选正文</h3><pre>{detail.data?.draft?.content || "正文尚未返回。"}</pre></section><section><h3>来源</h3>{selected.source_refs.map((ref) => <code key={ref}>{ref}</code>)}</section>{selected.state === "pending" ? <div className="oc-m6-promotion-actions"><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>批准并沉淀</button><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("reject")}>拒绝候选</button></div> : null}{selected.state === "approved" && selected.application_manifest ? <section className="oc-m6-promotion-manifest"><h3>等待 Agent 写入 Git</h3><code>{selected.application_manifest.relative_path}</code><p>Agent 按批准清单写入并提交后，通过 MCP 回传 commit 回执。</p></section> : null}{selected.state === "applied" ? <p role="status">已写入长期文档，来源引用随正文保留。</p> : null}{decide.isError ? <p role="alert">{decide.error instanceof Error ? decide.error.message : "审核操作失败"}</p> : null}</>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Candidate", value: selectedId || "not selected" }, { label: "Draft authority", value: selected?.draft_ref ?? "Task Context" }, { label: "Target authority", value: selected?.target_location ?? "Project policy" }]} />} />;
 }
 
-function TaskMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function TaskMaterial({ page, project, route, directory, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly directory: ReactNode; readonly onNavigate: (href: string) => void }) {
   const query = route.params.q ?? "";
   const columns = useTaskBoard(project.slug, query);
   const loaded = columns.flatMap((column) => column.query.data?.pages.flatMap((value) => value.tasks) ?? []);
@@ -388,9 +383,10 @@ function TaskMaterial({ page, project, route, onNavigate }: { readonly page: Res
   if (columns.every((column) => column.query.isPending)) return <PageLoading />;
   const firstError = columns.find((column) => column.query.isError)?.query.error;
   const board = `${project.slug}/_work`;
-  return <F6BoardTaskObject label="项目任务" state={firstError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F6BoardTaskObject label="项目任务" state={firstError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), secondarySelectionActive: true, restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity page={page} project={project} />}
     tertiaryNavigation={<MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} />}
+    secondary={directory}
     toolbar={<div className="oc-m5-task-toolbar oc-m5-project-task-toolbar"><label data-grow="true"><span>查找任务</span><input type="search" value={query} onChange={(event) => onNavigate(projectHref(project.slug, "work", { q: event.target.value }, route))} placeholder="任务目标" /></label><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建任务</button><button type="button" onClick={() => columns.forEach((column) => void column.query.refetch())}>刷新</button></div>}
     primary={<div className="oc-m5-board" id="tasks-title" tabIndex={-1}>{creating ? <CreateTask project={project.slug} kind="affair" busy={mutation.isPending} onCancel={() => setCreating(false)} onCreate={(request) => mutation.mutate(request, { onSuccess: () => setCreating(false) })} /> : null}
       {mutation.isError ? <p role="alert" className="oc-m5-mutation-error">{mutation.error instanceof Error ? mutation.error.message : "写入失败"}</p> : null}
@@ -496,11 +492,12 @@ function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: 
 function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page: ResourcePage; readonly route: RouteSnapshot; readonly surfaceId: string; readonly onNavigate: (href: string) => void }) {
   const slug = objectId(route, "project"); const project = findProject(page, slug);
   if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/?v=map&kind=projects")} />;
-  if (surfaceId === "space.project.intent") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
+  const directory = <ProjectDirectory projects={allProjects(page)} selected={slug} onSelect={(next) => onNavigate(next ? projectHref(next, undefined, undefined, route) : projectIndexHref(route))} />;
+  if (surfaceId === "space.project.intent") return <IntentMaterial page={page} project={project} route={route} directory={directory} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.resources") return <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "space.project.knowledge") return <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "space.project.tasks") return <TaskMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
-  return <ProjectOverview page={page} project={project} route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "space.project.knowledge") return <ProjectKnowledgeMaterial page={page} project={project} route={route} directory={directory} onNavigate={onNavigate} />;
+  if (surfaceId === "space.project.tasks") return <TaskMaterial page={page} project={project} route={route} directory={directory} onNavigate={onNavigate} />;
+  return <ProjectOverview page={page} project={project} route={route} directory={directory} onNavigate={onNavigate} />;
 }
 
 export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceProps) {

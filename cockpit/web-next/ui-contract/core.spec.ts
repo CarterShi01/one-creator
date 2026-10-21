@@ -4,8 +4,11 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import {
   SURFACE_MANIFEST,
+  buildProjectTree,
   canonicalizeRoute,
+  filterProjectTree,
   patchRoute,
+  projectBreadcrumb,
   resolveSurface,
   validateSurfaceManifest,
 } from "../../frontend-core/src/index";
@@ -15,6 +18,25 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
+
+test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
+  const projects = [
+    { slug: "child", title: "Child", parent: "root", tags: ["goal"] },
+    { slug: "root", title: "Root", tags: [] },
+    { slug: "hidden-parent-child", title: "Visible child", parent: "not-authorized", tags: [] },
+    { slug: "cycle-a", title: "Cycle A", parent: "cycle-b", tags: [] },
+    { slug: "cycle-b", title: "Cycle B", parent: "cycle-a", tags: [] },
+    { slug: "root", title: "Duplicate must not replace authority order", tags: [] },
+  ];
+  const tree = buildProjectTree(projects);
+  expect(tree.duplicateSlugs).toEqual(["root"]);
+  expect(tree.roots.map((node) => node.project.slug)).toEqual(["cycle-a", "cycle-b", "root", "hidden-parent-child"]);
+  expect(tree.roots.find((node) => node.project.slug === "hidden-parent-child")?.detached).toBe(true);
+  expect(tree.roots.filter((node) => node.cyclic).map((node) => node.project.slug)).toEqual(["cycle-a", "cycle-b"]);
+  expect(projectBreadcrumb(tree, "child").map((project) => project.slug)).toEqual(["root", "child"]);
+  const filtered = filterProjectTree(tree.roots, "goal", (project) => `${project.title} ${project.tags.join(" ")}`);
+  expect(filtered.map((node) => [node.project.slug, node.children.map((child) => child.project.slug)])).toEqual([["root", ["child"]]]);
+});
 
 test("mobile recordings normalize to bounded mono 16kHz PCM WAV", () => {
   const wav = encodePcm16Wav([

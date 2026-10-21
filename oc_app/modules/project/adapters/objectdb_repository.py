@@ -85,6 +85,9 @@ class ObjectDbProjectRepository(SQLiteRepository):
         legacy_division = value.pop("division", None)
         legacy_goals = value.pop("goals", None) or []
         value.pop("members", None)
+        # Work owns its provider board and derives it from the stable Project
+        # slug. Older Project rows may still carry this duplicate routing hint.
+        value.pop("board", None)
         value.setdefault("parent", legacy_area)
         tags = set(value.get("tags") or [])
         if legacy_category:

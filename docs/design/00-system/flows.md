@@ -18,8 +18,9 @@ owns: [end-to-end-flows]
 ## 交互式 Hand
 
 人在 Omnigent Workbench 或本地 Claude Code/Codex/Hermes 中工作；同一 Agent 可打开多个独立 Session，
-也可把多个 Session 关联到同一 Task。Goal、Project、Team、Memory
-等业务操作调用 OC App；Session、terminal、files 和 transcript 归 Omnigent。Hand 不是业务
+也可把多个 Session 关联到同一 Task。Project/Resource、Team/Role、Notebook
+等业务操作调用 OC App；Goal、Area 与长期 Memory 只是 Project 的 tag/content，不拥有另一条调用链。
+Session、terminal、files 和 transcript 归 Omnigent。Hand 不是业务
 authority。关联 Task 后，Agent 打开 Work 按 DAG 身份选择的 ordinary/root execution Role，先 list、再按需
 read 专属上下文，并在完成前遵循该 Role 声明的 Publication。
 
@@ -48,5 +49,5 @@ Resident Hermes 的 Session 与 Omnigent 的交互式/automatic Session 是两�
 共同不变量：跨系统只保存 opaque ref，失败关闭，cache/snapshot/日志不冒充 authority。
 
 代码锚点：`oc_app/modules/work/application/service.py:1`、
-`oc_app/modules/memory/adapters/openviking.py:1`、`hands/task_sessions/application.py:1`、
+`oc_app/modules/project/adapters/openviking_resources.py:1`、`hands/task_sessions/application.py:1`、
 `automation/application.py:1`、`oc_app/modules/schedule/application/service.py:1`。

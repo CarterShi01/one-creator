@@ -357,7 +357,6 @@ export interface ProjectRecord {
   slug: string;
   /** Archived declarations remain resolvable tombstones but never enter live views. */
   status?: "active" | "paused" | "archived";
-  board?: string;
   title?: string;
   remote: boolean;
   exposure: "private" | "public";

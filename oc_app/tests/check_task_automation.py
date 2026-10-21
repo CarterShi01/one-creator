@@ -193,9 +193,13 @@ def check() -> None:
         agent_resolver=lambda agent_ref: {"ref": agent_ref, "harness": "pi"},
         host_resolver=lambda machine_ref: "host-1",
         host_probe=lambda host_ref: {**host_state, "ref": host_ref},
-        suspend_flow=lambda flow, attempt: controls.append(("suspend", flow, attempt)),
         resume_flow=lambda flow: controls.append(("resume", flow)),
     )
+    def suspend_flow(flow, attempt):
+        controls.append(("suspend", flow, attempt))
+        app.confirm_takeover(attempt)
+
+    app.suspend_flow = suspend_flow
     key = attempt_key("demo", "2", "7")
     begun = app.begin(
         "demo", "2", "7", flow_run_ref="flow-1", idempotency_key=key

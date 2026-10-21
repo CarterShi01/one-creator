@@ -14,7 +14,7 @@ from unittest.mock import patch
 from oc_app.bootstrap import owner_import as imp
 from oc_app.bootstrap.storage import storage_runtime, registered_schemas, configure_storage
 from oc_app.modules.team.adapters.sql_state import (
-    SqlDraftRepository, SqlTeamOpsRepository, SqlAcquisitionRepository,
+    KINDS, SqlDraftRepository, SqlTeamOpsRepository, SqlAcquisitionRepository,
     SqlLearningRepository, SqlSuggestions, TeamSession)
 from oc_app.modules.team.adapters.sql_usage import UsageStore
 from oc_app.modules.team.adapters import gateway_usage, hermes_usage, otel_usage
@@ -106,12 +106,51 @@ class Tests(unittest.TestCase):
         with old.relational.read() as c:
             before = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current = storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],7)
+        self.assertEqual(current.upgrade()['registered'],9)
         with current.relational.read() as c:
             after = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)
         with self.assertRaises(SqlStorageError):
             old.check()
+
+    def test_team_v2_consolidates_legacy_tables_without_payload_drift(self):
+        schemas = registered_schemas()
+        boundary = next(i for i, m in enumerate(schemas) if m.migration_id == 'team.v1')
+        path = self.root/'team-v1.db'
+        legacy = StorageRuntime(path=path, migrations=schemas[:boundary + 1])
+        legacy.initialize()
+        expected = {}
+        with legacy.relational.transaction() as c:
+            c.execute("INSERT INTO oc_team_authority VALUES (1,'active','legacy',1,'2026-10-21T00:00:00Z')")
+            for kind in KINDS:
+                expected[kind] = []
+                for position in (0, 1):
+                    identity = f'shared-{position}'
+                    revision = position + 2
+                    payload = json.dumps(
+                        {'kind': kind, 'position': position},
+                        sort_keys=True, separators=(',', ':'),
+                    )
+                    c.execute(
+                        f'INSERT INTO oc_team_{kind} VALUES (?,?,?,?)',
+                        (identity, revision, position, payload),
+                    )
+                    expected[kind].append(
+                        (kind, identity, revision, position, payload)
+                    )
+        current = storage_runtime(path)
+        self.assertGreater(current.upgrade()['registered'], 0)
+        self.assertEqual(current.upgrade()['registered'], 0)
+        with current.relational.read() as c:
+            for kind in KINDS:
+                rows = c.execute(
+                    'SELECT kind,id,revision,position,payload FROM oc_team_record '
+                    'WHERE kind=? ORDER BY position,id',
+                    (kind,),
+                ).fetchall()
+                self.assertEqual([tuple(row) for row in rows], expected[kind])
+            legacy_tables = c.execute("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name LIKE 'oc_team_%' AND name NOT IN ('oc_team_authority','oc_team_record')").fetchone()[0]
+            self.assertEqual(legacy_tables, 0)
 
     def test_explicit_activation_no_fallback(self):
         self.source('team-drafts.json',[{'draft_id':'trap'}])
@@ -170,7 +209,7 @@ class Tests(unittest.TestCase):
     def test_nonempty_target_and_symlink_rejected(self):
         sources = self.team_sources()
         with self.factory.transaction() as c:
-            c.execute('INSERT INTO oc_team_draft VALUES (?,1,0,?)',('other','{"draft_id":"other"}'))
+            c.execute('INSERT INTO oc_team_record VALUES (\'draft\',?,1,0,?)',('other','{"draft_id":"other"}'))
         with self.assertRaises(ValueError):
             imp.plan(dataset='team',sources=sources,factory=self.factory)
         path = Path(sources['drafts']); alias=self.root/'alias'; alias.symlink_to(path)

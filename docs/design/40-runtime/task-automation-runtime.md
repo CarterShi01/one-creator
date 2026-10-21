@@ -78,7 +78,9 @@ Workspace。Prefect 负责并发与 durable flow，Omnigent Host 负责 Harness�
 Cockpit「运行中心」按请求联合读取 Policy/ProjectWorkspace/Runner、Prefect 和 Omnigent 的有界状态；一个来源断开只令该部分
 unavailable。完整 chat、HITL、terminal、files 与 diff 仍由浏览器直连 Omnigent「工作台」。automatic
 Session 的自由人工操作必须先完成 `automation_control → takeover_requested → human_control`，交还反向
-经过 `return_requested`；状态使用 CAS，Prefect 暂停失败时不得宣称接管成功。
+经过 `return_requested`；状态使用 CAS。运行中的 Flow 观察 `takeover_requested` 后先确认
+`human_control`，再从 Flow 内执行可重新调度的 suspend 并退出进程；控制 API 只有回读到 Prefect
+`PAUSED` 才确认接管。不得从外部强改运行中的 Flow 为 PAUSED，也不得在暂停失败时宣称接管成功。
 
 同一 Task 只有最新 Attempt 能进入运行中心的“运行中与需处理”；重试留下的旧 Attempt/Session 进入“自动执行历史”，
 仍保留原始 blocked/succeeded outcome 和失败原因。旧 Session 未 release 只表示关系可追溯，不表示它仍是当前执行，
@@ -89,4 +91,4 @@ Session 的自由人工操作必须先完成 `automation_control → takeover_re
 代码锚点：`automation/application.py:1`、`automation/control/runtime_center.py:1`、
 `automation/prefect_flows.py:1`、
 `automation/runtime.py:1`、`hands/task_sessions/application.py:1`、
-`oc_app/modules/memory/adapters/openviking.py:1`。
+`oc_app/modules/project/adapters/openviking_resources.py:1`。

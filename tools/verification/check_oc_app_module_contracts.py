@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -53,7 +54,10 @@ TEST_MODULES = (
 
 def main() -> int:
     failures: list[str] = []
-    for module in TEST_MODULES:
+    total = len(TEST_MODULES)
+    for index, module in enumerate(TEST_MODULES, start=1):
+        started = time.monotonic()
+        print(f"[{index}/{total}] {module}", flush=True)
         result = subprocess.run(
             [sys.executable, "-m", f"oc_app.tests.{module}"],
             cwd=REPO,
@@ -63,6 +67,9 @@ def main() -> int:
         if result.returncode:
             details = (result.stdout + result.stderr).strip().replace("\n", " | ")
             failures.append(f"{module}: {details}")
+            print(f"  FAIL ({time.monotonic() - started:.1f}s)", flush=True)
+        else:
+            print(f"  pass ({time.monotonic() - started:.1f}s)", flush=True)
     if failures:
         print("OC App module contracts: FAILED")
         print("\n".join(f"- {failure}" for failure in failures))

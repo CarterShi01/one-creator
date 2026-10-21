@@ -27,12 +27,13 @@ def convert(documents):
     result = {t: [] for t in TABLES}
     def add(kind, values, key):
         rows = _rows(values, key)
-        table = 'oc_team_' + kind
+        table = 'oc_team_record'
         for row in rows:
-            if any(old['id'] == row[key] for old in result[table]):
+            if any(old['kind'] == kind and old['id'] == row[key] for old in result[table]):
                 raise ValueError('duplicate identity across sources')
-            result[table].append(dict(id=row[key], revision=1,
-                                     position=len(result[table]), payload=canonical(row)))
+            position = sum(1 for old in result[table] if old['kind'] == kind)
+            result[table].append(dict(kind=kind, id=row[key], revision=1,
+                                     position=position, payload=canonical(row)))
     drafts = _rows(documents['drafts'], 'draft_id')
     for row in drafts:
         if (row.get('status') not in {'pending','approved','dismissed','revision_requested'}
@@ -90,14 +91,14 @@ def convert(documents):
             add('suggestion', [{'scope':scope, 'document':validate(document)}], 'scope')
         else:
             raise ValueError('unknown Team source')
-    tasksets = {r['id'] for r in result['oc_team_taskset']}
+    tasksets = {r['id'] for r in result['oc_team_record'] if r['kind'] == 'taskset'}
     if any(r.get('taskset_id') and r['taskset_id'] not in tasksets for r in ops['runs'] + ops['routines']):
         raise ValueError('missing taskset reference')
     draft_ids = {r['draft_id'] for r in drafts}
     if any(not isinstance(v, str) or v not in draft_ids for v in ops['promotions'].values()):
         raise ValueError('missing promotion draft reference')
     request_keys = set()
-    for row in result['oc_team_acquisition']:
+    for row in (r for r in result['oc_team_record'] if r['kind'] == 'acquisition'):
         import json
         value = json.loads(row['payload'])
         key = value.get('request_key')

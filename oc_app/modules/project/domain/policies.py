@@ -40,7 +40,7 @@ def decide_upsert(
     if current is None and changes.get("owner_ref") is not None:
         values["owner_ref"] = changes["owner_ref"]
     for name in (
-        "title", "parent", "tags", "description", "exposure", "board",
+        "title", "parent", "tags", "description", "exposure",
     ):
         if changes.get(name) is not None:
             values[name] = changes[name]

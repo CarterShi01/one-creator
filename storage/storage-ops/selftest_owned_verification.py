@@ -14,7 +14,9 @@ import verify_owned_storage as runner
 class VerificationTests(unittest.TestCase):
     def test_full_manifest_retains_old_suites_without_nested_batches(self):
         cases = runner.cases()
-        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 10)
+        # Project Resource now owns the former Desk/Context content paths; the
+        # three retired compatibility checks must not remain in the manifest.
+        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 7)
         self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 17)
         self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 50)
         for name in runner.CONTENT_CHECKS:

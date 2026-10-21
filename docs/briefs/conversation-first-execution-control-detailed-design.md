@@ -569,9 +569,11 @@ Omnigent pending elicitation
 ```text
 读取最新 Attempt + control_revision
 → CAS automation_control → takeover_requested
-→ Prefect pause
-→ 失败：CAS 回滚 automation_control，返回 rejected
-→ 成功：CAS takeover_requested → human_control
+→ 运行中的 Flow 观察请求并 CAS takeover_requested → human_control
+→ Flow 内调用 Prefect suspend，保存可重新调度的 PAUSED 后退出进程
+→ 控制 API 读到 Prefect PAUSED 后才返回 accepted
+→ Flow 尚未确认且等待失败：CAS 回滚 automation_control，返回 rejected
+→ Flow 已确认但回执读取失败：保持 human_control，失败关闭并回读
 → 保留原 Omnigent Session
 → 审计 takeover receipt
 → 用户可 send/interrupt/answer
@@ -813,7 +815,7 @@ idempotency key 和 owner CAS 共同保证。
 
 现有 Automation reconciler 扩展以下确定性修复：
 
-- `takeover_requested` 超时：读取 Prefect；已 paused 则推进 human_control，否则回滚/重试；
+- `takeover_requested` 恢复：已 paused 则推进 human_control；active Flow 由自身协作式挂起，不从外部强改 PAUSED；终态 Flow 回滚；
 - automatic stop partial：确保 Flow 不再运行、Session 已停、Task blocked/comment 存在；
 - answer accepted 但 Flow 未恢复：保持 HITL Signal open 并重试 resume；
 - source 已恢复：先验证 owner truth，再 resolve Signal；

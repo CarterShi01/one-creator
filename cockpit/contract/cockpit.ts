@@ -51,7 +51,6 @@ export interface ProjectCard {
    */
   description?: string;
   exposure?: "private" | "public"; // ADR-0066 单向门
-  board?: string;
   attention?: { severity: Severity; note: string }; // 有才需你 → 驱动域徽标;无则默认不显示
   /**
    * 实例数(库存,**只在项目下钻里显示,绝不进导航徽标** —— 徽标只回答"有几条需要你")。

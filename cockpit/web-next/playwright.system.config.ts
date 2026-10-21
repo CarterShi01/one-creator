@@ -2,7 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 
 const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10);
-const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "120000", 10);
+// The contract webServer builds Panel and Web, seeds a fresh authority set,
+// and boots Prefect plus the OC processes before exposing the health URL.
+// Keep this infrastructure budget separate from all Journey assertion limits.
+const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "300000", 10);
 const mode = process.env.OC_E2E_MODE ?? "contract";
 const browserName = process.env.OC_E2E_BROWSER ?? "chromium";
 const browserExecutable = process.env.OC_E2E_BROWSER_EXECUTABLE?.trim();

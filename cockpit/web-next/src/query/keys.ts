@@ -78,6 +78,7 @@ export const queryKeys = {
   },
   operations: {
     all: ["operations"] as const,
+    teamTree: () => ["operations", "team-tree"] as const,
     roleMap: () => ["operations", "role-map"] as const,
   },
   runtime: {

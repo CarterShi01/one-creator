@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Core, ElementDefinition, LayoutOptions } from "cytoscape";
 import type { TeamPortal, TeamRole } from "@oc/contract/cockpit";
 import type { McpRoleMap, RoleMapMember, RoleMapRole } from "@oc/contract/role-map";
+import type { TeamTreeProfile, TeamTreeSnapshot } from "@oc/contract/team-tree";
 
 export type TeamGraphKind = "team" | "role";
 
@@ -35,7 +36,7 @@ export interface TeamGraphNode {
   readonly members: readonly TeamGraphMember[];
   readonly instances: number;
   readonly searchText: string;
-  readonly portalRole?: TeamRole;
+  readonly portalRole?: TeamRole | TeamTreeProfile;
   readonly objectRef?: string;
 }
 
@@ -83,12 +84,13 @@ function searchable(node: Omit<TeamGraphNode, "searchText">, extra: readonly str
   return [node.label, node.ref, node.description, node.instructions, ...node.uses, ...node.refs, ...node.sources, ...extra].join(" ").toLocaleLowerCase();
 }
 
-export function buildTeamGraph(value: McpRoleMap, portal: TeamPortal): TeamGraphModel | null {
+export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: TeamPortal): TeamGraphModel | null {
   const runtime = value.surfaces.find((surface) => surface.id === "runtime");
   const sourceRoot = allRoles(runtime?.roots ?? []).find((role) => role.ref === "team");
   if (!sourceRoot) return null;
 
-  const roster = new Map(portal.roster.map((role) => [role.name, role]));
+  const rosterRows = value.schema === "oc.team-tree/1" ? value.roster : portal?.roster ?? [];
+  const roster = new Map(rosterRows.map((role) => [role.name, role]));
   const nodes = new Map<string, TeamGraphNode>();
   const edges = new Map<string, TeamGraphEdge>();
   const rootBase: Omit<TeamGraphNode, "searchText"> = {

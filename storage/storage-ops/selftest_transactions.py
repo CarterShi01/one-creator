@@ -331,7 +331,7 @@ class TransactionTests(unittest.TestCase):
             with self.factory.uow() as unit:
                 repo = ObjectDbProjectRepository(factory=self.factory, connection=unit.connection)
                 repo.put(make_project(), expected_revision=None)
-                self.assertEqual(repo.project("one-creator").members, ["founder", "partner"])
+                self.assertEqual(repo.project("one-creator").title, "One Creator")
                 self.assertEqual(ObjectDbProjectRepository(self.path).projects(), [])
                 SqliteMessageStore(factory=self.factory, connection=unit.connection).append(
                     OutboxMessage("project", "test", {}, utc_now()))
@@ -339,7 +339,7 @@ class TransactionTests(unittest.TestCase):
                     unit.commit()
             self.assertEqual(len(ObjectDbProjectRepository(self.path).projects()), int(commit))
             with self.factory.read() as conn:
-                self.assertEqual(conn.execute("SELECT count(*) FROM project_member").fetchone()[0], 2 * int(commit))
+                self.assertEqual(conn.execute("SELECT count(*) FROM project").fetchone()[0], int(commit))
                 self.assertEqual(conn.execute("SELECT count(*) FROM oc_outbox").fetchone()[0], int(commit))
 
     def test_catalog_captures_environment_once(self):
@@ -349,8 +349,8 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(catalog.instance_root, Path(self.temp.name))
             self.assertEqual(catalog.location("oc.object-db").path, runtime.relational.path)
 
-    def test_all_15_repositories_borrow_without_open_commit_or_close(self):
-        self.assertEqual(len(REPOSITORIES), 15)
+    def test_all_owner_repositories_borrow_without_open_commit_or_close(self):
+        self.assertEqual(len(REPOSITORIES), 14)
         with self.factory.uow() as unit:
             connection = unit.connection
             with patch.object(self.factory, "connect", side_effect=AssertionError("participant opened connection")), \
@@ -370,7 +370,7 @@ class TransactionTests(unittest.TestCase):
                         self.assertTrue(connection.in_transaction)
             unit.commit()
         with self.factory.read() as conn:
-            self.assertEqual(conn.execute("SELECT count(*) FROM oc_inbox").fetchone()[0], 15)
+            self.assertEqual(conn.execute("SELECT count(*) FROM oc_inbox").fetchone()[0], 14)
         for module, name, _, _ in REPOSITORIES:
             cls = getattr(importlib.import_module(module), name)
             with self.assertRaises(ValueError):
@@ -400,8 +400,8 @@ class TransactionTests(unittest.TestCase):
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.work_api.plan_receipts, services.audit_api.repository,
                              services.information_api.repository]
-            # Existing 15 plus Account, Notifications, and Authorization.
-            self.assertEqual(len(repositories), 18)
+            # Existing 14 plus Account, Notifications, and Authorization.
+            self.assertEqual(len(repositories), 17)
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):
@@ -433,9 +433,9 @@ class TransactionTests(unittest.TestCase):
         current = storage_runtime(legacy_path)
         with self.assertRaises(SchemaMismatch):
             current.check()
-        # Includes Account recovery, Notifications, Message, Assistant
-        # bindings, and Authorization.
-        self.assertEqual(current.upgrade()["registered"], 10)
+        # Includes Team consolidation, Account recovery, Notifications, Message,
+        # Assistant bindings, Authorization and Project Tree.
+        self.assertEqual(current.upgrade()["registered"], 12)
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)

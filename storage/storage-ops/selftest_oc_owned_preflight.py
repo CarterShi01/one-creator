@@ -67,13 +67,16 @@ class PreflightTests(unittest.TestCase):
         for kind in ast.literal_eval(kinds):
             team_sql += team_text.replace("{kind}", kind)
         usage_sql = (p.REPO / "oc_app/modules/team/adapters/sql_usage.py").read_text(encoding="utf-8")
-        tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", team_sql + usage_sql))
+        team_created = set(re.findall(r"CREATE TABLE (\w+)\s*\(", team_sql))
+        team_dropped = set(re.findall(r"DROP TABLE (?:IF EXISTS\s+)?(\w+)", team_sql))
+        tables.update(team_created - team_dropped)
+        tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", usage_sql))
         self.assertEqual(declared, tables)
         # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 8
-        # + Schedule 2 + Message 3 + Team 11 + Usage 4 + the Project Tree
+        # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
         # cutover marker; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 55)
-        self.assertEqual(len(declared), 55)
+        self.assertEqual(len(tables), 46)
+        self.assertEqual(len(declared), 46)
 
     def test_account_recovery_keeps_original_rows_in_shared_sqlite_backup(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

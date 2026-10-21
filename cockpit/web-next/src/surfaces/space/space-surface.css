@@ -203,6 +203,7 @@
 
 .oc-m5-task-toolbar { display: flex; width: 100%; align-items: center; gap: var(--oc-space-2); }
 .oc-m5-task-toolbar > span { margin-right: auto; color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); }
+.oc-m5-task-toolbar > .oc-m5-task-scope { min-width: 120px; color: var(--oc-color-graphite); font-weight: 700; }
 .oc-m5-task-toolbar > label,
 .oc-m5-task-toolbar form label { display: grid; min-width: 0; gap: 4px; color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); text-transform: uppercase; }
 .oc-m5-task-toolbar input,

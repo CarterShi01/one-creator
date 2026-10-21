@@ -40,7 +40,11 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
         ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),
         ("vertical-ownership", [py, "tools/architecture/check_vertical_ownership.py"], 60),
-        ("oc-app-module-contracts", [py, "tools/verification/check_oc_app_module_contracts.py"], 180),
+        # This stage starts one isolated interpreter per owner-module contract.
+        # A clean local run is currently ~200 seconds; retain isolation and
+        # budget for slower CI hosts instead of misclassifying timeout as a
+        # behavioral failure.
+        ("oc-app-module-contracts", [py, "tools/verification/check_oc_app_module_contracts.py"], 600),
         ("contexture-application", ["uv", "run", "contexture", "check"], 180),
         ("architecture-disclosure", [py, "-m", "oc_app.tests.check_architecture_disclosure"], 180),
         ("architecture-service", [py, "-m", "oc_app.tests.check_architecture_service"], 180),

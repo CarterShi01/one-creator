@@ -24,7 +24,7 @@ from prefect.client.schemas.objects import (
 from prefect.context import get_run_context
 from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
-from prefect.states import Cancelled, Paused
+from prefect.states import Cancelled
 
 from .repository import AutomationAttemptRepository
 from .runtime import build_automation_application, build_automation_control_application
@@ -124,25 +124,15 @@ def reconcile_control_transitions(repository, client) -> dict:
                     )
                     rolled_back += 1
                     continue
-                if state_type != "PAUSED":
-                    result = client.set_flow_run_state(
-                        UUID(str(attempt.prefect_flow_run_ref)),
-                        Paused(
-                            reschedule=False,
-                            pause_key=f"oc-takeover-{attempt.attempt_id}",
-                        ),
-                        force=True,
+                if state_type == "PAUSED":
+                    repository.update_control(
+                        attempt, mode="human_control",
+                        expected_revision=attempt.control_revision,
+                        updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                     )
-                    status = getattr(result, "status", "")
-                    accepted = str(getattr(status, "value", status)).upper()
-                    if accepted not in {"ACCEPT", "ACCEPTED"}:
-                        continue
-                repository.update_control(
-                    attempt, mode="human_control",
-                    expected_revision=attempt.control_revision,
-                    updated_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-                )
-                repaired += 1
+                    repaired += 1
+                # Active runs own their suspension. Forcing PAUSED here would
+                # revoke the deployment lease while the Flow process is alive.
                 continue
 
             # return_requested: a paused run still needs resume; active states
@@ -257,10 +247,16 @@ def execute_task(project: str, task_id: str, task_revision: str,
         observed = app.observe(attempt_id)
         signal = observed["signal"]
         if signal == "human_control":
-            # The durable control state is checked on every observation. The
-            # Prefect state is also paused for operator visibility, but this
-            # guard is what prevents a racing worker from completing the Task.
-            started = time.monotonic()
+            mode = str((observed.get("attempt") or {}).get("control_mode") or "")
+            if mode == "takeover_requested":
+                app.confirm_takeover(attempt_id)
+                suspend_flow_run(timeout=None, key=f"oc-takeover-{attempt_id}")
+            elif mode == "human_control":
+                # A recovered run must release its process cleanly; returning
+                # control will schedule this same Flow and Attempt again.
+                suspend_flow_run(timeout=None, key=f"oc-takeover-{attempt_id}")
+            # return_requested is the short CAS window after resume. Let the
+            # API finish it instead of immediately suspending the new process.
             time.sleep(interval)
             continue
         if signal == "turn_complete":

@@ -30,6 +30,9 @@ if (!stackSource.includes("ops/source_manager.py") || !stackSource.includes('mat
 if (stackSource.includes('join(repo, "vendor/contexture")')) {
   failures.push("e2e/system/stack.mjs: raw Contexture checkout bypasses the production patch chain");
 }
+if (!stackSource.includes('OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner"')) {
+  failures.push("e2e/system/stack.mjs: Automation completion must use an explicit synthetic Message recipient");
+}
 const forbiddenBrowserFakes = [
   [/(?:page|context)\.route\s*\(/, "browser route interception"],
   [/routeFromHAR\s*\(/, "HAR replay"],

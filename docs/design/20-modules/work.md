@@ -21,7 +21,7 @@ owns: [work, hands, automation, workspace]
 Project
   └─ Kanboard <project>/_work
        └─ Task + dependency DAG + lifecycle
-            ├─ context ──> Memory-owned Task execution documents
+            ├─ context ──> Project-owned Task Resource documents
             ├─ task_session_binding ──> Omnigent Agent/Host/Session
             └─ automation_attempt_binding ──> Prefect Flow Run
 ```
@@ -108,8 +108,8 @@ source refs；它写入 Root 的 `spec.md`，不复制成新的 WorkItem 对象�
   从 Project 任务页进入就回该 Project 的 Root 看板并保留搜索与当前 Root，不能统一跳往 Project 概览。
 - Project 概览只读取各状态的有界计数，不为显示几个数字加载整块 Board。
 
-工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。“知识 → 记忆
-→ 任务记录”使用按 Project 分页的 Root 历史投影，包含 archived，但仍不建立历史任务库。前端筛选、
+工作看板默认不累积 archived Task；归档是 Kanboard 生命周期出口，需要历史查询时显式请求。Project Resource
+中的任务记录使用按 Project 分页的 Root 历史投影，包含 archived，但仍不建立历史任务库。前端筛选、
 分页游标和选中状态都只是 URL/Query 状态，不反写业务对象。
 
 Kanboard 的 `ready` 只表示依赖已满足。automatic Task 创建时先保存不可派发元数据，`brief.md` 成功写入后
@@ -117,8 +117,8 @@ Kanboard 的 `ready` 只表示依赖已满足。automatic Task 创建时先保�
 的 done 只允许中心 Automation Worker 在 Context 证据检查后写入，普通看板动作不能绕过该检查。
 
 Work 根据 Kanboard DAG 身份返回唯一 execution descriptor：普通 Task 进入 `work/task-execution`，唯一汇点
-进入 `work/root-task-execution`，`shared/unknown` 失败关闭。正文 owner 仍是 Memory，并由 Task ref 推导
-`memory://project/<project>/tasks/<task>/context`。Execution Role 只开放 list/read 与 `notes.md` 续做；其
+进入 `work/root-task-execution`，`shared/unknown` 失败关闭。正文位于 Project Resource，并由 Task ref 推导
+`project://<project>/work/tasks/<task>/context`。Execution Role 只开放 list/read 与 `notes.md` 续做；其
 Publication 才开放 `findings.md`、`acceptance.md` 结果发布。Root Publication 先聚合整件事结果，再可进入
 `project-knowledge` 提交长期候选；它不代替 Founder 审核。open 只披露合同，list 只返回元数据，read 才读取
 选定正文。该结构不复制 Task 字段，也不产生第二生命周期。
@@ -162,8 +162,8 @@ Runner concurrency 与 Omnigent Host 能力共同承担。
 
 ## Workspace
 
-Workspace 是远端 Project 目录，Desk 是 OC 中央 founder 私有文件夹；二者不是同一种文件边界。Task 可以
-独立存在，自己的 Context 由 Memory 存储并由 Task 子 Role 按需提供。
+Workspace 是远端 Project 目录；中央 Project Resource 与原生 Project Git 是两种文件边界。Task 可以
+独立存在，自己的 Context 由 Project Resource adapter 存储并由 Task 子 Role 按需提供。
 需要仓库目录时由 ProjectWorkspace 指向 Host 上已验证的 workspace；产物真相留在工作目录或外部
 系统，Task 只放链接和摘要评论。
 
@@ -173,5 +173,5 @@ Workspace 是远端 Project 目录，Desk 是 OC 中央 founder 私有文件夹�
 Task Context 是 Task 的内部子能力，不拥有业务状态或调度权。运行代码不得增加平行 Task 表、第二 DAG、
 Session 镜像或机器 claim 协议。
 
-代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/memory/adapters/openviking.py`、
+代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/project/adapters/openviking_resources.py`、
 `hands/task_sessions/application.py`、`automation/application.py`、`automation/prefect_flows.py`。

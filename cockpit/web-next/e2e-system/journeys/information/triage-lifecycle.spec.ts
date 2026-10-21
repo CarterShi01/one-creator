@@ -106,8 +106,8 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
 
       await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
-      await page.getByRole("button", { name: /产品.*product|product/ }).first().click();
-      const document = page.getByRole("button", { name: /source-policy\.md/ }).first();
+      await page.getByRole("treeitem", { name: "product 目录", exact: true }).click();
+      const document = page.getByRole("treeitem", { name: /source-policy\.md/ }).first();
       await expect(document).toBeVisible();
       await document.click();
       const documentBody = page.locator("article.oc-m5-resource-document");
@@ -123,7 +123,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
 
     await test.step("C052 在 Cockpit Next 快速记录并立即读回 Notebook 原文", async () => {
       await page.goto("/?v=notebook&notebook=source");
-      await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "＋ 快速记下" }).click();
       await expect(page.getByRole("heading", { level: 2, name: "快速记下" })).toBeVisible();
       await page.getByLabel("标题").fill("System E2E 即时记录");
@@ -151,7 +151,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
 
     await test.step("C054 从 Notebook 索引按需读取人的原始笔记", async () => {
       await page.goto("/?v=notebook&notebook=source");
-      await expect(page.getByRole("heading", { level: 1, name: "人的笔记" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
       await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("founder-review-path");
       const note = page.getByRole("button", { name: /founder-review-path\.md/ });
       await expect(note).toBeVisible();

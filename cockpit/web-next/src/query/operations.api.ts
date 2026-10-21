@@ -1,4 +1,5 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
+import type { TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
 
 export interface TeamTasksetRequest {
@@ -40,6 +41,7 @@ function post<T>(path: string, body: unknown): Promise<T> {
 
 export const operationsApi = {
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/system/role-map", signal),
+  teamTree: (signal?: AbortSignal) => apiClient.get<TeamTreeSnapshot>("/team/tree", signal),
   decideDraft: (id: string, decision: "approve" | "dismiss" | "revise", note = "") =>
     post<Record<string, unknown>>(`/team/drafts/${encodeURIComponent(id)}/decision`, { decision, note }),
   submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/team/ops/tasksets", request),

@@ -97,7 +97,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
   try {
     await test.step("登录并看到隔离项目的真实任务看板", async () => {
       await openBoard(page);
-      await expect(page.getByRole("combobox", { name: "项目范围" })).toHaveValue(project);
+      await expect(page.getByRole("tree", { name: "工作的项目目录" })
+        .locator(`[data-project-row="${project}"]`)).toHaveAttribute("aria-current", "true");
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "project-board-entered", visible: "已登录并看到系统端到端验证项目的任务看板", founder_review: "登录后的项目范围和新建任务入口是否清楚" });
     });
 

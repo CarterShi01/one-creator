@@ -1,50 +1,66 @@
 ---
 doc: design
-title: "方向与项目组合：Goal、Project、Intent 与 Adoption"
+title: "Project Tree、Intent 与 Adoption"
 status: current
-summary: "Goal 给出方向，Project 划定工作线，Intent 保存规范图，Adoption 负责受控采纳；四者通过 ref 关联。"
+summary: "Project 以 parent 和 tag 表达目标、领域与工作边界；Intent 保存项目内部规范图，Adoption 负责受控采纳。"
 canon_ref: modules
-last_reconciled: "2026-08-30"
-owns: [goal, project, project-intent, project-adoption]
+last_reconciled: "2026-10-21"
+owns: [project, project-intent, project-adoption]
 ---
 
-# 方向与项目组合
+# Project Tree、Intent 与 Adoption
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、[Domain](../glossary.md#domain)、[Object DB](../glossary.md#object-db)。
+术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、
+[Domain](../glossary.md#domain)、[Object DB](../glossary.md#object-db)、
+[Task Context](../glossary.md#task-context)。
 
-## 1. Goal
+## 1. Project 是唯一组合容器
 
-Goal Module 拥有 Area、Goal 与 Focus。Area 是持续维护的注意力领域，包含预算和健康标准；Goal 是有
-终点的结果；Focus 是当前主线与明确不做清单。Domain 强制 Goal 归属 Area、状态闭集、revision/CAS
-和预算形状，Object DB 保存运行权威。
+Project 是可嵌套的持续工作与内容边界。稳定 `slug` 是身份，`parent` 形成 Project Tree；移动只改变
+`parent`，不改变 Project ref。`tags` 是有界、排序且无重复的描述元数据，`goal`、`area`、`memory`
+等词只形成视角，不创建新的 owner、目录或状态机。
 
-## 2. Project
+Project 保存 title、description、parent、tags、status、exposure、ProjectFeatures、文档政策、owner 和
+revision。成员与授权来自 Authorization 的 Project scope 投影，不在 Project 文档中复制。Work board 由
+`<slug>/_work` 在 adapter 内派生，不是 Project 字段。
 
-Project 是持续工作线，拥有名称、归属 Area/Goal、成员、可见性、组件和上下文配置。它不拥有 Goal
-本身，也不拥有本期工作完成事实。写操作先由 Project Application 校验 actor，再通过 Goal API 校验
-跨模块 ref，最后以 revision 防并发覆盖。
+Project Application 对新 parent 做存在性与环路检查，并使用 revision/CAS 防止并发覆盖。不可见父节点不会
+导致有权读取的子 Project 消失：读取投影把它显示为受限根，但不泄漏父标题或权限。
+
+## 2. Project Resource
+
+Project 下的长期内容统一使用 `project://<slug>/context/...`。`notes`、`resources` 和六文种都是普通
+Resource collection；原长期 Memory 是其中带来源、标签或约定路径的 Resource，不再拥有平行索引。
+Task Context 位于 `project://<slug>/work/tasks/<task>/context`，仍由 Work 控制生命周期，但正文属于
+Project Resource 存储边界。
+
+前端把 Project 与 Resource 投影成同一棵可浏览目录；后端保持两种写语义，不创建带大量可空字段的万能
+Node 表。Project 管容器与生命周期，Resource 管正文、目录、ETag、回收和恢复。
 
 ## 3. Project Intent
 
-Project Intent 是 Project 内部的规范图。节点表达原则、约束、目标形态等项目内部语义，有类型边表达
-支撑、冲突和从属。`dream` 与 `ask-context` 只生成建议，不直接写权威；写命令要求 revision 并重新
-执行图校验。
+Project Intent 是 Project 内部的规范图。节点表达意图、约束、假设、决定与证据，有类型边表达支撑、冲突
+和从属。`dream` 与 `ask-context` 只生成建议，不直接写权威；写命令要求 revision 并重新执行图校验。
 
-## 4. 关系
+目标约束不要求 Goal Module：它可以是带 `goal` tag 的 Project、Project Intent 中的 constraint，或一份
+Project Resource。选择取决于是否需要容器、结构化推理或长正文，而不是为语义名词新增领域对象。
+
+## 4. Adoption 与组合关系
 
 Project Adoption 是采纳 Intent 建议的显式 saga。它分离预览、分阶段应用、回执和最终提交；失败可恢复，
-但不会让建议生成路径直接获得 Project、Goal 或 Memory 的写权。
+但不会让建议生成路径直接获得 Project 或 Resource 的写权。
 
 ```text
-Area ──contains──► Goal
-  └──────────────► Project ──contains──► Kanboard Task
-                         └──scopes──► Project Intent graph
+Project(parent) ──contains──► child Project
+       ├────────────────────► Resource
+       ├────────────────────► Project Intent graph
+       └────────────────────► Work lens / Kanboard Task
 ```
 
-Goal 回答“为什么”，Project 回答“在哪条持续工作线”，Project Intent 回答“这条工作线内部什么应该
-成立”。三者均为 owner Module，不能用一张“项目大表”合并状态机。
+上述关系只使用各功能所需的明确字段和 ref；系统不维护一个通用 Relation 领域。Architecture 可以组合这些
+事实，但没有自己的可写模型或数据库。
 
-代码锚点：`oc_app/modules/goal/domain/entities.py:1`、
-`oc_app/modules/project/domain/entities.py:1`、`oc_app/modules/project/application/service.py:22`、
-`oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:17`、
+代码锚点：`oc_app/modules/project/domain/entities.py:1`、
+`oc_app/modules/project/application/service.py:1`、`oc_app/modules/project/context_storage.py:1`、
+`oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:1`、
 `oc_app/modules/project_adoption/application/service.py:1`。

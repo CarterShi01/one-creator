@@ -9,17 +9,16 @@ Invariants:
   2. filename=slug — the filename stem equals the declared slug
   3. closed tags — category:* from Project's registry; division:* from Team's
                    organization tree
-  4. unique board  — two projects may not share a board, or the boards cross
-  5. cross-consistency — the project-axis values in team's labels are a subset of
+  4. cross-consistency — the project-axis values in team's labels are a subset of
                      the slugs declared here, so team's hand-copied roster is
                      pinned to the declaration layer
-  6. non-placeholder description — warning: a `TODO(...)` placeholder means this
+  5. non-placeholder description — warning: a `TODO(...)` placeholder means this
                      project is effectively invisible to the dispatcher
-  7. exposure notice — warning: `public` is a one-way door, surfaced every CI run
-  8. undeclared project — warning: registered in Storage but not declared here
-  9. parent exists — every declared parent is another Project
- 10. acyclic tree — following parent pointers always terminates
- 11. active ancestry — an active Project cannot live below an archived parent
+  6. exposure notice — warning: `public` is a one-way door, surfaced every CI run
+  7. undeclared project — warning: registered in Storage but not declared here
+  8. parent exists — every declared parent is another Project
+  9. acyclic tree — following parent pointers always terminates
+ 10. active ancestry — an active Project cannot live below an archived parent
 
 Usage: python3 tools/project/validate_declarations.py
 """
@@ -165,21 +164,7 @@ def check():
                 out.append(_f("S1-label", "error",
                               f"tag 'division:{d}' 不在 Team 的组织树里", v["slug"]))
 
-    # 4. unique board
-    seen = {}
-    for v in views:
-        if v.get("status") == "archived":
-            continue
-        b = v.get("board")
-        if not b:
-            continue
-        if b in seen:
-            out.append(_f("S1-board-conflict", "error",
-                          f"board '{b}' 被 {seen[b]} 与 {v['slug']} 共用 —— 两个项目会串看板",
-                          v["slug"]))
-        seen[b] = v["slug"]
-
-    # 5. cross-consistency: team's project axis is a subset of what is declared here
+    # 4. cross-consistency: team's project axis is a subset of what is declared here
     axis = pres.team_project_axis()
     declared = pres.active_slugs()
     if axis is None:
@@ -196,7 +181,7 @@ def check():
                           f"已声明但 Team labels.yaml 的 project 轴没登记:{sorted(extra)}"
                           f" —— team 侧资源无法按 project 轴选中它们"))
 
-    # 6. non-placeholder description
+    # 5. non-placeholder description
     for v in views:
         # Match the repo's placeholder convention `TODO(<who>)`, not a bare TODO,
         # or a description quoting docs/TODO.md gets caught by mistake.
@@ -205,13 +190,13 @@ def check():
                           "description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目",
                           v["slug"]))
 
-    # 7. exposure notice, printed every CI run: a one-way door must stay in view
+    # 6. exposure notice, printed every CI run: a one-way door must stay in view
     pub = sorted(v["slug"] for v in views if v.get("exposure") == "public")
     if pub:
         out.append(_f("S1-public-exposure", "warn",
                       f"exposure=public(单向门,已出境内容收不回):{pub}"))
 
-    # 8. undeclared project (soft gate)
+    # 7. undeclared project (soft gate)
     hp = _materialized_projects()
     if hp is not None:
         undeclared = hp - declared

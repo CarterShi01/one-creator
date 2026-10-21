@@ -13,6 +13,8 @@ export interface FloorplanRouteContract {
   readonly detailPresentation?: "drawer" | "split";
   readonly detailPersistent?: boolean;
   readonly selectionActive?: boolean;
+  /** Mobile drill-in state for a secondary directory, independent from detail drawers. */
+  readonly secondarySelectionActive?: boolean;
   readonly restorationKey: string;
   readonly parent?: FloorplanNavigationTarget;
   readonly returnTo?: FloorplanNavigationTarget;
@@ -68,13 +70,13 @@ export interface FloorplanFrameProps {
 
 export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name: string; readonly slots: readonly string[] }>> = {
   "F1-attention-worklist": { name: "Attention worklist", slots: ["identity", "toolbar", "primary", "detail", "evidence"] },
-  "F2-object-workspace": { name: "Object workspace", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F2-object-workspace": { name: "Object workspace", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F3-list-object": { name: "List–object", slots: ["identity", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F3-index-reader": { name: "Index–reader", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
-  "F4-hierarchy-browser": { name: "Hierarchy browser", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F4-hierarchy-browser": { name: "Hierarchy browser", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F5-dense-operations": { name: "Dense operations", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
-  "F6-board-task-object": { name: "Board / task object", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
-  "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "detail", "evidence"] },
+  "F6-board-task-object": { name: "Board / task object", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
+  "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F8-conversation": { name: "Conversation", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F9-embedded-workbench": { name: "Embedded workbench", slots: ["identity", "primary", "evidence"] },
   "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "tertiaryNavigation", "primary", "detail", "evidence"] },
@@ -164,6 +166,7 @@ export function FloorplanFrame({
       data-detail-open={detailOpen ? true : undefined}
       data-detail-presentation={detailOpen ? detailPresentation : undefined}
       data-selection-active={route.selectionActive ? true : undefined}
+      data-secondary-selection-active={route.secondarySelectionActive ? true : undefined}
       data-detail-route={route.detailParam ? true : undefined}
       data-has-route-exit={exit ? true : undefined}
       data-route-exit-kind={route.returnTo ? "return" : route.parent ? "parent" : undefined}
@@ -204,13 +207,13 @@ function bindFloorplan<K extends SlotKey>(floorplan: FloorplanId): BoundFloorpla
 }
 
 export const F1AttentionWorklist = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F1-attention-worklist");
-export const F2ObjectWorkspace = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F2-object-workspace");
+export const F2ObjectWorkspace = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F2-object-workspace");
 export const F3ListObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-list-object");
 export const F3IndexReader = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F3-index-reader");
-export const F4HierarchyBrowser = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F4-hierarchy-browser");
+export const F4HierarchyBrowser = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F4-hierarchy-browser");
 export const F5DenseOperations = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F5-dense-operations");
-export const F6BoardTaskObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F6-board-task-object");
-export const F7GraphObjectDetail = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "detail" | "evidence">("F7-graph-object-detail");
+export const F6BoardTaskObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F6-board-task-object");
+export const F7GraphObjectDetail = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F7-graph-object-detail");
 export const F8Conversation = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F8-conversation");
 export const F9EmbeddedWorkbench = bindFloorplan<"identity" | "primary" | "evidence">("F9-embedded-workbench");
 export const F10SettingsAdmission = bindFloorplan<"identity" | "tertiaryNavigation" | "primary" | "detail" | "evidence">("F10-settings-admission");

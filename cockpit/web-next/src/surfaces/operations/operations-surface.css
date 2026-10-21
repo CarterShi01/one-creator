@@ -32,6 +32,31 @@
 .oc-m8-panorama-intro span { color: var(--oc-color-trace); font: 650 .62rem/1 var(--oc-font-data); letter-spacing: .12em; }
 .oc-m8-panorama-intro h2 { margin: 0; font: 620 1.15rem/1.2 var(--oc-font-display); }
 .oc-m8-panorama-intro p { margin: 0; color: var(--oc-color-steel); font-size: .76rem; line-height: 1.6; }
+.oc-m8-directory-primary { min-width: 0; background: var(--oc-color-workspace); }
+.oc-m8-directory-primary > .oc-m8-node-detail { max-width: 920px; padding: var(--oc-space-7) var(--oc-page-gutter); }
+.oc-m8-team-directory { display: grid; min-width: 0; align-content: start; background: var(--oc-color-workspace); }
+.oc-m8-team-directory > header { display: flex; min-height: 42px; align-items: center; justify-content: space-between; padding: 0 var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line-strong); }
+.oc-m8-team-directory > header span,
+.oc-m8-team-directory > header strong { color: var(--oc-color-steel); font: 650 .66rem/1 var(--oc-font-data); letter-spacing: .06em; }
+.oc-m8-team-directory > nav,
+.oc-m8-role-breadcrumb { display: flex; min-height: 38px; align-items: center; gap: 5px; overflow: auto; padding: 0 var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); }
+.oc-m8-team-directory > nav button,
+.oc-m8-role-breadcrumb button { flex: 0 0 auto; min-height: 0; padding: 0; border: 0; color: var(--oc-color-steel); background: transparent; font: 620 .66rem/1 var(--oc-font-data); }
+.oc-m8-team-directory > nav button[aria-current="true"],
+.oc-m8-role-breadcrumb button[aria-current="true"] { color: var(--oc-color-trace); }
+.oc-m8-team-directory > div { display: grid; align-content: start; padding: var(--oc-space-2) 0; }
+.oc-m8-team-directory button[data-role-row] { display: grid; width: 100%; min-width: 0; min-height: 44px; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px var(--oc-space-2); align-items: center; padding: 5px var(--oc-space-3) 5px calc(var(--oc-space-3) + var(--role-indent)); border: 0; background: transparent; text-align: left; }
+.oc-m8-team-directory button[data-role-row]:hover,
+.oc-m8-team-directory button[data-role-row]:focus-visible { background: var(--oc-color-trace-soft); outline: none; }
+.oc-m8-team-directory button[data-role-row][aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-m8-team-directory button[data-role-row] > span { grid-row: 1 / 3; color: var(--oc-color-trace); }
+.oc-m8-team-directory button[data-role-row] strong,
+.oc-m8-team-directory button[data-role-row] small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-m8-team-directory button[data-role-row] strong { font-size: .78rem; }
+.oc-m8-team-directory button[data-role-row] small,
+.oc-m8-team-directory button[data-role-row] em { color: var(--oc-color-steel); font: normal .6rem/1.2 var(--oc-font-data); }
+.oc-m8-team-directory button[data-role-row] em { grid-column: 3; grid-row: 1 / 3; }
+.oc-m8-role-breadcrumb { padding: 0 0 var(--oc-space-3); border-bottom-color: var(--oc-color-line-strong); }
 .oc-m8-graph-boundary { margin: 0; padding: var(--oc-space-2) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line); color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-attention) 8%, var(--oc-color-workspace)); font: .64rem/1.4 var(--oc-font-data); }
 .oc-m8-access-index { display: grid; align-content: start; max-height: 660px; overflow: auto; background: var(--oc-color-instrument); }
 .oc-m8-team-inspector { display: grid; min-width: 0; max-height: 720px; grid-template-rows: auto minmax(220px, 1fr); overflow: hidden; }

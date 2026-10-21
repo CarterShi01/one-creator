@@ -14,8 +14,7 @@ from storage.migrations import Migration
 
 KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
          'learning_task', 'learning_batch', 'recommendation', 'suggestion')
-TABLES = tuple('oc_team_' + kind for kind in KINDS)
-SQL = """
+LEGACY_SQL = """
 CREATE TABLE oc_team_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
  source_digest TEXT NOT NULL, format_version INTEGER NOT NULL, activated_at TEXT
@@ -26,9 +25,26 @@ CREATE TABLE oc_team_{kind} (
  position INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload))
 );""" for kind in KINDS)
 
+RECORD_SQL = """
+CREATE TABLE oc_team_record (
+ kind TEXT NOT NULL CHECK(kind IN ('draft','run','routine','promotion','taskset','acquisition','learning_task','learning_batch','recommendation','suggestion')),
+ id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>=1),
+ position INTEGER NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)),
+ PRIMARY KEY(kind,id)
+);
+""" + '\n'.join(
+    f"INSERT INTO oc_team_record(kind,id,revision,position,payload) SELECT '{kind}',id,revision,position,payload FROM oc_team_{kind};"
+    for kind in KINDS
+) + '\n' + '\n'.join(f"DROP TABLE oc_team_{kind};" for kind in KINDS)
+
+TABLES = ('oc_team_record',)
+
 
 def schema_contributions():
-    return (Migration('team.v1', 'team', 1, SQL, ('schedule.v1',)),)
+    return (
+        Migration('team.v1', 'team', 1, LEGACY_SQL, ('schedule.v1',)),
+        Migration('team.v2', 'team', 2, RECORD_SQL, ('team.v1',)),
+    )
 
 
 def canonical(value):
@@ -87,7 +103,9 @@ class TeamState(SQLiteRepository):
         if kind not in KINDS:
             raise ValueError('unknown Team record kind')
         self.require_active(c)
-        return [dict(r) for r in c.execute(f'SELECT * FROM oc_team_{kind} ORDER BY position,id')]
+        return [dict(r) for r in c.execute(
+            'SELECT id,revision,position,payload FROM oc_team_record WHERE kind=? ORDER BY position,id',
+            (kind,))]
 
     def replace(self, c, kind, values, key, baseline):
         current = self.load(c, kind)
@@ -103,12 +121,13 @@ class TeamState(SQLiteRepository):
             payload = canonical(value)
             previous = old.get(identity)
             if previous is None:
-                c.execute(f'INSERT INTO oc_team_{kind} VALUES (?,?,?,?)', (identity, 1, position, payload))
+                c.execute('INSERT INTO oc_team_record(kind,id,revision,position,payload) VALUES (?,?,?,?,?)',
+                          (kind, identity, 1, position, payload))
             elif previous['payload'] != payload or previous['position'] != position:
-                c.execute(f'UPDATE oc_team_{kind} SET revision=revision+1,position=?,payload=? WHERE id=?',
-                          (position, payload, identity))
+                c.execute('UPDATE oc_team_record SET revision=revision+1,position=?,payload=? WHERE kind=? AND id=?',
+                          (position, payload, kind, identity))
         for identity in old.keys() - seen:
-            c.execute(f'DELETE FROM oc_team_{kind} WHERE id=?', (identity,))
+            c.execute('DELETE FROM oc_team_record WHERE kind=? AND id=?', (kind, identity))
 
 
 class SqlDraftRepository(TeamState):
@@ -162,7 +181,8 @@ class SqlTeamOpsRepository(TeamState):
                 if previous['payload'] != canonical(value):
                     raise ValueError('reviewed taskset is immutable')
                 return
-            c.execute('INSERT INTO oc_team_taskset VALUES (?,1,?,?)', (taskset_id, len(rows), canonical(value)))
+            c.execute('INSERT INTO oc_team_record(kind,id,revision,position,payload) VALUES (\'taskset\',?,1,?,?)',
+                      (taskset_id, len(rows), canonical(value)))
 
     def get_taskset(self, taskset_id):
         with self._read() as c:

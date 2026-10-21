@@ -97,6 +97,50 @@ def _flow_order(*, fail_publish: bool) -> list[str]:
     return events
 
 
+class TakeoverFlowApp:
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    def begin(self, *args, **kwargs):
+        return {
+            "signal": "running", "task": {"status": "running"},
+            "attempt": {"attempt_id": "pat_takeover"},
+        }
+
+    def observe(self, attempt_id):
+        assert attempt_id == "pat_takeover"
+        return {
+            "signal": "human_control",
+            "attempt": {
+                "attempt_id": attempt_id, "control_mode": "takeover_requested",
+            },
+        }
+
+    def confirm_takeover(self, attempt_id):
+        self.events.append("confirm")
+        return {"attempt_id": attempt_id, "control_mode": "human_control"}
+
+
+def _takeover_flow_order() -> list[str]:
+    events: list[str] = []
+    app = TakeoverFlowApp(events)
+
+    def suspend(**kwargs):
+        events.append("suspend")
+        raise StopAtSuspend()
+
+    context = type("Context", (), {"flow_run": type("Run", (), {"id": "flow-1"})()})()
+    with patch.object(prefect_flows, "build_automation_application", return_value=app), \
+            patch('oc_app.bootstrap.storage.configure_storage', return_value=(None, type('CheckedRuntime', (), {'check': lambda self: None})())), \
+            patch.object(prefect_flows, "get_run_context", return_value=context), \
+            patch.object(prefect_flows, "suspend_flow_run", side_effect=suspend):
+        try:
+            prefect_flows.execute_task.fn("demo", "42", "1", "key")
+        except StopAtSuspend:
+            pass
+    return events
+
+
 def main() -> None:
     sink = Sink()
     reporter = AutomationMessages(sink)
@@ -170,6 +214,7 @@ def main() -> None:
 
     assert _flow_order(fail_publish=False) == ["publish", "block", "suspend"]
     assert _flow_order(fail_publish=True) == ["publish"]
+    assert _takeover_flow_order() == ["confirm", "suspend"]
     print("automation Message checks: PASS")
 
 

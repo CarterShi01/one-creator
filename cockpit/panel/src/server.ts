@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { onboardingSetup } from "./runtime-onboarding.js";
+import { buildTeamTreeSnapshot } from "./team-tree.js";
 import type { RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
@@ -1552,6 +1553,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         error: "role_map_unavailable",
         detail: error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/team/tree") {
+    try {
+      const roleMap = loadRoleMap();
+      const rosterResponse = await fetchOcApp("/v1/team/roster", tunnelAs(principal));
+      const response = buildTeamTreeSnapshot(roleMap, rosterResponse);
+      const etag = `"${response.content_digest}"`;
+      const headers = { "cache-control": "private, max-age=60, stale-while-revalidate=120", etag };
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });
+        res.end();
+        return;
+      }
+      return send(res, 200, response, headers);
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      return send(res, 503, { error: "team_tree_unavailable", detail: error instanceof Error ? error.message : String(error) });
     }
   }
 

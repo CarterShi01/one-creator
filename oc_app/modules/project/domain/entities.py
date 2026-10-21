@@ -11,7 +11,6 @@ from .document_policy import ProjectDocumentPolicy, default_document_policy
 
 
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")]
-Board = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")]
 Principal = Annotated[str, Field(pattern=r"^principal://[a-z][a-z0-9-]*$")]
 Revision = Annotated[int, Field(ge=1)]
 Tag = Annotated[
@@ -34,7 +33,6 @@ class Project(BaseModel):
     exposure: Literal["private", "public"] = "private"
     description: Annotated[str, Field(min_length=1)]
     status: Literal["active", "paused", "archived"] = "active"
-    board: Board | None = None
     # ``components`` is the persisted/API field retained for compatibility;
     # its domain type is explicitly ProjectFeatures so it cannot be confused
     # with a UI component, Deployed Unit, External Runtime, or Managed Unit.

@@ -37,7 +37,7 @@ for (const viewport of [
     { name: "M7 Chat", path: "/?v=chat&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
     { name: "M7 Automation", path: "/?v=automation", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/?v=onboarding&system=integrations", readyText: "外部事件接入" },
-    { name: "M8 Team Panorama", path: "/?v=map&kind=team", readyText: "键盘可用 Team / Role 索引" },
+    { name: "M8 Team directory", path: "/?v=map&kind=team", readyText: "2 / 2 Roles" },
     { name: "M8 Team Build", path: "/?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
     { name: "M8 Team Review", path: "/?v=map&kind=team&lens=review", readyText: "从推荐判断到声明治理" },
     { name: "M8 Team Run", path: "/?v=map&kind=team&lens=run", readyText: "历史 Session 学习" },
