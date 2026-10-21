@@ -66,7 +66,7 @@ export default defineConfig({
   webServer: mode === "contract" ? {
     command: "node ../../e2e/system/stack.mjs",
     url: `http://127.0.0.1:${webPort}`,
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.OC_SYSTEM_E2E_REUSE_SERVER === "1",
     timeout: startupTimeout,
     env: {
       OC_SYSTEM_E2E_PROVIDER_PORT: process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391",

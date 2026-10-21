@@ -51,9 +51,9 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(page.getByRole("heading", { level: 1, name: "Founder 批准的 Goal" })).toBeVisible();
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
       await expect(page.getByText("#goal", { exact: true })).toBeVisible();
-      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
-      await page.getByRole("treeitem", { name: /resources.*目录/ }).click();
-      await page.getByRole("treeitem", { name: /goal\.md.*页面/ }).click();
+      await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+      await page.getByRole("button", { name: /resources/ }).click();
+      await page.getByRole("button", { name: /^文件 goal\.md/ }).click();
       const resource = page.locator("article.oc-m5-resource-document");
       await expect(resource).toContainText("## Horizon");
       await expect(resource).toContainText("批准回执与 Goal Authority 事实都能在 Cockpit 中复核");
@@ -67,12 +67,12 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
 
     await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
       await enter(page, "/?v=map&kind=projects", "项目");
-      const origin = page.locator("aside.oc-m5-project-create");
-      await expect(origin.getByRole("heading", { name: "项目从 Agent 创建" })).toBeVisible();
-      await expect(origin).toContainText("不要求先有代码目录");
-      await expect(origin).toContainText("需要在本地执行时，再把 Workspace 显式绑定");
+      const origin = page.locator(".oc-project-index-welcome aside");
+      await expect(origin).toContainText("创建项目");
+      await expect(origin).toContainText("项目仍由 Agent 创建");
+      await expect(origin).toContainText("parent 关系");
       await expect(origin.locator("form")).toHaveCount(0);
-      await page.getByRole("searchbox", { name: "筛选项目" }).fill(persona.project);
+      await page.getByRole("searchbox", { name: "查找项目" }).fill(persona.project);
       await expect(page.locator(`[data-project-row="${persona.project}"]`)).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C011", step: "agent-only-project-origin", visible: "Cockpit 不提供第二套创建模型；Agent 创建普通 Project，Workspace 仅在执行需要时另行绑定",
@@ -90,20 +90,20 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(page.getByText("#goal", { exact: true })).toBeVisible();
 
       await enter(page, `/?v=map&kind=projects&obj=project%3A${persona.project}`, "系统端到端验证");
-      const materials = page.getByRole("navigation", { name: "项目材料" });
-      await expect(materials.getByRole("link")).toHaveText(["概览", "意图", "资源", "提升审核", "任务"]);
+      const materials = page.getByRole("navigation", { name: "项目页面" });
+      await expect(materials.getByRole("link")).toHaveText(["概览", "内容", "工作"]);
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
       await expect(page.getByText("#goal:system-e2e-readiness", { exact: true })).toBeVisible();
       await page.reload();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，tag 形成视角，刷新后仍是同一对象和五个统一材料入口",
+        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，tag 形成视角，刷新后仍是同一对象和概览、内容、工作三个固定页面",
         authority: { project: persona.project, parent: "quality", tags: ["category:verification", "goal:system-e2e-readiness"] }, founder_review: "树层级与标签是否已经足够表达领域、目标和承接语义",
       });
     });
 
     await test.step("C013 打开当前 Project Intent 图并按需读取节点正文", async () => {
-      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "意图" }).click();
+      await page.getByRole("button", { name: "打开结构化意图 →" }).click();
       await expect(page.getByText("4 节点", { exact: true })).toBeVisible();
       await expect(page.getByText("1 根意图", { exact: true })).toBeVisible();
       await expect(page.getByText("1 待裁决", { exact: true })).toBeVisible();
@@ -119,9 +119,9 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     await test.step("C014 从同一 Project Resource 树打开原长期记忆并刷新恢复", async () => {
-      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
-      await page.getByRole("treeitem", { name: /resources.*目录/ }).click();
-      await page.getByRole("treeitem", { name: /memory\.md.*页面/ }).click();
+      await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+      await page.getByRole("button", { name: /resources/ }).click();
+      await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
       await expect(page).toHaveURL(/doc=project%3A%2F%2Fsystem-e2e%2Fcontext%2Fresources%2Fmemory\.md/);
       const memory = page.locator("article.oc-m5-resource-document");
       await expect(memory).toContainText("任务执行材料必须经过人工判断后才能提升为长期项目知识");

@@ -5,6 +5,10 @@ import { useMobileContext } from "./mobile-context";
 import { prepareCompatibilityReturn } from "./mobile-compat";
 import { MobileSessionLauncher } from "./MobileSessionLauncher";
 
+function projectWorkHref(row: MobileNextWorkItem): string {
+  return `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${row.project}`)}&ptab=work&task=${encodeURIComponent(row.root_task_id)}`;
+}
+
 export function MobileWorkSurface({ onChat }: { readonly onChat: () => void }) {
   const work = useQuery(mobileNextQueries.work());
   const { setPending, scope } = useMobileContext();
@@ -20,7 +24,7 @@ export function MobileWorkSurface({ onChat }: { readonly onChat: () => void }) {
     {!work.isPending && !work.isError && !rows.length ? <div className="oc-mobile-next__empty"><strong>{work.data?.partial ? "进行中工作暂时无法完整确认" : "当前没有正在进行的自动任务"}</strong><p>运行、阻塞和等待你回应的 automatic Task 会在这里出现。</p></div> : <div className="oc-mobile-next__work-list">{rows.map((row: MobileNextWorkItem) => <article key={`${row.project}:${row.root_task_id}`} data-waiting={row.status === "waiting_human" || undefined}>
       <header><span>{row.status === "waiting_human" ? "等待你" : row.status}</span><small>{row.project}</small></header><h2>{row.title}</h2>
       <dl><div><dt>机器</dt><dd>{row.machine ?? "机器未知"}</dd></div><div><dt>Agent</dt><dd>{row.agent ?? "Agent 未知"}</dd></div></dl>
-      <footer><button type="button" onClick={() => { setPending({ ref: taskRef(row), kind: "task", label: row.title, legacyHref: `/?v=map&kind=tasks&project=${encodeURIComponent(row.project)}&task=${encodeURIComponent(row.root_task_id)}` }); onChat(); }}>继续对话</button><a href={`/?v=map&kind=tasks&project=${encodeURIComponent(row.project)}&task=${encodeURIComponent(row.root_task_id)}`} onClick={(event) => { const target = event.currentTarget.href.replace(window.location.origin, ""); const context = { ref: taskRef(row), kind: "task" as const, label: row.title, legacyHref: target }; setPending(context); const href = prepareCompatibilityReturn(scope, context, target, "/m/work"); if (!href) event.preventDefault(); }}>查看完整页面</a></footer>
+      <footer><button type="button" onClick={() => { setPending({ ref: taskRef(row), kind: "task", label: row.title, legacyHref: projectWorkHref(row) }); onChat(); }}>继续对话</button><a href={projectWorkHref(row)} onClick={(event) => { const target = event.currentTarget.href.replace(window.location.origin, ""); const context = { ref: taskRef(row), kind: "task" as const, label: row.title, legacyHref: target }; setPending(context); const href = prepareCompatibilityReturn(scope, context, target, "/m/work"); if (!href) event.preventDefault(); }}>查看完整页面</a></footer>
     </article>)}</div>}
   </section>;
 }

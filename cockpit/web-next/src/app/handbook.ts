@@ -32,10 +32,9 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   }
   if (surfaceId === "space.projects.index") return chapters.project;
   if (surfaceId === "space.project.overview") return chapters.project;
-  if (surfaceId === "space.project.intent") return chapters.project;
-  if (surfaceId === "space.project.tasks" || surfaceId === "space.tasks") return chapters.planning;
-  if (["space.project.resources", "space.project.knowledge"].includes(surfaceId)
-    || surfaceId === "notebook") return chapters.knowledge;
+  if (surfaceId === "space.project.intent-extension") return chapters.project;
+  if (surfaceId === "space.project.work") return chapters.planning;
+  if (surfaceId === "space.project.content" || surfaceId === "notebook") return chapters.knowledge;
   if (surfaceId === "system.integrations") return chapters.knowledge;
   if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
   if (surfaceId === "system.connections") {

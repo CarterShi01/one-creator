@@ -3,11 +3,15 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode, persona } from "../../support/persona";
 
-const resourceRoot = `/?v=map&kind=projects&obj=project%3A${persona.project}&ptab=resources&path=resources`;
+const resourceRoot = `/?v=map&kind=projects&obj=project%3A${persona.project}&ptab=content&path=resources`;
 
 async function openResourceDirectory(page: Page, name: string): Promise<void> {
-  await page.getByRole("treeitem", { name: new RegExp(name) }).first().click();
+  await contentEntries(page, name).first().click();
   await expect(page).toHaveURL(new RegExp(`path=resources%2F${name}`));
+}
+
+function contentEntries(page: Page, name: string) {
+  return page.locator(".oc-m5-resource-tree article > button:first-child").filter({ hasText: name });
 }
 
 test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭环", journey({
@@ -34,7 +38,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
         && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/mkdir`, { timeout: 60_000 });
       await page.getByRole("button", { name: "创建", exact: true }).click();
       expect((await created).status()).toBe(201);
-      await expect(page.getByRole("treeitem", { name: new RegExp(directory) }).first()).toBeVisible();
+      await expect(contentEntries(page, directory).first()).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C070", step: "project-resource-directory-created", visible: "新目录直接出现在 Project 的 resources 分支",
         authority: { project: persona.project, path: `project://${persona.project}/context/resources/${directory}`, kind: "directory" }, founder_review: "取消独立资料库后，目录创建入口是否仍自然且归属更清楚",
@@ -49,8 +53,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
         name: sourceName, mimeType: "text/plain", buffer: Buffer.from(content),
       });
       expect((await uploaded).status()).toBe(200);
-      await expect(page.getByRole("treeitem", { name: new RegExp(sourceName) }).first()).toBeVisible();
-      await page.getByRole("treeitem", { name: new RegExp(sourceName) }).first().click();
+      await expect(contentEntries(page, sourceName).first()).toBeVisible();
+      await contentEntries(page, sourceName).first().click();
       await expect(page.locator(".oc-m5-resource-document pre")).toContainText(content);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C071", step: "project-resource-file-readable", visible: "上传文件可从 Project 目录打开并读取原始正文",
@@ -78,12 +82,12 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
       await enter(page, `${resourceRoot}%2F${directory}`, "系统端到端验证");
       const trashed = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/trash`, { timeout: 60_000 });
-      await page.getByRole("treeitem", { name: new RegExp(movedName) }).click();
-      await page.getByRole("button", { name: "回收", exact: true }).click();
+      await contentEntries(page, movedName).click();
+      await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
       expect((await trashed).status()).toBe(200);
       await expect(page.getByText("本次会话可撤销")).toBeVisible();
       await expect(page.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
-      await expect(page.getByRole("treeitem", { name: new RegExp(movedName) })).toHaveCount(0);
+      await expect(contentEntries(page, movedName)).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C073", step: "resource-trashed-with-visible-receipt", visible: "文件从 Project Resource 列表消失，页面显示本次会话恢复入口",
         authority: { project: persona.project, path: movedPath, trashed: true }, founder_review: "回收反馈与撤销入口是否保持原资料库的安全感",
@@ -92,7 +96,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
         && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/restore`, { timeout: 60_000 });
       await page.getByRole("button", { name: "恢复", exact: true }).click();
       expect((await restored).status()).toBe(200);
-      const restoredFile = page.getByRole("treeitem", { name: new RegExp(movedName) }).first();
+      const restoredFile = contentEntries(page, movedName).first();
       await expect(restoredFile).toBeVisible();
       await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
       await expect(restoredFile).toBeVisible();
@@ -105,13 +109,13 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
     await test.step("清理本 Journey 创建的 Project Resource", async () => {
       const trashedFile = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/trash`, { timeout: 60_000 });
-      const restoredFile = page.getByRole("treeitem", { name: new RegExp(movedName) }).first();
+      const restoredFile = contentEntries(page, movedName).first();
       await restoredFile.click();
-      await page.getByRole("button", { name: "回收", exact: true }).click();
+      await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
       expect((await trashedFile).status()).toBe(200);
-      await expect(page.getByRole("treeitem", { name: new RegExp(movedName) })).toHaveCount(0);
+      await expect(contentEntries(page, movedName)).toHaveCount(0);
       await enter(page, resourceRoot, "系统端到端验证");
-      const directoryEntry = page.getByRole("treeitem", { name: new RegExp(directory) }).first();
+      const directoryEntry = contentEntries(page, directory).first();
       await expect(directoryEntry).toBeVisible();
       await directoryEntry.click();
       const trashedDirectory = page.waitForResponse((response) => response.request().method() === "POST"

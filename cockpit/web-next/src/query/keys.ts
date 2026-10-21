@@ -8,7 +8,8 @@ export const queryKeys = {
     all: ["space"] as const,
     page: () => ["space", "page"] as const,
     index: (tag: string, query: string) => ["space", "index", "projects", tag, query] as const,
-    resource: (kind: "project" | "role" | "team-resource" | "infra", id: string) => ["space", "resource", kind, id] as const,
+    resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") =>
+      ["space", "resource", kind, id, ...(scope ? [scope] : [])] as const,
     task: (project: string, taskId: string) => ["space", "project", project, "task", taskId] as const,
     taskBoard: () => ["space", "tasks", "board"] as const,
     taskColumn: (status: string, project: string, query: string) => ["space", "tasks", "board", status, project, query] as const,

@@ -27,7 +27,6 @@ export const navigationBranches: readonly NavigationBranch[] = [
   ] },
   { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
     { id: "projects", label: "项目", href: "/?v=map&kind=projects" },
-    { id: "tasks", label: "工作", href: "/?v=map&kind=tasks" },
     { id: "team", label: "团队", href: "/?v=map&kind=team" },
     { id: "notebook", label: "笔记", href: "/?v=notebook&notebook=source" },
     { id: "architecture", label: "架构", href: "/?v=map&kind=architecture" },

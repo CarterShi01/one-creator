@@ -781,11 +781,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const resourceRead = /^\/api\/space\/(project|role|team-resource|infra)\/([A-Za-z0-9._~-]{1,128})$/.exec(path);
   if (req.method === "GET" && resourceRead) {
     try {
-      const value = await readAuthorityResources(principal, [
+      const projectResource = resourceRead[1] === "project";
+      const identityOnly = projectResource && url.searchParams.get("scope") === "identity";
+      const value = await readAuthorityResources(principal, projectResource ? ["projects"] : [
         "projects", "team", "team_resources", "team_drafts", "team_ops", "infra",
       ]);
       const page = resourcePageOf(value, resourceRead[1], resourceRead[2]);
-      if (resourceRead[1] === "project") {
+      if (projectResource && !identityOnly) {
         let graph: unknown = null;
         let taskCounts: { running: number; blocked: number; ready: number } | null = null;
         try {

@@ -21,6 +21,9 @@ const webNext = join(repo, "cockpit/web-next");
 const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 600, 60, 600);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
 const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
+const prefectStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_PREFECT_STARTUP_TIMEOUT_MS", 90_000, 45_000, 300_000);
+const serviceStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_SERVICE_STARTUP_TIMEOUT_MS", 45_000, 45_000, 300_000);
+const reuseVerifiedBuild = process.env.OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD === "1";
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
 const retentionRecord = join(repo, "output/playwright/system/retained-fixture.json");
 let retainedRoot = "";
@@ -1066,7 +1069,6 @@ process.on("exit", () => {
 });
 
 try {
-  checked("npm", ["run", "build"], { cwd: panel, env: safeEnvironment() });
   const webEnvironment = safeEnvironment({
     OC_API_ORIGIN: `http://127.0.0.1:${ports.panel}`,
     VITE_APP_CHANNEL: "next-system-e2e",
@@ -1075,7 +1077,15 @@ try {
     VITE_OMNIGENT_WORKBENCH_URL: "https://workbench.invalid/",
     VITE_OMNIGENT_SSO_ENABLED: "0",
   });
-  checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
+  if (reuseVerifiedBuild) {
+    if (!existsSync(join(panel, "dist/panel/src/server.js")) || !existsSync(join(webNext, "dist/index.html"))) {
+      throw new Error("OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD requires existing Panel and Web production artifacts");
+    }
+    process.stdout.write("[system-e2e] reusing production artifacts built from the unchanged product source\n");
+  } else {
+    checked("npm", ["run", "build"], { cwd: panel, env: safeEnvironment() });
+    checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
+  }
   const contentEnvironment = await startContentFixture();
   checked(join(repo, ".venv/bin/python"), [join(here, "seed.py"), "--root", fixtureRoot], {
     cwd: repo,
@@ -1101,7 +1111,7 @@ try {
       PREFECT_API_URL: prefectApi,
     }),
   });
-  await waitFor(`${prefectApi}/health`, "Prefect", prefectProcess, 90_000);
+  await waitFor(`${prefectApi}/health`, "Prefect", prefectProcess, prefectStartupTimeoutMs);
 
   const common = {
     ...contentEnvironment,
@@ -1158,7 +1168,7 @@ try {
       KANBOARD_API_TOKEN: "synthetic-wire-credential",
     }),
   });
-  await waitFor(`${appBase}/health/live`, "OC App", appProcess);
+  await waitFor(`${appBase}/health/live`, "OC App", appProcess, serviceStartupTimeoutMs);
 
   start("Information Delivery Worker", join(repo, ".venv/bin/python"), ["-m", "oc_app.hosts.workers.information_delivery"], {
     cwd: repo,
@@ -1241,13 +1251,13 @@ try {
       OC_ACCESS_TOKENS: "",
     }),
   });
-  await waitFor(`http://127.0.0.1:${ports.panel}/api/health`, "Panel", panelProcess);
+  await waitFor(`http://127.0.0.1:${ports.panel}/api/health`, "Panel", panelProcess, serviceStartupTimeoutMs);
 
   const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {
     cwd: webNext,
     env: webEnvironment,
   });
-  await waitFor(`http://127.0.0.1:${ports.web}`, "Cockpit Next", webProcess);
+  await waitFor(`http://127.0.0.1:${ports.web}`, "Cockpit Next", webProcess, serviceStartupTimeoutMs);
   process.stdout.write(`[system-e2e] isolated Cockpit Next stack ready on 127.0.0.1:${ports.web}\n`);
 } catch (error) {
   process.stderr.write(`[system-e2e] environment failure: ${String(error.message ?? error)}\n`);

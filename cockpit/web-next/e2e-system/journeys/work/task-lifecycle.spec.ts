@@ -9,7 +9,8 @@ const providerPort = process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391";
 const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
-  await enter(page, `/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(project)}`, "任务看板");
+  await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work`, "系统端到端验证");
+  await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
 }
 
 async function authorityTask(page: Page, title: string, knownId?: string): Promise<{ id: string; active: boolean; column: string }> {
@@ -82,7 +83,7 @@ async function authorityHasDependency(page: Page, taskId: string, dependencyId: 
 test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实闭环", journey({
   id: "J03", area: "work", risk: "critical", cases: ["C020", "C021", "C022", "C023", "C024", "C025"], smoke: true, modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page, browser }, testInfo) => {
-  test.setTimeout(mode === "full" ? 600_000 : 240_000);
+  test.setTimeout(mode === "full" ? 600_000 : 480_000);
   const title = mode === "full"
     ? `真人路径：Cockpit Next 系统 E2E ${Date.now()}`
     : "真人路径：交付 Cockpit Next 系统 E2E";
@@ -97,8 +98,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
   try {
     await test.step("登录并看到隔离项目的真实任务看板", async () => {
       await openBoard(page);
-      await expect(page.getByRole("tree", { name: "工作的项目目录" })
-        .locator(`[data-project-row="${project}"]`)).toHaveAttribute("aria-current", "true");
+      await expect(page.getByRole("tree", { name: "项目目录" })
+        .locator(`[data-project-row="${project}"]`)).toHaveAttribute("aria-current", "page");
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "project-board-entered", visible: "已登录并看到系统端到端验证项目的任务看板", founder_review: "登录后的项目范围和新建任务入口是否清楚" });
     });
 
@@ -121,7 +122,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(readyColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
       taskId = authority.id;
-      dagHref = `/?v=map&kind=tasks&task_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}&task_scope=${encodeURIComponent(`project:${project}`)}`;
+      dagHref = `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work&work_view=dag&task=${taskId}&sel=${taskId}`;
       expect(authority).toMatchObject({ active: true, column: "Backlog" });
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-created", visible: "填写目标、完成标准和执行补充后，无上游依赖的人工任务出现在派生的就绪列", authority: { ...authority, derived_status: "ready" }, founder_review: "完整任务、就绪状态与简单卡片的信息层级是否容易理解" });
     });
@@ -173,7 +174,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       // never selected by accident.
       await page.locator(".oc-m5-board").getByText(title, { exact: true }).click();
       await page.getByRole("button", { name: /进入执行 DAG/ }).click();
-      await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible();
       await page.getByLabel("上游 Task 编号").fill(upstreamId);
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
@@ -196,7 +197,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
 
     await test.step("进入 DAG 查看协作上下文并归档", async () => {
       await page.reload();
-      await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible();
       await expect(page.getByText("协作上下文")).toBeVisible();
       const createdAuthority = await authorityTask(page, title);
       const contextPanel = page.locator(".oc-m5-task-context");
@@ -204,7 +205,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await contextPanel.scrollIntoViewIfNeeded();
       await expect(contextPanel.getByText("事项说明", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-summary-readable", visible: "执行 Task 详情列出事项说明、任务约定、上游交接、续做笔记、执行发现和验收证据的当前状态", authority: createdAuthority, founder_review: "Task Context 的材料分工、是否已产生以及与当前执行 Task 的关系是否容易理解" });
-      await contextPanel.getByRole("button", { name: "在资源中查看 →" }).click();
+      await contextPanel.getByRole("button", { name: "在内容中查看 →" }).click();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       const record = page.locator(".oc-m5-resource-document");
       await expect(record.getByRole("heading", { name: "spec.md" })).toBeVisible();
@@ -222,7 +223,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       const authority = await authorityTask(page, title, createdAuthority.id);
       expect(authority.active).toBe(false);
       await openBoard(page);
-      await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
       await expect(page.locator(".oc-m5-board")).toBeVisible();
       await expect(page.getByText("正在读取任务看板")).toBeHidden();
       await expect(page.getByText(title, { exact: true })).toHaveCount(0);

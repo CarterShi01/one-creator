@@ -59,6 +59,7 @@ async function runAutomaticTask(
   const marker = `OC_AUTO_${target.label.toUpperCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const title = `Full E2E ${target.label} Pi 自动闭环 ${marker.slice(-6)}`;
   await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${target.project}`)}&ptab=work`, /.+/);
+  await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
   await page.getByRole("button", { name: "＋ 新建任务" }).click();
   await page.getByLabel("标题").fill(title);
   await page.getByLabel("任务目标").fill([
@@ -96,8 +97,8 @@ async function runAutomaticTask(
   expect(task?.execution?.mode).toBe("automatic");
 
   const dagParams = new URLSearchParams({
-    v: "map", kind: "tasks", task_view: "dag", project: target.project,
-    task: taskId, sel: taskId, task_scope: `project:${target.project}`,
+    v: "map", kind: "projects", obj: `project:${target.project}`, ptab: "work", work_view: "dag",
+    task: taskId, sel: taskId,
   });
   const dagHref = `/?${dagParams.toString()}`;
   const taskReady = page.getByText(`执行 TASK #${taskId}`, { exact: false });
@@ -226,10 +227,11 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
     await test.step("通过项目页面归档 Task，并从运行中心结束对应现场", async () => {
       for (const receipt of receipts) {
         await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${receipt.project}`)}&ptab=work`, /.+/);
+        await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
         await page.getByRole("button").filter({ hasText: receipt.title }).first().click();
         await expect(page.getByRole("heading", { name: receipt.title })).toBeVisible({ timeout: 30_000 });
         await page.getByRole("button", { name: /进入执行 DAG/ }).click();
-        await expect(page.getByRole("heading", { name: "执行 DAG" })).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible({ timeout: 30_000 });
         const archived = page.waitForResponse((response) => response.request().method() === "POST"
           && new URL(response.url()).pathname === `/api/projects/${receipt.project}/tasks`, { timeout: 60_000 });
         await page.getByRole("button", { name: "归档", exact: true }).click();
@@ -245,8 +247,8 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
             message: "归档响应丢失时，只读取 authority 确认结果，绝不重放归档",
           }).toBe(true);
         }
-        await enter(page, `/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(receipt.project)}`, "任务看板");
-        await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
+        await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${receipt.project}`)}&ptab=work`, /.+/);
+        await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
         await expect(page.getByText(receipt.title, { exact: true })).toHaveCount(0);
       }
       await enter(page, "/?v=workbench", "全部现场");

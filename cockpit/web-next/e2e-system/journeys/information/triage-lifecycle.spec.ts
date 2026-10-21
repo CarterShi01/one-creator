@@ -86,7 +86,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
 
     await test.step("C053 Founder 从 Task 证据审阅知识候选并批准沉淀", async () => {
       const promotionId = "kpr_00000000000000000000000000000053";
-      await page.goto(`/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=knowledge&promotion=${promotionId}`);
+      await page.goto(`/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=content&content_view=review&promotion=${promotionId}`);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "系统 E2E：来源核验规则" })).toBeVisible();
       await expect(page.getByText("项目研究结论必须引用一手来源", { exact: false })).toBeVisible();
@@ -105,9 +105,9 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       expect(payload.promotion).toMatchObject({ state: "applied", revision: 2, receipt: { location: "project-resource" } });
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
 
-      await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "资源" }).click();
-      await page.getByRole("treeitem", { name: "product 目录", exact: true }).click();
-      const document = page.getByRole("treeitem", { name: /source-policy\.md/ }).first();
+      await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+      await page.getByRole("button", { name: /^目录 product/ }).click();
+      const document = page.getByRole("button", { name: /^文件 source-policy\.md/ }).first();
       await expect(document).toBeVisible();
       await document.click();
       const documentBody = page.locator("article.oc-m5-resource-document");

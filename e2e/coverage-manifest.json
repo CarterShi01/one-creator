@@ -12,7 +12,7 @@
     {
       "id": "project-materials",
       "title": "项目与长期材料",
-      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"],
+      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/panel/src/server.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/query/keys.ts", "cockpit/web-next/src/query/space.queries.ts", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/migration/**", "cockpit/web-next/surfaces.yaml", "cockpit/web-next/ui-contract/**"],
       "journeys": ["J02"],
       "review_journeys": []
     },
@@ -26,7 +26,7 @@
     {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"],
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/surfaces/space/task*.tsx", "cockpit/web-next/src/surfaces/space/space-surface.tsx"],
       "journeys": ["J03"],
       "review_journeys": ["J03"]
     },

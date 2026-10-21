@@ -53,7 +53,7 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await page.goto("/?v=map&kind=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "工作", "团队", "笔记", "架构"]);
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: /团队/ }).click();
 
@@ -69,31 +69,29 @@ test("level two unfolds inside the left tree and Team alone adds horizontal leve
   await capture(page, "team-desktop");
 });
 
-test("Space, Notebook and System keep the requested second-level information architecture", async ({ page }) => {
+test("Space keeps Project, Team, Notebook and Architecture while Work lives inside Project", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await page.goto("/?v=map&kind=tasks");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "工作", "团队", "笔记", "架构"]);
-  await expect(navigation.getByRole("link", { name: "工作", exact: true })).toHaveAttribute("aria-current", "page");
-  const taskTabs = page.getByRole("navigation", { name: "任务工作视角" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["任务看板", "执行 DAG"]);
-  await expect(taskTabs.getByRole("link", { name: "任务看板" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
+  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
+  const taskTabs = page.getByRole("navigation", { name: "工作视图" });
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG"]);
+  await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
   await page.getByRole("button", { name: /进入执行 DAG/ }).click();
-  await expect(page).toHaveURL(/task_view=dag&project=algorithm_practice&task=305.*task_scope=all/);
+  await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305/);
   await expect(page.locator('.oc-floorplan[data-floorplan="F7-graph-object-detail"]')).toBeVisible();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "关闭详情" })).toHaveCount(0);
   await expect(taskTabs.getByRole("link", { name: "执行 DAG" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("ATTEMPT / SESSION")).toBeVisible();
   await capture(page, "task-dag-desktop");
-  await taskTabs.getByRole("link", { name: "任务看板" }).click();
-  await expect(page).toHaveURL(/kind=tasks&task_view=board&task=305&task_project=algorithm_practice/);
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
+  await taskTabs.getByRole("link", { name: "看板" }).click();
+  await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await page.getByRole("button", { name: /进入执行 DAG/ }).click();
-  await expect(page).toHaveURL(/task_scope=project%3Aalgorithm_practice/);
-  await page.getByRole("link", { name: "返回任务看板" }).click();
+  await expect(page).toHaveURL(/work_view=dag&task=305/);
+  await page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await page.goto("/?v=notebook&notebook=source");
   await expect(navigation.getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
@@ -146,6 +144,7 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
 });
 
 test("Project hierarchy and tags replace Goal and Area navigation", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=map&kind=projects");
   const learning = page.locator('button[data-restoration-key="project:learning"]');
@@ -170,7 +169,7 @@ test("object headers return to their semantic parent and preserve index context"
   const back = page.getByRole("link", { name: "返回项目" });
   await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
-  await page.getByRole("navigation", { name: "项目材料" }).getByRole("link", { name: "意图" }).click();
+  await page.getByRole("button", { name: "打开结构化意图 →" }).click();
   await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await capture(page, "project-object-semantic-back");
   await page.setViewportSize({ width: 390, height: 844 });

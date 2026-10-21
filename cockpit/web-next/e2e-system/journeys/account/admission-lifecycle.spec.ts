@@ -11,7 +11,7 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
   observeTransport(page, transport);
   try {
     await test.step("C001 错误凭据不会建立假会话", async () => {
-      await page.goto(`/?v=map&kind=tasks&task_view=board&project=${encodeURIComponent(persona.project)}`);
+      await page.goto(`/?v=map&kind=projects&obj=${encodeURIComponent(`project:${persona.project}`)}&ptab=work`);
       await page.getByLabel("账号 ID").fill(persona.user);
       await page.getByLabel("密码").fill("deliberately-wrong-fixture-password");
       const rejected = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/login");
@@ -27,8 +27,9 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       const accepted = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/login");
       await page.getByRole("button", { name: "进入 Cockpit" }).click();
       expect((await accepted).status()).toBe(200);
-      await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`project=${persona.project}`));
+      await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("obj")).toBe(`project:${persona.project}`);
+      expect(new URL(page.url()).searchParams.get("ptab")).toBe("work");
       await checkpoint(page, testInfo, timeline, { case_id: "C002", step: "deep-link-restored", visible: "正确凭据进入 Cockpit 并恢复原任务深链", authority: { principal: persona.user, project: persona.project }, founder_review: "登录是否保留用户原本要去的位置，而不是把人丢回首页" });
     });
 
@@ -46,7 +47,7 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       await page.getByLabel("账号 ID").fill(persona.user);
       await page.getByLabel("密码").fill(persona.password);
       await page.getByRole("button", { name: "进入 Cockpit" }).click();
-      await expect(page.getByRole("heading", { name: "任务看板" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
     });
 
     let partnerContext: Awaited<ReturnType<typeof browser.newContext>> | null = null;

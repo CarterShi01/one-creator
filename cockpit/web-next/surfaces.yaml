@@ -93,11 +93,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.intent
-    title: Project / 意图
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=intent"
+  - id: space.project.intent-extension
+    title: Project / 结构化意图扩展
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&extension=intent"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=intent"
-    route_params: [v, kind, obj, ptab, intent]
+    route_params: [v, kind, obj, extension, intent]
     floorplan: F4-hierarchy-browser
     reads: [resource, project-intent.node]
     actions: [intent.submit]
@@ -105,51 +105,27 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.resources
-    title: Project / 资源
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=resources"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents"
-    route_params: [v, kind, obj, ptab, path, doc, q]
+  - id: space.project.content
+    title: Project / 内容
+    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=content"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents|resources|knowledge"
+    route_params: [v, kind, obj, ptab, content_view, path, doc, promotion, q]
     floorplan: F3-index-reader
-    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy]
-    actions: [project.resources.write, project.documents.policy-update]
+    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
+    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.documents.policy-update, project.knowledge-decision]
     priority: 3
     migration: migrate
     status: complete
 
-  - id: space.project.knowledge
-    title: Project / 知识提升
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=knowledge"
-    legacy_match: "none; reviewed Task-to-Project knowledge promotion"
-    route_params: [v, kind, obj, ptab, promotion]
-    floorplan: F3-index-reader
-    reads: [resource, project.knowledge.promotions, task.context]
-    actions: [project.knowledge-decision]
-    priority: 5
-    migration: migrate
-    status: complete
-
-  - id: space.project.tasks
-    title: Project / 任务
+  - id: space.project.work
+    title: Project / 工作
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work"
-    route_params: [v, kind, obj, ptab, task]
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work|v=map&kind=tasks"
+    route_params: [v, kind, obj, ptab, work_view, task, sel, q]
     floorplan: F6-board-task-object
-    reads: [resource, project.tasks, task.execution, task.session-candidates]
+    reads: [resource, project.tasks, task.board, task.dag, task.context, task.execution, task.session-candidates]
     actions: [task.mutate, task.session-create, task.session-attach, task.session-activate, task.session-release, attempt.takeover, attempt.return]
     priority: 6
-    migration: migrate
-    status: complete
-
-  - id: space.tasks
-    title: 空间 / 任务
-    canonical_route: "/?v=map&kind=tasks"
-    legacy_match: "none; new cross-project task index"
-    route_params: [v, kind, task_view, q, project, task, task_project, task_scope, sel]
-    floorplan: F6-board-task-object
-    reads: [space, task.board, task.dag, task.execution, task.session-candidates]
-    actions: [task.mutate, task.session-create, task.session-attach, task.session-activate, task.session-release, attempt.takeover, attempt.return]
-    priority: 20
     migration: migrate
     status: complete
 

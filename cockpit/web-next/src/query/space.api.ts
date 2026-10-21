@@ -18,8 +18,9 @@ export const spaceApi = {
     if (query) params.set("q", query); if (cursor) params.set("cursor", cursor);
     return apiClient.get<SpaceIndexPage>(`/space-index?${params.toString()}`, signal);
   },
-  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, signal?: AbortSignal) =>
-    apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}`, signal),
+  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string,
+             scope?: "identity", signal?: AbortSignal) =>
+    apiClient.get<ResourcePage>(`/space/${kind}/${encodeURIComponent(id)}${scope ? `?scope=${scope}` : ""}`, signal),
   task: (project: string, taskId: string, signal?: AbortSignal) =>
     apiClient.get<import("@oc/contract/task").ProjectTask>(taskPath(project, taskId), signal),
   taskColumn: (status: string, project: string, query: string, cursor: string,

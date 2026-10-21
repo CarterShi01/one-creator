@@ -23,11 +23,9 @@ const surfaces = [
   ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
-  ["space.project.intent", "F4-hierarchy-browser", ["v", "kind", "obj", "ptab", "intent"]],
-  ["space.project.resources", "F3-index-reader", ["v", "kind", "obj", "ptab", "path", "doc", "q"]],
-  ["space.project.knowledge", "F3-index-reader", ["v", "kind", "obj", "ptab", "promotion"]],
-  ["space.project.tasks", "F6-board-task-object", ["v", "kind", "obj", "ptab", "task"]],
-  ["space.tasks", "F6-board-task-object", ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"]],
+  ["space.project.intent-extension", "F4-hierarchy-browser", ["v", "kind", "obj", "extension", "intent"]],
+  ["space.project.content", "F3-index-reader", ["v", "kind", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
+  ["space.project.work", "F6-board-task-object", ["v", "kind", "obj", "ptab", "work_view", "task", "sel", "q"]],
   ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
   ["space.team.build", "F5-dense-operations", ["v", "kind", "lens", "team_task"]],
   ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
@@ -82,13 +80,11 @@ function surfaceId(route: RouteSnapshot): string {
     return "system.connections";
   }
   if (p.v === "map") {
-    if (p.kind === "tasks") return "space.tasks";
     if (p.kind === "projects") {
       if (!p.obj?.startsWith("project:")) return "space.projects.index";
-      if (p.ptab === "intent") return "space.project.intent";
-      if (p.ptab === "resources") return "space.project.resources";
-      if (p.ptab === "knowledge") return "space.project.knowledge";
-      if (p.ptab === "work") return "space.project.tasks";
+      if (p.extension === "intent") return "space.project.intent-extension";
+      if (p.ptab === "content") return "space.project.content";
+      if (p.ptab === "work") return "space.project.work";
       return "space.project.overview";
     }
     if (p.kind === "team") {

@@ -118,7 +118,7 @@ export async function mockM5Api(page: Page) {
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
-  await page.route("**/api/space/project/algorithm_practice", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
+  await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   await page.route("**/api/projects/algorithm_practice/resources/list?*", (route) => {
     const path = new URL(route.request().url()).searchParams.get("path") ?? "";
     const entries = path === "resources" ? [{

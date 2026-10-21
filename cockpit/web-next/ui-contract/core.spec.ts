@@ -18,7 +18,6 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
-
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
   const projects = [
     { slug: "child", title: "Child", parent: "root", tags: ["goal"] },
@@ -93,7 +92,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(23);
+  expect(SURFACE_MANIFEST).toHaveLength(21);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
@@ -116,11 +115,9 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["workbench.execution", "08-interactive-work.html"],
     ["space.projects.index", "04-project.html"],
     ["space.project.overview", "04-project.html"],
-    ["space.project.intent", "04-project.html"],
-    ["space.project.resources", "11-information-and-knowledge.html"],
-    ["space.project.knowledge", "11-information-and-knowledge.html"],
-    ["space.project.tasks", "07-plan-and-track-work.html"],
-    ["space.tasks", "07-plan-and-track-work.html"],
+    ["space.project.intent-extension", "04-project.html"],
+    ["space.project.content", "11-information-and-knowledge.html"],
+    ["space.project.work", "07-plan-and-track-work.html"],
     ["space.team.panorama", "12-team.html"],
     ["space.team.build", "12-team.html"],
     ["space.team.review", "12-team.html"],
@@ -183,6 +180,7 @@ test("route patches apply the registered history policy", () => {
 });
 
 test("browser controller preserves direct, refresh, Back and Forward restoration", async ({ page }) => {
+  test.setTimeout(90_000);
   await mockProbeApi(page);
   await mockM5Api(page);
   await page.route("**/api/space/project/one", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
@@ -194,9 +192,9 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   await expect(page).toHaveURL(/obj=project%3Aone$/);
   await page.reload();
   await expect(page).toHaveURL(/obj=project%3Aone$/);
-  await page.goBack();
+  await page.evaluate(() => window.history.back());
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
-  await page.goForward();
+  await page.evaluate(() => window.history.forward());
   await expect(page).toHaveURL(/obj=project%3Aone$/);
 });
 

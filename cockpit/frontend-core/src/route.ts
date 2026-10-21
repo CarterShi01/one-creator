@@ -1,6 +1,6 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
-  "kind", "tag", "obj", "dim", "group", "q", "ptab", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
+  "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
 ] as const;
@@ -12,7 +12,7 @@ export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
   v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
-  dim: "replace", group: "replace", q: "replace", ptab: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
+  dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
   team_node: "replace", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", notebook_session: "push", note: "push", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
@@ -59,7 +59,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   }
   if (v === "map") {
     if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
-    if (params.kind === "projects") return ["v", "kind", "tag", "obj", "dim", "group", "q", "ptab", "intent", "doc", "promotion", "path", "task"];
+    if (params.kind === "projects") return ["v", "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "intent", "doc", "promotion", "path", "task", "sel"];
     if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_node", "team_task", "obj"];
     if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "tag", "obj"];
@@ -135,7 +135,7 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     params.kind = "projects";
     if (params.project && params.doc) {
       params.obj = `project:${params.project}`;
-      params.ptab = "resources";
+      params.ptab = "content";
       params.doc = params.doc.replace(
         `memory://project/${params.project}/tasks/`,
         `project://${params.project}/work/tasks/`,
@@ -147,8 +147,33 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       delete params.doc;
     }
   }
-  if (params.v === "map" && params.kind === "projects"
-      && (params.ptab === "memory" || params.ptab === "documents")) params.ptab = "resources";
+  if (params.v === "map" && params.kind === "tasks") {
+    const project = params.project ?? params.task_project;
+    params.kind = "projects";
+    params.ptab = "work";
+    if (project) params.obj = `project:${project}`;
+    else {
+      delete params.q;
+      delete params.task;
+      delete params.sel;
+    }
+    if (params.task_view === "dag") params.work_view = "dag";
+    delete params.project;
+    delete params.task_project;
+    delete params.task_scope;
+    delete params.task_view;
+  }
+  if (params.v === "map" && params.kind === "projects") {
+    if (["memory", "documents", "resources"].includes(params.ptab ?? "")) params.ptab = "content";
+    if (params.ptab === "knowledge") {
+      params.ptab = "content";
+      params.content_view = "review";
+    }
+    if (params.ptab === "intent") {
+      delete params.ptab;
+      params.extension = "intent";
+    }
+  }
   if (params.v === "memory") {
     if (params.knowledge === "notebook") params.v = "notebook";
     else {
@@ -196,11 +221,52 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     }
   }
   if (params.v === "map") {
-    if (!new Set(["projects", "tasks", "team", "architecture"]).has(params.kind ?? "projects")) params.kind = "projects";
+    if (!new Set(["projects", "team", "architecture"]).has(params.kind ?? "projects")) params.kind = "projects";
     params.kind ??= "projects";
     if (params.kind === "projects" && params.dim === "category") delete params.dim;
     if (params.kind === "team" && (params.lens ?? "panorama") === "panorama") delete params.lens;
-    if (params.kind === "projects" && (params.ptab ?? "overview") === "overview") delete params.ptab;
+    if (params.kind === "projects") {
+      if (!new Set(["overview", "content", "work"]).has(params.ptab ?? "overview")) delete params.ptab;
+      if ((params.ptab ?? "overview") === "overview") delete params.ptab;
+      if (params.ptab !== "content") delete params.content_view;
+      else if (!new Set(["library", "review"]).has(params.content_view ?? "library")) delete params.content_view;
+      if ((params.content_view ?? "library") === "library") delete params.content_view;
+      if (params.ptab !== "work") delete params.work_view;
+      else if (!new Set(["board", "dag"]).has(params.work_view ?? "board")) delete params.work_view;
+      if ((params.work_view ?? "board") === "board") delete params.work_view;
+      if (!new Set(["intent"]).has(params.extension ?? "")) delete params.extension;
+      if (params.extension !== "intent") delete params.intent;
+      else {
+        delete params.ptab;
+        delete params.content_view;
+        delete params.work_view;
+        delete params.doc;
+        delete params.promotion;
+        delete params.path;
+        delete params.task;
+        delete params.sel;
+      }
+      if (params.ptab !== "content") {
+        delete params.doc;
+        delete params.promotion;
+        delete params.path;
+      }
+      if (params.ptab !== "work") {
+        delete params.task;
+        delete params.sel;
+      }
+      if (!params.obj) {
+        delete params.content_view;
+        delete params.work_view;
+        delete params.extension;
+        delete params.intent;
+        delete params.doc;
+        delete params.promotion;
+        delete params.path;
+        delete params.task;
+        delete params.sel;
+      }
+    }
   }
   if (params.v === "notebook") {
     if (!params.notebook && params.notebook_session) params.notebook = "agent";

@@ -51,14 +51,14 @@ export function MobileSessionLauncher({ onChat }: { readonly onChat: () => void 
       project, workspace_ref: workspaceRef, provider_agent_ref: agentRef,
       idempotency_key: crypto.randomUUID(),
     }),
-    onSuccess: async (receipt) => {
-      await client.invalidateQueries({ queryKey: ["runtime", "center"] });
+    onSuccess: (receipt) => {
       setPending({
         ref: receipt.site_ref, kind: "session",
         label: `${receipt.context.project} · ${agents.find((row) => row.ref === receipt.context.agent_ref)?.name ?? "Codex"}`,
         legacyHref: `/?v=workbench&workbench=execution&session=${encodeURIComponent(receipt.session.ref)}&project=${encodeURIComponent(receipt.context.project)}&entry=runtime.live`,
       });
       setOpen(false); onChat();
+      void client.invalidateQueries({ queryKey: ["runtime", "center"] });
     },
   });
 

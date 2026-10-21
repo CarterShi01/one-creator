@@ -10,8 +10,8 @@ export const spaceQueries = {
     getNextPageParam: (last: import("@oc/contract/experience").SpaceIndexPage) => last.next_cursor ?? undefined,
     staleTime: 15_000,
   }),
-  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string) => queryOptions({
-    queryKey: queryKeys.space.resource(kind, id), queryFn: ({ signal }) => spaceApi.resource(kind, id, signal), staleTime: 10_000,
+  resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") => queryOptions({
+    queryKey: queryKeys.space.resource(kind, id, scope), queryFn: ({ signal }) => spaceApi.resource(kind, id, scope, signal), staleTime: 10_000,
   }),
   task: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.task(project, taskId),
