@@ -224,6 +224,10 @@ print("Account Hand credential registered (hash only)")
 PY
 
 log "refresh OC App, task automation, and provider runtimes"
+# The automation image embeds the storage migration registry.  Rebuild it
+# before starting the worker so a schema upgrade cannot leave an older image
+# rejecting the newly registered migration as unknown.
+docker compose build oc-work-automation
 docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation hermes-agent oc-app cron-hermes
 docker compose restart omnigent-server oc-work-automation hermes-agent oc-app cron-hermes
 
