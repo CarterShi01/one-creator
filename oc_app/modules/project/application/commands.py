@@ -4,11 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..domain.policies import (
-    decide_components_update,
-    decide_transition,
-    decide_upsert,
-)
+from ..domain.policies import decide_transition, decide_upsert
 from ..domain import Project, ProjectDocumentPolicy, ProjectDomainError
 from .ports import ProjectRepository
 
@@ -93,21 +89,6 @@ def transition_project(
     }
 
 
-def replace_components(
-    repository: ProjectRepository,
-    *,
-    slug: str,
-    components: dict,
-    expected_revision: int,
-    now: str,
-) -> dict:
-    candidate = decide_components_update(
-        repository.project(slug), components=components, now=now
-    )
-    repository.put(candidate, expected_revision=expected_revision)
-    return {"ok": True, "slug": slug, "revision": candidate.revision}
-
-
 def replace_document_policy(
     repository: ProjectRepository,
     *,
@@ -132,7 +113,6 @@ def replace_document_policy(
 
 __all__ = [
     "prepare_project",
-    "replace_components",
     "replace_document_policy",
     "transition_project",
     "upsert_project",

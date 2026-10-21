@@ -133,18 +133,6 @@ class ProjectApplication:
             now=self.clock(),
         )
 
-    def replace_components(
-        self, *, slug: str, components: dict, expected_revision: int
-    ) -> dict:
-        self._authorize(slug, "update")
-        return commands.replace_components(
-            self.repository,
-            slug=slug,
-            components=components,
-            expected_revision=expected_revision,
-            now=self.clock(),
-        )
-
     def get_document_policy(self, *, slug: str) -> dict:
         self._authorize(slug, "read")
         project = self.repository.project(slug)

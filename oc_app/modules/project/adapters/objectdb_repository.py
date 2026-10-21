@@ -85,6 +85,9 @@ class ObjectDbProjectRepository(SQLiteRepository):
         legacy_division = value.pop("division", None)
         legacy_goals = value.pop("goals", None) or []
         value.pop("members", None)
+        # All Project capabilities are universal. Older rows may still carry
+        # the retired all-enabled feature-switch document.
+        value.pop("components", None)
         # Work owns its provider board and derives it from the stable Project
         # slug. Older Project rows may still carry this duplicate routing hint.
         value.pop("board", None)

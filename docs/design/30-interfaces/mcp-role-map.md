@@ -22,13 +22,13 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 70 / 57 / 346 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 70 / 57 / 345 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
-├── `project` — Manage the Project tree, lifecycle, resources and features; not Tasks.
+├── `project` — Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
 ├── `project-adoption` — Review and adopt local Agent evidence into a Project.
@@ -70,7 +70,7 @@ owns: [mcp-role-map]
 │   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
 │   ├── `team/personal-assistant` — 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份
 │   ├── `team/pm` — 产品经理:需求澄清、优先级、写清票;不实现
-│   ├── `team/project-learner` — 组合层主理(项目频道治理者):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤…
+│   ├── `team/project-learner` — Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议
 │   ├── `team/qa` — 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)
 │   ├── `team/researcher` — 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策
 │   ├── `team/ruthless-vc` — 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病
@@ -102,7 +102,7 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `project` | Manage the Project tree, lifecycle, resources and features; not Tasks. | 1 | 0 | 12 |
+| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 1 | 0 | 11 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Review and adopt local Agent evidence into a Project. | 0 | 0 | 6 |
@@ -144,7 +144,7 @@ owns: [mcp-role-map]
 | `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
 | `team/personal-assistant` | 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份 | 0 | 0 | 0 |
 | `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 7 |
-| `team/project-learner` | 组合层主理(项目频道治理者):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤… | 0 | 0 | 0 |
+| `team/project-learner` | Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议 | 0 | 0 | 0 |
 | `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 14 |
 | `team/researcher` | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策 | 0 | 1 | 0 |
 | `team/ruthless-vc` | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病 | 0 | 0 | 0 |

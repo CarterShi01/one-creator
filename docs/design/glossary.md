@@ -39,11 +39,6 @@ Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使�
 和 last-used time。它不进入 Disclosure，不代表对象健康，也不能反向影响 Agent 路由；当前没有公开的
 通用 Telemetry Tool。
 
-### Project Feature
-
-Project 对 `tasks`、`intent` 等可选业务能力的闭集开关。持久化/API 字段名为 `components`，
-领域类型称 `ProjectFeatures`；它不是部署单元。
-
 ### Deployed Unit
 
 Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://core/...`。`owner_ref` 是待架构稳定后重新校准的
@@ -67,10 +62,10 @@ Root 不是容器、父卡或持久归属字段；它和成员关系都从 `bloc
 
 ### Task Context
 
-Memory 拥有的 Task 范围 Markdown 执行记录，以
-`memory://project/<project>/tasks/<task>/context` 寻址。Work 按 Kanboard DAG 管理 `spec/brief/inherited`
-并控制生命周期；Task Context 自身不拥有状态、DAG 或 Session。其 trust 为 working/archived，不自动等于
-可供未来任务默认相信的长期知识。
+Work 控制生命周期的 Task 范围 Markdown 执行记录，以
+`project://<project>/work/tasks/<task>/context` 寻址，正文落在 Project Resource 存储边界。Work 按 Kanboard
+DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或 Session。旧 `memory://...` 只作为迁移
+兼容输入，不再写出。其 trust 为 working/archived，不自动等于可供未来任务默认相信的长期知识。
 
 ### Project Document Policy
 

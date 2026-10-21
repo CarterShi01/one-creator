@@ -70,8 +70,6 @@ Project(
     tags: list[Tag],
     status: Literal["active", "paused", "archived"],
     exposure: Literal["private", "public"],
-    board: Board | None,
-    components: ProjectFeatures,
     document_policy: ProjectDocumentPolicy,
     owner_ref: Principal,
     revision: int,
@@ -90,7 +88,8 @@ Project(
 | `division` | `division:<value>` tag |
 | `members` | 已由 Authorization Project Membership 接管；只保留迁移证据后删除 |
 
-`components` 与 `document_policy` 暂时保留，因为它们控制真实 Project 能力与存储路由，不是分类字段。
+`document_policy` 保留，因为它控制真实存储路由。`board` 与 `components` 均不再保存：Work board 可由 Project
+slug 派生，而全部 Project 共享 Resource、Work、Intent 能力，能力开关没有形成真实差异。
 
 ### 2.1 Tag 语法
 

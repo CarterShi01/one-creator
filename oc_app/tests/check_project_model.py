@@ -17,8 +17,7 @@ def payload() -> dict:
 
 def main() -> int:
     project = Project.model_validate(payload())
-    assert project.components.has("tasks")
-    assert project.components.version == 2 and not hasattr(project, "context")
+    assert not hasattr(project, "components") and not hasattr(project, "context")
     assert project.parent == "product" and project.tags == ["category:product"]
     duplicate = payload() | {"tags": ["goal", "goal"]}
     try:

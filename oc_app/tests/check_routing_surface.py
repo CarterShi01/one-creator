@@ -22,7 +22,7 @@ ROOT_REFS = (
 )
 
 ROUTING_DESCRIPTIONS = {
-    "project": "Manage the Project tree, lifecycle, resources and features; not Tasks.",
+    "project": "Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.",
     "project-intent": "Manage a Project's normative decisions, constraints, links and review states.",
     "work": "Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.",
     "infrastructure": "Read Machine identity, platform, trust and recovery; live Hosts are hands.",
@@ -31,7 +31,7 @@ ROUTING_DESCRIPTIONS = {
     "notebook": "Manage Obsidian Vault notes independently from Project Resources.",
 }
 
-EXPECTED_COUNTS = {"role": 70, "skill": 57, "tool": 346}
+EXPECTED_COUNTS = {"role": 70, "skill": 57, "tool": 345}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"

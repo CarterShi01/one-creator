@@ -115,10 +115,8 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   理由是「全部作用在 amplifier 域,裁决前推进等于给配额为 0 的域加料」;而本次序的阶段 2
   正是要推进它们。**实质等于选了该条的 A 案**(承认当前就是要建工具),但 `budget` 只有创始人能手改。
   → 待创始人在阶段 2 开工前明确:改 amplifier budget 到真实值,还是知情地在 0 配额域上推进。
-- **S4 当前那个份额是估算,且它的自检是死的**:`cards-only` 分支下 `tokens={}`,
-  使 `S3-attribution-poor`(专门喊"归属不可信"的告警)恒不触发 —— 即**归属最差的档位里,
-  查归属的告警关着**。屏上 `basis_note` 会说明是卡动估算;别把那个百分比当 token 份额读。
-  引用:`oc_app/modules/project/adapters/portfolio_sensors.py:281-345` · `oc_app/modules/project/domain/portfolio_thresholds.yaml`(0.7/0.3)。
+- 原 Goal/Area S4 份额估算已随 Project Tree 收敛退役；当前 Portfolio 只报告可验证的 Project/Work 事实，
+  不再从卡片数量推导成本或注意力比例。若阶段 3 建立真实成本遥测，应作为新的显式能力设计。
 
 ---
 
@@ -219,7 +217,10 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
 - **引用**:`e2e/cases/cc-collab.sh::tc_CC05` · `distribution/tests/selftest_native_install.py` ·
   `distribution/apply/package_applier.py` · `.gen/oc-app-capability-manifest.v2.json`
 
-## 目标层 / 组合层治理(ADR 0073-0075)
+## 目标层 / 组合层治理（历史记录，已由 Project Tree 取代）
+
+> 本节记录旧 Goal/Area 模型下的判断过程，不再是当前待办。Area/Goal 已成为普通 Project tag；旧 budget、
+> S3/S4 阈值和传感器均已退役。未来如需注意力预算，必须基于真实遥测重新立项，不能复活旧模型或旧估算。
 
 - **注意力配额与实际投入的错配待裁决(声明 amplifier 0% · 实际近 100%)**:`areas.yaml` 声明
   venture 50 / growth 30 / learning 20 / **amplifier 0**,而 `focus.yaml` 的 `main_thread`

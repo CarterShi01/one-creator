@@ -78,7 +78,6 @@
 .oc-acq-checks { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-3); background: var(--oc-color-instrument); }.oc-acq-checks p { font-size: .72rem; }
 .oc-acq-technical > summary, .oc-acq-search-tools > summary, .oc-acq-history > summary { cursor: pointer; color: var(--oc-color-steel); font-size: .75rem; }
 .oc-acq-technical pre { max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--oc-space-3); background: var(--oc-color-instrument); font: .68rem/1.55 var(--oc-font-data); }
-.oc-acq-assess { display: grid; gap: var(--oc-space-3); padding-top: var(--oc-space-3); }.oc-acq-assess > p { color: var(--oc-color-steel); font-size: .75rem; }
 .oc-acq-empty { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-5); border: 1px dashed var(--oc-color-line-strong); color: var(--oc-color-steel); }.oc-acq-empty p { margin: 0; }
 .oc-acq-history article { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); font-size: .72rem; }.oc-acq-history article span { color: var(--oc-color-steel); }
 .oc-acq-search-tools > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oc-space-3); padding-top: var(--oc-space-3); }

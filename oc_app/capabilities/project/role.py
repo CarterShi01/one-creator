@@ -82,16 +82,6 @@ class TransitionProject(Tool):
         )
 
 
-class UpdateProjectFeatures(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="update-project-components", description="Replace Project feature switches under CAS.")
-
-    async def invoke(self, slug: str, components: dict, expected_revision: int) -> dict:
-        return _api(self).replace_components(
-            slug=slug, components=components, expected_revision=expected_revision
-        )
-
-
 class IssueProjectBinding(Tool):
     def __init__(self) -> None:
         super().__init__(name="issue-project-binding", description=(
@@ -166,7 +156,7 @@ class RevokeProjectWorkspace(Tool):
 
 class ProjectRole(Role):
     def __init__(self) -> None:
-        super().__init__(name="project", description="Manage the Project tree, lifecycle, resources and features; not Tasks.",
+        super().__init__(name="project", description="Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.",
                          instructions=("Projects form one parent tree and use tags for lenses such as goal or memory. Read first; updates require the "
                                        "revision read. Enter the `resource` child Role to read or write durable "
                                        "pages, inspect storage routing, or process promotion review and "
@@ -180,6 +170,6 @@ class ProjectRole(Role):
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                UpdateProjectFeatures(), IssueProjectBinding(),
+                                IssueProjectBinding(),
                                 ListProjectWorkspaces(), SelectProjectWorkspace(),
                                 RevokeProjectWorkspace()])

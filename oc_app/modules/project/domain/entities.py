@@ -6,7 +6,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .features import ProjectFeatures, default_project_features
 from .document_policy import ProjectDocumentPolicy, default_document_policy
 
 
@@ -33,10 +32,6 @@ class Project(BaseModel):
     exposure: Literal["private", "public"] = "private"
     description: Annotated[str, Field(min_length=1)]
     status: Literal["active", "paused", "archived"] = "active"
-    # ``components`` is the persisted/API field retained for compatibility;
-    # its domain type is explicitly ProjectFeatures so it cannot be confused
-    # with a UI component, Deployed Unit, External Runtime, or Managed Unit.
-    components: ProjectFeatures = Field(default_factory=default_project_features)
     document_policy: ProjectDocumentPolicy = Field(default_factory=default_document_policy)
     owner_ref: Principal
     revision: Revision

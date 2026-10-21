@@ -30,7 +30,7 @@ def check() -> None:
                              source_digest='sha256:operational-host-fixture')
         with (patch.dict(os.environ, {'OC_STORAGE_ROOT': startup}),
               contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink)):
-            assert portfolio_main(["--selftest"]) == 0
+            assert portfolio_main(["--json"]) == 0
             assert usage_main(["--selftest"]) == 0
             assert sweep_main(["--selftest"]) == 0
     with tempfile.TemporaryDirectory(prefix="oc-operational-hosts-") as temporary:

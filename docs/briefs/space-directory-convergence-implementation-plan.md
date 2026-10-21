@@ -87,7 +87,8 @@ authority，通过稳定 contract 组合。
 按风险拆成独立可回滚提交：
 
 1. 删除 `Project.board`：先让 decoder 忽略 legacy，所有 Work consumer 使用派生 board；迁移/fixture/文档对账。
-2. 审计 `components` 实际关闭实例；零实例才能删除，否则只移出公共 Project 心智。
+2. 审计 `components` 实际关闭实例；生产 6/6 Project 均为同一套全开启默认值，已删除字段、写口、MCP Tool、
+   领域类型与旧样式，decoder 仅吞掉旧行字段并在下一次写入清除。
 3. 明确 Project runtime DB 为 current truth，declaration YAML 降为 bootstrap/template。
 4. Team roster/resources/role-map consumer 全部切到 tree 后删除旧 public API/DTO/projection。
 5. 将同构 `oc_team_*` 数据在备份副本上迁到 `oc_team_record`，验证每 kind count、ordered payload digest、revision 与幂等；
@@ -145,7 +146,9 @@ authority，通过稳定 contract 组合。
   520 Role/520 Skill 和 Architecture 1100 Role 压力合同通过。
 - W4：完成。Notebook 移入 Space 且只保留一个导航入口，source/agent 旧 URL 仍可恢复；capture、原文按需读取、Notebook
   Hermes、Git/回收等后端合同不变；Architecture 继续作为只读组合视图。
-- W5：完成本次安全删除。`Project.board` 从领域/API/声明删除，旧 DB 字段可读并在下一次写入清除；十张同构
+- W5：完成本次安全删除。`Project.board` 与无差异的 `components` 从领域/API/声明删除，旧 DB 字段可读并在下一次
+  写入清除；旧 Goal/Area Portfolio 传感器改为只陈述 Project/Work 事实的轻量快照；PC 端未引用业务样式与空 barrel
+  一并移除。十张同构
   `oc_team_*` 表事务迁移为 `oc_team_record(kind,id,revision,position,payload)`。全部十种 kind 的 identity、revision、
   position、payload 与重复升级均已验证；Area/Goal/Focus 的物理表删除仍按既定观察期留给独立维护迁移。
 - W6：完成。Panel 29/29；Web 脚本 10/10、核心浏览器 16/16、UI contract 单次 72/72（26.4m）、axe 52/52、

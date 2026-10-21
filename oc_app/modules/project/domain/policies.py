@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .features import ProjectFeatures
 from .entities import Project
 from .errors import ProjectDomainError
 
@@ -65,17 +64,6 @@ def decide_transition(current: Project, *, to: str, now: str) -> Project:
     return Project.model_validate(values)
 
 
-def decide_components_update(
-    current: Project, *, components: Mapping[str, Any], now: str
-) -> Project:
-    return _replace(
-        current,
-        field="components",
-        value=ProjectFeatures.model_validate(components).model_dump(mode="json"),
-        now=now,
-    )
-
-
 def _replace(current: Project, *, field: str, value: Any, now: str) -> Project:
     values = current.model_dump(mode="json")
     values.update(next_revision(current, now=now))
@@ -84,7 +72,6 @@ def _replace(current: Project, *, field: str, value: Any, now: str) -> Project:
 
 
 __all__ = [
-    "decide_components_update",
     "decide_transition",
     "decide_upsert",
     "next_revision",

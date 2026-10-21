@@ -88,9 +88,6 @@ async def check() -> None:
         assert (await api.read_for_a_host("project/list-projects"))["count"] == 2
         project = await api.invoke_read_only("project/get-project", {"slug": "one-creator"})
         assert project["parent"] == "product" and project["tags"] == ["category:product", "goal:ship"]
-        components = (await api.invoke_read_only("project/get-project", {"slug": "one-creator"}))["components"]
-        components["intent"]["enabled"] = False
-        assert (await api.invoke("project/update-project-components", {"slug": "one-creator", "components": components, "expected_revision": 1}))["revision"] == 2
         document = channels.project_api.write_context(
             "project://one-creator", ref="design/context-role.md",
             body="# Context Role\n\nCurrent design.\n",
@@ -118,9 +115,9 @@ async def check() -> None:
         policy = policy_view["document_policy"]
         policy["design"]["location"] = "project-git"
         changed = await api.invoke("project/resource/update-document-policy", {
-            "slug": "one-creator", "document_policy": policy, "expected_revision": 2,
+            "slug": "one-creator", "document_policy": policy, "expected_revision": 1,
         })
-        assert changed["revision"] == 3
+        assert changed["revision"] == 2
         target = await api.invoke_read_only("project/resource/resolve-document", {
             "slug": "one-creator", "genre": "design", "path": "system.md",
         })
@@ -135,14 +132,14 @@ async def check() -> None:
             raise AssertionError("project-git genre accepted a central mirror write")
         policy["design"]["location"] = "project-resource"
         assert (await api.invoke("project/resource/update-document-policy", {
-            "slug": "one-creator", "document_policy": policy, "expected_revision": 3,
-        }))["revision"] == 4
-        paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 4})
-        assert paused["status"] == "paused" and paused["revision"] == 5
-        resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 5})
-        assert resumed["status"] == "active" and resumed["revision"] == 6
-        archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 6})
-        assert archived["status"] == "archived" and archived["revision"] == 7
+            "slug": "one-creator", "document_policy": policy, "expected_revision": 2,
+        }))["revision"] == 3
+        paused = await api.invoke("project/pause-project", {"slug": "one-creator", "expected_revision": 3})
+        assert paused["status"] == "paused" and paused["revision"] == 4
+        resumed = await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 4})
+        assert resumed["status"] == "active" and resumed["revision"] == 5
+        archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 5})
+        assert archived["status"] == "archived" and archived["revision"] == 6
         try:
             channels.project_api.write_context(
                 "project://one-creator", ref="design/late.md", body="late",
@@ -163,7 +160,7 @@ async def check() -> None:
             else:
                 raise AssertionError("archived Project managed content accepted an append")
         try:
-            await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 7})
+            await api.invoke("project/resume-project", {"slug": "one-creator", "expected_revision": 6})
         except Exception as error:
             assert "cannot transition" in error_chain(error)
         else:

@@ -20,9 +20,10 @@ Project 是可嵌套的持续工作与内容边界。稳定 `slug` 是身份，`
 `parent`，不改变 Project ref。`tags` 是有界、排序且无重复的描述元数据，`goal`、`area`、`memory`
 等词只形成视角，不创建新的 owner、目录或状态机。
 
-Project 保存 title、description、parent、tags、status、exposure、ProjectFeatures、文档政策、owner 和
-revision。成员与授权来自 Authorization 的 Project scope 投影，不在 Project 文档中复制。Work board 由
-`<slug>/_work` 在 adapter 内派生，不是 Project 字段。
+Project 保存 title、description、parent、tags、status、exposure、文档政策、owner 和 revision。所有 Project
+都具有相同的 Resource、Work 与 Intent 能力；是否在某个视角出现由内容和 tag 决定，不保存能力开关。成员与
+授权来自 Authorization 的 Project scope 投影，不在 Project 文档中复制。Work board 由 `<slug>/_work` 在
+adapter 内派生，不是 Project 字段。
 
 Project Application 对新 parent 做存在性与环路检查，并使用 revision/CAS 防止并发覆盖。不可见父节点不会
 导致有权读取的子 Project 消失：读取投影把它显示为受限根，但不泄漏父标题或权限。

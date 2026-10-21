@@ -3,7 +3,7 @@ as_of: 2026-09-21
 compiled_baseline:
   git_sha: 47dad3f5
   command: uv run contexture inspect --all --json
-  expected_tool_count: 346
+  expected_tool_count: 345
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -180,7 +180,6 @@ tools:
   - {ref: project/revoke-project-workspace, read_only: false}
   - {ref: project/select-project-workspace, read_only: false}
   - {ref: project/update-project, read_only: false}
-  - {ref: project/update-project-components, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}

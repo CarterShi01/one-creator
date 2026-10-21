@@ -10,23 +10,16 @@ from collections.abc import Callable
 
 
 def build_project_portfolio(*, storage_catalog=None, sql_runtime=None, storage_root=None):
-    from . import declarations
     from .services import ApplicationServices
-    from ..modules.project.adapters import (
-        declaration_validator, portfolio_review, portfolio_sensors,
-    )
-    from ..modules.project.application import ProjectOperationsApplication, ProjectPortfolioFacts
+    from ..modules.project.application import ProjectPortfolioApplication
 
-    declaration_validator.configure_declarations(declarations)
     services = ApplicationServices(principal="portfolio-sensor", founder=True,
                                    storage_catalog=storage_catalog, sql_runtime=sql_runtime,
                                    storage_root=storage_root)
-    facts = ProjectPortfolioFacts(
+    return ProjectPortfolioApplication(
         services.project_api,
         services.work_api,
     )
-    portfolio_sensors.configure_runtime_facts_loader(facts.load)
-    return ProjectOperationsApplication(portfolio_review)
 
 
 def build_project_suggestions_writer(*, storage_catalog=None, sql_runtime=None, storage_root=None) -> Callable[[str, object], object]:

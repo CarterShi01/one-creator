@@ -88,9 +88,8 @@ def check() -> None:
             for operation in (
                 lambda: services.project_api.get_project("secret"),
                 lambda: services.project_intent_api.read_graph("secret"),
-                lambda: services.project_api.replace_components(
-                    slug="apollo", components={"intent": {"enabled": False}},
-                    expected_revision=1,
+                lambda: services.project_api.revise_project(
+                    slug="apollo", expected_revision=1, title="Denied",
                 ),
                 lambda: services.work_api.add_comment("apollo", "1", "must deny before provider I/O"),
                 lambda: services.automation_control_api.set_project_policy(

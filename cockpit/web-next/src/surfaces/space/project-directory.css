@@ -35,8 +35,6 @@
 .oc-project-directory:not([data-compact]) .oc-project-tree__all { min-height: 58px; }
 .oc-project-directory:not([data-compact]) .oc-project-tree strong { font-size: .92rem; }
 .oc-project-directory:not([data-compact]) .oc-project-tree small { font-size: .68rem; }
-.oc-m5-directory-stack { display: grid; align-content: start; }
-.oc-m5-directory-stack > .oc-project-directory { border-bottom: 1px solid var(--oc-color-line-strong); }
 @media (max-width: 760px) {
   .oc-project-directory[data-compact] { max-height: 42dvh; overflow: auto; border-bottom: 1px solid var(--oc-color-line-strong); }
 }

@@ -13,7 +13,7 @@ class ProjectLearner(Profile):
     def __init__(self) -> None:
         super().__init__(
             name="project-learner",
-            description="组合层主理(项目频道治理者):定期+按需梳理全部项目,算『目标↔项目↔消息』三层失配 —— 注意力错配(实际份额 vs budget)/ 异常淤…",
+            description="Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议",
             instructions=bodies.profile("project-learner"),
         )
 
