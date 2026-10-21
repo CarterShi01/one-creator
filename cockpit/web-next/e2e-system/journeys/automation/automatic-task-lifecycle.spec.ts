@@ -29,7 +29,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       expect(discoveredMachineRef).toBe("machine://core-host");
 
       await enter(page, "/?v=map&kind=projects", "项目");
-      await page.getByRole("searchbox", { name: "筛选项目" }).fill("system-e2e");
+      await page.getByRole("searchbox", { name: "查找项目" }).fill("system-e2e");
       const projectLink = page.locator('[data-project-row="system-e2e"]');
       await expect(projectLink).toBeVisible();
       await projectLink.click();

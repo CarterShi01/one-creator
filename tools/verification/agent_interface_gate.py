@@ -35,7 +35,11 @@ def materialized_python_sources() -> list[str]:
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
-        ("golden-contracts", ["bash", "e2e/run.sh", "check", "--all"], 1800),
+        # The 13 real-browser journeys are deliberately serial and include
+        # long-running Resident, Prefect, and Project Resource workflows. A
+        # clean full run now exceeds 30 minutes, so the stage budget must cover
+        # the suite instead of terminating the final journey mid-cleanup.
+        ("golden-contracts", ["bash", "e2e/run.sh", "check", "--all"], 5400),
         ("domain-layout", [py, "tools/verification/check_domain_layout.py"], 60),
         ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
         ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),

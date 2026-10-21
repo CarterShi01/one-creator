@@ -106,7 +106,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
 
       await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
-      await page.getByRole("button", { name: /^目录 product/ }).click();
+      await page.getByRole("button", { name: /^分类 product/ }).click();
       const document = page.getByRole("button", { name: /^文件 source-policy\.md/ }).first();
       await expect(document).toBeVisible();
       await document.click();
