@@ -1012,7 +1012,7 @@ _machine_ref() { # this Machine as device authorization recorded it
 }
 
 _resident_preflight() { # blocking prerequisites for enabling resident execution
-  local candidate version major best=0 best_version="" harness found=""
+  local candidate version major best=0 best_version="" best_dir="" harness found="" deferred=""
   # The Host persists the selected PATH into its service, so the highest
   # installed Node is reported, not only the one this shell happens to use.
   for candidate in "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node; do
@@ -1020,7 +1020,7 @@ _resident_preflight() { # blocking prerequisites for enabling resident execution
     version="$("$candidate" --version 2>/dev/null)" || continue
     major="${version#v}"; major="${major%%.*}"
     case "$major" in ""|*[!0-9]*) continue ;; esac
-    [ "$major" -gt "$best" ] && { best="$major"; best_version="$version"; }
+    [ "$major" -gt "$best" ] && { best="$major"; best_version="$version"; best_dir="$(dirname "$candidate")"; }
   done
   if [ "$best" -ge 22 ]; then
     echo "    ✓ Node $best_version"
@@ -1029,11 +1029,19 @@ _resident_preflight() { # blocking prerequisites for enabling resident execution
   else
     echo "    ✗ Node 需要 22+,未检测到 node"
   fi
+  # An Agent installed under the selected Node is reachable once that Node
+  # leads PATH, which is the PATH the Host records. Reporting only what this
+  # shell can see would call an installed Agent missing.
   for harness in claude codex pi; do
-    command -v "$harness" >/dev/null 2>&1 && found="$found $harness"
+    if command -v "$harness" >/dev/null 2>&1; then
+      found="$found $harness"
+    elif [ -n "$best_dir" ] && [ -x "$best_dir/$harness" ]; then
+      found="$found $harness"; deferred="$deferred $harness"
+    fi
   done
   if [ -n "$found" ]; then
     echo "    ✓ 本机 Agent:$found(需各自已完成厂商登录)"
+    [ -n "$deferred" ] && echo "      $deferred 只在 $best_dir 下,启用时随 Node 一起进入服务 PATH"
   else
     echo "    ✗ 本机没有 claude / codex / pi;启用后没有 Agent 可用"
   fi
