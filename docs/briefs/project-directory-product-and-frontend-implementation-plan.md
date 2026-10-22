@@ -1,7 +1,7 @@
 ---
 doc: plan
 title: "Project 目录工作台与 Work 收口实施计划"
-status: ready-for-release
+status: complete
 owner: product-architecture
 created: "2026-10-21"
 summary: "按基线、路由、目录工作台、三页收敛、兼容删除、验证和部署七个阶段实施 Project 目录 IA。"
@@ -238,4 +238,9 @@ bash tools/release-cockpit.sh --verify
 - 新增桌面与 390px 布局合同，验证工作区宽度、目录事实阅读顺序、响应式换列和横向溢出；
 - 当前提交前本地 Gate：Panel 31/31、Web scripts 10/10、core 16/16、UI contract 77/77、a11y 52/52、
   release-quality 4/4、生产 build、Storybook、bundle（450086 gzip bytes，无违规）、供应链 evidence 与 rollback rehearsal 全绿；
-- 最终 system E2E、正式 `release-cockpit.sh --verify` 与生产 smoke 必须针对本次提交重新生成，不沿用第一阶段回执。
+- 正式 `release-cockpit.sh --verify` 已针对 `a5985e60` 重新执行：system E2E 13/13 通过（16.0m，
+  `e2e-20261022021057-6ed6294d`，清理后临时资源为 0），离线总门禁回执为
+  `.oc/verification/20261022T021056Z-offline/receipt.json`；
+- 北京 Web immutable revision `20261022T023648Z` 已发布，构建 3866 modules 与 18 个 handbook 页面；公网根页 200、
+  Gateway health 正常、匿名 MCP 401、缺失 handbook 页面 404、JavaScript gzip 正常；发布脚本最终确认
+  `released cockpit with one-creator=a5985e60`。
