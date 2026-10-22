@@ -1,6 +1,8 @@
 /** Cockpit-owned cross-Surface patterns begin in M3. */
 export {
   PageTabs,
+  SectionNavigation,
+  ViewNavigation,
   ViewSwitcher,
   AccessibleIndex,
   ContextTrace,

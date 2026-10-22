@@ -10,7 +10,7 @@ import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentEntry, type ProjectDocumen
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
 import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser, F6BoardTaskObject, F7GraphObjectDetail } from "@/floorplans";
-import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, runtimeApi, runtimeQueries, spaceApi, spaceQueries } from "@/query";
 import { useTaskBoard } from "./task-board";
 import { TaskDagCanvas } from "./task-dag";
@@ -120,13 +120,13 @@ function MaterialNav({ project, route, current, onNavigate }: {
   const tabs = [["overview", "概况", projectHref(project, undefined, undefined, route)],
     ["content", "内容", projectHref(project, "content", undefined, route)],
     ["work", "工作", projectHref(project, "work", undefined, route)]] as const;
-  return <PageTabs label="项目页面" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
+  return <SectionNavigation label="项目页面" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 
 function OverviewViewTabs({ project, route, current, onNavigate }: {
   readonly project: string; readonly route: RouteSnapshot; readonly current: "status" | "intent"; readonly onNavigate: (href: string) => void;
 }) {
-  return <PageTabs label="概况视图" current={current} onNavigate={onNavigate} items={[
+  return <ViewNavigation label="概况视图" current={current} onNavigate={onNavigate} items={[
     { id: "status", label: "状态", href: projectHref(project, undefined, undefined, route) },
     { id: "intent", label: "意图", href: projectIntentHref(project, undefined, route) },
   ]} />;
@@ -135,7 +135,7 @@ function OverviewViewTabs({ project, route, current, onNavigate }: {
 function ContentViewTabs({ project, route, current, onNavigate }: {
   readonly project: string; readonly route: RouteSnapshot; readonly current: "library" | "documents" | "review"; readonly onNavigate: (href: string) => void;
 }) {
-  return <PageTabs label="内容视图" current={current} onNavigate={onNavigate} items={[
+  return <ViewNavigation label="内容视图" current={current} onNavigate={onNavigate} items={[
     { id: "library", label: "项目资料", href: projectHref(project, "content", undefined, route) },
     { id: "documents", label: "长期文档", href: projectHref(project, "content", { content_view: "documents" }, route) },
     { id: "review", label: "沉淀审核", href: projectHref(project, "content", { content_view: "review" }, route) },
@@ -376,7 +376,7 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
 }
 
 function WorkViewTabs({ project, route, current, task, onNavigate }: { readonly project: string; readonly route: RouteSnapshot; readonly current: "board" | "dag" | "automation"; readonly task?: string | undefined; readonly onNavigate: (href: string) => void }) {
-  return <PageTabs label="工作视图" current={current} onNavigate={onNavigate} items={[
+  return <ViewNavigation label="工作视图" current={current} onNavigate={onNavigate} items={[
     { id: "board", label: "看板", href: projectHref(project, "work", task ? { task } : undefined, route) },
     { id: "dag", label: "执行 DAG", href: projectHref(project, "work", { work_view: "dag", ...(task ? { task, sel: task } : {}) }, route) },
     { id: "automation", label: "自动化", href: projectHref(project, "work", { work_view: "automation" }, route) },

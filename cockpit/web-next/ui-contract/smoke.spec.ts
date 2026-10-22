@@ -292,10 +292,10 @@ test("legacy Project Resources and Notebook retrieve original bodies on demand",
   await expect(page.getByText("仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步")).toBeVisible();
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true }).click();
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  const inbox = page.getByRole("button", { name: /inbox.*1/ });
+  const inbox = page.getByRole("treeitem", { name: /inbox.*1/ });
   await expect(inbox).toHaveAttribute("aria-expanded", "false");
   await inbox.click();
-  await page.getByRole("button", { name: /dp-review.md/ }).click();
+  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
 
@@ -347,8 +347,8 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
 test("Notebook and Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=notebook&notebook=source");
-  await page.getByRole("button", { name: /inbox.*1/ }).click();
-  await page.getByRole("button", { name: /dp-review.md/ }).click();
+  await page.getByRole("treeitem", { name: /inbox.*1/ }).click();
+  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回索引" }).click();
   await expect(page.getByLabel("查找人的笔记")).toBeVisible();
@@ -673,41 +673,46 @@ test("M7 API authentication failure refreshes the principal instead of preservin
   expect(probes).toBeGreaterThanOrEqual(2);
 });
 
-test("M8 Team directory synchronizes the Role tree and object deep link", async ({ page }) => {
+test("M8 Team directory keeps Role scope and capability sections in one workspace", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
-  await page.getByRole("button", { name: "打开 Role 对象与治理详情 →" }).click();
-  await expect(page).toHaveURL(/obj=role%3Aoperator/);
-  await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
-  await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /skill/ })).toBeVisible();
-  const back = page.getByRole("link", { name: "返回 Role 目录" });
-  await back.click();
+  const sections = page.getByRole("navigation", { name: /operator 对象分区/ });
+  await expect(sections.getByRole("link")).toHaveCount(4);
+  await expect(sections.getByRole("link", { name: /Skills/ })).toBeVisible();
+  await expect(sections.getByRole("link", { name: /MCP/ })).toBeVisible();
+  await expect(sections.getByRole("link", { name: /Tools/ })).toBeVisible();
   await expect(page).not.toHaveURL(/obj=/);
-  await expect(page.getByRole("button", { name: "打开 Role 对象与治理详情 →" })).toBeFocused();
 });
 
 test("M8 Team deep-links Skill procedures and Tool contracts from their Role", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
   await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
+  await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /Tools/ }).click();
   await page.getByRole("button", { name: /records\.read/ }).click();
-  await expect(page).toHaveURL(/obj=tool%3Arecords\.read/);
-  await expect(page.getByRole("heading", { level: 1, name: "records.read" })).toBeVisible();
-  await expect(page.getByText("读取回执。", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/team_view=tools&team_item=tool%3Arecords\.read/);
+  await expect(page.getByRole("heading", { level: 3, name: "records.read" })).toBeVisible();
+  await expect(page.locator(".oc-m8-capability-detail > p").filter({ hasText: "读取回执。" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
   await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
   await expect(page.getByText("要读取的回执 id。", { exact: true })).toBeVisible();
 
+  await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /MCP/ }).click();
+  await page.getByRole("button", { name: /brain-mcp/ }).click();
+  await expect(page).toHaveURL(/team_view=mcp&team_item=team-resource%3Abrain-mcp/);
+  await expect(page.getByRole("heading", { level: 3, name: "brain-mcp" })).toBeVisible();
+  await expect(page.getByText("这是 Role 使用的 MCP server/connection")).toBeVisible();
+
   await page.goto("/?v=map&kind=team&obj=skill%3Asource-grounding");
-  await expect(page.getByRole("heading", { level: 1, name: "source-grounding" })).toBeVisible();
-  await expect(page.getByText("绑定来源。", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/team_view=skills&team_item=skill%3Asource-grounding/);
+  await expect(page.getByRole("heading", { level: 3, name: "source-grounding" })).toBeVisible();
+  await expect(page.locator(".oc-m8-capability-detail > p").filter({ hasText: "绑定来源。" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "完整执行流程" })).toBeVisible();
   await expect(page.getByText("找到一手来源。", { exact: true })).toBeVisible();
   await expect(page.getByText("把结论绑定到证据。", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /architect.*约束系统边界/ })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /architect.*team\/architect/i })).toHaveAttribute("aria-selected", "true");
 });
 
 test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
@@ -1146,7 +1151,7 @@ test("M9 closes the final pending product Surface without a Legacy UI handoff", 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
   test.slow();
   await page.goto("/?v=map&kind=projects");
-  await page.locator('button[data-restoration-key="project:learning"] .oc-project-tree__glyph').click();
+  await page.locator('button[data-restoration-key="project:learning"]').locator("..").locator(".oc-accessible-tree__toggle").click();
   await page.getByRole("treeitem", { name: /algorithm_practice/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();

@@ -8,7 +8,7 @@ export type TeamGraphKind = "team" | "role";
 
 export interface TeamGraphMember {
   readonly id: string;
-  readonly kind: "skill" | "tool";
+  readonly kind: "skill" | "mcp" | "tool";
   readonly name: string;
   readonly description: string;
   readonly instructions: string;
@@ -56,8 +56,10 @@ export interface TeamGraphModel {
     readonly roles: number;
     readonly uniqueSkills: number;
     readonly uniqueTools: number;
+    readonly uniqueMcp: number;
     readonly skillInstances: number;
     readonly toolInstances: number;
+    readonly mcpInstances: number;
     readonly bindings: number;
   };
 }
@@ -102,8 +104,10 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
 
   const uniqueSkills = new Set<string>();
   const uniqueTools = new Set<string>();
+  const uniqueMcp = new Set<string>();
   let skillInstances = 0;
   let toolInstances = 0;
+  let mcpInstances = 0;
   let bindings = 0;
 
   const compileMembers = (role: RoleMapRole): TeamGraphMember[] => {
@@ -138,6 +142,25 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
         objectRef: `${member.kind}:${member.name}`,
       });
     }
+    for (const resource of portal?.resources ?? []) {
+      if (resource.kind !== "mcp" || !resource.consumers.includes(role.name)) continue;
+      const id = `mcp:${encodeURIComponent(resource.name)}`;
+      uniqueMcp.add(resource.name);
+      mcpInstances += 1;
+      bindings += 1;
+      compiled.set(id, {
+        id,
+        kind: "mcp",
+        name: resource.name,
+        description: resource.does ?? "未声明 MCP 服务说明",
+        instructions: "",
+        uses: [],
+        refs: [`team-resource:${resource.name}`],
+        sources: resource.source ? [resource.source] : [],
+        instances: 1,
+        objectRef: `team-resource:${resource.name}`,
+      });
+    }
     return [...compiled.values()];
   };
 
@@ -160,7 +183,17 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   for (const role of sourceRoot.roles) visit(role, rootBase.id);
   const root = nodes.get(rootBase.id)!;
   const rootChildren = [...edges.values()].filter((edge) => edge.source === root.id).map((edge) => edge.target);
-  const completeRoot = { ...root, childIds: rootChildren };
+  const aggregateMembers = new Map<string, TeamGraphMember>();
+  for (const node of nodes.values()) for (const member of node.members) {
+    const existing = aggregateMembers.get(member.id);
+    aggregateMembers.set(member.id, existing ? {
+      ...existing,
+      refs: unique([...existing.refs, ...member.refs]),
+      sources: unique([...existing.sources, ...member.sources]),
+      instances: existing.instances + member.instances,
+    } : member);
+  }
+  const completeRoot = { ...root, childIds: rootChildren, members: [...aggregateMembers.values()] };
   nodes.set(root.id, { ...completeRoot, searchText: searchable(completeRoot) });
   const rows = [...nodes.values()];
   const graphEdges = [...edges.values()];
@@ -173,8 +206,10 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
       roles: rows.filter((node) => node.kind === "role").length,
       uniqueSkills: uniqueSkills.size,
       uniqueTools: uniqueTools.size,
+      uniqueMcp: uniqueMcp.size,
       skillInstances,
       toolInstances,
+      mcpInstances,
       bindings,
     },
   };

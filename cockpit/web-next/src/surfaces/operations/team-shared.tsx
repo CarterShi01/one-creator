@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch } from "@cockpit/frontend-core";
 import type { SpacePage } from "@oc/contract/experience";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import { queryKeys } from "@/query";
 
 export function currentPatch(patch: RoutePatch): string { return patchRoute(window.location.href, patch).href; }
@@ -20,11 +20,6 @@ export function sourceState(page: SpacePage): "normal" | "partial" {
 }
 export function errorText(value: unknown): string { return value instanceof Error ? value.message : "Authority 没有完成这次操作。"; }
 
-export function TeamTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
-  const rows = [["panorama", "Role 目录", "/?v=map&kind=team"], ["build", "能力建设", "/?v=map&kind=team&lens=build"], ["review", "审核", "/?v=map&kind=team&lens=review"], ["run", "任务", "/?v=map&kind=team&lens=run"]] as const;
-  return <PageTabs label="团队工作面" current={current} items={rows.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
-}
-
 export function TeamIdentity({ page, lens }: { readonly page: SpacePage; readonly lens: string }) {
   const portal = page.team.portal;
   return <IdentityBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
@@ -34,8 +29,10 @@ export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
   return <section className="oc-m8-state" role="alert"><span>TEAM AUTHORITY</span><h1>团队声明没有到达</h1><p>不会用 Role 计数伪造资源门户。</p><button type="button" onClick={onRetry}>重新读取</button></section>;
 }
 
-export function OperationShell({ page, lens, children, onNavigate }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
-  return <F5DenseOperations label={`团队${lens}`} state={sourceState(page)} route={{ canonicalHref: `/?v=map&kind=team&lens=${lens}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={lens} />} tertiaryNavigation={<TeamTabs current={lens} onNavigate={onNavigate} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
+export function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
+  const routeArea = lens === "review" ? "governance" : lens === "run" ? "learning" : lens;
+  const label = lens === "build" ? "能力建设" : lens === "review" ? "治理" : "学习任务";
+  return <F5DenseOperations label={`团队${label}`} state={sourceState(page)} route={{ canonicalHref: `/?v=map&kind=team&team_area=${routeArea}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={label} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
 }
 
 function receiptText(action: string, value: Record<string, unknown>): string {

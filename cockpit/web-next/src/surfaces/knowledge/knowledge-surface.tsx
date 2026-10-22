@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { NotebookPage } from "@oc/contract/experience";
 import { F3IndexReader } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
+import { AccessibleTree, EvidenceFooter, IdentityBand, type AccessibleTreeRow } from "@/ui";
 import { notebookApi, notebookQueries, queryKeys } from "@/query";
 import { ChatSurface } from "../assistant/chat-surface";
 import "./knowledge-surface.css";
@@ -20,8 +20,44 @@ function notebookAssistantHref(selected?: string): string {
   return `/?${params.toString()}`;
 }
 
-function directoryOf(path: string): string { return path.includes("/") ? path.split("/")[0]! : "根目录"; }
 function titleOf(path: string): string { return path.split("/").at(-1) || path; }
+
+interface NotebookTreeNode { readonly id: string; readonly path: string; readonly name: string; readonly kind: "directory" | "note"; readonly parent: string; readonly children: readonly string[]; }
+function notebookTreeRows(paths: readonly string[], query: string, expanded: ReadonlySet<string>, selected: string): { rows: AccessibleTreeRow[]; byId: ReadonlyMap<string, NotebookTreeNode> } {
+  const draft = new Map<string, { id: string; path: string; name: string; kind: "directory" | "note"; parent: string; children: Set<string> }>();
+  const ensure = (path: string, kind: "directory" | "note", parent: string) => {
+    const id = `${kind}:${path}`;
+    if (!draft.has(id)) draft.set(id, { id, path, name: titleOf(path), kind, parent, children: new Set() });
+    if (parent) draft.get(parent)?.children.add(id);
+    return id;
+  };
+  for (const path of paths) {
+    const parts = path.split("/").filter(Boolean);
+    let parent = "";
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const directory = parts.slice(0, index + 1).join("/");
+      parent = ensure(directory, "directory", parent);
+    }
+    ensure(path, "note", parent);
+  }
+  const nodes = new Map<string, NotebookTreeNode>([...draft].map(([id, node]) => [id, { ...node, children: [...node.children] }]));
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = new Set<string>();
+  const addAncestors = (node: NotebookTreeNode | undefined) => {
+    while (node) { visible.add(node.id); node = node.parent ? nodes.get(node.parent) : undefined; }
+  };
+  for (const node of nodes.values()) if (!needle || node.kind === "note" && node.path.toLocaleLowerCase().includes(needle)) addAncestors(node);
+  const roots = [...nodes.values()].filter((node) => !node.parent);
+  const rows: AccessibleTreeRow[] = [];
+  const append = (node: NotebookTreeNode, depth: number) => {
+    if (!visible.has(node.id)) return;
+    const open = Boolean(needle) || expanded.has(node.id);
+    rows.push({ id: node.id, depth, label: node.name, secondary: node.path, expandable: node.kind === "directory", ...(node.kind === "directory" ? { expanded: open } : {}), selected: node.kind === "note" && node.path === selected, icon: node.kind === "directory" ? "◇" : "▤", metadata: node.kind === "directory" ? `${node.children.length}` : "MD" });
+    if (node.kind === "directory" && open) for (const child of node.children.map((id) => nodes.get(id)!).sort((a, b) => a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "directory" ? -1 : 1)) append(child, depth + 1);
+  };
+  for (const node of roots.sort((a, b) => a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "directory" ? -1 : 1)) append(node, 0);
+  return { rows, byId: nodes };
+}
 
 function Reader({ title, provenance, selected, pending, error, content, truncated, onBack }: {
   readonly title: string; readonly provenance: string; readonly pending: boolean; readonly error: unknown;
@@ -43,16 +79,15 @@ function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: Not
   const selected = route.params.note ?? "";
   const exists = paths.includes(selected);
   const body = useQuery({ ...notebookQueries.note(selected), enabled: exists });
-  const groups = useMemo(() => {
-    const filtered = paths.filter((path) => path.toLowerCase().includes(query.trim().toLowerCase()));
-    const grouped = new Map<string, string[]>();
-    for (const path of filtered) { const dir = directoryOf(path); grouped.set(dir, [...(grouped.get(dir) ?? []), path]); }
-    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [paths, query]);
+  const tree = useMemo(() => notebookTreeRows(paths, query, openDirectories, selected), [openDirectories, paths, query, selected]);
   useEffect(() => {
     if (!selected || !exists) return;
-    const directory = directoryOf(selected);
-    setOpenDirectories((current) => current.has(directory) ? current : new Set(current).add(directory));
+    const parts = selected.split("/");
+    setOpenDirectories((current) => {
+      const next = new Set(current);
+      for (let index = 0; index < parts.length - 1; index += 1) next.add(`directory:${parts.slice(0, index + 1).join("/")}`);
+      return next.size === current.size ? current : next;
+    });
   }, [exists, selected]);
   const captureMutation = useMutation({
     mutationFn: () => notebookApi.capture({
@@ -67,13 +102,13 @@ function NotebookSourceSurface({ page, route, onNavigate }: { readonly page: Not
       setCapturing(false); onNavigate(notebookHref("source", result.relpath));
     },
   });
-  const toggleDirectory = (directory: string) => setOpenDirectories((current) => {
-    const next = new Set(current); if (next.has(directory)) next.delete(directory); else next.add(directory); return next;
+  const setDirectory = (id: string, expanded: boolean) => setOpenDirectories((current) => {
+    const next = new Set(current); if (expanded) next.add(id); else next.delete(id); return next;
   });
   return <F3IndexReader label="人的笔记" state={page.notebook === null || page.sources.notebook?.ok === false ? "partial" : "normal"} onRetry={() => window.location.reload()} route={{ canonicalHref: notebookHref("source"), detailParam: "note", selectionActive: Boolean(selected || capturing), restorationKey: "knowledge-title" }}
     identity={<IdentityBand eyebrow="Space · Notebook · Obsidian" title="笔记" meta={<span>{page.notebook === null ? "索引不可达" : `${paths.length} 份已授权材料`} · 正文按需读取</span>} actions={<><button type="button" onClick={() => onNavigate(notebookAssistantHref(selected))}>用 Notebook Hermes</button><button type="button" onClick={() => { captureMutation.reset(); setCapturing(true); }}>＋ 快速记下</button></>} />}
     secondary={<section className="oc-m6-bound-index"><label><span>查找人的笔记</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`搜索 ${paths.length} 篇笔记`} /></label>
-      {!groups.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : groups.map(([dir, items]) => { const expanded = Boolean(query.trim()) || openDirectories.has(dir); return <div className="oc-m6-note-group" key={dir}><button className="oc-m6-note-folder" type="button" aria-expanded={expanded} onClick={() => toggleDirectory(dir)}><span aria-hidden>{expanded ? "⌄" : "›"}</span><strong>{dir}</strong><em>{items.length}</em></button>{expanded ? <div className="oc-m6-note-entries">{items.map((path) => <button className="oc-m6-note-entry" type="button" key={path} aria-current={selected === path || undefined} onClick={() => onNavigate(notebookHref("source", path))}><span>{path.slice(dir === "根目录" ? 0 : dir.length + 1)}</span><small>{path}</small><em>RAW</em></button>)}</div> : null}</div>; })}</section>}
+      {!tree.rows.length ? <p>{paths.length ? "当前范围没有匹配的笔记。" : "当前 Vault 还没有 Markdown 笔记。"}</p> : <AccessibleTree rows={tree.rows} label="Notebook Markdown 目录" onToggle={setDirectory} onSelect={(id) => { const node = tree.byId.get(id); if (node?.kind === "directory") setDirectory(id, !openDirectories.has(id)); else if (node) onNavigate(notebookHref("source", node.path)); }} />}</section>}
     primary={<div id="knowledge-title" tabIndex={-1}>{capturing ? <form className="oc-m6-note-capture" onSubmit={(event: FormEvent) => { event.preventDefault(); if (capture.body.trim()) captureMutation.mutate(); }}><header><button type="button" onClick={() => setCapturing(false)}>← 返回索引</button><span>CAPTURE TO NOTEBOOK</span><h2>快速记下</h2><p>这里保留 Obsidian 笔记的主动阅读、思考、收集与管理流程。</p></header><label>记录类型<select value={capture.kind} onChange={(event) => setCapture({ ...capture, kind: event.target.value as typeof capture.kind })}><option value="fleeting">随手想法</option><option value="deposit">带出处的结论</option><option value="idea">暂不推进的想法</option></select></label><label>标题<input maxLength={200} value={capture.title} onChange={(event) => setCapture({ ...capture, title: event.target.value })} /></label><label>正文<textarea required maxLength={20000} rows={10} value={capture.body} onChange={(event) => setCapture({ ...capture, body: event.target.value })} /></label>{capture.kind === "deposit" ? <label>出处<input required maxLength={256} value={capture.source} onChange={(event) => setCapture({ ...capture, source: event.target.value })} /></label> : null}<div><button type="submit" disabled={captureMutation.isPending || !capture.body.trim()}>{captureMutation.isPending ? "正在写入…" : "写入 Notebook"}</button><button type="button" onClick={() => setCapturing(false)}>取消</button></div>{captureMutation.isError ? <p role="alert">{captureMutation.error instanceof Error ? captureMutation.error.message : "写入失败"}</p> : null}</form> : <Reader title={selected ? titleOf(selected) : "笔记原文"} provenance={selected ? `notebook://${selected}` : "尚未选择路径"} selected={Boolean(selected)} pending={exists && body.isPending} error={selected && !exists ? new Error("这篇笔记不存在，或当前身份不可见。") : body.error} content={body.data?.content} truncated={body.data?.truncated ?? false} onBack={() => onNavigate(notebookHref("source"))} />}</div>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: "Notebook authority" }, { label: "Body", value: "single on-demand read" }]} />} />;
 }

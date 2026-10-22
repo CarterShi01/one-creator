@@ -3,18 +3,17 @@ import type { NavigationIconName } from "@/ui/enterprise";
 
 export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "system";
 
-export interface NavigationLeaf {
+export interface NavigationNode {
   readonly id: string;
   readonly label: string;
   readonly href: string;
+  readonly children?: readonly NavigationNode[];
 }
 
-export interface NavigationBranch {
+export interface NavigationBranch extends NavigationNode {
   readonly id: DomainId;
-  readonly label: string;
-  readonly href: string;
   readonly icon: NavigationIconName;
-  readonly children: readonly NavigationLeaf[];
+  readonly children: readonly NavigationNode[];
 }
 
 export const navigationBranches: readonly NavigationBranch[] = [
@@ -27,7 +26,12 @@ export const navigationBranches: readonly NavigationBranch[] = [
   ] },
   { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
     { id: "projects", label: "项目", href: "/?v=map&kind=projects" },
-    { id: "team", label: "团队", href: "/?v=map&kind=team" },
+    { id: "team", label: "团队", href: "/?v=map&kind=team", children: [
+      { id: "team-roles", label: "角色与能力", href: "/?v=map&kind=team" },
+      { id: "team-build", label: "能力建设", href: "/?v=map&kind=team&team_area=build" },
+      { id: "team-governance", label: "治理", href: "/?v=map&kind=team&team_area=governance" },
+      { id: "team-learning", label: "学习任务", href: "/?v=map&kind=team&team_area=learning" },
+    ] },
     { id: "notebook", label: "笔记", href: "/?v=notebook&notebook=source" },
     { id: "architecture", label: "架构", href: "/?v=map&kind=architecture" },
   ] },
@@ -41,21 +45,44 @@ export const navigationBranches: readonly NavigationBranch[] = [
 
 export function activeDomain(route: RouteSnapshot): DomainId {
   if (!route.params.v) return "today";
-  if (route.params.v === "map") return "space";
-  if (route.params.v === "notebook") return "space";
+  if (route.params.v === "map" || route.params.v === "notebook") return "space";
   if (route.params.v === "onboarding") return "system";
   if (route.params.v === "chat" || route.params.v === "automation" || route.params.v === "workbench") return route.params.v;
   return "today";
 }
 
-export function navigationLeafIsCurrent(item: NavigationLeaf, currentSurfaceId: string): boolean {
+export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: string): boolean {
+  if (item.children?.some((child) => navigationNodeIsCurrent(child, currentSurfaceId))) return true;
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
   if (item.id === "notebook" && currentSurfaceId === "notebook") return true;
-  if (item.id === "team" && currentSurfaceId.startsWith("space.team.")) return true;
+  if (item.id === "team-roles" && currentSurfaceId === "space.team.object") return true;
   return item.id === "projects" && currentSurfaceId.startsWith("space.project.");
 }
 
-export function activeNavigationLeaf(branch: NavigationBranch, currentSurfaceId: string): NavigationLeaf | undefined {
-  return branch.children.find((item) => navigationLeafIsCurrent(item, currentSurfaceId));
+export const navigationLeafIsCurrent = navigationNodeIsCurrent;
+
+function deepestCurrent(nodes: readonly NavigationNode[], currentSurfaceId: string): NavigationNode | undefined {
+  for (const node of nodes) {
+    const nested = deepestCurrent(node.children ?? [], currentSurfaceId);
+    if (nested) return nested;
+    if (navigationNodeIsCurrent(node, currentSurfaceId)) return node;
+  }
+  return undefined;
+}
+
+export function activeNavigationLeaf(branch: NavigationBranch, currentSurfaceId: string): NavigationNode | undefined {
+  return deepestCurrent(branch.children, currentSurfaceId);
+}
+
+export function activeNavigationPath(branch: NavigationBranch, currentSurfaceId: string): readonly NavigationNode[] {
+  const visit = (nodes: readonly NavigationNode[]): NavigationNode[] => {
+    for (const node of nodes) {
+      const childPath = visit(node.children ?? []);
+      if (childPath.length) return [node, ...childPath];
+      if (navigationNodeIsCurrent(node, currentSurfaceId)) return [node];
+    }
+    return [];
+  };
+  return visit(branch.children);
 }

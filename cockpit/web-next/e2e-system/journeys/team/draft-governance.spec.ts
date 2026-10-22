@@ -14,7 +14,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
 
   try {
     await test.step("C064 从 Team Role 目录发现并打开真实 Tool 合同", async () => {
-      await enter(page, "/?v=map&kind=team", "Team 是 Role 的目录");
+      await enter(page, "/?v=map&kind=team", "团队能力系统");
       await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
       await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("look-up-library-docs");
       const architect = page.getByRole("treeitem", { name: /architect/i });
@@ -25,6 +25,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
         case_id: "C064", step: "team-role-located", visible: "Role 目录经过搜索只保留相关 Team/Role；选择 architect 后展示同一路径下的职责详情",
         authority: { role: "architect", topology: "Team → Role" }, founder_review: "搜索、目录职责定位和 Role 详情身份是否构成清楚的发现路径",
       });
+      await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /Tools/ }).click();
       const tool = page.getByRole("button", { name: /look-up-library-docs/ });
       await expect(tool).toBeVisible();
       await tool.scrollIntoViewIfNeeded();
@@ -34,12 +35,12 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
         authority: { role: "architect", capability: "tool:look-up-library-docs", topology: "Team → Role → capability member" }, founder_review: "搜索、目录职责定位和能力成员是否共同构成清楚的发现路径",
       });
       await tool.click();
-      await expect(page).toHaveURL(/obj=tool%3Alook-up-library-docs/);
-      await expect(page.getByRole("heading", { level: 1, name: "look-up-library-docs" })).toBeVisible();
+      await expect(page).toHaveURL(/team_view=tools&team_item=tool%3Alook-up-library-docs/);
+      await expect(page.getByRole("heading", { level: 3, name: "look-up-library-docs" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
       await expect(page.getByText("library_id", { exact: true })).toBeVisible();
       await enter(page, page.url(), "look-up-library-docs");
-      await expect(page.getByRole("heading", { level: 1, name: "look-up-library-docs" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 3, name: "look-up-library-docs" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C064", step: "team-capability-discovered", visible: "从 Team Role 目录搜索到 architect 的 look-up-library-docs，并打开可恢复的真实 Tool 参数合同",
         authority: { role: "architect", capability: "tool:look-up-library-docs", source: "compiled Team declarations" }, founder_review: "Role、Skill、Tool 的层级是否自然，能否从职责快速找到可调用能力及其边界",
@@ -47,7 +48,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C060 先审阅影响范围，再显式确认批准", async () => {
-      await page.goto("/?v=map&kind=team&lens=review");
+      await page.goto("/?v=map&kind=team&team_area=governance");
       await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
       const card = page.locator("article.oc-m8-review-card").filter({ hasText: title });
       await expect(card).toContainText("role_candidate");

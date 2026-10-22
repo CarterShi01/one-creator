@@ -3,12 +3,12 @@
   "route_params": [
     "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
     "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-    "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
+    "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
     "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
-    "push": ["v", "assistant_session", "job", "capability", "session", "project", "task", "obj", "intent", "doc", "promotion", "root", "path", "msg", "team_task", "notebook_session", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "assistant_target", "workbench", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "today_view", "act", "f", "mode", "lens", "division", "team_node", "axis", "bucket", "knowledge", "notebook", "system", "health_view", "role_surface", "runtime_view", "seed", "sel"],
+    "push": ["v", "assistant_session", "job", "capability", "session", "project", "task", "obj", "intent", "doc", "promotion", "root", "path", "msg", "team_item", "team_task", "notebook_session", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
+    "replace": ["assistant", "assistant_target", "workbench", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "today_view", "act", "f", "mode", "lens", "team_area", "division", "team_node", "team_view", "axis", "bucket", "knowledge", "notebook", "system", "health_view", "role_surface", "runtime_view", "seed", "sel"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },
   "fixtures": [
@@ -39,11 +39,12 @@
     { "id": "space-tasks", "input": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&q=blocked&ptab=work&task=305", "surface": "space.project.work", "migration": "replace" },
     { "id": "space-tasks-no-project", "input": "/?v=map&kind=tasks&q=blocked&task=305&sel=305", "canonical": "/?v=map&kind=projects&ptab=work", "surface": "space.projects.index", "migration": "replace" },
     { "id": "space-task-dag-return", "input": "/?v=map&kind=tasks&task_view=dag&q=dp&project=algorithm_practice&task=305&task_scope=all&sel=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&q=dp&ptab=work&work_view=dag&task=305&sel=305", "surface": "space.project.work", "migration": "replace" },
-    { "id": "team-panorama", "input": "/?v=map&kind=team&lens=panorama", "canonical": "/?v=map&kind=team", "surface": "space.team.panorama" },
-    { "id": "team-build", "input": "/?v=map&kind=team&lens=build", "canonical": "/?v=map&kind=team&lens=build", "surface": "space.team.build" },
-    { "id": "team-review", "input": "/?v=map&kind=team&lens=review", "canonical": "/?v=map&kind=team&lens=review", "surface": "space.team.review" },
-    { "id": "legacy-team-health", "input": "/?v=map&kind=team&lens=health", "canonical": "/?v=map&kind=team&lens=review", "surface": "space.team.review", "migration": "replace" },
-    { "id": "team-run", "input": "/?v=map&kind=team&lens=run", "canonical": "/?v=map&kind=team&lens=run", "surface": "space.team.run" },
+    { "id": "team-panorama", "input": "/?v=map&kind=team&lens=panorama", "canonical": "/?v=map&kind=team", "surface": "space.team.roles", "migration": "replace" },
+    { "id": "team-build", "input": "/?v=map&kind=team&lens=build", "canonical": "/?v=map&kind=team&team_area=build", "surface": "space.team.build", "migration": "replace" },
+    { "id": "team-review", "input": "/?v=map&kind=team&lens=review", "canonical": "/?v=map&kind=team&team_area=governance", "surface": "space.team.governance", "migration": "replace" },
+    { "id": "legacy-team-health", "input": "/?v=map&kind=team&lens=health", "canonical": "/?v=map&kind=team&team_area=governance", "surface": "space.team.governance", "migration": "replace" },
+    { "id": "team-run", "input": "/?v=map&kind=team&lens=run", "canonical": "/?v=map&kind=team&team_area=learning", "surface": "space.team.learning", "migration": "replace" },
+    { "id": "team-tool-object", "input": "/?v=map&kind=team&obj=tool%3Arecords.read", "canonical": "/?v=map&kind=team&team_view=tools&team_item=tool%3Arecords.read", "surface": "space.team.roles", "migration": "replace" },
     { "id": "team-object", "input": "/?v=map&kind=team&obj=role%3Aproduct-manager", "canonical": "/?v=map&kind=team&obj=role%3Aproduct-manager", "surface": "space.team.object" },
     { "id": "infra-bucket", "input": "/?v=onboarding&system=infra&axis=bucket", "canonical": "/?v=onboarding&system=infra", "surface": "system.infrastructure" },
     { "id": "infra-layer", "input": "/?v=onboarding&system=infra&axis=layer&q=host", "canonical": "/?v=onboarding&system=infra&axis=layer&q=host", "surface": "system.infrastructure" },

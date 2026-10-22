@@ -49,24 +49,28 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   await expect(page).toHaveURL(/v=chat/);
 });
 
-test("level two unfolds inside the left tree and Team alone adds horizontal level three", async ({ page }) => {
+test("Team cross-role work unfolds in recursive A0 and the selected Role owns one A2 row", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/?v=map&kind=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: /团队/ }).click();
 
-  const tertiary = page.getByRole("navigation", { name: "团队工作面" });
-  await expect(tertiary).toBeVisible();
-  const tabs = tertiary.getByRole("link");
+  await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "能力建设" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "治理", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "学习任务" })).toBeVisible();
+  const sections = page.getByRole("navigation", { name: /对象分区/ });
+  await expect(sections).toBeVisible();
+  const tabs = sections.getByRole("link");
   await expect(tabs).toHaveCount(4);
   const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
   expect(new Set(boxes.map(Math.round)).size).toBe(1);
-  await expect.poll(async () => Math.round((await tertiary.boundingBox())?.height ?? 0)).toBe(48);
-  await expect(tabs.nth(0)).toHaveText("Role 目录");
-  await expect(tabs.nth(3)).toHaveText("任务");
+  await expect.poll(async () => Math.round((await sections.boundingBox())?.height ?? 0)).toBe(48);
+  await expect(tabs.nth(0)).toHaveText("概况");
+  await expect(tabs.nth(3)).toContainText("Tools");
   await capture(page, "team-desktop");
 });
 
@@ -74,7 +78,7 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
-  await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
   await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
@@ -148,7 +152,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
     await route.fallback();
   });
   try {
-    await page.locator('button[data-restoration-key="project:learning"] .oc-project-tree__glyph').click();
+    await page.locator('button[data-restoration-key="project:learning"]').locator("..").locator(".oc-accessible-tree__toggle").click();
     await page.locator('[data-project-row="algorithm_practice"]').click();
     await expect.poll(() => entryRequested).toBe(true);
     await expect(page.locator(".oc-project-rail")).toBeVisible();
@@ -319,7 +323,7 @@ test("Project hierarchy and tags replace Goal and Area navigation", async ({ pag
   await page.goto("/?v=map&kind=projects");
   const learning = page.locator('button[data-restoration-key="project:learning"]');
   await expect(learning).toBeVisible();
-  await learning.locator(".oc-project-tree__glyph").click();
+  await learning.locator("..").locator(".oc-accessible-tree__toggle").click();
   await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
   await page.goto("/?v=map&kind=projects&tag=goal");
   await expect(page.getByText("#goal")).toBeVisible();

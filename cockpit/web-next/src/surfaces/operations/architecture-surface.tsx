@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { patchRoute, type RoutePatch, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { McpRoleSurface, RoleMapMember, RoleMapRole } from "@oc/contract/role-map";
 import { F4HierarchyBrowser } from "@/floorplans";
-import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
+import { AccessibleTree, EvidenceFooter, IdentityBand, ViewNavigation, type AccessibleTreeRow } from "@/ui";
 import { operationsQueries } from "@/query";
+import { useWorkspaceUi } from "@/state";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
 
 interface FlatRole { readonly role: RoleMapRole; readonly depth: number; readonly ancestors: readonly string[]; }
@@ -48,6 +49,8 @@ export function M8ArchitectureSurface({ route, onNavigate }: { readonly route: R
   const query = useQuery(operationsQueries.roleMap());
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(250);
+  const expandedIds = useWorkspaceUi((state) => state.expandedNodeIds);
+  const setExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   const surfaceId = route.params.role_surface === "runtime" ? "runtime" : "architecture";
   const surface = query.data?.surfaces.find((item) => item.id === surfaceId);
   const rows = useMemo(() => flatten(surface?.roots ?? []), [surface]);
@@ -67,18 +70,32 @@ export function M8ArchitectureSurface({ route, onNavigate }: { readonly route: R
   const selectedListRow = selectedRow ?? ownerRow;
   const included = selectedListRow && !windowed.includes(selectedListRow) ? [...windowed, selectedListRow] : windowed;
   useEffect(() => setLimit(250), [surfaceId, needle]);
+  useEffect(() => {
+    for (const ref of selectedListRow?.ancestors ?? []) setExpanded(`architecture:${ref}`, true);
+  }, [selectedListRow, setExpanded]);
   if (query.isPending) return <section className="oc-m8-state" aria-busy="true"><span>ARCHITECTURE AUTHORITY</span><h1>正在读取 Role Map</h1></section>;
   if (query.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP FAILURE</span><h1>架构声明没有载入</h1><p>{query.error instanceof Error ? query.error.message : "读取失败"}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
   if (!surface) return <section className="oc-m8-state" role="alert"><span>ROLE SURFACE</span><h1>服务端没有声明这个命令面</h1></section>;
   const hasSelection = Boolean(route.params.role_ref);
+  const treeRows: AccessibleTreeRow[] = included.filter((item) => needle || item.ancestors.every((ref) => expandedIds.has(`architecture:${ref}`))).map((item) => ({
+    id: item.role.ref,
+    depth: item.depth,
+    label: item.role.name,
+    secondary: item.role.ref,
+    expandable: item.role.roles.length > 0,
+    expanded: item.role.roles.length ? expandedIds.has(`architecture:${item.role.ref}`) : false,
+    selected: item.role.ref === (selectedRow ?? ownerRow)?.role.ref,
+    icon: item.role.roles.length ? "◇" : "·",
+    metadata: `${item.role.skills.length}S · ${item.role.tools.length}T`,
+  }));
   const detail = selectedRow ? <RoleDetail selected={selectedRow.role} selectedRow={selectedRow} rows={rows} surface={surface} selectedRef={selectedRef} onNavigate={onNavigate} />
     : selectedMember ? <MemberDetail selected={selectedMember} surface={surface} onNavigate={onNavigate} />
       : <aside className="oc-m8-node-detail" role="alert"><h2>节点深链失效</h2><p>{selectedRef}</p><button type="button" onClick={() => onNavigate(currentPatch({ role_ref: null }))}>清除定位</button></aside>;
   return <F4HierarchyBrowser label="空间架构" route={{ canonicalHref: "/?v=map&kind=architecture", detailParam: "role_ref", detailPresentation: "split", detailPersistent: true, selectionActive: hasSelection, restorationKey: "architecture-title" }}
     identity={<IdentityBand eyebrow={`Space · Architecture / ${surface.id}`} title="Role 架构与运行边界" meta={<span>{surface.counts.role} Role · {surface.counts.skill} Skill · {surface.counts.tool} Tool</span>} />}
-    tertiaryNavigation={<PageTabs label="空间架构工作视角" current={surface.id} onNavigate={onNavigate} items={query.data!.surfaces.map((item) => ({ id: item.id, label: item.id === "architecture" ? "声明架构" : "运行命令面", href: item.id === "architecture" ? "/?v=map&kind=architecture" : `/?v=map&kind=architecture&role_surface=${item.id}` }))} />}
+    tertiaryNavigation={<ViewNavigation label="空间架构工作视角" current={surface.id} onNavigate={onNavigate} items={query.data!.surfaces.map((item) => ({ id: item.id, label: item.id === "architecture" ? "声明架构" : "运行命令面", href: item.id === "architecture" ? "/?v=map&kind=architecture" : `/?v=map&kind=architecture&role_surface=${item.id}` }))} />}
     toolbar={<div className="oc-m8-architecture-tools"><label>搜索 Role、Skill 或 Tool<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label><span>{visible.length} / {rows.length}</span></div>}
-    primary={<section className="oc-m8-role-tree" id="architecture-title" tabIndex={-1} aria-label={`${surface.label} Role 树`}>{included.map((item) => <button type="button" key={item.role.ref} style={{ "--role-depth": item.depth } as CSSProperties} data-ancestor={needle && !roleText(item.role).includes(needle) || undefined} aria-current={item.role.ref === (selectedRow ?? ownerRow)?.role.ref || undefined} onClick={() => onNavigate(currentPatch({ role_ref: item.role.ref }))}><i aria-hidden>{item.role.roles.length ? "◇" : "·"}</i><span>{item.role.name}<small>{item.role.ref}</small></span><em>{item.role.skills.length}S · {item.role.tools.length}T</em></button>)}{!visible.length ? <p>没有匹配结果。名称、description、instructions、Skill 和 Tool 都已搜索。</p> : null}{limit < visible.length ? <button type="button" className="oc-m8-load-more" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个</button> : null}</section>}
+    primary={<section className="oc-m8-role-tree" id="architecture-title" tabIndex={-1}>{treeRows.length ? <AccessibleTree rows={treeRows} label={`${surface.label} Role 树`} onSelect={(ref) => onNavigate(currentPatch({ role_ref: ref }))} onToggle={(ref, expanded) => setExpanded(`architecture:${ref}`, expanded)} /> : <p>没有匹配结果。名称、description、instructions、Skill 和 Tool 都已搜索。</p>}{limit < visible.length ? <button type="button" className="oc-m8-load-more" onClick={() => setLimit((value) => value + 250)}>继续载入 250 个</button> : null}</section>}
     detail={detail}
     evidence={<EvidenceFooter items={[{ label: "Digest", value: query.data!.content_digest }, { label: "Authority", value: "MCP Role Map declaration" }, { label: "Window", value: `${Math.min(limit, visible.length)} / ${visible.length}` }]} />} />;
 }

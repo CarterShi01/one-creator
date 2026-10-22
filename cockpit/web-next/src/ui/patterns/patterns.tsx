@@ -22,6 +22,16 @@ export function PageTabs({ items, current, label, onNavigate }: {
   </li>)}</ul></nav>;
 }
 
+/** A2: stable sections of the selected object. */
+export function SectionNavigation(props: Parameters<typeof PageTabs>[0]) {
+  return <PageTabs {...props} />;
+}
+
+/** A3: alternate views inside one object section. */
+export function ViewNavigation(props: Parameters<typeof PageTabs>[0]) {
+  return <PageTabs {...props} />;
+}
+
 export interface ViewSwitcherItem { readonly id: string; readonly label: string; readonly hint?: string; }
 export function ViewSwitcher({ items, current, label, onSelect }: {
   readonly items: readonly ViewSwitcherItem[];

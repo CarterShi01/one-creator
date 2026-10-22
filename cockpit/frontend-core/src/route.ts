@@ -1,7 +1,7 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-  "lens", "division", "team_node", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
+  "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
 ] as const;
 
@@ -13,8 +13,8 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
-  f: "replace", mode: "replace", msg: "push", lens: "replace", division: "replace",
-  team_node: "replace", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", notebook_session: "push", note: "push", system: "replace",
+  f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
+  team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", notebook_session: "push", note: "push", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace",
 };
@@ -60,7 +60,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "map") {
     if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
     if (params.kind === "projects") return ["v", "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "intent", "doc", "promotion", "path", "task", "sel"];
-    if (params.kind === "team") return ["v", "kind", "lens", "q", "division", "team_node", "team_task", "obj"];
+    if (params.kind === "team") return ["v", "kind", "team_area", "q", "division", "team_node", "team_view", "team_item", "team_task", "obj"];
     if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "tag", "obj"];
   }
@@ -125,6 +125,16 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
     params.lens = "review";
+  }
+  if (params.v === "map" && params.kind === "team") {
+    const legacyArea = { panorama: "roles", build: "build", review: "governance", run: "learning" }[params.lens ?? ""];
+    if (legacyArea) params.team_area = legacyArea;
+    delete params.lens;
+    if (params.obj?.startsWith("skill:") || params.obj?.startsWith("tool:")) {
+      params.team_item = params.obj;
+      params.team_view = params.obj.startsWith("skill:") ? "skills" : "tools";
+      delete params.obj;
+    }
   }
   if (params.v === "map" && params.kind === "goals") {
     params.kind = "projects";
@@ -224,7 +234,22 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (!new Set(["projects", "team", "architecture"]).has(params.kind ?? "projects")) params.kind = "projects";
     params.kind ??= "projects";
     if (params.kind === "projects" && params.dim === "category") delete params.dim;
-    if (params.kind === "team" && (params.lens ?? "panorama") === "panorama") delete params.lens;
+    if (params.kind === "team") {
+      if (!new Set(["roles", "build", "governance", "learning"]).has(params.team_area ?? "roles")) delete params.team_area;
+      if ((params.team_area ?? "roles") === "roles") delete params.team_area;
+      if ((params.team_area ?? "roles") !== "roles") {
+        delete params.team_node;
+        delete params.team_view;
+        delete params.team_item;
+        delete params.q;
+      } else {
+        if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
+        if ((params.team_view ?? "overview") === "overview") delete params.team_view;
+        if ((params.team_view ?? "overview") === "overview") delete params.team_item;
+      }
+      if ((params.team_area ?? "roles") !== "build") delete params.team_task;
+      delete params.lens;
+    }
     if (params.kind === "projects") {
       if (!new Set(["overview", "content", "work"]).has(params.ptab ?? "overview")) delete params.ptab;
       if ((params.ptab ?? "overview") === "overview") delete params.ptab;

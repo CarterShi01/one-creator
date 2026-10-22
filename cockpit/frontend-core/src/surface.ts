@@ -26,10 +26,10 @@ const surfaces = [
   ["space.project.intent-extension", "F4-hierarchy-browser", ["v", "kind", "obj", "extension", "intent"]],
   ["space.project.content", "F3-index-reader", ["v", "kind", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
   ["space.project.work", "F6-board-task-object", ["v", "kind", "obj", "ptab", "work_view", "task", "sel", "q"]],
-  ["space.team.panorama", "F7-graph-object-detail", ["v", "kind", "lens", "q", "team_node", "obj"]],
-  ["space.team.build", "F5-dense-operations", ["v", "kind", "lens", "team_task"]],
-  ["space.team.review", "F5-dense-operations", ["v", "kind", "lens", "obj"]],
-  ["space.team.run", "F5-dense-operations", ["v", "kind", "lens"]],
+  ["space.team.roles", "F4-hierarchy-browser", ["v", "kind", "q", "team_node", "team_view", "team_item"]],
+  ["space.team.build", "F5-dense-operations", ["v", "kind", "team_area", "team_task"]],
+  ["space.team.governance", "F5-dense-operations", ["v", "kind", "team_area", "obj"]],
+  ["space.team.learning", "F5-dense-operations", ["v", "kind", "team_area"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
   ["notebook", "F8-conversation", ["v", "notebook", "notebook_session", "note"]],
@@ -89,10 +89,10 @@ function surfaceId(route: RouteSnapshot): string {
     }
     if (p.kind === "team") {
       if (p.obj) return "space.team.object";
-      if (p.lens === "build") return "space.team.build";
-      if (p.lens === "review") return "space.team.review";
-      if (p.lens === "run") return "space.team.run";
-      return "space.team.panorama";
+      if (p.team_area === "build") return "space.team.build";
+      if (p.team_area === "governance") return "space.team.governance";
+      if (p.team_area === "learning") return "space.team.learning";
+      return "space.team.roles";
     }
     if (p.kind === "architecture") return "space.architecture";
   }
@@ -118,9 +118,9 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "kind", "obj", "ptab", "lens", "system", "knowledge"] as const)
+  const context = (["v", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "obj"] as const)
+  const detailKey = (["task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = id === "workbench.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;

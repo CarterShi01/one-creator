@@ -29,7 +29,7 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   if (!query.data!.team.portal) return <TeamUnavailable onRetry={() => void query.refetch()} />;
   if (isObject) return <TeamObject page={query.data!} {...(roleMap.data ? { roleMap: roleMap.data } : {})} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.team.build") return <BuildLens page={page.data!} taskId={route.params.team_task ?? ""} onNavigate={onNavigate} />;
-  if (surfaceId === "space.team.review") return <ReviewLens page={page.data!} onNavigate={onNavigate} />;
-  if (surfaceId === "space.team.run") return <RunLens page={page.data!} onNavigate={onNavigate} />;
+  if (surfaceId === "space.team.governance") return <ReviewLens page={page.data!} onNavigate={onNavigate} />;
+  if (surfaceId === "space.team.learning") return <RunLens page={page.data!} onNavigate={onNavigate} />;
   return <TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} />;
 }
