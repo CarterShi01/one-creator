@@ -530,6 +530,7 @@ class ApplicationServices:
             machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
             audit=self._audit_execution_session_control,
             session_access=self._runtime_session_access,
+            machine_enrolled=self.account_api.machine_enrolled,
         )
         self.runtime_center_api = RuntimeCenterApplication(
             self.automation_control_api, self.project_workspace_api,

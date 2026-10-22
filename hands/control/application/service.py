@@ -38,6 +38,7 @@ class HandsApplication:
     machine_exists: Callable[[str], bool] | None = None
     audit: Callable[[dict], object] | None = None
     session_access: Callable[[HandsActor, object, str], bool] | None = None
+    machine_enrolled: Callable[[str, str], bool] | None = None
 
     @staticmethod
     def _owner_ref(actor: HandsActor) -> str:
@@ -403,8 +404,11 @@ class HandsApplication:
         require_permission(actor.permissions, "runtime.infrastructure")
         owner = self._owner_ref(actor)
         repository = self._repository()
-        if self.machine_exists is not None and not self.machine_exists(machine_ref):
-            raise ValueError("machine_ref is not a declared OC Machine")
+        if self.machine_exists is not None or self.machine_enrolled is not None:
+            declared = self.machine_exists is not None and self.machine_exists(machine_ref)
+            enrolled = self.machine_enrolled is not None and self.machine_enrolled(owner, machine_ref)
+            if not (declared or enrolled):
+                raise ValueError("machine_ref is not a declared or owner-enrolled OC Machine")
         self.provider.get_host(provider_host_ref)
         existing = repository.host_link(owner, self.provider.name, provider_host_ref)
         if existing is None:
