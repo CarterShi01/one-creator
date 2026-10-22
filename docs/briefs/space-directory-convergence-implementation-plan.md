@@ -1,7 +1,7 @@
 ---
 doc: plan
 title: "空间目录收敛、Team Role 树与部署实施计划"
-status: in-progress
+status: complete
 owner: architect
 created: "2026-10-21"
 summary: "按基线、合同、共享目录、Team、Notebook/Architecture、后端瘦身、全量测试和生产发布八个阶段完成空间重构。"
@@ -154,5 +154,8 @@ authority，通过稳定 contract 组合。
 - W6：完成。Panel 29/29；Web 脚本 10/10、核心浏览器 16/16、UI contract 单次 72/72（26.4m）、axe 52/52、
   lint/build/Storybook/bundle budget 全绿；system E2E 两次 13/13，最近完整运行
   `e2e-20261021082535-c22ea783`（24.1m，cleanup resources=0）；J04 接管/归还另有三次真实通过。
-- W7：待本提交完成最终串行 offline gate 后，按仓库正式 release 入口执行生产备份/迁移 rehearsal、部署和线上认证验收，
-  receipt 与公开 revision 以发布命令的现场输出为准。
+- W7：完成。仓库正式 `release-cockpit.sh --verify` 通过；offline gate 68/68，system E2E 13/13，
+  receipt 为 `.oc/verification/20261022T002457Z-offline/receipt.json`，E2E run 为
+  `e2e-20261022002458-8ee1b21a`，清理后残留资源为 0。实施 revision `1efb2e9a` 与 Web release
+  `20261022T010206Z` 已上线；公网健康、登录门、静态资源、MCP 权限负例、Handbook 与真实
+  Playwright Firefox PC 浏览器检查全部通过。

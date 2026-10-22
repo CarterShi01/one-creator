@@ -1,7 +1,7 @@
 ---
 doc: plan
 title: "Project Tree 核心模型瘦身实施计划"
-status: in-progress
+status: complete
 owner: architect
 created: "2026-10-20"
 summary: "按保护性基线、模型与迁移、Resource 能力、协议与 Agent、前端统一、旧代码删除、部署验收的顺序完成 Project Tree 收敛。"
@@ -181,5 +181,12 @@ Project legacy fields 与交叉 Goal validation
 
 ## 12. 进度记录
 
-- W0：进行中。远端 `master` 已快进并复核到 `47dad3f536366d18a4940b09fd5aa7c712a700f2`。
-- 基线：Panel 30/30 通过；Python 首次运行发现必须通过 source manager 使用打补丁 Contexture，已归类为环境准备而非行为失败。
+- W0–W6：完成。Project parent/tags、Project Resource、Memory 等价能力、单一 UI 与旧 writer 退役均已落地；
+  Notebook 保持独立 authority 且功能合同无回归。
+- W7：完成。最终串行 offline gate 68/68 通过，receipt 为
+  `.oc/verification/20261022T002457Z-offline/receipt.json`；system E2E 13/13 通过，run 为
+  `e2e-20261022002458-8ee1b21a`，清理后残留资源为 0。
+- W8：完成。实施 revision `1efb2e9a` 已发布，Web release 为 `20261022T010206Z`；公网首页、
+  Panel facade、MCP 401 负例、Handbook 404 负例及真实 Playwright Firefox 登录门验均通过。
+- 生产数据复核：6 个 Project 中 4 个带 parent、6 个带 tags；API 返回中 `components` 与 `board`
+  均为 0，旧行由 decoder 兼容吞掉并在下次写入清理。
