@@ -123,7 +123,7 @@ function RoleOverview({ model, node, onSelect }: { readonly model: TeamGraphMode
   const children = node.childIds.map((id) => model.byId.get(id)).filter((item): item is TeamGraphNode => Boolean(item));
   const value = counts(node);
   const assignable = node.portalRole && "assignable" in node.portalRole ? node.portalRole.assignable : node.kind === "role" && Boolean(node.portalRole);
-  return <article className="oc-m8-node-detail">
+  return <article className="oc-m8-node-detail" aria-label={`${node.label} Role 概况`}>
     <header><span>{node.kind}</span><h2>{node.label}</h2><strong>{value.skills} Skills · {value.mcp} MCP · {value.tools} Tools</strong></header>
     <p>{node.description || "未声明路由描述。"}</p>
     {node.kind === "role" ? <section><h3>运行身份</h3><div className="oc-m8-detail-tags">{node.portalRole ? <><small>{node.portalRole.division}</small><small>Hand · {node.portalRole.hand}</small>{node.portalRole.is_orchestrator ? <small>编排器</small> : null}</> : null}<small>{assignable ? "可分配工作" : "结构 Role"}</small></div></section> : <section><h3>聚合范围</h3><p>Team 根汇总全部 Role 的能力；选择左侧 Role 可缩小范围。</p></section>}

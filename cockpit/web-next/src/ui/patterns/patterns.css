@@ -156,7 +156,7 @@
   color: var(--oc-color-steel);
   background: transparent;
 }
-button.oc-accessible-tree__toggle { cursor: pointer; }
+.oc-accessible-tree__toggle[data-expandable] { cursor: pointer; }
 .oc-accessible-tree__row > [role="treeitem"] {
   display: grid;
   min-width: 0;

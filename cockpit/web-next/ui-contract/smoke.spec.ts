@@ -793,12 +793,13 @@ test("M8 Team learning connects scheduled Session evidence, recommendation triag
   await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toBeVisible();
   await expect(page.getByText("独立 Team Hermes · 定时已就绪")).toBeVisible();
   await expect(page.getByText("每周研究返工学习")).toBeVisible();
-  await page.getByRole("link", { name: "审核" }).click();
+  await page.getByRole("link", { name: "治理", exact: true }).click();
+  await expect(page).toHaveURL(/team_area=governance/);
   await expect(page.getByText("补充资料来源核验 Skill")).toBeVisible();
   await page.getByRole("button", { name: "进入能力建设" }).click();
   await page.getByLabel("判断理由").fill("重复模式清晰，值得进入建设比较现有能力。");
   await page.getByRole("button", { name: "确认进入能力建设" }).click();
-  await expect(page).toHaveURL(/lens=build&team_task=ta_aaaaaaaaaaaaaaaaaaaaaaaa/);
+  await expect(page).toHaveURL(/team_area=build&team_task=ta_aaaaaaaaaaaaaaaaaaaaaaaa/);
 });
 
 test("M8 Team capability construction starts from one goal and restores its Team Hermes run", async ({ page }) => {
@@ -895,8 +896,8 @@ test("M8 Architecture restores Role deep links and retains ancestors when a memb
   await page.goto("/?v=map&kind=architecture&role_ref=system%2Faccount");
   await expect(page.getByRole("heading", { name: "Account Authority" })).toBeVisible();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("session-epoch");
-  await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Account Authority.*system\/account/ })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /Account Authority.*system\/account/ })).toBeVisible();
   await page.getByRole("link", { name: /运行命令面/ }).click();
   await expect(page).toHaveURL(/role_surface=runtime/);
 });
@@ -931,8 +932,8 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   await page.goto("/?v=map&kind=architecture");
   const started = Date.now();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
-  await expect(page.getByRole("button", { name: /System.*system/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Role 1099.*system\/role-1099/ })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /Role 1099.*system\/role-1099/ })).toBeVisible();
   expect(Date.now() - started).toBeLessThan(12000);
 });
 

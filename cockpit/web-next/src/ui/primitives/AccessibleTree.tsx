@@ -58,7 +58,7 @@ export function AccessibleTree({ rows, label, onSelect, onToggle }: {
   };
   return <div ref={root} className="oc-accessible-tree" role="tree" aria-label={label} onKeyDown={onKeyDown}>
     {rows.map((row) => <div className="oc-accessible-tree__row" key={row.id} style={{ "--tree-depth": row.depth } as CSSProperties}>
-      {row.expandable ? <button className="oc-accessible-tree__toggle" type="button" tabIndex={-1} aria-label={`${row.expanded ? "收起" : "展开"} ${row.label}`} onClick={() => onToggle(row.id, !row.expanded)}><span aria-hidden>{row.expanded ? "⌄" : "›"}</span></button> : <span className="oc-accessible-tree__toggle" aria-hidden>·</span>}
+      {row.expandable ? <span className="oc-accessible-tree__toggle" data-expandable aria-hidden onClick={() => onToggle(row.id, !row.expanded)}>{row.expanded ? "⌄" : "›"}</span> : <span className="oc-accessible-tree__toggle" aria-hidden>·</span>}
       <button type="button" role="treeitem" className={row.className} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} onClick={() => onSelect(row.id)}>
         {row.icon ? <span className="oc-accessible-tree__icon" aria-hidden>{row.icon}</span> : null}
         <span className="oc-accessible-tree__label"><strong>{row.label}</strong>{row.secondary ? <small>{row.secondary}</small> : null}</span>

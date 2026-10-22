@@ -52,10 +52,10 @@ related:
 
 ## 5. 进度
 
-- W0：完成。`origin/master@96996c04` 已 fast-forward，同 revision 工作树基线 lint 与 core test 通过；正式发布脚本和不可变 release/回滚机制已核对。
+- W0：完成。初始基线 `96996c04` 通过 lint 与 core test；实现完成后又合并远端 `master@8ecc817f`（resident Host 绑定 owner-enrolled Machine），其运行时 HTTP 检查及合并后的前端核心测试、production build 均通过；正式发布脚本和不可变 release/回滚机制已核对。
 - W1：完成。新增 `team_area/team_view/team_item`，旧 `lens` 及 Skill/Tool `obj` 可规范化；A0 改为递归模型并自动展开当前祖先，移动端 More 复用相同导航。
 - W2：完成。新增 `ui/primitives/AccessibleTree` 与 A2/A3 的 `SectionNavigation/ViewNavigation`；Project、Team、Notebook、Architecture 共用树的选择、独立展开按钮和键盘语义，领域数据仍由各 surface adapter 负责。
 - W3：完成。Team 左侧仅 Team/Role，行计数明确为 child Role、S/M/T；Team 根和 Role 共用“概况/Skills/MCP/Tools”，能力详情留在同一工作区。能力建设、治理、学习任务已移入 A0。
 - W4：完成。Project 保留每节点 A2/A3 并改用语义 wrappers；Notebook 从首层分组升级为完整 Markdown path tree；Architecture 使用只读共享树。
-- W5：进行中。lint、TypeScript、production build、core 16/16、Team/Project/Notebook 定向 UI contract 已通过；待全量 UI、a11y、system 与真实浏览器检查。
-- W6：待最新远端 `master` 合并、复验和发布。
+- W5：进行中。architecture/CSS lint、TypeScript、production/Storybook/handbook build、core 16/16、全量 UI contract 80/80、axe 52/52、共享树交互和 bundle budget 均通过；bundle 总 gzip 454,972 B（预算 524,288 B）。待 system gate 与部署后的 desktop/mobile 真实浏览器验收。
+- W6：远端 `master@8ecc817f` 已合并并复验；待部署前最终 fetch、正式 release、生产 smoke 与回滚锚证据。

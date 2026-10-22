@@ -83,7 +83,7 @@ function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
     <header><div><span>TEAM HERMES</span><h3>团队助手</h3></div><b data-state={available ? "ready" : "offline"}>{available ? "可协作" : "未连接"}</b></header>
     <p className="oc-acq-assistant-detail">{status.data?.assistant?.detail ?? "正在读取协作环境…"}</p>
     {task.assistant?.status === "failed" && !current ? <section className="oc-acq-assistant-unavailable" role="status"><strong>建设记录已保存；团队助手未启动</strong><p>{task.assistant.error || "当前协作环境暂时不可达。"}。连接执行 Provider 后可继续发送要求。</p></section> : null}
-    {status.data?.assistant.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
+    {status.data?.assistant?.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
     <div className="oc-acq-messages" aria-live="polite">
       {visibleMessages.map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{row.content}</p></article>)}
       {!visibleMessages.length ? <p className="oc-acq-assistant-empty">助手会检查现有能力、比较可复用方案，并把结果写回左侧。</p> : null}

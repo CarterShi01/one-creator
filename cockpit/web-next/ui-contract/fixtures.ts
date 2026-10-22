@@ -401,6 +401,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
       { ref: "host-sg", name: "Singapore 2", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://singapore-2", checks: [{ harness: "pi", state: "ready", usable: true }, { harness: "codex", state: "needs-auth", usable: false }] },
       { ref: "host-bj", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
     ],
+    machines: [
+      { machine_ref: "machine://singapore-2", label: "Singapore 2", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host-sg", online: true, enable_prompt: null, enable_command: null },
+      { machine_ref: "machine://beijing-public-host", label: "Beijing", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host-bj", online: true, enable_prompt: null, enable_command: null },
+    ],
     setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
       windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
       connect_command: "oc connect --server https://runtime.example.test",

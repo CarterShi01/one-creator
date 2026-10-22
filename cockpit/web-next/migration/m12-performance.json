@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-10-22T05:37:18.333Z",
+  "generated_at": "2026-10-22T08:47:19.834Z",
   "budget_revision": "v2.6.0",
   "budgets": {
     "max_minified_chunk_bytes": 500000,
@@ -9,13 +9,13 @@
     "js_heap_bytes": 268435456
   },
   "totals": {
-    "bytes": 1890301,
-    "gzip_bytes": 450333
+    "bytes": 1911228,
+    "gzip_bytes": 454972
   },
   "largest_chunk": {
-    "file": "assets/index-BK7IS_zd.css",
-    "bytes": 441252,
-    "gzip_bytes": 48490
+    "file": "assets/index-BLbNKW_R.css",
+    "bytes": 447028,
+    "gzip_bytes": 49143
   },
   "over_budget_chunks": [],
   "route_isolation": {
@@ -24,9 +24,9 @@
   },
   "files": [
     {
-      "file": "assets/index-BK7IS_zd.css",
-      "bytes": 441252,
-      "gzip_bytes": 48490
+      "file": "assets/index-BLbNKW_R.css",
+      "bytes": 447028,
+      "gzip_bytes": 49143
     },
     {
       "file": "assets/cytoscape.esm-Dd3Wh3PR.js",
@@ -34,14 +34,14 @@
       "gzip_bytes": 136958
     },
     {
-      "file": "assets/index-DYBji_dB.js",
-      "bytes": 426772,
-      "gzip_bytes": 125401
+      "file": "assets/index-D8j9NvVe.js",
+      "bytes": 434979,
+      "gzip_bytes": 127840
     },
     {
-      "file": "assets/ui-CB8Rz5M0.js",
-      "bytes": 160223,
-      "gzip_bytes": 50049
+      "file": "assets/ui-COVfjGjO.js",
+      "bytes": 163481,
+      "gzip_bytes": 50974
     },
     {
       "file": "assets/ui-CgZyvHml.css",
@@ -49,14 +49,14 @@
       "gzip_bytes": 11904
     },
     {
-      "file": "assets/operations-BcD2o0MX.js",
-      "bytes": 104634,
-      "gzip_bytes": 28997
+      "file": "assets/operations-BzoYVI_a.js",
+      "bytes": 105498,
+      "gzip_bytes": 29287
     },
     {
-      "file": "assets/operations-B26lsRa2.css",
-      "bytes": 56816,
-      "gzip_bytes": 8521
+      "file": "assets/operations-B7wICsGt.css",
+      "bytes": 59637,
+      "gzip_bytes": 8838
     },
     {
       "file": "assets/cytoscape-dagre-YDByNmIW.js",
@@ -64,9 +64,9 @@
       "gzip_bytes": 15430
     },
     {
-      "file": "assets/workbench-D3q36zhB.js",
-      "bytes": 41459,
-      "gzip_bytes": 12047
+      "file": "assets/workbench-CYZTYQMm.js",
+      "bytes": 41460,
+      "gzip_bytes": 12059
     },
     {
       "file": "assets/workbench-CEWucZp-.css",
@@ -79,9 +79,9 @@
       "gzip_bytes": 3184
     },
     {
-      "file": "assets/provider-boundary-B0E6C8Or.js",
+      "file": "assets/provider-boundary-B8kDO9m-.js",
       "bytes": 5920,
-      "gzip_bytes": 2466
+      "gzip_bytes": 2467
     },
     {
       "file": "sw.js",
@@ -89,9 +89,9 @@
       "gzip_bytes": 1213
     },
     {
-      "file": "assets/state-B3vIpuLr.js",
+      "file": "assets/state-B0YE4NoQ.js",
       "bytes": 3321,
-      "gzip_bytes": 1403
+      "gzip_bytes": 1405
     },
     {
       "file": "assets/rolldown-runtime-Bh1tDfsg.js",
