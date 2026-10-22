@@ -363,3 +363,25 @@ MOBILE < 768
 - 桌面/390px 布局增加自动合同，直接断言 Overview 使用工作区宽度、目录事实的相对位置和无横向溢出。
 
 这次修正不改变 Project DTO、路由、Authority、写操作或三个固定页面，仅完成已经批准的信息架构的视觉表达。
+
+## 13. 页面连续性与局部刷新合同（2026-10-22）
+
+Project 页面采用同一条稳定性规则：导航表达位置，内容表达远端数据；数据刷新不能反向销毁位置。
+
+```text
+Application shell                 始终保留
+└─ Space navigation               始终保留展开状态
+   └─ Project directory rail      Project 内导航时始终保留
+      └─ Project identity + tabs  切 Project / Tab 时始终保留
+         └─ Floorplan canvas      只在这一层显示 loading / error / partial
+```
+
+- 只有从 URL 冷启动且尚无任何可确认 Project 数据时，才允许使用冷启动页面；
+- 已经进入 Project 后，切换 Project 或 Overview / Content / Work 必须复用最后一次成功的目录投影，新的权威读取只改变
+  Floorplan canvas 状态；
+- Content 内的目录/正文、Work 内的列/DAG/Task detail 继续各自拥有更细的加载边界，不提升为 Project 或应用级 Loading；
+- `FloorplanFrame state="loading"` 是页面组织的统一抽象：identity、tertiary navigation、toolbar 与 evidence 的位置稳定，
+  canvas 显示明确的局部状态；禁止在路由切换中从 Surface 根节点提前返回独立 Loading；
+- loading 期间不得把旧项目正文伪装成新项目正文。旧数据只用于构成目录、身份和导航框架；内容区域明确显示正在读取；
+- 自动合同必须人为延迟 Project identity 与 Work board 请求，并断言业务导航、目录树、当前项目、Tabs 持续可见，且不存在
+  “正在组合工作面”的全页替换。

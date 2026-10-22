@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "rehearsed_at": "2026-10-22T02:08:20.954Z",
+  "rehearsed_at": "2026-10-22T05:37:20.148Z",
   "strategy": "immutable release directories + atomic relative symlink",
-  "candidate_index_sha256": "219707ad62c9bba18faf86b5ec823171a0ebd9676760e3d18bfe6ce60f51038c",
+  "candidate_index_sha256": "87ea1e19f2e047fd0bedb9d3e03bce3c7d26cc1efb44246a39838fc54ef74ebe",
   "candidate_activation": "passed",
   "injected_failure": "injected post-switch P0",
   "rollback": "passed",

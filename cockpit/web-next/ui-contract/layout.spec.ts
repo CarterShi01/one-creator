@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  m5SpacePageFixture,
   mockM5Api,
   mockM6KnowledgeSystemApi,
   mockM6TodayApi,
@@ -131,6 +132,125 @@ test("Project overview uses the workspace width and keeps directory facts in the
   expect(mobileFacts!.y).toBeGreaterThan(mobileSummary!.y + mobileSummary!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "project-overview-mobile");
+});
+
+test("Project navigation keeps the directory and page chrome while only the content canvas reloads", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=projects");
+  await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
+
+  let releaseEntry!: () => void;
+  const entryReady = new Promise<void>((resolve) => { releaseEntry = resolve; });
+  let entryRequested = false;
+  await page.route(/\/api\/space\/project\/algorithm_practice$/, async (route) => {
+    entryRequested = true;
+    await entryReady;
+    await route.fallback();
+  });
+  try {
+    await page.locator('button[data-restoration-key="project:learning"] .oc-project-tree__glyph').click();
+    await page.locator('[data-project-row="algorithm_practice"]').click();
+    await expect.poll(() => entryRequested).toBe(true);
+    await expect(page.locator(".oc-project-rail")).toBeVisible();
+    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
+    await expect(page.getByText("正在读取工作面")).toBeVisible();
+    await capture(page, "project-entry-transition");
+  } finally {
+    releaseEntry();
+  }
+  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
+
+  let releaseIdentity!: () => void;
+  const identityReady = new Promise<void>((resolve) => { releaseIdentity = resolve; });
+  let identityRequested = false;
+  await page.route("**/api/space/project/algorithm_practice?scope=identity", async (route) => {
+    identityRequested = true;
+    await identityReady;
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) });
+  });
+
+  try {
+    await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+    await expect.poll(() => identityRequested).toBe(true);
+    await expect(page.locator(".oc-project-rail")).toBeVisible();
+    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /团队/ })).toBeVisible();
+    await expect(page.getByText("正在读取工作面")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "正在组合工作面" })).toHaveCount(0);
+    await capture(page, "project-content-transition");
+  } finally {
+    releaseIdentity();
+  }
+  await expect(page.getByText("长期文档保存规则")).toBeVisible();
+
+  let releaseBoard!: () => void;
+  const boardReady = new Promise<void>((resolve) => { releaseBoard = resolve; });
+  let boardRequests = 0;
+  await page.route("**/api/tasks/board?*", async (route) => {
+    boardRequests += 1;
+    await boardReady;
+    await route.fallback();
+  });
+  try {
+    await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" }).click();
+    await expect.poll(() => boardRequests).toBeGreaterThan(0);
+    await expect(page.locator(".oc-project-rail")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
+    await expect(page.getByText("正在读取工作面")).toBeVisible();
+    await capture(page, "project-work-transition");
+  } finally {
+    releaseBoard();
+  }
+  await expect(page.locator(".oc-m5-board")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概览" }).click();
+  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
+
+  let releaseProject!: () => void;
+  const projectReady = new Promise<void>((resolve) => { releaseProject = resolve; });
+  let projectRequested = false;
+  await page.route("**/api/space/project/learning", async (route) => {
+    projectRequested = true;
+    await projectReady;
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) });
+  });
+  try {
+    await page.locator('[data-project-row="learning"]').click();
+    await expect.poll(() => projectRequested).toBe(true);
+    await expect(page.locator(".oc-project-rail")).toBeVisible();
+    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "学习" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
+    await expect(page.getByText("正在读取工作面")).toBeVisible();
+    await capture(page, "project-selection-transition");
+  } finally {
+    releaseProject();
+  }
+  await expect(page.getByText("持续建立可迁移能力。").first()).toBeVisible();
+});
+
+test("a failed Project route refresh keeps its directory and page chrome retryable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
+  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
+  await page.route("**/api/space/project/algorithm_practice?scope=identity", async (route) => {
+    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) });
+  });
+
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+
+  await expect(page.locator(".oc-project-rail")).toBeVisible();
+  await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("alert").getByText("工作面没有载入")).toBeVisible();
+  await expect(page.getByRole("button", { name: "重新载入" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "权威数据没有到达" })).toHaveCount(0);
 });
 
 test("a direct DAG renders its selected Task without a separate project-index read", async ({ page }) => {
