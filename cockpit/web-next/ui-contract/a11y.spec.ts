@@ -27,7 +27,7 @@ for (const viewport of [
     { name: "M5 project", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work", readyText: "DP 状态定义复盘" },
     { name: "M5 project DAG", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305", readyText: "执行 TASK #305 · 最终集成" },
-    { name: "Project Content", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "长期文档保存规则" },
+    { name: "Project Content", path: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "项目资料" },
     { name: "Notebook", path: "/?v=notebook&notebook=source", readyText: "人的笔记" },
     { name: "M6 connections", path: "/?v=onboarding", readyText: "机器与 Agent" },
     { name: "M6 machine onboarding", path: "/?v=onboarding&connection_view=add", readyText: "给 Agent 发一句话" },

@@ -91,7 +91,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
 
       await enter(page, `/?v=map&kind=projects&obj=project%3A${persona.project}`, "系统端到端验证");
       const materials = page.getByRole("navigation", { name: "项目页面" });
-      await expect(materials.getByRole("link")).toHaveText(["概览", "内容", "工作"]);
+      await expect(materials.getByRole("link")).toHaveText(["概况", "内容", "工作"]);
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
       await expect(page.getByText("#goal:system-e2e-readiness", { exact: true })).toBeVisible();
       await page.reload();
@@ -103,7 +103,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     await test.step("C013 打开当前 Project Intent 图并按需读取节点正文", async () => {
-      await page.getByRole("button", { name: "打开结构化意图 →" }).click();
+      await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
       await expect(page.getByText("4 节点", { exact: true })).toBeVisible();
       await expect(page.getByText("1 根意图", { exact: true })).toBeVisible();
       await expect(page.getByText("1 待裁决", { exact: true })).toBeVisible();
@@ -134,6 +134,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     await test.step("C012 资源页内的长期文档策略经过 CAS 保存并恢复原值", async () => {
+      await page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "长期文档" }).click();
       await page.getByText("长期文档保存规则", { exact: true }).click();
       const enabled = page.getByLabel("启用长期文档分类");
       await expect(enabled).toBeVisible();

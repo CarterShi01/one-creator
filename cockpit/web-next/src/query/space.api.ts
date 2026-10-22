@@ -89,10 +89,10 @@ export const spaceApi = {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ path, expected_etag: expectedEtag }),
     }),
-  restoreResource: (project: string, trashId: string) =>
+  restoreResource: (project: string, collection: "notes" | "resources", trashId: string) =>
     apiClient.request<ProjectResourceMutation>(`${projectPath(project)}/resources/restore`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ collection: "resources", trash_id: trashId }),
+      body: JSON.stringify({ collection, trash_id: trashId }),
     }),
   knowledgePromotions: (project: string, state = "", cursor = "", signal?: AbortSignal) => {
     const params = new URLSearchParams({ limit: "50" });

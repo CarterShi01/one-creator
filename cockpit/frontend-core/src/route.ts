@@ -229,10 +229,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       if (!new Set(["overview", "content", "work"]).has(params.ptab ?? "overview")) delete params.ptab;
       if ((params.ptab ?? "overview") === "overview") delete params.ptab;
       if (params.ptab !== "content") delete params.content_view;
-      else if (!new Set(["library", "review"]).has(params.content_view ?? "library")) delete params.content_view;
+      else if (!new Set(["library", "documents", "review"]).has(params.content_view ?? "library")) delete params.content_view;
       if ((params.content_view ?? "library") === "library") delete params.content_view;
       if (params.ptab !== "work") delete params.work_view;
-      else if (!new Set(["board", "dag"]).has(params.work_view ?? "board")) delete params.work_view;
+      else if (!new Set(["board", "dag", "automation"]).has(params.work_view ?? "board")) delete params.work_view;
       if ((params.work_view ?? "board") === "board") delete params.work_view;
       if (!new Set(["intent"]).has(params.extension ?? "")) delete params.extension;
       if (params.extension !== "intent") delete params.intent;

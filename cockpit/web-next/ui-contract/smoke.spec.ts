@@ -208,7 +208,8 @@ test("Project workspace keeps one three-page model and a keyboard-safe mobile di
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
   const pages = page.getByRole("navigation", { name: "项目页面" });
-  await expect(pages.getByRole("link")).toHaveText(["概览", "内容", "工作"]);
+  await expect(pages.getByRole("link")).toHaveText(["概况", "内容", "工作"]);
+  await expect(page.getByRole("navigation", { name: "概况视图" }).getByRole("link")).toHaveText(["状态", "意图"]);
   await expect(page.getByRole("navigation", { name: "项目材料" })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: "项目目录", exact: true });
   await trigger.click();
@@ -1150,11 +1151,12 @@ test("M5 completes the Project materials and execution reading journey", async (
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "打开结构化意图 →" }).click();
+  await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
   await page.getByRole("button", { name: /瓶颈主要发生在状态定义/ }).click();
   await expect(page.getByText("记录状态选择、转移推导、实现和调试四段耗时。")).toBeVisible();
 
   await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link")).toHaveText(["项目资料", "长期文档", "沉淀审核"]);
   await page.getByRole("button", { name: /resources/ }).click();
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();

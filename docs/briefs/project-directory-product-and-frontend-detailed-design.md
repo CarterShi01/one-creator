@@ -4,7 +4,7 @@ title: "Project 目录工作台与 Work 收口详细设计"
 status: implemented
 owner: product-architecture
 created: "2026-10-21"
-summary: "以 Project 目录树作为唯一长期工作导航，把固定页面收敛为概览、内容、工作，并将全局 Work、Knowledge review 与 Intent 固定页分别迁入 Project 工作、内容治理和可选扩展。"
+summary: "以 Project 目录树作为唯一长期工作导航，把页面固定为概况、内容、工作，并用二级 Tab 将状态/意图、项目资料/长期文档/沉淀审核、看板/DAG/自动化映射到现有 authority。"
 related:
   - ../adr/0144-project-tree-is-the-single-content-model.md
   - ../adr/0145-space-is-three-trees-and-two-lenses.md
@@ -28,16 +28,28 @@ Project
 └── Work
 ```
 
-每个 Project 都使用同一组固定页面：
+每个 Project 都使用同一组固定页面与二级视图：
 
 ```text
-概览 / 内容 / 工作
+Project
+├── 概况
+│   ├── 状态
+│   └── 意图
+├── 内容
+│   ├── 项目资料
+│   ├── 长期文档
+│   └── 沉淀审核
+└── 工作
+    ├── 看板
+    ├── 执行 DAG
+    └── 自动化
 ```
 
-- 概览是目录属性与基本配置，不是强制的方向 Dashboard；
-- 内容包含 Resource、长期 Memory、Knowledge 与 Task 记录，沉淀审核是内容治理子视图；
+- 概况的状态只陈述目录属性与当前事实；意图是固定入口，但没有数据时明确显示空态，不创造新对象；
+- 内容仍只有一套 Resource/Document/Promotion 底层能力，三个 Tab 是承重职责的产品分区，不是三套内容模型；
 - 工作包含 Root Task 看板、DAG、Session、Attempt 与人工/自动推进；
-- Goal、Area、Intent、Memory、Knowledge 等语义由 tag、普通内容和可选扩展表达，不成为所有 Project 的固定页面；
+- 每个 Project 保留自己的自动化文本定义与运行就绪度；外层工作台继续聚合所有项目的自动化运行配置；
+- Goal、Area、Memory、Knowledge 等语义仍由 tag、普通内容和治理状态表达；
 - Space 本轮保留；在最新基线已将 Notebook 归入 Space 的前提下，二级入口从 `项目 / 工作 / 团队 / 笔记 / 架构` 收敛为 `项目 / 团队 / 笔记 / 架构`；
 - Automation 保持全局镜头，业务自动化的真实落点仍是 Project Work。
 
@@ -103,7 +115,7 @@ Project tree             Selected Project
 │ 搜索 Project     │ Parent / Project                         │
 │                  │ Name · status · tags                     │
 │ ▼ Parent         ├──────────────────────────────────────────┤
-│   ├─ Project A   │ 概览   内容   工作                       │
+│   ├─ Project A   │ 概况   内容   工作                       │
 │   ├─ Project B   ├──────────────────────────────────────────┤
 │   ▼ Project C    │ 当前页面                                 │
 │     └─ Project D │                                          │
@@ -155,71 +167,83 @@ ProjectDirectoryNode {
 
 ## 5. 三个固定页面
 
-### 5.1 概览
+### 5.1 概况
 
-概览只陈述 Project 自身：
+概况使用两个固定 Tab：
+
+```text
+状态 / 意图
+```
+
+状态只陈述 Project 自身：
 
 - title、description、parent、tags、status、exposure；
 - Work 状态摘要，严格区分 unknown 与 0；
 - 当前已观测 instance；
-- 已有 Workspace、Team、Automation 配置只能在 authority 返回时展示，不猜测默认值；
-- tag 或遗留事实提供的可选扩展入口。
+- 已有 Workspace、Team、Automation 配置只能在 authority 返回时展示，不猜测默认值。
 
-Intent 不再是固定 Tab。满足以下任一条件时，概览显示“结构化意图”扩展入口：
-
-1. Project 带 `intent` tag；
-2. 迁移窗口内 authority 已返回非空 Intent graph。
-
-第二条只为防止现有数据隐形丢失；新 Project 不因空 graph 自动获得 Intent 产品语义。
+意图固定展示已有 Project Intent 图和按需正文。Project 没有 Intent graph 时显示“尚无意图节点”的权威空态。这里固定的是入口，不是新增机制；底层继续复用现有 Intent authority 与兼容路由。
 
 ### 5.2 内容
 
-Content 使用一个固定 Tab 和两个内部视图：
+Content 使用三个并列视图：
 
 ```text
-内容库 / 待沉淀
+项目资料 / 长期文档 / 沉淀审核
 ```
 
-内容库保留：
+项目资料承载日常项目材料：
 
-- Resource list/read/search；
+- `notes` 与 `resources` collection 的 list/read/search；
 - mkdir、upload、edit、move、trash、session-local undo；
-- document policy 与 Project Git target；
-- Memory、普通内容、六文种和 Task Context 的真实 collection/ref。
+- 文本可进入 notes 或 resources，二进制上传只进入 resources。
 
-待沉淀保留：
+长期文档承载六个稳定文种：
+
+- `product / design / adr / research / runbook / reference`；
+- document policy 与 Project Git target；
+- Project Resource 与 Project Git 只是保存位置，不改变文档的产品身份。
+
+沉淀审核保留：
 
 - Promotion list/detail；
 - source refs、Task provenance、target、policy；
 - approve/reject 与 applied receipt。
 
-“待沉淀”是治理队列，不声称 Knowledge 是另一种目录或顶层内容模型。
+“沉淀审核”是治理队列，不声称 Knowledge 是另一种目录或顶层内容模型。Task Context 虽然物理上位于 Project 存储中，但生命周期属于 Work，只从执行 DAG 进入，不在内容导航中混排。
 
 ### 5.3 工作
 
-Work 使用一个固定 Tab 和两个内部视图：
+Work 使用三个并列视图：
 
 ```text
-看板 / 执行 DAG
+看板 / 执行 DAG / 自动化
 ```
 
 看板保留 Root-only 五列、独立分页、搜索、新建、状态推进与详情；DAG 保留依赖图、Task Context、Session、Attempt、
 人工接管和返回自动控制。DAG URL 始终包含 Project，返回动作恢复同一 Project Work 看板。
 
+自动化页不新建后端领域模型，而是组合两类既有数据：
+
+1. 项目自己的文本定义，约定保存于 `project://<slug>/context/resources/automation.md`；
+2. 现有 `ProjectAutomationPolicy`、Workspace 与 Runner readiness。
+
+页面用“定义 → 工作区 → Runner → 执行”展示就绪链，并提供项目开关；复杂 Runner/Workspace 配置仍进入全局运行配置。全局入口负责跨项目聚合，项目页负责定义和解释本项目为何能或不能自动运行。
+
 全局 Work surface 退役。跨 Project 的消息、自动化或搜索结果只做镜头，点击后进入真实 Project Work。
 
 ## 6. Tag 与扩展
 
-用户可见核心概念只有 Project 与 tag。内部可以使用 provider registry 将 tag 或迁移事实映射到可选概览区块、
+用户可见核心概念只有 Project 与 tag。内部可以使用 provider registry 将 tag 或迁移事实映射到可选概况区块、
 内容模板或详情视图，但“Extension”不是新增用户对象。
 
 | 语义 | 核心表达 | 可选体验 |
 |---|---|---|
 | goal | `goal` tag +普通 Content | 成功标准、期限等概览区块 |
 | area | `area` tag +普通 Content | 维护标准等概览区块 |
-| intent | `intent` tag +结构化 Content/graph | 概览入口与 Intent detail |
+| intent | `intent` tag +结构化 Content/graph | 概况 / 意图与 Intent detail |
 | memory | `memory` tag 或 Content collection | 搜索与追加能力，不出现 Memory 顶层页 |
-| knowledge | 普通 Content + provenance/governance | 待沉淀队列，不出现 Knowledge 容器 |
+| knowledge | 普通 Content + provenance/governance | 沉淀审核队列，不出现 Knowledge 容器 |
 
 tag 不触发自动写入、权限继承、Team 安装或 Schedule。
 
@@ -230,12 +254,14 @@ tag 不触发自动写入、权限继承、Team 安装或 Schedule。
 | 页面 | Canonical route |
 |---|---|
 | Project index | `/?v=map&kind=projects` |
-| Overview | `/?v=map&kind=projects&obj=project:<slug>` |
-| Content library | `...&ptab=content` |
-| Content review | `...&ptab=content&content_view=review` |
+| 概况 / 状态 | `/?v=map&kind=projects&obj=project:<slug>` |
+| 概况 / 意图 | `...&extension=intent&intent=<ref>` |
+| 内容 / 项目资料 | `...&ptab=content` |
+| 内容 / 长期文档 | `...&ptab=content&content_view=documents` |
+| 内容 / 沉淀审核 | `...&ptab=content&content_view=review` |
 | Work board | `...&ptab=work` |
 | Work DAG | `...&ptab=work&work_view=dag&task=<id>&sel=<id>` |
-| Intent extension | `...&extension=intent&intent=<ref>` |
+| Work automation | `...&ptab=work&work_view=automation` |
 
 ### 7.2 旧路由迁移
 
@@ -255,23 +281,24 @@ global Work 和 DAG 深链。
 
 | 现有能力 | 新位置 | 证明 |
 |---|---|---|
-| Project overview / parent / tags | Overview | authority DTO + UI contract |
-| Intent index/body | Overview extension | legacy + tagged cases、刷新恢复 |
-| Resource CRUD/search | Content / 内容库 | write-read、move、trash/undo |
-| Document policy / Git target | Content / 内容库 | CAS 与 target 状态 |
-| Promotion review | Content / 待沉淀 | approve/reject/applied |
+| Project overview / parent / tags | 概况 / 状态 | authority DTO + UI contract |
+| Intent index/body | 概况 / 意图 | 空态、正文按需读取、刷新恢复 |
+| Resource CRUD/search | 内容 / 项目资料 | write-read、move、trash/undo |
+| Document policy / Git target | 内容 / 长期文档 | CAS 与 target 状态 |
+| Promotion review | 内容 / 沉淀审核 | approve/reject/applied |
 | Project Root board | Work / 看板 | 五列、分页、搜索、create/mutate |
 | Global board deep link | Project Work compatibility | canonical redirect |
 | DAG / Task Context | Work / 执行 DAG | graph、正文、返回链 |
 | Session / Attempt / takeover | Work / DAG detail | mutation receipt + refresh |
-| Automation overview | 全局 Automation 镜头 | 本轮不改；Project ref 返回 Work |
+| Project automation definition/readiness | 工作 / 自动化 | Resource 文本 + 现有 readiness/policy |
+| Cross-project automation | 全局运行配置 | 聚合镜头；不复制项目定义 |
 
 ## 9. 视觉设计
 
 ### 9.1 主题与对象
 
 对象是“超级个体维护的一棵长期 Project 目录”；受众是每天在多个项目、Agent 与自动执行间切换的 Founder；
-页面单一任务是：始终知道自己在哪个 Project，并在其概览、内容和工作之间无歧义切换。
+页面单一任务是：始终知道自己在哪个 Project，并在其概况、内容和工作之间无歧义切换。
 
 ### 9.2 Token
 
@@ -302,28 +329,28 @@ global Work 和 DAG 深链。
 DESKTOP ≥ 1024
 ┌ app nav ┬ project path rail ┬ project workspace ───────────┐
 │ Space   │ ▼ Parent         │ Parent / Project              │
-│ Project │   ├ Child A      │ [概览] [内容] [工作]          │
+│ Project │   ├ Child A      │ [概况] [内容] [工作]          │
 │ Team    │   └ Child B      │                              │
 └─────────┴───────────────────┴──────────────────────────────┘
 
 MOBILE < 768
 ┌ Project title       [目录] ┐
-│ [概览][内容][工作]         │
+│ [概况][内容][工作]         │
 │ 当前页面                   │
 └────────────────────────────┘
 目录按钮打开全高抽屉，选择后关闭并恢复到相同页面。
 ```
 
-放弃的方案是用 Project 卡片、数字和四象限概览替代目录。它会把层级降成 Dashboard 库存，无法回答当前位置，
+放弃的方案是用 Project 卡片、数字和四象限概况替代目录。它会把层级降成 Dashboard 库存，无法回答当前位置，
 也会重复当前系统最需要删除的通用后台模板感。
 
 ## 10. 性能、安全与失败态
 
 - Project detail 已有完整可见 Project 集，目录构造纯前端、O(n)，不新增 N+1；
-- Project shell 分成两种有明确语义的读取：Overview/Intent 使用 summary，Content/Work 使用 identity；identity 只读取完整可见 Project 树，
+- Project shell 分成两种有明确语义的读取：概况/意图使用 summary，Content/Work 使用 identity；identity 只读取完整可见 Project 树，
   不同步等待 Team、Infra、Intent graph 或 Work 计数，随后由当前子页面按需读取 Content 或 Task authority；
-- summary 仍返回 Overview 所需的 Work 计数与 Intent 可选扩展事实，不能以性能优化为由删除信息；两种读取使用不同 query key，
-  避免从 Content/Work 返回 Overview 时把轻量响应误当完整概览缓存；
+- summary 仍返回概况所需的 Work 计数与 Intent graph，不能以性能优化为由删除信息；两种读取使用不同 query key，
+  避免从 Content/Work 返回概况时把轻量响应误当完整概况缓存；
 - index 保留 cursor 合同并逐页补齐目录树；进入任一 Project 后使用详情组合中返回的完整可见 Project 集；
 - 不可见 parent 只形成 restricted root，不显示 parent title；
 - tree 搜索不请求正文；Content body、DAG、Session/Attempt 继续按需加载；
@@ -337,10 +364,10 @@ MOBILE < 768
 
 - Space 删除 Work 入口；
 - Project tree 在 Project index/detail 中成为稳定导航；
-- 固定页面收敛为 Overview / Content / Work；
-- Content 合并 Resource 与 Promotion；
-- Work 合并 Project board 与 DAG，旧 global Work 只作路由兼容；
-- Intent 退出固定 Tab，成为可选扩展；
+- 固定页面收敛为概况 / 内容 / 工作，并在每页提供固定二级 Tab；
+- Content 以项目资料 / 长期文档 / 沉淀审核映射 Resource、Document policy 与 Promotion；
+- Work 合并 Project board、DAG 与项目自动化，旧 global Work 只作路由兼容；
+- Intent 作为概况内固定入口，保留现有 authority 与兼容路由；
 - 对应 contract、UI、system journey、文档、构建、部署和线上 smoke。
 
 本轮不完成：删除 Space、提升 Project/Team、迁移 Architecture、迁移 Notebook、改写 Project/Task authority、
@@ -348,19 +375,19 @@ MOBILE < 768
 
 ## 12. 视觉完成度复核（2026-10-22）
 
-首次收口已经完成概念和能力迁移，但真实浏览器证据显示 Overview 仍沿用了通用 Object detail 的窄主栏：项目说明被压缩在约
+首次收口已经完成概念和能力迁移，但真实浏览器证据显示概况仍沿用了通用 Object detail 的窄主栏：项目说明被压缩在约
 350px 内，目录事实落入独立详情栏，在常见桌面宽度产生大面积无信息空白。这符合合同，却没有完成本设计“稳定目录 rail +
 安静的单 Project 工作台”的视觉目标。
 
 最终完成度修正遵循以下约束：
 
 - Project path rail 继续作为唯一视觉签名，不增加装饰性卡片、插画或强调色；
-- Overview 改为全宽 Project dossier，说明、运行摘要、可选扩展、实例与目录信息处于同一阅读面；
+- 概况改为全宽 Project dossier，说明、运行摘要、实例与目录信息处于同一阅读面；
 - 目录信息在宽屏作为 240–288px 稳定事实栏，在窄屏回到正文末尾，保持 DOM 阅读顺序；
 - 标题字号和 measure 按真实中文说明校准，避免短词大字和被迫逐行断句；
 - Project index 删除与 token 约束冲突的装饰渐变；DAG 网格仍保留，因为它编码真实空间关系而不是装饰；
 - Work 五列最小宽度由 190px 收敛为 144px，使 1280/1440 常用桌面宽度能同时看见完整状态集合，极窄宽度仍允许有界滚动；
-- 桌面/390px 布局增加自动合同，直接断言 Overview 使用工作区宽度、目录事实的相对位置和无横向溢出。
+- 桌面/390px 布局增加自动合同，直接断言概况使用工作区宽度、目录事实的相对位置和无横向溢出。
 
 这次修正不改变 Project DTO、路由、Authority、写操作或三个固定页面，仅完成已经批准的信息架构的视觉表达。
 
@@ -377,7 +404,7 @@ Application shell                 始终保留
 ```
 
 - 只有从 URL 冷启动且尚无任何可确认 Project 数据时，才允许使用冷启动页面；
-- 已经进入 Project 后，切换 Project 或 Overview / Content / Work 必须复用最后一次成功的目录投影，新的权威读取只改变
+- 已经进入 Project 后，切换 Project 或概况 / 内容 / 工作必须复用最后一次成功的目录投影，新的权威读取只改变
   Floorplan canvas 状态；
 - Content 内的目录/正文、Work 内的列/DAG/Task detail 继续各自拥有更细的加载边界，不提升为 Project 或应用级 Loading；
 - `FloorplanFrame state="loading"` 是页面组织的统一抽象：identity、tertiary navigation、toolbar 与 evidence 的位置稳定，

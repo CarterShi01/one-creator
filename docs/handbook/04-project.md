@@ -4,7 +4,7 @@ Project 是 OC 唯一的长期内容与工作对象。它可以代表工程、�
 
 ## 已有 Project
 
-进入“空间 → 项目”，从同一棵树打开 Project。概览应回答：它是谁、上级是谁、有哪些 Tag、当前缺口是什么、下一步进入资源还是工作。
+进入“空间 → 项目”，从同一棵树打开 Project。概况应回答：它是谁、上级是谁、有哪些 Tag、当前缺口是什么、下一步进入内容还是工作。
 
 不要因为一个 Project 带 `goal` 或 `area` Tag 就在其他位置再建同名对象。旧 Goal/Area 链接只用于迁移到这个 Project。
 
@@ -36,15 +36,13 @@ Cockpit 主要用于浏览、判断和进入工作；创建由 Agent 预演后�
 
 ## Project 页面
 
-Project 使用一套朴素的嵌套内容界面：
+Project 使用三组固定页面和二级视图：
 
-- **概览**：身份、上级、Tag、状态和下一步；
-- **意图**：项目内部的假设、约束、决定和证据图；
-- **资源**：notes、resources、长期文档和 Task Context 的统一入口；
-- **提升审核**：把 Task 产出晋级为长期 Project 文档；
-- **任务**：完整工作与执行 DAG。
+- **概况 / 状态、意图**：身份、上级、Tag、状态，以及项目内部的假设、约束、决定和证据图；
+- **内容 / 项目资料、长期文档、沉淀审核**：日常 notes/resources、六类长期文档，以及把 Task 产出晋级为长期文档的治理队列；
+- **工作 / 看板、执行 DAG、自动化**：完整工作、执行上下文，以及本项目的自动化文本定义与运行就绪度。
 
-Resource 与 Project 在前端是一棵目录树。Task Context 也使用 `project://<slug>/work/tasks/<id>/context/...`，但仍遵守 Task 生命周期和权限，不能由普通 Resource 写入绕过。
+项目资料与长期文档共用现有 Resource/Document 能力，不是两套内容模型。Task Context 使用 `project://<slug>/work/tasks/<id>/context/...`，但产品入口留在“工作 / 执行 DAG”，并继续遵守 Task 生命周期和权限，不能由普通 Resource 写入绕过。项目自动化说明保存为普通 `resources/automation.md`；Workspace、Runner 与执行开关继续使用现有运行 authority。
 
 ## 文档保存规则
 

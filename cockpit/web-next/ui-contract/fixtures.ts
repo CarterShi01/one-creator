@@ -128,7 +128,10 @@ export async function mockM5Api(page: Page) {
       ref: "project://algorithm_practice/context/resources", name: "resources", kind: "directory",
     }, {
       ref: "project://algorithm_practice/context/notes", name: "notes", kind: "directory",
-    }];
+    }, ...["product", "design", "adr", "research", "runbook", "reference"].map((name) => ({
+      ref: `project://algorithm_practice/context/${name}`, name, kind: "collection" as const,
+      location: "project-resource" as const, enabled: true,
+    }))];
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({
       ref: `project://algorithm_practice/context${path ? `/${path}` : ""}`,
       kind: "listing", entries,
@@ -248,7 +251,7 @@ export const m9RuntimeCenterFixture = {
   summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 1, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
   worker: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00", deployments: [{ name: "automation-scan", availability: "ready", paused: false }], last_scan: { state: "completed", started_at: "2026-09-04T13:59:00+08:00" } },
   sources: { omnigent: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, prefect: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, team: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" } },
-  projects: [{ project: "algorithm_practice", session_ready: true, enabled: true, max_concurrency: 1, revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace_ref: "workspace://fixture", workspace: "/srv/projects/algorithm_practice", root_fingerprint: "a".repeat(64), verification: "confirmed", lifecycle_state: "active", revision: 3 } }],
+  projects: [{ project: "algorithm_practice", session_ready: true, enabled: true, max_concurrency: 1, default_runner_ref: "runner-main", revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace_ref: "workspace://fixture", workspace: "/srv/projects/algorithm_practice", root_fingerprint: "a".repeat(64), verification: "confirmed", lifecycle_state: "active", revision: 3 } }],
   runners: [{ runner_ref: "runner-main", name: "Primary Runner", machine_ref: "machine://core", hand: "claude-code", agent_ref: "agent://founder", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 2, active_count: 1, resolved_host_ref: "host://core", resolved_agent_harness: "claude-code", revision: 4 }],
   team: { profiles: [{ name: "operator", hand: "claude-code", project: "one-creator", description: "维护运行链路" }], hands: [{ name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] }] },
   resources: { agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code", registered: true, routable: true, active: true }], hosts: [{ ref: "host://core", name: "Core Host", status: "online", online: true, active_sessions: 1, waiting_human: 1 }], harnesses: [{ ref: "harness://claude-code", label: "Claude Code", auth: "account" }] },

@@ -76,7 +76,7 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
   await expect(navigation.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
@@ -185,7 +185,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   } finally {
     releaseIdentity();
   }
-  await expect(page.getByText("长期文档保存规则")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "项目资料" })).toHaveAttribute("aria-current", "page");
 
   let releaseBoard!: () => void;
   const boardReady = new Promise<void>((resolve) => { releaseBoard = resolve; });
@@ -208,7 +208,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   }
   await expect(page.locator(".oc-m5-board")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概览" }).click();
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
 
   let releaseProject!: () => void;
@@ -251,6 +251,16 @@ test("a failed Project route refresh keeps its directory and page chrome retryab
   await expect(page.getByRole("alert").getByText("工作面没有载入")).toBeVisible();
   await expect(page.getByRole("button", { name: "重新载入" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "权威数据没有到达" })).toHaveCount(0);
+});
+
+test("Project Work exposes its local automation definition and readiness", async ({ page }) => {
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation");
+  const taskTabs = page.getByRole("navigation", { name: "工作视图" });
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
+  await expect(taskTabs.getByRole("link", { name: "自动化" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "这个项目如何持续运行" })).toBeVisible();
+  await expect(page.getByText("resources/automation.md", { exact: true })).toBeVisible();
+  await expect(page.locator(".oc-project-automation__route li")).toHaveText([/定义/, /工作区/, /Runner/, /执行/]);
 });
 
 test("a direct DAG renders its selected Task without a separate project-index read", async ({ page }) => {
@@ -329,7 +339,7 @@ test("object headers return to their semantic parent and preserve index context"
   const back = page.getByRole("link", { name: "返回项目" });
   await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
-  await page.getByRole("button", { name: "打开结构化意图 →" }).click();
+  await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
   await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
   await capture(page, "project-object-semantic-back");
   await page.setViewportSize({ width: 390, height: 844 });
