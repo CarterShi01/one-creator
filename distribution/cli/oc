@@ -1045,6 +1045,15 @@ _resident_preflight() { # blocking prerequisites for enabling resident execution
   else
     echo "    ✗ 本机没有 claude / codex / pi;启用后没有 Agent 可用"
   fi
+  # The Host runs as a user service, so it stops with the last login session
+  # unless lingering is on. A machine meant to stay available must enable it.
+  if command -v loginctl >/dev/null 2>&1; then
+    case "$(loginctl show-user "$(id -un)" --property=Linger 2>/dev/null)" in
+      *=yes) echo "    ✓ 用户级服务常驻(linger 已开)" ;;
+      *=no) echo "    ✗ 用户级服务不会常驻,退出登录即停:loginctl enable-linger $(id -un)" ;;
+      *) echo "    ⚠ 无法读取 linger 状态;确认登出后用户级服务仍在运行" ;;
+    esac
+  fi
 }
 
 _desired_component() { # component [present|absent]; prints current when state omitted

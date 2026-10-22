@@ -79,7 +79,7 @@ class DistributionApplication:
 <li>当前这台机器就是用户所指的那台：核对 <code>~/.oc/client/machine-ref</code> 与用户给出的 Machine 是否一致；不一致就停下来问。</li>
 <li>Node.js 22 或更高，并且在随后执行安装的那个 shell 里它就是被选中的版本——常驻服务会把当时的 PATH 固化进服务定义。</li>
 <li>这台机器上有一个已安装<strong>并已登录</strong>的 Agent（Pi、Codex 或 Claude Code）。Windows 上必须是 WSL 里的那一份，因为 OC Client 与常驻服务都在 WSL 内运行。</li>
-<li>有一个常驻的用户级服务会话（Linux 与 WSL 的 systemd user、macOS 的 launchd）。WSL 需要 <code>systemd=true</code>。</li>
+<li>有一个能在无人登录时存活的用户级服务管理器：Linux 与 WSL 用 systemd user，macOS 用 launchd。Linux 与 WSL 还需要 <code>loginctl enable-linger &lt;用户&gt;</code>，否则最后一个会话退出时常驻服务会一起停。WSL 另需 <code>/etc/wsl.conf</code> 里的 <code>systemd=true</code>；Windows 重启后 WSL 要至少被启动一次，常驻才会回来。</li>
 </ol>
 <p>四项齐备并得到用户确认后执行。<code>--machine</code> 不可省略，否则启用出来的运行现场无法归属到这台机器，在 Cockpit 中不可见：</p>
 <pre><code>"$HOME/.local/bin/oc" connect --server {runtime} --machine '&lt;用户给出的 Machine&gt;'</code></pre>
