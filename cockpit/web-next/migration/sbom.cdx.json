@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:82674217-3a50-4f1c-b1a9-1940ebb83bd1",
+  "serialNumber": "urn:uuid:1f23ba11-707f-471a-bae5-e95e73196fa3",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-10-21T18:10:47.502Z",
+    "timestamp": "2026-10-22T02:08:18.709Z",
     "component": {
       "type": "application",
       "name": "@one-creator/cockpit-web-next",

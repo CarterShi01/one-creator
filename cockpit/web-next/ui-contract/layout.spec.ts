@@ -106,6 +106,33 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
 });
 
+test("Project overview uses the workspace width and keeps directory facts in the reading flow", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
+  const overview = page.locator(".oc-m5-project-overview");
+  const summary = overview.locator(".oc-project-summary");
+  const facts = overview.locator("aside.oc-m5-object-facts");
+  const [overviewBox, summaryBox, factsBox] = await Promise.all([overview.boundingBox(), summary.boundingBox(), facts.boundingBox()]);
+  expect(overviewBox).not.toBeNull();
+  expect(summaryBox).not.toBeNull();
+  expect(factsBox).not.toBeNull();
+  expect(overviewBox!.width).toBeGreaterThan(800);
+  expect(summaryBox!.width).toBeGreaterThan(480);
+  expect(factsBox!.x).toBeGreaterThan(summaryBox!.x + summaryBox!.width - 1);
+  await expect(facts.getByText("目录信息")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "project-overview-desktop");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(facts).toBeVisible();
+  const [mobileSummary, mobileFacts] = await Promise.all([summary.boundingBox(), facts.boundingBox()]);
+  expect(mobileSummary).not.toBeNull();
+  expect(mobileFacts).not.toBeNull();
+  expect(mobileFacts!.y).toBeGreaterThan(mobileSummary!.y + mobileSummary!.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "project-overview-mobile");
+});
+
 test("a direct DAG renders its selected Task without a separate project-index read", async ({ page }) => {
   let indexReads = 0;
   await page.route("**/api/space-index?*", (route) => {

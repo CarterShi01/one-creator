@@ -228,3 +228,14 @@ bash tools/release-cockpit.sh --verify
 - 删除 Space、提升 Project/Team、把 Architecture 迁入 System；
 - 改写 Project/Task authority 或增加通用 tag rule engine；
 - 将全局 Automation 退役。Automation 继续作为跨 Project 镜头，真实执行落点仍是 Project Work。
+
+### 第二阶段完成度回执（2026-10-22）
+
+- 独立 worktree 已快进到双方合流后的 `origin/master@9d836db9`；历史为线性祖先关系，没有覆盖另一 session 的提交；
+- 使用真实 system E2E 截图复核后，修正 Project Overview 窄主栏与空白详情栏，形成全宽 Project dossier；
+- 删除 Project index 的装饰渐变，继续只用目录 rail 表达 Project 树这一视觉签名；
+- Work 五列在常见桌面宽度内完整呈现，并保留窄屏有界滚动；
+- 新增桌面与 390px 布局合同，验证工作区宽度、目录事实阅读顺序、响应式换列和横向溢出；
+- 当前提交前本地 Gate：Panel 31/31、Web scripts 10/10、core 16/16、UI contract 77/77、a11y 52/52、
+  release-quality 4/4、生产 build、Storybook、bundle（450086 gzip bytes，无违规）、供应链 evidence 与 rollback rehearsal 全绿；
+- 最终 system E2E、正式 `release-cockpit.sh --verify` 与生产 smoke 必须针对本次提交重新生成，不沿用第一阶段回执。
