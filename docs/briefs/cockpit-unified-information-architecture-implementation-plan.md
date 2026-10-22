@@ -57,5 +57,5 @@ related:
 - W2：完成。新增 `ui/primitives/AccessibleTree` 与 A2/A3 的 `SectionNavigation/ViewNavigation`；Project、Team、Notebook、Architecture 共用树的选择、独立展开按钮和键盘语义，领域数据仍由各 surface adapter 负责。
 - W3：完成。Team 左侧仅 Team/Role，行计数明确为 child Role、S/M/T；Team 根和 Role 共用“概况/Skills/MCP/Tools”，能力详情留在同一工作区。能力建设、治理、学习任务已移入 A0。
 - W4：完成。Project 保留每节点 A2/A3 并改用语义 wrappers；Notebook 从首层分组升级为完整 Markdown path tree；Architecture 使用只读共享树。
-- W5：进行中。architecture/CSS lint、TypeScript、production/Storybook/handbook build、core 16/16、全量 UI contract 80/80、axe 52/52、共享树交互和 bundle budget 均通过；bundle 总 gzip 454,972 B（预算 524,288 B）。待 system gate 与部署后的 desktop/mobile 真实浏览器验收。
-- W6：远端 `master@8ecc817f` 已合并并复验；待部署前最终 fetch、正式 release、生产 smoke 与回滚锚证据。
+- W5：进行中。architecture/CSS lint、TypeScript、production/Storybook/handbook build、core 16/16、全量 UI contract 80/80、axe 52/52、共享树交互和 bundle budget 均通过；bundle 总 gzip 454,972 B（预算 524,288 B）。首轮 system gate 9/13 通过；其余 4 个用例已按统一树语义、A0/A3 入口和 owner-enrolled Machine 契约完成迁移，定向复验 4/4 通过。待正式全量 system gate 与部署后的 desktop/mobile 真实浏览器验收。
+- W6：远端 `master@8ecc817f` 已合并并复验，首轮 release 在 system gate 失败后正确停止、未切换生产；待部署前最终 fetch/merge、正式 release、生产 smoke 与回滚锚证据。

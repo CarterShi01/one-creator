@@ -12,7 +12,8 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters import credentials, users
+from oc_app.modules.account.application.service import client_credential_label
 from oc_app.modules.message import ObjectDbMessageRepository
 from oc_app.modules.message.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
@@ -77,6 +78,15 @@ def seed(root: Path) -> None:
     )
     if result.get("ok") is not True:
         raise RuntimeError("could not seed isolated owner")
+
+    # A Machine is visible in the owner-scoped onboarding surface only when
+    # Account has live enrollment evidence for it. The Host link below remains
+    # Provider truth; this client credential is the separate admission truth.
+    machine_ref = "machine://core-host"
+    account_store.adapter(credentials).issue(
+        client_credential_label(machine_ref), owner=FIXTURE_USER,
+        kind="client", engine="client", machine_ref=machine_ref,
+    )
 
     timestamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     project_repository = ObjectDbProjectRepository(factory=runtime.relational)
@@ -166,7 +176,6 @@ def seed(root: Path) -> None:
     # `oc agent` plus the required Project Binding.  The completed Agent-side
     # creation already fixed this Workspace; the browser only configures the
     # default Runner and enables the automation policy.
-    machine_ref = "machine://core-host"
     workspace = "/workspaces/system-e2e"
     root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
     workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)

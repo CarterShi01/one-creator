@@ -72,7 +72,7 @@ test("J05 Founder 在 Resident 助理中完成可恢复、可控制的一组真�
       await page.goto("/?v=notebook&notebook=source");
       await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
       await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("system-e2e");
-      const note = page.getByRole("button", { name: /deposit\.md/ }).filter({ hasText: "inbox/system-e2e/" });
+      const note = page.getByRole("treeitem", { name: /deposit\.md.*inbox\/system-e2e\// });
       await expect(note).toHaveCount(1);
       await note.click();
       const reader = page.locator("article").filter({ hasText: "System E2E Resident 获批记录" });

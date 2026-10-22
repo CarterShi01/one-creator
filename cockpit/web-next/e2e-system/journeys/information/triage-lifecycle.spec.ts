@@ -106,6 +106,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
 
       await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+      await page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "长期文档" }).click();
       await page.getByRole("button", { name: /^分类 product/ }).click();
       const document = page.getByRole("button", { name: /^文件 source-policy\.md/ }).first();
       await expect(document).toBeVisible();
@@ -153,7 +154,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       await page.goto("/?v=notebook&notebook=source");
       await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
       await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("founder-review-path");
-      const note = page.getByRole("button", { name: /founder-review-path\.md/ });
+      const note = page.getByRole("treeitem", { name: /founder-review-path\.md/ });
       await expect(note).toBeVisible();
       await note.click();
       const reader = page.locator("article").filter({

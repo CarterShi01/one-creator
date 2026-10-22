@@ -193,7 +193,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(payload.run).toMatchObject({ accepted: true, has_proposal: true });
       expect(payload.run?.adopted).not.toBe(true);
       await expect(page.getByText(`evolution started · ${candidateRunId}`, { exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "审核", exact: true }).click();
+      await page.getByRole("link", { name: "治理", exact: true }).click();
       await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
       const candidate = page.locator("article.oc-m8-review-card").filter({ hasText: candidateRunId });
       await expect(candidate).toContainText("候选待送审");
