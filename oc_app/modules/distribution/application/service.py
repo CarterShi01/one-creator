@@ -72,6 +72,18 @@ class DistributionApplication:
 <h2>Pi 或同时接入运行能力</h2>
 <pre><code>{runtime_command}</code></pre>
 <p>Session 与运行能力沿用同一个 Client，是否启用由用户后续需求和本机 Agent readiness 决定。</p>
+<h2 id="resident">给已接入的机器启用常驻执行</h2>
+<p>当用户要让某台<strong>已经接入</strong>的机器具备常驻执行能力时，执行这一节。接入本身只给出 Session 与能力；常驻执行才让 OC 能在那台机器上建立 Session 并自动执行已验收的 Task。首次接入时没有带上运行能力，并不需要重新接入。</p>
+<p>先把下面四项全部检查完，一次把缺的项一起报给用户，不要边装边报：</p>
+<ol>
+<li>当前这台机器就是用户所指的那台：核对 <code>~/.oc/client/machine-ref</code> 与用户给出的 Machine 是否一致；不一致就停下来问。</li>
+<li>Node.js 22 或更高，并且在随后执行安装的那个 shell 里它就是被选中的版本——常驻服务会把当时的 PATH 固化进服务定义。</li>
+<li>这台机器上有一个已安装<strong>并已登录</strong>的 Agent（Pi、Codex 或 Claude Code）。Windows 上必须是 WSL 里的那一份，因为 OC Client 与常驻服务都在 WSL 内运行。</li>
+<li>有一个常驻的用户级服务会话（Linux 与 WSL 的 systemd user、macOS 的 launchd）。WSL 需要 <code>systemd=true</code>。</li>
+</ol>
+<p>四项齐备并得到用户确认后执行。<code>--machine</code> 不可省略，否则启用出来的运行现场无法归属到这台机器，在 Cockpit 中不可见：</p>
+<pre><code>"$HOME/.local/bin/oc" connect --server {runtime} --machine '&lt;用户给出的 Machine&gt;'</code></pre>
+<p>过程中会要求在浏览器用同一个 OC 账号登录一次。不要询问用户的 OC 密码。完成后用 <code>"$HOME/.local/bin/oc" omnigent status</code> 回读，并告诉用户在 Cockpit 的“机器与 Agent”里确认那台机器的常驻执行已变为“已启用”。</p>
 </main></body></html>\n"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 

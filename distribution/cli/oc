@@ -1002,6 +1002,43 @@ _hand_adapter_mode() {
   case "$value" in native|external) printf '%s\n' "$value" ;; *) printf 'native\n' ;; esac
 }
 
+_machine_ref() { # this Machine as device authorization recorded it
+  local recorded="$HOME/.oc/client/machine-ref"
+  if [ -s "$recorded" ]; then
+    head -n 1 "$recorded"
+  else
+    echo "<本机 Machine>"
+  fi
+}
+
+_resident_preflight() { # blocking prerequisites for enabling resident execution
+  local candidate version major best=0 best_version="" harness found=""
+  # The Host persists the selected PATH into its service, so the highest
+  # installed Node is reported, not only the one this shell happens to use.
+  for candidate in "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node; do
+    [ -x "$candidate" ] || continue
+    version="$("$candidate" --version 2>/dev/null)" || continue
+    major="${version#v}"; major="${major%%.*}"
+    case "$major" in ""|*[!0-9]*) continue ;; esac
+    [ "$major" -gt "$best" ] && { best="$major"; best_version="$version"; }
+  done
+  if [ "$best" -ge 22 ]; then
+    echo "    ✓ Node $best_version"
+  elif [ -n "$best_version" ]; then
+    echo "    ✗ Node 需要 22+,本机最高 $best_version"
+  else
+    echo "    ✗ Node 需要 22+,未检测到 node"
+  fi
+  for harness in claude codex pi; do
+    command -v "$harness" >/dev/null 2>&1 && found="$found $harness"
+  done
+  if [ -n "$found" ]; then
+    echo "    ✓ 本机 Agent:$found(需各自已完成厂商登录)"
+  else
+    echo "    ✗ 本机没有 claude / codex / pi;启用后没有 Agent 可用"
+  fi
+}
+
 _desired_component() { # component [present|absent]; prints current when state omitted
   local component="$1" desired="$HOME/.oc/client/desired.json" state="${2:-}"
   python3 - "$desired" "$component" "$state" <<'PY'
@@ -1156,7 +1193,11 @@ EOF
     if [ -x "$HOME/.local/bin/omnigent" ] || [ -x "$HOME/.local/bin/omni" ]; then
       echo "  component $component:✓ 外部安装已保留(OC 不覆盖其文件)"
     else
-      echo "  component $component:absent (explicit)"
+      # Absent is a valid state, not a fault; name what it costs and how to
+      # change it, and surface the prerequisites before an install starts.
+      echo "  component $component:absent (explicit) — 本机尚未启用常驻执行"
+      _resident_preflight
+      echo "    启用:oc connect --server <运行地址> --machine $(_machine_ref)"
     fi
   elif [ -f "$component_state" ]; then
     component_activation="$(_json_value activation < "$component_state")"
@@ -1542,6 +1583,13 @@ OC 命令行
 
 登记当前项目目录：
   oc workspace observe     登记 Workspace，不启动 Agent
+
+让这台机器常驻执行（接入之后随时可以执行，不必重新接入）：
+  oc connect --server <运行地址> --machine <本机 Machine>
+                           安装并启动常驻执行，OC 之后可在本机自动执行 Task
+                           前置：Node 22+、本机已登录的 Agent、用户级服务会话
+  oc omnigent status       回读常驻执行状态
+  oc omnigent stop         停止常驻执行，保留登录与安装
 
 日常维护：
   oc sync                  更新本机 OC 组件

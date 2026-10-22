@@ -16,6 +16,21 @@ export interface RuntimeConnectionSetup {
   managed_agent_launchers: ManagedAgentLauncher[];
 }
 
+/** A Machine this account admitted, whether or not it runs a Host. */
+export interface EnrolledMachine {
+  machine_ref: string;
+  label: string | null;
+  last_seen: string | null;
+  /** "unknown" means the Provider was unreadable, never "not enabled". */
+  resident_state: "enabled" | "not-enabled" | "unknown";
+  host_ref: string | null;
+  online: boolean | null;
+  /** The sentence a person hands to the Agent on that Machine. */
+  enable_prompt: string | null;
+  /** Carries --machine, so the Host it pairs is never quarantined. */
+  enable_command: string | null;
+}
+
 export interface RuntimeOnboarding {
   schema_version: "oc.runtime-onboarding/1";
   inventory_scope: "oc_configured_provider";
@@ -36,6 +51,8 @@ export interface RuntimeOnboarding {
       usable: boolean;
     }>;
   }>;
+  /** Admitted Machines. ``null`` means not read — it never means "none". */
+  machines: EnrolledMachine[] | null;
   setup: {
     bootstrap_command: string | null;
     windows_claude_command: string | null;

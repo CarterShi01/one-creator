@@ -110,6 +110,9 @@ def main() -> int:
             assert b"--agent mcp" in setup and b"mcp-registration.json" in setup
             assert b"oc.ps1" in setup and b"windows-vscode" not in setup
             assert b"https://studio.enjoyapier.cloud" in setup
+            # An already admitted Machine must be able to gain resident
+            # execution, and that section must pin the Machine it pairs.
+            assert b'id="resident"' in setup and b"--machine" in setup
             redirect = _request(base + "/setup-redirect.js").read()
             assert b'"https://oc.enjoyapier.cloud"' in redirect
             assert b'new URL("/setup"' in redirect

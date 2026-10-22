@@ -1,9 +1,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
-import { onboardingSetup } from "./runtime-onboarding.js";
+import { enrolledMachines, onboardingSetup, type ClientCredentialRow } from "./runtime-onboarding.js";
 import { buildTeamTreeSnapshot } from "./team-tree.js";
-import type { RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
+import type { EnrolledMachine, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 import {
@@ -854,12 +854,25 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/runtime/onboarding") {
+    const ocUrl = envStr("OC_PANEL_PUBLIC_URL", "");
+    const providerUrl = envStr("OC_OMNIGENT_WORKBENCH_URL", "");
     try {
-      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup"> | null;
+      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup" | "machines"> | null;
       if (!observation) return send(res, 503, { error: "runtime_onboarding_not_deployed" });
-      return send(res, 200, { ...observation, setup: onboardingSetup(
-        envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", ""),
-      ) });
+      // Admission is Account truth and Hosts are Provider truth. Composing them
+      // here keeps an admitted Machine listed while the Provider is unreadable,
+      // so a Provider outage can never render as "no machines are connected".
+      let machines: EnrolledMachine[] | null = null;
+      try {
+        const credentials = await accountRequest("/v1/account/hands", "GET", ACCOUNT_API, undefined, principal.credential);
+        machines = enrolledMachines(
+          (credentials?.hands ?? []) as ClientCredentialRow[],
+          observation.hosts ?? [],
+          observation.availability === "available" && !observation.error,
+          ocUrl, providerUrl,
+        );
+      } catch { machines = null; }
+      return send(res, 200, { ...observation, machines, setup: onboardingSetup(ocUrl, providerUrl) });
     } catch (error) {
       const status = error instanceof TunnelRejected ? error.status : 503;
       return send(res, status, { error: "runtime_onboarding_unavailable" });
