@@ -25,7 +25,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
         case_id: "C064", step: "team-role-located", visible: "Role 目录经过搜索只保留相关 Team/Role；选择 architect 后展示同一路径下的职责详情",
         authority: { role: "architect", topology: "Team → Role" }, founder_review: "搜索、目录职责定位和 Role 详情身份是否构成清楚的发现路径",
       });
-      await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /Tools/ }).click();
+      await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Tools/ }).click();
       const tool = page.getByRole("button", { name: /look-up-library-docs/ });
       await expect(tool).toBeVisible();
       await tool.scrollIntoViewIfNeeded();

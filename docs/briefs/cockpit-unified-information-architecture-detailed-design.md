@@ -90,14 +90,16 @@ Task 是 Work 状态对象；Skill、MCP、Tool 是 Role 成员；Architecture �
 ```text
 A0 团队 / 角色与能力
 A1 Team → Role
-A2 概况 | Skills | MCP | Tools
+A2 Team 根：无对象 Tab，仅团队概况
+A2 具体 Role：概况 | Skills | MCP | Tools
 A4 列表/正文
 A5 同工作区详情（split、drawer 或 inline）
 ```
 
 - 左树仅显示 Team/Role；只有存在子 Role 才显示展开箭头。
 - 每行明确显示 `3 Role · 5S · 2M · 4T`；禁止再用“11 成员”混合层级和能力。
-- 选择 Team 根与选择 Role 使用完全相同的 A2：根节点展示聚合，Role 展示局部范围。
+- 选择 Team 根时不出现对象 Tab，只展示 Role 分布、能力覆盖、缺口与治理状态等团队级聚合。
+- 选择具体 Role 后才出现 `概况 / Skills / MCP / Tools`；这些标签描述该 Role 的能力装备，不属于 Team 根。
 - Skills 展示方法/流程正文；MCP 展示 server/connection 与可用边界；Tools 展示调用合同。由 MCP 提供的 Tool 在 Tools 中标记
   `origin=MCP · <server>`，不会再生成一个同名的 MCP 树节点。
 - 点击 Skill/MCP/Tool 更新 `team_item`，在当前 Role workspace 打开详情；不再使用 `obj` 把普通浏览送去另一张对象页。

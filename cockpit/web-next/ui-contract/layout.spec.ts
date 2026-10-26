@@ -62,7 +62,10 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await expect(navigation.getByRole("link", { name: "能力建设" })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "治理", exact: true })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "学习任务" })).toBeVisible();
-  const sections = page.getByRole("navigation", { name: /对象分区/ });
+  await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
+  await capture(page, "team-root-desktop");
+  await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
+  const sections = page.getByRole("navigation", { name: "operator Role 分区" });
   await expect(sections).toBeVisible();
   const tabs = sections.getByRole("link");
   await expect(tabs).toHaveCount(4);
@@ -286,8 +289,9 @@ test("mobile Team keeps the selected Role page in the reading flow", async ({ pa
   const detail = page.getByRole("article", { name: "operator Role 概况" });
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("heading", { level: 2, name: "operator" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "operator 对象分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 1", "Tools 1"]);
+  await expect(page.getByRole("navigation", { name: "operator Role 分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 1", "Tools 1"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "team-role-mobile");
 });
 
 test("Chat has no false level-three navigation and keeps its session index in content", async ({ page }) => {
@@ -448,7 +452,8 @@ test("Team uses a Role page while Architecture retains persistent split inspecti
   await page.goto("/?v=map&kind=team");
   await expect(page.locator(".oc-floorplan")).toHaveAttribute("data-has-secondary", "true");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Team Role 概况" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Team Role 分区" })).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
 
   await page.goto("/?v=map&kind=architecture");

@@ -21,7 +21,7 @@ related:
 | W0 | 最新 master、设计、基线与影响清单 | clean baseline；lint/test 通过；发布链路已核对 |
 | W1 | 语义 route 与递归 A0 | 旧 URL canonicalize；当前祖先自动展开；桌面/移动同模型 |
 | W2 | 共享树与导航 patterns | 键盘/ARIA/搜索/展开/选择 contract 通过；无领域万能 Node |
-| W3 | Team 角色与能力 workspace | Team/Role 同 A2；Skill/MCP/Tool 原位详情；跨 Role 功能移出页面 Tabs |
+| W3 | Team 角色与能力 workspace | Team 根仅团队概况；具体 Role 才有 A2；Skill/MCP/Tool 原位详情；跨 Role 功能移出页面 Tabs |
 | W4 | Project/Notebook/Architecture 对齐 | 三棵树共享交互；Project A2/A3 不回归；简单页自动折叠层级 |
 | W5 | 全量测试与真实浏览器验收 | lint/test/build/UI/a11y/system + desktop/mobile browser 全绿 |
 | W6 | 不可变生产发布 | release revision、健康、登录门、关键旅程、回滚锚有证据 |
@@ -55,7 +55,7 @@ related:
 - W0：完成。初始基线 `96996c04` 通过 lint 与 core test；实现完成后又合并远端 `master@8ecc817f`（resident Host 绑定 owner-enrolled Machine），其运行时 HTTP 检查及合并后的前端核心测试、production build 均通过；正式发布脚本和不可变 release/回滚机制已核对。
 - W1：完成。新增 `team_area/team_view/team_item`，旧 `lens` 及 Skill/Tool `obj` 可规范化；A0 改为递归模型并自动展开当前祖先，移动端 More 复用相同导航。
 - W2：完成。新增 `ui/primitives/AccessibleTree` 与 A2/A3 的 `SectionNavigation/ViewNavigation`；Project、Team、Notebook、Architecture 共用树的选择、独立展开按钮和键盘语义，领域数据仍由各 surface adapter 负责。
-- W3：完成。Team 左侧仅 Team/Role，行计数明确为 child Role、S/M/T；Team 根和 Role 共用“概况/Skills/MCP/Tools”，能力详情留在同一工作区。能力建设、治理、学习任务已移入 A0。
+- W3：完成。Team 左侧仅 Team/Role，行计数明确为 child Role、S/M/T；Team 根只承载团队聚合概况，选择具体 Role 后才披露“概况/Skills/MCP/Tools”，能力详情留在同一 Role 工作区。能力建设、治理、学习任务已移入 A0。
 - W4：完成。Project 保留每节点 A2/A3 并改用语义 wrappers；Notebook 从首层分组升级为完整 Markdown path tree；Architecture 使用只读共享树。
-- W5：进行中。architecture/CSS lint、TypeScript、production/Storybook/handbook build、core 16/16、全量 UI contract 80/80、axe 52/52、共享树交互和 bundle budget 均通过；bundle 总 gzip 454,972 B（预算 524,288 B）。首轮 system gate 9/13 通过；其余 4 个用例已按统一树语义、A0/A3 入口和 owner-enrolled Machine 契约完成迁移，定向复验 4/4 通过。待正式全量 system gate 与部署后的 desktop/mobile 真实浏览器验收。
-- W6：远端 `master@8ecc817f` 已合并并复验，首轮 release 在 system gate 失败后正确停止、未切换生产；待部署前最终 fetch/merge、正式 release、生产 smoke 与回滚锚证据。
+- W5：门禁基线已建立。统一架构首发通过 core 16/16、UI contract 80/80、axe 52/52、system 13/13 与 bundle budget；2026-10-26 的 Role-scope 修正再次通过 lint、core、production build、UI contract 80/80、axe 52/52 和真实 Team J07。最终全量 system/public 证据由 W6 正式发布回执记录。
+- W6：唯一发布路径为 `tools/release-cockpit.sh --verify`；每次发布前必须 fetch/merge 远端 `master`、保持 clean tree，并以脚本输出的不可变 revision、offline receipt、生产 smoke 和回滚锚为准，不在本文手写“当前生产”指针。

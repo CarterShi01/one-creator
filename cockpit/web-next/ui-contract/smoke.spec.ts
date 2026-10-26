@@ -676,21 +676,33 @@ test("M7 API authentication failure refreshes the principal instead of preservin
 test("M8 Team directory keeps Role scope and capability sections in one workspace", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: /Team Role 分区/ })).toHaveCount(0);
   await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
   await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
-  const sections = page.getByRole("navigation", { name: /operator 对象分区/ });
+  const sections = page.getByRole("navigation", { name: /operator Role 分区/ });
   await expect(sections.getByRole("link")).toHaveCount(4);
   await expect(sections.getByRole("link", { name: /Skills/ })).toBeVisible();
   await expect(sections.getByRole("link", { name: /MCP/ })).toBeVisible();
   await expect(sections.getByRole("link", { name: /Tools/ })).toBeVisible();
   await expect(page).not.toHaveURL(/obj=/);
+
+  await sections.getByRole("link", { name: /Tools/ }).click();
+  await page.getByRole("tree", { name: "Team Role 目录" }).getByRole("treeitem").first().click();
+  await expect(page).toHaveURL(/\?v=map&kind=team$/);
+  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
+
+  await page.goto("/?v=map&kind=team&team_view=tools");
+  await expect(page).toHaveURL(/\?v=map&kind=team$/);
+  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
 });
 
 test("M8 Team deep-links Skill procedures and Tool contracts from their Role", async ({ page }) => {
   await page.goto("/?v=map&kind=team");
   await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
   await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
-  await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /Tools/ }).click();
+  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Tools/ }).click();
   await page.getByRole("button", { name: /records\.read/ }).click();
   await expect(page).toHaveURL(/team_view=tools&team_item=tool%3Arecords\.read/);
   await expect(page.getByRole("heading", { level: 3, name: "records.read" })).toBeVisible();
@@ -699,7 +711,7 @@ test("M8 Team deep-links Skill procedures and Tool contracts from their Role", a
   await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
   await expect(page.getByText("要读取的回执 id。", { exact: true })).toBeVisible();
 
-  await page.getByRole("navigation", { name: /architect 对象分区/ }).getByRole("link", { name: /MCP/ }).click();
+  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /MCP/ }).click();
   await page.getByRole("button", { name: /brain-mcp/ }).click();
   await expect(page).toHaveURL(/team_view=mcp&team_item=team-resource%3Abrain-mcp/);
   await expect(page.getByRole("heading", { level: 3, name: "brain-mcp" })).toBeVisible();
