@@ -41,6 +41,8 @@ HANDS = tuple(Hand(
     supports=frozenset(row.supports), harnesses=frozenset(row.harnesses),
 ) for row in adapters())
 BY_NAME = {hand.name: hand for hand in HANDS}
-CLAUDE_CODE, CODEX, HERMES, PI = (BY_NAME[name] for name in ("claude-code", "codex", "hermes", "pi"))
+CLAUDE_CODE, CODEX, COPILOT, HERMES, PI = (
+    BY_NAME[name] for name in ("claude-code", "codex", "copilot", "hermes", "pi")
+)
 
-__all__ = ["CLAUDE_CODE", "CODEX", "HERMES", "PI", "HANDS", "BY_NAME", "Hand"]
+__all__ = ["CLAUDE_CODE", "CODEX", "COPILOT", "HERMES", "PI", "HANDS", "BY_NAME", "Hand"]

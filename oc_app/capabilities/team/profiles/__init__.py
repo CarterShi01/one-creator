@@ -17,6 +17,7 @@ from .architect import Architect
 from .code_reviewer import CodeReviewer
 from .code_reviewer_codex import CodeReviewerCodex
 from .content_writer import ContentWriter
+from .copilot_operator import CopilotOperator
 from .cto import Cto
 from .data import Data
 from .designer import Designer
@@ -57,6 +58,7 @@ ROSTER: tuple[type, ...] = (
     CodeReviewer,
     CodeReviewerCodex,
     ContentWriter,
+    CopilotOperator,
     Cto,
     Data,
     Designer,
