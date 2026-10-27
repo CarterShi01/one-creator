@@ -34,8 +34,10 @@ async def check(root: Path) -> None:
         CronAgentApi, ensure_instance_home, validate_instance_profile,
     )
     profile = root / "home/config.yaml"
-    legacy = profile.read_text(encoding="utf-8").replace(
-        'Contexture-Select: "team,work"', 'Contexture-Roots: "team,work"',
+    current = profile.read_text(encoding="utf-8")
+    legacy = current.replace(
+        'Contexture-Select: "team,work,project/resource/read"',
+        'Contexture-Roots: "team,work"',
     ).replace(
         "contexture_discover, contexture_inspect, contexture_open",
         "contexture_discover, contexture_open",
@@ -43,10 +45,21 @@ async def check(root: Path) -> None:
     profile.write_text(legacy, encoding="utf-8")
     assert ensure_instance_home(root / "home") == profile
     migrated = profile.read_text(encoding="utf-8")
-    assert 'Contexture-Select: "team,work"' in migrated
+    assert 'Contexture-Select: "team,work,project/resource/read"' in migrated
     assert "Contexture-Roots" not in migrated
     assert "contexture_discover, contexture_inspect, contexture_open" in migrated
     assert validate_instance_profile(root / "home") == root / "home/config.yaml"
+
+    # Homes created after Contexture-Select but before Project Resource reads
+    # receive the same bounded migration without widening to the Project role.
+    profile.write_text(current.replace(
+        'Contexture-Select: "team,work,project/resource/read"',
+        'Contexture-Select: "team,work"',
+    ), encoding="utf-8")
+    assert ensure_instance_home(root / "home") == profile
+    migrated = profile.read_text(encoding="utf-8")
+    assert 'Contexture-Select: "team,work,project/resource/read"' in migrated
+    assert validate_instance_profile(root / "home") == profile
 
     mcp_tool.discover_mcp_tools = lambda: []
     config = PlatformConfig(enabled=True, extra={"host": "127.0.0.1", "port": 0,

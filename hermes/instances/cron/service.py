@@ -23,7 +23,10 @@ from hermes.instances.cron.backend import NativeScheduleBackend
 
 _TOOLS = frozenset({"oc-app", "web"})
 _LEGACY_CONTEXTURE_HEADER = '      Contexture-Roots: "team,work"'
-_CURRENT_CONTEXTURE_HEADER = '      Contexture-Select: "team,work"'
+_PRE_PROJECT_READ_CONTEXTURE_HEADER = '      Contexture-Select: "team,work"'
+_CURRENT_CONTEXTURE_HEADER = (
+    '      Contexture-Select: "team,work,project/resource/read"'
+)
 _LEGACY_CONTEXTURE_TOOLS = (
     "      include: [contexture_discover, contexture_open, "
     "contexture_invoke_read_only, contexture_invoke]"
@@ -46,6 +49,8 @@ def _migrate_instance_profile(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
     updated = text.replace(
         _LEGACY_CONTEXTURE_HEADER, _CURRENT_CONTEXTURE_HEADER, 1,
+    ).replace(
+        _PRE_PROJECT_READ_CONTEXTURE_HEADER, _CURRENT_CONTEXTURE_HEADER, 1,
     ).replace(
         _LEGACY_CONTEXTURE_TOOLS, _CURRENT_CONTEXTURE_TOOLS, 1,
     )
@@ -104,7 +109,11 @@ def validate_instance_profile(home: Path) -> Path:
             raise RuntimeError(f"Cron Hermes {platform} toolsets must be exactly oc-app and web")
     servers = value.get("mcp_servers") or {}
     oc_app = servers.get("oc-app")
-    validate_contexture_surface(oc_app, selection="team,work", instance="Cron")
+    validate_contexture_surface(
+        oc_app,
+        selection="team,work,project/resource/read",
+        instance="Cron",
+    )
     agent = value.get("agent") or {}
     if agent.get("tool_use_enforcement") is not True or agent.get("task_completion_guidance") is not True:
         raise RuntimeError("Cron Hermes requires tool and task-completion enforcement")
