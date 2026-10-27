@@ -5,6 +5,40 @@ One Creator 把人的项目管理与多机器 Agent 执行连接起来，同时�
 当前产品里程碑是 [v3.0.0](docs/releases/v3.0.0.md)：OC 已经与日常使用的 Agent 完成真实端到端
 接入，并通过首轮 OC 功能实用测试。后续版本进入持续使用、反馈和打磨阶段。
 
+## 产品定位与长期方向
+
+OC 是跨 Agent 的共享工作大脑，而不是另一个 Agent Runtime 或聊天软件。OC 负责项目、目标、团队、
+任务、文档、权限、审批、交付物和可审计的工作事实；外部 Agent 负责理解用户、日常沟通、长期记忆、
+主动工作、调度、Connector、事件响应和云电脑。用户可以像插拔配件一样连接 Agent，而不把供应商、
+协议或 Session 变成新的产品心智。
+
+用户日常与 Muse、Grok Bot 等常驻 Agent 对话；常驻 Agent 通过现有 OC MCP 读取和更新权威业务对象，
+也可以要求 OC 把专业工作委托给 Claude Code、Codex 等 Code Agent。OC Web 和移动端是查看事实、
+管理工作、审阅成果、处理审批与异常的控制室。当前「消息」与「聊天」仍作为兼容界面保留；当外部
+常驻 Agent 完成真实接入和持续使用验证后，聊天将退出核心导航，消息将收敛为审批、阻塞、失败和
+重要变更组成的“待处理”工作面。
+
+### 三条独立平面
+
+```text
+常驻 Agent ── OC MCP ────────→ OC 业务能力与工作事实
+Team 中的 Agent ── agentgateway ──→ Team Tools
+OC ── Omnigent ──────────────→ Claude Code / Codex / 其他 Code Agent
+```
+
+- **OC MCP** 已经是常驻 Agent 操作 OC 的统一业务合同，不为每个供应商复制项目、任务和文档接口。
+- **agentgateway** 是 Team Tool 的统一入口，负责工具路由、鉴权、安全和可观测性；它不与常驻 Agent
+  Connector 合并，也不被其替代。
+- **Omnigent** 继续负责 OC 可直接控制的 Code Agent Host、Harness 和 Session，不负责运行 Muse、
+  Grok Bot 等供应商托管的个人常驻 Agent。
+- **能力发现** 依据安装 Manifest、运行时 identity/capabilities、health/readiness 和授权状态生成能力
+  快照；不能实时验证的供应商能力只标为声明，不伪装成可用。
+
+Hermes 是当前参考实现和迁移验证对象。OC 暂不为尚未开放的供应商内部协议建设轮询任务邮箱或反向
+控制层；等 Muse 或其他常驻 Agent 通过正式 Connector/MCP 完成真实闭环后，再逐步退休 OC 自带聊天
+和已被替代的 Hermes 执行实现。完整研究与迁移前提见
+[`docs/research/resident-agent-first-product-direction-2026-10-27.md`](docs/research/resident-agent-first-product-direction-2026-10-27.md)。
+
 ## 当前模型
 
 ```text
