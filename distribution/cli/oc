@@ -1203,7 +1203,7 @@ cmd_doctor() {
   done <<EOF
 $(_desired_targets)
 EOF
-  local component=omnigent-host desired_state component_state component_activation runtime_status
+  local component=omnigent-host desired_state component_state component_activation runtime_status runtime_state
   desired_state="$(_desired_component "$component")"
   component_state="$HOME/.oc/client/installations/$component/user.json"
   # An OC receipt is the only evidence that OC owns this install, so it decides
@@ -1226,14 +1226,30 @@ EOF
     component_activation="$(_json_value activation < "$component_state")"
     if [ "$component_activation" = enabled ]; then
       runtime_status="$(_omnigent_call status --json 2>/dev/null || true)"
-      if printf '%s' "$runtime_status" | python3 -c 'import json,sys; rows=json.load(sys.stdin).get("daemons",[]); raise SystemExit(0 if any(row.get("process")=="online" and row.get("host_status")=="online" and not row.get("error") for row in rows) else 1)' 2>/dev/null; then
-        echo "  component $component:✓ present · activated · online"
-      else
-        # A Host that was enabled and is now gone is usually an expired runtime
-        # login, which starting it again does not fix. Name both moves.
-        echo "  component $component:✗ present · activated · Host 未在运行"
-        echo "    运行登录可能已过期:oc omnigent login --server <运行地址>,再 oc omnigent start"
-      fi
+      # Three outcomes, not two. A daemon that is up and listening while the
+      # server's view of it cannot be read is neither healthy nor stopped, and
+      # telling someone to re-login or restart in that case is wrong advice.
+      runtime_state="$(printf '%s' "$runtime_status" | python3 -c '
+import json,sys
+try: rows=json.load(sys.stdin).get("daemons",[])
+except Exception: rows=[]
+up=[row for row in rows if row.get("process")=="online"]
+if any(row.get("host_status")=="online" and not row.get("error") for row in up): print("online")
+elif up: print("degraded:"+str(up[0].get("error") or up[0].get("host_status") or "unknown"))
+else: print("stopped")
+' 2>/dev/null)"
+      case "$runtime_state" in
+        online)
+          echo "  component $component:✓ present · activated · online" ;;
+        degraded:*)
+          echo "  component $component:⚠ present · activated · 守护进程在运行,但服务端状态读不到(${runtime_state#degraded:})"
+          echo "    多在服务端或网络侧;本机不需要重新登录或重启" ;;
+        *)
+          # A Host that was enabled and is now gone is usually an expired
+          # runtime login, which starting it again does not fix. Name both.
+          echo "  component $component:✗ present · activated · 守护进程未在运行"
+          echo "    运行登录可能已过期:oc omnigent login --server <运行地址>,再 oc omnigent start" ;;
+      esac
     else
       echo "  component $component:⚠ present · activation disabled（远程启动 Agent 前运行 oc omnigent start）"
     fi
