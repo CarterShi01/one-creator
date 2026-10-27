@@ -1206,8 +1206,14 @@ EOF
   local component=omnigent-host desired_state component_state component_activation runtime_status
   desired_state="$(_desired_component "$component")"
   component_state="$HOME/.oc/client/installations/$component/user.json"
-  if [ "$desired_state" = absent ]; then
-    if [ -x "$HOME/.local/bin/omnigent" ] || [ -x "$HOME/.local/bin/omni" ]; then
+  # An OC receipt is the only evidence that OC owns this install, so it decides
+  # the reading before the desired state does. A Host whose enablement failed
+  # part way through still has a receipt, and reporting it as an unmanaged
+  # install would hide the very state that needs finishing.
+  if [ ! -f "$component_state" ]; then
+    if [ "$desired_state" != absent ]; then
+      echo "  component $component:✗ desired present, ledger missing"
+    elif [ -x "$HOME/.local/bin/omnigent" ] || [ -x "$HOME/.local/bin/omni" ]; then
       echo "  component $component:✓ 外部安装已保留(OC 不覆盖其文件)"
     else
       # Absent is a valid state, not a fault; name what it costs and how to
@@ -1216,20 +1222,29 @@ EOF
       _resident_preflight
       echo "    启用:oc connect --server <运行地址> --machine $(_machine_ref)"
     fi
-  elif [ -f "$component_state" ]; then
+  else
     component_activation="$(_json_value activation < "$component_state")"
     if [ "$component_activation" = enabled ]; then
       runtime_status="$(_omnigent_call status --json 2>/dev/null || true)"
       if printf '%s' "$runtime_status" | python3 -c 'import json,sys; rows=json.load(sys.stdin).get("daemons",[]); raise SystemExit(0 if any(row.get("process")=="online" and row.get("host_status")=="online" and not row.get("error") for row in rows) else 1)' 2>/dev/null; then
         echo "  component $component:✓ present · activated · online"
       else
-        echo "  component $component:✗ present · activated · Host offline（运行 oc omnigent start）"
+        # A Host that was enabled and is now gone is usually an expired runtime
+        # login, which starting it again does not fix. Name both moves.
+        echo "  component $component:✗ present · activated · Host 未在运行"
+        echo "    运行登录可能已过期:oc omnigent login --server <运行地址>,再 oc omnigent start"
       fi
     else
       echo "  component $component:⚠ present · activation disabled（远程启动 Agent 前运行 oc omnigent start）"
     fi
-  else
-    echo "  component $component:✗ desired present, ledger missing"
+    # Enablement can succeed locally and still leave the OC Machine link
+    # unfinished. Nothing else reports that, so the Host looks enabled while
+    # OC cannot place work on this machine.
+    case "$(_json_value link_state < "$component_state")" in
+      linked) echo "    OC Machine 关联:✓ $(_json_value machine_ref < "$component_state")" ;;
+      failed) echo "    OC Machine 关联:✗ 未完成($(_json_value link_error_type < "$component_state"));OC 仍无法把工作放到本机,重试:oc omnigent pair --machine $(_machine_ref)" ;;
+      *) echo "    OC Machine 关联:尚未记录;如需本机承载自动执行,运行 oc omnigent pair --machine $(_machine_ref)" ;;
+    esac
   fi
   [ ! -e "$HOME/.oc/client/credentials/access-token" ] \
     || echo "  legacy credential:⚠ access-token awaits online repair migration"
@@ -1463,11 +1478,17 @@ cmd_omnigent() {
 }
 
 cmd_connect() {
-  _omnigent_call connect "$@" || return
-  # Only installations with an OC receipt participate in OC package sync.
+  local status=0
+  _omnigent_call connect "$@" || status=$?
+  # Only installations with an OC receipt participate in OC package sync. The
+  # receipt is written by install, before pairing and linking, so it is read
+  # whatever the outcome: returning early on a late failure used to leave an
+  # installed, service-enabled Host recorded as absent, which then read as an
+  # unmanaged install and hid the step that still needed finishing.
   if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
     _desired_component omnigent-host present
   fi
+  return "$status"
 }
 
 cmd_agent() {
