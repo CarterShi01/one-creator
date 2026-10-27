@@ -400,8 +400,9 @@ class TransactionTests(unittest.TestCase):
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.work_api.plan_receipts, services.audit_api.repository,
                              services.information_api.repository]
-            # Existing 14 plus Account, Notifications, and Authorization.
-            self.assertEqual(len(repositories), 17)
+            # Existing repositories plus Account, Notifications, Authorization,
+            # and the Resident report ledger.
+            self.assertEqual(len(repositories), 18)
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):
@@ -434,8 +435,8 @@ class TransactionTests(unittest.TestCase):
         with self.assertRaises(SchemaMismatch):
             current.check()
         # Includes Team consolidation, Account recovery, Notifications, Message,
-        # Assistant bindings, Authorization and Project Tree.
-        self.assertEqual(current.upgrade()["registered"], 12)
+        # Assistant bindings, Authorization, Project Tree, and Resident reports.
+        self.assertEqual(current.upgrade()["registered"], 13)
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)

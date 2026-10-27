@@ -17,7 +17,7 @@ async def check() -> None:
     expected = {
         "audit", "infrastructure", "notebook",
         "project", "project-intent", "project-adoption", "team", "work", "hands",
-        "account", "schedule", "information", "message", "oc",
+        "account", "resident", "schedule", "information", "message", "oc",
     }
     expected_tools = {
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/pause-project",
@@ -98,6 +98,18 @@ async def check() -> None:
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
         "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",
         "schedule/resume-schedule", "schedule/run-schedule-now", "schedule/schedule-status",
+        "resident/manifest", "resident/providers/list", "resident/providers/get",
+        "resident/providers/report-observation",
+        "resident/automations/definitions/list", "resident/automations/definitions/get",
+        "resident/automations/definitions/validate", "resident/automations/definitions/create",
+        "resident/automations/definitions/update", "resident/automations/definitions/pause",
+        "resident/automations/definitions/resume", "resident/automations/definitions/delete",
+        "resident/automations/definitions/report",
+        "resident/automations/runs/list", "resident/automations/runs/get",
+        "resident/automations/runs/get-output", "resident/automations/runs/start",
+        "resident/automations/runs/report",
+        "resident/connections/list", "resident/connections/get",
+        "resident/connections/report-observation",
         "information/list-events", "information/get-event",
         "information/ingest-event", "information/enrich-event",
         "information/triage-event", "information/queue-delivery",

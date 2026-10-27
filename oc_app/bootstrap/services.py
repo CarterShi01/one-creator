@@ -58,6 +58,8 @@ from hermes.instances.information.client import InformationHermesClient
 from hermes.instances.notebook.client import NotebookHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
+from ..modules.resident.adapters import HermesResidentProvider, SqlResidentReportRepository
+from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from ..modules.assistant.adapters import HermesResidentAssistantProvider, SqlAssistantSessionBindings
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
 from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
@@ -563,6 +565,17 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
         )
+        hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
+        self.resident_report_repository = SqlResidentReportRepository(factory=self.relational)
+        self.resident_api = ResidentApplication((
+            ResidentProviderRegistration(
+                descriptor=hermes_resident,
+                automations=hermes_resident,
+                connections=hermes_resident,
+            ),
+        ), clock=self.clock, reports=self.resident_report_repository,
+            reporter=lambda: self.caller().principal_id,
+            result_ref_authorize=self._authorize_resident_result_ref)
         assistant_bindings = (
             SqlAssistantSessionBindings(factory=self.relational)
             if self._authorization_enforced else None
@@ -833,6 +846,23 @@ class ApplicationServices:
         )
         if not decision.allowed:
             raise PermissionError("project_not_found")
+
+    def _authorize_resident_result_ref(self, ref: str) -> None:
+        """Resolve a reported result ref through its existing owner read gate."""
+
+        value = str(ref or "").strip()
+        if value.startswith("project://"):
+            slug = value.removeprefix("project://").split("/", 1)[0]
+            self.project_api.get_project(slug)
+            return
+        if value.startswith("project-intent://"):
+            slug = value.removeprefix("project-intent://").split("/", 1)[0]
+            self.project_api.get_project(slug)
+            return
+        if value.startswith("information://event/"):
+            self.information_api.get_event(value.removeprefix("information://event/"))
+            return
+        raise ValueError("Resident Run result_ref is not recognized by an OC owner")
 
     def _authorize_project_create(self) -> None:
         if not self._authorization_enforced:

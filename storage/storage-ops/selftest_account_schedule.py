@@ -103,8 +103,9 @@ class P3aTests(unittest.TestCase):
             before=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current=storage_runtime(self.root/'old.db')
         # Account v1 is followed by Team consolidation, the existing owners,
-        # Assistant/Authorization bindings and Project Tree.
-        self.assertEqual(current.upgrade()['registered'],11)
+        # Assistant/Authorization bindings, Project Tree, Team consolidation,
+        # and the append-only Resident report ledger.
+        self.assertEqual(current.upgrade()['registered'],12)
         with current.relational.read() as c:
             after=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)

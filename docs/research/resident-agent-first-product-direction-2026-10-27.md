@@ -1,4 +1,4 @@
-> ⚠️ **调研备忘录 · 非现行设计真相源。** 本文记录 2026-10-27 对 OC、Hermes、Muse、Grok Bot、Omnigent、Prefect、A2A/ACP/MSP 与 agentgateway 的阶段性研究结论。今天不据此实施、迁移或删除代码；系统现状仍以 [`../design/`](../design/) 为准。真正接入 Muse 后，再把验证后的选择写入 ADR 与现行设计。
+> ⚠️ 历史调研档：本文记录 2026-10-27 对 OC、Hermes、Muse、Grok Bot、Omnigent、Prefect、A2A/ACP/MSP 与 agentgateway 的阶段性研究结论。今天不据此实施、迁移或删除代码；系统现状仍以 [`../design/`](../design/) 为准。真正接入 Muse 后，再把验证后的选择写入 ADR 与现行设计。
 
 # 常驻 Agent 优先的 OC 产品方向备忘录
 

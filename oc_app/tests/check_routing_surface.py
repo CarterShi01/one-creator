@@ -18,7 +18,7 @@ from oc_app.app import app
 ROOT_REFS = (
     "project", "project-intent", "project-adoption", "work", "hands",
     "infrastructure", "team", "information", "message", "notebook",
-    "account", "schedule", "audit", "oc",
+    "account", "resident", "schedule", "audit", "oc",
 )
 
 ROUTING_DESCRIPTIONS = {
@@ -29,9 +29,10 @@ ROUTING_DESCRIPTIONS = {
     "information": "Ingest, enrich, triage and deliver connector events; not document storage.",
     "message": "Read and disposition this principal's durable Inbox.",
     "notebook": "Manage Obsidian Vault notes independently from Project Resources.",
+    "resident": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
 }
 
-EXPECTED_COUNTS = {"role": 70, "skill": 57, "tool": 345}
+EXPECTED_COUNTS = {"role": 76, "skill": 62, "tool": 366}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"

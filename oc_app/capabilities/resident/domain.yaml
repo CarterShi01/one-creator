@@ -1,0 +1,22 @@
+schema_version: 1
+domain: resident
+title: Resident
+summary: Provider-neutral projection of persistent Agent automations and external connections.
+truth:
+  kind: aggregate-facade
+  owner: resident
+  sources:
+    - api://schedule
+    - api://information.connections
+invariants:
+  - Contexture nodes are static; runtime discovery changes data, never the graph.
+  - Every dynamic object is addressed by an opaque canonical ref.
+  - Provider unavailability never proves object absence.
+  - Raw credentials and provider-private runtime metadata never cross the facade.
+  - Machine, Hands, Team Tool, Information Event, and Message authorities remain separate.
+compatibility:
+  roots: [schedule, information]
+  policy: additive-until-real-second-provider-cutover
+validate:
+  - uv run contexture check
+  - uv run python -m oc_app.tests.check_resident_domain
