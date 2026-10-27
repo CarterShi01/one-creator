@@ -88,6 +88,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("architecture-profile", [py, "distribution/tests/selftest_architecture_profile.py"], 600),
         ("client-mcp-bridge", [py, "distribution/tests/selftest_client_mcp_bridge.py"], 180),
         ("client-mcp-registration", [py, "distribution/tests/selftest_mcp_registration.py"], 180),
+        ("client-agent-adapters", [py, "distribution/tests/selftest_agent_adapters.py"], 180),
+        ("agent-adapter-admission", [py, "-m", "oc_app.tests.check_agent_adapter_admission"], 180),
         ("client-credential-lifecycle", [py, "distribution/tests/selftest_credential_lifecycle.py"], 180),
         ("codex-mcp-lifecycle", [py, "distribution/tests/selftest_codex_mcp_lifecycle.py"], 180),
         ("windows-claude-wsl-bootstrap", [py, "distribution/tests/check_windows_claude_wsl_bootstrap.py"], 60),

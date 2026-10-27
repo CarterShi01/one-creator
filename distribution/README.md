@@ -43,6 +43,19 @@ Windows 的 stdio 命令使用 `wsl.exe -d Ubuntu --exec`，再启动 WSL 中的
 注册后必须验证 initialize、tools/list 和一个只读调用，不能只验证声明文件存在。
 这仅接通 MCP 工具，不会把当前 Copilot 对话注册为受管 Omnigent Session。
 
+### 配置驱动的受管 Agent 与常驻会话
+
+执行适配统一声明于 `hands/adapters/agents.json`，Client、Team 和 Cockpit 消费同一目录。
+`oc agent list` 显示已配置适配；`oc agent check <name>` 检查依赖和 Provider 报告，
+不把凭据存在当作真实推理成功。`oc agent prepare <name>` 在锁定运行环境中增补可选依赖。
+Copilot 使用已有 Omnigent SDK Harness，不安装第二个 Host，也不复制 VS Code 登录态。
+
+`oc agent <name> --background --request-id <id> [-p <prompt>]` 将新会话明确放到已有 Host，
+发起命令退出后仍由 Host 管理。通过 `oc agent session status|send|stop <ref>` 回读或操作；
+不确定创建结果保留本机请求回执并停止，不能换一个请求 ID 盲目重试。
+这是新受管会话，不是把当前 IDE 对话伪装为同一个 Session。
+详见 [适配与常驻会话设计](../docs/design/40-runtime/agent-adapters.md)。
+
 发布桥接修改时须重建并发布 Client bundle；客户端 `oc sync` 才能取得修复。
 未发布前的本机验证可将标准 bundle 安装到独立 lib 根及独立安装账本，在 MCP 启动进程
 设置 `OC_CLIENT_LIB_ROOT` 指向该根；不要修改共享安装文件，也不要对该验证根运行远端 sync。

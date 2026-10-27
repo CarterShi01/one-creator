@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
-import { enrolledMachines, onboardingSetup, type ClientCredentialRow } from "./runtime-onboarding.js";
+import { enrolledMachines, onboardingSetup, optionalAdapterCatalog, type ClientCredentialRow } from "./runtime-onboarding.js";
 import { buildTeamTreeSnapshot } from "./team-tree.js";
 import type { EnrolledMachine, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
@@ -846,8 +846,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   // Public deployment metadata for an already authenticated OC user. This
   // must not wait on the automation Provider credential or its inventories.
   if (req.method === "GET" && path === "/api/runtime/connection-setup") {
+    const adapters = await optionalAdapterCatalog(() => fetchOcApp("/v1/hands/agent-adapters", tunnelAs(principal)));
     return send(res, 200, {
-      ...onboardingSetup(envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", "")),
+      ...onboardingSetup(envStr("OC_PANEL_PUBLIC_URL", ""), envStr("OC_OMNIGENT_WORKBENCH_URL", ""), adapters),
       can_open_workbench: hasPermission(principal, "runtime.workbench"),
       sso_enabled: Boolean(OIDC && config.workbenchAuth),
     });
@@ -872,7 +873,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           ocUrl, providerUrl,
         );
       } catch { machines = null; }
-      return send(res, 200, { ...observation, machines, setup: onboardingSetup(ocUrl, providerUrl) });
+      const adapters = await optionalAdapterCatalog(() => fetchOcApp("/v1/hands/agent-adapters", tunnelAs(principal)));
+      return send(res, 200, { ...observation, machines, setup: onboardingSetup(ocUrl, providerUrl, adapters) });
     } catch (error) {
       const status = error instanceof TunnelRejected ? error.status : 503;
       return send(res, status, { error: "runtime_onboarding_unavailable" });

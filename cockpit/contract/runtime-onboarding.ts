@@ -1,9 +1,14 @@
 /** Provider observations, not OC credential activity or copied install receipts. */
 export interface ManagedAgentLauncher {
-  agent: "pi" | "codex" | "claude";
+  agent: string;
   label: string;
   command: string;
   resume_command: string;
+  resident_command?: string;
+  check_command?: string;
+  prepare_command?: string;
+  strategy?: "native" | "sdk";
+  resume?: "provider" | "cold" | "none";
 }
 
 export interface RuntimeConnectionSetup {

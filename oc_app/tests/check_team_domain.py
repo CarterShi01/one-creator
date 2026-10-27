@@ -22,6 +22,10 @@ async def check() -> None:
         assert (await api.invoke_read_only("team/ops/inspect/scope-roster", {"selector": "division ~ engineering"}))["count"]
         resources = await api.invoke_read_only("team/ops/inspect/list-resources", {})
         assert resources["count"] and all(row["kind"] != "mcp" for row in resources["resources"])
+        from oc_app.capabilities.team.hands import HANDS
+        from hands.adapters import adapters
+        assert {row.name for row in HANDS} == {row.id for row in adapters()}
+        assert next(row for row in HANDS if row.name == "copilot").harnesses == frozenset({"copilot"})
         ops = await api.open("team/ops")
         assert [child["ref"] for child in ops["roles"]] == [
             "team/ops/inspect", "team/ops/discover", "team/ops/develop",

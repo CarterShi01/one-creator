@@ -186,6 +186,7 @@ HUMAN_ROUTES = (
 # this non-MCP surface; HandsApplication validates the Provider Host plus the
 # declared OC Machine before writing the link.
 HANDS_CONTROL_ROUTES = (
+    ApiRoute("GET", "/v1/hands/agent-adapters", "hands_api", "agent_adapters", public=True),
     ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host", public=True),
     ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace",
              public=True),

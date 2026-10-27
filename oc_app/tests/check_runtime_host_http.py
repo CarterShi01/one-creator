@@ -31,6 +31,9 @@ class TokenAuth:
                 subject="member", claims={"credential_kind": "client",
                                            "permissions": ["runtime.infrastructure"]},
             ),
+            "client-no-permission": Principal(
+                subject="member", claims={"credential_kind": "client", "permissions": []},
+            ),
             "bootstrap-owner": Principal(
                 subject="owner", scopes={"oc:founder"},
                 claims={"credential_kind": "bootstrap", "founder": True},
@@ -54,7 +57,7 @@ class HandsApi:
 
 
 async def request(token: str, *, hands_api=None, machine_ref="machine://core-host",
-                  expected_revision=None) -> tuple[int, dict]:
+                  expected_revision=None, catalog=False) -> tuple[int, dict]:
     app = ModuleRouteHttpApplication(
         CredentialKindAuthenticator(
             TokenAuth(), denied=frozenset({"bootstrap"}),
@@ -70,7 +73,8 @@ async def request(token: str, *, hands_api=None, machine_ref="machine://core-hos
     messages = iter(({"type": "http.request", "body": body, "more_body": False},))
     sent: list[dict] = []
     scope = {
-        "type": "http", "method": "POST", "path": "/v1/hands/host-links",
+        "type": "http", "method": "GET" if catalog else "POST",
+        "path": "/v1/hands/agent-adapters" if catalog else "/v1/hands/host-links",
         "headers": [(b"authorization", f"Bearer {token}".encode())],
         "query_string": b"",
     }
@@ -171,6 +175,14 @@ def check_enrolled_machine_links() -> None:
     assert status == 200 and body["link"]["revision"] == 3
 
     provider.unavailable = True
+    calls = provider.calls
+    status, catalog = asyncio.run(request("client-owner", hands_api=api, catalog=True))
+    assert status == 200 and catalog["schema"] == "oc.agent-adapters/1"
+    assert any(row["agent"] == "copilot" for row in catalog["adapters"])
+    assert provider.calls == calls, "static catalog depends on live Provider availability"
+    for token, expected in (("client-no-permission", 403), ("bootstrap-owner", 401)):
+        status, _ = asyncio.run(request(token, hands_api=api, catalog=True))
+        assert status == expected, (token, status)
     status, _ = asyncio.run(request("client-owner", hands_api=api, machine_ref="machine://legacy"))
     assert status == 503, "enrollment bypassed provider verification"
     status, _ = asyncio.run(request("bootstrap-owner", hands_api=api, machine_ref="machine://desktop"))

@@ -19,7 +19,10 @@ import managed_unit_release  # noqa: E402
 
 
 def sources() -> dict[str, bytes]:
-    payload = managed_unit_release.collect(REPO, (DIST / "client", DIST / "__init__.py"))
+    payload = managed_unit_release.collect(REPO, (
+        DIST / "client", DIST / "__init__.py",
+        REPO / "hands" / "__init__.py", REPO / "hands" / "adapters",
+    ))
     return payload
 
 

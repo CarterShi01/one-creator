@@ -25,6 +25,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from .state.layout import atomic_private_write
 from .connection import ConnectionRegistry
+from hands.adapters import adapter, adapters
 
 
 UPSTREAM_REPOSITORY = "https://github.com/omnigent-ai/omnigent.git"
@@ -41,10 +42,8 @@ _MAX_STATUS_BYTES = 2 * 1024 * 1024
 # Keep this allow-list explicit: Provider inventory is remote input and must
 # never become an executable subcommand by string interpolation.
 MANAGED_AGENT_ENTRYPOINTS = {
-    "pi": "pi",
-    "codex": "codex",
-    "claude": "claude",
-    "claude-code": "claude",
+    name: row.entrypoint for row in adapters() if row.strategy == "native"
+    for name in {row.id, row.name, *row.aliases}
 }
 
 
@@ -71,6 +70,22 @@ def _read_json(path: Path, *, schema: str) -> dict:
     if value.get("schema") != schema:
         raise ValueError(f"unsupported state schema in {path}")
     return value
+
+
+def read_agent_extras(path: Path) -> list[str]:
+    """Only declared optional dependencies may survive package convergence."""
+    if path.is_symlink():
+        raise ValueError("Agent extras receipt must not be a symlink")
+    if not path.exists():
+        return []
+    if not path.is_file() or path.stat().st_size > 16384:
+        raise ValueError("Invalid Agent extras receipt")
+    desired = _read_json(path, schema="oc.agent-extras/1")
+    extras = desired.get("extras")
+    known = {extra for item in adapters() for extra in item.extras}
+    if not isinstance(extras, list) or any(not isinstance(x, str) or x not in known for x in extras):
+        raise ValueError("Unknown desired Agent extras; refusing package convergence")
+    return sorted(set(extras))
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -398,6 +413,10 @@ class HostLifecycle:
         self._require_node()
         package = UPSTREAM_REQUIREMENT
         source_kind = "git"
+        extras_path = self.state_path.parent / "agent-extras.json"
+        extras = read_agent_extras(extras_path)
+        if extras:
+            package = f"omnigent[{','.join(extras)}] @ {UPSTREAM_REQUIREMENT}"
         if source:
             selected = Path(source).expanduser().resolve()
             if not (selected / "pyproject.toml").is_file():
@@ -421,6 +440,8 @@ class HostLifecycle:
             if dirty:
                 raise ValueError("local Omnigent source tree is dirty")
             package = str(selected)
+            if extras:
+                package += f"[{','.join(sorted(extras))}]"
             source_kind = "locked-local-tree"
         command = [uv, "tool", "install", "--python", "3.12"]
         # A receipt proves OC owns the existing tool. Reinstalling the exact
@@ -484,10 +505,9 @@ class HostLifecycle:
         OC owns that routing choice after ``oc connect``.
         """
         selected_agent = str(agent or "").strip().lower()
-        entrypoint = MANAGED_AGENT_ENTRYPOINTS.get(selected_agent)
-        if entrypoint is None:
-            supported = ", ".join(sorted({"pi", "codex", "claude"}))
-            raise ValueError(f"unsupported Agent {agent!r}; supported: {supported}")
+        selected_adapter = adapter(selected_agent)
+        if selected_adapter.modules:
+            self.agent_runtime(["require", selected_adapter.name])
         forwarded = list(agent_args)
         if forwarded[:1] == ["--"]:
             forwarded = forwarded[1:]
@@ -499,11 +519,23 @@ class HostLifecycle:
             launch_root = Path(workspace).expanduser().resolve(strict=True)
             if not launch_root.is_dir():
                 raise ValueError("OC Agent workspace must be a directory")
-        command = [entrypoint, "--server", server, *forwarded]
+        command = [*selected_adapter.launch_arguments(), "--server", server, *forwarded]
         if launch_root is None:
             self._call(command)
         else:
             self._call(command, cwd=launch_root)
+
+    def agent_runtime(self, arguments: Sequence[str]) -> None:
+        """Run generic adapter operations inside the Provider's isolated environment."""
+        binary = Path(self._binary()).resolve()
+        interpreter = binary.parent / "python"
+        if not interpreter.is_file():
+            raise RuntimeError("Provider Python environment unavailable; use its supported installer")
+        from . import agent_runtime
+        self._require_node()
+        self.run([str(interpreter), str(Path(agent_runtime.__file__)),
+                  "--config", str(self.config_path), "--state", str(self.state_path),
+                  *arguments], check=True, text=True)
 
     def connect(self, server: str, *, source: str | None = None,
                 non_interactive: bool = False, machine_ref: str | None = None,
@@ -764,6 +796,8 @@ def _parser() -> argparse.ArgumentParser:
     launch.add_argument("--workspace")
     launch.add_argument("agent")
     launch.add_argument("agent_args", nargs=argparse.REMAINDER)
+    runtime = sub.add_parser("agent-runtime")
+    runtime.add_argument("arguments", nargs=argparse.REMAINDER)
     return parser
 
 
@@ -784,6 +818,8 @@ def main(argv: list[str] | None = None) -> int:
             lifecycle.login(args.server)
         elif args.command == "launch":
             lifecycle.launch_agent(args.agent, args.agent_args, workspace=args.workspace)
+        elif args.command == "agent-runtime":
+            lifecycle.agent_runtime(args.arguments)
         elif args.command == "connect":
             lifecycle.connect(args.server, source=args.source,
                               non_interactive=args.non_interactive,

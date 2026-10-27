@@ -488,7 +488,10 @@ class ApplicationServices:
             project_exists=self._project_exists,
             team=self.team_api,
             project_workspaces=self.project_workspace_api,
-            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
+            machine_exists=lambda ref: (
+                ref in self.machine_declarations.machine_refs()
+                or self.account_api.machine_enrolled(self.caller().principal_id, ref)
+            ),
             agent_resolver=self._runtime_agent,
             clock=self.clock,
             audit=self._audit_automation_control,

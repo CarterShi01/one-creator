@@ -13,6 +13,7 @@ from ..domain import (
     require_permission,
 )
 from .ports import HandsInventoryProvider, HandsRepository
+from hands.adapters import public_catalog
 
 
 def _now() -> str:
@@ -74,6 +75,11 @@ class HandsApplication:
             return result
         except RuntimeProviderError as error:
             return self._failure(error, data={})
+
+    def agent_adapters(self) -> dict:
+        """Deployment-owned support, available even when Provider inventory is down."""
+        self._authorize_inventory()
+        return {"schema": "oc.agent-adapters/1", "adapters": public_catalog()}
 
     def hosts(self) -> dict:
         self._authorize_inventory()

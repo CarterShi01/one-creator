@@ -1,4 +1,4 @@
-import type { EnrolledMachine, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
+import type { EnrolledMachine, ManagedAgentLauncher, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 
 /** The Machine ref grammar the Client and device authorization both enforce. */
 const MACHINE_REF = /^machine:\/\/[a-z0-9][a-z0-9._-]{0,127}$/;
@@ -16,13 +16,15 @@ function publicUrl(raw: string): string | null {
 function shellQuote(value: string): string { return `'${value.replaceAll("'", "'\\''")}'`; }
 function powershellQuote(value: string): string { return `'${value.replaceAll("'", "''")}'`; }
 
-const managedAgentLaunchers = [
-  { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
-  { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
-  { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
-] as const;
+/** A missing catalog must not hide installation metadata or admitted Machines. */
+export async function optionalAdapterCatalog(load: () => Promise<unknown>): Promise<ManagedAgentLauncher[]> {
+  try {
+    const result = await load() as { adapters?: ManagedAgentLauncher[] } | null;
+    return Array.isArray(result?.adapters) ? result.adapters : [];
+  } catch { return []; }
+}
 
-export function onboardingSetup(ocPublicUrl: string, providerPublicUrl: string) {
+export function onboardingSetup(ocPublicUrl: string, providerPublicUrl: string, adapters: readonly ManagedAgentLauncher[] = []) {
   const oc = publicUrl(ocPublicUrl);
   const provider = publicUrl(providerPublicUrl);
   return {
@@ -31,7 +33,9 @@ export function onboardingSetup(ocPublicUrl: string, providerPublicUrl: string) 
     // The launcher need not be on PATH in a newly installed shell.
     connect_command: provider ? `"$HOME/.local/bin/oc" connect --server ${shellQuote(provider)}` : null,
     provider_url: provider,
-    managed_agent_launchers: managedAgentLaunchers.map((item) => ({ ...item })),
+    // Static support comes from OC's validated adapter catalog, never a
+    // Provider-returned harness string converted into an executable command.
+    managed_agent_launchers: adapters.map((item) => ({ ...item })),
   };
 }
 

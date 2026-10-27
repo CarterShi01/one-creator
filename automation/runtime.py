@@ -71,7 +71,9 @@ def _project_workspaces(factory,
             permissions=frozenset({"runtime.infrastructure"}),
         ),
         project_exists=lambda slug: projects.project(slug) is not None,
-        machine_exists=lambda ref: ref in machines.machine_refs(),
+        machine_exists=lambda ref: (
+            ref in machines.machine_refs() or _machine_delegated(host_links, ref)
+        ),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         runtime_machine_owned=lambda actor, machine: _machine_delegated(
             host_links, machine,
@@ -128,6 +130,7 @@ def build_automation_control_application(
     machines = MachineDeclarationRepository()
     team = _team(principal, factory)
     workspaces = _project_workspaces(factory, principal)
+    host_links = ObjectDbHandsRepository(factory=factory)
     selected_provider = provider or configured_hands_provider()
     return AutomationControlApplication(
         AutomationControlRepository(factory=factory),
@@ -140,7 +143,9 @@ def build_automation_control_application(
         ),
         project_exists=lambda slug: projects.project(slug) is not None,
         team=team, project_workspaces=workspaces,
-        machine_exists=lambda ref: ref in machines.machine_refs(),
+        machine_exists=lambda ref: (
+            ref in machines.machine_refs() or _machine_delegated(host_links, ref)
+        ),
         agent_resolver=lambda ref: _agent(selected_provider, ref),
     )
 

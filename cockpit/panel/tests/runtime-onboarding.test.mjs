@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enrolledMachines, onboardingSetup } from "../dist/panel/src/runtime-onboarding.js";
+import { enrolledMachines, onboardingSetup, optionalAdapterCatalog } from "../dist/panel/src/runtime-onboarding.js";
+
+test("catalog outage preserves setup commands without inventing adapter support", async () => {
+  const adapters = await optionalAdapterCatalog(async () => { throw new Error("unavailable"); });
+  const setup = onboardingSetup("https://oc.example.test", "https://provider.example.test", adapters);
+  assert.ok(setup.connect_command);
+  assert.deepEqual(setup.managed_agent_launchers, []);
+  assert.deepEqual(await optionalAdapterCatalog(async () => ({ adapters: "invalid" })), []);
+});
 
 const OC = "https://oc.test";
 const RUNTIME = "https://runtime.test";
@@ -23,12 +31,14 @@ test("installation commands use configured public origins, not credentials or re
     windows_claude_command: "irm 'https://oc.test/oc.ps1' | iex",
     connect_command: '"$HOME/.local/bin/oc" connect --server \'https://runtime.test\'',
     provider_url: "https://runtime.test",
-    managed_agent_launchers: [
-      { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
-      { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
-      { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
-    ],
+    managed_agent_launchers: [],
   });
+});
+
+test("launchers are supplied by the shared adapter catalog, not an engine allowlist in the panel", () => {
+  const custom = [{ agent: "example-agent", label: "Example", command: "oc agent example-agent", resume_command: "oc agent example-agent --resume" }];
+  assert.deepEqual(onboardingSetup(OC, RUNTIME, custom).managed_agent_launchers, custom);
+  assert.notEqual(onboardingSetup(OC, RUNTIME, custom).managed_agent_launchers[0], custom[0]);
 });
 
 test("missing or unsafe deployment URLs fail closed independently", () => {

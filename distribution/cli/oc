@@ -1032,7 +1032,7 @@ _resident_preflight() { # blocking prerequisites for enabling resident execution
   # An Agent installed under the selected Node is reachable once that Node
   # leads PATH, which is the PATH the Host records. Reporting only what this
   # shell can see would call an installed Agent missing.
-  for harness in claude codex pi; do
+  for harness in $(_agent_catalog binaries 2>/dev/null); do
     if command -v "$harness" >/dev/null 2>&1; then
       found="$found $harness"
     elif [ -n "$best_dir" ] && [ -x "$best_dir/$harness" ]; then
@@ -1507,10 +1507,30 @@ cmd_connect() {
   return "$status"
 }
 
+_agent_catalog() {
+  local root
+  root="$(_omnigent_client_root)" || { echo "OC Client missing; run oc sync" >&2; return 1; }
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" python3 -m distribution.client.agent_catalog "$@"
+}
+
 cmd_agent() {
   case "${1:-}" in
+    list)
+      _agent_catalog list
+      ;;
+    check|prepare)
+      local action="$1"; shift
+      _omnigent_call agent-runtime "$action" "$@"
+      ;;
+    session)
+      shift
+      _omnigent_call agent-runtime session "$@"
+      ;;
     ""|-h|--help)
-      echo "用法:oc agent <pi|codex|claude> [Agent 参数]"
+      echo "用法:oc agent <name> [--background] [Agent 参数]"
+      echo "  oc agent list            列出已配置的 Agent 适配"
+      echo "  oc agent check <name>    检查依赖和 Provider readiness"
+      echo "  oc agent prepare <name>  安装锁定运行环境的可选适配依赖"
       echo "  oc agent pi             在当前目录新建受管 Pi 现场"
       echo "  oc agent codex          在当前目录新建受管 Codex 现场"
       echo "  oc agent claude         在当前目录新建受管 Claude 现场"
@@ -1519,10 +1539,7 @@ cmd_agent() {
       ;;
     *)
       local agent="$1"; shift
-      case "$agent" in
-        pi|codex|claude) ;;
-        *) echo "✗ 不支持的 Agent：$agent（可用：pi / codex / claude）" >&2; return 64 ;;
-      esac
+      agent="$(_agent_catalog resolve "$agent")" || return
       case "${1:-}" in
         -h|--help)
           echo "用法:oc agent $agent [Agent 参数]"
@@ -1545,10 +1562,12 @@ cmd_agent() {
         shift
         set -- --resume "$@"
       fi
-      local workspace="" resume=0 explicit_new=0 argument
+      local workspace="" resume=0 explicit_new=0 background=0 argument
       local -a forwarded=()
       for argument in "$@"; do
-        if [ "$agent" = codex ] && [ "$argument" = --new ]; then
+        if [ "$argument" = --background ]; then
+          background=1
+        elif [ "$agent" = codex ] && [ "$argument" = --new ]; then
           explicit_new=1
         else
           forwarded+=("$argument")
@@ -1558,6 +1577,10 @@ cmd_agent() {
       for argument in "$@"; do
         case "$argument" in --resume|--resume=*|-r) resume=1 ;; esac
       done
+      if [ "$background" -eq 1 ] && [ "$resume" -eq 1 ]; then
+        echo "Use oc agent session <status|send|stop> <session-ref> for an existing resident session" >&2
+        return 64
+      fi
       if [ "$agent" = codex ] && [ "$explicit_new" -eq 1 ] && [ "$resume" -eq 1 ]; then
         echo "✗ --new 与 resume/--resume 不能同时使用" >&2
         return 64
@@ -1570,7 +1593,11 @@ cmd_agent() {
           PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
           python3 -m distribution.client.workspace_observation \
           --cwd "$(pwd)" --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}")" || return
-        _omnigent_call launch --workspace "$workspace" "$agent" "$@"
+        if [ "$background" -eq 1 ]; then
+          _omnigent_call agent-runtime background "$agent" --workspace "$workspace" "$@"
+        else
+          _omnigent_call launch --workspace "$workspace" "$agent" "$@"
+        fi
       else
         _omnigent_call launch "$agent" "$@"
       fi

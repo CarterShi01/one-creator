@@ -134,6 +134,19 @@ export function MachineOnboarding({ onNavigate, navigation }: { onNavigate: (hre
         <li><span>2</span><section><h2>使用 OC 账号确认</h2><p>Agent 会显示一个 OC 地址。打开地址，继续使用当前 OC 账号并点击“允许接入”，再把页面显示的一次性验证码发回同一段对话。验证码十分钟后失效，并且只能使用一次。</p></section></li>
         <li><span>3</span><section><h2>新建对话开始使用</h2><p>接入完成后，在 Codex 或 Claude 的新对话用 <code>/mcp</code> 确认 <code>oc-app</code> 已连接。macOS、Linux 与 Windows 使用同一套 OC Client 和能力。接入只给出 Session 与能力；要让 OC 在这台机器上自动执行 Task，再到“机器与 Agent”对准它选择“启用常驻执行”。</p><button type="button" onClick={() => onNavigate("/?v=onboarding")}>查看机器与 Agent</button></section></li>
       </ol>
+      <section aria-label="常驻 Agent 适配">
+        <h2>同一 Host，多个独立 Agent 会话</h2>
+        <p>以下目录表示当前部署支持的适配，不代表本机已经登录或有调用额度。先在目标机器检查依赖和授权，再创建常驻会话；不需要为每种 Agent 再启动一个 Host，也不会接管当前 IDE 对话。</p>
+        {(data?.managed_agent_launchers ?? []).map((agent) => <details className="oc-machine-alternatives" key={agent.agent}>
+          <summary>{agent.label}</summary><div>
+            <p>{agent.strategy === "sdk" ? "使用独立 SDK 运行环境与官方授权。" : "复用原生 Agent 运行环境。"}{agent.resume === "cold" ? "恢复方式为冷恢复，不承诺原进程或 IDE 对话重连。" : "恢复行为由运行服务管理。"}</p>
+            <CopyText value={agent.check_command ?? null} label="复制检查命令" />
+            <CopyText value={agent.prepare_command ?? null} label="复制依赖准备命令" />
+            <CopyText value={agent.resident_command ?? null} label="复制常驻启动命令" />
+          </div>
+        </details>)}
+        {!query.isPending && !data?.managed_agent_launchers?.length ? <p role="status">适配目录尚未读取；不影响已有机器连接。</p> : null}
+      </section>
       <details className="oc-machine-alternatives"><summary>其他安装方式</summary><div><p>仅在 Agent 无法自动执行接入时使用。它们仍然进入同一套 OC 账号确认流程。</p>
         {query.isPending ? <p role="status">正在读取安装信息…</p> : query.isError ? <div className="oc-machine-warning" role="alert"><p>暂时无法读取安装信息。</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></div> : <>
           <h3>Windows Claude + WSL</h3><CopyText value={data?.windows_claude_command ?? null} label="复制 PowerShell 命令" />
