@@ -11,7 +11,9 @@ import unittest
 from unittest.mock import patch, Mock
 
 from hands.adapters.catalog import DEFAULT_MANIFEST, adapter, adapters
-from distribution.client.agent_runtime import ProviderSessions, agent_bundle, runtime_facts, prepare, sandbox_facts
+from distribution.client.agent_runtime import (
+    ProviderSessions, agent_bundle, runtime_facts, prepare, sandbox_facts, managed_terminal_facts,
+)
 from distribution.client.omnigent_host import HostLifecycle, UPSTREAM_COMMIT, read_agent_extras
 
 
@@ -27,7 +29,8 @@ class FakeSessions(ProviderSessions):
 
     def check(self, name):
         return {"dependencies_available": True, "host_online": True,
-                "provider_reported_readiness": True, "sandbox_dependencies_available": True}
+                "provider_reported_readiness": True, "sandbox_dependencies_available": True,
+                "managed_terminal_dependencies_available": True}
 
     def request(self, method, path, **kwargs):
         self.calls.append((method, path, kwargs))
@@ -86,6 +89,78 @@ class AdapterTests(unittest.TestCase):
             }), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaisesRegex(RuntimeError, "sandbox dependencies"):
                     provider.create(item.name, tmp, request_id="no-sandbox")
+        self.assertEqual(provider.calls, [])
+
+    def test_managed_terminal_version_boundaries_follow_provider_minimum(self):
+        # The pinned Provider parser normalizes suffixes (3.2a -> (3, 2)).
+        for version, expected in [((3, 2), False), ((3, 3), True), ((3, 4), True), (None, None)]:
+            with self.subTest(version=version), patch(
+                "distribution.client.agent_runtime._provider_terminal_contract",
+                return_value=("native-tui", (3, 3), Mock(return_value=version)),
+            ), patch("distribution.client.agent_runtime.sys.platform", "linux"), patch(
+                "distribution.client.agent_runtime.shutil.which", return_value="/usr/bin/tmux"
+            ):
+                facts = managed_terminal_facts("custom-tui")
+            self.assertIs(facts["managed_terminal_dependencies_available"], expected)
+            self.assertEqual(facts["managed_terminal"]["minimum_version"], "3.3")
+            self.assertTrue(facts["managed_terminal"]["required"])
+
+    def test_missing_tmux_fails_without_attempting_installation(self):
+        probe = Mock()
+        with patch("distribution.client.agent_runtime._provider_terminal_contract",
+                   return_value=("native-tui", (3, 3), probe)), patch(
+            "distribution.client.agent_runtime.sys.platform", "linux"
+        ), patch("distribution.client.agent_runtime.shutil.which", return_value=None):
+            facts = managed_terminal_facts("claude-native")
+        self.assertFalse(facts["managed_terminal_dependencies_available"])
+        self.assertEqual(facts["managed_terminal"]["state"], "binary-missing")
+        probe.assert_not_called()
+
+    def test_sdk_and_cli_subprocess_do_not_probe_tmux(self):
+        for harness, mode in [("copilot", "sdk-in-process"), ("claude-sdk", "sdk-in-process"),
+                              ("pi", "cli-subprocess"), ("custom-server", "native-server")]:
+            probe = Mock()
+            with self.subTest(harness=harness), patch(
+                "distribution.client.agent_runtime._provider_terminal_contract",
+                return_value=(mode, (3, 3), probe),
+            ), patch("distribution.client.agent_runtime.shutil.which") as which:
+                facts = managed_terminal_facts(harness)
+            self.assertTrue(facts["managed_terminal_dependencies_available"])
+            self.assertFalse(facts["managed_terminal"]["required"])
+            probe.assert_not_called()
+            which.assert_not_called()
+
+    def test_unreadable_provider_metadata_is_unknown_not_ready(self):
+        with patch("distribution.client.agent_runtime._provider_terminal_contract", side_effect=ImportError):
+            facts = managed_terminal_facts("unknown-harness")
+        self.assertIsNone(facts["managed_terminal_dependencies_available"])
+        self.assertEqual(facts["managed_terminal"]["state"], "unknown")
+
+    def test_check_exposes_terminal_failure_and_unverified_execution(self):
+        provider = FakeSessions()
+        with patch("distribution.client.agent_runtime.runtime_facts", return_value={
+            "harness": "claude-native", "dependencies_available": True, "execution": "not-verified",
+        }), patch("distribution.client.agent_runtime.sandbox_facts", return_value={
+            "sandbox_dependencies_available": True,
+        }), patch("distribution.client.agent_runtime.managed_terminal_facts", return_value={
+            "managed_terminal": {"required": True, "state": "version-too-low"},
+            "managed_terminal_dependencies_available": False,
+        }), patch.object(provider, "request", return_value={
+            "status": "online", "configured_harnesses": {"claude-native": True},
+        }):
+            facts = ProviderSessions.check(provider, "claude")
+        self.assertFalse(facts["preflight_available"])
+        self.assertEqual(facts["execution"], "not-verified")
+        self.assertIn("managed-terminal-activation", facts["execution_unverified"])
+        self.assertIn("model-turn-and-entitlement", facts["execution_unverified"])
+
+    def test_background_create_rejects_terminal_failure_or_unknown(self):
+        provider = FakeSessions()
+        for available in (False, None):
+            facts = {**provider.check("claude"), "managed_terminal_dependencies_available": available}
+            with patch.object(provider, "check", return_value=facts), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(RuntimeError, "Managed terminal prerequisites"):
+                    provider.create("claude", tmp, request_id="bad-terminal")
         self.assertEqual(provider.calls, [])
 
     def test_message_receipt_deduplicates_sdk_delivery_and_checks_body(self):

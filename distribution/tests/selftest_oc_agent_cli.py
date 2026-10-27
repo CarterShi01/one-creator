@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -24,6 +25,14 @@ class OcAgentCliTests(unittest.TestCase):
             package.mkdir(parents=True)
             (fake_repo / "distribution" / "__init__.py").write_text("")
             (package / "__init__.py").write_text("")
+            # The real launcher resolves every Agent through the shared catalog.
+            # Keep the fake Provider, but do not replace that production contract
+            # with a Codex-only stub or omit its repo-less payload dependencies.
+            shutil.copy2(REPO_ROOT / "distribution/client/agent_catalog.py", package)
+            (fake_repo / "hands").mkdir()
+            shutil.copy2(REPO_ROOT / "hands/__init__.py", fake_repo / "hands")
+            shutil.copytree(REPO_ROOT / "hands/adapters", fake_repo / "hands/adapters",
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             capture = root / "arguments.json"
             (package / "omnigent_host.py").write_text(
                 "import json, os, sys\n"

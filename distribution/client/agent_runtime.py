@@ -72,6 +72,59 @@ def sandbox_facts() -> dict:
             "sandbox_execution": "not-verified"}
 
 
+def _provider_terminal_contract(harness: str):
+    """Use the installed Provider's capability and version contract, not an Agent list."""
+    from omnigent.harness_plugins import harness_capabilities
+    from omnigent.util.tmux_compat import MIN_TMUX_VERSION, tmux_version
+    capability = harness_capabilities().get(harness)
+    if capability is None:
+        raise ValueError("Provider has no declared capability for this harness")
+    return capability.integration_mode.value, MIN_TMUX_VERSION, tmux_version
+
+
+def managed_terminal_facts(harness: str) -> dict:
+    """Probe tmux only for Provider-declared native TUI execution.
+
+    Adapter strategy describes CLI delegation, not terminal requirements: Pi
+    delegates a native command but is a cli-subprocess harness. Unknown Provider
+    metadata remains unknown; neither SDK nor unknown is inferred from a name.
+    """
+    terminal = {"required": None, "integration_mode": None, "binary": None,
+                "version": None, "minimum_version": None, "state": "unknown",
+                "reason": "provider-terminal-contract-unavailable"}
+    available = None
+    try:
+        mode, minimum, probe = _provider_terminal_contract(harness)
+        terminal["integration_mode"] = mode
+        if mode in {"sdk-in-process", "cli-subprocess", "acp-subprocess", "native-server"}:
+            terminal.update(required=False, state="not-required", reason=None)
+            available = True
+        elif mode == "native-tui" and sys.platform != "win32":
+            terminal.update(required=True, binary="tmux", minimum_version=".".join(map(str, minimum)))
+            binary = shutil.which("tmux")
+            version = probe(binary) if binary else None
+            terminal["version"] = ".".join(map(str, version)) if version is not None else None
+            if binary is None:
+                terminal.update(state="binary-missing", reason="tmux-not-on-path")
+                available = False
+            elif version is None:
+                terminal.update(state="unknown", reason="tmux-version-unreadable")
+            elif version < minimum:
+                terminal.update(state="version-too-low", reason="tmux-below-provider-minimum")
+                available = False
+            else:
+                terminal.update(state="available", reason=None)
+                available = True
+        else:
+            terminal["reason"] = "unsupported-terminal-contract"
+    except Exception:
+        # Provider metadata/probes may fail or change across versions. Preserve
+        # unknown, without leaking external exception text or assuming ready.
+        terminal.update(state="unknown", reason="provider-terminal-probe-failed")
+    return {"managed_terminal": terminal,
+            "managed_terminal_dependencies_available": available}
+
+
 def prepare(name: str, state: Path) -> dict:
     """Add declared optional extras, without changing the pinned source or service."""
     with request_lock(state.parent / "agent-extras.lock"):
@@ -161,11 +214,21 @@ class ProviderSessions:
 
     def check(self, name: str) -> dict:
         facts = {**runtime_facts(name), **sandbox_facts()}
+        facts.update(managed_terminal_facts(facts["harness"]))
         host = self.request("GET", "/v1/hosts/" + self.host_ref())
         readiness = host.get("configured_harnesses") or host.get("harness_readiness") or {}
         value = readiness.get(facts["harness"]) if isinstance(readiness, dict) else None
+        online = host.get("status") == "online" or host.get("online") is True
+        unverified = ["model-turn-and-entitlement", "sandbox-activation",
+                      "tool-permissions-and-human-approvals", "session-recovery"]
+        if facts["managed_terminal"]["required"] is not False:
+            unverified.append("managed-terminal-activation")
         return {**facts, "provider_reported_readiness": value,
-                "host_online": host.get("status") == "online" or host.get("online") is True,
+                "host_online": online,
+                "preflight_available": all(item is True for item in (
+                    facts["dependencies_available"], facts["sandbox_dependencies_available"],
+                    facts["managed_terminal_dependencies_available"], online, value)),
+                "execution_unverified": unverified,
                 "authorization": "provider-reported" if value is True else "not-verified"}
 
     @staticmethod
@@ -241,6 +304,8 @@ class ProviderSessions:
             raise RuntimeError(f"Agent dependencies missing; run oc agent prepare {selected.name}")
         if facts.get("sandbox_dependencies_available") is not True:
             raise RuntimeError("Default Provider sandbox dependencies missing; install the platform sandbox (Linux: bubblewrap). Sandboxing is not disabled automatically")
+        if facts.get("managed_terminal_dependencies_available") is not True:
+            raise RuntimeError("Managed terminal prerequisites unavailable or unknown; run oc agent check to inspect the Provider-required tmux version")
         if not facts["host_online"] or facts["provider_reported_readiness"] is not True:
             raise RuntimeError("Host or Agent is not reported ready; check Provider setup and authorization")
         root = Path(workspace).resolve(strict=True)
