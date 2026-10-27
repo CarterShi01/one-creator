@@ -4,7 +4,7 @@ title: "双 MCP Role 图谱"
 status: current
 summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"
 canon_ref: interfaces
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-10-27"
 owns: [mcp-role-map]
 ---
 
@@ -22,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 70 / 57 / 345 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 76 / 62 / 366 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
 
@@ -95,6 +95,12 @@ owns: [mcp-role-map]
 ├── `message` — Read and disposition this principal's durable Inbox.
 ├── `notebook` — Manage Obsidian Vault notes independently from Project Resources.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
+├── `resident` — Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.
+│   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
+│   ├── `resident/automations` — Manage unattended work definitions and inspect their provider executions.
+│   │   ├── `resident/automations/definitions` — Read and change unattended work intent, triggers, context, and output policy.
+│   │   └── `resident/automations/runs` — Start and diagnose concrete executions of Resident Automation Definitions.
+│   └── `resident/connections` — Inspect external channels, data sources, and applications reachable through Resident providers.
 ├── `schedule` — Manage scheduled work and provider jobs.
 ├── `audit` — Maintain metadata-only change receipts.
 └── `oc` — OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。
@@ -169,6 +175,12 @@ owns: [mcp-role-map]
 | `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |
 | `notebook` | Manage Obsidian Vault notes independently from Project Resources. | 0 | 0 | 8 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 13 |
+| `resident` | Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools. | 3 | 0 | 1 |
+| `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
+| `resident/automations` | Manage unattended work definitions and inspect their provider executions. | 2 | 0 | 0 |
+| `resident/automations/definitions` | Read and change unattended work intent, triggers, context, and output policy. | 0 | 2 | 9 |
+| `resident/automations/runs` | Start and diagnose concrete executions of Resident Automation Definitions. | 0 | 1 | 5 |
+| `resident/connections` | Inspect external channels, data sources, and applications reachable through Resident providers. | 0 | 1 | 3 |
 | `schedule` | Manage scheduled work and provider jobs. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
 | `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 11 | 0 |
@@ -183,7 +195,7 @@ owns: [mcp-role-map]
 │   ├── `one-creator-system/work-lifecycle` — Separate business Task/DAG authority from one-turn automation custody.
 │   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
 │   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
-│   ├── `one-creator-system/resident-automation` — Describe the resident schedule and event-provider boundary.
+│   ├── `one-creator-system/resident-capabilities` — Describe the provider-neutral boundary for persistent Agent capabilities.
 │   ├── `one-creator-system/knowledge-context` — Own durable Project Resources while preserving Notebook authority.
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
@@ -210,7 +222,7 @@ owns: [mcp-role-map]
 | `one-creator-system/work-lifecycle` | Separate business Task/DAG authority from one-turn automation custody. | 2 | 0 | 0 |
 | `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
 | `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
-| `one-creator-system/resident-automation` | Describe the resident schedule and event-provider boundary. | 0 | 0 | 1 |
+| `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
 | `one-creator-system/knowledge-context` | Own durable Project Resources while preserving Notebook authority. | 0 | 0 | 1 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
 | `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 12 | 0 | 0 |

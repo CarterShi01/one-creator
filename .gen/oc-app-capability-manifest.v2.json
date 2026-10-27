@@ -777,7 +777,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:cc0ddf832c0efad8a2cb8f52935e244e9364729f9d4eecef74e8119511acf4b7",
+  "content_digest": "sha256:4549567550aa7772fd7e03ec4503cda93c5cf3c112e3834499118b0b38ba1d36",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1680,6 +1680,174 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/project/update-project",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/create",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/create",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/delete",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/delete",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/definitions/get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/definitions/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/pause",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/pause",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/report",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/report",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/resume",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/resume",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/update",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/definitions/update",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/definitions/validate",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/definitions/validate",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/runs/get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/runs/get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/runs/get-output",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/runs/get-output",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/runs/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/automations/runs/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/automations/runs/report",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/runs/report",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/automations/runs/start",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/automations/runs/start",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/connections/get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/connections/get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/connections/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/connections/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/connections/report-observation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/connections/report-observation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "resident/manifest",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/manifest",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/providers/get",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/providers/get",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/providers/list",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/resident/providers/list",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "resident/providers/report-observation",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/resident/providers/report-observation",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -3577,5 +3745,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:bee013d14690b07b7f5ad95670d8e71e273c56075794cff2d5e09c5e83bc3875"
+  "source_revision": "sha256:9dc7c9091ef20003e9b494a756f30b4c839c26a96fc1c927c8a6edd20d833900"
 }

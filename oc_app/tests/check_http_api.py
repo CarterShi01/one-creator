@@ -52,6 +52,30 @@ class API:
         self.calls.append(("list_providers", arguments))
         return {"count": 1, "providers": [{"name": "skillopt-sleep"}]}
 
+    def manifest(self):
+        self.calls.append(("resident_manifest", {}))
+        return {"schema": "oc.resident-manifest/1", "providers": []}
+
+    def list_automations(self, state: str = "", provider_ref: str = "",
+                         limit: int = 100, cursor: str | None = None, **arguments):
+        arguments = {**arguments, **({"state": state} if state else {}),
+                     **({"provider_ref": provider_ref} if provider_ref else {}),
+                     "limit": limit, **({"cursor": cursor} if cursor else {})}
+        self.calls.append(("list_automations", arguments))
+        return {"schema": "oc.resident-automations/1", "automations": []}
+
+    def create_automation(self, proposal):
+        self.calls.append(("create_automation", proposal))
+        return {"ok": True, "automation": {"ref": "resident-automation://muse/daily"}}
+
+    def start_run(self, **arguments):
+        self.calls.append(("start_run", arguments))
+        return {"ok": True, "state": "queued"}
+
+    def list_connections(self, **arguments):
+        self.calls.append(("list_connections", arguments))
+        return {"schema": "oc.resident-connections/1", "connections": []}
+
     def overview(self):
         return {"schema": "oc.external-tools/1", "count": 0, "external_tools": []}
 
@@ -173,6 +197,7 @@ async def check() -> None:
         task_execution_api=api, task_sessions_api=api, automation_api=api,
         project_api=api,
         external_tools_api=api,
+        resident_api=api,
     )
     app = build_module_route_api(channels, Auth())
     created = await request(app, "POST", "/v1/work/tasks", body={
@@ -190,6 +215,29 @@ async def check() -> None:
     assert await request(app, "GET", "/v1/schedule/list") == (200, {"schedules": []})
     providers = await request(app, "GET", "/v1/team/ops/providers")
     assert providers == (200, {"count": 1, "providers": [{"name": "skillopt-sleep"}]})
+    assert await request(app, "GET", "/v1/resident/manifest") == (
+        200, {"schema": "oc.resident-manifest/1", "providers": []},
+    )
+    automations = await request(
+        app, "GET", "/v1/resident/automations?provider_ref=resident-provider%3A%2F%2Fmuse&limit=25",
+    )
+    assert automations[0] == 200
+    assert api.calls[-1] == ("list_automations", {
+        "provider_ref": "resident-provider://muse", "limit": 25,
+    })
+    created_resident = await request(app, "POST", "/v1/resident/automations", body={
+        "name": "Daily", "instruction": "Summarize OC",
+        "trigger": {"type": "schedule", "expression": "@daily"},
+        "context_refs": [], "output_policy": {"mode": "native-chat"},
+        "provider_ref": "resident-provider://muse", "idempotency_key": "daily-1",
+    })
+    assert created_resident[0] == 201
+    assert api.calls[-1][0] == "create_automation"
+    assert (await request(app, "POST", "/v1/resident/automation-run/start", body={
+        "automation_ref": "resident-automation://muse/daily",
+        "idempotency_key": "run-1",
+    }))[1]["state"] == "queued"
+    assert (await request(app, "GET", "/v1/resident/connections?limit=50"))[0] == 200
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
     assert (await request(app, "GET", "/v1/operations/catalog"))[1]["available"] is True

@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { informationApi } from "./information.api";
 import { queryKeys } from "./keys";
+import { residentApi } from "./resident.api";
 
 export const informationQueries = {
   overview: () => queryOptions({
@@ -12,9 +13,7 @@ export const informationQueries = {
   }),
   connections: () => queryOptions({
     queryKey: queryKeys.information.connections(),
-    queryFn: ({ signal }) => informationApi.connections(signal),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    queryFn: ({ signal }) => residentApi.connections(signal),
+    staleTime: 60_000,
   }),
 };

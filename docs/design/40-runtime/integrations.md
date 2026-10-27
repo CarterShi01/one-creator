@@ -2,9 +2,9 @@
 doc: design
 title: "Host、Worker 与 Provider 集成"
 status: current
-summary: "Provider 通过 owner-local Port/Adapter 接入；Information Hermes 只处理 OC App 事件，外部连接器不持有判断权。"
+summary: "Provider 通过 owner-local Port/Adapter 接入；Resident 用稳定能力域统一 API-managed 与 Agent-reported 常驻 Agent。"
 canon_ref: runtime
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-10-27"
 owns: [service-hosts, workers, external-integrations]
 ---
 
@@ -12,7 +12,8 @@ owns: [service-hosts, workers, external-integrations]
 
 术语索引：[Contexture](../glossary.md#contexture)、[Adapter](../glossary.md#adapter)、
 [Application](../glossary.md#application)、[Role](../glossary.md#role)、[Host](../glossary.md#host)、
-[Task Context](../glossary.md#task-context)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)。
+[Task Context](../glossary.md#task-context)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
+[principal](../glossary.md#principal)。
 
 ## 1. Port / Adapter
 
@@ -30,6 +31,22 @@ Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider
 - IM、RSS 和 webhook connector 只负责收发协议，不能调用 OC App domain API；Information Module 内部的
   ContentIngress 阶段富化材料，ContentOutgress 阶段通过事务 Outbox 交付。
 - Notebook、Storage 和内容 provider 均在各自 owner 边界转换错误与 scope。
+
+### Resident Provider
+
+Runtime Contexture 只发布一棵稳定的 `resident` 能力树：`providers` 管 Provider 声明、Offer 与新鲜度，
+`automations/definitions` 管无人值守意图，`automations/runs` 管具体执行证据，`connections` 管 Provider 可达的
+外部渠道和应用。Hermes、Muse、Grok Bot 是这棵树返回的 Provider 实例，不生成供应商专属 Role。
+
+`api-managed` Provider 可以经窄 Adapter 执行其真实控制 API；`agent-reported` Provider 不要求供应商 API，
+由绑定的宿主 principal 通过同一 OC MCP 上报 Provider、Definition、Run 和 Connection 的有界事实。Report
+ledger 只保存状态、摘要、引用、digest、`observed_at` 和单调 generation/sequence，不保存 transcript、浏览器帧、
+Cookie、Token 或 Provider Home。超出 freshness TTL 的证据标记为 `stale`，不能推导成对象不存在。
+
+能力目录采用最终一致：宿主启动、升级、授权或连接变化时增量上报，并以日级全量对账兜底。用户刚提交的
+Automation 写动作必须立即回读 owner truth；Run 的 queued/running/terminal 转换也应在状态变化时上报，不能
+等待日级扫描。Project、Task、Document、Information Event 等业务结果仍调用各 owner Tool 写入，不进入
+Resident ledger。Machine、普通 Code Agent Session、Team external MCP 与 agentgateway 继续属于各自领域。
 
 ### 外部 MCP、Channel 与 agentgateway
 

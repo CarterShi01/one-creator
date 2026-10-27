@@ -92,7 +92,7 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit-floorplan-system-v1.md`](30-interfaces/cockpit-floorplan-system-v1.md) | Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；一级聊天经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；自动化与信息集成读取统一 Resident 投影，聊天兼容面仍进入 Hermes，工作台直连执行 origin。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
@@ -102,8 +102,9 @@ Prefect ── Task Automation ─┘                    │
 
 | 文件 | 摘要 |
 |---|---|
-| [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有 Task、Session、自动尝试和常驻 Agent；OC App 只做业务授权与引用关联。 |
-| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；Information Hermes 只处理 OC App 事件，外部连接器不持有判断权。 |
+| [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Provider 分别拥有 Task、Session、自动尝试和常驻执行；OC App 统一常驻能力投影而不接管宿主循环。 |
+| &nbsp;&nbsp;↳ [`40-runtime/agent-adapters.md`](40-runtime/agent-adapters.md) | One Host, a shared adapter catalog, and Provider-owned sessions. |
+| &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；Resident 用稳定能力域统一 API-managed 与 Agent-reported 常驻 Agent。 |
 | &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | 中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。 |
 
 ### 50-delivery/ — 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand

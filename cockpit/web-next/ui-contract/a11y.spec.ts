@@ -36,7 +36,7 @@ for (const viewport of [
     { name: "M6 connection diagnosis", path: "/?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "M7 Chat", path: "/?v=chat&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
     { name: "M7 Automation", path: "/?v=automation", readyText: "每日复盘" },
-    { name: "M6 Information integrations", path: "/?v=onboarding&system=integrations", readyText: "外部事件接入" },
+    { name: "M6 Information integrations", path: "/?v=onboarding&system=integrations", readyText: "定时自动化" },
     { name: "M8 Team directory", path: "/?v=map&kind=team", readyText: "2 / 2 Roles" },
     { name: "M8 Team Build", path: "/?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
     { name: "M8 Team Review", path: "/?v=map&kind=team&lens=review", readyText: "从推荐判断到声明治理" },

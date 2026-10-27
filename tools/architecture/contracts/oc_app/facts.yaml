@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/facts/1
-as_of: 2026-09-07
+as_of: 2026-10-27
 rule: one authoritative writer per fact; projections and observations are never promoted to authority
 facts:
   - fact: account-and-credential
@@ -135,6 +135,16 @@ facts:
     cas/idempotency: provider job id and periodic run dedupe
     projection: schedule status and run list
     recovery: reconcile provider jobs from ownership receipts
+  - fact: resident-provider-observation-ledger
+    owner_module: resident
+    authority_kind: oc-observation-authority
+    authority_location: storage://oc.object-db#resident_report plus configured reporter bindings
+    writer: authenticated provider host through Resident report MCP Tools
+    readers: [resident, cockpit-read-models, authenticated-agent-tools]
+    transaction: one append-only Provider, Automation, Run, or Connection observation
+    cas/idempotency: bound provider plus reporter principal; monotonic target sequence; reporter idempotency key
+    projection: freshness-bounded Resident Provider capability tree; never host live-state authority
+    recovery: Object DB backup followed by provider-host reconciliation and report replay
   - fact: hands-session-live-truth
     owner_module: hands
     authority_kind: external-authority

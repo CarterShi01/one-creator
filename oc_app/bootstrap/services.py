@@ -58,7 +58,10 @@ from hermes.instances.information.client import InformationHermesClient
 from hermes.instances.notebook.client import NotebookHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
-from ..modules.resident.adapters import HermesResidentProvider, SqlResidentReportRepository
+from ..modules.resident.adapters import (
+    HermesResidentProvider, SqlResidentReportRepository,
+    reported_provider_configurations, reported_provider_declarations,
+)
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from ..modules.assistant.adapters import HermesResidentAssistantProvider, SqlAssistantSessionBindings
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
@@ -566,13 +569,28 @@ class ApplicationServices:
             ),
         )
         hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
-        self.resident_report_repository = SqlResidentReportRepository(factory=self.relational)
+        reported_declarations = reported_provider_declarations()
+        configured_bindings = tuple(
+            (f"resident-provider://{item.provider_id}", principal_id)
+            for item in reported_declarations
+            for principal_id in item.reporter_principal_ids
+        )
+        self.resident_report_repository = SqlResidentReportRepository(
+            factory=self.relational, configured_bindings=configured_bindings,
+        )
+        # Rebuild the cold descriptors with the repository that will retain
+        # their reports.  Configuration parsing itself performs no database I/O.
+        reported = reported_provider_configurations(
+            self.resident_report_repository, clock=self.clock,
+            declarations=reported_declarations,
+        )
         self.resident_api = ResidentApplication((
             ResidentProviderRegistration(
                 descriptor=hermes_resident,
                 automations=hermes_resident,
                 connections=hermes_resident,
             ),
+            *(item.registration for item in reported),
         ), clock=self.clock, reports=self.resident_report_repository,
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)

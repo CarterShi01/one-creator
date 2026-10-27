@@ -55,6 +55,13 @@ async def check() -> None:
                                                    "receipt_id": "cockpit:bad"})
         except Exception:
             raise AssertionError("valid receipt unexpectedly rejected")
+        resident = {
+            **payload,
+            "receipt_id": "resident:create-1",
+            "target_refs": ["resident-automation://hermes/daily%2Freconciliation"],
+            "evidence_refs": ["oc-app://resident"],
+        }
+        await founder.invoke("audit/append", resident)
 
 
 def main() -> int:

@@ -8,13 +8,13 @@ class ReceiptRejected(ValueError):
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ACTOR = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$")
-_REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+-]{0,497}$")
+_REF = re.compile(r"^([a-z][a-z0-9+.-]*)://[A-Za-z0-9][A-Za-z0-9._~:/#@+%=-]{0,497}$")
 _OUTCOMES = {
     "answer": frozenset(("answered", "degraded", "failed")),
     "change": frozenset(("applied", "failed")),
     "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "project", "workspace", "team", "infra", "message", "kanban", "project-intent", "distribution", "automation", "session", "desk"))
+_TARGET_SCHEMES = frozenset(("cockpit", "project", "workspace", "team", "infra", "message", "kanban", "project-intent", "distribution", "automation", "session", "desk", "resident-automation", "resident-run", "resident-connection"))
 _EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "project", "runlog", "records", "artifact", "semantic", "https"))
 
 

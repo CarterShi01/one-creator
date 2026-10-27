@@ -1,12 +1,8 @@
 import type { AssistantEvent, AssistantRun, AssistantApprovalChoice, AssistantMessageMode } from "@oc/contract/assistant";
-import type { AutomationPage } from "@oc/contract/experience";
-import type { CronActionRequest, CronJobDetail, CronRunDetail, CronRunPage } from "@oc/contract/cron";
-import type { AuditStatus } from "@oc/contract/receipt";
 import { CockpitApiError, apiErrorKind } from "@cockpit/frontend-core";
 import { apiClient } from "./api-client";
 
 export interface AssistantCapabilities { readonly ok?: boolean; readonly resident?: boolean; readonly resident_id?: string; readonly capabilities?: Record<string, unknown>; readonly [key: string]: unknown; }
-export interface CronActionResult { readonly ok: true; readonly status: string | null; readonly job: unknown; readonly audit?: AuditStatus; }
 
 function conversationApi(prefix: "/assistant" | "/notebook-assistant") {
   return {
@@ -25,11 +21,6 @@ function conversationApi(prefix: "/assistant" | "/notebook-assistant") {
 export const notebookAssistantApi = conversationApi("/notebook-assistant");
 export const assistantApi = {
   ...conversationApi("/assistant"),
-  automation: (signal?: AbortSignal) => apiClient.get<AutomationPage>("/automation", signal),
-  cronJob: (id: string, signal?: AbortSignal) => apiClient.get<CronJobDetail>(`/cron/job/${encodeURIComponent(id)}`, signal),
-  cronRuns: (id: string, signal?: AbortSignal) => apiClient.get<CronRunPage>(`/cron/job/${encodeURIComponent(id)}/runs?offset=0&limit=50`, signal),
-  cronOutput: (id: string, filename: string, signal?: AbortSignal) => apiClient.get<CronRunDetail>(`/cron/job/${encodeURIComponent(id)}/run/${encodeURIComponent(filename)}`, signal),
-  cronAction: (request: CronActionRequest) => apiClient.request<CronActionResult>("/cron/action", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) }),
 };
 
 export async function streamAssistantEvents(runId: string, cursor: string | null, signal: AbortSignal, onEvent: (event: AssistantEvent) => void, namespace: "assistant" | "notebook-assistant" = "assistant"): Promise<void> {

@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:65dc5e82d2585380b004cdd74e388d4cfba26756dc232c164d8b3a652d407980",
+  "content_digest": "sha256:6cb5f59a9d46d3bb0fbe3149f1ee5de3d6f56a877ee8924e18b50bbac303e193",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 70,
-        "skill": 57,
-        "tool": 345
+        "role": 76,
+        "skill": 62,
+        "tool": 366
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -13269,6 +13269,833 @@
           "uses": []
         },
         {
+          "description": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
+          "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
+          "name": "resident",
+          "post_process": null,
+          "pre_process": null,
+          "ref": "resident",
+          "roles": [
+            {
+              "description": "Inspect persistent Agent provider bindings, capability offers, and observed readiness.",
+              "instructions": "A Provider is the persistent runtime that executes Resident work; it is not an OC Machine or a Hands Session. List before selecting, then get the chosen Provider for evidence, freshness, offers, and supported actions. Distinguish declared, ready, degraded, unavailable, and stale. Never infer readiness from a configured URL or installed file, and never expose provider credentials or private runtime metadata.",
+              "name": "providers",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "resident/providers",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "Determine whether a persistent Agent provider can perform a requested job.",
+                  "instructions": "1. List providers and preserve partial-source warnings. 2. Get the exact provider_ref; do not choose by display name alone. 3. Compare the requested capability with offers and required evidence. 4. Treat stale evidence as unknown, not ready, and distinguish provider outage from an unsupported capability. 5. Report the evidence and the narrowest safe next action; do not change an Automation or Connection while diagnosing.",
+                  "kind": "skill",
+                  "name": "diagnose-provider",
+                  "ref": "resident/providers/diagnose-provider",
+                  "uses": [
+                    "resident/providers/list",
+                    "resident/providers/get"
+                  ]
+                }
+              ],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "List bound persistent Agent providers without private configuration.",
+                  "input_schema": {
+                    "properties": {
+                      "offer": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "state": {
+                        "default": "",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "list",
+                  "read_only": true,
+                  "ref": "resident/providers/list",
+                  "uses": []
+                },
+                {
+                  "description": "Read one provider's declaration, offers, observation evidence, and freshness.",
+                  "input_schema": {
+                    "properties": {
+                      "provider_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "provider_ref"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "get",
+                  "read_only": true,
+                  "ref": "resident/providers/get",
+                  "uses": []
+                },
+                {
+                  "description": "Report bounded health and capability evidence for the Provider bound to this principal.",
+                  "input_schema": {
+                    "properties": {
+                      "evidence_digest": {
+                        "type": "string"
+                      },
+                      "generation": {
+                        "type": "integer"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "observed_at": {
+                        "type": "string"
+                      },
+                      "offers": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "provider_ref": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "provider_ref",
+                      "generation",
+                      "observed_at",
+                      "state",
+                      "offers",
+                      "evidence_digest",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "report-observation",
+                  "read_only": false,
+                  "ref": "resident/providers/report-observation",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            },
+            {
+              "description": "Manage unattended work definitions and inspect their provider executions.",
+              "instructions": "Open definitions to inspect or change what should run, its trigger, context, and output policy. Open runs to start or diagnose a concrete execution. A Definition is not a Run, and a Resident Run is not a Work Task Attempt. Provider outage must not be repaired by silently changing user intent or deleting the Definition.",
+              "name": "automations",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "resident/automations",
+              "roles": [
+                {
+                  "description": "Read and change unattended work intent, triggers, context, and output policy.",
+                  "instructions": "List without instruction bodies, then get the exact automation_ref before a change. Validate the complete proposed Definition against the selected Provider before create or update. Preserve context_refs as OC refs instead of copying mutable OC data into the instruction. Check supported_actions and freshness, use the current revision when provided, obtain clear confirmation for delete or material schedule/output changes, and re-read after every receipt.",
+                  "name": "definitions",
+                  "post_process": null,
+                  "pre_process": null,
+                  "ref": "resident/automations/definitions",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Turn an unattended-work request into a valid provider-bound Definition.",
+                      "instructions": "1. Inspect candidate Providers and select only one with fresh evidence for every required capability. 2. Write a self-contained instruction, but keep changing OC facts as context_refs. 3. Make trigger timezone, output policy, and failure attention explicit. 4. Validate the complete proposal. 5. Show the material behavior and obtain confirmation before create. 6. Create once with an idempotency key and re-read the returned automation_ref. Never test authoring by creating a disposable live schedule.",
+                      "kind": "skill",
+                      "name": "author-automation",
+                      "ref": "resident/automations/definitions/author-automation",
+                      "uses": [
+                        "resident/providers/list",
+                        "resident/providers/get",
+                        "resident/automations/definitions/validate",
+                        "resident/automations/definitions/create",
+                        "resident/automations/definitions/get"
+                      ]
+                    },
+                    {
+                      "description": "Safely change, pause, resume, or delete an existing Automation Definition.",
+                      "instructions": "1. Get the exact Definition and current revision. 2. Preserve fields the user did not ask to change and validate the complete resulting Definition. 3. Explain changes to trigger, instruction, context, output, Provider, or enabled state. 4. Obtain clear confirmation for delete or material behavioral changes. 5. Send one idempotent write with the expected revision. 6. Re-read the Definition and report convergence; a receipt alone is not convergence.",
+                      "kind": "skill",
+                      "name": "change-automation",
+                      "ref": "resident/automations/definitions/change-automation",
+                      "uses": [
+                        "resident/automations/definitions/get",
+                        "resident/automations/definitions/validate",
+                        "resident/automations/definitions/update",
+                        "resident/automations/definitions/pause",
+                        "resident/automations/definitions/resume",
+                        "resident/automations/definitions/delete"
+                      ]
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "List visible Automation Definitions without instruction bodies.",
+                      "input_schema": {
+                        "properties": {
+                          "cursor": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "limit": {
+                            "default": 100,
+                            "type": "integer"
+                          },
+                          "provider_ref": {
+                            "default": "",
+                            "type": "string"
+                          },
+                          "state": {
+                            "default": "",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "list",
+                      "read_only": true,
+                      "ref": "resident/automations/definitions/list",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one Automation Definition, provider binding, revision, and supported actions.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "get",
+                      "read_only": true,
+                      "ref": "resident/automations/definitions/get",
+                      "uses": []
+                    },
+                    {
+                      "description": "Validate and normalize a complete Automation Definition proposal without writing.",
+                      "input_schema": {
+                        "properties": {
+                          "proposal": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "proposal"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "validate",
+                      "read_only": true,
+                      "ref": "resident/automations/definitions/validate",
+                      "uses": []
+                    },
+                    {
+                      "description": "Create one validated unattended Automation Definition through a selected Provider.",
+                      "input_schema": {
+                        "properties": {
+                          "context_refs": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "instruction": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "output_policy": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "provider_ref": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "instruction",
+                          "trigger",
+                          "context_refs",
+                          "output_policy",
+                          "provider_ref",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "create",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/create",
+                      "uses": []
+                    },
+                    {
+                      "description": "Apply a revision-guarded patch to one Automation Definition.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "expected_revision": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "patch": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "automation_ref",
+                          "patch",
+                          "expected_revision",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "update",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/update",
+                      "uses": []
+                    },
+                    {
+                      "description": "Pause future triggers for one Automation Definition without stopping an active Run.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "expected_revision": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "default": "",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref",
+                          "expected_revision",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "pause",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/pause",
+                      "uses": []
+                    },
+                    {
+                      "description": "Resume future triggers for one paused Automation Definition after validation.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "expected_revision": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref",
+                          "expected_revision",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "resume",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/resume",
+                      "uses": []
+                    },
+                    {
+                      "description": "Delete one Automation Definition while retaining provider-supported Run history.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "expected_revision": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref",
+                          "expected_revision",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "delete",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/delete",
+                      "uses": []
+                    },
+                    {
+                      "description": "Report one bounded Automation Definition snapshot owned by this Provider principal.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "definition": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "evidence_digest": {
+                            "type": "string"
+                          },
+                          "generation": {
+                            "type": "integer"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "observed_at": {
+                            "type": "string"
+                          },
+                          "provider_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "provider_ref",
+                          "automation_ref",
+                          "generation",
+                          "observed_at",
+                          "definition",
+                          "evidence_digest",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "report",
+                      "read_only": false,
+                      "ref": "resident/automations/definitions/report",
+                      "uses": []
+                    }
+                  ],
+                  "uses": []
+                },
+                {
+                  "description": "Start and diagnose concrete executions of Resident Automation Definitions.",
+                  "instructions": "Start only an existing Definition named by automation_ref. List bounded Run metadata before reading an output body. Diagnose from the Definition, Provider evidence, and Run record together; never infer business completion from provider success alone. A retry is a new Run, not a mutation of history. Re-read after start and preserve unknown when the Provider cannot prove a terminal state.",
+                  "name": "runs",
+                  "post_process": null,
+                  "pre_process": null,
+                  "ref": "resident/automations/runs",
+                  "roles": [],
+                  "skills": [
+                    {
+                      "description": "Diagnose a failed, missing, stale, or blocked Automation Run.",
+                      "instructions": "1. Get the Definition and Provider evidence. 2. List Runs and select the exact run_ref. 3. Read bounded output only when metadata is insufficient. 4. Classify definition error, provider outage, connection failure, authorization need, or unknown; do not rewrite intent to hide an outage. 5. If the Definition remains valid and the user approves, start one new Run with an idempotency key. 6. Re-read the new Run and report what remains unproven.",
+                      "kind": "skill",
+                      "name": "recover-automation-run",
+                      "ref": "resident/automations/runs/recover-automation-run",
+                      "uses": [
+                        "resident/automations/definitions/get",
+                        "resident/providers/get",
+                        "resident/automations/runs/list",
+                        "resident/automations/runs/get",
+                        "resident/automations/runs/get-output",
+                        "resident/automations/runs/start"
+                      ]
+                    }
+                  ],
+                  "sources": [],
+                  "tools": [
+                    {
+                      "description": "List bounded Run metadata for one Automation Definition without output bodies.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "cursor": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "limit": {
+                            "default": 50,
+                            "type": "integer"
+                          },
+                          "state": {
+                            "default": "",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "list",
+                      "read_only": true,
+                      "ref": "resident/automations/runs/list",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one Automation Run state, evidence, usage, and output descriptors.",
+                      "input_schema": {
+                        "properties": {
+                          "run_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "run_ref"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "get",
+                      "read_only": true,
+                      "ref": "resident/automations/runs/get",
+                      "uses": []
+                    },
+                    {
+                      "description": "Read one bounded Automation Run output selected by opaque output_ref.",
+                      "input_schema": {
+                        "properties": {
+                          "byte_budget": {
+                            "default": 262144,
+                            "type": "integer"
+                          },
+                          "output_ref": {
+                            "default": "",
+                            "type": "string"
+                          },
+                          "run_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "run_ref"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "get-output",
+                      "read_only": true,
+                      "ref": "resident/automations/runs/get-output",
+                      "uses": []
+                    },
+                    {
+                      "description": "Start one new Run of an existing enabled Automation Definition.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "default": "",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "automation_ref",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "start",
+                      "read_only": false,
+                      "ref": "resident/automations/runs/start",
+                      "uses": []
+                    },
+                    {
+                      "description": "Report one bounded state transition for an Automation Run owned by this Provider principal.",
+                      "input_schema": {
+                        "properties": {
+                          "automation_ref": {
+                            "type": "string"
+                          },
+                          "evidence_digest": {
+                            "type": "string"
+                          },
+                          "idempotency_key": {
+                            "type": "string"
+                          },
+                          "observed_at": {
+                            "type": "string"
+                          },
+                          "provider_ref": {
+                            "type": "string"
+                          },
+                          "result_refs": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "run_ref": {
+                            "type": "string"
+                          },
+                          "sequence": {
+                            "type": "integer"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "usage": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "provider_ref",
+                          "automation_ref",
+                          "run_ref",
+                          "sequence",
+                          "observed_at",
+                          "state",
+                          "summary",
+                          "result_refs",
+                          "evidence_digest",
+                          "usage",
+                          "idempotency_key"
+                        ],
+                        "type": "object"
+                      },
+                      "kind": "tool",
+                      "name": "report",
+                      "read_only": false,
+                      "ref": "resident/automations/runs/report",
+                      "uses": []
+                    }
+                  ],
+                  "uses": []
+                }
+              ],
+              "skills": [],
+              "sources": [],
+              "tools": [],
+              "uses": []
+            },
+            {
+              "description": "Inspect external channels, data sources, and applications reachable through Resident providers.",
+              "instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
+              "name": "connections",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "resident/connections",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "Determine whether a Resident external connection is usable and why it is not.",
+                  "instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing.",
+                  "kind": "skill",
+                  "name": "diagnose-connection",
+                  "ref": "resident/connections/diagnose-connection",
+                  "uses": [
+                    "resident/connections/list",
+                    "resident/connections/get",
+                    "resident/providers/get"
+                  ]
+                }
+              ],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "List sanitized Resident external connections without private configuration.",
+                  "input_schema": {
+                    "properties": {
+                      "cursor": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      },
+                      "direction": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "limit": {
+                        "default": 100,
+                        "type": "integer"
+                      },
+                      "provider_ref": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "state": {
+                        "default": "",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "list",
+                  "read_only": true,
+                  "ref": "resident/connections/list",
+                  "uses": []
+                },
+                {
+                  "description": "Read one Connection's declaration, provider, evidence, freshness, and supported actions.",
+                  "input_schema": {
+                    "properties": {
+                      "connection_ref": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection_ref"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "get",
+                  "read_only": true,
+                  "ref": "resident/connections/get",
+                  "uses": []
+                },
+                {
+                  "description": "Report bounded health and authorization evidence for a Connection owned by this Provider principal.",
+                  "input_schema": {
+                    "properties": {
+                      "connection_ref": {
+                        "type": "string"
+                      },
+                      "declaration": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "detail_code": {
+                        "type": "string"
+                      },
+                      "evidence_digest": {
+                        "type": "string"
+                      },
+                      "generation": {
+                        "type": "integer"
+                      },
+                      "idempotency_key": {
+                        "type": "string"
+                      },
+                      "observed_at": {
+                        "type": "string"
+                      },
+                      "provider_ref": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "provider_ref",
+                      "connection_ref",
+                      "generation",
+                      "observed_at",
+                      "state",
+                      "evidence_digest",
+                      "detail_code",
+                      "declaration",
+                      "idempotency_key"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "report-observation",
+                  "read_only": false,
+                  "ref": "resident/connections/report-observation",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            }
+          ],
+          "skills": [],
+          "sources": [],
+          "tools": [
+            {
+              "description": "Read the sanitized Resident provider, offer, automation, and connection summary.",
+              "input_schema": {
+                "properties": {},
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "manifest",
+              "read_only": true,
+              "ref": "resident/manifest",
+              "uses": []
+            }
+          ],
+          "uses": []
+        },
+        {
           "description": "Manage scheduled work and provider jobs.",
           "instructions": "Hermes owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
           "name": "schedule",
@@ -13768,7 +14595,7 @@
       "counts": {
         "role": 23,
         "skill": 1,
-        "tool": 5
+        "tool": 6
       },
       "endpoint": ":8933 /architecture/mcp",
       "execution": "disclosure-only",
@@ -14005,33 +14832,48 @@
               "uses": []
             },
             {
-              "description": "Describe the resident schedule and event-provider boundary.",
-              "instructions": "OC App Schedule owns authorization, business intent and human-facing control. Resident Hermes independently owns its identity, Home, continuous timeline, cron, IM/webhook and long-running event loop. Open the provider fact only when that physical custody affects a decision.",
-              "name": "resident-automation",
+              "description": "Describe the provider-neutral boundary for persistent Agent capabilities.",
+              "instructions": "OC exposes one stable Resident domain for persistent Provider declarations, unattended Automation Definitions and Runs, and external Connections. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Machine, Hands, Information Event and Team agentgateway authority remain separate.",
+              "name": "resident-capabilities",
               "post_process": null,
               "pre_process": null,
-              "ref": "one-creator-system/resident-automation",
+              "ref": "one-creator-system/resident-capabilities",
               "roles": [],
               "skills": [],
               "sources": [
                 {
                   "classification": "owner-module-contract",
-                  "key": "resident-automation",
-                  "owner": "Resident Schedule",
-                  "source": "docs/design/40-runtime/runtime.md"
+                  "key": "resident-capabilities",
+                  "owner": "Resident",
+                  "source": "docs/design/40-runtime/integrations.md"
                 }
               ],
               "tools": [
                 {
-                  "description": "Resident Hermes owns Provider Home, cron, IM/webhook, native memory, sessions, and the long-running event loop.",
+                  "description": "Resident Providers use either api-managed control or an agent-reported evidence ledger without changing the stable capability tree.",
                   "kind": "tool",
-                  "name": "provider-hermes",
-                  "ref": "one-creator-system/resident-automation/provider-hermes",
+                  "name": "provider-contract",
+                  "ref": "one-creator-system/resident-capabilities/provider-contract",
                   "sources": [
                     {
-                      "classification": "runtime-provider",
-                      "key": "hermes",
-                      "owner": "Resident Hermes",
+                      "classification": "owner-module-contract",
+                      "key": "resident-capabilities",
+                      "owner": "Resident",
+                      "source": "docs/design/40-runtime/integrations.md"
+                    }
+                  ],
+                  "uses": []
+                },
+                {
+                  "description": "Capability and Connection observations are freshness-qualified, eventually consistent evidence; user commands and Run transitions still converge promptly.",
+                  "kind": "tool",
+                  "name": "eventual-observation",
+                  "ref": "one-creator-system/resident-capabilities/eventual-observation",
+                  "sources": [
+                    {
+                      "classification": "owner-module-contract",
+                      "key": "resident-capabilities",
+                      "owner": "Resident",
                       "source": "docs/design/40-runtime/integrations.md"
                     }
                   ],
@@ -14123,7 +14965,7 @@
                 "one-creator-system/hand-management",
                 "one-creator-system/work-lifecycle/task-authority",
                 "one-creator-system/work-lifecycle/task-automation",
-                "one-creator-system/resident-automation",
+                "one-creator-system/resident-capabilities",
                 "one-creator-system/knowledge-context",
                 "one-creator-system/deployment-boundaries",
                 "one-creator-business"

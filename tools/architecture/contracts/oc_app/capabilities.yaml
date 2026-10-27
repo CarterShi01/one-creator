@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-09-21
+as_of: 2026-10-27
 compiled_baseline:
-  git_sha: 47dad3f5
+  git_sha: 11b3d68e
   command: uv run contexture inspect --all --json
-  expected_tool_count: 345
+  expected_tool_count: 366
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -66,6 +66,10 @@ policy_exceptions:
   - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
+  - refs: [resident/providers/report-observation, resident/automations/definitions/report, resident/automations/runs/report, resident/connections/report-observation]
+    scope: authenticated host principal statically bound to the exact Agent Reported Provider
+    approval: none; host-owned evidence only
+    audit: append-only idempotent report receipt; no credentials, transcript or output body
 tools:
   - {ref: account/account-session-epoch, read_only: true}
   - {ref: account/authenticate-account, read_only: true}
@@ -180,6 +184,27 @@ tools:
   - {ref: project/revoke-project-workspace, read_only: false}
   - {ref: project/select-project-workspace, read_only: false}
   - {ref: project/update-project, read_only: false}
+  - {ref: resident/automations/definitions/create, read_only: false}
+  - {ref: resident/automations/definitions/delete, read_only: false}
+  - {ref: resident/automations/definitions/get, read_only: true}
+  - {ref: resident/automations/definitions/list, read_only: true}
+  - {ref: resident/automations/definitions/pause, read_only: false}
+  - {ref: resident/automations/definitions/report, read_only: false}
+  - {ref: resident/automations/definitions/resume, read_only: false}
+  - {ref: resident/automations/definitions/update, read_only: false}
+  - {ref: resident/automations/definitions/validate, read_only: true}
+  - {ref: resident/automations/runs/get, read_only: true}
+  - {ref: resident/automations/runs/get-output, read_only: true}
+  - {ref: resident/automations/runs/list, read_only: true}
+  - {ref: resident/automations/runs/report, read_only: false}
+  - {ref: resident/automations/runs/start, read_only: false}
+  - {ref: resident/connections/get, read_only: true}
+  - {ref: resident/connections/list, read_only: true}
+  - {ref: resident/connections/report-observation, read_only: false}
+  - {ref: resident/manifest, read_only: true}
+  - {ref: resident/providers/get, read_only: true}
+  - {ref: resident/providers/list, read_only: true}
+  - {ref: resident/providers/report-observation, read_only: false}
   - {ref: schedule/create-schedule, read_only: false}
   - {ref: schedule/delete-schedule, read_only: false}
   - {ref: schedule/get-schedule, read_only: true}

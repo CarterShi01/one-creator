@@ -11,7 +11,7 @@ baseline: "2c111cd7"
 
 # Resident Contexture 能力树实施计划
 
-> 状态：后端协议、Hermes Adapter、Agent Reported ledger 与验证已实施；Cockpit 微调仍按 W6 独立进行。目标设计见
+> 状态：后端协议、Hermes Adapter、Agent Reported ledger 与 Cockpit W6 迁移均已实施；真实 Muse 宿主接入待取得环境后执行。目标设计见
 > [`resident-contexture-capability-tree-detailed-design.md`](resident-contexture-capability-tree-detailed-design.md)。
 > 每一波完成后在本文记录代码证据和 Gate；未完成波次不能写成现状真相。
 
@@ -25,7 +25,8 @@ baseline: "2c111cd7"
 4. 常驻宿主可经同一 OC MCP 上报 Provider、Definition、Run 和 Connection 的有界事实；不存在万能
    `update-tree`。
 5. API Managed 与 Agent Reported 是两种 Provider control mode；无供应商 API 时不伪造主动控制。
-6. 旧 `schedule`、`information`、Cockpit、Machine、Hands、Omnigent 和 agentgateway 行为保持不变。
+6. 旧 `schedule`、`information` 兼容入口、Machine、Hands、Omnigent 和 agentgateway 行为保持不变；Cockpit
+   自动化与信息集成切到统一 Resident 投影。
 7. 用 Hermes fixture 验证读取、写入和运行；用无 API 的第二个 fake Provider 验证宿主上报及路由不绑 Hermes。
 8. Contexture compile/list/inspect、领域测试、存储迁移测试和相关既有回归通过。
 
@@ -175,9 +176,9 @@ API：fixture 使用 `ReportedResidentProvider`，只经 report ledger 与 Herme
 
 退出门：两个 Provider 可共存，移除 fake 不影响 Hermes，旧入口无行为漂移。
 
-### W6 · Cockpit 微调（后续独立提交）
+### W6 · Cockpit 微调
 
-状态：**延后**。本波保持现有“自动化 / 系统”页面和旧 `schedule` / `information` 根，不做前端迁移。
+状态：**完成**。页面位置保持不变，旧 `schedule` / `information` 根继续作为兼容入口。
 
 - 自动化页面数据切到 Resident projection，位置保持；
 - `Cron Hermes` 硬编码改为 Provider badge；
@@ -185,7 +186,7 @@ API：fixture 使用 `ReportedResidentProvider`，只经 report ledger 与 Herme
 - Agent Reported Provider 不显示不可执行的 OC 控制按钮；
 - Machine/Agent、程序访问、外部工具页面不动。
 
-本波不阻塞后端协议完成，但必须在替代旧 UI 前完成。
+Panel 新增显式 Resident BFF DTO 和动作白名单；浏览器不解析 Provider external ID，也不获得 report 写入口。
 
 ## 4. 回滚
 
@@ -225,7 +226,7 @@ uv run python -m oc_app.tests.check_routing_surface
 | W3 | complete | `HermesResidentProvider` 只依赖 ScheduleAPI/InformationAPI | `check_resident_hermes`；Schedule HTTP/ownership tests |
 | W4 | complete | `resident.v1` migration、`SqlResidentReportRepository`、四个 report Tools | `check_resident_reports`；Storage custody selftests |
 | W5 | complete | Managed Hermes + no-API Reported fixture 共存 | provider routing/control_mode/partial/stale tests |
-| W6 | deferred | 未改 Cockpit | 独立提交前执行前端门禁 |
+| W6 | complete | `cockpit/{contract,panel,web-next}` 的 Resident DTO、BFF 与两个页面 | Panel tests、Web lint/build/UI contract、J15 |
 
 ## 7. 已落地的终态约束
 

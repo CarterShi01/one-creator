@@ -120,7 +120,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 |---|---|---|---|---|
 | J01 | 账号准入、身份与恢复 | Admission → Account Session | 错误凭据关闭失败；深链、退出、重登和认证身份成立 | contract |
 | J02 | 方向到项目材料 | Area → Goal → Project → Intent / Memory / Documents | 项目身份、意图、记忆、文档策略和关系可恢复 | contract |
-| J15 | Cron Hermes 定时任务 | 调度身份 → 创建 → 立即运行 → 产物 → 暂停/恢复 → 修改/删除 | 任务始终由独立 Schedule Provider 承载，历史可读且删除后无幽灵排期 | contract |
+| J15 | Resident 定时自动化 | Provider 身份 → 创建 → 立即运行 → 产物 → 暂停/恢复 → 修改/删除 | Cockpit 只使用统一 Resident 合同，任务仍由真实 Schedule Provider 承载，历史可读且删除后无幽灵排期 | contract |
 | J03 | 人工工作与 Task DAG | Task board → Work/Memory → Kanboard | Task、状态、依赖、Context 和归档一致 | contract/full |
 | J04 | 自动 Task、Session 与 HITL | Runtime policy → Prefect → Omnigent | attempt、binding、CAS 控制与交付闭合 | contract |
 | J05 | Resident 助理产生业务结果 | Assistant → Hermes → Notebook owner | 原生 Session 可恢复，批准后的 MCP 写入在 owner 页面可见 | contract |

@@ -42,7 +42,7 @@ class Brain(Skill):
                 "one-creator-system/hand-management",
                 "one-creator-system/work-lifecycle/task-authority",
                 "one-creator-system/work-lifecycle/task-automation",
-                "one-creator-system/resident-automation",
+                "one-creator-system/resident-capabilities",
                 "one-creator-system/knowledge-context",
                 "one-creator-system/deployment-boundaries",
                 "one-creator-business",
@@ -50,24 +50,36 @@ class Brain(Skill):
         )
 
 
-class ResidentAutomation(Role):
+class ResidentCapabilities(Role):
     def __init__(self) -> None:
         super().__init__(
-            name="resident-automation",
-            description="Describe the resident schedule and event-provider boundary.",
+            name="resident-capabilities",
+            description="Describe the provider-neutral boundary for persistent Agent capabilities.",
             instructions=(
-                "OC App Schedule owns authorization, business intent and human-facing control. "
-                "Resident Hermes independently owns its identity, "
-                "Home, continuous timeline, cron, IM/webhook and long-running event loop. "
-                "Open the provider fact only when that physical custody affects a decision."
+                "OC exposes one stable Resident domain for persistent Provider declarations, "
+                "unattended Automation Definitions and Runs, and external Connections. Providers "
+                "remain replaceable runtime components: API-managed adapters may execute control "
+                "commands, while Agent-reported adapters only record bounded observations through "
+                "OC MCP. Provider instances are dynamic data below the Runtime resident Role, never "
+                "vendor-specific Architecture Roles. Machine, Hands, Information Event and Team "
+                "agentgateway authority remain separate."
             ),
-            tools=[StructuralFact(
-                name="provider-hermes",
+            tools=[
+                StructuralFact(
+                name="provider-contract",
                 description=(
-                    "Resident Hermes owns Provider Home, cron, IM/webhook, native "
-                    "memory, sessions, and the long-running event loop."
+                    "Resident Providers use either api-managed control or an agent-reported "
+                    "evidence ledger without changing the stable capability tree."
                 ),
-            )],
+                ),
+                StructuralFact(
+                    name="eventual-observation",
+                    description=(
+                        "Capability and Connection observations are freshness-qualified, eventually "
+                        "consistent evidence; user commands and Run transitions still converge promptly."
+                    ),
+                ),
+            ],
         )
 
 
@@ -223,7 +235,7 @@ class OneCreatorSystem(Role):
                 ProductDirection(),
                 HandManagement(),
                 WorkLifecycle(),
-                ResidentAutomation(),
+                ResidentCapabilities(),
                 KnowledgeContext(),
                 DeploymentBoundaries(),
             ],

@@ -61,6 +61,15 @@ def _row(row) -> dict:
 class SqlResidentReportRepository(SQLiteRepository):
     """Stores bounded facts, never provider credentials or execution output."""
 
+    def __init__(self, *, factory, connection=None,
+                 configured_bindings: tuple[tuple[str, str], ...] = ()) -> None:
+        super().__init__(factory=factory, connection=connection)
+        self.configured_bindings = frozenset(
+            (str(provider_ref).strip(), str(principal_id).strip())
+            for provider_ref, principal_id in configured_bindings
+            if str(provider_ref).strip() and str(principal_id).strip()
+        )
+
     def bind(self, provider_ref: str, principal_id: str, created_at: str) -> None:
         values = tuple(str(value or "").strip() for value in (
             provider_ref, principal_id, created_at,
@@ -73,6 +82,8 @@ class SqlResidentReportRepository(SQLiteRepository):
             )
 
     def bound(self, provider_ref: str, principal_id: str) -> bool:
+        if (provider_ref, principal_id) in self.configured_bindings:
+            return True
         with self._read() as connection:
             row = connection.execute(
                 "SELECT 1 FROM oc_resident_reporter_binding WHERE provider_ref=? AND principal_id=?",

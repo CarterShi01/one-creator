@@ -10,8 +10,8 @@ baseline: "2c111cd7"
 
 # Resident 常驻 Agent 能力域与 Contexture 树详细设计
 
-> **状态：后端设计已实施。** 本文给出并记录 Contexture 树、节点文案、Skill 程序、Tool 合同、
-> Provider Adapter 边界和渐进迁移顺序；Cockpit 微调与真实 Muse/Grok 环境接入仍属后续工作。
+> **状态：后端设计与 Cockpit 投影已实施。** 本文给出并记录 Contexture 树、节点文案、Skill 程序、Tool
+> 合同、Provider Adapter 边界和渐进迁移顺序；真实 Muse/Grok 环境接入仍属后续工作。
 >
 > 本次范围只包含用户可见的定时自动化与 Information 连接目录，以及支撑二者所必需的最小
 > Resident Provider 描述。机器管理、普通 Code Agent、Hands、Omnigent、Prefect、Team external MCP、

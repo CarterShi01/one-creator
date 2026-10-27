@@ -75,6 +75,9 @@ DIRECT_ONLY_CLIENT_PATHS: dict[str, str] = {
     ),
     "/v1/account/self": "only follows the direct password login",
     "/v1/account/client-credentials": "only follows the direct password login",
+    "/v1/hosts/": "OC Client resident sessions query the private Omnigent Provider directly",
+    "/v1/sessions": "OC Client resident sessions create against the private Omnigent Provider directly",
+    "/v1/sessions/": "OC Client resident sessions control the private Omnigent Provider directly",
 }
 
 

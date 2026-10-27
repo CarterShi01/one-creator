@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；一级聊天经 OC App 进入 Resident Hermes；工作台执行现场由浏览器直连上游执行 origin。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；自动化与信息集成读取统一 Resident 投影，聊天兼容面仍进入 Hermes，工作台直连执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-10-15"
+last_reconciled: "2026-10-27"
 owns: [cockpit]
 ---
 
@@ -12,7 +12,7 @@ owns: [cockpit]
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)。
+[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -85,9 +85,10 @@ logout/401 同样清理，Panel 不缓存 Account self 授权投影。
 Panel 不再在 overview GET 中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
 另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
 `completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
-一级导航依次包含“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。“聊天”连接 Conversation Hermes；
-“自动化”管理 OC Schedule。Information 的能力目录迁入“系统 → 信息集成”，展示 Information Hermes、
-InfoInteractionOfficer 及其入站、处理、工具面与出站连接。
+一级导航依次包含“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。“聊天”仍连接当前 Conversation
+Hermes 兼容面；“自动化”读取 Resident Provider 与 Automation Definition/Run，并只向 `api-managed` 且声明
+对应 action 的对象显示控制按钮。“系统 → 信息集成”读取同一 Resident Provider/Offer/Connection 投影，
+不再把 Information Hermes 或某个供应商品牌编码成页面结构。
 
 Cockpit 有两个不冲突的 Agent 入口：
 
@@ -103,9 +104,10 @@ Assistant adapter 不解析 Message，Runtime Center 也不把它翻译为 Site�
 等其他 Hand 一样主动调用 Runtime MCP `message` Role，再按 typed owner ref 打开所需业务域。
 点击聊天但未实际发送 turn 时，Provider transcript 不变。
 
-「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、Agent、
-程序凭据、成员与权限；“信息集成”管理 Information 的输入渠道、处理能力和输出渠道。两者不合并成一张
-列表，因为前者是 OC 的安全准入边界，后者是外部信息流的业务集成目录。
+「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、普通 Code
+Agent、程序凭据、成员与权限；“信息集成”展示常驻 Provider 的 Offer 与 Connection。两者不合并成一张
+列表，因为前者是 OC 的安全准入边界，后者是常驻执行宿主的能力和外部连接目录。Team external MCP 与
+agentgateway 仍只在既有外部工具页出现。
 
 「接入与权限」中的“外部工具”读取 `/api/system/external-tools`，展示 binding、Role ref、稳定 route、声明/观测
 工具数、ready/degraded/unavailable/contract-drift 和最近成功。它是 Team binding 与 Runtime observation 的
@@ -120,8 +122,10 @@ Tenant Role、能力覆盖和 Project role。它仍位于既有“系统”Tab�
 provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。
 业务对象写入权威仍属 OC App，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
-自动化仍调用 OC Schedule Module；“系统 → 信息集成”只读取 Information 声明和实时 identity，不从
-Conversation Hermes 或 Operations 全景复制组件库存。
+Panel 的 `/api/resident/*` 仅做构造式 DTO 白名单、跨 Provider 页面组合、ref 校验和审计转发；真实写入经
+Resident Application 路由到对应 Adapter。Hermes Adapter 继续落到既有 Schedule/Information authority，
+Agent-reported Provider 只显示宿主通过 OC MCP 记账的 freshness-qualified 事实。页面不从 Conversation
+Hermes、Operations 全景或 Provider Home 扫描组件库存。
 
 完整合同与迁移计划见
 [`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。
@@ -132,6 +136,9 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
 `cockpit/web-next/src/query/api-client.ts:1`、
 `cockpit/web-next/src/query/message.api.ts:1`、
+`cockpit/web-next/src/query/resident.api.ts:1`、
+`cockpit/web-next/src/surfaces/assistant/automation-surface.tsx:1`、
+`cockpit/web-next/src/surfaces/assistant/information-connections.tsx:1`、
 `cockpit/web-next/src/surfaces/workbench/workbench-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、

@@ -8,6 +8,7 @@ export interface PublicPath {
 }
 
 export const PUBLIC_SURFACE: readonly PublicPath[] = [
+  {"path": "/v1/hands/agent-adapters", "match": "exact", "auth": "bearer"},
   {"path": "/v1/hands/host-links", "match": "exact", "auth": "bearer"},
   {"path": "/v1/workspaces/observe", "match": "exact", "auth": "bearer"},
   {"path": "/v1/project-binding", "match": "exact", "auth": "bearer"},

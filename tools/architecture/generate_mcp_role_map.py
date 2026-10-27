@@ -219,7 +219,7 @@ def markdown(role_map: dict[str, Any]) -> str:
         "status: current",
         'summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"',
         "canon_ref: interfaces",
-        'last_reconciled: "2026-09-08"',
+        'last_reconciled: "2026-10-27"',
         "owns: [mcp-role-map]",
         "---",
         "",

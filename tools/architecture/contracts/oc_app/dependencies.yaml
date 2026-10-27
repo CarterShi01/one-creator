@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/dependencies/1
-as_of: 2026-09-21
+as_of: 2026-10-27
 rule: >-
   A module may depend only on another module's api. Commands cross a module
   boundary only when that module owns the write; events carry eventual side
@@ -21,4 +21,6 @@ dependencies:
   - {source_module: distribution, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
   - {source_module: distribution, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}
   - {source_module: schedule, target_module: team, contract: PlacementQuery, interaction: query, required_consistency: fire-time}
+  - {source_module: resident, target_module: schedule, contract: ScheduleAPI, interaction: command, required_consistency: provider-reconcile}
+  - {source_module: resident, target_module: information, contract: InformationAPI, interaction: query, required_consistency: request}
   - {source_module: hands, target_module: infrastructure, contract: MachineCatalogPort, interaction: query, required_consistency: compiled-snapshot}

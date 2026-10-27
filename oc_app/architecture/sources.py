@@ -91,18 +91,14 @@ CONTRACTS = (
         ("hands/task-session-get",),
     ),
     SourceContract(
-        "resident-automation",
-        "Resident Schedule",
+        "resident-capabilities",
+        "Resident",
         "owner-module-contract",
-        "docs/design/40-runtime/runtime.md",
-        ("schedule/list-schedule",),
-    ),
-    SourceContract(
-        "hermes",
-        "Resident Hermes",
-        "runtime-provider",
         "docs/design/40-runtime/integrations.md",
-        ("schedule/schedule-run-output",),
+        (
+            "resident/manifest", "resident/providers/list",
+            "resident/automations/definitions/list", "resident/connections/list",
+        ),
     ),
     SourceContract(
         "knowledge",
@@ -148,9 +144,12 @@ NODE_SOURCE_KEYS = {
     "one-creator-system/hand-management/hands-control/provider-omnigent": (
         "omnigent",
     ),
-    "one-creator-system/resident-automation": ("resident-automation",),
-    "one-creator-system/resident-automation/provider-hermes": (
-        "hermes",
+    "one-creator-system/resident-capabilities": ("resident-capabilities",),
+    "one-creator-system/resident-capabilities/provider-contract": (
+        "resident-capabilities",
+    ),
+    "one-creator-system/resident-capabilities/eventual-observation": (
+        "resident-capabilities",
     ),
     "one-creator-system/work-lifecycle": ("task-work", "task-work-decision"),
     "one-creator-system/work-lifecycle/task-authority": (

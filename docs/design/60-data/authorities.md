@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "OC 只保存自身业务数据和 Task/Prefect/Session 引用；外部系统保留原始状态。"
 canon_ref: data
-last_reconciled: "2026-10-15"
+last_reconciled: "2026-10-27"
 owns: [object-db, external-authorities]
 ---
 
@@ -15,7 +15,7 @@ owns: [object-db, external-authorities]
 术语索引：[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
 [Storage Catalog](../glossary.md#storage-catalog)。
 [principal](../glossary.md#principal)、[Capability](../glossary.md#capability)、
-[Task Context](../glossary.md#task-context)。
+[Task Context](../glossary.md#task-context)、[Module API](../glossary.md#module-api)。
 
 | 数据 | Authority | OC 是否复制 |
 |---|---|---|
@@ -34,6 +34,7 @@ owns: [object-db, external-authorities]
 | Task ↔ Session | OC `task_session_binding` | 只保存 ref |
 | Task revision ↔ Prefect flow ↔ Session binding | OC `automation_attempt_binding` | 只保存 ref |
 | principal Message 与收件 disposition | OC `message` / `message_disposition` | 原始业务事实不复制，只保存有界摘要与 ref |
+| Resident Provider 能力观察 | OC `resident_report` | 仅保存宿主上报的有界 Provider/Automation/Run/Connection 快照与 freshness；宿主仍是实时状态 authority |
 
 `state/oc.db` 的共享 SQLite schema 不允许模块绕过 Repository join 私有表。两张自动化关联表
 通过 Project 外键约束作用域，但不保存 Task 或 Session 生命周期。Omnigent 实时 session 用量仍属 provider；
@@ -58,6 +59,12 @@ curated 语义由具体 Project/Work 用例表达。`memory://` 只作为迁移�
 Message 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_key` 唯一且
 不可覆写；Task、Session、健康、Notebook 与外部内容仍必须回各 owner 查询。Message 只按 principal 寻址，
 不保存 agent/session handler 或对话正文。
+
+Resident 的 Agent Reported 账本同样不是宿主执行状态 authority。Provider 与 reporter principal 通过部署配置
+绑定，宿主只经四个 report MCP Tool 追加有界观察；每个目标以单调 sequence 和 idempotency key 去重。查询投影
+必须携带 freshness，过期后显示 stale 而不是猜测实时状态。能力变化低频，允许由宿主按日对账并在变化时提前上报；
+凭据、执行输出和会话正文不得进入该账本。Hermes 等可管理 Provider 继续通过自身 Module API 实时投影，不回写
+这份观察账本形成双主。
 
 `ExecutionSite` 是请求期投影，不对应 Object DB 表。远程控制可以保存
 metadata-only Audit receipt 和既有 Attempt 控制协调字段，但不得保存 Omnigent item 正文、完整 elicitation

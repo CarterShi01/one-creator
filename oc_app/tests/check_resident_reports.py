@@ -7,7 +7,10 @@ from pathlib import Path
 import tempfile
 
 from oc_app.bootstrap.storage import storage_runtime
-from oc_app.modules.resident.adapters import ReportedResidentProvider, SqlResidentReportRepository
+from oc_app.modules.resident.adapters import (
+    ReportedResidentProvider, SqlResidentReportRepository,
+    reported_provider_configurations,
+)
 from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from oc_app.modules.resident.domain import automation_ref, connection_ref, run_ref
 
@@ -158,6 +161,24 @@ async def exercise() -> None:
             assert "sequence conflict" in str(error)
         else:
             raise AssertionError("same generation accepted different evidence")
+
+        configured_reports = SqlResidentReportRepository(
+            factory=runtime.relational,
+            configured_bindings=(("resident-provider://muse", "muse-cloud-host"),),
+        )
+        configured = reported_provider_configurations(
+            configured_reports, clock=lambda: "2026-10-27T03:06:00Z", raw='''[
+              {"id":"muse","display_name":"Muse","ttl_seconds":86400,
+               "offers":["automation.schedule","computer.browser"],
+               "reporter_principal_ids":["muse-cloud-host"]}
+            ]''',
+        )
+        assert configured[0].registration.descriptor.provider_ref == "resident-provider://muse"
+        assert configured[0].reporter_principal_ids == ("muse-cloud-host",)
+        assert configured_reports.bound("resident-provider://muse", "muse-cloud-host") is True
+        configured_view = await configured[0].registration.descriptor.describe()
+        assert configured_view["state"] == "declared"
+        assert configured_view["freshness"]["ttl_seconds"] == 86_400
 
 
 def main() -> int:

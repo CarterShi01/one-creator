@@ -77,6 +77,16 @@ import { relaySpeech } from "./speech.js";
 import { relayNotifications } from "./notifications.js";
 import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
 import { mobileNextWorkPage } from "./mobile-next.js";
+import {
+  acceptResidentAutomationAction,
+  residentActionCall,
+  residentAutomation,
+  residentAutomationPage,
+  residentConnectionsPage,
+  residentRunOutput,
+  residentRunPage,
+  validResidentRef,
+} from "./resident.js";
 
 /**
  * The cockpit panel service: one of two services, the other being `gateway/`, the
@@ -1673,6 +1683,93 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     ));
   }
 
+  if (req.method === "GET" && path === "/api/resident/manifest") {
+    return send(res, 200, await fetchOcApp(
+      "/v1/resident/manifest", tunnelAs(principal),
+    ));
+  }
+
+  if (req.method === "GET" && path === "/api/resident/automations") {
+    try {
+      const [providers, automations] = await Promise.all([
+        fetchOcApp("/v1/resident/providers", tunnelAs(principal)),
+        fetchOcApp("/v1/resident/automations?limit=500", tunnelAs(principal)),
+      ]);
+      return send(res, 200, residentAutomationPage(providers, automations));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "resident_automations_unavailable" });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/resident/automation") {
+    const ref = url.searchParams.get("ref") ?? "";
+    if (!validResidentRef(ref, "resident-automation")) return send(res, 400, { error: "invalid_automation_ref" });
+    try {
+      const raw = await fetchOcApp(
+        `/v1/resident/automation?automation_ref=${encodeURIComponent(ref)}`,
+        tunnelAs(principal),
+      );
+      const automation = residentAutomation(raw);
+      return automation ? send(res, 200, automation) : send(res, 404, { error: "not_found" });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "resident_automation_unavailable" });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/resident/automation-runs") {
+    const ref = url.searchParams.get("automation_ref") ?? "";
+    if (!validResidentRef(ref, "resident-automation")) return send(res, 400, { error: "invalid_automation_ref" });
+    try {
+      const raw = await fetchOcApp(
+        `/v1/resident/automation-runs?automation_ref=${encodeURIComponent(ref)}&limit=50`,
+        tunnelAs(principal),
+      );
+      return send(res, 200, residentRunPage(raw, ref));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "resident_runs_unavailable" });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/resident/automation-run-output") {
+    const ref = url.searchParams.get("run_ref") ?? "";
+    const outputRef = url.searchParams.get("output_ref") ?? "primary";
+    if (!validResidentRef(ref, "resident-run") || !outputRef || outputRef.length > 256) {
+      return send(res, 400, { error: "invalid_run_output_ref" });
+    }
+    try {
+      const raw = await fetchOcApp(
+        `/v1/resident/automation-run-output?run_ref=${encodeURIComponent(ref)}&output_ref=${encodeURIComponent(outputRef)}&byte_budget=262144`,
+        tunnelAs(principal),
+      );
+      const output = residentRunOutput(raw);
+      return output ? send(res, 200, output) : send(res, 404, { error: "not_found" });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "resident_run_output_unavailable" });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/resident/connections") {
+    try {
+      const [providers, connections] = await Promise.all([
+        fetchOcApp("/v1/resident/providers", tunnelAs(principal)),
+        fetchOcApp("/v1/resident/connections?limit=500", tunnelAs(principal)),
+      ]);
+      return send(res, 200, residentConnectionsPage(providers, connections));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 502, { error: "resident_connections_unavailable" });
+    }
+  }
+
   if (req.method === "POST" && path === "/api/information/process") {
     if (!hasPermission(principal, "information.manage")) {
       return send(res, 403, { error: "permission_required", permission: "information.manage" });
@@ -1681,6 +1778,48 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 201, await postOcApp(
       "/v1/information/process", { event_id: String(body.event_id ?? "") }, tunnelAs(principal),
     ));
+  }
+
+  if (req.method === "POST" && path === "/api/resident/automation/action") {
+    const checked = acceptResidentAutomationAction(await readBody(req));
+    if (!checked.ok) return send(res, 400, { error: "invalid_resident_automation_action", detail: checked.reason });
+    const idempotencyKey = `cockpit-resident-${Date.now()}-${randomBytes(8).toString("hex")}`;
+    const call = residentActionCall(checked.value, idempotencyKey);
+    try {
+      const raw = await postOcApp(call.path, call.body, tunnelAs(principal)) as Record<string, unknown>;
+      if (raw.ok === false) {
+        const detail = raw.error != null && typeof raw.error === "object" && !Array.isArray(raw.error)
+          ? String((raw.error as Record<string, unknown>).message ?? (raw.error as Record<string, unknown>).code ?? "Resident Provider rejected the action")
+          : "Resident Provider rejected the action";
+        return send(res, 422, { error: "rejected_by_resident_provider", detail });
+      }
+      const projected = residentAutomation(raw);
+      const automationRef = projected?.ref
+        ?? (typeof raw.automation_ref === "string" ? raw.automation_ref : call.targetRef);
+      if (!validResidentRef(automationRef, "resident-automation")) {
+        return send(res, 502, { error: "resident_action_missing_automation_ref" });
+      }
+      const audit = await appendAudit({
+        receipt_id: `resident:${checked.value.action}:${Date.now()}`,
+        type: "change",
+        timestamp: new Date().toISOString(),
+        actor: "cockpit",
+        target_refs: [automationRef],
+        outcome: "applied",
+        evidence_refs: ["oc-app://resident"],
+      }, principal);
+      return send(res, 200, {
+        ok: true,
+        state: typeof raw.state === "string" ? raw.state : null,
+        automation_ref: automationRef,
+        ...(projected ? { automation: projected } : {}),
+        audit,
+      });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, error.detail);
+      return send(res, 422, { error: "resident_action_failed", detail: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   const experienceRoute = req.method === "GET" ? {

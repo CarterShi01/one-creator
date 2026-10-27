@@ -1,12 +1,17 @@
 ---
 doc: design
 title: "Configurable Agent adapters and resident sessions"
-status: draft
+status: current
 summary: "One Host, a shared adapter catalog, and Provider-owned sessions."
+canon_ref: runtime
 last_reconciled: "2026-10-27"
 ---
 
 # Agent adapters and resident sessions
+
+Terminology: [Host](../glossary.md#host), [Hand](../glossary.md#hand),
+[Adapter](../glossary.md#adapter), [Runtime Provider](../glossary.md#runtime-provider),
+[principal](../glossary.md#principal), and [authority](../glossary.md#authority).
 
 ## Boundaries
 
@@ -77,46 +82,6 @@ session with zero output/usage is not an execution pass. Runtime auth, company
 policy, directory trust and tool approvals remain explicit gates. Do not enable
 Project automation merely by enabling a Host or installing an adapter.
 
-## Initial validation (2026-10-22)
-
-- Local adapter, pinned-extra preparation/upgrade, Host lifecycle, MCP, panel,
-  HTTP authorization and App/Worker Machine-admission tests pass.
-- Copilot SDK 1.0.25 and its official matching runtime 1.0.102 were installed
-  in the pinned Omnigent environment. Existing Host PID 44369 was preserved.
-- Official Provider login refresh succeeded and the Provider reported the Host
-  online. This does not establish Copilot authorization or entitlement.
-- The official Copilot SDK reported `isAuthenticated=False`. A browser login
-  attempt timed out awaiting user authorization. No resident Copilot Session or
-  model turn has been created; two-process/two-turn acceptance remains pending.
-- The pinned Host gate recognizes Omnigent-configured Copilot credentials,
-  supported environment credentials, or an official `gh` login. It does not
-  currently recognize Copilot CLI-only login in its readiness probe. Completing
-  CLI login alone must not be advertised as sufficient for this Host version.
-- The common minimal bundle does not provision Project/Team equipment or copy
-  an IDE conversation. Task-linked execution retains the existing OC
-  materialization/admission path. Native tool auditing and permission behavior
-  remain the pinned Provider's contract, not an OC parity guarantee.
-
-## Live validation (2026-10-27)
-
-- The existing Windows official `gh` login (`kexingshi_microsoft`) authenticated
-  the SDK and listed 15 models. A tool-disabled CLI canary in an empty temporary
-  directory returned its random marker exactly, exit 0.
-- A create-only WSL `gh` symlink points to the already installed Windows official
-  GitHub CLI. The upstream Host resolves credentials through its own `gh auth token`
-  integration. No IDE tokens were read, no token copied to a new file, and no Host
-  service definition changed. A user-service process verified this interop path.
-  This is local environment setup, not a universal cross-OS adapter policy.
-- Default `linux_bwrap` setup initially failed because bubblewrap was absent.
-  Ubuntu's bubblewrap 0.6.1-1ubuntu0.3 was installed in a user-owned dependency
-  directory; namespace execution passed. Sandboxing was not disabled.
-- Host `8246dfd7de284fb784618ca06518c8f7`, PID 374414, created Session
-  `b1437604efbb47a89c87e2d303dbf751` with harness `copilot` in a neutral empty
-  directory. First assistant output was `FIRST-ACK-7426`. After the first controller
-  exited, an independent process sent a second message and received the remembered
-  marker `RESIDENT-ORBIT-7426`. Both outputs were read back from Provider items;
-  status returned idle, runner/Host online, and last_task_error null.
-- No company repository or Project automation was enabled. Usage fields remain
-  null; accounting, long-lived refresh/reboot recovery, and organizational licensing
-  compliance are not implied by this canary. Publishing the shared Client/Team/UI
-  catalog is separate from the verified local execution capability.
+Code anchors: `hands/adapters/catalog.py:1`, `hands/adapters/agents.json:1`,
+`distribution/client/agent_runtime.py:1`, `distribution/client/omnigent_host.py:1`, and
+`hands/providers/omnigent/provider.py:1`.

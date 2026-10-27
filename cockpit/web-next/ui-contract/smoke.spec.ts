@@ -557,7 +557,7 @@ test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its
 test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
   await page.goto("/?v=automation");
   await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
-  await expect(page).toHaveURL(/job=daily-review/);
+  await expect(page).toHaveURL(/job=resident-automation/);
   await page.getByText("任务意图", { exact: true }).click();
   await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
   await page.locator(".oc-m7-run-history > div > button").click();
@@ -565,20 +565,20 @@ test("M7 Automation reads bodies on demand and returns an action receipt", async
   await page.getByRole("button", { name: "立即运行" }).click();
   await expect(page.getByRole("alertdialog", { name: "确认自动化动作" })).toBeVisible();
   await page.getByRole("button", { name: "确认立即运行" }).click();
-  await expect(page.getByText(/receipt cron-cron.run/)).toBeVisible();
+  await expect(page.getByText(/receipt resident-start/)).toBeVisible();
 });
 
 test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
   await page.goto("/?v=onboarding&system=integrations");
   await expect(page).toHaveURL(/v=onboarding&system=integrations/);
-  for (const group of ["处理能力", "入站连接", "Agent 工具面", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
+  for (const group of ["Provider 能力", "入站连接", "应用与工具连接", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
   await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /OC App · Contexture/ }).click();
-  await expect(page).toHaveURL(/capability=connection%3Aoc-app/);
-  await expect(page.getByText("Information Hermes", { exact: true }).last()).toBeVisible();
+  await expect(page).toHaveURL(/capability=resident-connection/);
+  await expect(page.getByText("Hermes", { exact: true }).last()).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Information Hermes", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("Hermes", { exact: true }).last()).toBeVisible();
   await page.goBack();
   await expect(page).not.toHaveURL(/capability=/);
 });
@@ -657,8 +657,8 @@ test("M7 Automation create validates required fields and exposes its audit recei
   await create.getByLabel("任务名称 *").fill("周复盘");
   await create.getByLabel("每周一 09:30").check();
   await create.getByLabel("希望它完成什么 *").fill("总结本周判断与证据。");
-  await create.getByRole("button", { name: "创建并交给 Cron" }).click();
-  await expect(page.getByText(/receipt cron-cron.create/)).toBeVisible();
+  await create.getByRole("button", { name: "创建自动化" }).click();
+  await expect(page.getByText(/receipt resident-create/)).toBeVisible();
   await expect(page.locator(".oc-m7-job-index > button").filter({ hasText: "周复盘" })).toBeVisible();
 });
 
