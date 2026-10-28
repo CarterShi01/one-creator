@@ -41,7 +41,10 @@ from ..modules.authorization.application import AuthorizationService
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
-from ..modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository, JsonTeamOpsRepository
+from ..modules.team.adapters import (
+    ContextureProfileCatalog, ExpertNetProfileCatalog, JsonDraftRepository,
+    JsonTeamOpsRepository, expertcompose_catalog_loader, published_blueprint_loader,
+)
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
 from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
 from ..modules.team.providers.discovery import DiscoverySources
@@ -221,12 +224,41 @@ class ApplicationServices:
             actor_ref=lambda: self.caller().ref,
             on_project_created=self._on_project_created,
         )
-        team_catalog = ContextureProfileCatalog(
-            profiles=team_declarations.profile_descriptors,
-            hands=team_declarations.hand_descriptors,
-            profile_body=team_declarations.profile_body,
-            skill_body=team_declarations.skill_body,
-        )
+        expertcompose_url = os.environ.get("OC_EXPERTCOMPOSE_URL", "").strip()
+        expertcompose_release = os.environ.get("OC_EXPERTCOMPOSE_RELEASE_ID", "").strip()
+        expertcompose_scope = os.environ.get("OC_EXPERTCOMPOSE_SCOPE_REF", "").strip()
+        expertcompose_manifest = os.environ.get(
+            "OC_EXPERTCOMPOSE_RELEASE_MANIFEST", ""
+        ).strip()
+        if expertcompose_url:
+            if not expertcompose_release or not expertcompose_scope:
+                raise ValueError(
+                    "OC_EXPERTCOMPOSE_RELEASE_ID and OC_EXPERTCOMPOSE_SCOPE_REF are required "
+                    "with OC_EXPERTCOMPOSE_URL"
+                )
+            team_catalog = ExpertNetProfileCatalog(
+                blueprint=expertcompose_catalog_loader(
+                    base_url=expertcompose_url,
+                    release_id=expertcompose_release,
+                    scope_refs=(expertcompose_scope,),
+                    token=os.environ.get("OC_EXPERTCOMPOSE_TOKEN", ""),
+                    timeout=float(os.environ.get("OC_EXPERTCOMPOSE_TIMEOUT_SECONDS", "5")),
+                    retries=int(os.environ.get("OC_EXPERTCOMPOSE_RETRIES", "2")),
+                ),
+                hands=team_declarations.hand_descriptors,
+            )
+        elif expertcompose_manifest:
+            team_catalog = ExpertNetProfileCatalog(
+                blueprint=published_blueprint_loader(expertcompose_manifest),
+                hands=team_declarations.hand_descriptors,
+            )
+        else:
+            team_catalog = ContextureProfileCatalog(
+                profiles=team_declarations.profile_descriptors,
+                hands=team_declarations.hand_descriptors,
+                profile_body=team_declarations.profile_body,
+                skill_body=team_declarations.skill_body,
+            )
         from ..modules.team.adapters.sql_state import TeamSession
         team_session = TeamSession(self.relational)
         self.team_api = TeamApplication(
