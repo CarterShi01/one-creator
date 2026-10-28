@@ -6,13 +6,14 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, privacy, manifestSource, nginx, canonicalNginx, edgeBootstrap, installer, rollback, assetNames] = await Promise.all([
+const [index, privacy, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
   readFile(new URL("dist/site.webmanifest", root), "utf8"),
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
   readFile(new URL("operations/bootstrap-edge.sh", root), "utf8"),
+  readFile(new URL("../cockpit/web-next/public/sw.js", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
@@ -22,6 +23,7 @@ const homeAsset = assetNames.find((name) => /^home-.*\.js$/.test(name));
 assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 const manifest = JSON.parse(manifestSource);
+const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
 assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
@@ -61,6 +63,8 @@ assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduc
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
 assert(edgeBootstrap.includes("https://contextoctopus.com/app"), "canonical bootstrap does not smoke the application entry");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
+assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
+assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), "service worker and unified edge disagree on application-root query keys");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");

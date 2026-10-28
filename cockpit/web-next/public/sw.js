@@ -1,5 +1,14 @@
 const CACHE = "oc-mobile-shell-v2";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/favicon.svg", "/app-icon-192.png", "/app-icon-512.png"];
+const APP_ROOT_QUERY_KEYS = new Set([
+  "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session",
+  "project", "task", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "obj", "dim",
+  "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion",
+  "root", "path", "today_view", "act", "f", "mode", "msg", "lens", "team_area", "division", "team_node",
+  "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note",
+  "system", "source", "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view",
+  "runtime_resource", "seed", "sel", "omnigent_auth", "oidc_resume", "setup",
+]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,9 +21,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request; const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  const publicRoot = request.mode === "navigate" && url.pathname === "/" && ![...url.searchParams.keys()].some((key) => [
-    "v", "assistant", "today_view", "act", "f", "mode", "msg", "omnigent_auth", "oidc_resume", "setup",
-  ].includes(key));
+  const publicRoot = request.mode === "navigate" && url.pathname === "/"
+    && ![...url.searchParams.keys()].some((key) => APP_ROOT_QUERY_KEYS.has(key));
   if (publicRoot || url.pathname === "/privacy.html" || url.pathname.startsWith("/contextoctopus/")) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));

@@ -289,6 +289,10 @@ test("mobile Web app is installable and never caches Authority API responses", a
   expect(worker).toContain('url.pathname.startsWith("/api/")');
   expect(worker).toContain('url.pathname === "/privacy.html"');
   expect(worker).toContain('url.pathname.startsWith("/contextoctopus/")');
+  expect(worker).toContain('"kind"');
+  expect(worker).toContain('"project"');
+  expect(worker).toContain('"runtime_resource"');
+  expect(worker).toContain("APP_ROOT_QUERY_KEYS.has(key)");
   expect(worker).toContain('addEventListener("push"');
   expect(worker).toContain('addEventListener("notificationclick"');
   expect(worker).toContain('addEventListener("notificationclose"');
