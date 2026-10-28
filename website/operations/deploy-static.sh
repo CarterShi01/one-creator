@@ -16,7 +16,8 @@ command -v ssh >/dev/null 2>&1 || { echo "ssh is required" >&2; exit 1; }
 command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
 
 cd "$HERE"
-npm ci
+npm ci --ignore-scripts
+npm audit --audit-level=high
 npm run build
 test -f dist/index.html
 test -f dist/privacy.html
