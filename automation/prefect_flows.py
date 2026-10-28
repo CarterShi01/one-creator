@@ -26,6 +26,7 @@ from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
 from prefect.states import Cancelled
 
+from .policies.execution import human_wait_key
 from .repository import AutomationAttemptRepository
 from .runtime import build_automation_application, build_automation_control_application
 
@@ -40,6 +41,24 @@ def _messages(app):
     if reporter is None:
         raise RuntimeError("Automation Message reporter is unavailable")
     return reporter
+
+
+def _suspend_human_wait(attempt_id: str, session: dict) -> None:
+    """Suspend this execution; a silent duplicate-key no-op is not a pause."""
+    run = get_run_context().flow_run
+    state = getattr(run, "state", None)
+    state_type = getattr(getattr(state, "type", None), "value", getattr(state, "type", None))
+    state_id = getattr(state, "id", None)
+    if state_type != "RUNNING" or not state_id:
+        raise RuntimeError("HITL suspension requires the current Prefect RUNNING state")
+    suspend_flow_run(timeout=None, key=human_wait_key(
+        attempt_id, session, running_state_id=str(state_id),
+    ))
+    # Real Prefect suspensions exit via Pause (BaseException). Returning means
+    # the orchestrator did not suspend this execution, e.g. a consumed key.
+    # Fail into the existing bounded retry path; never keep polling a blocked
+    # Attempt as a ghost RUNNING flow or create a replacement Session here.
+    raise RuntimeError("Prefect returned without suspending the active human wait")
 
 
 def configured_projects(value: str | None = None) -> tuple[str, ...]:
@@ -234,9 +253,12 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # elicitation has cleared.  This guard handles an early manual
             # Prefect resume without making a second Session.
             _messages(app).waiting(resumed)
-            suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
+            _suspend_human_wait(attempt_id, resumed["session"])
         else:
-            _messages(app).resolve_waiting(resumed)
+            if resumed["signal"] == "stale":
+                return resumed
+            if resumed["signal"] != "human_control":
+                _messages(app).resolve_waiting(resumed)
 
     started = time.monotonic()
     interval = max(0.5, min(float(poll_seconds), 30.0))
@@ -289,13 +311,10 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # an unattended Agent suspended.  A failed publish escapes this
             # flow and is retried with the same source event identity.
             _messages(app).waiting(observed)
-            app.block(attempt_id, "Omnigent Session requires human input")
-            suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
-            # A suspended deployment restarts from the top when resumed; this
-            # line is reached only by execution engines that preserve frames.
-            resumed = app.resume(attempt_id)
-            if resumed["signal"] != "waiting_human":
-                _messages(app).resolve_waiting(resumed)
+            blocked = app.block(attempt_id, "Omnigent Session requires human input")
+            if blocked["signal"] == "human_control":
+                continue
+            _suspend_human_wait(attempt_id, observed["session"])
         if time.monotonic() - started > maximum:
             return app.block(attempt_id, "automation observation timeout")
         time.sleep(interval)
@@ -404,7 +423,7 @@ def reconcile_human_waits() -> dict:
             ),
             limit=200,
         )
-        checked = resumed = blocked_published = blocked_resolved = 0
+        checked = resumed = resume_rejected = blocked_published = blocked_resolved = 0
         for run in paused:
             if TAG not in set(run.tags or ()):
                 continue
@@ -418,7 +437,13 @@ def reconcile_human_waits() -> dict:
             if observed["signal"] == "waiting_human":
                 _messages(app).waiting(observed)
                 continue
-            client.resume_flow_run(UUID(str(run.id)))
+            if observed["signal"] == "human_control":
+                continue
+            result = client.resume_flow_run(UUID(str(run.id)))
+            status = getattr(result, "status", "")
+            if str(getattr(status, "value", status)).upper() not in {"ACCEPT", "ACCEPTED"}:
+                resume_rejected += 1
+                continue
             _messages(app).resolve_waiting(observed)
             resumed += 1
     # Reconcile only the newest Attempt for each Task.  Older Attempts are
@@ -448,6 +473,7 @@ def reconcile_human_waits() -> dict:
         else:
             blocked_resolved += len(_messages(app).resolve_blocked(observed))
     return {"checked": checked, "resumed": resumed, "transitions": transitions,
+            "resume_rejected": resume_rejected,
             "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
 
 

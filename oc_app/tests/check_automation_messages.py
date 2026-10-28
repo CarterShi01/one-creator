@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from automation.messages import AutomationMessages
@@ -71,6 +72,7 @@ class FlowApp:
 
     def block(self, attempt_id, reason):
         self.events.append("block")
+        return observation()
 
 
 class StopAtSuspend(Exception):
@@ -85,7 +87,9 @@ def _flow_order(*, fail_publish: bool) -> list[str]:
         events.append("suspend")
         raise StopAtSuspend()
 
-    context = type("Context", (), {"flow_run": type("Run", (), {"id": "flow-1"})()})()
+    context = SimpleNamespace(flow_run=SimpleNamespace(
+        id="flow-1", state=SimpleNamespace(type="RUNNING", id="running-state-1"),
+    ))
     with patch.object(prefect_flows, "build_automation_application", return_value=app), \
             patch('oc_app.bootstrap.storage.configure_storage', return_value=(None, type('CheckedRuntime', (), {'check': lambda self: None})())), \
             patch.object(prefect_flows, "get_run_context", return_value=context), \

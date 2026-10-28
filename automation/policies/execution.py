@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 
 AUTOMATION_EXECUTION_POLICY = {
     "policy_id": "oc.automation.task-turn",
@@ -25,6 +28,28 @@ def session_signal(session: dict, usage: dict) -> str:
     return "turn_complete" if completed_turn else "running"
 
 
+def human_wait_key(attempt_id: str, session: dict, *, running_state_id: str) -> str:
+    """Identify a live wait within one authoritative Prefect RUNNING state.
+
+    Prefect consumes pause keys for the lifetime of the flow. Different pending
+    requests must not share a key. An early manual resume must also be able to
+    pause the *same* unresolved request again: Prefect does not increment
+    run_count on resume, but creates a new RUNNING state id. Never use a random
+    key or timestamps from polling, which would defeat same-state idempotency.
+    """
+    session_ref = session.get("ref")
+    refs = session.get("pending_elicitation_refs")
+    identities = (attempt_id, session_ref, running_state_id)
+    if any(not isinstance(value, str) or not value.strip() for value in identities):
+        raise ValueError("human wait requires Attempt, Session and RUNNING state identity")
+    if (not isinstance(refs, (list, tuple)) or not refs
+            or any(not isinstance(value, str) or not value.strip() for value in refs)):
+        raise RuntimeError("human wait has no stable opaque reference")
+    payload = [attempt_id, session_ref, sorted(set(refs)), running_state_id]
+    digest = hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+    return f"oc-work-hitl-v2-{digest}"
+
+
 def recovery_message(missing: list[str], *, execution_ref: str) -> str:
     return (
         "Your previous automatic turn ended before publishing all required Task "
@@ -37,4 +62,5 @@ def recovery_message(missing: list[str], *, execution_ref: str) -> str:
     )
 
 
-__all__ = ["AUTOMATION_EXECUTION_POLICY", "recovery_message", "session_signal"]
+__all__ = ["AUTOMATION_EXECUTION_POLICY", "human_wait_key", "recovery_message",
+           "session_signal"]
