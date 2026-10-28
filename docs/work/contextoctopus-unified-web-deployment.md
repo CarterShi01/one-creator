@@ -50,7 +50,11 @@ The unified-entry sequence is recorded in these reviewable commits:
 - `1a8d7c92` — stop unpausable motion, mark decorative graphics correctly,
   and meet the 24 px minimum touch-target size;
 - `3f07c5c0` — give the public and compatibility documents identical security
-  headers, establish HSTS, and remove duplicate cache directives.
+  headers, establish HSTS, and remove duplicate cache directives;
+- `fed20364` — make the future canonical TLS host compose the same website and
+  Cockpit includes without reintroducing an `/assets` collision;
+- `54394447` — align the Cockpit Service Worker application-query allowlist
+  with the edge so every historical deep link has the same offline owner.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
@@ -65,7 +69,7 @@ The public edge points to these immutable releases:
   -> releases/20261028T204233Z-1a8d7c92a35b
 
 /var/www/oc-cockpit-next/current
-  -> releases/7db6a47b-20261028T195305Z
+  -> releases/54394447-20261028T205112Z
 ```
 
 Earlier releases remain available. The deployment did not prune or overwrite
@@ -152,6 +156,10 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
 - the focused Cockpit UI contract set accounted for 83 passing scenarios after
   updating one stale owner-preview fixture to the current membership contract;
   no test was skipped, weakened, or deleted.
+- after aligning offline deep-link ownership, Cockpit lint, architecture and
+  CSS-token gates passed, as did all 17 focused core UI contracts; the website
+  release gate now mechanically compares every edge application-query key with
+  the Service Worker allowlist.
 
 ### Public route and security checks
 
@@ -187,7 +195,7 @@ The public release was reviewed with a real headless Chromium instance at
 - homepage layout, hierarchy, product explanation, pricing path, and control
   room visual were reviewed from screenshots;
 - the `Open app` journey landed on the deployed Cockpit revision
-  `7db6a47b-20261028T195305Z`;
+  `54394447-20261028T205112Z`;
 - browser Back restored the public page;
 - no horizontal overflow appeared at either viewport;
 - mobile navigation opened cleanly, Escape closed it, and focus returned to
@@ -200,6 +208,11 @@ The public release was reviewed with a real headless Chromium instance at
 - historical query routes reached Cockpit without losing their query;
 - the legacy reset fragment reached the real recovery form and removed the
   sensitive fragment after consumption;
+- with the deployed Service Worker controlling the browser, an offline
+  `/?kind=team` navigation returned the explicit Cockpit offline document and
+  preserved its URL, while an offline `/?utm_source=...` website navigation
+  remained outside the Worker and produced the browser's ordinary network
+  error; reconnecting restored the public homepage;
 - the expert selector no longer rotates or animates indefinitely: Claude stays
   selected until the user deliberately chooses another agent, and the short
   handoff signal plays once;
@@ -245,3 +258,6 @@ certificate issuance are available, the route architecture does not change:
    fallback only after the canonical release is stable.
 
 No product or repository merger is required for that domain cutover.
+The canonical template and bootstrap smoke now enforce `/`, `/privacy.html`,
+`/app`, a historical query deep link, and the `www` redirect before declaring
+the cutover successful.
