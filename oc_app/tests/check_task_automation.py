@@ -442,8 +442,11 @@ def check() -> None:
             now=datetime(2026, 8, 30, 0, 0, tzinfo=timezone.utc),
         )
     assert MAINTENANCE_TAGS == {"oc-work-dispatcher", "oc-work-reconciler"}
-    assert recovery == {"checked": 3, "cancelled": 1}
-    assert retired == [("00000000-0000-0000-0000-000000000010", "CANCELLED", True)]
+    assert recovery == {"checked": 3, "cancelled": 2}
+    assert retired == [
+        ("00000000-0000-0000-0000-000000000010", "CANCELLED", True),
+        ("00000000-0000-0000-0000-000000000011", "CANCELLED", True),
+    ]
 
     # Durable transitional modes close both crash windows: the reconciler can
     # finish a takeover after Prefect was paused and finish a return after

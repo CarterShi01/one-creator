@@ -209,18 +209,22 @@ def reconcile_control_transitions(repository, client) -> dict:
     }
 
 
-def reap_stale_maintenance_runs(*, max_age_seconds: int = 300,
+def reap_stale_maintenance_runs(*, max_age_seconds: int = 0,
                                 now: datetime | None = None) -> dict:
     """Cancel only orphaned dispatcher/reconciler runs after a Worker restart.
 
-    Both maintenance flows have a 120-second timeout.  A five-minute active
-    state cannot be useful work, but can keep the deployment concurrency slot
-    occupied forever after its process disappears.  Business execute-task
-    runs never carry either maintenance tag and are outside this operation.
+    The Compose deployment has one authoritative Worker process. This runs
+    before the new process starts serving deployments, so every older active
+    maintenance run belongs to the previous process and is orphaned. Waiting
+    for an age threshold here is unsafe because startup recovery runs only
+    once: a recent orphan would retain the deployment concurrency slot
+    forever. Business execute-task runs never carry either maintenance tag
+    and are outside this operation. A nonzero threshold remains available to
+    diagnostics that do not run at Worker startup.
     """
 
     current = now or datetime.now(timezone.utc)
-    cutoff = current - timedelta(seconds=max(300, int(max_age_seconds)))
+    cutoff = current - timedelta(seconds=max(0, int(max_age_seconds)))
     checked = cancelled = 0
     with get_client(sync_client=True) as client:
         rows = client.read_flow_runs(
