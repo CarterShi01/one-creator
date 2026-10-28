@@ -27,6 +27,10 @@ npm run verify
 The generated site is entirely static. `dist/` is disposable build output and
 must not be committed.
 
+The public website deliberately does not declare an installable Web Manifest.
+Cockpit owns the product PWA at `/manifest.webmanifest`; the website's scoped
+Manifest file remains only as a compatibility asset for older releases.
+
 ## Configuration
 
 All public destinations are configured at build time:

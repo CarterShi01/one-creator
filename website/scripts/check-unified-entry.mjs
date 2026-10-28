@@ -6,9 +6,10 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, privacy, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, assetNames] = await Promise.all([
+const [index, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
+  readFile(new URL("dist/sitemap.xml", root), "utf8"),
   readFile(new URL("dist/site.webmanifest", root), "utf8"),
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
@@ -29,6 +30,7 @@ assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not 
 assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
 assert(privacy.includes("<style data-bundled-styles>"), "privacy stylesheet is not inlined");
 assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking stylesheet");
+assert(!index.includes('rel="manifest"'), "public website competes with the Cockpit PWA manifest");
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
 assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
 assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
@@ -43,6 +45,8 @@ assert(!homeScript.includes("setInterval"), "homepage starts an unpausable autom
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
 assert(!index.includes("infinite"), "homepage includes an unpausable automatic animation");
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
+assert(privacy.includes('name="robots" content="noindex"'), "privacy indexing policy changed unexpectedly");
+assert(!sitemap.includes("privacy.html"), "noindex privacy notice remains in the sitemap");
 assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
 assert(manifest.start_url === "/", "website manifest does not return to the public product entry");
