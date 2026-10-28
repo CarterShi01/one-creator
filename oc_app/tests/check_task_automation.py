@@ -7,6 +7,7 @@ import os
 import tempfile
 
 from automation import TaskAutomationApplication
+from automation.policies import recovery_message
 from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
     execute_task, reap_stale_maintenance_runs,
@@ -302,6 +303,12 @@ def check() -> None:
     assert incomplete["signal"] == "continuing"
     assert incomplete["missing"] == ["执行发现", "验收通过结论"]
     assert work.task["status"] == "running"
+    recovery_text = recovery_message(
+        incomplete["missing"], execution_ref="work/task-execution",
+    )
+    assert "do not call move-task" in recovery_text
+    assert "do not make done/blocked status" in recovery_text
+    assert "OC-ACCEPTANCE: PASS" in recovery_text
     sessions.continuation_state = "responded"
     incomplete = app.complete(attempt_id)
     assert incomplete["signal"] == "blocked"

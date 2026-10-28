@@ -233,6 +233,8 @@ def check() -> None:
         "demo", "2", "automatic", provider_agent_ref="agent-1", origin="automation",
     )
     assert "unattended automatic execution turn" in automatic_provider.last_intent.initial_message
+    assert "Task lifecycle completion is platform-owned" in automatic_provider.last_intent.initial_message
+    assert "do not call move-task" in automatic_provider.last_intent.initial_message
     assert (
         "do not stop after announcing or describing the next step"
         in automatic_provider.last_intent.initial_message

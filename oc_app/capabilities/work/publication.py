@@ -20,8 +20,13 @@ class TaskPublication(PostProcess):
                 "discoveries that a person or direct dependent Task can use. Record evidence "
                 "against every brief acceptance criterion in acceptance.md. Add the exact "
                 "standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually "
-                "passed. Partial evidence, an out-of-workspace workaround, or a blocker must "
-                "not include that line. Report the actual publication state before finishing."
+                "passed. During automatic execution, judge those criteria from the requested "
+                "deliverable and observable evidence, not from the Task's lifecycle status: "
+                "the automation evidence check owns the later transition to done. Do not call "
+                "move-task, and do not withhold the PASS line merely because the Task is not "
+                "done yet or a direct lifecycle mutation is refused. Partial evidence, an "
+                "out-of-workspace workaround, or a genuine deliverable blocker must not include "
+                "that line. Report the actual publication state before finishing."
             ),
             tools=[ReadTaskContext(), WriteTaskResult(), AppendTaskResult()],
         )

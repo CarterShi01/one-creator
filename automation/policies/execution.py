@@ -62,7 +62,12 @@ def recovery_message(missing: list[str], *, execution_ref: str) -> str:
         f"evidence ({', '.join(missing)}). Continue this same Task now. Call "
         f"Contexture open directly with ref `{execution_ref}` and follow its ACTIVE "
         "instructions and declared Publication contract. Perform and verify the requested "
-        "workspace work; do not merely describe the next step. If completion is "
+        "workspace work; do not merely describe the next step. Judge acceptance only from "
+        "the Task's requested deliverable and observable criteria. In automatic execution, "
+        "Task lifecycle completion is platform-owned: do not call move-task, and do not make "
+        "done/blocked status or a refused lifecycle mutation an acceptance criterion. When "
+        "every requested criterion passes, publish the exact standalone `OC-ACCEPTANCE: PASS` "
+        "line; the automation evidence check will then move the Task to done. If completion is "
         "genuinely impossible or a decision is required, record the blocker and use "
         "Omnigent's native human-interaction flow instead of claiming success."
     )
