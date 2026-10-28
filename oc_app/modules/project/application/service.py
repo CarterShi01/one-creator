@@ -219,17 +219,51 @@ class ProjectApplication:
         return self.list_context(subject_ref, path=path, limit=limit)
 
     def read_resource(self, subject_ref: str, *, ref: str,
-                      byte_budget: int = 262_144) -> dict:
+                      byte_budget: int = 262_144,
+                      tail_bytes: int = 0) -> dict:
+        if type(byte_budget) is not int or not 0 <= byte_budget <= 1_048_576:
+            raise ValueError("byte_budget must be an integer between 0 and 1048576")
+        if type(tail_bytes) is not int or not 0 <= tail_bytes <= 1_048_576:
+            raise ValueError("tail_bytes must be an integer between 0 and 1048576")
+        if tail_bytes > byte_budget:
+            raise ValueError("tail_bytes must not exceed byte_budget")
         slug = self._context_subject(subject_ref, write=False)
         task = self._task_resource(slug, ref)
         if task is None:
-            return self._context_store().read(
-                slug, self._context_path(slug, ref), byte_budget=byte_budget)
-        if self.task_context is None:
-            raise RuntimeError("Task Context Resource storage is unavailable")
-        task_id, path = task
-        value = self.task_context.read(slug, task_id, path, byte_budget=byte_budget)
-        return {**value, "ref": ref, "kind": "document"}
+            value = self._context_store().read(
+                slug, self._context_path(slug, ref),
+                byte_budget=1_048_576 if tail_bytes else byte_budget,
+            )
+        else:
+            if self.task_context is None:
+                raise RuntimeError("Task Context Resource storage is unavailable")
+            task_id, path = task
+            value = self.task_context.read(
+                slug, task_id, path,
+                byte_budget=1_048_576 if tail_bytes else byte_budget,
+            )
+            value = {**value, "ref": ref, "kind": "document"}
+        return self._tail_resource_view(value, tail_bytes) if tail_bytes else value
+
+    @staticmethod
+    def _tail_resource_view(value: dict, tail_bytes: int) -> dict:
+        if value.get("kind") != "document" or not isinstance(value.get("content"), str):
+            raise ValueError("tail_bytes is supported only for text documents")
+        if value.get("truncated"):
+            raise ValueError("Project Resource exceeds the maximum tail-read size")
+        raw = value["content"].encode("utf-8")
+        start = max(0, len(raw) - tail_bytes)
+        content = raw[start:].decode("utf-8", errors="ignore")
+        return {
+            **value,
+            "content": content,
+            "truncated": start > 0,
+            "view": {
+                "mode": "tail",
+                "start_byte": start,
+                "end_byte": len(raw),
+            },
+        }
 
     def write_resource(self, subject_ref: str, *, ref: str, body: str,
                        expected_etag: str | None = None) -> dict:

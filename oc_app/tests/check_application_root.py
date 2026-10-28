@@ -42,7 +42,7 @@ async def check() -> None:
         "project-adoption/finalize-adoption", "project-adoption/abort-adoption",
         "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
-        "work/remove-dependency", "work/archive-task", "work/add-comment",
+        "work/remove-dependency", "work/archive-task", "work/add-comment", "work/list-comments",
         "work/task-attempts",
         "work/planning/context", "work/planning/validate-plan", "work/planning/commit-plan",
         "work/planning/plan-receipt", "work/planning/task-change-evidence",

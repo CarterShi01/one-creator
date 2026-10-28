@@ -25,6 +25,9 @@ from urllib.parse import urlsplit, urlunsplit
 
 from .state.layout import atomic_private_write
 from .connection import ConnectionRegistry
+from .agent_mcp_environment import SERVICE_UNIT as AGENT_MCP_SERVICE_UNIT
+from .agent_mcp_environment import resolve as resolve_agent_mcp
+from .agent_mcp_environment import summary as agent_mcp_summary
 from hands.adapters import adapter, adapters
 
 
@@ -312,6 +315,9 @@ class HostLifecycle:
     run: Run = subprocess.run
     runtime_linker: Callable[[str, str], dict] | None = None
     node_search_roots: tuple[Path, ...] | None = None
+    #: Builds the OC MCP environment installer for this Host, so `leave` can
+    #: take OC's own drop-in with it instead of orphaning a credential copy.
+    agent_mcp: Callable[[], object] | None = None
 
     def _binary(self, *, required: bool = True) -> str | None:
         selected = self.binary_override or shutil.which("omnigent") or shutil.which("omni")
@@ -700,6 +706,17 @@ class HostLifecycle:
         if server:
             self.status(server, sessions=True)
 
+    def _remove_agent_mcp(self) -> None:
+        """Withdraw OC's MCP environment; a missing one is already withdrawn."""
+        if self.agent_mcp is None:
+            return
+        try:
+            self.agent_mcp().remove(restart=False)
+        except (OSError, RuntimeError):
+            # Removal is best-effort during uninstall: the service is going
+            # away anyway, and a hard failure here would strand the receipt.
+            pass
+
     def leave(self, server: str | None, *, force: bool = False) -> Path | None:
         # Never uninstall an unowned pre-existing tool.  The OC receipt is the
         # ownership proof, and upstream auth/data are deliberately preserved.
@@ -712,6 +729,10 @@ class HostLifecycle:
                     stop.append("--force")
                 self._call(stop, check=not force)
             self._call(["host", "disable"], check=False)
+        # Upstream's disable only unlinks its own unit, so OC's drop-in and the
+        # credential copy it points at have to be withdrawn here -- including
+        # when the binary is already gone or --force is skipping failures.
+        self._remove_agent_mcp()
         uv = shutil.which("uv")
         if uv is None:
             raise RuntimeError("uv is required to remove the OC-owned Omnigent tool")
@@ -792,6 +813,11 @@ def _parser() -> argparse.ArgumentParser:
     logs.add_argument("--list", action="store_true")
     repair = sub.add_parser("repair"); repair.add_argument("--server")
     leave = sub.add_parser("leave"); leave.add_argument("--server"); leave.add_argument("--force", action="store_true")
+    for name in ("configure-agent-mcp", "remove-agent-mcp"):
+        agent_mcp = sub.add_parser(name)
+        agent_mcp.add_argument("--service-unit", default=AGENT_MCP_SERVICE_UNIT)
+        if name == "remove-agent-mcp":
+            agent_mcp.add_argument("--no-restart", action="store_true")
     launch = sub.add_parser("launch")
     launch.add_argument("--workspace")
     launch.add_argument("agent")
@@ -809,6 +835,10 @@ def main(argv: list[str] | None = None) -> int:
         binary_override=args.binary,
         runtime_linker=lambda host_ref, machine_ref: link_runtime_host(
             host_ref, machine_ref, client_root=args.client_root,
+        ),
+        agent_mcp=lambda: resolve_agent_mcp(
+            client_root=args.client_root,
+            service_unit=getattr(args, "service_unit", AGENT_MCP_SERVICE_UNIT),
         ),
     )
     try:
@@ -854,6 +884,13 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "repair":
             server = load_server(lifecycle.config_path, args.server) if args.server else None
             lifecycle.repair(source=args.source, server=server)
+        elif args.command == "configure-agent-mcp":
+            assert lifecycle.agent_mcp is not None
+            print(agent_mcp_summary(lifecycle.agent_mcp().configure()))
+        elif args.command == "remove-agent-mcp":
+            assert lifecycle.agent_mcp is not None
+            lifecycle.agent_mcp().remove(restart=not args.no_restart)
+            print("OC MCP environment removed from the Omnigent Host user service.")
         elif args.command == "leave":
             server = None
             try:

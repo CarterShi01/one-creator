@@ -35,7 +35,11 @@ class SessionProvider(Protocol):
     def ensure_initial_message(self, session_ref: str, message: str,
                                delivery_key: str) -> bool: ...
     def ensure_message(self, session_ref: str, message: str,
-                       delivery_key: str) -> str: ...
+                       delivery_key: str, *, reconcile_unmarked: bool = False) -> str: ...
+    def message_state(self, session_ref: str, delivery_key: str) -> str: ...
+    def message_states(self, session_ref: str,
+                       delivery_keys: tuple[str, ...]) -> dict[str, str]: ...
+    def latest_turn_state(self, session_ref: str) -> str: ...
     def get_session(self, ref: str) -> RuntimeSessionView: ...
     def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView: ...
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
@@ -114,13 +118,56 @@ class TaskSessionApplication:
             raise RuntimeError("Omnigent Hands provider lacks recoverable message control")
         state = self.provider.ensure_message(
             binding.provider_session_ref, str(message), str(delivery_key),
+            reconcile_unmarked=True,
         )
-        if state not in {"posted", "pending", "responded"}:
+        if state not in {"posted", "pending", "responded", "failed"}:
             raise RuntimeError("Omnigent message delivery returned an invalid state")
         return {
             "binding": binding.model_dump(mode="json"),
             "delivery_state": state,
         }
+
+    def automatic_delivery_state(
+        self, binding_id: str, *, continuation_keys: tuple[str, ...] = (),
+    ) -> dict:
+        """Read the newest marked automatic turn without copying its content."""
+
+        binding = self.repository.get(str(binding_id))
+        if binding is None:
+            raise KeyError(binding_id)
+        self._authorize(binding.project, "read")
+        if binding.origin != "automation" or binding.released_at is not None:
+            raise PermissionError("only an active automatic Session has a turn marker")
+        reader = getattr(self.provider, "message_state", None)
+        reader_many = getattr(self.provider, "message_states", None)
+        if not callable(reader) and not callable(reader_many):
+            raise RuntimeError("Omnigent Hands provider lacks delivery-state reads")
+        initial_key = hashlib.sha256(json.dumps({
+            "schema": "oc.task-session-intent/1", "provider": self.provider.name,
+            "project": binding.project, "task_id": binding.task_id,
+            "idempotency_key": binding.idempotency_key,
+        }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        candidates = [("continuation", str(key)) for key in continuation_keys]
+        candidates.append(("initial", initial_key))
+        states = (
+            reader_many(binding.provider_session_ref, tuple(key for _, key in candidates))
+            if callable(reader_many)
+            else {key: reader(binding.provider_session_ref, key) for _, key in candidates}
+        )
+        for kind, key in candidates:
+            state = states.get(key)
+            if state not in {"absent", "pending", "responded", "failed"}:
+                raise RuntimeError("Omnigent delivery-state read returned an invalid state")
+            if state != "absent":
+                return {"kind": kind, "delivery_key": key, "state": state}
+        fallback = getattr(self.provider, "latest_turn_state", None)
+        if callable(fallback):
+            state = fallback(binding.provider_session_ref)
+            if state not in {"absent", "pending", "responded", "failed"}:
+                raise RuntimeError("Omnigent latest-turn read returned an invalid state")
+            if state != "absent":
+                return {"kind": "transcript", "delivery_key": initial_key, "state": state}
+        return {"kind": "initial", "delivery_key": initial_key, "state": "absent"}
 
     def activate(self, binding_id: str, expected_revision: int | None = None) -> dict:
         """Opt an attached human Session into the server-owned Task contract."""

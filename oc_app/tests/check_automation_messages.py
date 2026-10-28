@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from automation.messages import AutomationMessages
@@ -71,6 +72,7 @@ class FlowApp:
 
     def block(self, attempt_id, reason):
         self.events.append("block")
+        return observation()
 
 
 class StopAtSuspend(Exception):
@@ -85,7 +87,9 @@ def _flow_order(*, fail_publish: bool) -> list[str]:
         events.append("suspend")
         raise StopAtSuspend()
 
-    context = type("Context", (), {"flow_run": type("Run", (), {"id": "flow-1"})()})()
+    context = SimpleNamespace(flow_run=SimpleNamespace(
+        id="flow-1", state=SimpleNamespace(type="RUNNING", id="running-state-1"),
+    ))
     with patch.object(prefect_flows, "build_automation_application", return_value=app), \
             patch('oc_app.bootstrap.storage.configure_storage', return_value=(None, type('CheckedRuntime', (), {'check': lambda self: None})())), \
             patch.object(prefect_flows, "get_run_context", return_value=context), \
@@ -154,6 +158,34 @@ def main() -> None:
     assert second["message"]["source_event_key"].endswith(":elicit-2")
     assert len(sink.rows) == 2
     reporter.resolve_waiting(observation("elicit-2"))
+
+    current = reporter.waiting(observation("elicit-current"))["message"]
+    historical_observation = {
+        **observation("elicit-old"),
+        "attempt": {
+            **observation()["attempt"],
+            "attempt_id": "pat_" + "b" * 32,
+        },
+    }
+    historical = reporter.waiting(historical_observation)["message"]
+    unknown = sink.publish(
+        source_event_key="waiting:unknown:elicit",
+        message_type="automation.hitl.waiting",
+        summary="unknown",
+        instruction="",
+        evidence_refs=(),
+        subject_refs=("automation://attempt/pat_" + "c" * 32,),
+        occurred_at="2026-09-06T03:00:02Z",
+    )["message"]
+    assert reporter.resolve_stale_waiting(
+        {observation()["attempt"]["attempt_id"]},
+        {observation()["attempt"]["attempt_id"], historical_observation["attempt"]["attempt_id"]},
+        resolved_at="2026-09-06T03:00:03Z",
+    ) == 1
+    assert current["state"] == "open"
+    assert historical["state"] == "resolved"
+    assert unknown["state"] == "open"
+    reporter.resolve_waiting(observation("elicit-current"))
 
     outcome = {
         "attempt": {**observation()["attempt"], "completed_at": "2026-09-06T03:02:00Z"},

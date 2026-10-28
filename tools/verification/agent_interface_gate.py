@@ -69,6 +69,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-work-context", [py, "-m", "oc_app.tests.check_work_context"], 180),
         ("oc-app-task-sessions", [py, "-m", "oc_app.tests.check_task_sessions"], 180),
         ("oc-app-task-automation", [py, "-m", "oc_app.tests.check_task_automation"], 180),
+        ("oc-app-human-wait-cycles", [py, "-m", "oc_app.tests.check_human_wait_cycles"], 180),
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),

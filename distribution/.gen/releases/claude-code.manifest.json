@@ -1,9 +1,9 @@
 {
   "files": 6,
-  "installation_plan_digest": "sha256:d17487b1aaf2081bce643d866031fb0bfce135b2ce01f00ee82ffb4b088839a5",
+  "installation_plan_digest": "sha256:21f8240e9e6aa36eed847ae9b60d243a70dd1bde7686d6ac60b8496ac60f3d7b",
   "schema": "oc.bundle/2",
   "tar": "claude-code.tar.gz",
-  "tar_digest": "sha256:bcd821059f7839f90634da6ef8f6b639d846e34548ea01d1b5c416876272554d",
+  "tar_digest": "sha256:4a6a300aef164a4d67d8982affed518f419d1a8e6de51dbf5b57caef7cf642b1",
   "target": "claude-code",
-  "version": "sha256:23b9e3aff1c906186411b8659118abd28038e3ff12c509a687e359fa8225a91a"
+  "version": "sha256:fa648711ac5efccf176d3cdac7e41e3e3ef3675ab69bca636c9b1c51ce6e4973"
 }

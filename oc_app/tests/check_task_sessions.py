@@ -60,6 +60,9 @@ class Provider:
         self.sessions = {"existing": session("existing")}
         self.intent = {}
         self.deliveries = {}
+        self.responses = set()
+        self.failures = set()
+        self.unmarked_state = "absent"
 
     def find_session_by_intent(self, digest):
         return self.intent.get(digest)
@@ -78,12 +81,27 @@ class Provider:
         self.deliveries[delivery_key] = (session_ref, message)
         return True
 
-    def ensure_message(self, session_ref, message, delivery_key):
+    def ensure_message(self, session_ref, message, delivery_key, *, reconcile_unmarked=False):
         current = self.deliveries.get(delivery_key)
         if current is None:
             self.deliveries[delivery_key] = (session_ref, message)
             return "posted"
         return "pending"
+
+    def message_state(self, session_ref, delivery_key):
+        current = self.deliveries.get(delivery_key)
+        if current is None:
+            return "absent"
+        assert current[0] == session_ref
+        if delivery_key in self.responses:
+            return "responded"
+        return "failed" if delivery_key in self.failures else "pending"
+
+    def message_states(self, session_ref, delivery_keys):
+        return {key: self.message_state(session_ref, key) for key in delivery_keys}
+
+    def latest_turn_state(self, session_ref):
+        return self.unmarked_state
 
     def get_session(self, ref):
         return self.sessions[ref]
@@ -219,6 +237,8 @@ def check() -> None:
         "demo", "2", "automatic", provider_agent_ref="agent-1", origin="automation",
     )
     assert "unattended automatic execution turn" in automatic_provider.last_intent.initial_message
+    assert "Task lifecycle completion is platform-owned" in automatic_provider.last_intent.initial_message
+    assert "do not call move-task" in automatic_provider.last_intent.initial_message
     assert (
         "do not stop after announcing or describing the next step"
         in automatic_provider.last_intent.initial_message
@@ -226,6 +246,8 @@ def check() -> None:
     automatic_binding = next(iter(automatic_repository.rows.values()))
     assert automatic_binding.collaboration_state == "active"
     assert automatic_binding.collaboration_policy["automatic"] is True
+    initial = automatic_app.automatic_delivery_state(automatic_binding.binding_id)
+    assert initial["kind"] == "initial" and initial["state"] == "pending"
     continued = automatic_app.continue_automatic(
         automatic_binding.binding_id, "Continue the Task.", "b" * 64,
     )
@@ -233,6 +255,24 @@ def check() -> None:
     assert automatic_app.continue_automatic(
         automatic_binding.binding_id, "Continue the Task.", "b" * 64,
     )["delivery_state"] == "pending"
+    continuation = automatic_app.automatic_delivery_state(
+        automatic_binding.binding_id, continuation_keys=("b" * 64,),
+    )
+    assert continuation["kind"] == "continuation" and continuation["state"] == "pending"
+    automatic_provider.failures.add("b" * 64)
+    assert automatic_app.automatic_delivery_state(
+        automatic_binding.binding_id, continuation_keys=("b" * 64,),
+    )["state"] == "failed"
+    automatic_provider.failures.clear()
+    automatic_provider.responses.add("b" * 64)
+    assert automatic_app.automatic_delivery_state(
+        automatic_binding.binding_id, continuation_keys=("b" * 64,),
+    )["state"] == "responded"
+    automatic_provider.deliveries.clear()
+    automatic_provider.responses.clear()
+    automatic_provider.unmarked_state = "responded"
+    transcript = automatic_app.automatic_delivery_state(automatic_binding.binding_id)
+    assert transcript["kind"] == "transcript" and transcript["state"] == "responded"
 
     root_provider, root_repository = Provider(), Repository()
     work.dag_role = "root"

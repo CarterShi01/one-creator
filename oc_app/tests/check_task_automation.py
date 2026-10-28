@@ -7,10 +7,12 @@ import os
 import tempfile
 
 from automation import TaskAutomationApplication
+from automation.policies import recovery_message
 from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
     execute_task, reap_stale_maintenance_runs,
     reconcile_control_transitions, reconcile_human_waits,
+    worker_healthcheck,
 )
 from automation.domain import AutomationAttemptBinding
 from datetime import datetime, timezone
@@ -169,6 +171,20 @@ class Repository:
 
 
 def check() -> None:
+    healthy = worker_healthcheck(
+        provider=SimpleNamespace(name="omnigent", list_hosts=lambda: [object()]),
+        prefect_probe=lambda url, timeout: 200,
+    )
+    assert healthy == {"status": "ready", "provider": "omnigent", "hosts": 1}
+    try:
+        worker_healthcheck(
+            provider=SimpleNamespace(name="omnigent", list_hosts=lambda: []),
+            prefect_probe=lambda url, timeout: 503,
+        )
+    except RuntimeError as error:
+        assert "Prefect" in str(error)
+    else:
+        raise AssertionError("worker health accepted an unhealthy Prefect API")
     work, sessions, repository = Work(), Sessions(), Repository()
     controls = []
     host_state = {
@@ -267,12 +283,32 @@ def check() -> None:
 
     sessions.status = "idle"
     assert app.observe(attempt_id)["signal"] == "running"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "pending",
+    }
+    assert app.observe(attempt_id)["signal"] == "running"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "failed",
+    }
+    assert app.observe(attempt_id)["signal"] == "failed"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "responded",
+    }
+    native_complete = app.observe(attempt_id)
+    assert native_complete["signal"] == "turn_complete"
+    assert native_complete["usage"]["total_tokens"] == 0
     sessions.total_tokens = 12
     assert app.observe(attempt_id)["signal"] == "turn_complete"
     incomplete = app.complete(attempt_id)
     assert incomplete["signal"] == "continuing"
     assert incomplete["missing"] == ["执行发现", "验收通过结论"]
     assert work.task["status"] == "running"
+    recovery_text = recovery_message(
+        incomplete["missing"], execution_ref="work/task-execution",
+    )
+    assert "do not call move-task" in recovery_text
+    assert "do not make done/blocked status" in recovery_text
+    assert "OC-ACCEPTANCE: PASS" in recovery_text
     sessions.continuation_state = "responded"
     incomplete = app.complete(attempt_id)
     assert incomplete["signal"] == "blocked"
@@ -341,6 +377,18 @@ def check() -> None:
     assert repaired["task"]["status"] == "blocked"
     assert repaired["session_state"] == "stop_accepted"
     assert repaired_sessions == ["session-2"]
+    retried = repair_app.retry(
+        repair_attempt["attempt_id"],
+        repaired["attempt"]["control_revision"], repair_work.task["revision"],
+        reason="retry after repaired stop",
+    )
+    assert retried["task"]["status"] == "ready"
+    assert retried["previous_attempt"]["control_mode"] == "automation_control"
+    assert retried["previous_attempt"]["control_revision"] == 4
+    assert repair_app.reconcile_operator_stop(repair_attempt["attempt_id"]) == {
+        "reconciled": False, "reason": "not_operator_stopped",
+    }
+    assert repair_work.task["status"] == "ready"
 
     host_state["online"] = False
     try:
@@ -394,8 +442,11 @@ def check() -> None:
             now=datetime(2026, 8, 30, 0, 0, tzinfo=timezone.utc),
         )
     assert MAINTENANCE_TAGS == {"oc-work-dispatcher", "oc-work-reconciler"}
-    assert recovery == {"checked": 3, "cancelled": 1}
-    assert retired == [("00000000-0000-0000-0000-000000000010", "CANCELLED", True)]
+    assert recovery == {"checked": 3, "cancelled": 2}
+    assert retired == [
+        ("00000000-0000-0000-0000-000000000010", "CANCELLED", True),
+        ("00000000-0000-0000-0000-000000000011", "CANCELLED", True),
+    ]
 
     # Durable transitional modes close both crash windows: the reconciler can
     # finish a takeover after Prefect was paused and finish a return after

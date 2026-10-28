@@ -186,7 +186,7 @@ services:
     - OC_OMNIGENT_API_TOKEN=${OC_OMNIGENT_API_TOKEN:-}
     - OC_OMNIGENT_API_TOKEN_FILE=${OC_OMNIGENT_API_TOKEN_FILE-/var/lib/one-creator/storage/providers/omnigent/oc-app-token}
     - OC_OMNIGENT_AUTH_FILE=${OC_OMNIGENT_AUTH_FILE:-}
-    - OC_OMNIGENT_API_TIMEOUT_SECONDS=${OC_OMNIGENT_API_TIMEOUT_SECONDS:-5}
+    - OC_OMNIGENT_API_TIMEOUT_SECONDS=${OC_OMNIGENT_API_TIMEOUT_SECONDS:-30}
     - OC_AUTOMATION_CONCURRENCY=${OC_AUTOMATION_CONCURRENCY:-4}
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/var/lib/one-creator/storage/prefect-client
@@ -204,13 +204,13 @@ services:
       test:
       - CMD
       - python
-      - -c
-      - import urllib.request; urllib.request.urlopen('http://oc-prefect:4200/api/health',
-        timeout=3).read()
-      interval: 15s
-      timeout: 5s
+      - -m
+      - automation.prefect_flows
+      - health
+      interval: 60s
+      timeout: 45s
       retries: 8
-      start_period: 20s
+      start_period: 30s
     restart: on-failure:5
     stop_grace_period: 45s
     networks:

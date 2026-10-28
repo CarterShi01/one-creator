@@ -84,6 +84,7 @@ def check() -> None:
                 "elicitation_id": "elicit-1",
                 "params": {
                     "message": "Codex needs input",
+                    "content_preview": "shell({\"commands\":[{\"identifier\":\"git status --short\"}]})",
                     "ask_user_question": {"questions": [{
                         "id": "framework", "header": "Stack",
                         "question": "Pick a framework", "multiSelect": False,
@@ -129,6 +130,9 @@ def check() -> None:
     assert questions[0].ref == "elicit-1" and questions[0].message == "Pick a framework"
     assert questions[0].choices == ("React", "Vue")
     assert questions[0].input_mode == "single_select"
+    assert questions[0].content_preview == (
+        'shell({"commands":[{"identifier":"git status --short"}]})'
+    )
     assert questions[0].questions[0].as_dict() == {
         "id": "framework", "question": "Pick a framework", "header": "Stack",
         "choices": (
@@ -157,6 +161,7 @@ def check() -> None:
     assert create_body["title"] == "Task"
     assert create_body["labels"] == {"oc.managed": "1", "oc.intent": digest}
     assert create_body["initial_items"] == [] and create_body["host_type"] == "external"
+    assert creator.message_state(created.ref, digest) == "absent"
     assert creator.ensure_initial_message(
         created.ref, "Return only OK", digest,
     ) is True
@@ -182,6 +187,7 @@ def check() -> None:
             "content": [{"type": "input_text", "text": "Return only OK"}],
         }], "has_more": False},
     }), control)
+    assert pending.message_state(created.ref, digest) == "pending"
     assert pending.ensure_message(created.ref, "Return only OK", digest) == "pending"
     responded = provider(FakeTransport({
         "/v1/sessions/session-created/items": {"data": [
@@ -191,7 +197,37 @@ def check() -> None:
             ]},
         ], "has_more": False},
     }), control)
+    assert responded.message_state(created.ref, digest) == "responded"
     assert responded.ensure_message(created.ref, "Return only OK", digest) == "responded"
+    failed = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "error", "text": "harness turn timed out"},
+            {"id": digest[:32], "type": "message", "role": "user", "content": []},
+        ], "has_more": False},
+    }), control)
+    assert failed.message_state(created.ref, digest) == "failed"
+    assert failed.ensure_message(created.ref, "Return only OK", digest) == "failed"
+    recovered = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "message", "role": "assistant", "content": []},
+            {"type": "error", "text": "older transient failure"},
+            {"id": digest[:32], "type": "message", "role": "user", "content": []},
+        ], "has_more": False},
+    }), control)
+    assert recovered.message_state(created.ref, digest) == "responded"
+    unmarked = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "message", "role": "assistant", "content": []},
+            {"id": "server-generated", "type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": "Return only OK"},
+            ]},
+        ], "has_more": False},
+    }), control)
+    assert unmarked.latest_turn_state(created.ref) == "responded"
+    assert unmarked.ensure_message(
+        created.ref, "Return only OK", digest, reconcile_unmarked=True,
+    ) == "responded"
+    assert len(control.calls) == 2, "unmarked recovery must not post a duplicate turn"
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}

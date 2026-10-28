@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:de33c1ac52310f3fc20b7e5ab5e2c33cb07cb9b8f22d3e6645205e971bb8d03d",
+  "content_digest": "sha256:7c8c1e8e93aaa62df4b111728028464df3f2f91aeaa2d2d6335a6cd2968a78a4",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 77,
         "skill": 62,
-        "tool": 366
+        "tool": 367
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -352,6 +352,10 @@
                       },
                       "ref": {
                         "type": "string"
+                      },
+                      "tail_bytes": {
+                        "default": 0,
+                        "type": "integer"
                       }
                     },
                     "required": [
@@ -1928,7 +1932,7 @@
               "roles": [
                 {
                   "description": "Publish reviewable Task findings and acceptance evidence.",
-                  "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. Partial evidence, an out-of-workspace workaround, or a blocker must not include that line. Report the actual publication state before finishing.",
+                  "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
                   "name": "task-result",
                   "post_process": null,
                   "pre_process": null,
@@ -2178,7 +2182,7 @@
                   "roles": [
                     {
                       "description": "Publish reviewable Task findings and acceptance evidence.",
-                      "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. Partial evidence, an out-of-workspace workaround, or a blocker must not include that line. Report the actual publication state before finishing.",
+                      "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
                       "name": "task-result",
                       "post_process": null,
                       "pre_process": null,
@@ -3094,6 +3098,29 @@
               "name": "add-comment",
               "read_only": false,
               "ref": "work/add-comment",
+              "uses": []
+            },
+            {
+              "description": "Read a Task's comments oldest first, with author and time; use it to follow replies.",
+              "input_schema": {
+                "properties": {
+                  "project": {
+                    "type": "string"
+                  },
+                  "task_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "task_id"
+                ],
+                "type": "object"
+              },
+              "kind": "tool",
+              "name": "list-comments",
+              "read_only": true,
+              "ref": "work/list-comments",
               "uses": []
             },
             {

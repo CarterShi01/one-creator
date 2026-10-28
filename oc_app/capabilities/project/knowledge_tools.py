@@ -19,9 +19,13 @@ class ReadProjectResource(Tool):
     def __init__(self) -> None:
         super().__init__(name="read", description="Read one selected Project Resource.", read_only=True)
 
-    async def invoke(self, project: str, ref: str, byte_budget: int = 262_144) -> dict:
+    async def invoke(
+        self, project: str, ref: str, byte_budget: int = 262_144,
+        tail_bytes: int = 0,
+    ) -> dict:
         return services(self).project_api.read_resource(
             f"project://{project}", ref=ref, byte_budget=byte_budget,
+            tail_bytes=tail_bytes,
         )
 
 

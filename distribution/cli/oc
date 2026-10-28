@@ -1477,17 +1477,20 @@ cmd_omnigent() {
       _desired_component omnigent-host absent
       echo "✅ OC 管理的 Omnigent Host 已摘除；Omnigent 登录和 provider 数据按边界保留。"
       ;;
-    login|pair|start|stop|restart|status|logs|repair)
+    login|pair|start|stop|restart|status|logs|repair|configure-agent-mcp|remove-agent-mcp)
       local action="$1"; shift
       _omnigent_call "$action" "$@"
       ;;
     ""|-h|--help)
-      echo "用法:oc omnigent connect|install|login|pair|start|stop|restart|status|logs|repair|leave ..."
+      echo "用法:oc omnigent connect|install|login|pair|start|stop|restart|status|logs|repair|configure-agent-mcp|leave ..."
       echo "  connect --server URL     安装（若缺失）、登录、启动并检查；无需 Project / Task"
       echo "    [--machine machine://REF] 可选：登记到已有 OC Machine，供后续自动化使用"
       echo "  login --server URL       登录 Omnigent Server(认证归 Omnigent 管理)"
       echo "  pair/start [--server URL] [--machine machine://REF] 启动 Host；显式登记 OC Machine"
       echo "  status [--json] [--sessions] 读取脱敏 Host 状态；会话 id/状态需显式开启"
+      echo "  configure-agent-mcp      把 OC MCP 端点与可撤销 mcp Hand 凭据装进 Host 私有环境"
+      echo "                           (先跑 oc mcp register；凭据只从本机读，不接受环境变量)"
+      echo "  remove-agent-mcp [--no-restart] 只撤掉 OC 自己写的环境文件与 drop-in"
       ;;
     *) echo "未知 Omnigent Host 动词:$1" >&2; return 64 ;;
   esac

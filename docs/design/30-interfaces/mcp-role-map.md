@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 77 / 62 / 366 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 77 / 62 / 367 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
@@ -113,7 +113,7 @@ owns: [mcp-role-map]
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Review and adopt local Agent evidence into a Project. | 0 | 0 | 6 |
-| `work` | Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity. | 3 | 0 | 12 |
+| `work` | Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity. | 3 | 0 | 13 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |

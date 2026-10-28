@@ -26,6 +26,7 @@ from prefect.deployments import run_deployment
 from prefect.flow_runs import suspend_flow_run
 from prefect.states import Cancelled
 
+from .policies.execution import human_wait_key
 from .repository import AutomationAttemptRepository
 from .runtime import build_automation_application, build_automation_control_application
 
@@ -42,12 +43,53 @@ def _messages(app):
     return reporter
 
 
+def _suspend_human_wait(attempt_id: str, session: dict) -> None:
+    """Suspend this execution; a silent duplicate-key no-op is not a pause."""
+    run = get_run_context().flow_run
+    state = getattr(run, "state", None)
+    state_type = getattr(getattr(state, "type", None), "value", getattr(state, "type", None))
+    state_id = getattr(state, "id", None)
+    if state_type != "RUNNING" or not state_id:
+        raise RuntimeError("HITL suspension requires the current Prefect RUNNING state")
+    suspend_flow_run(timeout=None, key=human_wait_key(
+        attempt_id, session, running_state_id=str(state_id),
+    ))
+    # Real Prefect suspensions exit via Pause (BaseException). Returning means
+    # the orchestrator did not suspend this execution, e.g. a consumed key.
+    # Fail into the existing bounded retry path; never keep polling a blocked
+    # Attempt as a ghost RUNNING flow or create a replacement Session here.
+    raise RuntimeError("Prefect returned without suspending the active human wait")
+
+
 def configured_projects(value: str | None = None) -> tuple[str, ...]:
     raw = value if value is not None else os.environ.get("OC_AUTOMATION_PROJECTS", "")
     projects = tuple(dict.fromkeys(part.strip() for part in raw.split(",") if part.strip()))
     if any("/" in project for project in projects):
         raise ValueError("OC_AUTOMATION_PROJECTS must contain Project slugs")
     return projects
+
+
+def _prefect_health_status(url: str, timeout: float) -> int:
+    from urllib.request import urlopen
+
+    with urlopen(url, timeout=timeout) as response:
+        return int(response.status)
+
+
+def worker_healthcheck(*, provider=None, prefect_probe=None) -> dict:
+    """Verify the worker's authorities, not merely the Prefect sidecar."""
+
+    from hands.providers.omnigent import configured_hands_provider
+
+    api = os.environ.get("PREFECT_API_URL", "http://127.0.0.1:4200/api").rstrip("/")
+    probe = prefect_probe or _prefect_health_status
+    if probe(f"{api}/health", 3.0) != 200:
+        raise RuntimeError("Prefect API health probe failed")
+    selected = provider or configured_hands_provider()
+    if getattr(selected, "name", None) != "omnigent":
+        raise RuntimeError("automation worker requires the Omnigent Hands provider")
+    hosts = selected.list_hosts()
+    return {"status": "ready", "provider": "omnigent", "hosts": len(hosts)}
 
 
 def attempt_key(project: str, task_id: str, revision: str) -> str:
@@ -167,18 +209,22 @@ def reconcile_control_transitions(repository, client) -> dict:
     }
 
 
-def reap_stale_maintenance_runs(*, max_age_seconds: int = 300,
+def reap_stale_maintenance_runs(*, max_age_seconds: int = 0,
                                 now: datetime | None = None) -> dict:
     """Cancel only orphaned dispatcher/reconciler runs after a Worker restart.
 
-    Both maintenance flows have a 120-second timeout.  A five-minute active
-    state cannot be useful work, but can keep the deployment concurrency slot
-    occupied forever after its process disappears.  Business execute-task
-    runs never carry either maintenance tag and are outside this operation.
+    The Compose deployment has one authoritative Worker process. This runs
+    before the new process starts serving deployments, so every older active
+    maintenance run belongs to the previous process and is orphaned. Waiting
+    for an age threshold here is unsafe because startup recovery runs only
+    once: a recent orphan would retain the deployment concurrency slot
+    forever. Business execute-task runs never carry either maintenance tag
+    and are outside this operation. A nonzero threshold remains available to
+    diagnostics that do not run at Worker startup.
     """
 
     current = now or datetime.now(timezone.utc)
-    cutoff = current - timedelta(seconds=max(300, int(max_age_seconds)))
+    cutoff = current - timedelta(seconds=max(0, int(max_age_seconds)))
     checked = cancelled = 0
     with get_client(sync_client=True) as client:
         rows = client.read_flow_runs(
@@ -234,9 +280,12 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # elicitation has cleared.  This guard handles an early manual
             # Prefect resume without making a second Session.
             _messages(app).waiting(resumed)
-            suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
+            _suspend_human_wait(attempt_id, resumed["session"])
         else:
-            _messages(app).resolve_waiting(resumed)
+            if resumed["signal"] == "stale":
+                return resumed
+            if resumed["signal"] != "human_control":
+                _messages(app).resolve_waiting(resumed)
 
     started = time.monotonic()
     interval = max(0.5, min(float(poll_seconds), 30.0))
@@ -289,13 +338,10 @@ def execute_task(project: str, task_id: str, task_revision: str,
             # an unattended Agent suspended.  A failed publish escapes this
             # flow and is retried with the same source event identity.
             _messages(app).waiting(observed)
-            app.block(attempt_id, "Omnigent Session requires human input")
-            suspend_flow_run(timeout=None, key=f"oc-work-hitl-{attempt_id}")
-            # A suspended deployment restarts from the top when resumed; this
-            # line is reached only by execution engines that preserve frames.
-            resumed = app.resume(attempt_id)
-            if resumed["signal"] != "waiting_human":
-                _messages(app).resolve_waiting(resumed)
+            blocked = app.block(attempt_id, "Omnigent Session requires human input")
+            if blocked["signal"] == "human_control":
+                continue
+            _suspend_human_wait(attempt_id, observed["session"])
         if time.monotonic() - started > maximum:
             return app.block(attempt_id, "automation observation timeout")
         time.sleep(interval)
@@ -398,18 +444,25 @@ def reconcile_human_waits() -> dict:
     repository = app.repository
     with get_client(sync_client=True) as client:
         transitions = reconcile_control_transitions(repository, client)
-        paused = client.read_flow_runs(
+        active = client.read_flow_runs(
             flow_run_filter=FlowRunFilter(
-                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=["PAUSED"])),
+                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=[
+                    "SCHEDULED", "PENDING", "RUNNING", "PAUSED",
+                ])),
             ),
             limit=200,
         )
-        checked = resumed = blocked_published = blocked_resolved = 0
-        for run in paused:
+        checked = resumed = resume_rejected = blocked_published = blocked_resolved = 0
+        active_attempt_ids: set[str] = set()
+        for run in active:
             if TAG not in set(run.tags or ()):
                 continue
             attempt = repository.by_flow_run(str(run.id))
             if attempt is None or not attempt.task_session_binding_id:
+                continue
+            active_attempt_ids.add(attempt.attempt_id)
+            state_type = getattr(getattr(run, "state", None), "type", "PAUSED")
+            if str(getattr(state_type, "value", state_type)).upper() != "PAUSED":
                 continue
             if attempt.control_mode != "automation_control":
                 continue
@@ -418,14 +471,26 @@ def reconcile_human_waits() -> dict:
             if observed["signal"] == "waiting_human":
                 _messages(app).waiting(observed)
                 continue
-            client.resume_flow_run(UUID(str(run.id)))
+            if observed["signal"] == "human_control":
+                continue
+            result = client.resume_flow_run(UUID(str(run.id)))
+            status = getattr(result, "status", "")
+            if str(getattr(status, "value", status)).upper() not in {"ACCEPT", "ACCEPTED"}:
+                resume_rejected += 1
+                continue
             _messages(app).resolve_waiting(observed)
             resumed += 1
     # Reconcile only the newest Attempt for each Task.  Older Attempts are
     # history, not independent actionable work; querying Kanboard once per
     # historical row made this maintenance flow both misleading and slow.
+    recent_attempts = repository.recent(limit=200)
+    stale_waiting_resolved = _messages(app).resolve_stale_waiting(
+        active_attempt_ids,
+        ({attempt.attempt_id for attempt in recent_attempts} if len(active) < 200 else set()),
+        resolved_at=datetime.now(timezone.utc).isoformat(),
+    )
     seen_tasks: set[tuple[str, str]] = set()
-    for attempt in repository.recent(limit=200):
+    for attempt in recent_attempts:
         task_key = (attempt.project, attempt.task_id)
         if task_key in seen_tasks:
             continue
@@ -448,7 +513,9 @@ def reconcile_human_waits() -> dict:
         else:
             blocked_resolved += len(_messages(app).resolve_blocked(observed))
     return {"checked": checked, "resumed": resumed, "transitions": transitions,
-            "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
+            "resume_rejected": resume_rejected,
+            "blocked_published": blocked_published, "blocked_resolved": blocked_resolved,
+            "stale_waiting_resolved": stale_waiting_resolved}
 
 
 def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
@@ -480,7 +547,7 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prefect automation for OC Kanboard Tasks")
-    parser.add_argument("command", choices=("serve", "deploy", "dispatch"))
+    parser.add_argument("command", choices=("serve", "deploy", "dispatch", "health"))
     parser.add_argument("--projects", default=None, help="comma-separated Project slugs")
     parser.add_argument("--interval", type=int, default=15)
     parser.add_argument("--work-pool", default=None)
@@ -490,6 +557,9 @@ def main(argv: list[str] | None = None) -> int:
     _, runtime = configure_storage()
     runtime.check()
     projects = configured_projects(args.projects) if args.projects is not None else None
+    if args.command == "health":
+        print(worker_healthcheck())
+        return 0
     if args.command == "dispatch":
         print(dispatch_ready(list(projects) if projects is not None else None))
         return 0
@@ -517,4 +587,5 @@ __all__ = [
     "active_dispatch_counts", "attempt_key", "configured_projects", "deployments", "dispatch_ready",
     "execute_task", "reap_stale_maintenance_runs", "reconcile_control_transitions",
     "reconcile_human_waits",
+    "worker_healthcheck",
 ]

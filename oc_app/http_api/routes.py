@@ -37,6 +37,7 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/work/dependencies/remove", "work_api", "remove_dependency"),
     ApiRoute("POST", "/v1/work/tasks/archive", "work_api", "archive_task"),
     ApiRoute("POST", "/v1/work/comments", "work_api", "add_comment", 201),
+    ApiRoute("GET", "/v1/work/comments", "work_api", "list_comments"),
     ApiRoute("GET", "/v1/work/attempts", "automation_api", "attempts"),
     ApiRoute("GET", "/v1/runtime-center", "runtime_center_api", "runtime_center"),
     ApiRoute("POST", "/v1/runtime-session/start", "runtime_center_api", "start_project_session", 201),

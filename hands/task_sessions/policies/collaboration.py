@@ -50,7 +50,10 @@ def task_collaboration_message(
             "do not stop after announcing or describing the next step. End the turn only "
             "after the requested work and acceptance evidence are complete, or after raising "
             "an Omnigent native human-interaction request for a decision that is genuinely "
-            "required."
+            "required. Task lifecycle completion is platform-owned in this mode: do not call "
+            "move-task or treat the Task's current lifecycle status as an acceptance criterion. "
+            "Judge the requested deliverable, publish `OC-ACCEPTANCE: PASS` when every observable "
+            "criterion passes, and let the automation evidence check move the Task to done."
         )
     if str(task.get("description") or "").strip():
         lines.extend(("", str(task["description"]).strip()))

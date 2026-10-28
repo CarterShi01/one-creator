@@ -61,6 +61,31 @@ class AutomationMessages:
             resolved_at=resolved_at or str(attempt.get("updated_at") or ""),
         ) for message in open_messages)
 
+    def resolve_stale_waiting(self, active_attempt_ids: set[str],
+                              known_attempt_ids: set[str], *, resolved_at: str) -> int:
+        """Resolve waiting Messages whose known Attempt is no longer paused.
+
+        Unknown Attempt references fail closed: a bounded repository read must
+        first prove that OC owns the historical Attempt before its actionable
+        Message can be removed.  Active Prefect pauses are always preserved.
+        """
+
+        resolved = 0
+        prefix = "automation://attempt/"
+        for row in self.sink.open(message_type="automation.hitl.waiting"):
+            subjects = tuple(str(value) for value in row.get("subject_refs") or ())
+            attempt_ref = next((value for value in subjects if value.startswith(prefix)), "")
+            attempt_id = attempt_ref.removeprefix(prefix) if attempt_ref else ""
+            if not attempt_id or attempt_id not in known_attempt_ids:
+                continue
+            if attempt_id in active_attempt_ids:
+                continue
+            self.sink.resolve(
+                source_event_key=str(row["source_event_key"]), resolved_at=resolved_at,
+            )
+            resolved += 1
+        return resolved
+
     @staticmethod
     def _attempt_task(observed: dict) -> tuple[dict, dict, str, str, str]:
         attempt = observed.get("attempt")

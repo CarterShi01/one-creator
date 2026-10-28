@@ -9,6 +9,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, messageApi, messageQueries, queryKeys, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
+import { messageExecutionHref } from "./message-execution";
 import { assistantHref } from "../assistant/assistant-surface";
 
 const kindLabel: Record<MessageKind, string> = { action_required: "需要行动", update: "状态更新" };
@@ -83,14 +84,15 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
     evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
 }
 
-function MessageDetail({ view, mutate, busy, onChat }: { readonly view: MessageView | undefined; readonly mutate: (operation: "read" | "snooze" | "acknowledge") => void; readonly busy: boolean; readonly onChat: () => void }) {
+function MessageDetail({ view, mutate, busy, onChat, onNavigate }: { readonly view: MessageView | undefined; readonly mutate: (operation: "read" | "snooze" | "acknowledge") => void; readonly busy: boolean; readonly onChat: () => void; readonly onNavigate: (href: string) => void }) {
   if (!view) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、来源引用与完成标准。</p></aside>;
   const message = view.message;
+  const executionHref = messageExecutionHref(message);
   return <aside className="oc-m6-message-detail" data-severity={message.priority}><span>{priorityLabel[message.priority]} · {kindLabel[message.kind]}</span><h2>{message.summary}</h2>
     {message.instruction ? <section><strong>到了做什么</strong><p>{message.instruction}</p></section> : null}
     <dl><div><dt>来源</dt><dd>{message.producer_id}</dd></div><div><dt>证据</dt><dd>{message.evidence_refs[0] ? <code>{message.evidence_refs[0]}</code> : "未附证据引用"}</dd></div></dl>
     {message.completion_policy === "source" ? <p>这项工作必须在原事实中解决；已读或聊天不会把它标成完成。</p> : null}
-    <div className="oc-m6-message-actions"><button type="button" onClick={onChat}>去聊天</button>
+    <div className="oc-m6-message-actions">{executionHref ? <a href={executionHref} onClick={(event) => { event.preventDefault(); onNavigate(executionHref); }}>进入执行现场</a> : null}<button type="button" onClick={onChat}>去聊天</button>
       {view.effective_disposition === "unread" ? <button type="button" disabled={busy} onClick={() => mutate("read")}>标记已读</button> : null}
       {message.completion_policy === "acknowledge" ? <button type="button" disabled={busy} onClick={() => mutate("acknowledge")}>确认完成</button> : null}
       <button type="button" disabled={busy} onClick={() => mutate("snooze")}>两小时后提醒</button></div>
@@ -131,7 +133,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const unavailableLabels = Object.entries(overview.data.sources)
     .filter(([, source]) => !source.ok)
     .map(([name]) => name);
-  const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, selected.message.ref))} />;
+  const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, selected.message.ref))} onNavigate={onNavigate} />;
   const tabs = messageTabs(route, onNavigate, view);
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
@@ -146,7 +148,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
     tertiaryNavigation={tabs}
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={kind} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
-      <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => void overview.refetch()}>刷新</button></div>}
+      <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => { void overview.refetch(); void inbox.refetch(); }}>刷新</button></div>}
     primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((item, index) => <button key={item.message.message_id} type="button" data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{priorityLabel[item.message.priority]} · {kindLabel[item.message.kind]}</small><strong>{item.message.summary}</strong><p>{item.message.instruction || item.message.producer_id}</p></div><em>{item.effective_disposition.toUpperCase()}</em></button>)}</div>}
     detail={detail}
