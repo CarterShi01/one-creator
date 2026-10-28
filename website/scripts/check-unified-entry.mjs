@@ -51,6 +51,8 @@ assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset nam
 assert(nginx.includes("location = /contextoctopus/site.webmanifest"), "website manifest has no exact route");
 assert(nginx.includes("default_type application/manifest+json"), "website manifest has no standard media type");
 assert(nginx.includes("style-src 'self' 'unsafe-inline'"), "website CSP does not allow the bundled inline stylesheet");
+assert((nginx.match(/add_header Content-Security-Policy/g) || []).length >= 4, "compatibility documents do not retain the website CSP");
+assert((nginx.match(/add_header Strict-Transport-Security/g) || []).length >= 6, "website routes do not consistently establish HSTS");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
