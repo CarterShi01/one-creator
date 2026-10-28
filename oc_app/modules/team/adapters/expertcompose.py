@@ -288,9 +288,11 @@ class ExpertComposeTeamWriter:
                 "POST", path + "/approve", actor=actor,
                 value={**common, "note": note},
             )
-            release = self._request(
-                "POST", path + "/publish", actor=actor, value=common
-            )
+            release = self._published_release(blueprint_id, actor)
+            if release is None:
+                release = self._request(
+                    "POST", path + "/publish", actor=actor, value=common
+                )
             release_id = _required_response_text(release, "release_id")
             if self.release_id:
                 binding_id = ""
@@ -318,6 +320,24 @@ class ExpertComposeTeamWriter:
         if not isinstance(release, dict):
             raise ValueError("ExpertCompose Scope catalog has no release")
         return _required_response_text(release, "release_id")
+
+    def _published_release(
+        self, blueprint_id: str, actor: str
+    ) -> dict[str, Any] | None:
+        query = urlencode({"project_id": self.project_id})
+        value = self._request("GET", f"/v1/releases?{query}", actor=actor)
+        rows = value.get("releases")
+        if not isinstance(rows, list):
+            raise ValueError("ExpertCompose release response is invalid")
+        return next(
+            (
+                row for row in rows
+                if isinstance(row, dict)
+                and row.get("blueprint_id") == blueprint_id
+                and row.get("status") == "published"
+            ),
+            None,
+        )
 
     def _replace_binding(
         self,
