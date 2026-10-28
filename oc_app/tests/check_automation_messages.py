@@ -159,6 +159,34 @@ def main() -> None:
     assert len(sink.rows) == 2
     reporter.resolve_waiting(observation("elicit-2"))
 
+    current = reporter.waiting(observation("elicit-current"))["message"]
+    historical_observation = {
+        **observation("elicit-old"),
+        "attempt": {
+            **observation()["attempt"],
+            "attempt_id": "pat_" + "b" * 32,
+        },
+    }
+    historical = reporter.waiting(historical_observation)["message"]
+    unknown = sink.publish(
+        source_event_key="waiting:unknown:elicit",
+        message_type="automation.hitl.waiting",
+        summary="unknown",
+        instruction="",
+        evidence_refs=(),
+        subject_refs=("automation://attempt/pat_" + "c" * 32,),
+        occurred_at="2026-09-06T03:00:02Z",
+    )["message"]
+    assert reporter.resolve_stale_waiting(
+        {observation()["attempt"]["attempt_id"]},
+        {observation()["attempt"]["attempt_id"], historical_observation["attempt"]["attempt_id"]},
+        resolved_at="2026-09-06T03:00:03Z",
+    ) == 1
+    assert current["state"] == "open"
+    assert historical["state"] == "resolved"
+    assert unknown["state"] == "open"
+    reporter.resolve_waiting(observation("elicit-current"))
+
     outcome = {
         "attempt": {**observation()["attempt"], "completed_at": "2026-09-06T03:02:00Z"},
         "task": {"id": "42"},

@@ -440,18 +440,25 @@ def reconcile_human_waits() -> dict:
     repository = app.repository
     with get_client(sync_client=True) as client:
         transitions = reconcile_control_transitions(repository, client)
-        paused = client.read_flow_runs(
+        active = client.read_flow_runs(
             flow_run_filter=FlowRunFilter(
-                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=["PAUSED"])),
+                state=FlowRunFilterState(type=FlowRunFilterStateType(any_=[
+                    "SCHEDULED", "PENDING", "RUNNING", "PAUSED",
+                ])),
             ),
             limit=200,
         )
         checked = resumed = resume_rejected = blocked_published = blocked_resolved = 0
-        for run in paused:
+        active_attempt_ids: set[str] = set()
+        for run in active:
             if TAG not in set(run.tags or ()):
                 continue
             attempt = repository.by_flow_run(str(run.id))
             if attempt is None or not attempt.task_session_binding_id:
+                continue
+            active_attempt_ids.add(attempt.attempt_id)
+            state_type = getattr(getattr(run, "state", None), "type", "PAUSED")
+            if str(getattr(state_type, "value", state_type)).upper() != "PAUSED":
                 continue
             if attempt.control_mode != "automation_control":
                 continue
@@ -472,8 +479,14 @@ def reconcile_human_waits() -> dict:
     # Reconcile only the newest Attempt for each Task.  Older Attempts are
     # history, not independent actionable work; querying Kanboard once per
     # historical row made this maintenance flow both misleading and slow.
+    recent_attempts = repository.recent(limit=200)
+    stale_waiting_resolved = _messages(app).resolve_stale_waiting(
+        active_attempt_ids,
+        ({attempt.attempt_id for attempt in recent_attempts} if len(active) < 200 else set()),
+        resolved_at=datetime.now(timezone.utc).isoformat(),
+    )
     seen_tasks: set[tuple[str, str]] = set()
-    for attempt in repository.recent(limit=200):
+    for attempt in recent_attempts:
         task_key = (attempt.project, attempt.task_id)
         if task_key in seen_tasks:
             continue
@@ -497,7 +510,8 @@ def reconcile_human_waits() -> dict:
             blocked_resolved += len(_messages(app).resolve_blocked(observed))
     return {"checked": checked, "resumed": resumed, "transitions": transitions,
             "resume_rejected": resume_rejected,
-            "blocked_published": blocked_published, "blocked_resolved": blocked_resolved}
+            "blocked_published": blocked_published, "blocked_resolved": blocked_resolved,
+            "stale_waiting_resolved": stale_waiting_resolved}
 
 
 def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,

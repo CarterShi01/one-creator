@@ -165,7 +165,9 @@ class HumanWaitPolicyTests(unittest.TestCase):
         self.assertEqual(client.resume_flow_run.call_count, resumed + rejected)
         self.assertEqual(reporter.waiting.call_count, int(signal == "waiting_human"))
         filters = client.read_flow_runs.call_args.kwargs["flow_run_filter"]
-        self.assertEqual([str(getattr(v, "value", v)) for v in filters.state.type.any_], ["PAUSED"])
+        self.assertEqual([str(getattr(v, "value", v)) for v in filters.state.type.any_], [
+            "SCHEDULED", "PENDING", "RUNNING", "PAUSED",
+        ])
         client.set_flow_run_state.assert_not_called()
 
     def test_dependency_change_on_resume_does_not_observe_or_complete(self):
