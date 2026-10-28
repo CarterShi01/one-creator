@@ -139,14 +139,33 @@ def _prepare(name: str, state: Path) -> dict:
     extras = sorted(set(read_agent_extras(receipt)) | set(selected.extras))
     distribution = importlib.metadata.distribution("omnigent")
     source = json.loads(distribution.read_text("direct_url.json") or "{}")
+    requirement_base = UPSTREAM_REQUIREMENT
     if source.get("vcs_info", {}).get("commit_id") != UPSTREAM_COMMIT:
-        raise RuntimeError("Provider source does not match the OC lock; refusing dependency changes")
+        try:
+            install = json.loads(state.read_text(encoding="utf-8"))
+            artifact = Path(str(install["artifact_path"])).resolve(strict=True)
+            expected = str(install["artifact_sha256"])
+            archive_hashes = source.get("archive_info", {}).get("hashes", {})
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
+            raise RuntimeError(
+                "Provider source does not match the OC lock; refusing dependency changes"
+            ) from error
+        if (
+            install.get("schema") != "oc.omnigent-host-install/1"
+            or install.get("source_kind") != "oc-runtime-wheel"
+            or archive_hashes.get("sha256") != expected
+            or hashlib.sha256(artifact.read_bytes()).hexdigest() != expected
+        ):
+            raise RuntimeError(
+                "Provider runtime wheel does not match the OC receipt; refusing dependency changes"
+            )
+        requirement_base = artifact.as_uri()
     uv = shutil.which("uv")
     if not uv:
         raise RuntimeError("uv is required to prepare optional Agent dependencies")
     facts = runtime_facts(name)
     if not facts["dependencies_available"]:
-        requirement = f"omnigent[{','.join(extras)}] @ {UPSTREAM_REQUIREMENT}"
+        requirement = f"omnigent[{','.join(extras)}] @ {requirement_base}"
         subprocess.run([uv, "pip", "install", "--python", sys.executable, requirement], check=True)
         importlib.invalidate_caches()
     facts = runtime_facts(name)

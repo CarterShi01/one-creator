@@ -53,10 +53,16 @@ Copilot 使用已有 Omnigent SDK Harness，不安装第二个 Host，也不复�
 `oc agent <name> --background --request-id <id> [-p <prompt>]` 将新会话明确放到已有 Host，
 发起命令退出后仍由 Host 管理。通过 `oc agent session status|send|stop <ref>` 回读或操作；
 不确定创建结果保留本机请求回执并停止，不能换一个请求 ID 盲目重试。
-这是新受管会话，不是把当前 IDE 对话伪装为同一个 Session。
+这是新受管会话，不是把任意既有 IDE 对话伪装为同一个 Session。Copilot adapter 使用稳定的
+provider session id 和官方 SDK resume；只有在目标机通过共享 store、工作区路径约定与单写者
+交接检查后，VS Code 才能通过官方 External-session discovery 打开同一个 Copilot-harness 会话。
+Windows + WSL 不把两侧 ``~/.copilot`` 当成共享 store，也不允许 WSL 进程跨 9p 写 Windows
+SQLite/WAL；若使用 Windows 原生 Copilot runtime，必须由显式 installer/doctor 配置并通过真机验收。
 详见 [适配与常驻会话设计](../docs/design/40-runtime/agent-adapters.md)。
 
 发布桥接修改时须重建并发布 Client bundle；客户端 `oc sync` 才能取得修复。
+锁定 Omnigent source patch 还必须通过 `build_omnigent_runtime.py` 生成独立、可复现的
+`omnigent-runtime` wheel release；repo-less Client 只安装该校验产物，不会绕回未打补丁的上游 Git URL。
 未发布前的本机验证可将标准 bundle 安装到独立 lib 根及独立安装账本，在 MCP 启动进程
 设置 `OC_CLIENT_LIB_ROOT` 指向该根；不要修改共享安装文件，也不要对该验证根运行远端 sync。
 

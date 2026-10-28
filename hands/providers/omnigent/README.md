@@ -16,11 +16,16 @@ python3 hands/providers/omnigent/materialize_agents.py --check
 ```
 
 本仓不 vendor 上游源码；本地 checkout 位于 gitignored `vendor/omnigent`，必须精确等于
-[`source.lock.yaml`](source.lock.yaml) 的 commit。验证：
+[`source.lock.yaml`](source.lock.yaml) 的 commit。OC 的窄范围集成修复以 lock 中列出的 tracked
+patches 应用到 content-addressed `.gen/build-sources/`，不直接污染上游 checkout。验证：
 
 ```bash
 python3 hands/providers/omnigent/verify_source.py
 ```
+
+当前 Copilot patch 同时提供稳定 provider session resume 与一个默认关闭的
+``windows-interop`` runtime 接线点。后者只接受显式 runtime path，并只转换
+``/mnt/<drive>`` 工作区元数据；它不会把 WSL 的 ``COPILOT_HOME`` 指向 Windows store。
 
 开发/Canary 启动使用可选 Compose profile，不会随默认栈自动启动：
 

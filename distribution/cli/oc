@@ -568,6 +568,63 @@ _client_component_install() {
   chmod 600 "$HOME/.oc/client/app-base-url"
 }
 
+_omnigent_runtime_component_install() {
+  local base tmp root state
+  base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
+  state="${OC_OMNIGENT_RUNTIME_STATE:-$HOME/.oc/client/installations/omnigent-runtime/user.json}"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$base/bundle/omnigent-runtime/manifest" -o "$tmp/omnigent-runtime.manifest.json"
+  if python3 - "$tmp/omnigent-runtime.manifest.json" "$state" "$root" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+try:
+    manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    state = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+    root = Path(sys.argv[3]).resolve(strict=True)
+    if (
+        manifest.get("component") != "omnigent-runtime"
+        or state.get("schema") != "oc.installed-state/1"
+        or state.get("target") != "omnigent-runtime"
+        or state.get("release_digest") != manifest.get("version")
+    ):
+        raise ValueError("release changed")
+    rows = state.get("owned_files")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("owned files missing")
+    for row in rows:
+        relative = Path(row["path"])
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("unsafe owned path")
+        candidate = root / relative
+        if candidate.is_symlink() or not candidate.is_file():
+            raise ValueError("owned file missing")
+        if "sha256:" + hashlib.sha256(candidate.read_bytes()).hexdigest() != row["digest"]:
+            raise ValueError("owned file changed")
+except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+    raise SystemExit(1)
+PY
+  then
+    echo "✓ Omnigent runtime 已是当前锁定版本"
+    return 0
+  fi
+  echo "· 下载锁定 Omnigent runtime（约 5.4 MiB；首次安装一次）" >&2
+  if [ -t 2 ]; then
+    curl -fL --progress-bar ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
+  else
+    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
+  fi
+  _unpack_verified "$tmp/omnigent-runtime.tar.gz" \
+    "$tmp/omnigent-runtime.manifest.json" "$tmp/unpack"
+  python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
+    --config "$root/release.json"
+}
+
 _cli_self_update() { # client-device token
   local token="$1" base target directory tmp bytes
   base="$(_oc_app_base)"
@@ -1435,16 +1492,27 @@ _omnigent_client_root() {
 }
 
 _omnigent_call() {
-  local command="${1:-}" root repo="" source=""
+  local command="${1:-}" root repo="" source="" wheel="" token="" runtime_root=""
+  local -a runtime_wheels=()
   [ -n "$command" ] || { echo "✗ 缺 Omnigent Host 动词" >&2; return 64; }
   shift
   root="$(_omnigent_client_root)" || {
     echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
   if [ "$command" = install ] || [ "$command" = repair ] || [ "$command" = connect ]; then
     repo="$(_find_repo || true)"
-    if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
+    if [ -n "$repo" ] && [ -f "$repo/ops/source_manager.py" ]; then
       python3 "$repo/hands/providers/omnigent/verify_source.py" || return 1
-      source="$repo/vendor/omnigent"
+      source="$(python3 "$repo/ops/source_manager.py" path --environment core --id omnigent)" \
+        || return 1
+    else
+      token="$(_client_credential client-device)" || {
+        echo "✗ Client device credential 缺失；无法取得锁定 Omnigent runtime" >&2; return 1; }
+      OC_TOKEN="$token" _omnigent_runtime_component_install || return 1
+      runtime_root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
+      runtime_wheels=("$runtime_root"/omnigent-*.whl)
+      [ "${#runtime_wheels[@]}" -eq 1 ] && [ -f "${runtime_wheels[0]}" ] || {
+        echo "✗ Omnigent runtime release 必须精确包含一个 wheel" >&2; return 1; }
+      wheel="${runtime_wheels[0]}"
     fi
   fi
   local -a adapter_args=(
@@ -1453,6 +1521,7 @@ _omnigent_call() {
     --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
   )
   [ -z "$source" ] || adapter_args+=(--source "$source")
+  [ -z "$wheel" ] || adapter_args+=(--wheel "$wheel")
   adapter_args+=("$command" "$@")
   PATH="$HOME/.local/bin${PATH:+:$PATH}" \
   PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \

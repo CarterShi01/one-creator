@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -41,7 +42,7 @@ class AdapterTests(unittest.TestCase):
     def test_every_adapter_uses_one_of_two_strategies(self):
         self.assertEqual(adapter("github-copilot").launch_arguments(), ["run", "--harness", "copilot"])
         self.assertEqual(adapter("cc").launch_arguments(), ["claude"])
-        self.assertEqual(adapter("copilot").resume, "cold")
+        self.assertEqual(adapter("copilot").resume, "provider")
 
     def test_custom_manifest_needs_no_engine_branch(self):
         data = json.loads(DEFAULT_MANIFEST.read_text())
@@ -269,6 +270,37 @@ class AdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "lock"):
                 prepare("copilot", Path(tmp) / "user.json")
             run.assert_not_called()
+
+    def test_prepare_reuses_receipted_runtime_wheel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wheel = root / "omnigent-0.14.0-py3-none-any.whl"
+            wheel.write_bytes(b"locked-wheel")
+            digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+            state = root / "user.json"
+            state.write_text(json.dumps({
+                "schema": "oc.omnigent-host-install/1",
+                "source_kind": "oc-runtime-wheel",
+                "artifact_path": str(wheel),
+                "artifact_sha256": digest,
+            }))
+            distribution = Mock()
+            distribution.read_text.return_value = json.dumps({
+                "archive_info": {"hashes": {"sha256": digest}},
+                "url": wheel.as_uri(),
+            })
+            with patch(
+                "distribution.client.agent_runtime.importlib.metadata.distribution",
+                return_value=distribution,
+            ), patch(
+                "distribution.client.agent_runtime.shutil.which", return_value="/tools/uv"
+            ), patch(
+                "distribution.client.agent_runtime.runtime_facts",
+                side_effect=[{"dependencies_available": False}, {"dependencies_available": True}],
+            ), patch("distribution.client.agent_runtime.subprocess.run") as run:
+                result = prepare("copilot", state)
+            self.assertEqual(result["prepared_extras"], ["copilot"])
+            self.assertIn(wheel.as_uri(), run.call_args.args[0][-1])
 
     def test_upgrade_preserves_optional_extras(self):
         from distribution.tests.selftest_omnigent_host import FakeRun
