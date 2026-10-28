@@ -105,7 +105,13 @@ class MemoryStore:
         return {"ok": True, "task_id": task_id, "status": "archived"}
 
     def add_comment(self, project, task_id, body, author):
-        return {"ok": True, "task_id": task_id, "body": body, "author": author}
+        comments = self.rows[project][task_id].setdefault("_comments", [])
+        comments.append({"comment_id": str(len(comments) + 1), "author": author,
+                         "body": body, "created_at": None})
+        return {"ok": True, "comment_id": comments[-1]["comment_id"]}
+
+    def list_comments(self, project, task_id):
+        return deepcopy(self.rows[project][task_id].get("_comments", []))
 
 
 def check() -> None:
@@ -122,6 +128,27 @@ def check() -> None:
 
     first = app.create_task("demo", "Prepare", description="prepare inputs")
     first_id = first["task"]["id"]
+    # A collaborator must be able to read back what the other side wrote.
+    app.add_comment("demo", first_id, "  review requested  ")
+    app.add_comment("demo", first_id, "approved")
+    thread = app.list_comments("project://demo", first_id)
+    assert thread["count"] == 2 and thread["task_id"] == first_id
+    assert [(c["author"], c["body"]) for c in thread["comments"]] == [
+        ("alice", "review requested"), ("alice", "approved"),
+    ]
+    try:
+        app.list_comments("demo", "999")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("comments of a missing Task were listed")
+    from oc_app.modules.work.adapters.kanboard import _comment
+    assert _comment({"id": 7, "date_creation": 86400,
+                     "comment": "<!-- oc:author=bob -->\nline 1\nline 2"}) == {
+        "comment_id": "7", "author": "bob", "body": "line 1\nline 2",
+        "created_at": "1970-01-02T00:00:00Z",
+    }
+    assert _comment({"id": 8, "comment": "written in Kanboard"})["author"] is None
     second = app.create_task(
         "project://demo", "Execute", dependencies=[first_id],
         assignee="automation-operator", execution_mode="automatic",

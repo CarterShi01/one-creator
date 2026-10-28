@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 from kanboard import Client
 
@@ -310,6 +312,32 @@ class KanboardWorkStore:
             if not comment_id:
                 raise RuntimeError("Kanboard createComment failed")
             return {"ok": True, "comment_id": str(comment_id)}
+
+    def list_comments(self, project: str, task_id: str) -> list[dict]:
+        if self.get_task(project, task_id) is None:
+            raise KeyError(task_id)
+        with self._client_factory() as kb:
+            rows = kb.get_all_comments(task_id=int(task_id)) or []
+        return [_comment(row) for row in sorted(rows, key=lambda row: int(row.get("id") or 0))]
+
+
+_AUTHOR = re.compile(r"\A<!-- oc:author=(?P<author>[^\n]*?) -->\n")
+
+
+def _comment(row: dict) -> dict:
+    """Project one Kanboard comment back to the author and body OC wrote."""
+    content = str(row.get("comment") or "")
+    marker = _AUTHOR.match(content)
+    created = row.get("date_creation")
+    return {
+        "comment_id": str(row.get("id")),
+        "author": marker.group("author") if marker else None,
+        "body": content[marker.end():] if marker else content,
+        "created_at": (
+            datetime.fromtimestamp(int(created), timezone.utc).isoformat().replace("+00:00", "Z")
+            if created else None
+        ),
+    }
 
 
 __all__ = ["KanboardWorkStore"]

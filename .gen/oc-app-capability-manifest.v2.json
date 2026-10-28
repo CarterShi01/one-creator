@@ -777,7 +777,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:4549567550aa7772fd7e03ec4503cda93c5cf3c112e3834499118b0b38ba1d36",
+  "content_digest": "sha256:16d1cfd6f7546ad6a7da4ab0ac84c719cd5ef221ea80042abf493c436dc08339",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -3468,6 +3468,14 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "work/list-comments",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/list-comments",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "work/list-tasks",
       "primitive": "tool",
       "read_only": true,
@@ -3745,5 +3753,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:9dc7c9091ef20003e9b494a756f30b4c839c26a96fc1c927c8a6edd20d833900"
+  "source_revision": "sha256:cdbeecb8b209a26b6906dc0ef1415e88bd80b6f0257d7873bb0c99d3da60f0b3"
 }

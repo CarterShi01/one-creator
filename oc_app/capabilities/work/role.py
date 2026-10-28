@@ -125,6 +125,18 @@ class AddComment(Tool):
         return services(self).work_api.add_comment(project, task_id, body)
 
 
+class ListComments(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="list-comments",
+            description="Read a Task's comments oldest first, with author and time; use it to follow replies.",
+            read_only=True,
+        )
+
+    async def invoke(self, project: str, task_id: str) -> dict:
+        return services(self).work_api.list_comments(project, task_id)
+
+
 class TaskAttempts(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -155,7 +167,7 @@ class WorkRole(Role):
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),
-                TaskAttempts(),
+                ListComments(), TaskAttempts(),
             ],
         )
 

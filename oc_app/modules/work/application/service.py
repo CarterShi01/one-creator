@@ -1139,6 +1139,13 @@ class WorkApplication:
             slug, self._task_id(task_id), text, self.actor().principal_id
         )
 
+    def list_comments(self, project: str, task_id: str) -> dict:
+        slug = self._project(project)
+        selected = self._require_task(slug, task_id)
+        comments = self.store.list_comments(slug, selected["id"])
+        return {"project": slug, "task_id": str(selected["id"]),
+                "count": len(comments), "comments": comments}
+
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
         return self._task_context.list(subject_ref, path=path, limit=limit)
 
