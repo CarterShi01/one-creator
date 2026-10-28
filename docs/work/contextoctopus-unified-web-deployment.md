@@ -48,7 +48,9 @@ The unified-entry sequence is recorded in these reviewable commits:
 - `a666c9a4` — make both skip links transfer keyboard focus to main content;
 - `2f9209c1` — remove the redundant Vite module-preload shim and its request;
 - `1a8d7c92` — stop unpausable motion, mark decorative graphics correctly,
-  and meet the 24 px minimum touch-target size.
+  and meet the 24 px minimum touch-target size;
+- `3f07c5c0` — give the public and compatibility documents identical security
+  headers, establish HSTS, and remove duplicate cache directives.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
@@ -111,7 +113,7 @@ Deployment-time SHA-256 evidence:
 ```text
 59c69334ec96cfb368ae3ba3571faf1ede6972913ce6e7c000d7ba4613e56fbf  oc-cockpit
 7b9aa22ddcbc09debc3abc4ece78062e9425ccfcf3b591850fe23d1cc473de6e  oc-cockpit.pre-contextoctopus-unified
-07675da67720d5113261b44e2936412ef2cb94783d66f1f5580937d25a7b5025  contextoctopus-unified.conf
+36ce84df45965c1825ca65b8b44abb36f1302dda090cb8c457b1532e1d25d83b  contextoctopus-unified.conf
 ```
 
 `website/operations/install-unified-entry.sh` performs an Nginx syntax check
@@ -161,7 +163,11 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
   relative SVG icon resolves correctly on the shared origin and remains valid
   after the canonical-domain cutover;
 - the public root uses a same-origin CSP, denies framing, disables camera,
-  microphone, and geolocation, and sends nosniff and strict referrer headers;
+  microphone, and geolocation, establishes one-year host-only HSTS, and sends
+  nosniff and strict referrer headers;
+- `/contextoctopus/`, its explicit index, and its Privacy copy return the same
+  document security policy as the public root; no reachable website copy falls
+  back to the less-specific Cockpit policy or an empty policy;
 - every advertised public destination was checked anonymously; the page no
   longer exposes the private source repository, an unavailable public-docs
   route, the agent-facing setup manual, or an email address without verified
