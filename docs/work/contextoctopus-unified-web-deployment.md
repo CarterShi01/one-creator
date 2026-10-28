@@ -60,19 +60,22 @@ The unified-entry sequence is recorded in these reviewable commits:
   sitemap;
 - `94b69dea` — require public-release tests to name the immutable revision under
   test and give the multi-surface public integration check a realistic 90 s
-  network budget without removing any assertion.
+  network budget without removing any assertion;
+- `aeec33bd` — separate the stable canonical document identity from the
+  currently fetchable social-card origin so fallback-domain shares render while
+  canonical TLS remains blocked.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
 ```text
-dc217144d8a575e55bd24d2aa0b7bf2d0e65328d
+aeec33bd741ee20d0d3a35f944644e860c4b9992
 ```
 
 The public edge points to these immutable releases:
 
 ```text
 /var/www/contextoctopus/current
-  -> releases/20261028T205533Z-dc217144d8a5
+  -> releases/20261028T210829Z-aeec33bd741e
 
 /var/www/oc-cockpit-next/current
   -> releases/54394447-20261028T205112Z
@@ -190,6 +193,10 @@ or reload the live route.
 - the marketing document does not declare that compatibility Manifest:
   Cockpit alone owns the installable `/manifest.webmanifest`, and the sitemap
   contains only the indexable homepage rather than the noindex Privacy notice;
+- OpenGraph and Twitter cards use the reachable
+  `https://oc.enjoyapier.cloud/social-card.png` during the filing gate; the
+  1200 x 630 PNG returned HTTP 200 and the canonical-cutover command has an
+  explicit build-time switch back to the canonical image origin;
 - the public root uses a same-origin CSP, denies framing, disables camera,
   microphone, and geolocation, establishes one-year host-only HSTS, and sends
   nosniff and strict referrer headers;
