@@ -28,8 +28,8 @@ All public destinations are configured at build time:
 | Variable | Purpose |
 | --- | --- |
 | `VITE_PRIMARY_LABEL` | Primary action copy, for example `Start free` or `Join the personal alpha` |
-| `VITE_PRIMARY_URL` | Primary action destination |
-| `VITE_APP_URL` | Sign-in/application destination |
+| `VITE_PRIMARY_URL` | Primary action destination; defaults to `/app` |
+| `VITE_APP_URL` | Open-app/application destination; defaults to `/app` |
 | `VITE_DOCS_URL` | Documentation destination |
 | `VITE_GITHUB_URL` | Public source destination |
 | `VITE_CONTACT_URL` | Organization contact destination |
@@ -52,13 +52,16 @@ private service URLs in this file.
 ## Production deployment
 
 The current production shape is deliberately small: the public-edge Nginx
-serves immutable static releases, while the signed-in product remains at its
-own application origin. No website Node process runs in production.
+serves immutable static releases, while the signed-in product remains an
+independent Cockpit build at `/app`. No website Node process runs in
+production. Website and Cockpit share a product origin and route contract, not
+a JavaScript bundle or runtime process.
 
 For the existing public-edge host:
 
 ```bash
-# Build and publish a new release. This only moves the website's current link.
+# Build and publish a new release. On the current shared origin its assets use
+# /contextoctopus/ so they cannot collide with Cockpit's /assets/ namespace.
 ./operations/deploy-static.sh
 
 # Run once after DNS points both names to the edge. This installs an isolated
@@ -80,19 +83,50 @@ curl -fsSIL https://www.contextoctopus.com/
 curl -fsS https://contextoctopus.com/privacy.html >/dev/null
 ```
 
+### Unified product entry on the current origin
+
+While the canonical domain is blocked by its filing gate, the complete product
+uses `https://oc.enjoyapier.cloud` as one public origin:
+
+- `/` is the public ContextOctopus website;
+- `/app` is the stable Cockpit and admission entry;
+- existing `/?v=...`, `/m`, `/setup`, `/handbook`, and `/api` routes remain
+  Cockpit-owned;
+- `/contextoctopus/` remains a transition alias and static asset namespace.
+
+Install the checked-in, reversible composition only after publishing a website
+release and a Cockpit release that understands `/app`:
+
+```bash
+./operations/deploy-static.sh
+./operations/install-unified-entry.sh
+```
+
+The installer takes one exact pre-unification Nginx backup, validates the full
+host configuration before reload, and runs public website/app/deep-link smoke
+checks. Roll back the route composition without rebuilding either product:
+
+```bash
+./operations/rollback-unified-entry.sh
+```
+
+The complete product decision, user journeys, security boundary, and rollout
+sequence are recorded in
+[`../docs/work/contextoctopus-unified-web-design.md`](../docs/work/contextoctopus-unified-web-design.md).
+
 ### Temporary Cockpit-origin fallback
 
-If the canonical domain is blocked before its ICP filing is complete, publish
-the same release below the existing Cockpit origin without changing Cockpit's
-root or APIs:
+The older fallback-only mode remains available for disaster recovery or a
+pre-unification environment. It publishes the website below the existing
+Cockpit origin without changing Cockpit's root or APIs:
 
 ```bash
 VITE_BASE_PATH=./ ./operations/deploy-static.sh
 ./operations/install-fallback-path.sh
 ```
 
-This exposes only `https://oc.enjoyapier.cloud/contextoctopus/`. It is a
-transition mechanism, not the final information architecture. The fallback
+This exposes only `https://oc.enjoyapier.cloud/contextoctopus/`. It is a legacy
+transition mechanism, not the current information architecture. The fallback
 installer keeps one exact pre-change Nginx backup and restores it if validation
 fails. The relative build also remains coherent if the canonical HTTP origin is
 intermittently reachable while filing is pending. Once the canonical domain is

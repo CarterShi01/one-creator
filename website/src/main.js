@@ -3,10 +3,15 @@ import "@fontsource-variable/source-sans-3";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles.css";
 
+const admissionFragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+if (window.location.pathname === "/" && ["bootstrap", "invite", "reset"].some((key) => admissionFragment.has(key))) {
+  window.location.replace(`/app${window.location.hash}`);
+}
+
 const config = {
   primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Start free",
-  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "https://oc.enjoyapier.cloud",
-  appUrl: import.meta.env.VITE_APP_URL || "https://oc.enjoyapier.cloud",
+  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/app",
+  appUrl: import.meta.env.VITE_APP_URL || "/app",
   docsUrl: import.meta.env.VITE_DOCS_URL || "https://github.com/CarterShi01/one-creator#readme",
   githubUrl: import.meta.env.VITE_GITHUB_URL || "https://github.com/CarterShi01/one-creator",
   contactUrl: import.meta.env.VITE_CONTACT_URL || "mailto:hello@contextoctopus.com",

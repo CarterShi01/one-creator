@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Make the website the public root while retaining Cockpit at /app and its
+# existing deep-link/API routes. Installation is exact-backup and fail-safe.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOY_HOST="${CONTEXTOCTOPUS_DEPLOY_HOST:-beijing-idea-factory}"
+ALPINE_IMAGE="${CONTEXTOCTOPUS_ALPINE_IMAGE:-alpine:3.20}"
+REMOTE_SOURCE="/home/deploy/contextoctopus-unified.nginx.conf"
+
+scp "$HERE/contextoctopus.unified.nginx.conf" "$DEPLOY_HOST:$REMOTE_SOURCE"
+
+ssh "$DEPLOY_HOST" "ALPINE_IMAGE='$ALPINE_IMAGE' REMOTE_SOURCE='$REMOTE_SOURCE' bash -s" <<'REMOTE_SCRIPT'
+set -euo pipefail
+
+SITE=/etc/nginx/sites-available/oc-cockpit
+SNIPPET=/etc/nginx/snippets/contextoctopus-unified.conf
+OLD_INCLUDE='include /etc/nginx/snippets/contextoctopus-fallback.conf;'
+NEW_INCLUDE="include $SNIPPET;"
+BACKUP=/etc/nginx/sites-available/oc-cockpit.pre-contextoctopus-unified
+
+test -f /var/www/contextoctopus/current/index.html
+test -f /var/www/contextoctopus/current/privacy.html
+test -f /var/www/oc-cockpit-next/current/index.html
+
+docker run --rm \
+  -e SITE="$SITE" -e SNIPPET="$SNIPPET" -e OLD_INCLUDE="$OLD_INCLUDE" \
+  -e NEW_INCLUDE="$NEW_INCLUDE" -e BACKUP="$BACKUP" \
+  -v "$REMOTE_SOURCE:/source:ro" -v /etc/nginx:/etc/nginx \
+  "$ALPINE_IMAGE" sh -ec '
+    grep -Fq "server_name oc.enjoyapier.cloud;" "$SITE"
+    if test ! -e "$BACKUP"; then cp -a "$SITE" "$BACKUP"; fi
+    install -D -m 0644 /source "$SNIPPET"
+    if grep -Fq "$OLD_INCLUDE" "$SITE"; then
+      sed -i "s#$OLD_INCLUDE#$NEW_INCLUDE#" "$SITE"
+    elif ! grep -Fq "$NEW_INCLUDE" "$SITE"; then
+      anchor="include /etc/nginx/snippets/oc-cockpit-next-app.conf;"
+      grep -Fq "$anchor" "$SITE"
+      sed -i "\#$anchor#a\    $NEW_INCLUDE" "$SITE"
+    fi
+    test "$(grep -Fc "$NEW_INCLUDE" "$SITE")" -eq 1
+  '
+
+host_root() {
+  docker run --rm --privileged --pid=host --network host -v /:/host "$ALPINE_IMAGE" chroot /host "$@"
+}
+
+if ! host_root /usr/sbin/nginx -t; then
+  docker run --rm -e SITE="$SITE" -e BACKUP="$BACKUP" -v /etc/nginx:/etc/nginx "$ALPINE_IMAGE" \
+    sh -ec 'cp -a "$BACKUP" "$SITE"'
+  echo "Nginx validation failed; restored the exact pre-unification site" >&2
+  exit 1
+fi
+
+host_root /usr/sbin/nginx -s reload
+REMOTE_SCRIPT
+
+homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
+app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/app)"
+deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
+
+grep -Fq 'Keep the work.' <<<"$homepage"
+grep -Fq 'name="oc-build-revision"' <<<"$app"
+grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
+curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
+printf 'unified entry smoke passed: https://oc.enjoyapier.cloud/ -> /app\n'

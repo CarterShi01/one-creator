@@ -1,0 +1,37 @@
+import { readFile, readdir } from "node:fs/promises";
+
+const root = new URL("../", import.meta.url);
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const [index, privacy, nginx, installer, rollback, assetNames] = await Promise.all([
+  readFile(new URL("dist/index.html", root), "utf8"),
+  readFile(new URL("dist/privacy.html", root), "utf8"),
+  readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
+  readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
+  readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
+  readdir(new URL("dist/assets/", root)),
+]);
+
+const homeAsset = assetNames.find((name) => /^home-.*\.js$/.test(name));
+assert(homeAsset, "website build has no hashed home entry");
+const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
+
+assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
+assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
+assert(index.includes('href="/privacy.html"'), "homepage privacy link is not canonical");
+assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains a legacy absolute app action");
+assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
+assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
+
+assert(nginx.includes("location = / {"), "unified edge does not own the exact public root");
+assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
+assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
+assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
+assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
+assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
+assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
+
+process.stdout.write("✓ ContextOctopus unified entry contract passed\n");
