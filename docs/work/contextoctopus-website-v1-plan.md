@@ -1,6 +1,6 @@
 # ContextOctopus Website V1 Implementation Plan
 
-Status: implementation and production rollout in progress
+Status: V1 implemented; temporary public route live; canonical TLS pending ICP filing
 Language: English is authoritative
 Product owner: one-creator
 Target: production-quality public marketing website
