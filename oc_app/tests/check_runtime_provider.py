@@ -157,6 +157,7 @@ def check() -> None:
     assert create_body["title"] == "Task"
     assert create_body["labels"] == {"oc.managed": "1", "oc.intent": digest}
     assert create_body["initial_items"] == [] and create_body["host_type"] == "external"
+    assert creator.message_state(created.ref, digest) == "absent"
     assert creator.ensure_initial_message(
         created.ref, "Return only OK", digest,
     ) is True
@@ -182,6 +183,7 @@ def check() -> None:
             "content": [{"type": "input_text", "text": "Return only OK"}],
         }], "has_more": False},
     }), control)
+    assert pending.message_state(created.ref, digest) == "pending"
     assert pending.ensure_message(created.ref, "Return only OK", digest) == "pending"
     responded = provider(FakeTransport({
         "/v1/sessions/session-created/items": {"data": [
@@ -191,6 +193,7 @@ def check() -> None:
             ]},
         ], "has_more": False},
     }), control)
+    assert responded.message_state(created.ref, digest) == "responded"
     assert responded.ensure_message(created.ref, "Return only OK", digest) == "responded"
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"

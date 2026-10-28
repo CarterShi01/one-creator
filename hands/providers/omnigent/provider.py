@@ -852,30 +852,27 @@ class OmnigentHandsProvider:
         payload = self._request("/v1/sessions", method="POST", body=body)
         return self._session(payload, self._clock())
 
-    def ensure_message(self, session_ref: str, message: str,
-                       delivery_key: str) -> str:
-        """Reconcile one marked message and its upstream response state.
+    def message_states(self, session_ref: str, delivery_keys: tuple[str, ...]) -> dict[str, str]:
+        """Read marked messages' response states with one bounded item query.
 
         The bounded item read stays inside the provider adapter.  Callers learn
-        only whether the message was posted, is still awaiting an assistant
+        only whether the marker is absent, is still awaiting an assistant
         response, or already received one; Session content never crosses the
-        provider boundary.
+        provider boundary.  This is lifecycle evidence, not usage telemetry.
         """
         if not session_ref or not _OPAQUE_REF.fullmatch(session_ref):
             raise ValueError("runtime session ref is invalid")
-        if len(delivery_key) != 64 or any(
-            char not in "0123456789abcdef" for char in delivery_key
+        keys = tuple(dict.fromkeys(str(key) for key in delivery_keys))
+        if not keys or len(keys) > 32 or any(
+            len(key) != 64 or any(char not in "0123456789abcdef" for char in key)
+            for key in keys
         ):
-            raise ValueError("runtime delivery key is invalid")
-        body_text = str(message or "")
-        if not body_text or len(body_text) > 131_072:
-            raise ValueError("runtime initial message is invalid")
+            raise ValueError("runtime delivery keys are invalid")
         # Omnigent's native-session contract gives web-originated messages a
         # store-level idempotency key through ``data.stable_id``. Keep that
         # correlation out of prompt text: hidden HTML delivery markers are
         # shown to the model and can trip upstream prompt-safety checks even
         # when the operator instruction itself is harmless.
-        stable_id = delivery_key[:32]
         payload = self._request(
             f"/v1/sessions/{quote(session_ref, safe='')}/items",
             {"limit": 1000, "order": "desc"},
@@ -885,26 +882,50 @@ class OmnigentHandsProvider:
             raise RuntimeProviderInvalidResponse(
                 "Omnigent delivery lookup has an invalid page"
             )
-        delivery_index = next((
-            index for index, row in enumerate(rows)
-            if isinstance(row, dict)
-            and (row.get("id") == stable_id or row.get("item_id") == stable_id)
-        ), None)
-        if delivery_index is not None:
-            # The request explicitly asks for descending order, so rows before
-            # the marked user message are newer.  Only an assistant message is
-            # treated as a completed response; terminal/resource noise does
-            # not make a queued turn look answered.
-            for row in rows[:delivery_index]:
-                item = row if isinstance(row, dict) else {}
-                data = item.get("data") if isinstance(item.get("data"), dict) else item
-                if item.get("type") == "message" and data.get("role") == "assistant":
-                    return "responded"
-            return "pending"
         if payload.get("has_more") is not False:
             raise RuntimeProviderInvalidResponse(
                 "Omnigent delivery lookup is not bounded to the full Session"
             )
+        states: dict[str, str] = {}
+        for key in keys:
+            stable_id = key[:32]
+            delivery_index = next((
+                index for index, row in enumerate(rows)
+                if isinstance(row, dict)
+                and (row.get("id") == stable_id or row.get("item_id") == stable_id)
+            ), None)
+            if delivery_index is None:
+                states[key] = "absent"
+                continue
+            # The request explicitly asks for descending order, so rows before
+            # the marked user message are newer.  Only an assistant message is
+            # treated as a completed response; terminal/resource noise does
+            # not make a queued turn look answered.
+            states[key] = "pending"
+            for row in rows[:delivery_index]:
+                item = row if isinstance(row, dict) else {}
+                data = item.get("data") if isinstance(item.get("data"), dict) else item
+                if item.get("type") == "message" and data.get("role") == "assistant":
+                    states[key] = "responded"
+                    break
+        return states
+
+    def message_state(self, session_ref: str, delivery_key: str) -> str:
+        """Read one marked message's response state without posting it."""
+
+        return self.message_states(session_ref, (delivery_key,))[delivery_key]
+
+    def ensure_message(self, session_ref: str, message: str,
+                       delivery_key: str) -> str:
+        """Reconcile one marked message and its upstream response state."""
+
+        state = self.message_state(session_ref, delivery_key)
+        if state != "absent":
+            return state
+        body_text = str(message or "")
+        if not body_text or len(body_text) > 131_072:
+            raise ValueError("runtime initial message is invalid")
+        stable_id = delivery_key[:32]
         self._request(
             f"/v1/sessions/{quote(session_ref, safe='')}/events",
             method="POST",

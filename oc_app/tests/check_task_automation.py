@@ -267,6 +267,16 @@ def check() -> None:
 
     sessions.status = "idle"
     assert app.observe(attempt_id)["signal"] == "running"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "pending",
+    }
+    assert app.observe(attempt_id)["signal"] == "running"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "responded",
+    }
+    native_complete = app.observe(attempt_id)
+    assert native_complete["signal"] == "turn_complete"
+    assert native_complete["usage"]["total_tokens"] == 0
     sessions.total_tokens = 12
     assert app.observe(attempt_id)["signal"] == "turn_complete"
     incomplete = app.complete(attempt_id)

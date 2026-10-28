@@ -228,13 +228,24 @@ class TaskAutomationApplication:
         joined = self.task_sessions.get(attempt.task_session_binding_id)
         session = joined["session"]
         usage = joined.get("usage") if isinstance(joined.get("usage"), dict) else {}
-        signal = session_signal(session, usage)
+        delivery = None
+        delivery_reader = getattr(self.task_sessions, "automatic_delivery_state", None)
+        if callable(delivery_reader):
+            delivery = delivery_reader(
+                attempt.task_session_binding_id,
+                continuation_keys=(self._recovery_delivery_key(attempt.attempt_id),),
+            )
+        signal = session_signal(
+            session, usage,
+            delivery_state=(str(delivery.get("state")) if isinstance(delivery, dict) else None),
+        )
         return {
             "signal": signal,
             "attempt": attempt.model_dump(mode="json"),
             "binding": joined["binding"],
             "session": session,
             "usage": joined.get("usage"),
+            "delivery": delivery,
         }
 
     def block(self, attempt_id: str, reason: str) -> dict:
@@ -315,9 +326,7 @@ class TaskAutomationApplication:
                 execution_ref = str(self.work.task_execution(
                     attempt.project, attempt.task_id,
                 )["execution_ref"])
-            recovery_key = hashlib.sha256(
-                f"oc.automation-evidence-recovery/1:{attempt.attempt_id}".encode()
-            ).hexdigest()
+            recovery_key = self._recovery_delivery_key(attempt.attempt_id)
             recovery = self.task_sessions.continue_automatic(
                 str(attempt.task_session_binding_id),
                 recovery_message(
@@ -366,6 +375,12 @@ class TaskAutomationApplication:
             self.messages.resolve_blocked(result)
             self.messages.completed(result)
         return result
+
+    @staticmethod
+    def _recovery_delivery_key(attempt_id: str) -> str:
+        return hashlib.sha256(
+            f"oc.automation-evidence-recovery/1:{attempt_id}".encode()
+        ).hexdigest()
 
     def _task_completion_decision(self, project: str, task_id: str) -> dict:
         operation = getattr(self.work, "completion_decision", None)

@@ -12,7 +12,7 @@ AUTOMATION_EXECUTION_POLICY = {
 }
 
 
-def session_signal(session: dict, usage: dict) -> str:
+def session_signal(session: dict, usage: dict, *, delivery_state: str | None = None) -> str:
     status = str(session.get("status") or "unknown").lower()
     if int(session.get("pending_elicitations") or 0) > 0:
         if not tuple(session.get("pending_elicitation_refs") or ()):
@@ -22,6 +22,10 @@ def session_signal(session: dict, usage: dict) -> str:
         return "failed"
     if status != "idle":
         return "running"
+    if delivery_state is not None:
+        if delivery_state not in {"absent", "pending", "responded"}:
+            raise RuntimeError("automatic delivery state is invalid")
+        return "turn_complete" if delivery_state == "responded" else "running"
     completed_turn = any(
         int(usage.get(field) or 0) > 0 for field in ("output_tokens", "total_tokens")
     ) or float(usage.get("total_cost_usd") or 0) > 0
