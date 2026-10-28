@@ -40,8 +40,9 @@ All public destinations are configured at build time:
 | `VITE_PRIMARY_LABEL` | Primary action copy, for example `Start free` or `Join the personal alpha` |
 | `VITE_PRIMARY_URL` | Primary action destination; defaults to `/app` |
 | `VITE_APP_URL` | Open-app/application destination; defaults to `/app` |
-| `VITE_CANONICAL_URL` | Public website origin used for canonical and social metadata |
+| `VITE_CANONICAL_URL` | Client-side canonical-link origin for standalone builds |
 | `VITE_BASE_PATH` | Asset base: `/contextoctopus/` for the unified product or `./` for a relocatable disaster-recovery build |
+| `VITE_SOCIAL_IMAGE_URL` | Absolute share-card URL; defaults to the reachable `.cloud` fallback during filing |
 
 Vite embeds these values in the public bundle. Never put credentials or
 private service URLs in this file.
@@ -81,6 +82,11 @@ For the existing public-edge host:
 # certificate.
 ./operations/bootstrap-edge.sh
 ```
+
+For the canonical cutover, publish the same site immediately before bootstrap
+with `VITE_SOCIAL_IMAGE_URL=https://contextoctopus.com/social-card.png`. The
+canonical document URL is already stable; this variable only keeps share-card
+fetches reachable while canonical TLS is blocked.
 
 Set `CONTEXTOCTOPUS_DEPLOY_HOST` when the SSH alias differs from
 `beijing-idea-factory`. The publisher retains prior releases under

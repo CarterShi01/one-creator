@@ -27,6 +27,8 @@ const manifest = JSON.parse(manifestSource);
 const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
+assert(!index.includes("%VITE_SOCIAL_IMAGE_URL%"), "social image URL was not resolved at build time");
+assert((index.match(/content="https:\/\/[^\"]+\/social-card\.png"/g) || []).length === 2, "homepage social cards do not use absolute fetchable URLs");
 assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
 assert(privacy.includes("<style data-bundled-styles>"), "privacy stylesheet is not inlined");
 assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking stylesheet");

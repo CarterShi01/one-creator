@@ -7,6 +7,7 @@ DEPLOY_HOST="${CONTEXTOCTOPUS_DEPLOY_HOST:-beijing-idea-factory}"
 ALPINE_IMAGE="${CONTEXTOCTOPUS_ALPINE_IMAGE:-alpine:3.20}"
 RELEASE_ID="${CONTEXTOCTOPUS_RELEASE_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$(git -C "$HERE" rev-parse --short=12 HEAD)}"
 WEBSITE_BASE_PATH="${VITE_BASE_PATH:-/contextoctopus/}"
+WEBSITE_SOCIAL_IMAGE_URL="${VITE_SOCIAL_IMAGE_URL:-https://oc.enjoyapier.cloud/social-card.png}"
 
 case "$RELEASE_ID" in
   *[!A-Za-z0-9._-]*|'') echo "invalid release id: $RELEASE_ID" >&2; exit 2 ;;
@@ -19,7 +20,7 @@ command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
 cd "$HERE"
 npm ci --ignore-scripts
 npm audit --audit-level=high
-VITE_BASE_PATH="$WEBSITE_BASE_PATH" npm run build
+VITE_BASE_PATH="$WEBSITE_BASE_PATH" VITE_SOCIAL_IMAGE_URL="$WEBSITE_SOCIAL_IMAGE_URL" npm run build
 npm run check:unified
 test -f dist/index.html
 test -f dist/privacy.html
