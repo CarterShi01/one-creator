@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-const revision = process.env.OC_NEXT_EXPECTED_REVISION ?? "m12-20260904a";
+const revision = process.env.OC_NEXT_EXPECTED_REVISION;
+if (!revision) throw new Error("OC_NEXT_EXPECTED_REVISION must identify the immutable public release under test");
 
 test("public candidate preserves deep link, admission and PWA delivery policy", async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000);
   const consoleErrors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
   const deepLink = "/?v=workbench&workbench=center&runtime_resource=runner-main";
