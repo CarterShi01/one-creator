@@ -39,7 +39,7 @@ class ConnectTests(unittest.TestCase):
 
     def test_missing_cli_installs_pinned_source(self):
         install, _, _, _ = self.connect(False, source="/locked/source")
-        install.assert_called_once_with(source="/locked/source")
+        install.assert_called_once_with(source="/locked/source", wheel=None)
 
     def test_noninteractive_does_not_login(self):
         _, login, pair, _ = self.connect(True, non_interactive=True)

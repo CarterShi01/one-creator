@@ -3,7 +3,10 @@ id: omnigent
 repository: https://github.com/omnigent-ai/omnigent.git
 commit: fc89a3ba3c4698a7d742343b443a7b2bdc01120a
 checkout: vendor/omnigent
-patches: []
+patches:
+  - hands/providers/omnigent/patches/0001-persist-copilot-sdk-sessions.patch
+  - hands/providers/omnigent/patches/0002-support-windows-copilot-runtime.patch
+  - hands/providers/omnigent/patches/0003-reproducible-wheel-timestamp.patch
 short_commit: fc89a3ba3
 package_version: 0.14.0
 license: Apache-2.0

@@ -1,0 +1,42 @@
+diff --git a/setup.py b/setup.py
+index c77814d64..80870fe67 100644
+--- a/setup.py
++++ b/setup.py
+@@ -16,6 +16,7 @@ wheel alongside the rest of the package.
+ 
+ from __future__ import annotations
+ 
++import os
+ import subprocess
+ import time
+ from pathlib import Path
+@@ -27,6 +28,20 @@ _MINIMUM_NODE_VERSION = (22, 13, 0)
+ _MINIMUM_NODE_VERSION_TEXT = ".".join(str(part) for part in _MINIMUM_NODE_VERSION)
+ 
+ 
++def _build_time_epoch() -> int:
++    """Honor the standard reproducible-build timestamp when supplied."""
++    source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
++    if source_date_epoch is None:
++        return int(time.time())
++    try:
++        value = int(source_date_epoch)
++    except ValueError as exc:
++        raise SystemExit("SOURCE_DATE_EPOCH must be a non-negative integer") from exc
++    if value < 0:
++        raise SystemExit("SOURCE_DATE_EPOCH must be a non-negative integer")
++    return value
++
++
+ class _GenerateBuildInfo(build_py):
+     """Subclass of ``build_py`` that writes ``_build_info.py``.
+ 
+@@ -264,7 +279,7 @@ class _GenerateBuildInfo(build_py):
+             "not have it on disk.\n"
+             '"""\n'
+             "from __future__ import annotations\n\n"
+-            f"BUILD_TIME_EPOCH: int = {int(time.time())}\n"
++            f"BUILD_TIME_EPOCH: int = {_build_time_epoch()}\n"
+             f"COMMIT_SHA: str = {commit!r}\n"
+         )
+ 

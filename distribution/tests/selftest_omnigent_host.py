@@ -9,6 +9,7 @@ import stat
 import subprocess
 import tempfile
 import os
+import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -269,6 +270,30 @@ def main() -> int:
             removal = json.loads(archived.read_text())["removal"]
             assert removal["auth_and_provider_data_preserved"] is True
             assert ["/tools/uv", "tool", "uninstall", "omnigent"] in fake.calls
+
+        wheel = base / "omnigent-0.14.0-py3-none-any.whl"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr(
+                "omnigent-0.14.0.dist-info/METADATA",
+                "Metadata-Version: 2.4\nName: omnigent\nVersion: 0.14.0\n",
+            )
+        wheel_state = base / "installations" / "omnigent-host-wheel" / "user.json"
+        wheel_lifecycle = HostLifecycle(
+            wheel_state, config, "/tools/omnigent", fake,
+        )
+        with patch("distribution.client.omnigent_host.shutil.which", side_effect=which):
+            wheel_lifecycle.install(wheel=str(wheel))
+            wheel_receipt = json.loads(wheel_state.read_text())
+            assert wheel_receipt["source_kind"] == "oc-runtime-wheel"
+            assert len(wheel_receipt["artifact_sha256"]) == 64
+            assert wheel_receipt["artifact_path"] == str(wheel)
+            assert any(call[-1] == wheel.as_uri() for call in fake.calls)
+            try:
+                wheel_lifecycle.install(source=str(source), wheel=str(wheel))
+            except ValueError as error:
+                assert "either" in str(error)
+            else:
+                raise AssertionError("source and wheel were accepted together")
 
         failed_state = base / "installations" / "omnigent-host-failed" / "user.json"
         failed = HostLifecycle(

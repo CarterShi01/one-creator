@@ -9,6 +9,7 @@ stays explicit and upgrades remain reversible.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -17,17 +18,18 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Sequence
 from urllib.parse import urlsplit, urlunsplit
 
-from .state.layout import atomic_private_write
-from .connection import ConnectionRegistry
 from .agent_mcp_environment import SERVICE_UNIT as AGENT_MCP_SERVICE_UNIT
 from .agent_mcp_environment import resolve as resolve_agent_mcp
 from .agent_mcp_environment import summary as agent_mcp_summary
+from .connection import ConnectionRegistry
+from .state.layout import atomic_private_write
 from hands.adapters import adapter, adapters
 
 
@@ -40,6 +42,36 @@ _MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 _HOST_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$")
 _MAX_OC_RESPONSE_BYTES = 256 * 1024
 _MAX_STATUS_BYTES = 2 * 1024 * 1024
+
+
+def _validated_runtime_wheel(value: str | Path) -> tuple[Path, str]:
+    """Validate the OC release wheel before handing it to ``uv``."""
+    candidate = Path(value).expanduser()
+    if candidate.is_symlink():
+        raise ValueError("invalid Omnigent runtime wheel")
+    path = candidate.resolve(strict=True)
+    if not path.is_file() or path.suffix != ".whl":
+        raise ValueError("invalid Omnigent runtime wheel")
+    try:
+        with zipfile.ZipFile(path) as archive:
+            metadata_names = [
+                name for name in archive.namelist()
+                if name.endswith(".dist-info/METADATA")
+            ]
+            if len(metadata_names) != 1:
+                raise ValueError("runtime wheel has invalid metadata")
+            metadata = archive.read(metadata_names[0]).decode("utf-8")
+    except (OSError, UnicodeDecodeError, zipfile.BadZipFile, KeyError) as error:
+        raise ValueError("runtime wheel is unreadable") from error
+    fields = dict(
+        line.split(":", 1) for line in metadata.splitlines()
+        if ":" in line and line.split(":", 1)[0] in {"Name", "Version"}
+    )
+    if fields.get("Name", "").strip().lower() != "omnigent" or fields.get(
+        "Version", ""
+    ).strip() != "0.14.0":
+        raise ValueError("runtime wheel does not match the locked Omnigent package")
+    return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
 # Public OC agent names map to the pinned runtime's native terminal entrypoints.
 # Keep this allow-list explicit: Provider inventory is remote input and must
@@ -407,7 +439,8 @@ class HostLifecycle:
         )
         return host_ref_from_status(status.stdout, server=selected)
 
-    def install(self, *, source: str | None = None, force: bool = False) -> None:
+    def install(self, *, source: str | None = None, wheel: str | None = None,
+                force: bool = False) -> None:
         previous: dict = {}
         if self.state_path.is_file():
             previous = _read_json(self.state_path, schema=RECEIPT_SCHEMA)
@@ -419,14 +452,27 @@ class HostLifecycle:
         self._require_node()
         package = UPSTREAM_REQUIREMENT
         source_kind = "git"
+        artifact_sha256: str | None = None
         extras_path = self.state_path.parent / "agent-extras.json"
         extras = read_agent_extras(extras_path)
         if extras:
             package = f"omnigent[{','.join(extras)}] @ {UPSTREAM_REQUIREMENT}"
-        if source:
+        if source and wheel:
+            raise ValueError("choose either a local source tree or the OC runtime wheel")
+        if wheel:
+            selected_wheel, artifact_sha256 = _validated_runtime_wheel(wheel)
+            package = selected_wheel.as_uri()
+            if extras:
+                package = f"omnigent[{','.join(sorted(extras))}] @ {package}"
+            source_kind = "oc-runtime-wheel"
+        elif source:
             selected = Path(source).expanduser().resolve()
             if not (selected / "pyproject.toml").is_file():
                 raise ValueError(f"invalid Omnigent source tree: {selected}")
+            marker_path = selected / ".oc-source.json"
+            marker: dict = {}
+            if marker_path.is_file() and not marker_path.is_symlink():
+                marker = json.loads(marker_path.read_text(encoding="utf-8"))
             head = self.run(
                 ["git", "-C", str(selected), "rev-parse", "HEAD"],
                 check=True,
@@ -437,18 +483,25 @@ class HostLifecycle:
                 raise ValueError(
                     f"local Omnigent source is {head or 'unknown'}, expected {UPSTREAM_COMMIT}"
                 )
-            dirty = self.run(
-                ["git", "-C", str(selected), "status", "--porcelain"],
-                check=True,
-                text=True,
-                capture_output=True,
-            ).stdout.strip()
-            if dirty:
-                raise ValueError("local Omnigent source tree is dirty")
+            materialized = (
+                marker.get("schema") == "oc.materialized-source/1"
+                and marker.get("id") == "omnigent"
+                and marker.get("commit") == UPSTREAM_COMMIT
+                and isinstance(marker.get("materialization_key"), str)
+            )
+            if not materialized:
+                dirty = self.run(
+                    ["git", "-C", str(selected), "status", "--porcelain"],
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+                if dirty:
+                    raise ValueError("local Omnigent source tree is dirty")
             package = str(selected)
             if extras:
                 package += f"[{','.join(sorted(extras))}]"
-            source_kind = "locked-local-tree"
+            source_kind = "materialized-patched-tree" if materialized else "locked-local-tree"
         command = [uv, "tool", "install", "--python", "3.12"]
         # A receipt proves OC owns the existing tool. Reinstalling the exact
         # locked source is therefore a safe idempotent convergence operation.
@@ -488,6 +541,9 @@ class HostLifecycle:
                 "installed_at": previous.get("installed_at", _now()),
                 "updated_at": _now(),
             }
+        if artifact_sha256:
+            receipt["artifact_sha256"] = artifact_sha256
+            receipt["artifact_path"] = str(selected_wheel)
         for field in (
             "link_state", "machine_ref", "provider_host_ref",
             "link_updated_at", "link_error_type",
@@ -544,6 +600,7 @@ class HostLifecycle:
                   *arguments], check=True, text=True)
 
     def connect(self, server: str, *, source: str | None = None,
+                wheel: str | None = None,
                 non_interactive: bool = False, machine_ref: str | None = None,
                 preserve_existing: bool = False) -> None:
         """Compose public lifecycle verbs, never adopt/replace an unowned install.
@@ -557,7 +614,7 @@ class HostLifecycle:
         if self._binary(required=False) is None:
             self._require_node()
             print("1/3 安装 OC 运行组件（锁定版本）", flush=True)
-            self.install(source=source)
+            self.install(source=source, wheel=wheel)
         else:
             print("1/3 使用已有 OC 运行组件；不覆盖安装、不接管其文件", flush=True)
         # Upstream `host enable` terminates a live daemon before installing its
@@ -701,8 +758,9 @@ class HostLifecycle:
             command.append("--list")
         self._call(command)
 
-    def repair(self, *, source: str | None, server: str | None) -> None:
-        self.install(source=source, force=True)
+    def repair(self, *, source: str | None, wheel: str | None,
+               server: str | None) -> None:
+        self.install(source=source, wheel=wheel, force=True)
         if server:
             self.status(server, sessions=True)
 
@@ -782,9 +840,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--binary", help=argparse.SUPPRESS)
     parser.add_argument("--client-root", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--source", help="locked local source tree (repo fast-path)")
+    parser.add_argument("--wheel", help="verified OC Omnigent runtime wheel")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("install").add_argument("--force", action="store_true")
-    login = sub.add_parser("login"); login.add_argument("--server", required=True)
+    login = sub.add_parser("login")
+    login.add_argument("--server", required=True)
     connect = sub.add_parser("connect")
     connect.add_argument("--server", required=True)
     connect.add_argument("--machine", dest="machine_ref")
@@ -797,12 +857,16 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--server")
         command.add_argument("--non-interactive", action="store_true")
         command.add_argument("--machine", dest="machine_ref")
-    stop = sub.add_parser("stop"); stop.add_argument("--server"); stop.add_argument("--force", action="store_true")
+    stop = sub.add_parser("stop")
+    stop.add_argument("--server")
+    stop.add_argument("--force", action="store_true")
     restart = sub.add_parser("restart")
-    restart.add_argument("--server"); restart.add_argument("--force", action="store_true")
+    restart.add_argument("--server")
+    restart.add_argument("--force", action="store_true")
     restart.add_argument("--non-interactive", action="store_true")
     status = sub.add_parser("status")
-    status.add_argument("--server"); status.add_argument("--json", action="store_true")
+    status.add_argument("--server")
+    status.add_argument("--json", action="store_true")
     status.add_argument(
         "--sessions", action="store_true",
         help="include sanitized Session ids/status (never title/workspace)",
@@ -811,8 +875,11 @@ def _parser() -> argparse.ArgumentParser:
     logs.add_argument("--lines", "-n", type=int, default=50)
     logs.add_argument("--follow", "-f", action="store_true")
     logs.add_argument("--list", action="store_true")
-    repair = sub.add_parser("repair"); repair.add_argument("--server")
-    leave = sub.add_parser("leave"); leave.add_argument("--server"); leave.add_argument("--force", action="store_true")
+    repair = sub.add_parser("repair")
+    repair.add_argument("--server")
+    leave = sub.add_parser("leave")
+    leave.add_argument("--server")
+    leave.add_argument("--force", action="store_true")
     for name in ("configure-agent-mcp", "remove-agent-mcp"):
         agent_mcp = sub.add_parser(name)
         agent_mcp.add_argument("--service-unit", default=AGENT_MCP_SERVICE_UNIT)
@@ -843,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         if args.command == "install":
-            lifecycle.install(source=args.source, force=args.force)
+            lifecycle.install(source=args.source, wheel=args.wheel, force=args.force)
         elif args.command == "login":
             lifecycle.login(args.server)
         elif args.command == "launch":
@@ -851,7 +918,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "agent-runtime":
             lifecycle.agent_runtime(args.arguments)
         elif args.command == "connect":
-            lifecycle.connect(args.server, source=args.source,
+            lifecycle.connect(args.server, source=args.source, wheel=args.wheel,
                               non_interactive=args.non_interactive,
                               machine_ref=args.machine_ref,
                               preserve_existing=args.preserve_existing)
@@ -883,7 +950,7 @@ def main(argv: list[str] | None = None) -> int:
             lifecycle.logs(lines=args.lines, follow=args.follow, list_only=args.list)
         elif args.command == "repair":
             server = load_server(lifecycle.config_path, args.server) if args.server else None
-            lifecycle.repair(source=args.source, server=server)
+            lifecycle.repair(source=args.source, wheel=args.wheel, server=server)
         elif args.command == "configure-agent-mcp":
             assert lifecycle.agent_mcp is not None
             print(agent_mcp_summary(lifecycle.agent_mcp().configure()))

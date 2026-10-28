@@ -568,6 +568,21 @@ _client_component_install() {
   chmod 600 "$HOME/.oc/client/app-base-url"
 }
 
+_omnigent_runtime_component_install() {
+  local base tmp root state
+  base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
+  state="${OC_OMNIGENT_RUNTIME_STATE:-$HOME/.oc/client/installations/omnigent-runtime/user.json}"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
+  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+    "$base/bundle/omnigent-runtime/manifest" -o "$tmp/omnigent-runtime.manifest.json"
+  _unpack_verified "$tmp/omnigent-runtime.tar.gz" \
+    "$tmp/omnigent-runtime.manifest.json" "$tmp/unpack"
+  python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
+    --config "$root/release.json"
+}
+
 _cli_self_update() { # client-device token
   local token="$1" base target directory tmp bytes
   base="$(_oc_app_base)"
@@ -1435,16 +1450,27 @@ _omnigent_client_root() {
 }
 
 _omnigent_call() {
-  local command="${1:-}" root repo="" source=""
+  local command="${1:-}" root repo="" source="" wheel="" token="" runtime_root=""
+  local -a runtime_wheels=()
   [ -n "$command" ] || { echo "✗ 缺 Omnigent Host 动词" >&2; return 64; }
   shift
   root="$(_omnigent_client_root)" || {
     echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
   if [ "$command" = install ] || [ "$command" = repair ] || [ "$command" = connect ]; then
     repo="$(_find_repo || true)"
-    if [ -n "$repo" ] && [ -d "$repo/vendor/omnigent" ]; then
+    if [ -n "$repo" ] && [ -f "$repo/ops/source_manager.py" ]; then
       python3 "$repo/hands/providers/omnigent/verify_source.py" || return 1
-      source="$repo/vendor/omnigent"
+      source="$(python3 "$repo/ops/source_manager.py" path --environment core --id omnigent)" \
+        || return 1
+    else
+      token="$(_client_credential client-device)" || {
+        echo "✗ Client device credential 缺失；无法取得锁定 Omnigent runtime" >&2; return 1; }
+      OC_TOKEN="$token" _omnigent_runtime_component_install || return 1
+      runtime_root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
+      runtime_wheels=("$runtime_root"/omnigent-*.whl)
+      [ "${#runtime_wheels[@]}" -eq 1 ] && [ -f "${runtime_wheels[0]}" ] || {
+        echo "✗ Omnigent runtime release 必须精确包含一个 wheel" >&2; return 1; }
+      wheel="${runtime_wheels[0]}"
     fi
   fi
   local -a adapter_args=(
@@ -1453,6 +1479,7 @@ _omnigent_call() {
     --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
   )
   [ -z "$source" ] || adapter_args+=(--source "$source")
+  [ -z "$wheel" ] || adapter_args+=(--wheel "$wheel")
   adapter_args+=("$command" "$@")
   PATH="$HOME/.local/bin${PATH:+:$PATH}" \
   PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \

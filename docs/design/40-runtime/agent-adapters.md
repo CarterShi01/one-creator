@@ -4,7 +4,7 @@ title: "Configurable Agent adapters and resident sessions"
 status: current
 summary: "One Host, a shared adapter catalog, and Provider-owned sessions."
 canon_ref: runtime
-last_reconciled: "2026-10-27"
+last_reconciled: "2026-10-28"
 ---
 
 # Agent adapters and resident sessions
@@ -20,7 +20,7 @@ Terminology: [Host](../glossary.md#host), [Hand](../glossary.md#hand),
 - Omnigent owns execution, authorization to its Hosts, Session state, transcript,
   approvals and usage. OC owns admission, bindings and bounded Client receipts.
 - MCP client registration is not a runtime adapter. VS Code Copilot connecting
-  to OC does not make the current IDE conversation a managed session.
+  to OC does not make an arbitrary existing Local-harness conversation managed.
 - A background session is created on an explicit online Host through the public
   Provider Session API. Closing its initiating terminal does not stop the Host.
 
@@ -69,9 +69,26 @@ is introduced. Session state is always re-read after control actions.
 The pinned Omnigent version already implements Copilot SDK execution. Its optional
 SDK dependency is not in the base installation. Copilot uses the shared SDK
 strategy and dependency mechanism, with independent official runtime authorization;
-OC never copies VS Code tokens. A live SDK session retains multi-turn state, but
-the pinned adapter advertises cold recovery, not reattachment to an IDE conversation.
-Current-session transfer must be explicit context handoff, never fake live adoption.
+OC never copies VS Code tokens. OC assigns a stable, path-safe provider session id,
+uses the SDK's persisted session metadata to resume after process loss, and reconnects
+the same history when its model, prompt, or tool configuration changes.
+
+This provider resume does not authorize post-hoc adoption of an arbitrary Local-
+harness or historical IDE conversation. Current VS Code releases can discover
+repository-associated external Copilot-harness sessions from a compatible Copilot
+session store. OC may expose one of its named sessions through that official path
+only when Host, store, workspace-path conventions, and single-writer handoff have
+been verified on the target machine. Until then, the UI must report the surfaces as
+unlinked rather than copying a transcript or implying live control.
+
+On Windows with a WSL Host, the Linux and Windows ``~/.copilot`` directories are
+different authorities. OC must not point a WSL Copilot process at a Windows
+SQLite/WAL store over DrvFS/9p. A supported bridge may instead launch an official
+Windows Copilot runtime through an explicitly configured SDK connection while the
+Omnigent Host remains in WSL. That mode converts only repository metadata from
+``/mnt/<drive>/...`` to the corresponding Windows path; it does not read, copy, or
+rewrite the provider store. The runtime executable, interop behavior, IDE discovery,
+and ownership handoff are target-machine acceptance gates, not inferred defaults.
 
 ## Acceptance and safety
 

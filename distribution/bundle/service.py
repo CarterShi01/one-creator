@@ -24,6 +24,7 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "codex-architecture": ("codex-architecture", "distribution"),
     "hermes-architecture": ("hermes-architecture", "distribution"),
     "client": ("client", "distribution"),
+    "omnigent-runtime": ("omnigent-runtime", "distribution"),
 }
 
 

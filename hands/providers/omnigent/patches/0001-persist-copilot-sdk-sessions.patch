@@ -1,0 +1,400 @@
+diff --git a/omnigent/inner/copilot_executor.py b/omnigent/inner/copilot_executor.py
+index ab2487549..41788b619 100644
+--- a/omnigent/inner/copilot_executor.py
++++ b/omnigent/inner/copilot_executor.py
+@@ -57,6 +57,7 @@ Requirements:
+ from __future__ import annotations
+ 
+ import asyncio
++import hashlib
+ import json
+ import logging
+ import os
+@@ -144,8 +145,9 @@ def _resolve_reasoning_effort(config: ExecutorConfig | None) -> str | None:
+     ``config.extra["reasoning_effort"]`` (see
+     :class:`~omnigent.runtime.harnesses._executor_adapter.ExecutorAdapter`).
+     The Copilot SDK exposes it only as ``create_session(reasoning_effort=...)``,
+-    so like the model it is fixed at session creation (a change recreates the
+-    session in :meth:`run_turn`). ``None`` lets the model use its default.
++    so like the model it is fixed on a live SDK session (a change reconnects
++    the durable provider session in :meth:`run_turn`). ``None`` lets the model
++    use its default.
+ 
+     A value Copilot can't honor is dropped with a warning rather than raising:
+     an unsupported effort must not sink the whole turn (parity with the codex
+@@ -234,7 +236,39 @@ def _build_copilot_prompt(messages: list[Message], *, is_first_turn: bool) -> st
+             "Respond to the latest user message, using the conversation above as context."
+         )
+         return "\n".join(lines)
+-    return _latest_user_text(messages)
++    latest_user = _latest_user_text(messages)
++
++    # A provider-resumed session already owns the preceding conversation, so
++    # normally only the newest user message is sent.  Interruption is the one
++    # exception: the runner appends this synthetic user marker after the
++    # abandoned turn.  Sending only the next human message would silently hide
++    # the abandonment instruction from the resumed provider session.
++    last_assistant = max(
++        (index for index, msg in enumerate(messages) if msg.get("role") == "assistant"),
++        default=-1,
++    )
++    for msg in messages[last_assistant + 1 :]:
++        if msg.get("role") != "user":
++            continue
++        marker = _extract_text(msg)
++        if marker.startswith("[System: interrupted]"):
++            if latest_user and latest_user != marker:
++                return f"{marker}\n\nCurrent user message:\n{latest_user}"
++            return marker
++    return latest_user
++
++
++def _provider_session_id(session_key: str) -> str:
++    """Return the stable Copilot SDK session id for one Omnigent conversation.
++
++    The Omnigent id is hashed rather than embedded verbatim: provider session
++    ids become filesystem path components, while an Omnigent session key can
++    originate in arbitrary message metadata.  The fixed namespace prevents a
++    collision with sessions created directly by Copilot CLI or VS Code.
++    """
++
++    digest = hashlib.sha256(session_key.encode("utf-8", errors="surrogatepass")).hexdigest()
++    return f"omnigent-{digest}"
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -289,6 +323,7 @@ class _CopilotSessionState:
+ 
+     client: object | None = None
+     session: _CopilotSession | None = None
++    provider_session_id: str | None = None
+     system_prompt: str | None = None
+     model: str | None = None
+     reasoning_effort: str | None = None
+@@ -506,12 +541,13 @@ class CopilotExecutor(Executor):
+     async def _ensure_session(
+         self,
+         state: _CopilotSessionState,
++        provider_session_id: str,
+         model: str | None,
+         tools: list[ToolSpec],
+         system_prompt: str,
+         reasoning_effort: str | None = None,
+     ) -> None:
+-        """Start the SDK client and create the session if not already live.
++        """Start the SDK client and create or resume its named session.
+ 
+         On any bring-up failure the partially-started client is stopped before
+         propagating, so a bad token / launch error can't orphan the bundled
+@@ -563,20 +599,36 @@ class CopilotExecutor(Executor):
+             system_message = (
+                 {"mode": "append", "content": system_prompt} if system_prompt else None
+             )
+-            session = await client.create_session(
+-                model=model,
+-                streaming=True,
+-                system_message=system_message,
+-                tools=self._make_tools(tools) or None,
+-                on_permission_request=self._on_permission_request,
+-                working_directory=cwd,
+-                reasoning_effort=reasoning_effort or None,
+-            )
++            session_options = {
++                "model": model,
++                "streaming": True,
++                "system_message": system_message,
++                "tools": self._make_tools(tools) or None,
++                "on_permission_request": self._on_permission_request,
++                "working_directory": cwd,
++                "reasoning_effort": reasoning_effort or None,
++                "client_name": "omnigent",
++            }
++            metadata = await client.get_session_metadata(provider_session_id)
++            if metadata is None:
++                session = await client.create_session(
++                    session_id=provider_session_id,
++                    **session_options,
++                )
++            else:
++                session = await client.resume_session(
++                    provider_session_id,
++                    **session_options,
++                )
++                # The provider transcript already contains prior turns.  Do
++                # not serialize Omnigent history into the next prompt again.
++                state.has_sent_prompt = True
+         except BaseException:
+             await _safe_stop(client)
+             raise
+         state.client = client
+         state.session = session
++        state.provider_session_id = provider_session_id
+ 
+     async def run_turn(
+         self,
+@@ -586,15 +638,16 @@ class CopilotExecutor(Executor):
+         config: ExecutorConfig | None = None,
+     ) -> AsyncIterator[ExecutorEvent]:
+         session_key = self._session_key(messages)
++        provider_session_id = _provider_session_id(session_key)
+         model = _resolve_model((config.model if config else None) or self._model_override)
+         reasoning_effort = _resolve_reasoning_effort(config)
+         tools_fp = _tools_fingerprint(tools)
+         state = self._session_states.setdefault(session_key, _CopilotSessionState())
+ 
+-        # System prompt, model, reasoning effort, and tool set are all fixed at
+-        # session creation, so a change to any of them means a fresh session
+-        # (otherwise a changed tool set would leave the initial ``tools`` stale
+-        # for the conversation, and a new ``/reasoning`` pick would never apply).
++        # System prompt, model, reasoning effort, and tool set are fixed on a
++        # live SDK session.  Reconnect when any changes; _ensure_session resumes
++        # the same named provider session with the replacement configuration,
++        # preserving history without leaving stale tools active.
+         if state.session is not None and (
+             state.system_prompt != system_prompt
+             or state.model != model
+@@ -604,19 +657,26 @@ class CopilotExecutor(Executor):
+             await self._close_state(state)
+             state = _CopilotSessionState()
+             self._session_states[session_key] = state
+-        is_first_turn = not state.has_sent_prompt
+         state.system_prompt = system_prompt
+         state.model = model
+         state.reasoning_effort = reasoning_effort
+         state.tools_fingerprint = tools_fp
+ 
+         try:
+-            await self._ensure_session(state, model, tools, system_prompt, reasoning_effort)
++            await self._ensure_session(
++                state,
++                provider_session_id,
++                model,
++                tools,
++                system_prompt,
++                reasoning_effort,
++            )
+         except Exception as exc:  # noqa: BLE001 — surfaced as ExecutorError (CancelledError propagates)
+             await self.close_session(session_key)
+             yield ExecutorError(message=f"Failed to start copilot-sdk session: {exc}")
+             return
+ 
++        is_first_turn = not state.has_sent_prompt
+         prompt = _build_copilot_prompt(messages, is_first_turn=is_first_turn)
+         if not prompt:
+             yield TurnComplete(response=None)
+@@ -849,12 +909,11 @@ class CopilotExecutor(Executor):
+                 await asyncio.wait_for(state.session.abort(), timeout=0.5)
+             except Exception as exc:  # noqa: BLE001 — abort is best-effort
+                 logger.debug("CopilotExecutor: interrupt abort failed: %s", exc)
+-        # Always drop the session so the next turn starts a fresh one — mirrors
+-        # the cursor / pi executors. A resumed Copilot session sends only the
+-        # latest user message (see ``_build_copilot_prompt``), which would bypass
+-        # the runner's "[System: interrupted]" marker and silently continue the
+-        # abandoned request; a fresh session replays full history (marker
+-        # included). See ``claude_sdk_executor.interrupt_session`` for the rationale.
++        # Drop the live handle so the next turn performs a provider resume. The
++        # durable SDK history remains canonical; _build_copilot_prompt forwards
++        # the runner's trailing "[System: interrupted]" marker together with the
++        # next user instruction, so the resumed model cannot silently continue
++        # the abandoned request.
+         try:
+             await self.close_session(session_key)
+             return True
+diff --git a/tests/inner/test_copilot_executor.py b/tests/inner/test_copilot_executor.py
+index b48f2542c..bb2688d02 100644
+--- a/tests/inner/test_copilot_executor.py
++++ b/tests/inner/test_copilot_executor.py
+@@ -32,6 +32,7 @@ from omnigent.inner.copilot_executor import (
+     _event_data,
+     _finalize_usage,
+     _permission_policy_input,
++    _provider_session_id,
+     _resolve_model,
+     _resolve_reasoning_effort,
+ )
+@@ -147,6 +148,8 @@ def _install_fake_copilot(
+     state: dict[str, Any] = {
+         "client_kwargs": [],
+         "create_kwargs": [],
++        "resume_calls": [],
++        "known_sessions": set(),
+         "sent": [],
+         "started": 0,
+         "client_closed": 0,
+@@ -172,6 +175,18 @@ def _install_fake_copilot(
+             state["create_kwargs"].append(kwargs)
+             if create_exc is not None:
+                 raise create_exc
++            session_id = kwargs.get("session_id")
++            if session_id:
++                state["known_sessions"].add(session_id)
++            return _FakeSession(state, send_exc=send_exc)
++
++        async def get_session_metadata(self, session_id: str) -> Any:
++            if session_id in state["known_sessions"]:
++                return types.SimpleNamespace(session_id=session_id)
++            return None
++
++        async def resume_session(self, session_id: str, **kwargs: Any) -> _FakeSession:
++            state["resume_calls"].append((session_id, kwargs))
+             return _FakeSession(state, send_exc=send_exc)
+ 
+     class _Tool:
+@@ -336,6 +351,15 @@ def test_usage_without_copilot_cost_omits_cost_usd() -> None:
+     assert "cost_usd" not in usage
+ 
+ 
++def test_provider_session_id_is_stable_namespaced_and_path_safe() -> None:
++    first = _provider_session_id("conv/with arbitrary metadata")
++    assert first == _provider_session_id("conv/with arbitrary metadata")
++    assert first.startswith("omnigent-")
++    assert len(first) == len("omnigent-") + 64
++    assert "/" not in first
++    assert first != _provider_session_id("another-conversation")
++
++
+ def test_ambient_github_token_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
+     for var in ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+         monkeypatch.delenv(var, raising=False)
+@@ -686,10 +710,52 @@ async def test_session_reused_across_turns(monkeypatch: pytest.MonkeyPatch) -> N
+     _ = [e async for e in ex.run_turn([_user("second")], [], "SYS")]
+     # One create_session for two same-config turns.
+     assert len(state["create_kwargs"]) == 1
++    assert state["create_kwargs"][0]["session_id"] == _provider_session_id("conv1")
++    assert state["create_kwargs"][0]["client_name"] == "omnigent"
+     assert state["sent"] == ["first", "second"]
+     await ex.close()
+ 
+ 
++@pytest.mark.asyncio
++async def test_existing_named_session_is_resumed_without_history_replay(
++    monkeypatch: pytest.MonkeyPatch,
++) -> None:
++    state = _install_fake_copilot(
++        monkeypatch,
++        [[_ev("ASSISTANT_MESSAGE", content="continued")]],
++    )
++    provider_id = _provider_session_id("conv1")
++    state["known_sessions"].add(provider_id)
++    ex = CopilotExecutor(github_token="gho_x")
++    messages = [
++        _user("old", "conv1"),
++        {"role": "assistant", "content": "old answer", "session_id": "conv1"},
++        _user("new", "conv1"),
++    ]
++    events = [e async for e in ex.run_turn(messages, [], "SYS")]
++    assert any(isinstance(e, TurnComplete) for e in events)
++    assert state["create_kwargs"] == []
++    assert state["resume_calls"][0][0] == provider_id
++    assert state["resume_calls"][0][1]["client_name"] == "omnigent"
++    assert state["sent"] == ["new"]
++    await ex.close()
++
++
++def test_resumed_prompt_includes_unhandled_interruption_marker() -> None:
++    marker = (
++        "[System: interrupted]\nThe user interrupted and abandoned their previous request."
++    )
++    messages: list[Message] = [
++        _user("abandoned"),
++        {"role": "assistant", "content": "partial", "session_id": "conv1"},
++        _user(marker),
++        _user("do this instead"),
++    ]
++    prompt = _build_copilot_prompt(messages, is_first_turn=False)
++    assert marker in prompt
++    assert prompt.endswith("Current user message:\ndo this instead")
++
++
+ @pytest.mark.asyncio
+ async def test_session_restart_on_system_prompt_change(
+     monkeypatch: pytest.MonkeyPatch,
+@@ -704,8 +770,10 @@ async def test_session_restart_on_system_prompt_change(
+     ex = CopilotExecutor(github_token="gho_x")
+     _ = [e async for e in ex.run_turn([_user("first")], [], "SYS-A")]
+     _ = [e async for e in ex.run_turn([_user("second")], [], "SYS-B")]
+-    # System prompt changed → fresh session created, old client stopped.
+-    assert len(state["create_kwargs"]) == 2
++    # System prompt changed → reconnect the same durable provider session with
++    # the new configuration, rather than forking its conversation history.
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
+     assert state["client_closed"] >= 1
+     await ex.close()
+ 
+@@ -777,8 +845,10 @@ async def test_session_restart_on_reasoning_effort_change(
+         )
+     ]
+-    # Reasoning effort is fixed at session creation, so a change recreates it.
++    # A reasoning-effort change reconnects the same durable provider session.
+-    assert len(state["create_kwargs"]) == 2
+-    assert [k["reasoning_effort"] for k in state["create_kwargs"]] == ["low", "high"]
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
++    assert state["create_kwargs"][0]["reasoning_effort"] == "low"
++    assert state["resume_calls"][0][1]["reasoning_effort"] == "high"
+     assert state["client_closed"] >= 1
+     await ex.close()
+ 
+@@ -1106,9 +1176,10 @@ async def test_session_restart_on_tools_change(monkeypatch: pytest.MonkeyPatch)
+     ]
+     _ = [e async for e in ex.run_turn([_user("first")], tools_a, "SYS")]
+     _ = [e async for e in ex.run_turn([_user("second")], tools_b, "SYS")]
+-    # Tool set changed → fresh session, old client stopped (so removed tools
+-    # can't stay callable and new tools aren't missing).
+-    assert len(state["create_kwargs"]) == 2
++    # Tool set changed → reconnect the durable session with a replaced handler
++    # catalog, so history remains continuous while removed tools disappear.
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
+     assert state["client_closed"] >= 1
+     await ex.close()
+ 
+@@ -1132,9 +1203,10 @@ async def test_session_restart_on_model_change(monkeypatch: pytest.MonkeyPatch)
+             [_user("second")], [], "SYS", ExecutorConfig(model="gpt-5-mini")
+         )
+     ]
+-    assert len(state["create_kwargs"]) == 2
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
+     assert state["create_kwargs"][0]["model"] == "claude-haiku-4.5"
+-    assert state["create_kwargs"][1]["model"] == "gpt-5-mini"
++    assert state["resume_calls"][0][1]["model"] == "gpt-5-mini"
+     await ex.close()
+ 
+ 
+@@ -1158,11 +1230,12 @@ async def test_send_and_wait_failure_is_retryable_and_recreates(
+     assert errors and "copilot-sdk turn failed: turn wedged" in errors[0].message
+     assert errors[0].retryable is True
+     assert state["client_closed"] >= 1  # the failed turn dropped the session
+-    # Next turn re-creates the session (the dropped one is gone) and succeeds.
++    # Next turn resumes the durable provider session and succeeds.
+     second = [e async for e in ex.run_turn([_user("again")], [], "SYS")]
+     completes = [e for e in second if isinstance(e, TurnComplete)]
+     assert completes and completes[0].response == "recovered"
+-    assert len(state["create_kwargs"]) == 2
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
+     await ex.close()
+ 
+ 
+@@ -1247,7 +1320,8 @@ async def test_interrupt_session_drops_and_recreates(monkeypatch: pytest.MonkeyP
+     assert state["session_closed"] >= 1  # session disconnected
+     assert state["client_closed"] >= 1
+     _ = [e async for e in ex.run_turn([_user("second")], [], "SYS")]
+-    assert len(state["create_kwargs"]) == 2  # session re-created after interrupt
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1  # durable provider session resumed
+     await ex.close()
+ 
+ 
+@@ -1272,7 +1346,8 @@ async def test_interrupt_aborts_then_drops_even_when_abort_fails(
+     assert await ex.interrupt_session("conv1") is True
+     assert state["client_closed"] >= 1
+     _ = [e async for e in ex.run_turn([_user("second")], [], "SYS")]
+-    assert len(state["create_kwargs"]) == 2  # fresh session next turn
++    assert len(state["create_kwargs"]) == 1
++    assert len(state["resume_calls"]) == 1
+     await ex.close()
+ 
+ 
