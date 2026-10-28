@@ -21,8 +21,13 @@ const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "ut
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
 assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
+assert(index.includes('href="/?v=map&amp;kind=team"'), "homepage has no Expert Teams application route");
 assert(index.includes('href="/privacy.html"'), "homepage privacy link is not canonical");
 assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains a legacy absolute app action");
+assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
+assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
+assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
+assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
 assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
 

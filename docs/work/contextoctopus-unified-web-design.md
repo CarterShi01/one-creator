@@ -164,10 +164,10 @@ public entry.
 ### 4.4 Organization evaluator
 
 1. The evaluator lands on `/` and reads the Personal-to-Organization path.
-2. They can inspect product boundaries and public documentation without an
-   account.
-3. `Contact us` remains a separate commercial action; it never looks like an
-   application login.
+2. They can inspect product boundaries without an account.
+3. During private preview, organization admission remains invitation-based and
+   enters through the real application flow. A commercial contact action is
+   added only after its public destination has been verified.
 
 ### 4.5 Agent-led setup
 
@@ -181,16 +181,17 @@ public entry.
 ### Public navigation
 
 - Product
-- Use cases
-- Docs
+- Expert teams
 - Pricing
-- GitHub
-- Sign in
+- Open app
 - Start free
 
-`Sign in`, `Start free`, and `Open app` converge on `/app` in V1 because the
-current Account boundary decides the real admission state. Their labels express
-different visitor intent; they do not need separate technical endpoints yet.
+`Start free` and `Open app` converge on `/app` in V1 because the current Account
+boundary decides the real admission state. Their labels express different
+visitor intent; they do not need separate technical endpoints yet. Public
+navigation must not link to a private source repository or an unavailable
+documentation surface; those destinations return only after anonymous access
+is verified.
 
 ### Application navigation
 
@@ -293,7 +294,7 @@ The website continues to communicate a simple expansion model:
 The product entry does not add billing, entitlement, or fake plan selection.
 Those capabilities belong behind the Account and organization boundaries when
 they are real. Until then, `Start free` enters the existing personal admission
-flow and `Contact us` is the only enterprise conversion.
+flow and organization entry is accurately labeled as a private preview.
 
 ## 9. Implementation slices
 

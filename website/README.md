@@ -30,9 +30,6 @@ All public destinations are configured at build time:
 | `VITE_PRIMARY_LABEL` | Primary action copy, for example `Start free` or `Join the personal alpha` |
 | `VITE_PRIMARY_URL` | Primary action destination; defaults to `/app` |
 | `VITE_APP_URL` | Open-app/application destination; defaults to `/app` |
-| `VITE_DOCS_URL` | Documentation destination |
-| `VITE_GITHUB_URL` | Public source destination |
-| `VITE_CONTACT_URL` | Organization contact destination |
 | `VITE_CANONICAL_URL` | Public website origin used for canonical and social metadata |
 | `VITE_BASE_PATH` | URL base: `/` for the canonical domain or `./` for a relocatable temporary build |
 
@@ -43,7 +40,7 @@ private service URLs in this file.
 
 - Confirm every advertised integration against the current product release.
 - Choose the honest primary action based on onboarding readiness.
-- Replace the contact address after the domain mailbox exists.
+- Add a verified public contact route before open commercial enrollment.
 - Review the privacy notice and product terms with counsel before a commercial
   launch.
 - Point `contextoctopus.com` to the static `dist/` output and keep the product

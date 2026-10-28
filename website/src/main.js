@@ -12,30 +12,19 @@ const config = {
   primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Start free",
   primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/app",
   appUrl: import.meta.env.VITE_APP_URL || "/app",
-  docsUrl: import.meta.env.VITE_DOCS_URL || "https://github.com/CarterShi01/one-creator#readme",
-  githubUrl: import.meta.env.VITE_GITHUB_URL || "https://github.com/CarterShi01/one-creator",
-  contactUrl: import.meta.env.VITE_CONTACT_URL || "mailto:hello@contextoctopus.com",
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
 };
 
-function configureLink(selector, href, { openExternally = false } = {}) {
+function configureLink(selector, href) {
   document.querySelectorAll(selector).forEach((link) => {
     link.href = href;
-    if (openExternally && /^https?:/.test(href) && new URL(href).origin !== window.location.origin) {
-      link.target = "_blank";
-      link.rel = "noreferrer";
-    } else {
-      link.removeAttribute("target");
-      link.removeAttribute("rel");
-    }
+    link.removeAttribute("target");
+    link.removeAttribute("rel");
   });
 }
 
 configureLink("[data-primary-link]", config.primaryUrl);
 configureLink("[data-app-link]", config.appUrl);
-configureLink("[data-docs-link]", config.docsUrl, { openExternally: true });
-configureLink("[data-github-link]", config.githubUrl, { openExternally: true });
-configureLink("[data-contact-link]", config.contactUrl);
 
 document.querySelectorAll("[data-primary-label]").forEach((label) => {
   label.textContent = config.primaryLabel;
