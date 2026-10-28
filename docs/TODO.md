@@ -4,7 +4,29 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-10-14
+最近更新:2026-10-28
+
+---
+
+## Muse Connector：产品成熟后申请成为日常入口
+
+- **状态**:⏸ 调研完成，等待产品、主体与安全材料成熟，不在当前阶段实施 ·
+  **归属**:founder / product / resident-agent
+- **当前决定**:目标链路是 `用户 → Muse Personal Agent → OC Connector → OC MCP → OC`。
+  Muse 支持以 MCP 作为 Connector 后端，但公开流程要求提交审核；普通个人账号没有已公开的任意
+  私有 MCP 自助添加入口。获批只代表第三方 Connector 在已审工具范围内获准分发，不等于 Meta
+  背书、合作或排他坑位。
+- **重启条件**:① OC 的 Project/Goal/Task/Document 日常闭环稳定；② Meta 当时接受的真实申请主体、
+  自有域名工作邮箱、产品网站、隐私政策、条款、支持与安全联系人齐备；③ Muse V1 固定为窄工具面，
+  独立 principal、最小权限、撤权、测试 tenant、数据删除和审计链通过验证；④ 重新核实当时的地区、
+  主体、MCP、Connector 与审核政策；⑤ 已有真实用户价值证据，而非仅因平台可接入而接入。
+- **未来第一步**:先进入最新 Connector 申请表核对可接受主体类型和所需证明，再设计只含项目/目标/
+  任务/文档读取及少量普通写操作的 V1；不把完整 Runtime MCP、Code Agent 委托、删除、外发、Shell、
+  浏览器或 Computer Use 一并送审。
+- **验收**:通过 OC 自身安全自审和 Meta 的风险评估、逐工具审核、端到端 QA；获批后只做小范围真实
+  使用，证明身份、权限、审批、失败恢复和日常价值稳定，再按迁移门决定是否提升为主入口。
+- **引用**:[`Muse Connector、MCP 与审批准备度调研`](research/muse-connector-platform-approval-readiness-2026-10-28.md) ·
+  [`常驻 Agent 优先方向备忘`](research/resident-agent-first-product-direction-2026-10-27.md)
 
 ---
 
