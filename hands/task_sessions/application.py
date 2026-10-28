@@ -35,10 +35,11 @@ class SessionProvider(Protocol):
     def ensure_initial_message(self, session_ref: str, message: str,
                                delivery_key: str) -> bool: ...
     def ensure_message(self, session_ref: str, message: str,
-                       delivery_key: str) -> str: ...
+                       delivery_key: str, *, reconcile_unmarked: bool = False) -> str: ...
     def message_state(self, session_ref: str, delivery_key: str) -> str: ...
     def message_states(self, session_ref: str,
                        delivery_keys: tuple[str, ...]) -> dict[str, str]: ...
+    def latest_turn_state(self, session_ref: str) -> str: ...
     def get_session(self, ref: str) -> RuntimeSessionView: ...
     def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView: ...
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
@@ -117,6 +118,7 @@ class TaskSessionApplication:
             raise RuntimeError("Omnigent Hands provider lacks recoverable message control")
         state = self.provider.ensure_message(
             binding.provider_session_ref, str(message), str(delivery_key),
+            reconcile_unmarked=True,
         )
         if state not in {"posted", "pending", "responded", "failed"}:
             raise RuntimeError("Omnigent message delivery returned an invalid state")
@@ -158,6 +160,13 @@ class TaskSessionApplication:
                 raise RuntimeError("Omnigent delivery-state read returned an invalid state")
             if state != "absent":
                 return {"kind": kind, "delivery_key": key, "state": state}
+        fallback = getattr(self.provider, "latest_turn_state", None)
+        if callable(fallback):
+            state = fallback(binding.provider_session_ref)
+            if state not in {"absent", "pending", "responded", "failed"}:
+                raise RuntimeError("Omnigent latest-turn read returned an invalid state")
+            if state != "absent":
+                return {"kind": "transcript", "delivery_key": initial_key, "state": state}
         return {"kind": "initial", "delivery_key": initial_key, "state": "absent"}
 
     def activate(self, binding_id: str, expected_revision: int | None = None) -> dict:

@@ -211,6 +211,19 @@ def check() -> None:
         ], "has_more": False},
     }), control)
     assert recovered.message_state(created.ref, digest) == "responded"
+    unmarked = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "message", "role": "assistant", "content": []},
+            {"id": "server-generated", "type": "message", "role": "user", "content": [
+                {"type": "input_text", "text": "Return only OK"},
+            ]},
+        ], "has_more": False},
+    }), control)
+    assert unmarked.latest_turn_state(created.ref) == "responded"
+    assert unmarked.ensure_message(
+        created.ref, "Return only OK", digest, reconcile_unmarked=True,
+    ) == "responded"
+    assert len(control.calls) == 2, "unmarked recovery must not post a duplicate turn"
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}

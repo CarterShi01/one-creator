@@ -62,6 +62,7 @@ class Provider:
         self.deliveries = {}
         self.responses = set()
         self.failures = set()
+        self.unmarked_state = "absent"
 
     def find_session_by_intent(self, digest):
         return self.intent.get(digest)
@@ -80,7 +81,7 @@ class Provider:
         self.deliveries[delivery_key] = (session_ref, message)
         return True
 
-    def ensure_message(self, session_ref, message, delivery_key):
+    def ensure_message(self, session_ref, message, delivery_key, *, reconcile_unmarked=False):
         current = self.deliveries.get(delivery_key)
         if current is None:
             self.deliveries[delivery_key] = (session_ref, message)
@@ -98,6 +99,9 @@ class Provider:
 
     def message_states(self, session_ref, delivery_keys):
         return {key: self.message_state(session_ref, key) for key in delivery_keys}
+
+    def latest_turn_state(self, session_ref):
+        return self.unmarked_state
 
     def get_session(self, ref):
         return self.sessions[ref]
@@ -264,6 +268,11 @@ def check() -> None:
     assert automatic_app.automatic_delivery_state(
         automatic_binding.binding_id, continuation_keys=("b" * 64,),
     )["state"] == "responded"
+    automatic_provider.deliveries.clear()
+    automatic_provider.responses.clear()
+    automatic_provider.unmarked_state = "responded"
+    transcript = automatic_app.automatic_delivery_state(automatic_binding.binding_id)
+    assert transcript["kind"] == "transcript" and transcript["state"] == "responded"
 
     root_provider, root_repository = Provider(), Repository()
     work.dag_role = "root"

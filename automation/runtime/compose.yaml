@@ -88,7 +88,9 @@ services:
       - OC_OMNIGENT_API_TOKEN=${OC_OMNIGENT_API_TOKEN:-}
       - OC_OMNIGENT_API_TOKEN_FILE=${OC_OMNIGENT_API_TOKEN_FILE-/var/lib/one-creator/storage/providers/omnigent/oc-app-token}
       - OC_OMNIGENT_AUTH_FILE=${OC_OMNIGENT_AUTH_FILE:-}
-      - OC_OMNIGENT_API_TIMEOUT_SECONDS=${OC_OMNIGENT_API_TIMEOUT_SECONDS:-5}
+      # Native Host startup may wait up to 10 seconds before dispatch. Keep the
+      # caller alive long enough to receive the durable delivery receipt.
+      - OC_OMNIGENT_API_TIMEOUT_SECONDS=${OC_OMNIGENT_API_TIMEOUT_SECONDS:-30}
       - OC_AUTOMATION_CONCURRENCY=${OC_AUTOMATION_CONCURRENCY:-4}
       - PREFECT_API_URL=http://oc-prefect:4200/api
       - PREFECT_HOME=/var/lib/one-creator/storage/prefect-client
