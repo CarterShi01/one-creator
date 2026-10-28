@@ -34,7 +34,7 @@ All public destinations are configured at build time:
 | `VITE_GITHUB_URL` | Public source destination |
 | `VITE_CONTACT_URL` | Organization contact destination |
 | `VITE_CANONICAL_URL` | Public website origin used for canonical and social metadata |
-| `VITE_BASE_PATH` | URL base, `/` for the canonical domain or an explicit temporary subpath |
+| `VITE_BASE_PATH` | URL base: `/` for the canonical domain or `./` for a relocatable temporary build |
 
 Vite embeds these values in the public bundle. Never put credentials or
 private service URLs in this file.
@@ -87,16 +87,17 @@ the same release below the existing Cockpit origin without changing Cockpit's
 root or APIs:
 
 ```bash
-VITE_BASE_PATH=/contextoctopus/ ./operations/deploy-static.sh
+VITE_BASE_PATH=./ ./operations/deploy-static.sh
 ./operations/install-fallback-path.sh
 ```
 
 This exposes only `https://oc.enjoyapier.cloud/contextoctopus/`. It is a
 transition mechanism, not the final information architecture. The fallback
 installer keeps one exact pre-change Nginx backup and restores it if validation
-fails. Once the canonical domain is available—or the marketing and signed-in
-product are deliberately unified—the temporary include should be removed and a
-root-base release published again.
+fails. The relative build also remains coherent if the canonical HTTP origin is
+intermittently reachable while filing is pending. Once the canonical domain is
+available—or the marketing and signed-in product are deliberately unified—the
+temporary include should be removed and a root-base release published again.
 
 The implementation and acceptance criteria are recorded in
 [`../docs/work/contextoctopus-website-v1-plan.md`](../docs/work/contextoctopus-website-v1-plan.md).

@@ -213,6 +213,7 @@ If the canonical domain is externally blocked pending ICP filing, an explicit
 temporary deployment below the existing Cockpit origin is acceptable only when
 it leaves Cockpit's root, authentication, API, and assets unchanged. This
 fallback is not the intended final product entry and must remain removable.
+Its release uses relative asset URLs so it is not coupled to the temporary path.
 
 ## 11. Explicit non-goals
 

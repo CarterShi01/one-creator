@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 
 export default defineConfig(() => {
   const base = process.env.VITE_BASE_PATH || "/";
-  if (!base.startsWith("/") || !base.endsWith("/")) {
-    throw new Error("VITE_BASE_PATH must start and end with /");
+  if (base !== "./" && (!base.startsWith("/") || !base.endsWith("/"))) {
+    throw new Error('VITE_BASE_PATH must be "./" or start and end with /');
   }
 
   return {
