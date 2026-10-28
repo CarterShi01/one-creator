@@ -13,20 +13,23 @@ const config = {
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
 };
 
-function configureLink(selector, href) {
+function configureLink(selector, href, { openExternally = false } = {}) {
   document.querySelectorAll(selector).forEach((link) => {
     link.href = href;
-    if (/^https?:/.test(href) && new URL(href).origin !== window.location.origin) {
+    if (openExternally && /^https?:/.test(href) && new URL(href).origin !== window.location.origin) {
       link.target = "_blank";
       link.rel = "noreferrer";
+    } else {
+      link.removeAttribute("target");
+      link.removeAttribute("rel");
     }
   });
 }
 
 configureLink("[data-primary-link]", config.primaryUrl);
 configureLink("[data-app-link]", config.appUrl);
-configureLink("[data-docs-link]", config.docsUrl);
-configureLink("[data-github-link]", config.githubUrl);
+configureLink("[data-docs-link]", config.docsUrl, { openExternally: true });
+configureLink("[data-github-link]", config.githubUrl, { openExternally: true });
 configureLink("[data-contact-link]", config.contactUrl);
 
 document.querySelectorAll("[data-primary-label]").forEach((label) => {
