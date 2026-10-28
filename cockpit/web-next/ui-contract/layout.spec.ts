@@ -330,8 +330,8 @@ test("Project hierarchy and tags replace Goal and Area navigation", async ({ pag
   await expect(learning).toBeVisible();
   await learning.locator("..").locator(".oc-accessible-tree__toggle").click();
   await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
-  await page.goto("/?v=map&kind=projects&tag=goal");
-  await expect(page.getByText("#goal")).toBeVisible();
+  await page.goto("/?v=map&kind=projects&tag=knowledge");
+  await expect(page.getByText("#knowledge")).toBeVisible();
   await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
   await expect(page.locator('button[data-restoration-key="project:learning"]')).toHaveCount(0);
   await capture(page, "project-tree-desktop");
@@ -340,22 +340,22 @@ test("Project hierarchy and tags replace Goal and Area navigation", async ({ pag
 test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects&tag=goal&q=algorithm");
+  await page.goto("/?v=map&kind=projects&tag=knowledge&q=algorithm");
   await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
   const project = page.getByRole("treeitem", { name: /algorithm_practice/ });
   await project.click();
 
   const back = page.getByRole("link", { name: "返回项目" });
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=knowledge&q=algorithm");
   await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
   await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=goal&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=knowledge&q=algorithm");
   await capture(page, "project-object-semantic-back");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "project-object-semantic-back-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await back.click();
-  await expect(page).toHaveURL(/\?v=map&kind=projects&tag=goal&q=algorithm$/);
+  await expect(page).toHaveURL(/\?v=map&kind=projects&tag=knowledge&q=algorithm$/);
   await expect(project).toBeFocused();
 });
 
