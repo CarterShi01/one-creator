@@ -84,6 +84,7 @@ def check() -> None:
                 "elicitation_id": "elicit-1",
                 "params": {
                     "message": "Codex needs input",
+                    "content_preview": "shell({\"commands\":[{\"identifier\":\"git status --short\"}]})",
                     "ask_user_question": {"questions": [{
                         "id": "framework", "header": "Stack",
                         "question": "Pick a framework", "multiSelect": False,
@@ -129,6 +130,9 @@ def check() -> None:
     assert questions[0].ref == "elicit-1" and questions[0].message == "Pick a framework"
     assert questions[0].choices == ("React", "Vue")
     assert questions[0].input_mode == "single_select"
+    assert questions[0].content_preview == (
+        'shell({"commands":[{"identifier":"git status --short"}]})'
+    )
     assert questions[0].questions[0].as_dict() == {
         "id": "framework", "question": "Pick a framework", "header": "Stack",
         "choices": (

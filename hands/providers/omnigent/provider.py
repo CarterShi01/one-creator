@@ -738,6 +738,11 @@ class OmnigentHandsProvider:
                 input_mode=input_mode,
                 observed_at=observed_at,
                 questions=tuple(questions),
+                # Tool approvals must show the bounded command/resource preview
+                # supplied by Omnigent.  The generic message alone (for example,
+                # "Copilot wants to use shell") is not enough for an operator to
+                # make an informed accept/decline decision.
+                content_preview=_text(params.get("content_preview"), maximum=8192),
             ))
         return result
 

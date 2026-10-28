@@ -169,6 +169,7 @@ class RuntimeElicitationView(_JsonValue):
     input_mode: str | None
     observed_at: str
     questions: tuple[RuntimeElicitationQuestionView, ...] = ()
+    content_preview: str | None = None
     availability: Availability = "available"
 
 
