@@ -241,6 +241,7 @@
     "work/archive-task",
     "work/create-task",
     "work/get-task",
+    "work/list-comments",
     "work/list-tasks",
     "work/move-task",
     "work/planning/commit-plan",
