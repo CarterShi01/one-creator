@@ -20,6 +20,10 @@ assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
+assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
+assert(privacy.includes("<style data-bundled-styles>"), "privacy stylesheet is not inlined");
+assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking stylesheet");
+assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
 assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
 assert(index.includes('href="/?v=map&amp;kind=team"'), "homepage has no Expert Teams application route");
 assert(index.includes('href="/privacy.html"'), "homepage privacy link is not canonical");
@@ -35,6 +39,7 @@ assert(nginx.includes("location = / {"), "unified edge does not own the exact pu
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
+assert(nginx.includes("style-src 'self' 'unsafe-inline'"), "website CSP does not allow the bundled inline stylesheet");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");

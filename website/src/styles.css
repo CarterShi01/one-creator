@@ -20,7 +20,7 @@
   --shadow-large: 0 28px 70px rgb(23 26 43 / 13%);
   --font-display: "Schibsted Grotesk Variable", "Avenir Next", "Segoe UI", sans-serif;
   --font-body: "Source Sans 3 Variable", "Segoe UI", sans-serif;
-  --font-utility: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --font-utility: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --shell: min(1280px, calc(100vw - 64px));
   --header-height: 76px;
 }

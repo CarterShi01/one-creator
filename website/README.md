@@ -36,6 +36,11 @@ All public destinations are configured at build time:
 Vite embeds these values in the public bundle. Never put credentials or
 private service URLs in this file.
 
+The build inlines the single small shared stylesheet into both HTML documents.
+This removes one render-blocking round trip on a high-latency public edge. The
+website CSP therefore permits inline styles, while scripts remain restricted to
+same-origin files. Hashed JavaScript and font assets retain immutable caching.
+
 ## Launch checklist
 
 - Confirm every advertised integration against the current product release.
