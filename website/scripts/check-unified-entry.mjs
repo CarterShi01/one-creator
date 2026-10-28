@@ -6,9 +6,10 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, privacy, nginx, installer, rollback, assetNames] = await Promise.all([
+const [index, privacy, manifestSource, nginx, installer, rollback, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
+  readFile(new URL("dist/site.webmanifest", root), "utf8"),
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
@@ -18,6 +19,7 @@ const [index, privacy, nginx, installer, rollback, assetNames] = await Promise.a
 const homeAsset = assetNames.find((name) => /^home-.*\.js$/.test(name));
 assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
+const manifest = JSON.parse(manifestSource);
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
 assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
@@ -34,6 +36,8 @@ assert(!index.includes("mailto:"), "homepage advertises an unverified email rout
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
 assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
+assert(manifest.start_url === "/", "website manifest does not return to the public product entry");
+assert(manifest.icons?.every((icon) => !icon.src.startsWith("/")), "website manifest icons escape the active asset namespace");
 
 assert(nginx.includes("location = / {"), "unified edge does not own the exact public root");
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
