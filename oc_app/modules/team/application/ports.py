@@ -1,6 +1,6 @@
 """Team Profile catalog and runtime state ports."""
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from ..api.types import HandDescriptor, ProfileDescriptor
 
@@ -17,4 +17,18 @@ class DraftRepository(Protocol):
     def save(self, rows: list[dict]) -> None: ...
 
 
-__all__ = ["DraftRepository", "ProfileCatalog"]
+class ExpertComposeWriter(Protocol):
+    """Optional service boundary for authoritative Blueprint publication."""
+
+    def submit(self, draft: dict[str, Any], *, actor: str) -> dict[str, Any]: ...
+    def decide(
+        self,
+        value: dict[str, Any],
+        *,
+        decision: str,
+        note: str,
+        actor: str,
+    ) -> dict[str, Any]: ...
+
+
+__all__ = ["DraftRepository", "ExpertComposeWriter", "ProfileCatalog"]

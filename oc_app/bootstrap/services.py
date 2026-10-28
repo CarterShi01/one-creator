@@ -42,7 +42,8 @@ from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.team.adapters import (
-    ContextureProfileCatalog, ExpertNetProfileCatalog, JsonDraftRepository,
+    ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
+    JsonDraftRepository,
     JsonTeamOpsRepository, expertcompose_catalog_loader, published_blueprint_loader,
 )
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
@@ -230,22 +231,38 @@ class ApplicationServices:
         expertcompose_manifest = os.environ.get(
             "OC_EXPERTCOMPOSE_RELEASE_MANIFEST", ""
         ).strip()
+        expertcompose_writer = None
         if expertcompose_url:
-            if not expertcompose_release or not expertcompose_scope:
+            if not expertcompose_scope:
                 raise ValueError(
-                    "OC_EXPERTCOMPOSE_RELEASE_ID and OC_EXPERTCOMPOSE_SCOPE_REF are required "
-                    "with OC_EXPERTCOMPOSE_URL"
+                    "OC_EXPERTCOMPOSE_SCOPE_REF is required with OC_EXPERTCOMPOSE_URL"
                 )
+            expertcompose_token = os.environ.get("OC_EXPERTCOMPOSE_TOKEN", "")
+            expertcompose_timeout = float(
+                os.environ.get("OC_EXPERTCOMPOSE_TIMEOUT_SECONDS", "5")
+            )
+            expertcompose_retries = int(os.environ.get("OC_EXPERTCOMPOSE_RETRIES", "2"))
             team_catalog = ExpertNetProfileCatalog(
                 blueprint=expertcompose_catalog_loader(
                     base_url=expertcompose_url,
                     release_id=expertcompose_release,
                     scope_refs=(expertcompose_scope,),
-                    token=os.environ.get("OC_EXPERTCOMPOSE_TOKEN", ""),
-                    timeout=float(os.environ.get("OC_EXPERTCOMPOSE_TIMEOUT_SECONDS", "5")),
-                    retries=int(os.environ.get("OC_EXPERTCOMPOSE_RETRIES", "2")),
+                    token=expertcompose_token,
+                    timeout=expertcompose_timeout,
+                    retries=expertcompose_retries,
                 ),
                 hands=team_declarations.hand_descriptors,
+            )
+            expertcompose_writer = ExpertComposeTeamWriter(
+                base_url=expertcompose_url,
+                project_id=os.environ.get(
+                    "OC_EXPERTCOMPOSE_PROJECT_ID", "one-creator-team"
+                ).strip(),
+                scope_ref=expertcompose_scope,
+                token=expertcompose_token,
+                release_id=expertcompose_release,
+                timeout=expertcompose_timeout,
+                retries=expertcompose_retries,
             )
         elif expertcompose_manifest:
             team_catalog = ExpertNetProfileCatalog(
@@ -274,6 +291,7 @@ class ApplicationServices:
             authorize=lambda action: self._authorize_tenant_resource(
                 action, "team.declaration-governance-learning-usage",
             ),
+            expertcompose=expertcompose_writer,
         )
         team_hermes = TeamHermesClient()
         team_executions = CapabilityExecutionRegistry()

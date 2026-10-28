@@ -13,7 +13,7 @@ from oc_app.platform.invocation.permissions import require_permission
 
 from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
 from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
-from .ports import DraftRepository, ProfileCatalog
+from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +31,7 @@ class TeamApplication:
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
     authorize: Callable[[str], None] | None = None
+    expertcompose: ExpertComposeWriter | None = None
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
@@ -147,6 +148,7 @@ class TeamApplication:
                "effect": str(effect or ""), "name": name, "target_scope": target_scope,
                "body": str(body), "source": str(source or "cockpit"), "created_by": actor.principal_id,
                "project": str(project), "created_at": self.clock(), "decision": None}
+        self._submit_to_expertcompose(row, actor.principal_id)
         rows = self.drafts.rows(); rows.append(row); self.drafts.save(rows)
         return {"ok": True, "draft": self._public_draft(row)}
 
@@ -178,6 +180,7 @@ class TeamApplication:
                "body": str(body), "source": str(source), "created_by": actor.principal_id,
                "idempotency_key": key,
                "project": str(project), "created_at": self.clock(), "decision": None}
+        self._submit_to_expertcompose(row, actor.principal_id)
         rows.append(row); self.drafts.save(rows)
         return {"ok": True, "draft": self._public_draft(row)}
 
@@ -222,8 +225,32 @@ class TeamApplication:
             return {"ok": False, "error": "not_pending"}
         if decision == "approve" and not isinstance(yaml.safe_load(rows[index]["body"]), dict):
             raise ValueError("Team draft body must be a YAML mapping")
+        expertcompose = rows[index].get("expertcompose")
+        published = None
+        if self.expertcompose is not None and isinstance(expertcompose, dict):
+            published = self.expertcompose.decide(
+                expertcompose,
+                decision=decision,
+                note=str(note or ""),
+                actor=actor.principal_id,
+            )
         updated = decide_draft(rows[index], decision=decision,
                                decided_by=actor.principal_id, at=self.clock(), note=note)
+        if published is not None:
+            updated["expertcompose"] = published
+            if decision == "approve":
+                decision_value = dict(updated.get("decision") or {})
+                activated = published.get("activation") == "active"
+                decision_value["result"] = {
+                    "release_id": published.get("release_id"),
+                    "binding_id": published.get("binding_id"),
+                    "next_step": (
+                        "The approved Blueprint is now the Scope's published ExpertNet."
+                        if activated
+                        else "Update the pinned release and ScopeBinding to activate this ExpertNet."
+                    ),
+                }
+                updated["decision"] = decision_value
         rows[index] = updated; self.drafts.save(rows)
         result = (updated.get("decision") or {}).get("result")
         return {"ok": True, "draft_id": draft_id, "result": result,
@@ -236,6 +263,11 @@ class TeamApplication:
     def require_tenant(self, action: str) -> None:
         if self.authorize is not None:
             self.authorize(action)
+
+    def _submit_to_expertcompose(self, row: dict, actor: str) -> None:
+        if self.expertcompose is None:
+            return
+        row["expertcompose"] = self.expertcompose.submit(row, actor=actor)
 
     def _project_scope(self, project: str) -> str:
         return project_slug(project)

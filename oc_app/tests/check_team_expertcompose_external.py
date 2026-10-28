@@ -13,7 +13,6 @@ def main() -> int:
     required = (
         "OC_STORAGE_ROOT",
         "OC_EXPERTCOMPOSE_URL",
-        "OC_EXPERTCOMPOSE_RELEASE_ID",
         "OC_EXPERTCOMPOSE_SCOPE_REF",
     )
     missing = [name for name in required if not os.environ.get(name, "").strip()]
@@ -50,7 +49,8 @@ def main() -> int:
         }
     print(
         "OC external ExpertCompose: "
-        f"release={os.environ['OC_EXPERTCOMPOSE_RELEASE_ID']} roles={roster['count']} pass"
+        f"release={os.environ.get('OC_EXPERTCOMPOSE_RELEASE_ID', 'scope-resolved')} "
+        f"roles={roster['count']} pass"
     )
     return 0
 
