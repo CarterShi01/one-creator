@@ -209,6 +209,11 @@ current routes.
 15. Review the HTTPS site in desktop and mobile browsers, then repeat the
     build, release, and review loop for any defect found.
 
+If the canonical domain is externally blocked pending ICP filing, an explicit
+temporary deployment below the existing Cockpit origin is acceptable only when
+it leaves Cockpit's root, authentication, API, and assets unchanged. This
+fallback is not the intended final product entry and must remain removable.
+
 ## 11. Explicit non-goals
 
 - Reorganizing one-creator's existing application code.
