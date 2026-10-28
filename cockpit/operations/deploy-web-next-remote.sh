@@ -12,30 +12,49 @@ DEPLOY_HOST="${OC_NEXT_DEPLOY_HOST:-beijing-idea-factory}"
 ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 REVISION="${OC_NEXT_BUILD_REVISION:-$(git -C "$REPO_ROOT" rev-parse --short=8 HEAD)-$(date -u +%Y%m%dT%H%M%SZ)}"
 APP_VERSION="${OC_NEXT_APP_VERSION:-$(git -C "$REPO_ROOT" describe --tags --abbrev=0 2>/dev/null || printf 'dev')}"
+IMAGE="oc-cockpit-web-next:$REVISION"
+LOCAL_STAGE=""
+REMOTE_STAGE=""
 
 case "$REVISION" in
   *[!A-Za-z0-9._-]*|'') echo "invalid OC_NEXT_BUILD_REVISION: $REVISION" >&2; exit 2 ;;
 esac
 
 command -v npm >/dev/null 2>&1 || { echo "npm is required" >&2; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 1; }
 command -v ssh >/dev/null 2>&1 || { echo "ssh is required" >&2; exit 1; }
 command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
 
-cd "$WEB_ROOT"
-npm ci --ignore-scripts
-npm audit --audit-level=moderate
-VITE_APP_CHANNEL=next \
-VITE_APP_ORIGIN=https://oc.enjoyapier.cloud \
-VITE_APP_VERSION="$APP_VERSION" \
-VITE_API_BASE=/api \
-VITE_BUILD_REVISION="$REVISION" \
-VITE_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud/ \
-VITE_OMNIGENT_SSO_ENABLED=1 \
-  npm run build
+LOCAL_STAGE="$(mktemp -d /tmp/oc-cockpit-next-build.XXXXXX)"
+cleanup() {
+  if [ -n "$LOCAL_STAGE" ]; then
+    find "$LOCAL_STAGE" -mindepth 1 -delete >/dev/null 2>&1 || true
+    rmdir "$LOCAL_STAGE" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$REMOTE_STAGE" ]; then
+    ssh "$DEPLOY_HOST" "find '$REMOTE_STAGE' -mindepth 1 -delete && rmdir '$REMOTE_STAGE'" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
 
-test -f dist/index.html
-test -f dist/handbook/index.html
-grep -Fq "content=\"$REVISION\"" dist/index.html
+npm --prefix "$WEB_ROOT" audit --package-lock-only --audit-level=moderate
+docker build \
+  -f "$WEB_ROOT/Dockerfile" \
+  --build-context "handbook=$REPO_ROOT/docs/handbook" \
+  --build-arg VITE_APP_CHANNEL=next \
+  --build-arg VITE_APP_ORIGIN=https://oc.enjoyapier.cloud \
+  --build-arg "VITE_APP_VERSION=$APP_VERSION" \
+  --build-arg VITE_API_BASE=/api \
+  --build-arg "VITE_BUILD_REVISION=$REVISION" \
+  --build-arg VITE_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud/ \
+  --build-arg VITE_OMNIGENT_SSO_ENABLED=1 \
+  -t "$IMAGE" \
+  "$COCKPIT_ROOT"
+docker run --rm -v "$LOCAL_STAGE:/out" "$IMAGE"
+
+test -f "$LOCAL_STAGE/index.html"
+test -f "$LOCAL_STAGE/handbook/index.html"
+grep -Fq "content=\"$REVISION\"" "$LOCAL_STAGE/index.html"
 
 REMOTE_STAGE="$(ssh "$DEPLOY_HOST" 'mktemp -d /home/deploy/oc-cockpit-next-upload.XXXXXX')"
 case "$REMOTE_STAGE" in
@@ -43,12 +62,7 @@ case "$REMOTE_STAGE" in
   *) echo "unexpected remote staging path: $REMOTE_STAGE" >&2; exit 3 ;;
 esac
 
-cleanup() {
-  ssh "$DEPLOY_HOST" "find '$REMOTE_STAGE' -mindepth 1 -delete && rmdir '$REMOTE_STAGE'" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-
-tar -C dist -czf - . | ssh "$DEPLOY_HOST" "tar -xzf - -C '$REMOTE_STAGE'"
+tar -C "$LOCAL_STAGE" -czf - . | ssh "$DEPLOY_HOST" "tar -xzf - -C '$REMOTE_STAGE'"
 ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/handbook/index.html'"
 
 ssh "$DEPLOY_HOST" \
