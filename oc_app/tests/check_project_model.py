@@ -9,7 +9,8 @@ from oc_app.modules.project.domain import Project
 
 def payload() -> dict:
     return {"slug": "one-creator", "title": "One Creator",
-            "parent": "product", "tags": ["category:product"],
+            "parent": "product", "types": ["goal"],
+            "tags": ["category:product"],
             "description": "The product used to create and operate projects.",
             "owner_ref": "principal://founder", "revision": 1,
             "created_at": "2026-08-22T00:00:00Z", "updated_at": "2026-08-22T00:00:00Z"}
@@ -18,7 +19,8 @@ def payload() -> dict:
 def main() -> int:
     project = Project.model_validate(payload())
     assert not hasattr(project, "components") and not hasattr(project, "context")
-    assert project.parent == "product" and project.tags == ["category:product"]
+    assert project.parent == "product" and project.types == ["goal"]
+    assert project.tags == ["category:product"]
     duplicate = payload() | {"tags": ["goal", "goal"]}
     try:
         Project.model_validate(duplicate)
@@ -26,6 +28,19 @@ def main() -> int:
         pass
     else:
         raise AssertionError("duplicate tags were accepted")
+    duplicate_types = payload() | {"types": ["goal", "goal"]}
+    try:
+        Project.model_validate(duplicate_types)
+    except ValidationError:
+        pass
+    else:
+        raise AssertionError("duplicate Project Types were accepted")
+    try:
+        Project.model_validate(payload() | {"types": ["Goal"]})
+    except ValidationError:
+        pass
+    else:
+        raise AssertionError("Project Type accepted a non-Role token")
     print("oc_app Project: business defaults and membership invariant pass")
     return 0
 

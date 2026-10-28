@@ -3,6 +3,7 @@ export interface ProjectCreateRequest {
   title: string;
   content: string;
   parent?: string;
+  types: string[];
   tags: string[];
 }
 

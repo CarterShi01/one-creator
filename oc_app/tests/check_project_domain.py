@@ -21,7 +21,7 @@ from distribution.client.state import ClientLayout
 
 def seed_parent_project(path: Path) -> None:
     ObjectDbProjectRepository(path).put(Project(
-        slug="product", title="Product", tags=["area"],
+        slug="product", title="Product", types=["area"],
         description="Outside users need a useful product.",
         owner_ref="principal://founder", revision=1, created_at="t", updated_at="t",
     ), expected_revision=None)
@@ -57,10 +57,12 @@ async def check() -> None:
         assert (await api.invoke_read_only("project/list-projects"))["count"] == 1
         created = await api.invoke("project/create-project", {
             "slug": "one-creator", "title": "One Creator", "parent": "product",
+            "types": ["goal"],
             "tags": ["category:product", "goal:ship"],
             "description": "A product for creating and operating projects.",
         })
         assert created["created"] and created["revision"] == 1
+        assert created["type_roles"][0]["role_ref"] == "team/goal"
         assert (await api.invoke_read_only("project/list-projects"))["count"] == 2
         try:
             await api.invoke("project/issue-project-binding", {
@@ -87,7 +89,8 @@ async def check() -> None:
         channels.project_api.record_binding_receipt(ticket=ticket, receipt=receipt)
         assert (await api.read_for_a_host("project/list-projects"))["count"] == 2
         project = await api.invoke_read_only("project/get-project", {"slug": "one-creator"})
-        assert project["parent"] == "product" and project["tags"] == ["category:product", "goal:ship"]
+        assert project["parent"] == "product" and project["types"] == ["goal"]
+        assert project["tags"] == ["category:product", "goal:ship"]
         document = channels.project_api.write_context(
             "project://one-creator", ref="design/context-role.md",
             body="# Context Role\n\nCurrent design.\n",

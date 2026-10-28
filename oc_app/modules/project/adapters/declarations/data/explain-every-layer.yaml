@@ -1,7 +1,8 @@
 slug: explain-every-layer
 title: 能不看文档解释每一层
 parent: growth
-tags: [goal, state:active]
+types: [goal]
+tags: [state:active]
 description: >
   能不看文档讲清每一层为什么这样设计，才说明这套东西已成为真实判断力。
   期限：2026-Q4。成功判据：能在不看文档的情况下解释 OC 每一层的设计原因。

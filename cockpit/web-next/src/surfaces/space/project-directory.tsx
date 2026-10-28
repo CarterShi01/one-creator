@@ -34,7 +34,7 @@ function contains(nodes: readonly ProjectTreeNode<ProjectCard>[], slug: string):
 export function ProjectDirectory({ projects, selected = "", query = "", label = "项目目录", includeAll = false, compact = true, showContext = true, resources, onSelect }: ProjectDirectoryProps) {
   const tree = useMemo(() => buildProjectTree(projects), [projects]);
   const visible = useMemo(() => filterProjectTree(tree.roots, query,
-    (project) => `${project.title} ${project.slug} ${project.description ?? ""} ${project.tags.join(" ")}`), [query, tree.roots]);
+    (project) => `${project.title} ${project.slug} ${project.description ?? ""} ${project.types.join(" ")} ${project.tags.join(" ")}`), [query, tree.roots]);
   const expandedIds = useWorkspaceUi((state) => state.expandedNodeIds);
   const setExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   const path = useMemo(() => projectBreadcrumb(tree, selected), [selected, tree]);
@@ -65,7 +65,7 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
     const id = `project:${node.project.slug}`;
     const hasResourceChildren = resources?.project === node.project.slug;
     const hasChildren = node.children.length > 0 || hasResourceChildren;
-    const marker = node.detached || node.cyclic ? "!" : node.project.status !== "active" ? node.project.status : node.project.tags.includes("goal") ? "目标" : node.project.tags.includes("area") ? "领域" : undefined;
+    const marker = node.detached || node.cyclic ? "!" : node.project.status !== "active" ? node.project.status : node.project.types.includes("goal") ? "目标" : node.project.types.includes("area") ? "领域" : undefined;
     treeRows.push({ id, depth: node.depth, label: node.project.title, secondary: node.project.slug, expandable: hasChildren, expanded: expanded || hasResourceChildren, selected: selected === node.project.slug && !resources?.selectedRef, current: selected === node.project.slug && !resources?.selectedRef ? "page" : undefined, icon: "□", metadata: marker, className: "oc-project-tree__row", restorationKey: id, dataAttributes: { "data-explorer-row": id, "data-project-row": node.project.slug } });
     actions.set(id, () => { if (hasChildren) setExpanded(id, true); onSelect(node.project.slug); });
     if (!hasResourceChildren) continue;
@@ -154,7 +154,7 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
     {open ? <button type="button" className="oc-project-directory-scrim" aria-label="关闭项目目录" onClick={() => setOpen(false)} /> : null}
     <aside id="project-directory-panel" className="oc-project-rail" data-open={open || undefined} role={open ? "dialog" : undefined} aria-modal={open || undefined} aria-label={open ? "项目目录" : undefined}>
       <header><button type="button" onClick={() => onSelect("")}><span>PROJECTS</span><strong>项目目录</strong></button><button type="button" aria-label="关闭项目目录" onClick={() => setOpen(false)}>×</button></header>
-      <label className="oc-project-tree-search"><span>查找项目</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径或标签" /></label>
+      <label className="oc-project-tree-search"><span>查找项目</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径、类型或标签" /></label>
       <ProjectDirectory projects={projects} selected={selected} query={query} showContext={false} onSelect={onSelect} />
     </aside>
     <main className="oc-project-main">{children}</main>

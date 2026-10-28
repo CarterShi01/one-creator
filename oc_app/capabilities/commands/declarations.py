@@ -35,10 +35,8 @@ COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
             "[status | upgrade | repair | leave]")),
     ("work", ("管理 Project 看板上的 Task、依赖 DAG、执行方式和运行引用",
               "[list | new <目标> | graph [task-id] | ready | <task-id>]")),
-    ("project", ("管理 Project 树、Tag、Resource 与可选 Workspace 绑定",
+    ("project", ("管理 Project 树、Type、Tag、Resource 与可选 Workspace 绑定",
                  "[list | <project> | new <描述> | upsert | check | bind | sync]")),
-    ("ocgoal", ("用 Project + Tag + Resource 管理目标、领域与当前焦点",
-                "[list | new <目标> | area <描述> | focus | review]")),
     ("team", ("团队统一前门(队伍的事):看团队 · 咨询(默认)· 议事 · enable/disable 配本地队 —— 一条对话共享上下文",
               "[<问题> | discuss <议题> | enable/disable <资源…>]")),
 ])

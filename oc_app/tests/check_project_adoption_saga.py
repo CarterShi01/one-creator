@@ -176,7 +176,7 @@ def check_domain_write_receipt_gap() -> None:
             operations=[
                 {"action": "create_project", "target_ref": "project://new-domain",
                  "payload": {"slug": "new-domain", "title": "New domain",
-                             "description": "Durable responsibility", "tags": ["area"]},
+                             "description": "Durable responsibility", "types": ["area"]},
                  "reason": "evidence identifies a durable Project", "confidence": "high"},
                 {"action": "bind_project", "target_ref": "project://new-domain",
                  "payload": {"target_id": "claude-code", "expected_state_digest": sha("state")},

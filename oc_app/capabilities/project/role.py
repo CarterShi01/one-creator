@@ -7,6 +7,7 @@ from oc_app.capabilities.access import services
 from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
 from .knowledge_role import ProjectResourceRole
+from .type_role import ProjectTypesRole
 
 
 def _api(tool: Tool) -> ProjectAPI:
@@ -49,9 +50,11 @@ class CreateProject(Tool):
 
     async def invoke(self, slug: str, description: str | None = None,
                      title: str | None = None, parent: str | None = None,
+                     types: list[str] | None = None,
                      tags: list[str] | None = None) -> dict:
         return _api(self).upsert_project(
-            slug=slug, description=description, title=title, parent=parent, tags=tags,
+            slug=slug, description=description, title=title, parent=parent,
+            types=types, tags=tags,
         )
 
 
@@ -64,10 +67,12 @@ class UpdateProject(Tool):
 
     async def invoke(self, slug: str, expected_revision: int,
                      description: str | None = None, title: str | None = None,
-                     parent: str | None = None, tags: list[str] | None = None) -> dict:
+                     parent: str | None = None, types: list[str] | None = None,
+                     tags: list[str] | None = None) -> dict:
         return _api(self).revise_project(
             slug=slug, expected_revision=expected_revision,
-            description=description, title=title, parent=parent, tags=tags,
+            description=description, title=title, parent=parent,
+            types=types, tags=tags,
         )
 
 
@@ -157,15 +162,18 @@ class RevokeProjectWorkspace(Tool):
 class ProjectRole(Role):
     def __init__(self) -> None:
         super().__init__(name="project", description="Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.",
-                         instructions=("Projects form one parent tree and use tags for lenses such as goal or memory. Read first; updates require the "
-                                       "revision read. Enter the `resource` child Role to read or write durable "
+                         instructions=("Projects form one parent tree. Types are mandatory behavior contracts "
+                                       "resolved through the `types` child Role; Tags are inert metadata. Resolve "
+                                       "and open every Type Role before typed work, and fail closed if any Type "
+                                       "is unresolved. Read first; updates require the revision read. Enter the "
+                                       "`resource` child Role to read or write durable "
                                        "pages, inspect storage routing, or process promotion review and "
                                        "receipts. To create a Project or bind a directory to one, open the "
                                        "`oc/project` command and follow it: it runs `oc project inspect`, "
                                        "takes one confirmation, issues the ticket, and finishes with "
                                        "`oc project apply`. Never guess directory identity fields. "
                                        "New candidates originate in a Root Task Publication."),
-                         children=[ProjectResourceRole()],
+                         children=[ProjectTypesRole(), ProjectResourceRole()],
                          tools=[ListProjects(), GetProject(), CreateProject(), UpdateProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),

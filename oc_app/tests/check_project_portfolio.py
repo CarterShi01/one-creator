@@ -9,9 +9,9 @@ class Projects:
     def list_projects(self) -> dict:
         return {"projects": [
             {"slug": "venture", "title": "Venture", "parent": None,
-             "tags": ["area"], "status": "active"},
+             "types": ["area"], "tags": [], "status": "active"},
             {"slug": "ship", "title": "Ship", "parent": "venture",
-             "tags": ["goal", "goal:first-users"], "status": "active"},
+             "types": ["goal"], "tags": ["goal:first-users"], "status": "active"},
         ]}
 
 
@@ -35,9 +35,14 @@ def main() -> int:
     assert all_projects["summary"] == {
         "projects": 2, "work": {"blocked": 1, "running": 2},
     }
-    goals = application.snapshot(tag="goal")
+    goals = application.snapshot(tag="goal:first-users")
     assert [row["slug"] for row in goals["projects"]] == ["ship"]
     assert goals["projects"][0]["work"] == {"blocked": 1, "running": 2}
+    typed_goals = application.snapshot(project_type="goal")
+    assert [row["slug"] for row in typed_goals["projects"]] == ["ship"]
+    assert typed_goals["filters"] == {
+        "project": None, "type": "goal", "tag": None,
+    }
     assert application.snapshot(project="venture")["summary"]["projects"] == 1
     try:
         application.snapshot(project="missing")

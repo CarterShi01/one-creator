@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 from unittest.mock import patch
 
-from oc_app.bootstrap.project_tree_cutover import ProjectTreeCutover
+from oc_app.bootstrap.project_tree_cutover import ProjectTreeCutover, _legacy_project
 from oc_app.hosts.cli.project_tree_cutover import execute
 from oc_app.modules.authorization.adapters import SqlAuthorizationRepository
 from oc_app.modules.authorization.application import AuthorizationService
@@ -70,6 +70,16 @@ def _seed_legacy(factory) -> None:
 
 
 def main() -> int:
+    converted, legacy = _legacy_project({
+        "slug": "typed", "title": "Typed", "parent": None,
+        "tags": ["goal", "goal:ship"],
+        "description": "A temporarily tag-encoded Project Type.",
+        "owner_ref": "principal://founder", "status": "active",
+        "exposure": "private", "revision": 1,
+        "created_at": NOW, "updated_at": NOW,
+    })
+    assert legacy and converted.types == ["goal"]
+    assert converted.tags == ["goal:ship"]
     with (tempfile.TemporaryDirectory(prefix="oc-project-tree-cutover-") as directory,
           content_fixture(directory) as content):
         from oc_app.bootstrap.storage import storage_runtime
@@ -137,9 +147,12 @@ def main() -> int:
         assert [row.slug for row in projects.projects()] == ["app", "focus", "memory", "product", "ship"]
         app = projects.project("app")
         assert app.parent == "product" and app.revision == 3
+        assert app.types == []
         assert app.tags == ["category:product", "division:engineering", "goal:ship"]
+        assert projects.project("product").types == ["area"]
         assert projects.project("ship").parent == "product"
-        assert projects.project("ship").tags == ["goal", "source:goal", "state:active"]
+        assert projects.project("ship").types == ["goal"]
+        assert projects.project("ship").tags == ["source:goal", "state:active"]
         assert projects.project("memory").tags == [
             "knowledge", "memory", "source:desk", "source:memory",
         ]

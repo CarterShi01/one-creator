@@ -260,6 +260,8 @@ class ProjectAdoptionApplication:
             if action in {"create_project", "update_project"}:
                 if {"status", "exposure"} & set(payload):
                     raise ValueError("Adoption may not change Project status/exposure")
+                if "types" in payload and not isinstance(payload["types"], list):
+                    raise ValueError("Project types must be a list")
                 if "tags" in payload and not isinstance(payload["tags"], list):
                     raise ValueError("Project tags must be a list")
             if action == "bind_project":

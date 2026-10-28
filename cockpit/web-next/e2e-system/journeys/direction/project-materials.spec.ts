@@ -11,14 +11,14 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
   try {
-    await test.step("C015 Agent 起草 goal 标签 Project，Founder 批准后写入 Authority", async () => {
-      await enter(page, "/?v=map&kind=projects&tag=goal", "项目");
+    await test.step("C015 Agent 通过 goal Type Role 起草 Project，Founder 批准后写入 Authority", async () => {
+      await enter(page, "/?v=map&kind=projects", "项目");
       await expect(page.getByRole("link", { name: /Founder 批准的 Goal/ })).toHaveCount(0);
 
       await enter(page, "/?v=chat", "Resident Hermes");
       await page.getByRole("button", { name: "＋ 新会话" }).click();
       const composer = page.getByLabel("给 Resident Hermes 发消息");
-      await composer.fill("请通过 /ocgoal 起草一个带 goal 标签的 Project，并在我批准后写入 Authority");
+      await composer.fill("请创建一个 goal Type Project；先解析并使用 team/goal Role，在我批准后写入 Authority");
       const started = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/assistant/turns");
       await page.getByRole("button", { name: "发送" }).click();
@@ -26,31 +26,32 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       expect(startResponse.status()).toBe(201);
       const run = await startResponse.json() as { run_id?: string };
       const transcript = page.locator(".oc-m7-transcript");
-      await expect(transcript).toContainText("goal 标签 Project 草案");
+      await expect(transcript).toContainText("goal Type Project 草案");
+      await expect(transcript).toContainText("team/goal");
       await expect(transcript).toContainText("Founder 批准的 Goal");
       await expect(transcript).toContainText("2099-Q4");
       const approval = page.getByRole("region", { name: "待批准" });
       await expect(approval).toContainText("尚未写入 Authority");
       await approval.scrollIntoViewIfNeeded();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C015", step: "goal-project-draft-paused-before-write", visible: "Agent 展示带 parent、tag、期限和成功标准的 Project 草案，并停在 Founder 批准门",
-        authority: { run_id: run.run_id, command: "/ocgoal", target: "project://founder-approved-goal", tags: ["goal", "state:active"], state: "awaiting_approval" }, founder_review: "Project 身份、上级、标签、约束资源和写入后果是否足以做批准决定",
+        case_id: "C015", step: "goal-project-draft-paused-before-write", visible: "Agent 解析 team/goal，展示带 parent、Type、Tag、期限和成功标准的 Project 草案，并停在 Founder 批准门",
+        authority: { run_id: run.run_id, command: "/project", target: "project://founder-approved-goal", types: ["goal"], required_roles: ["team/goal"], tags: ["state:active"], state: "awaiting_approval" }, founder_review: "Project 身份、上级、强制 Type Role、约束资源和写入后果是否足以做批准决定",
       });
 
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === `/api/assistant/runs/${run.run_id}/approval`);
       await approval.getByRole("button", { name: "仅这次" }).click();
       expect((await approved).status()).toBe(200);
-      await expect(page.getByText("goal 标签 Project 已经 Founder 批准并写入 Authority；现在可以在项目资源页复核。", { exact: true }).last()).toBeVisible();
+      await expect(page.getByText("goal Type Project 已经由 team/goal 完成 Founder 批准并写入 Authority；现在可以在项目资源页复核。", { exact: true }).last()).toBeVisible();
 
-      await enter(page, "/?v=map&kind=projects&tag=goal", "项目");
+      await enter(page, "/?v=map&kind=projects", "项目");
       const goal = page.getByRole("treeitem", { name: /Founder 批准的 Goal/ });
       await expect(goal).toBeVisible();
       await goal.click();
       await expect(page).toHaveURL(/obj=project%3Afounder-approved-goal/);
       await expect(page.getByRole("heading", { level: 1, name: "Founder 批准的 Goal" })).toBeVisible();
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
-      await expect(page.getByText("#goal", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "类型 · goal" })).toBeVisible();
       await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
       await page.getByRole("button", { name: /resources/ }).click();
       await page.getByRole("button", { name: /^文件 goal\.md/ }).click();
@@ -60,8 +61,8 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await page.reload();
       await expect(resource).toContainText("2099-Q4");
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C015", step: "approved-goal-project-resource-visible-after-reload", visible: "批准后只新增普通 Project 与普通 Resource；goal 语义来自标签，期限和成功标准刷新后仍可读",
-        authority: { provider: "Resident Hermes", capabilities: ["project/create-project", "project/resource/write"], ref: "project://founder-approved-goal", resource_ref: "project://founder-approved-goal/context/resources/goal.md", parent: "quality", tags: ["goal", "state:active"] }, founder_review: "批准结果是否进入统一 Project/Resource Authority，而非复活 Goal 特例",
+        case_id: "C015", step: "approved-goal-project-resource-visible-after-reload", visible: "批准后只新增普通 Project 与普通 Resource；goal 行为来自强制 Type Role，期限和成功标准刷新后仍可读",
+        authority: { provider: "Resident Hermes", capabilities: ["project/types/resolve", "team/goal", "project/create-project", "project/resource/write"], ref: "project://founder-approved-goal", resource_ref: "project://founder-approved-goal/context/resources/goal.md", parent: "quality", types: ["goal"], tags: ["state:active"] }, founder_review: "批准结果是否进入统一 Project/Resource Authority，而非复活 Goal 特例",
       });
     });
 
@@ -81,13 +82,13 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     await test.step("C010 Project 树、标签视角和材料导航保持同一对象", async () => {
-      await enter(page, "/?v=map&kind=projects&tag=goal", "项目");
+      await enter(page, "/?v=map&kind=projects", "项目");
       const goalLink = page.getByRole("treeitem", { name: /端到端验证闭环/ });
       await expect(goalLink).toBeVisible();
       await goalLink.click();
       await expect(page).toHaveURL(/obj=project%3Asystem-e2e-readiness/);
       await expect(page.getByRole("heading", { level: 1, name: "端到端验证闭环" })).toBeVisible();
-      await expect(page.getByText("#goal", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "类型 · goal" })).toBeVisible();
 
       await enter(page, `/?v=map&kind=projects&obj=project%3A${persona.project}`, "系统端到端验证");
       const materials = page.getByRole("navigation", { name: "项目页面" });
@@ -97,8 +98,8 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await page.reload();
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，tag 形成视角，刷新后仍是同一对象和概览、内容、工作三个固定页面",
-        authority: { project: persona.project, parent: "quality", tags: ["category:verification", "goal:system-e2e-readiness"] }, founder_review: "树层级与标签是否已经足够表达领域、目标和承接语义",
+        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，Type 绑定强制 Role，Tag 只形成视角，刷新后仍是同一对象和固定页面",
+        authority: { project: persona.project, parent: "quality", types: ["goal"], required_roles: ["team/goal"], tags: ["category:verification", "goal:system-e2e-readiness"] }, founder_review: "树层级、强制 Type Role 与无行为标签是否已经足够表达领域、目标和承接语义",
       });
     });
 

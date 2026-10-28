@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -53,6 +54,42 @@ class TeamApplication:
             if profile.name == name:
                 return profile.to_dict()
         raise KeyError(name)
+
+    def resolve_project_types(self, types: list[str]) -> dict:
+        """Resolve mandatory Project Types against the current Team authority.
+
+        Resolution only proves that every required Role exists. It never runs a
+        Skill, grants a Tool, or mutates either Project or Team state.
+        """
+        self.require_tenant("read")
+        requested = [str(value or "").strip() for value in types]
+        if any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?", value)
+               for value in requested):
+            raise ValueError("Project Types must be lowercase Team Role names")
+        if len(requested) != len(set(requested)):
+            raise ValueError("Project Types must not contain duplicates")
+        requested = sorted(requested)
+        by_name = {profile.name: profile for profile in self.catalog.profiles()}
+        required_roles = []
+        unresolved = []
+        for project_type in requested:
+            profile = by_name.get(project_type)
+            if profile is None:
+                unresolved.append(project_type)
+                continue
+            required_roles.append({
+                "type": project_type,
+                "role_ref": f"team/{profile.name}",
+                "name": profile.name,
+                "description": profile.description,
+                "skills": list(profile.skills),
+            })
+        return {
+            "types": requested,
+            "required_roles": required_roles,
+            "unresolved_types": unresolved,
+            "complete": not unresolved,
+        }
 
     def list_resources(self, kind: str = "") -> dict:
         self.require_tenant("read")

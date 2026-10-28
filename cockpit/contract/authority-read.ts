@@ -365,7 +365,9 @@ export interface ProjectRecord {
   description?: string;
   /** A Project may live below one parent Project. This hierarchy replaces Scope/Area. */
   parent?: string;
-  /** Flat, inert classification. `goal` and `area` are ordinary tags. */
+  /** Mandatory behavior contracts resolved to Team Roles. */
+  types?: string[];
+  /** Flat, inert classification with no Role behavior. */
   tags?: string[];
   /**
    * Instances this project is currently using (cron/workflow/hand). Absent

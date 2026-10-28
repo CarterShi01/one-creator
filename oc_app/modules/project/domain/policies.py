@@ -33,18 +33,21 @@ def decide_upsert(
         "title": slug,
         "description": "TODO(founder): describe this project",
         "parent": changes.get("parent"),
+        "types": [],
         "tags": [],
     }
     values.update(next_revision(current, now=now))
     if current is None and changes.get("owner_ref") is not None:
         values["owner_ref"] = changes["owner_ref"]
     for name in (
-        "title", "parent", "tags", "description", "exposure",
+        "title", "parent", "types", "tags", "description", "exposure",
     ):
         if changes.get(name) is not None:
             values[name] = changes[name]
     if changes.get("tags") is not None:
         values["tags"] = sorted(changes["tags"])
+    if changes.get("types") is not None:
+        values["types"] = sorted(changes["types"])
     return Project.model_validate(values)
 
 

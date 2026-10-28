@@ -60,6 +60,18 @@ def upsert_project(
         repository, slug=slug, now=now,
         expected_revision=expected_revision, **changes,
     )
+    return persist_project(
+        repository, candidate=candidate, expected_revision=expected_revision,
+    )
+
+
+def persist_project(
+    repository: ProjectRepository,
+    *,
+    candidate: Project,
+    expected_revision: int | None,
+) -> dict:
+    """Persist a prepared candidate after composition-layer validation."""
     created = repository.put(candidate, expected_revision=expected_revision)
     return {
         "ok": True,
@@ -112,6 +124,7 @@ def replace_document_policy(
 
 
 __all__ = [
+    "persist_project",
     "prepare_project",
     "replace_document_policy",
     "transition_project",

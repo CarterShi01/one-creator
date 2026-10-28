@@ -92,7 +92,7 @@ def seed(root: Path) -> None:
     project_repository = ObjectDbProjectRepository(factory=runtime.relational)
     project_repository.put(
         Project(
-            slug="quality", title="质量与可靠性", tags=["area"],
+            slug="quality", title="质量与可靠性", types=["area"],
             description="让系统的关键业务路径持续可验证，并让失败保持可诊断。",
             owner_ref=f"principal://{FIXTURE_USER}", revision=1,
             created_at=timestamp, updated_at=timestamp,
@@ -102,7 +102,7 @@ def seed(root: Path) -> None:
     project_repository.put(
         Project(
             slug="system-e2e-readiness", title="端到端验证闭环", parent="quality",
-            tags=["goal", "state:active"],
+            types=["goal"], tags=["state:active"],
             description="Cockpit Next 必须能像真人一样完成并复核关键业务路径。",
             owner_ref=f"principal://{FIXTURE_USER}", revision=1,
             created_at=timestamp, updated_at=timestamp,

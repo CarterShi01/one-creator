@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create one Founder-approved, goal-tagged Project through authenticated MCP."""
+"""Create one Founder-approved, goal-typed Project through authenticated MCP."""
 
 from __future__ import annotations
 
@@ -27,7 +27,8 @@ async def run(app: str, run_id: str) -> dict:
         "title": TITLE,
         "parent": "quality",
         "description": WHY,
-        "tags": ["goal", "state:active"],
+        "types": ["goal"],
+        "tags": ["state:active"],
     }, url=app)
     resource_ref = f"project://{SLUG}/context/resources/goal.md"
     resource = await invoke("project/resource/write", {
@@ -42,13 +43,15 @@ async def run(app: str, run_id: str) -> dict:
     observed = await invoke(
         "project/get-project", {"slug": SLUG}, url=app, read_only=True,
     )
-    if observed.get("tags") != ["goal", "state:active"] or observed.get("parent") != "quality":
-        raise RuntimeError("goal-tagged Project did not round-trip through Authority")
+    if observed.get("types") != ["goal"] or observed.get("tags") != ["state:active"] \
+            or observed.get("parent") != "quality":
+        raise RuntimeError("goal-typed Project did not round-trip through Authority")
     return {
         "ref": f"project://{observed['slug']}",
         "resource_ref": resource["ref"],
         "slug": observed["slug"],
         "parent": observed["parent"],
+        "types": observed["types"],
         "tags": observed["tags"],
         "status": observed["status"],
         "revision": observed["revision"],

@@ -43,6 +43,7 @@ export interface ProjectCard {
   title: string;
   status: "active" | "paused" | "archived";
   parent?: string;
+  types: string[];
   tags: string[];
   /**
    * 项目声明里的**唯一路由面**(`project/core/<slug>.yaml` 的 description)——

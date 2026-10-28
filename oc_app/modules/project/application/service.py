@@ -33,6 +33,7 @@ class ProjectApplication:
     visible_projects: Callable[[], set[str]] | None = None
     actor_ref: Callable[[], str] | None = None
     on_project_created: Callable[[Any], None] | None = None
+    type_role_resolver: Callable[[list[str]], dict] | None = None
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -57,13 +58,25 @@ class ProjectApplication:
         changes = dict(changes)
         if expected_revision is None and self.actor_ref is not None:
             changes["owner_ref"] = self.actor_ref()
-        result = commands.upsert_project(
+        candidate = commands.prepare_project(
             self.repository,
             slug=slug,
             expected_revision=expected_revision,
             now=self.clock(),
             **changes,
         )
+        # Removing a Type is itself an operation on a typed Project. Resolve
+        # the union of before/after Types so an update cannot evade the
+        # current Type Role by deleting it in the candidate.
+        operation_types = set(candidate.types)
+        if expected_revision is not None:
+            operation_types.update(self.repository.project(slug).types)
+        type_roles = self._require_type_roles(sorted(operation_types))
+        result = commands.persist_project(
+            self.repository, candidate=candidate,
+            expected_revision=expected_revision,
+        )
+        result["type_roles"] = type_roles["required_roles"]
         if expected_revision is None and self.on_project_created is not None:
             self.on_project_created(self.repository.project(slug))
         return result
@@ -99,6 +112,7 @@ class ProjectApplication:
         )
         if self.actor_ref is not None:
             candidate = candidate.model_copy(update={"owner_ref": self.actor_ref()})
+        self._require_type_roles(candidate.types)
         ticket = binding.issue_create(
             project=candidate, root_fingerprint=root_fingerprint,
             machine_ref=machine_ref, target_id=target_id,
@@ -125,6 +139,7 @@ class ProjectApplication:
         self, *, slug: str, expected_revision: int, to: str
     ) -> dict:
         self._authorize(slug, "update")
+        self._require_type_roles(self.repository.project(slug).types)
         return commands.transition_project(
             self.repository,
             slug=slug,
@@ -147,6 +162,7 @@ class ProjectApplication:
         self, *, slug: str, document_policy: dict, expected_revision: int,
     ) -> dict:
         self._authorize(slug, "update")
+        self._require_type_roles(self.repository.project(slug).types)
         if self.context_authorize is not None:
             self.context_authorize(slug, True)
         return commands.replace_document_policy(
@@ -161,6 +177,7 @@ class ProjectApplication:
                       target_id: str, expected_state_digest: str, request_digest: str,
                       workflow_ref: str | None = None) -> dict:
         self._authorize(project_slug, "update")
+        self._require_type_roles(self.repository.project(project_slug).types)
         return self._binding().issue(
             project_slug=project_slug, root_fingerprint=root_fingerprint,
             machine_ref=machine_ref, target_id=target_id,
@@ -175,6 +192,9 @@ class ProjectApplication:
         return self._binding().receipt(ticket=ticket, receipt=receipt)
 
     def propose_knowledge(self, **command: Any) -> dict:
+        slug = str(command.get("project") or "").removeprefix("project://").strip()
+        if slug:
+            self._require_type_roles(self.repository.project(slug).types)
         return self._knowledge().propose(**command)
 
     def list_knowledge_promotions(self, **query: Any) -> dict:
@@ -185,10 +205,12 @@ class ProjectApplication:
         return self._knowledge().get(promotion_id, include_draft=include_draft)
 
     def decide_knowledge_promotion(self, promotion_id: str, **command: Any) -> dict:
+        self._require_promotion_type_roles(promotion_id)
         return self._knowledge().decide(promotion_id, **command)
 
     def record_knowledge_promotion_receipt(self, promotion_id: str,
                                            **command: Any) -> dict:
+        self._require_promotion_type_roles(promotion_id)
         return self._knowledge().record_receipt(promotion_id, **command)
 
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
@@ -203,12 +225,14 @@ class ProjectApplication:
     def write_context(self, subject_ref: str, *, ref: str, body: str,
                       expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().write(
             slug, self._context_path(slug, ref), body, expected_etag=expected_etag)
 
     def append_context(self, subject_ref: str, *, destination: str, body: str,
                        title: str | None = None, expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().append(
             slug, self._context_path(slug, destination), body, title=title,
             expected_etag=expected_etag)
@@ -275,6 +299,7 @@ class ProjectApplication:
                         encoding: str = "base64",
                         expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().upload(
             slug, self._context_path(slug, ref), content, encoding=encoding,
             expected_etag=expected_etag,
@@ -290,11 +315,13 @@ class ProjectApplication:
 
     def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().mkdir(slug, self._context_path(slug, path))
 
     def move_resource(self, subject_ref: str, *, source: str, target: str,
                       expected_etag: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().move(
             slug, self._context_path(slug, source), self._context_path(slug, target),
             expected_etag=expected_etag,
@@ -303,6 +330,7 @@ class ProjectApplication:
     def trash_resource(self, subject_ref: str, *, path: str,
                        expected_etag: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         return self._context_store().trash(
             slug, self._context_path(slug, path), expected_etag=expected_etag,
         )
@@ -310,6 +338,7 @@ class ProjectApplication:
     def restore_resource(self, subject_ref: str, *, collection: str,
                          trash_id: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
         if collection not in {"notes", "resources", "product", "design", "adr",
                               "research", "runbook", "reference"}:
             raise ValueError("unsupported Project Resource collection")
@@ -404,6 +433,29 @@ class ProjectApplication:
     def _authorize(self, slug: str, action: str) -> None:
         if self.access_authorize is not None:
             self.access_authorize(slug, action)
+
+    def _require_type_roles(self, types: list[str]) -> dict:
+        if not types:
+            return {
+                "types": [], "required_roles": [],
+                "unresolved_types": [], "complete": True,
+            }
+        if self.type_role_resolver is None:
+            raise RuntimeError("Project Type Role resolver is unavailable")
+        result = self.type_role_resolver(list(types))
+        unresolved = list(result.get("unresolved_types") or [])
+        if unresolved or not result.get("complete"):
+            names = ", ".join(unresolved) or "unknown"
+            raise ValueError(f"Project Type Role unresolved: {names}")
+        return result
+
+    def _require_promotion_type_roles(self, promotion_id: str) -> None:
+        value = self._knowledge().get(promotion_id, include_draft=False)
+        promotion = dict(value.get("promotion") or {})
+        slug = str(promotion.get("project") or "")
+        if not slug:
+            raise RuntimeError("knowledge promotion does not identify its Project")
+        self._require_type_roles(self.repository.project(slug).types)
 
     @staticmethod
     def _task_resource(slug: str, ref: str) -> tuple[str, str] | None:

@@ -20,7 +20,7 @@ import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
   const projects = [
-    { slug: "child", title: "Child", parent: "root", tags: ["goal"] },
+    { slug: "child", title: "Child", parent: "root", types: ["goal"], tags: [] },
     { slug: "root", title: "Root", tags: [] },
     { slug: "hidden-parent-child", title: "Visible child", parent: "not-authorized", tags: [] },
     { slug: "cycle-a", title: "Cycle A", parent: "cycle-b", tags: [] },
@@ -33,7 +33,10 @@ test("Project tree keeps visible children, detects broken hierarchy and derives 
   expect(tree.roots.find((node) => node.project.slug === "hidden-parent-child")?.detached).toBe(true);
   expect(tree.roots.filter((node) => node.cyclic).map((node) => node.project.slug)).toEqual(["cycle-a", "cycle-b"]);
   expect(projectBreadcrumb(tree, "child").map((project) => project.slug)).toEqual(["root", "child"]);
-  const filtered = filterProjectTree(tree.roots, "goal", (project) => `${project.title} ${project.tags.join(" ")}`);
+  const filtered = filterProjectTree(
+    tree.roots, "goal",
+    (project) => `${project.title} ${(project.types ?? []).join(" ")} ${project.tags.join(" ")}`,
+  );
   expect(filtered.map((node) => [node.project.slug, node.children.map((child) => child.project.slug)])).toEqual([["root", ["child"]]]);
 });
 

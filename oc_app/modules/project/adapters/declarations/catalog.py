@@ -77,6 +77,14 @@ def team_project_axis():
     return {profile.project for profile in profiles if profile.project != "*"}
 
 
+def team_role_names():
+    """Every Role name available for mandatory Project Type resolution."""
+    profiles = _team_labels()
+    if profiles is None:
+        return None
+    return {profile.name for profile in profiles}
+
+
 def project_view(rec):
     """One declaration → its normalized view with defaults filled. Constructive: only
     declaration-layer fields are emitted, so runtime state cannot leak in."""
@@ -87,6 +95,7 @@ def project_view(rec):
         "slug": slug,
         "title": r.get("title"),
         "parent": r.get("parent"),
+        "types": sorted(set(str(value) for value in (r.get("types") or []))),
         "tags": sorted(set(str(tag) for tag in (r.get("tags") or []))),
         "description": (r.get("description") or "").strip(),
         "exposure": r.get("exposure") or "private",   # defaults to private: a missing setting must not leak

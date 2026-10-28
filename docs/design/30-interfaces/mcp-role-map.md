@@ -22,13 +22,14 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `ocgoal`, `team`, `goto` | 77 / 62 / 367 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 80 / 63 / 368 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
 
 ```text
 ├── `project` — Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.
+│   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
 ├── `project-adoption` — Review and adopt local Agent evidence into a Project.
@@ -45,6 +46,7 @@ owns: [mcp-role-map]
 ├── `infrastructure` — Read Machine identity, platform, trust and recovery; live Hosts are hands.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
+│   ├── `team/area` — Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。
 │   ├── `team/ambient-officer` — 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…
 │   ├── `team/automation-operator` — 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。
 │   ├── `team/architect` — 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。
@@ -60,6 +62,7 @@ owns: [mcp-role-map]
 │   ├── `team/devops` — 运维:部署/监控/通知/回滚
 │   ├── `team/finance` — 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策)
 │   ├── `team/frontend` — 前端:Web/移动端实现,交互/可视化/分享/可访问性
+│   ├── `team/goal` — Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。
 │   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
 │   ├── `team/HumanAgentCoIntent` — 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。
 │   ├── `team/info-interaction-officer` — Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。
@@ -109,7 +112,8 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 1 | 0 | 11 |
+| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 2 | 0 | 11 |
+| `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `project-adoption` | Review and adopt local Agent evidence into a Project. | 0 | 0 | 6 |
@@ -125,7 +129,8 @@ owns: [mcp-role-map]
 | `hands/execution-control` | Handle an explicit actionable Message and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 14 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 39 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 41 | 0 | 0 |
+| `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
@@ -141,6 +146,7 @@ owns: [mcp-role-map]
 | `team/devops` | 运维:部署/监控/通知/回滚 | 0 | 0 | 9 |
 | `team/finance` | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | 0 | 2 | 0 |
 | `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 14 |
+| `team/goal` | Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
 | `team/HumanAgentCoIntent` | 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。 | 0 | 0 | 4 |
 | `team/info-interaction-officer` | Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。 | 0 | 0 | 24 |
@@ -185,7 +191,7 @@ owns: [mcp-role-map]
 | `resident/connections` | Inspect external channels, data sources, and applications reachable through Resident providers. | 0 | 1 | 3 |
 | `schedule` | Manage scheduled work and provider jobs. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
-| `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 11 | 0 |
+| `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 10 | 0 |
 
 ## 3. Architecture MCP
 

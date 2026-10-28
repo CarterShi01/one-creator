@@ -2,7 +2,7 @@
 doc: design
 title: "Project Tree、Intent 与 Adoption"
 status: current
-summary: "Project 以 parent 和 tag 表达目标、领域与工作边界；Intent 保存项目内部规范图，Adoption 负责受控采纳。"
+summary: "Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图，Adoption 负责受控采纳。"
 canon_ref: modules
 last_reconciled: "2026-10-21"
 owns: [project, project-intent, project-adoption]
@@ -17,11 +17,11 @@ owns: [project, project-intent, project-adoption]
 ## 1. Project 是唯一组合容器
 
 Project 是可嵌套的持续工作与内容边界。稳定 `slug` 是身份，`parent` 形成 Project Tree；移动只改变
-`parent`，不改变 Project ref。`tags` 是有界、排序且无重复的描述元数据，`goal`、`area`、`memory`
+`parent`，不改变 Project ref。`types` 是有界、排序且无重复的 Team Role name，必须完整解析；`tags` 是无行为的描述元数据，`memory`
 等词只形成视角，不创建新的 owner、目录或状态机。
 
-Project 保存 title、description、parent、tags、status、exposure、文档政策、owner 和 revision。所有 Project
-都具有相同的 Resource、Work 与 Intent 能力；是否在某个视角出现由内容和 tag 决定，不保存能力开关。成员与
+Project 保存 title、description、parent、types、tags、status、exposure、文档政策、owner 和 revision。所有 Project
+都具有相同的 Resource、Work 与 Intent 基础能力；Type Role 强制定义类型方法，视角筛选由内容和 Tag 决定，不保存能力开关。成员与
 授权来自 Authorization 的 Project scope 投影，不在 Project 文档中复制。Work board 由 `<slug>/_work` 在
 adapter 内派生，不是 Project 字段。
 
@@ -43,7 +43,7 @@ Node 表。Project 管容器与生命周期，Resource 管正文、目录、ETag
 Project Intent 是 Project 内部的规范图。节点表达意图、约束、假设、决定与证据，有类型边表达支撑、冲突
 和从属。`dream` 与 `ask-context` 只生成建议，不直接写权威；写命令要求 revision 并重新执行图校验。
 
-目标约束不要求 Goal Module：它可以是带 `goal` tag 的 Project、Project Intent 中的 constraint，或一份
+目标约束不要求 Goal Module：它可以是带 `goal` Type 的 Project、Project Intent 中的 constraint，或一份
 Project Resource。选择取决于是否需要容器、结构化推理或长正文，而不是为语义名词新增领域对象。
 
 ## 4. Adoption 与组合关系

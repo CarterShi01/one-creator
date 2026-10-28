@@ -293,6 +293,9 @@ class ApplicationServices:
             ),
             expertcompose=expertcompose_writer,
         )
+        # Project Types are mandatory Team Role contracts. The selected local
+        # or ExpertCompose-backed catalog is the only resolver authority.
+        self.project_api.type_role_resolver = self.team_api.resolve_project_types
         team_hermes = TeamHermesClient()
         team_executions = CapabilityExecutionRegistry()
         team_executions.register(CapabilityExecutionAdapter(

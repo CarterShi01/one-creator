@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from functools import cache
 
+from .area import Area
 from .ambient_officer import AmbientOfficer
 from .automation_operator import AutomationOperator
 from .architect import Architect
@@ -27,6 +28,7 @@ from .devops import Devops
 from .finance import Finance
 from .frontend import Frontend
 from .growth import Growth
+from .goal import Goal
 from .human_agent_co_intent import HumanAgentCoIntent
 from .info_interaction_officer import InfoInteractionOfficer
 from .marketing_lead import MarketingLead
@@ -52,6 +54,7 @@ from .windows_vps_operation import WindowsVpsOperation
 
 #: Every declared profile. One class per identity.
 ROSTER: tuple[type, ...] = (
+    Area,
     AmbientOfficer,
     AutomationOperator,
     Architect,
@@ -67,6 +70,7 @@ ROSTER: tuple[type, ...] = (
     Devops,
     Finance,
     Frontend,
+    Goal,
     Growth,
     HumanAgentCoIntent,
     InfoInteractionOfficer,

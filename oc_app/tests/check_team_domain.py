@@ -8,13 +8,14 @@ from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.capabilities.project import ProjectRole
 from oc_app.capabilities.team import Team
 
 
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-team-domain-") as directory:
         api = SystemAPI(compile_parts(
-            name="team-domain", roots=(Team,),
+            name="team-domain", roots=(ProjectRole, Team),
             channels=OneCreatorChannels(storage_root=Path(directory)),
         ).disclosure)
         roster = await api.invoke_read_only("team/ops/inspect/list-roster", {})

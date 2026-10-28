@@ -23,7 +23,9 @@ class ProjectPortfolioApplication:
     projects: ProjectQuery
     work: WorkQuery
 
-    def snapshot(self, *, project: str | None = None, tag: str | None = None) -> dict:
+    def snapshot(self, *, project: str | None = None,
+                 project_type: str | None = None,
+                 tag: str | None = None) -> dict:
         rows = self.projects.list_projects().get("projects") or []
         if project is not None:
             rows = [row for row in rows if row.get("slug") == project]
@@ -31,6 +33,8 @@ class ProjectPortfolioApplication:
                 raise ValueError(f"unknown project: {project}")
         if tag is not None:
             rows = [row for row in rows if tag in (row.get("tags") or [])]
+        if project_type is not None:
+            rows = [row for row in rows if project_type in (row.get("types") or [])]
 
         summaries = []
         totals: Counter[str] = Counter()
@@ -46,6 +50,7 @@ class ProjectPortfolioApplication:
                 "slug": slug,
                 "title": row.get("title"),
                 "parent": row.get("parent"),
+                "types": list(row.get("types") or []),
                 "tags": list(row.get("tags") or []),
                 "status": row.get("status"),
                 "work": dict(sorted(counts.items())),
@@ -53,7 +58,7 @@ class ProjectPortfolioApplication:
             })
         return {
             "schema_version": 2,
-            "filters": {"project": project, "tag": tag},
+            "filters": {"project": project, "type": project_type, "tag": tag},
             "projects": summaries,
             "summary": {
                 "projects": len(summaries),

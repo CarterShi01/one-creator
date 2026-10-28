@@ -28,7 +28,7 @@ Team → Role                    Architecture(all facts, read-only)
 Notebook → Markdown
 ```
 
-`Goal`、`Area`、`Memory` 是 Project tag/content；`Skill`、`Tool`、`MCP` 是 Role 成员；`Task` 是 Work 状态机对象；
+`Goal`、`Area` 是 Project Type，`Memory` 是 Project tag/content；`Skill`、`Tool`、`MCP` 是 Role 成员；`Task` 是 Work 状态机对象；
 `Agent` 是运行主体。入口名称与领域实体不要求一一对应：Work 和 Architecture 可以是入口，但不因此拥有新的目录或存储。
 
 ## 1. UX 不变量
@@ -74,6 +74,7 @@ ProjectTreeEntry
   project_ref: owning Project
   parent_ref: visible parent or null
   name, title
+  types[]                   # Project only; required Team Roles
   tags[]                    # Project only
   status                    # Project only
   expandable
@@ -99,7 +100,7 @@ parent tree，Resource 只在展开具体 Project/目录时读取，避免首页
 
 选择 Project 时显示一张朴素首页，不再先要求用户判断 Tab：
 
-- 标题、说明、breadcrumb、status、tags；
+- 标题、说明、breadcrumb、status、types、tags；
 - 直接子 Project 与最近 Resource；
 - Work 摘要和“进入工作”；
 - 待沉淀数量与入口；

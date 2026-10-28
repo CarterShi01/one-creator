@@ -4,7 +4,7 @@ title: "Project Tree 核心模型瘦身详细设计"
 status: approved-for-implementation
 owner: architect
 created: "2026-10-20"
-summary: "以 Project parent/tags 与统一 Resource 树替代 Area、Goal、Knowledge、Memory 的独立内容模型，在保留全部记忆能力和 Notebook 边界的同时缩减后端、协议与前端概念。"
+summary: "以 Project parent/types/tags 与统一 Resource 树替代 Area、Goal、Knowledge、Memory 的独立内容模型，并由 Team Type Role 承载强制行为。"
 related:
   - ../adr/0144-project-tree-is-the-single-content-model.md
   - ../adr/0143-tenant-access-v2-separates-authentication-authorization-and-resource-scope.md
@@ -25,7 +25,8 @@ execution_plan: project-tree-core-model-implementation-plan.md
 ```text
 Project
 ├── parent: ProjectRef | null       # 唯一层级
-├── tags: Tag[]                     # 可筛选描述，无自动副作用
+├── types: ProjectType[]            # 强制解析到 Team Role
+├── tags: Tag[]                     # 惰性筛选描述，无行为
 ├── resources/                     # 普通内容
 ├── memory/                        # 兼容原物理存储的内容分支
 ├── product|design|adr|.../        # 既有六文种
@@ -33,7 +34,7 @@ Project
 └── work                           # Task/DAG 与执行材料
 ```
 
-`Area`、`Goal`、`Knowledge`、`Memory` 不再是顶层 owner model。它们可以继续作为人的词汇和 tag，但不再各自拥有
+`Area`、`Goal`、`Knowledge`、`Memory` 不再是顶层 owner model。Area/Goal 成为 Project Type，其他概念可继续作为内容或 Tag，但不再各自拥有
 数据库表、Contexture 根 Role、HTTP 入口、Panel 投影和 Cockpit 页面。
 
 ### 0.1 本次发布边界
@@ -50,14 +51,15 @@ Project
 
 1. 任一内容型对象恰好归属一个 Project；Project 本身可以有一个父 Project。
 2. `parent` 是唯一树关系，必须指向存在且同 Tenant 的 Project，不允许自身引用或环。
-3. `tags` 是规范化字符串集合：去重、稳定排序、没有空值；读取标签不会触发写入、调度或 Agent 执行。
-4. Project 内容的规范引用统一为 `project://<slug>/context/<collection>/<path>`。
-5. Project 和 Resource 共用一个树形浏览器；tag 只能作为筛选/徽标，不能偷偷选择另一套页面组件。
-6. Project 的安全边界仍是 Authorization Project Scope；本次的 parent 不是权限继承。
-7. 子 Project 不因 parent 自动获得父 Project 的成员、Workspace、Task、Policy 或凭据。
-8. archived Project 的 Resource 只读；迁移后的 done/dropped Goal 不可被旧写口复活。
-9. Memory 的检索、按需读取、追加、ADR 摄取、Task Context 与权限负例必须保持行为等价。
-10. Notebook 的 Authority、URI、存储和界面在本轮完全不变。
+3. `types` 是规范化 Role name 集合：去重、稳定排序；全部必须解析到 Team Role，缺失时语义写入 fail closed。
+4. `tags` 是规范化字符串集合：去重、稳定排序、没有空值；读取标签不会触发写入、调度或 Agent 执行。
+5. Project 内容的规范引用统一为 `project://<slug>/context/<collection>/<path>`。
+6. Project 和 Resource 共用一个树形浏览器；Type 可链接 Role，Tag 只能作为筛选/徽标，两者都不能偷偷选择另一套页面组件。
+7. Project 的安全边界仍是 Authorization Project Scope；本次的 parent 不是权限继承。
+8. 子 Project 不因 parent 自动获得父 Project 的成员、Workspace、Task、Policy 或凭据。
+9. archived Project 的 Resource 只读；迁移后的 done/dropped Goal 不可被旧写口复活。
+10. Memory 的检索、按需读取、追加、ADR 摄取、Task Context 与权限负例必须保持行为等价。
+11. Notebook 的 Authority、URI、存储和界面在本轮完全不变。
 
 ## 2. Project 领域模型
 
@@ -67,6 +69,7 @@ Project(
     title: str,
     description: str,
     parent: Slug | None,
+    types: list[ProjectType],
     tags: list[Tag],
     status: Literal["active", "paused", "archived"],
     exposure: Literal["private", "public"],
@@ -91,13 +94,21 @@ Project(
 `document_policy` 保留，因为它控制真实存储路由。`board` 与 `components` 均不再保存：Work board 可由 Project
 slug 派生，而全部 Project 共享 Resource、Work、Intent 能力，能力开关没有形成真实差异。
 
-### 2.1 Tag 语法
+### 2.1 Type 与 Tag 语法
 
-允许两类：
+Type 是无 namespace 的 Team Role name：
 
 ```text
 goal
 area
+research-program
+```
+
+每个 Type 都是强制行为契约；完整规则见 ADR 0146。
+
+Tag 允许无 namespace token 或一个 `:` 命名段：
+
+```text
 memory
 knowledge
 category:product
@@ -106,8 +117,7 @@ goal:ship-v1
 state:done
 ```
 
-Tag 是小写、可移植、长度受限的 token，可选一个 `:` 命名段。首批保留的语义 tag 只有 `area`、`goal`、
-`memory`、`knowledge`；“保留”只意味着文档与迁移工具稳定识别，不意味着 Domain 分支出专用状态机。
+Tag 是小写、可移植、长度受限的 token，可选一个 `:` 命名段。Tag 只筛选和描述，不绑定 Role。
 
 ## 3. Resource 模型与存储
 
@@ -148,7 +158,7 @@ project://p/context/
 
 ```text
 Area(slug=a)
-→ Project(slug=a, parent=null, tags=[area])
+→ Project(slug=a, parent=null, types=[area])
 → resources/overview.md
 ```
 
@@ -158,7 +168,7 @@ Area(slug=a)
 
 ```text
 Goal(slug=g, area=a)
-→ Project(slug=g, parent=a, tags=[goal, state:<legacy-status>])
+→ Project(slug=g, parent=a, types=[goal], tags=[state:<legacy-status>])
 → resources/overview.md
 → 原 goal://g/context/** 逐文件复制为 project://g/context/resources/**
 ```
@@ -200,15 +210,15 @@ ingest_adr(project, markdown)
 现有 `list_context/read_context/write_context/append_context` 在内部委托到同一实现，作为短期兼容名后删除。
 HTTP 统一到 `/v1/project-resources/*`。旧 `/v1/memory/*` 和 Goal/Area 路由只在迁移窗口只读存在，前端切换后撤除。
 
-Contexture 只保留 Project 根 Role；Resource 工具成为 Project 子 Role。Goal 创建由 Team Skill/Project 模板指导，
-不是 Goal Role。Memory Role 退役。
+Contexture 只保留 Project owner 根 Role；Resource 与 Type resolver 成为 Project 子 Role。Goal/Area 的行为由
+`team/goal`、`team/area` Type Role 及其 Skill 定义，但数据写入仍只走 Project owner Tools。Memory Role 退役。
 
 ## 6. Team、Agent、Skill、Policy
 
 - Team 与 Agent 不合并。
 - Team Resource 已有 `kind`，继续承载 skill/policy/mcp/prompt 等材料。
-- Project tag 与 Team Resource 的匹配第一期仅为查询建议，不保存 binding、不自动安装、不触发任务。
-- 将来若证明需要自动选择，先从纯函数 `select(team_resources, project.tags)` 开始，并另立 ADR；不能提前把 tag 变成规则引擎。
+- Project Type 按稳定 name 解析 Team Role；它是 required，不是建议。任何 Type 缺失都阻断类型相关写入。
+- Type 解析只披露行为，不自动安装能力、不运行 Skill、不触发任务。普通 Tag 不参与 Role 解析。
 
 ## 7. 前端信息架构
 
@@ -224,10 +234,10 @@ Contexture 只保留 Project 根 Role；Resource 工具成为 Project 子 Role�
 └── Obsidian 原文
 ```
 
-Project 索引是树，不再按 Area 特制分组。支持文本与 tag 筛选。Project 详情的主要结构：
+Project 索引是树，不再按 Area 特制分组。支持文本、Type 与 Tag 筛选。Project 详情的主要结构：
 
 ```text
-Project breadcrumb / tags / status
+Project breadcrumb / types / tags / status
 ├── 概览
 ├── 内容（统一 Resource 树，含 memory/knowledge/documents）
 ├── 意图

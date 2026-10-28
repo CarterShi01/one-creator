@@ -38,7 +38,7 @@ Space
 5. Role 的位置 path 与长期身份必须分开；结构移动开放前，Task assignment 必须能保存稳定 Role identity。
 6. Notebook 保留 `notebook://`、Obsidian/Git 和独立 Authority，但移动到空间导航并只保留一个入口；Agent 管理成为上下文动作。
 7. Architecture 无写模型和数据库，只读取上述树及 Agent/Task/runtime 状态。
-8. Tag 只筛选和描述。Tag 可以参与 Role 建议，但不能触发 Skill、定时任务或隐式写入。
+8. Project Type 必须解析到 Team Role 并参与类型相关操作；Tag 只筛选和描述。Type 解析不自动运行 Skill、定时任务或隐式写入。
 
 ## 后果
 

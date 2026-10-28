@@ -18,16 +18,24 @@ def build_source_pack() -> dict[str, Any]:
 
     descriptors = profile_descriptors()
     skill_descriptions: dict[str, str] = {}
+    skill_uses: dict[str, tuple[str, ...]] = {}
     for factory in ROSTER:
         profile = factory()
         for skill in profile.skills:
             skill_descriptions.setdefault(skill.name, skill.description)
+            declared_uses = tuple(skill.uses)
+            previous = skill_uses.setdefault(skill.name, declared_uses)
+            if previous != declared_uses:
+                raise ValueError(
+                    f"Team Skill {skill.name!r} has conflicting uses declarations"
+                )
 
     skills = [
         {
             "name": name,
             "description": skill_descriptions[name],
             "instructions": bodies.skill(name),
+            "uses": list(skill_uses[name]),
         }
         for name in sorted(skill_descriptions)
     ]
@@ -56,7 +64,7 @@ def build_source_pack() -> dict[str, Any]:
             },
         })
     value: dict[str, Any] = {
-        "format": "expertcompose.source-pack.v1",
+        "format": "expertcompose.source-pack.v2",
         "name": "one-creator-team",
         "title": "one-creator Expert Team",
         "objective": (

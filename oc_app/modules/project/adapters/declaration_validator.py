@@ -9,16 +9,17 @@ Invariants:
   2. filename=slug — the filename stem equals the declared slug
   3. closed tags — category:* from Project's registry; division:* from Team's
                    organization tree
-  4. cross-consistency — the project-axis values in team's labels are a subset of
+  4. type roles — every Project Type resolves to an existing Team Role
+  5. cross-consistency — the project-axis values in team's labels are a subset of
                      the slugs declared here, so team's hand-copied roster is
                      pinned to the declaration layer
-  5. non-placeholder description — warning: a `TODO(...)` placeholder means this
+  6. non-placeholder description — warning: a `TODO(...)` placeholder means this
                      project is effectively invisible to the dispatcher
-  6. exposure notice — warning: `public` is a one-way door, surfaced every CI run
-  7. undeclared project — warning: registered in Storage but not declared here
-  8. parent exists — every declared parent is another Project
-  9. acyclic tree — following parent pointers always terminates
- 10. active ancestry — an active Project cannot live below an archived parent
+  7. exposure notice — warning: `public` is a one-way door, surfaced every CI run
+  8. undeclared project — warning: registered in Storage but not declared here
+  9. parent exists — every declared parent is another Project
+ 10. acyclic tree — following parent pointers always terminates
+ 11. active ancestry — an active Project cannot live below an archived parent
 
 Usage: python3 tools/project/validate_declarations.py
 """
@@ -164,7 +165,22 @@ def check():
                 out.append(_f("S1-label", "error",
                               f"tag 'division:{d}' 不在 Team 的组织树里", v["slug"]))
 
-    # 4. cross-consistency: team's project axis is a subset of what is declared here
+    # 4. Project Types are executable contracts and must resolve to Team Roles.
+    role_names = pres.team_role_names()
+    if role_names is None:
+        out.append(_f("S1-type-role-skipped", "warn",
+                      "Team 声明不可达,跳过 Project Type Role 完整性校验"))
+    else:
+        for v in views:
+            missing = sorted(set(v.get("types", [])) - role_names)
+            if missing:
+                out.append(_f(
+                    "S1-type-role", "error",
+                    f"Project Types {missing} 没有对应的 Team Role；Type 必须可执行，不能降级为 Tag",
+                    v["slug"],
+                ))
+
+    # 5. cross-consistency: team's project axis is a subset of what is declared here
     axis = pres.team_project_axis()
     declared = pres.active_slugs()
     if axis is None:
@@ -181,7 +197,7 @@ def check():
                           f"已声明但 Team labels.yaml 的 project 轴没登记:{sorted(extra)}"
                           f" —— team 侧资源无法按 project 轴选中它们"))
 
-    # 5. non-placeholder description
+    # 6. non-placeholder description
     for v in views:
         # Match the repo's placeholder convention `TODO(<who>)`, not a bare TODO,
         # or a description quoting docs/TODO.md gets caught by mistake.
@@ -190,13 +206,13 @@ def check():
                           "description 仍是占位(含 TODO(...))—— 路由面空着,派发器实质看不见这个项目",
                           v["slug"]))
 
-    # 6. exposure notice, printed every CI run: a one-way door must stay in view
+    # 7. exposure notice, printed every CI run: a one-way door must stay in view
     pub = sorted(v["slug"] for v in views if v.get("exposure") == "public")
     if pub:
         out.append(_f("S1-public-exposure", "warn",
                       f"exposure=public(单向门,已出境内容收不回):{pub}"))
 
-    # 7. undeclared project (soft gate)
+    # 8. undeclared project (soft gate)
     hp = _materialized_projects()
     if hp is not None:
         undeclared = hp - declared
@@ -209,7 +225,7 @@ def check():
                       "Storage project.registry 不可达,跳过第 8 条(CI 环境常态)"))
 
     # 9-11. One Project tree: parent existence, no cycles, and no active child
-    # below an archived ancestor. Area and Goal are ordinary tagged nodes here.
+    # below an archived ancestor. Area and Goal are ordinary typed nodes here.
     by_slug = {v["slug"]: v for v in views}
     for v in views:
         parent = v.get("parent")

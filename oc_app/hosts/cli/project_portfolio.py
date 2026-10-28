@@ -11,6 +11,8 @@ from oc_app.bootstrap.operations import build_project_portfolio
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Project/Work portfolio snapshot")
     parser.add_argument("--project", help="limit to one Project slug")
+    parser.add_argument("--type", dest="project_type",
+                        help="limit to Projects requiring this exact Type Role")
     parser.add_argument("--tag", help="limit to Projects carrying this exact tag")
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     args = parser.parse_args(argv)
@@ -20,7 +22,9 @@ def main(argv=None) -> int:
     try:
         snapshot = build_project_portfolio(
             storage_catalog=catalog, sql_runtime=runtime,
-        ).snapshot(project=args.project, tag=args.tag)
+        ).snapshot(
+            project=args.project, project_type=args.project_type, tag=args.tag,
+        )
     except ValueError as error:
         parser.error(str(error))
     if args.json:

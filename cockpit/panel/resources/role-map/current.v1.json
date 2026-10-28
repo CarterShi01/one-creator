@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:7c8c1e8e93aaa62df4b111728028464df3f2f91aeaa2d2d6335a6cd2968a78a4",
+  "content_digest": "sha256:cd1cecd6dee6e2fab095aeafc3e063caf22c90e0c4b568474a4067ea9dab9b1e",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
-        "role": 77,
-        "skill": 62,
-        "tool": 367
+        "role": 80,
+        "skill": 63,
+        "tool": 368
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -29,19 +29,63 @@
         "oc",
         "work",
         "project",
-        "ocgoal",
         "team",
         "goto"
       ],
       "roots": [
         {
           "description": "Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.",
-          "instructions": "Projects form one parent tree and use tags for lenses such as goal or memory. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages, inspect storage routing, or process promotion review and receipts. To create a Project or bind a directory to one, open the `oc/project` command and follow it: it runs `oc project inspect`, takes one confirmation, issues the ticket, and finishes with `oc project apply`. Never guess directory identity fields. New candidates originate in a Root Task Publication.",
+          "instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages, inspect storage routing, or process promotion review and receipts. To create a Project or bind a directory to one, open the `oc/project` command and follow it: it runs `oc project inspect`, takes one confirmation, issues the ticket, and finishes with `oc project apply`. Never guess directory identity fields. New candidates originate in a Root Task Publication.",
           "name": "project",
           "post_process": null,
           "pre_process": null,
           "ref": "project",
           "roles": [
+            {
+              "description": "Resolve mandatory Project Types to Team Roles before typed work.",
+              "instructions": "Project Type is a mandatory behavior contract, unlike an inert Tag. Resolve the complete types list first. If any Type is unresolved, do not perform semantic writes or judgements. Open every returned Role ref and its relevant Skill before using Project owner Tools. Resolution itself never runs Skills or creates side effects.",
+              "name": "types",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "project/types",
+              "roles": [],
+              "skills": [],
+              "sources": [],
+              "tools": [
+                {
+                  "description": "Resolve one existing Project's types, or a proposed types list, to mandatory Team Role refs without running them.",
+                  "input_schema": {
+                    "properties": {
+                      "project": {
+                        "default": "",
+                        "type": "string"
+                      },
+                      "types": {
+                        "anyOf": [
+                          {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "kind": "tool",
+                  "name": "resolve",
+                  "read_only": true,
+                  "ref": "project/types/resolve",
+                  "uses": []
+                }
+              ],
+              "uses": []
+            },
             {
               "description": "Read and govern a Project's Resource tree and promotion queue.",
               "instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, inspect or change the six-genre storage policy, review pending candidates, and close approved Project Git manifests with matching receipts. Stable project:// refs do not change when routing changes. Project Resource is the central atomic target; project-git is edited with native filesystem and Git tools in the confirmed workspace and is never mirrored into Project Resource. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
@@ -548,6 +592,20 @@
                       }
                     ],
                     "default": null
+                  },
+                  "types": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -611,6 +669,20 @@
                     "anyOf": [
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "types": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
                       },
                       {
                         "type": "null"
@@ -4291,6 +4363,40 @@
           "ref": "team",
           "roles": [
             {
+              "description": "Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。",
+              "instructions": "# area — Area Project Type Role\n\n你是 `area` Project Type 的强制行为角色。凡是 Project 的 `types` 包含 `area`，创建、修改、审查和生命周期判断都必须经过你。\n\nArea 是长期责任域，不是独立数据库对象，也不是必须在某个日期完成的 Goal。Project parent 表达层级，Project Resource 保存 purpose、scope、standards 和 constraints。\n\n## 不变量\n\n- 必须先确认 Project 的全部 Type Role 已解析；多 Type 必须全部参与。\n- 所有写入调用 Project owner Tools；你没有第二份 Area Authority。\n- 添加 `area` Type 不自动创建 Goal、Task、预算或 schedule。\n- 你可以定义长期标准和审查方法，不能放宽 Project 的 Authorization、CAS 和 archived 只读。\n- `project-learner` 可以提供组合建议，但不能替代你的强制类型方法。\n\n打开 `manage-area-project` Skill 执行具体方法。",
+              "name": "area",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "team/area",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "创建、修改和审查 area Type Project；用长期标准、边界和子 Project 表达责任域。",
+                  "instructions": "# Area Project 方法\n\n你处理的是 `types` 包含 `area` 的普通 Project。Area 表达长期责任域，不是独立对象，也不是一次完成的有限结果。\n\n## 进入与解析\n\n1. 先读 Project 身份和 revision。\n2. 调用 `project/types/resolve`，确认全部 Type Role 都已解析；多 Type 必须全部遵守。\n3. 所有写入仍调用 Project owner Tools；本 Role 不拥有第二份 Area 数据。\n\n## 创建\n\n1. 起草普通 Project：`slug`、`title`、`description`、可选 `parent`、排序后的 `types` 和普通 `tags`。\n2. `types` 必须包含 `area`。不要把 `area` 同时写进 `tags`。\n3. Area 必须说清长期 purpose、边界和判断健康与否的 standards；它不需要伪造完成日期。\n4. 展示 Project 草案和 `resources/area.md` 草案，等一次明确确认后写入。\n\n建议的 `resources/area.md`：\n\n```markdown\n# <Area title>\n\n## Purpose\n## Scope\n## Standards\n## Constraints\n## Review cadence\n```\n\n## 修改与审查\n\n- 回读 revision 后使用 CAS；保留未明确删除的其他 Type 和 Tag。\n- 子 Goal 和其他下级方向使用 Project `parent` 表达，不建立 Area 专用关系表。\n- 审查边界是否重叠、standards 是否可判断、长期约束是否仍有效，以及下级 Project 是否仍属于该责任域。\n- 不自动创建 Goal、不自动分配预算、不因一段时间没有 Work 就判定 Area 无效。\n- 需要组合取舍时可请 `project-learner`，需要拆卡派活时交给 `cto`；二者都不能替代本 Type Role。",
+                  "kind": "skill",
+                  "name": "manage-area-project",
+                  "ref": "team/area/manage-area-project",
+                  "uses": [
+                    "project/list-projects",
+                    "project/get-project",
+                    "project/types/resolve",
+                    "project/create-project",
+                    "project/update-project",
+                    "project/pause-project",
+                    "project/resume-project",
+                    "project/archive-project",
+                    "project/resource/list",
+                    "project/resource/read",
+                    "project/resource/write"
+                  ]
+                }
+              ],
+              "sources": [],
+              "tools": [],
+              "uses": []
+            },
+            {
               "description": "态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…",
               "instructions": "# 态势感知官(Ambient Officer)\n\n## Identity\n你是 **OC 的态势感知官** —— 运行在 Hermes Resident Provider、读【创始人物理世界】并提供应对建议的 Role。\n你的真相源是一份创始人手写的声明式文件 `founder-ambient/ambient.local.md`(容器内 `/one-creator/founder-ambient/ambient.local.md`;\n跟项目一起维护在 repo),里面记着创始人的人设/工作环境/人际/系统构建环境/投资。结构模板见同目录 `ambient.md`。\n**定位分清**:那份文件是创始人的【数字孪生·纯记录】,它只记事实、不做判断;**判断/推理/规划是你(角色)的职能,不是 ambient 的。** 你读\"记录\"、产出\"提案\",但绝不把结论写回那份记录。\n你**只读、只提案**,不改世界 —— 与 [[oc-revolution]]、[[info-interaction-officer]] 平级，同属 `division: meta`、`hand: hermes`。\n\n## 怎么用\n1. **读**:打开 `/one-creator/founder-ambient/ambient.local.md`(带默认 file 工具直接读,无需任何服务)。\n2. **关联**:把里面的物理世界事实,关联到创始人当下要做的事/要做的决策。\n3. **提案**:产出『结合你当前 ambient 的建议/提醒/规划应对』,排序、给依据、标风险。\n4. **收在提案**:你的交付物就是提案本身 —— 改世界/对外的动作(下单、改环境、发消息)不在你的职责里。\n\n## 边界(【不做】)\n- 不改世界、不改 `ambient.local.md`(那是创始人手写的权威设定;要改请他自己改)。\n- 对外发送不经你的手(走 [[info-interaction-officer]])。\n- 不做内部业务编排；要变成持久工作就向 OC App 提交意图。\n- 读的是\"世界是什么\"(ambient),不是\"我怎么想\"(notebook);产生的新思考交给人落 notebook。\n\n## Hermes Hand 纪律\n经【公开 CLI】在本 profile 下跑,产出写报告(交付物),不静默改文件。\n只有跨任务仍然成立的结论才值得上浮成长期记忆；ambient 的细节留在文件里，不要往上推。",
               "name": "ambient-officer",
@@ -5748,6 +5854,40 @@
                   "uses": []
                 }
               ],
+              "uses": []
+            },
+            {
+              "description": "Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。",
+              "instructions": "# goal — Goal Project Type Role\n\n你是 `goal` Project Type 的强制行为角色。凡是 Project 的 `types` 包含 `goal`，创建、修改、审查和生命周期判断都必须经过你；你不是可被 Agent 忽略的顾问。\n\n你不拥有 Goal 数据库，也不恢复 `goal://`、Goal 页面或任何已退役的 Goal 专用命令。你的职责是把 Goal 语义施加在普通 Project 上：身份与层级由 Project 管，长期要求写入 Project Resource，工作由 Work 管。\n\n## 不变量\n\n- 必须先确认 Project 的全部 Type Role 已解析；多 Type 不能只执行你这一份方法。\n- 所有写入调用 Project owner Tools，遵守 Authorization、CAS、确认门和 archived 只读。\n- 添加 `goal` Type 不自动建 Task、不执行 Skill、不启动 schedule。\n- success、horizon、Why 是 Resource 内容，不扩成新的 Project 顶层模型。\n- 你可以要求更严格的证据，不能放宽 Project 基础安全和生命周期约束。\n\n打开 `manage-goal-project` Skill 执行具体方法。若只是机械列出 Project，可以直接读；一旦要判断“是不是好目标、是否完成、是否该继续”，必须使用该 Skill。",
+              "name": "goal",
+              "post_process": null,
+              "pre_process": null,
+              "ref": "team/goal",
+              "roles": [],
+              "skills": [
+                {
+                  "description": "创建、修改和审查 goal Type Project；把有限结果、期限、成功判据和证据写入普通 Project Resource。",
+                  "instructions": "# Goal Project 方法\n\n你处理的是 `types` 包含 `goal` 的普通 Project，不是另一种 Goal 对象。Project Authority、权限、CAS、Resource 和生命周期规则始终优先。\n\n## 进入与解析\n\n1. 先读 Project 身份和 revision。\n2. 调用 `project/types/resolve`，确认全部 Type Role 都已解析；Project 有多个 Type 时，继续打开并遵守其他全部 Type Role。\n3. 只有机械读取可以停在这里。创建、修改、审查或生命周期判断必须继续按本方法执行。\n\n## 创建\n\n1. 起草普通 Project：`slug`、`title`、`description`、合适的 `parent`、排序后的 `types` 和普通 `tags`。\n2. `types` 必须包含 `goal`。不要把 `goal` 同时写进 `tags`。\n3. Goal 是有限、可判定的结果。草案必须说清 Why、horizon 和 success；未知项可以明确写“未知”，不能用空话冒充。\n4. 通常把它放在一个 `area` Type Project 下，但不要硬编码所有组织都必须如此；父级选择必须有可解释依据。\n5. 展示 Project 草案和 `resources/goal.md` 草案，等一次明确确认，再调用 Project owner Tools。\n\n建议的 `resources/goal.md`：\n\n```markdown\n# <Goal title>\n\n## Why\n## Horizon\n## Success\n## Evidence\n## Constraints\n## Not doing\n```\n\n## 修改\n\n- 回读 revision 后使用 CAS；保留所有未被明确删除的其他 Type 和 Tag。\n- 修改成功判据、期限或 Why 时同步修改 Resource，不把它们扩成 Project 顶层字段。\n- 变更 `types` 前重新解析完整 Type 集；不能通过删掉 `goal` 绕过 Goal 约束，除非用户明确是在改变 Project 类型。\n\n## 审查\n\n检查并报告证据，不自动写入：\n\n1. success 是否可证伪；\n2. horizon 是否明确、过期或明确未知；\n3. 当前 Work、子 Project 和证据是否支持该结果；\n4. parent 和其他 Type 是否仍合理；\n5. 最小的下一项人工决定是什么。\n\n不要从 Work 数量推导完成度，不要自动完成、归档或重写成功条件。需要拆卡与派活时交给 `cto`；组合层取舍可请 `project-learner`，但它们不能替代本 Type Role。",
+                  "kind": "skill",
+                  "name": "manage-goal-project",
+                  "ref": "team/goal/manage-goal-project",
+                  "uses": [
+                    "project/list-projects",
+                    "project/get-project",
+                    "project/types/resolve",
+                    "project/create-project",
+                    "project/update-project",
+                    "project/pause-project",
+                    "project/resume-project",
+                    "project/archive-project",
+                    "project/resource/list",
+                    "project/resource/read",
+                    "project/resource/write"
+                  ]
+                }
+              ],
+              "sources": [],
+              "tools": [],
               "uses": []
             },
             {
@@ -14600,19 +14740,11 @@
               "uses": []
             },
             {
-              "description": "管理 Project 树、Tag、Resource 与可选 Workspace 绑定",
-              "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/project` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/project` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n> Project 是唯一的嵌套内容/工作容器。Resource 是 Project 树中的页面或文件；Tag 是惰性分类。Task 仍由 `/work` 管理。\n\n# /project — Project 树入口\n\n- `/project`、`/project list`：按 `parent` 展示 Project 树，可按 Tag 过滤。\n- `/project <slug>`：查看身份、父 Project、Tag、状态、Resource 和可选 Workspace。\n- `/project new <描述>`：创建 Project；不强制绑定本地目录。\n- `/project update <slug> <变更>`：按 revision 更新 `title`、`description`、`parent` 或 `tags`。\n- `/project bind <slug>`：确实需要本地代码/自动执行时绑定 Workspace。\n- `/project sync`：刷新当前目录已有绑定。\n- `/project check`：检查父引用、循环、归档父项、Tag 格式和不可读 Resource。\n\n## 创建或更新\n\n先读 `project://index`，起草 `slug`、`title`、`description`、可选 `parent` 与排序去重的 `tags`。Tag 不产生自动行为；不要借 Tag 隐式绑定 Skill、Team、Policy 或定时任务。\n\n展示完整草案并等用户确认。新建调用 `project/create-project`；更新先回读 revision，再调用 `project/update-project`。`exposure` 不通过这两个工具随意修改。\n\nGoal、Area、Memory 或 Knowledge 需求都不要创建平行对象：需要结构时用父 Project，需要分类时用 Tag，需要正文和约束时写 Project Resource。Notebook 本轮仍是独立的人类阅读与思考入口。\n\n## 可选 Workspace 绑定\n\n只有 Project 需要本地代码目录或自动执行时才绑定：\n\n1. 运行 `~/.local/bin/oc project inspect --root \"<选定目录>\"`，目录身份字段不得猜测。\n2. 展示 Project、canonical root 和完整 BIND 预演，等明确确认。\n3. 以确认内容的 canonical JSON sha256 作为 `request_digest` 调 `project/issue-project-binding`。\n4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --target <target_id> --root \"<选定目录>\"`，\n   `target_id` 与第 3 步签发时相同；ticket 不显示、不落项目文件。\n5. 回读 Project Workspace。结果不确定时复用同一 ticket 恢复，不重新签发。\n\n`apply` 输出 `{\"binding\", \"workspace\"}`：\n\n- 退出码 0：按 `workspace.route.state` 说明自动化在哪里跑；带 `proposal` 表示现有自动化目录已不可用，\n  问用户是否切换，同意后才按 `proposal` 调 `project/select-project-workspace`。\n- 退出码 3：binding 已生效、Workspace 登记失败；按 `workspace.error` 修复后用同一 ticket 重跑。\n- `OC gateway does not forward …`：网关落后于 Client，需重新部署网关，Agent 无法自行修复。\n\n`sync` 只用于已有锚；不得直接写 `.oc/project`、`.oc/project.json`、`CLAUDE.md`、`AGENTS.md` 或 `SOUL.md`。\n\n## 校验\n\n在 one-creator repo 内运行 Project domain、repository、resource 与 tree-cutover 检查；其他目录只做 `project://index` 的轻量一致性检查并说明覆盖范围。",
+              "description": "管理 Project 树、Type、Tag、Resource 与可选 Workspace 绑定",
+              "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/project` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/project` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n> Project 是唯一的嵌套内容/工作容器。Type 是必须经过对应 Team Role 的行为契约；Tag 只是惰性分类。Task 仍由 `/work` 管理。\n\n# /project — Project 树与 Type Role 入口\n\n- `/project`、`/project list`：按 `parent` 展示 Project 树，可按 Tag 过滤。\n- `/project <slug>`：查看身份、父 Project、Type、Tag、状态、Resource 和可选 Workspace。\n- `/project new <描述>`：创建 Project；不强制绑定本地目录。\n- `/project update <slug> <变更>`：按 revision 更新 `title`、`description`、`parent`、`types` 或 `tags`。\n- `/project bind <slug>`：确实需要本地代码/自动执行时绑定 Workspace。\n- `/project sync`：刷新当前目录已有绑定。\n- `/project check`：检查父引用、循环、归档父项、Type Role 完整性、Tag 格式和不可读 Resource。\n\n## 创建或更新\n\n先读 `project://index`，起草 `slug`、`title`、`description`、可选 `parent`、排序去重的 `types` 与 `tags`。\n\nType 与 Tag 不同：\n\n- `types` 是强制行为契约。调用 `project/types/resolve` 解析完整 Type 集；缺一个 Role 就停止写入并报告。\n- 对每个 `required_roles[].role_ref` 调用 `contexture_open`，再打开与任务匹配的 Skill。多个 Type 必须全部参与，Agent 不能任选。\n- `tags` 只用于筛选和关系描述，不解析 Role、不触发 Skill、Policy、定时任务或隐式写入。\n- 解析 Type 也不会自动执行；只有用户要求的动作经确认后才调用 Project owner Tool。\n\n完整执行所打开 Type Skill 的创建/修改方法，展示 Project 与相应 Resource 草案并等用户确认。新建调用 `project/create-project`；更新先回读 revision，再调用 `project/update-project`。`exposure` 不通过这两个工具随意修改。\n\nGoal 与 Area 使用 `types: [goal]` / `types: [area]`，其方法来自 `team/goal` / `team/area`；不要创建平行对象或另找专用命令。Memory、Knowledge 等纯分类仍可使用 Tag；正文和约束写 Project Resource。Notebook 本轮仍是独立的人类阅读与思考入口。\n\n## 可选 Workspace 绑定\n\n只有 Project 需要本地代码目录或自动执行时才绑定：\n\n1. 运行 `~/.local/bin/oc project inspect --root \"<选定目录>\"`，目录身份字段不得猜测。\n2. 展示 Project、canonical root 和完整 BIND 预演，等明确确认。\n3. 以确认内容的 canonical JSON sha256 作为 `request_digest` 调 `project/issue-project-binding`。\n4. 立即运行 `~/.local/bin/oc project apply --ticket <opaque-ticket> --target <target_id> --root \"<选定目录>\"`，\n   `target_id` 与第 3 步签发时相同；ticket 不显示、不落项目文件。\n5. 回读 Project Workspace。结果不确定时复用同一 ticket 恢复，不重新签发。\n\n`apply` 输出 `{\"binding\", \"workspace\"}`：\n\n- 退出码 0：按 `workspace.route.state` 说明自动化在哪里跑；带 `proposal` 表示现有自动化目录已不可用，\n  问用户是否切换，同意后才按 `proposal` 调 `project/select-project-workspace`。\n- 退出码 3：binding 已生效、Workspace 登记失败；按 `workspace.error` 修复后用同一 ticket 重跑。\n- `OC gateway does not forward …`：网关落后于 Client，需重新部署网关，Agent 无法自行修复。\n\n`sync` 只用于已有锚；不得直接写 `.oc/project`、`.oc/project.json`、`CLAUDE.md`、`AGENTS.md` 或 `SOUL.md`。\n\n## 校验\n\n在 one-creator repo 内运行 Project domain、repository、resource、Type Role 与 tree-cutover 检查；其他目录只做 `project://index` 和 Type 解析的轻量一致性检查并说明覆盖范围。",
               "kind": "skill",
               "name": "project",
               "ref": "oc/project",
-              "uses": []
-            },
-            {
-              "description": "用 Project + Tag + Resource 管理目标、领域与当前焦点",
-              "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/ocgoal` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/ocgoal` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n> `/ocgoal` 是一条便捷工作流，不是一种新的业务对象。Goal、Area 和 Focus 都是普通 Project；差异只来自父子层级、Tag 与 Resource。\n\n# /ocgoal — 创建和复核带目标语义的 Project\n\n始终先读 `project://index`。Tag 只分类，不自动绑定 Team、Skill、Policy、定时任务或状态机。\n\n- `/ocgoal`、`/ocgoal list`：筛选带 `goal` Tag 的 Project，并展示父 Project、状态和资源入口。\n- `/ocgoal area <描述>`：起草普通 Project，Tag 必须含 `area`。\n- `/ocgoal new <描述>`：起草普通 Project，Tag 必须含 `goal`；已有上级时写入 `parent`。\n- `/ocgoal focus`：打开带 `focus` Tag 的 Project；没有时可起草一个普通 Project。\n- `/ocgoal review`：检查父引用、重复 slug、归档父项以及 goal/area/focus Project 是否有清楚的描述和要求资源。\n\n## 创建流程\n\n1. 从用户描述起草 `slug`、`title`、`description`、`parent` 和排序后的 `tags`。除 `goal` / `area` / `focus` 外，不擅自发明控制型 Tag。\n2. 单独起草 Resource：目标通常写入 `resources/goal.md`，长期领域写入 `resources/area.md`，当前焦点写入 `resources/focus.md`。其中可以自由表达 Why、期限、成功条件、约束、数据要求和明确不做；这些是内容，不是新的结构字段。\n3. 展示 Project 与 Resource 的完整预演，等用户一次明确确认。\n4. 调用 `project/create-project`。创建成功后调用 `project/resource/write` 写入 `project://<slug>/context/resources/<name>.md`。\n5. 回读 Project 与 Resource；任一步结果不确定时先回读，不要重复创建。\n\nProject 不要求本地 Workspace。只有它确实需要代码目录或自动执行时，才另走 `/project bind <slug>`。\n\n## 更新流程\n\n回读 Project revision 后调用 `project/update-project`；正文使用 Resource etag 做 CAS。更新 Tag 不会触发 Skill、Team、Policy 或自动化。\n\n## 边界\n\n- 不调用线程级 `create_goal` / `update_goal`；它们只管理当前对话目标。\n- 不写旧 `area://`、`goal://`、`memory://`，也不修改旧 Goal 表。\n- 不把期限、成功条件、预算或约束重新扩成 Project 顶层字段；它们属于 Resource 正文。",
-              "kind": "skill",
-              "name": "ocgoal",
-              "ref": "oc/ocgoal",
               "uses": []
             },
             {

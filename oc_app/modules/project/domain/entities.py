@@ -20,6 +20,14 @@ Tag = Annotated[
         pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?(?::[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?)?$",
     ),
 ]
+ProjectType = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=32,
+        pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$",
+    ),
+]
 
 
 class Project(BaseModel):
@@ -28,6 +36,7 @@ class Project(BaseModel):
     slug: Slug
     title: Annotated[str, Field(min_length=1, max_length=80)]
     parent: Slug | None = None
+    types: Annotated[list[ProjectType], Field(max_length=16)] = Field(default_factory=list)
     tags: Annotated[list[Tag], Field(max_length=64)] = Field(default_factory=list)
     exposure: Literal["private", "public"] = "private"
     description: Annotated[str, Field(min_length=1)]
@@ -47,6 +56,15 @@ class Project(BaseModel):
             raise ValueError("project tags must use stable lexical order")
         return value
 
+    @field_validator("types")
+    @classmethod
+    def unique_sorted_types(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("project types cannot contain duplicates")
+        if value != sorted(value):
+            raise ValueError("project types must use stable lexical order")
+        return value
+
     @model_validator(mode="after")
     def parent_is_not_self(self) -> "Project":
         if self.parent == self.slug:
@@ -54,4 +72,4 @@ class Project(BaseModel):
         return self
 
 
-__all__ = ["Project", "Tag"]
+__all__ = ["Project", "ProjectType", "Tag"]

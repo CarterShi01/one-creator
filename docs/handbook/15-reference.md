@@ -10,7 +10,7 @@
 | 查看 Information 能力与渠道 | 系统 → 信息集成 |
 | 恢复 Session、处理自动执行 | 工作台 → 运行中心 |
 | 进入上游 Agent Web 现场 | 工作台 → 执行现场 |
-| 查看 Project 层级、Tag、Resource 和 Task | 空间 → Project |
+| 查看 Project 层级、Type、Tag、Resource 和 Task | 空间 → Project |
 | 管理团队能力与角色 | 空间 → Team |
 | 查看任务与运行现场 | 空间 → Work |
 | 查看系统结构和 Role Map | 空间 → 架构 |
@@ -25,8 +25,7 @@
 | 入口 | 用途 | 是否写入 |
 | --- | --- | ---: |
 | `/oc` | Client status、upgrade、repair、leave | 视子命令 |
-| `/ocgoal` | 创建或筛选带 `goal`、`area`、`focus` Tag 的 Project | 预览确认后 |
-| `/project` | 查看、创建、绑定、同步 Project | 预览确认后 |
+| `/project` | 查看、创建、按 Type Role 操作、绑定和同步 Project | 预览确认后 |
 | `/ask` | 落地前检查目标、约束和重复 | 否 |
 | `/do` | 直接完成或规划 Task/DAG | 预览确认后 |
 | `/next` | 列真正需要人的事项 | 否 |
@@ -40,7 +39,8 @@
 | 术语 | 用户应该怎样理解 |
 | --- | --- |
 | Project | 一项长期业务/工程对象，连接方向、工作、知识和工作目录 |
-| Tag | Project 的轻量分类，如 `goal`、`area`、`focus`；不创建第二套对象 |
+| Project Type | 强制行为类型；每个 Type 必须解析到同名 Team Role，所有 Type Role 都必须参与操作 |
+| Tag | Project 的无行为轻量分类，如 `focus`、`category:product`；只用于筛选和描述 |
 | Resource | Project 目录中的文件或文件夹，承载目标、约束、资料和长期结论 |
 | Workspace | Project 在某台机器上的已确认真实目录 |
 | Task | 可独立推进、恢复和验收的一项工作 |
@@ -63,7 +63,7 @@
 | 事实 | Authority |
 | --- | --- |
 | 账号、权限、凭据台账 | OC Account |
-| Project、Tag、层级与 Resource | Project owner |
+| Project、Type、Tag、层级与 Resource | Project owner；Type 行为来自 Team Role |
 | Team 与 Team Resource | Team owner |
 | Task 生命周期、状态、依赖 | Kanboard / Work owner |
 | Task Context 的物理文件 | Project Resource；生命周期由 Work owner 管理 |

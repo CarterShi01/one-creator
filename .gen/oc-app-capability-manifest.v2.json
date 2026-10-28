@@ -777,7 +777,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:16d1cfd6f7546ad6a7da4ab0ac84c719cd5ef221ea80042abf493c436dc08339",
+  "content_digest": "sha256:260a13c2efb5d830f63e680ad65c304069fe67e8ad433af227689c87892000f6",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1674,6 +1674,14 @@
       "ref": "oc-app://tool/project/select-project-workspace",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "project/types/resolve",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/project/types/resolve",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "project/update-project",
@@ -3753,5 +3761,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:cdbeecb8b209a26b6906dc0ef1415e88bd80b6f0257d7873bb0c99d3da60f0b3"
+  "source_revision": "sha256:40f165d3ffe4520d09cdc6915996fe6f430808201a16e31717f19c2dbbe5e289"
 }

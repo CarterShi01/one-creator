@@ -37,10 +37,10 @@ Hand 常驻的工具面是五个网关操作：
 Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能力正文 live 来自 OC App，不复制
 到每个 Hand 的安装目录。
 
-`/do`、`/next`、`/project`、`/ocgoal`、`/adopt`、`/oc` 等用户命令是 Contexture Prompt 打开的
+`/do`、`/next`、`/project`、`/adopt`、`/oc` 等用户命令是 Contexture Prompt 打开的
 同源 Skill，不是 shell command 文档。Prompt 可以在 Agent 内调用 OC Client 的本机协议；其中 `/adopt`
 负责“当前目录历史证据 → frozen object diff → 用户 review → 可恢复 apply/checkpoint”，`/project bind|sync`
-与它共用 Project Binding。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
+与它共用 Project Binding。Project Type 的行为由 `team/<type>` Role 承载，不为每种 Type 新增命令。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
 
 Architecture 固定只有 `contexture_discover`、`contexture_inspect`、`contexture_open` 三个 MCP 查询工具，以及 `brain`/`goto`
 Prompt。它没有 invoke 和 Resource；其中结构性的 Tool card 只表达 Provider/authority 事实，不带 schema 或

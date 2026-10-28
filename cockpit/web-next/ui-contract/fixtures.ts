@@ -18,7 +18,7 @@ export async function mockProbeApi(page: Page) {
 
 export const m5ProjectFixture = {
   slug: "algorithm_practice", title: "algorithm_practice", status: "active", parent: "learning",
-  tags: ["goal", "knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
+  types: ["goal"], tags: ["knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
   running: 1, blocked: 1, ready: 2,
   attention: { severity: "high", note: "DP 状态定义仍是当前训练瓶颈" },
   project_intent: {
@@ -33,7 +33,7 @@ export const m5ProjectFixture = {
 };
 
 export const m5ParentProjectFixture = {
-  slug: "learning", title: "学习", status: "active", tags: ["area"],
+  slug: "learning", title: "学习", status: "active", types: ["area"], tags: [],
   description: "持续建立可迁移能力。", exposure: "private",
   running: 0, blocked: 0, ready: 0, instances: [],
 };
@@ -42,16 +42,20 @@ export const m5SpacePageFixture = {
   observed_at: "2026-09-01T20:10:00+08:00",
   projects: [{ key: "root", label: "项目", projects: [m5ParentProjectFixture, m5ProjectFixture] }],
   team: {
-    roles: 2,
-    divisions: [{ key: "product", label: "产品", count: 1 }, { key: "engineering", label: "工程", count: 1 }],
+    roles: 4,
+    divisions: [{ key: "project", label: "项目类型", count: 2 }, { key: "product", label: "产品", count: 1 }, { key: "engineering", label: "工程", count: 1 }],
     portal: {
-      stats: { roles: 2, resources: 3, by_kind: [{ kind: "skill", count: 2 }, { kind: "mcp", count: 1 }], marketplaces: 1, pending_drafts: 1 },
+      stats: { roles: 4, resources: 5, by_kind: [{ kind: "skill", count: 4 }, { kind: "mcp", count: 1 }], marketplaces: 1, pending_drafts: 1 },
       roster: [
+        { name: "area", division: "project", hand: "hermes", is_orchestrator: false, does: "约束长期责任域项目。", resources: [{ kind: "skill", names: ["manage-area-project"] }], resource_count: 1 },
         { name: "architect", division: "product", hand: "codex", is_orchestrator: true, does: "约束系统边界并审阅演进证据。", resources: [{ kind: "skill", names: ["architecture-review", "source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 3 },
+        { name: "goal", division: "project", hand: "hermes", is_orchestrator: false, does: "约束有限结果项目。", resources: [{ kind: "skill", names: ["manage-goal-project"] }], resource_count: 1 },
         { name: "operator", division: "engineering", hand: "claude-code", is_orchestrator: false, does: "维护运行链路与恢复路径。", resources: [{ kind: "skill", names: ["source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 2 },
       ],
       resources: [
         { name: "architecture-review", kind: "skill", does: "核对声明边界", source: "one-creator", division: "product", consumers: ["architect"], inherited: [], orphan: false },
+        { name: "manage-area-project", kind: "skill", does: "约束长期责任域项目", source: "one-creator", division: "project", consumers: ["area"], inherited: [], orphan: false },
+        { name: "manage-goal-project", kind: "skill", does: "约束有限结果项目", source: "one-creator", division: "project", consumers: ["goal"], inherited: [], orphan: false },
         { name: "source-grounding", kind: "skill", does: "绑定事实来源", source: "one-creator", division: "product", consumers: ["architect", "operator"], inherited: ["team"], orphan: false },
         { name: "brain-mcp", kind: "mcp", does: "读取私域事实", source: "core", division: "engineering", consumers: ["architect", "operator"], inherited: [], orphan: false },
       ],
@@ -83,7 +87,7 @@ export async function mockM5Api(page: Page) {
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
     const tag = url.searchParams.get("tag") ?? "";
     const projects = m5SpacePageFixture.projects.flatMap((group) => group.projects).filter((item) =>
-      (!query || `${item.title} ${item.slug} ${item.description} ${item.tags.join(" ")}`.toLowerCase().includes(query))
+      (!query || `${item.title} ${item.slug} ${item.description} ${item.types.join(" ")} ${item.tags.join(" ")}`.toLowerCase().includes(query))
       && (!tag || item.tags.includes(tag)));
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({
       kind: "projects", observed_at: m5SpacePageFixture.observed_at,

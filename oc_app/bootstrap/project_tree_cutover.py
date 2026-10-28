@@ -59,6 +59,11 @@ def _legacy_project(value: dict[str, Any]) -> tuple[Project, bool]:
     candidate = dict(value)
     legacy = any(name in candidate for name in ("area", "category", "division", "goals", "members"))
     tags = set(str(tag) for tag in candidate.pop("tags", []) or [])
+    types = set(str(item) for item in candidate.pop("types", []) or [])
+    legacy_type_tags = tags & {"area", "goal"}
+    legacy = legacy or bool(legacy_type_tags)
+    types.update(legacy_type_tags)
+    tags.difference_update({"area", "goal"})
     area = candidate.pop("area", None)
     category = candidate.pop("category", None)
     division = candidate.pop("division", None)
@@ -70,6 +75,7 @@ def _legacy_project(value: dict[str, Any]) -> tuple[Project, bool]:
     if division:
         tags.add(f"division:{division}")
     tags.update(f"goal:{goal}" for goal in goals)
+    candidate["types"] = sorted(types)
     candidate["tags"] = sorted(tags)
     return Project.model_validate(candidate), legacy
 
@@ -80,7 +86,7 @@ def _area_project(value: dict[str, Any]) -> Project:
         raise ValueError(f"Area {value.get('slug')!r} has unsupported status {status!r}")
     return Project(
         slug=value["slug"], title=value["title"], description=value["why"],
-        tags=["area", "source:area"], status=status,
+        types=["area"], tags=["source:area"], status=status,
         owner_ref=value["owner_ref"], revision=1,
         created_at=value["created_at"], updated_at=value["updated_at"],
     )
@@ -92,7 +98,8 @@ def _goal_project(value: dict[str, Any]) -> Project:
         raise ValueError(f"Goal {value.get('slug')!r} has unsupported status {legacy_status!r}")
     return Project(
         slug=value["slug"], title=value["title"], description=value["why"],
-        parent=value["area"], tags=["goal", "source:goal", f"state:{legacy_status}"],
+        parent=value["area"], types=["goal"],
+        tags=["source:goal", f"state:{legacy_status}"],
         status="active" if legacy_status == "active" else "archived",
         owner_ref=value["owner_ref"], revision=1,
         created_at=value["created_at"], updated_at=value["updated_at"],
@@ -112,7 +119,7 @@ def _overview(kind: str, value: dict[str, Any]) -> str:
         objects = "\n".join(f"- {item}" for item in value.get("objects") or []) or "- （未声明）"
         return (
             f"# {value['title']}\n\n"
-            f"> tags: area · migrated from area://{value['slug']}\n\n"
+            f"> type: area · migrated from area://{value['slug']}\n\n"
             f"## Why\n\n{value['why']}\n\n"
             f"## Standard\n\n{value['standard']}\n\n"
             f"## Attention budget\n\n{value['budget']}%\n\n"
@@ -121,7 +128,7 @@ def _overview(kind: str, value: dict[str, Any]) -> str:
     success = "\n".join(f"- {item}" for item in value.get("success") or []) or "- （未声明）"
     return (
         f"# {value['title']}\n\n"
-        f"> tags: goal · migrated from goal://{value['slug']}\n\n"
+        f"> type: goal · migrated from goal://{value['slug']}\n\n"
         f"## Why\n\n{value['why']}\n\n"
         f"## Horizon\n\n{value['horizon']}\n\n"
         f"## Success\n\n{success}\n"

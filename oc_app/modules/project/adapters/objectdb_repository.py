@@ -20,6 +20,9 @@ class ProjectConflictError(RuntimeError):
     pass
 
 
+_LEGACY_TYPE_TAGS = frozenset({"area", "goal"})
+
+
 class ObjectDbProjectRepository(SQLiteRepository):
     def __init__(self, path: str | Path | None = None, *, factory: SQLiteFactory | None = None,
                  connection=None) -> None:
@@ -93,11 +96,18 @@ class ObjectDbProjectRepository(SQLiteRepository):
         value.pop("board", None)
         value.setdefault("parent", legacy_area)
         tags = set(value.get("tags") or [])
+        types = set(value.get("types") or [])
+        # Project Tree's first cutover temporarily encoded behavior-bearing
+        # project kinds as inert tags. Read them into the explicit Type axis;
+        # the next successful write persists only the new shape.
+        types.update(tags & _LEGACY_TYPE_TAGS)
+        tags.difference_update(_LEGACY_TYPE_TAGS)
         if legacy_category:
             tags.add(f"category:{legacy_category}")
         if legacy_division:
             tags.add(f"division:{legacy_division}")
         tags.update(f"goal:{goal}" for goal in legacy_goals)
+        value["types"] = sorted(types)
         value["tags"] = sorted(tags)
         value.update({name: row[name] for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at")})
         return Project.model_validate(value)

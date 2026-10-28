@@ -1,7 +1,8 @@
 slug: weekly-intake
 title: 每周至少一条新信息被真正用上
 parent: learning
-tags: [goal, state:active]
+types: [goal]
+tags: [state:active]
 description: >
   摄入的判据不是读了多少，而是有没有改变一次决策；只进不出的摄入是消费，不是学习。
   期限：2026-Q4。成功判据：每周至少一条新信息进入 Notebook，并在后续决策中被真正引用。

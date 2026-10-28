@@ -102,8 +102,8 @@ export function buildFocus(
 // ── The project domain ──────────────────────────────────────────────────
 
 /**
- * Build one deterministic hierarchy. Parent is structure; tags are inert
- * classification. A missing/invisible parent yields a restricted root rather
+ * Build one deterministic hierarchy. Parent is structure; types are required
+ * Team Role contracts; tags remain inert classification. A missing/invisible parent yields a restricted root rather
  * than inventing a second Scope object.
  */
 export function buildProjects(reads: AuthorityReadSet): ProjectGroup[] {
@@ -149,6 +149,7 @@ function toProjectCard(
     title: rec.title || rec.slug,
     status: rec.status ?? "active",
     parent: rec.parent,
+    types: [...(rec.types ?? [])].sort(),
     tags: [...(rec.tags ?? [])].sort(),
     // the declaration layer's routing surface, the most important line on a
     // project card
