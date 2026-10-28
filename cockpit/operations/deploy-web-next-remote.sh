@@ -10,7 +10,7 @@ WEB_ROOT="$COCKPIT_ROOT/web-next"
 REPO_ROOT="$(cd "$COCKPIT_ROOT/.." && pwd)"
 DEPLOY_HOST="${OC_NEXT_DEPLOY_HOST:-beijing-idea-factory}"
 ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
-REVISION="${OC_NEXT_BUILD_REVISION:-$(git -C "$REPO_ROOT" rev-parse --short=8)-$(date -u +%Y%m%dT%H%M%SZ)}"
+REVISION="${OC_NEXT_BUILD_REVISION:-$(git -C "$REPO_ROOT" rev-parse --short=8 HEAD)-$(date -u +%Y%m%dT%H%M%SZ)}"
 APP_VERSION="${OC_NEXT_APP_VERSION:-$(git -C "$REPO_ROOT" describe --tags --abbrev=0 2>/dev/null || printf 'dev')}"
 
 case "$REVISION" in
