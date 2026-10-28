@@ -1,0 +1,205 @@
+# ContextOctopus Unified Web Deployment Receipt
+
+Date: 2026-10-28 UTC (2026-10-29 Asia/Shanghai)  
+Repository: `CarterShi01/one-creator`  
+Branch: `master`  
+Public origin: `https://oc.enjoyapier.cloud`  
+Canonical origin after filing: `https://contextoctopus.com`
+
+## Outcome
+
+ContextOctopus now has one public product entrance and one explicit application
+entry on the same origin:
+
+- `https://oc.enjoyapier.cloud/` is the English public website;
+- `https://oc.enjoyapier.cloud/app` is the Cockpit admission and application
+  entry;
+- existing Cockpit query deep links, mobile routes, setup, handbook, PWA, and
+  API routes remain owned by Cockpit;
+- `/contextoctopus/` remains a compatibility copy of the website rather than a
+  second product entrance.
+
+The website and Cockpit are still independently built and released. Nginx
+composes them through the checked-in route contract. This delivers one product
+experience without turning public marketing and private operational state into
+one coupled frontend bundle.
+
+## Released code and immutable artifacts
+
+The unified-entry sequence is recorded in these reviewable commits:
+
+- `4662930d` — product research, user journeys, information architecture, route
+  ownership, migration, and rollback design;
+- `b9636266` — stable Cockpit `/app` entry and ContextOctopus product identity;
+- `df57b3b5` — website-to-Cockpit handoff and unified edge composition;
+- `34d29b09` — release revision resolution fix;
+- `4c722b12` — isolated Cockpit release builds;
+- `1d56b190` — automatic edge rollback when a public smoke check fails;
+- `7db6a47b` — audited web toolchain and ownership-safe artifact export.
+
+At deployment time, local `master` and `origin/master` both resolved to:
+
+```text
+7db6a47b3aba0e12255b15c3b489f4f471037c70
+```
+
+The public edge points to these immutable releases:
+
+```text
+/var/www/contextoctopus/current
+  -> releases/20261028T195510Z-7db6a47b3aba
+
+/var/www/oc-cockpit-next/current
+  -> releases/7db6a47b-20261028T195305Z
+```
+
+Earlier releases remain available. The deployment did not prune or overwrite
+them.
+
+## Effective route contract
+
+| Request | Owner | Verified behavior |
+| --- | --- | --- |
+| `/` | Website | Public English homepage |
+| `/?utm_*=...` | Website | Campaign parameters do not enter Cockpit |
+| `/privacy.html` | Website | Public privacy notice |
+| `/contextoctopus/...` | Website | Compatibility document and isolated assets |
+| `/app` | Cockpit | Admission or resumed application |
+| `/?v=...` | Cockpit | Historical desktop deep links preserved |
+| `/#reset=...` | Website then Cockpit | Client migrates to `/app`; recovery form preserves the token |
+| `/m` and `/m/...` | Cockpit | Existing mobile/PWA surface |
+| `/setup` | Cockpit edge | Existing connection setup |
+| `/handbook/...` | Cockpit | Existing handbook |
+| `/manifest.webmanifest`, `/sw.js` | Cockpit | Existing installable application |
+| `/api/...` | Panel API | Existing same-origin application API |
+
+The public root does not inspect identity and does not request `/api/me`. A
+returning user explicitly chooses `Open app`; an existing host-scoped session
+is then reused by Cockpit.
+
+## Edge installation and recovery material
+
+The active Cockpit HTTPS server includes:
+
+```text
+include /etc/nginx/snippets/oc-cockpit-next-app.conf;
+include /etc/nginx/snippets/contextoctopus-unified.conf;
+```
+
+The installer captured the exact pre-unification server before changing the
+include:
+
+```text
+/etc/nginx/sites-available/oc-cockpit.pre-contextoctopus-unified
+```
+
+Deployment-time SHA-256 evidence:
+
+```text
+59c69334ec96cfb368ae3ba3571faf1ede6972913ce6e7c000d7ba4613e56fbf  oc-cockpit
+7b9aa22ddcbc09debc3abc4ece78062e9425ccfcf3b591850fe23d1cc473de6e  oc-cockpit.pre-contextoctopus-unified
+8051b4ef2dac9047fc366a2a0331a61ef99f59be0e43f935489fbfb0cb8c896c  contextoctopus-unified.conf
+```
+
+`website/operations/install-unified-entry.sh` performs an Nginx syntax check
+before reload. If syntax validation fails, it restores the exact backup. After
+reload it checks the public homepage, `/app`, a historical query deep link, and
+the Privacy page; any smoke failure invokes the checked-in rollback operation.
+
+To deliberately restore Cockpit ownership of `/`, run from the repository:
+
+```bash
+cd website
+./operations/rollback-unified-entry.sh
+```
+
+The rollback validates Nginx, reloads it, and confirms the Cockpit build marker
+at the public root. It does not delete either product's immutable releases, so
+the unified entry can be diagnosed and reinstalled without rebuilding.
+
+## Verification evidence
+
+### Build and dependency gates
+
+- website `npm ci`, dependency audit, Vite production build, and unified-entry
+  contract check passed;
+- Cockpit dependency audit reports zero known vulnerabilities at `moderate` or
+  higher after updating Storybook, Vite, Markdown-It, source-map-js, and
+  brace-expansion resolution;
+- Cockpit production build completed in a clean Node 24 container;
+- the clean dependency image passed Cockpit lint, architecture boundaries, CSS
+  token validation, and Storybook `10.6.5` production build;
+- artifact export was verified as an ordinary deployment user and leaves no
+  root-owned temporary release tree;
+- the focused Cockpit UI contract set accounted for 83 passing scenarios after
+  updating one stale owner-preview fixture to the current membership contract;
+  no test was skipped, weakened, or deleted.
+
+### Public route and security checks
+
+- Nginx configuration validation and reload passed;
+- all route-table entries above returned their expected owner and HTTP 200;
+- public HTML and Cockpit HTML are not stored by clients;
+- hashed website assets are served with a one-year immutable cache policy;
+- the public root uses a same-origin CSP, denies framing, disables camera,
+  microphone, and geolocation, and sends nosniff and strict referrer headers;
+- `/app` retains Cockpit's same-origin, workbench-frame, PWA, and media policy;
+- the previously deployed Omnigent return `/?omnigent_auth=complete` remains in
+  the Cockpit compatibility allowlist, while the checked-in provider contract
+  uses `/app?omnigent_auth=complete` for future deployments.
+
+### Real-browser review
+
+The public release was reviewed with a real headless Chromium instance at
+1440 x 1000 and 390 x 844:
+
+- homepage layout, hierarchy, product explanation, pricing path, and control
+  room visual were reviewed from screenshots;
+- the `Open app` journey landed on the deployed Cockpit revision
+  `7db6a47b-20261028T195305Z`;
+- browser Back restored the public page;
+- no horizontal overflow appeared at either viewport;
+- mobile navigation opened cleanly, Escape closed it, and focus returned to
+  the menu button;
+- normal navigation produced no browser console errors or warnings;
+- UTM navigation stayed public and made no application API requests;
+- historical query routes reached Cockpit without losing their query;
+- the legacy reset fragment reached the real recovery form and removed the
+  sensitive fragment after consumption;
+- reduced-motion preference stopped automatic agent handoff rotation;
+- axe-core WCAG A/AA checks reported zero violations on desktop website,
+  mobile website, and Cockpit admission. The website's one incomplete group
+  consisted of decorative glyphs and illustration labels; manual computed-style
+  review confirmed white text on the dark expert panel.
+
+The static homepage requested seven subresources and transferred about 100 KiB
+in a cold browser sample. Direct requests on the edge host returned the root in
+about 4 ms. External browser and curl timings varied with the network path;
+three warm real-browser runs completed load in approximately 0.66 s, 0.86 s,
+and 1.95 s. These are rollout observations, not a cross-region performance
+guarantee.
+
+Reviewed screenshots and browser traces remain under ignored
+`output/playwright/` paths and are intentionally not committed.
+
+## Canonical-domain status
+
+`contextoctopus.com` and `www.contextoctopus.com` resolve to
+`211.159.154.240`, the same public edge. At this deployment, HTTPS connections
+to the canonical name were still reset by the cloud filing gate. The valid
+fallback is `oc.enjoyapier.cloud`; `oc.enjoyapier.com` has no DNS record.
+
+The website already declares the intended canonical origin. When filing and
+certificate issuance are available, the route architecture does not change:
+
+1. verify a public ACME probe reaches the origin;
+2. issue and install the canonical root + `www` certificate;
+3. deploy the website with its root asset base instead of the temporary
+   `/contextoctopus/` asset namespace;
+4. point both website and `/app` route contracts at the canonical HTTPS server;
+5. repeat the route, identity, mobile, accessibility, and rollback checks in
+   this receipt;
+6. retain the `.cloud` origin as a time-bounded redirect or operational
+   fallback only after the canonical release is stable.
+
+No product or repository merger is required for that domain cutover.

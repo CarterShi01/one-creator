@@ -1,5 +1,10 @@
 # ContextOctopus Website V1 Deployment Receipt
 
+> Superseded on 2026-10-28 UTC by
+> `docs/work/contextoctopus-unified-web-deployment.md`. The isolated
+> `/contextoctopus/` release remains available as a compatibility route, but
+> the public root is now the website and Cockpit's stable entry is `/app`.
+
 Date: 2026-10-28 UTC (2026-10-29 Asia/Shanghai)
 Repository: `CarterShi01/one-creator`
 Branch: `master`
