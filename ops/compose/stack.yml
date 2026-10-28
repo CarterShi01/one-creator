@@ -208,7 +208,7 @@ services:
       - automation.prefect_flows
       - health
       interval: 60s
-      timeout: 20s
+      timeout: 45s
       retries: 8
       start_period: 30s
     restart: on-failure:5
