@@ -139,6 +139,30 @@ def main() -> int:
         assert {row["name"] for row in listing["entries"]} >= {"resources", "design"}
         body = app.read_resource("project://demo", ref=written["ref"])
         assert "Durable project resource" in body["content"]
+        runbook = app.write_resource(
+            "project://demo", ref="runbook/watch.md",
+            body="# Watch\n\nDurable project resource.\n",
+        )
+        runbook_body = app.read_resource("project://demo", ref=runbook["ref"])
+        tail = app.read_resource(
+            "project://demo", ref=runbook["ref"],
+            byte_budget=18, tail_bytes=18,
+        )
+        assert tail["content"] == "project resource.\n"
+        assert tail["truncated"] is True
+        assert tail["view"] == {
+            "mode": "tail", "start_byte": runbook_body["bytes"] - 18,
+            "end_byte": runbook_body["bytes"],
+        }
+        try:
+            app.read_resource(
+                "project://demo", ref=runbook["ref"],
+                byte_budget=8, tail_bytes=9,
+            )
+        except ValueError as failure:
+            assert str(failure) == "tail_bytes must not exceed byte_budget"
+        else:
+            raise AssertionError("tail_bytes bypassed its output budget")
 
         directory = app.mkdir_resource("project://demo", path="resources/review")
         assert directory["ref"] == "project://demo/context/resources/review"
@@ -173,6 +197,11 @@ def main() -> int:
         task_ref = "project://demo/work/tasks/42/context/findings.md"
         task = app.read_resource("project://demo", ref=task_ref)
         assert task["ref"] == task_ref and task["content"] == "Task evidence."
+        task_tail = app.read_resource(
+            "project://demo", ref=task_ref, byte_budget=9, tail_bytes=9,
+        )
+        assert task_tail["content"] == "evidence."
+        assert task_tail["view"]["end_byte"] == len(b"Task evidence.")
 
         hits = app.search_resources("Durable", project="demo")
         assert any(hit["ref"] == written["ref"] for hit in hits["hits"])
