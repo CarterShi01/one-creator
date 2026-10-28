@@ -69,6 +69,9 @@ The following passed against the public route after the final release:
 - real Chromium review at 1440px and 390px;
 - no horizontal overflow;
 - zero browser console errors or warnings;
+- axe-core `4.14.0`: zero accessibility violations and 43 rule groups passed
+  at both 1440px and 390px; remaining manual-review items are decorative
+  glyphs or intentionally overlapped illustration labels;
 - mobile navigation and Agent handoff controls remain keyboard/reader named;
 - Cockpit root still returns its original Chinese Cockpit document and build
   revision;

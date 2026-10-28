@@ -7,14 +7,14 @@
   --aubergine: #49384f;
   --aubergine-deep: #302535;
   --coral: #ff6652;
-  --coral-deep: #d94838;
+  --coral-deep: #b8392d;
   --coral-soft: #fff0ed;
   --tidal: #4e8790;
   --tidal-deep: #315f68;
   --tidal-soft: #e7f0f1;
   --line: #dce1e8;
   --line-strong: #bfc7d2;
-  --muted: #687083;
+  --muted: #5d6476;
   --success: #267a5b;
   --shadow-small: 0 6px 18px rgb(23 26 43 / 7%);
   --shadow-large: 0 28px 70px rgb(23 26 43 / 13%);
@@ -325,10 +325,15 @@ a {
 }
 
 .section-number {
-  color: var(--coral);
+  color: var(--coral-deep);
   font-family: var(--font-utility);
   font-size: 12px;
   letter-spacing: 0.06em;
+}
+
+.boundary .section-number,
+.pricing .section-number {
+  color: var(--coral);
 }
 
 .hero {
@@ -802,7 +807,7 @@ a {
 }
 
 .responsibility-map .utility-label {
-  color: rgb(255 255 255 / 45%);
+  color: #b3adb6;
 }
 
 .responsibility-map ul {
@@ -1079,7 +1084,7 @@ a {
 
 .expert-root span,
 .expert-root small {
-  color: rgb(255 255 255 / 52%);
+  color: #b0acb2;
   font-family: var(--font-utility);
   font-size: 9px;
 }
@@ -2029,7 +2034,15 @@ a {
   }
 
   .agent-option > span:nth-child(2) {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .record-header,

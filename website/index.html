@@ -96,16 +96,16 @@
         </div>
 
         <div class="handoff reveal" data-handoff>
-          <div class="handoff-agents" aria-label="Choose the connected agent">
+          <div class="handoff-agents" role="group" aria-label="Choose the connected agent">
             <p class="utility-label">CONNECTED AGENT</p>
-            <button class="agent-option is-active" type="button" data-agent="Claude" aria-label="Claude, working" aria-pressed="true">
-              <span class="agent-icon agent-claude">C</span><span><strong>Claude</strong><small>Working</small></span><i></i>
+            <button class="agent-option is-active" type="button" data-agent="Claude" aria-pressed="true">
+              <span class="agent-icon agent-claude">C</span> <span><strong>Claude</strong> <small>Working</small></span><i></i>
             </button>
-            <button class="agent-option" type="button" data-agent="Codex" aria-label="Codex, ready" aria-pressed="false">
-              <span class="agent-icon agent-codex">X</span><span><strong>Codex</strong><small>Ready</small></span><i></i>
+            <button class="agent-option" type="button" data-agent="Codex" aria-pressed="false">
+              <span class="agent-icon agent-codex">X</span> <span><strong>Codex</strong> <small>Ready</small></span><i></i>
             </button>
-            <button class="agent-option" type="button" data-agent="Hermes" aria-label="Hermes, ready" aria-pressed="false">
-              <span class="agent-icon agent-hermes">H</span><span><strong>Hermes</strong><small>Ready</small></span><i></i>
+            <button class="agent-option" type="button" data-agent="Hermes" aria-pressed="false">
+              <span class="agent-icon agent-hermes">H</span> <span><strong>Hermes</strong> <small>Ready</small></span><i></i>
             </button>
           </div>
 
@@ -124,14 +124,14 @@
 
             <div class="record-progress">
               <div><span>Project progress</span><strong>08 / 12</strong></div>
-              <div class="progress-track" aria-label="Project progress: 67 percent"><span></span></div>
+              <div class="progress-track" role="progressbar" aria-label="Project progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67"><span></span></div>
             </div>
 
             <dl class="record-grid">
-              <div><dt>Current work</dt><dd>Synthesize primary sources</dd><span class="record-tag">Running</span></div>
-              <div><dt>Decision</dt><dd>Prioritize evidence over volume</dd><span class="record-tag">Approved</span></div>
-              <div><dt>Expert team</dt><dd>Research · Analyst · Reviewer</dd><span class="record-tag">v3</span></div>
-              <div><dt>Needs you</dt><dd>Review the final synthesis</dd><span class="record-tag record-tag-attention">1 item</span></div>
+              <div><dt>Current work</dt><dd>Synthesize primary sources <span class="record-tag">Running</span></dd></div>
+              <div><dt>Decision</dt><dd>Prioritize evidence over volume <span class="record-tag">Approved</span></dd></div>
+              <div><dt>Expert team</dt><dd>Research · Analyst · Reviewer <span class="record-tag">v3</span></dd></div>
+              <div><dt>Needs you</dt><dd>Review the final synthesis <span class="record-tag record-tag-attention">1 item</span></dd></div>
             </dl>
 
             <footer class="record-footer">
@@ -144,7 +144,7 @@
           <p class="handoff-note"><span>HANDOFF</span>The agent changes. The project keeps moving.</p>
         </div>
 
-        <div class="compatibility reveal" aria-label="Supported agent connections">
+        <div class="compatibility reveal" role="group" aria-label="Supported agent connections">
           <p>Connect what you already use</p>
           <ul><li>Claude Code</li><li>Codex</li><li>Hermes</li><li>Any MCP client</li></ul>
         </div>
@@ -195,7 +195,7 @@
               <h3>Projects hold the why.</h3>
               <p>Keep goals, source material, documents, decisions, and project knowledge together—beyond any single conversation or session.</p>
             </div>
-            <div class="project-visual" aria-label="Illustration of project context">
+            <div class="project-visual" role="img" aria-label="Illustration of project context">
               <article class="paper-card paper-card-main">
                 <span>PROJECT BRIEF</span><strong>Market landscape</strong>
                 <p>Map the category, verify primary sources, and identify the durable opportunity.</p>
@@ -214,7 +214,7 @@
               <h3>Work shows what happens next.</h3>
               <p>Turn intent into tasks, dependencies, agent runs, approvals, exceptions, and deliverables that people and agents can inspect together.</p>
             </div>
-            <div class="work-visual" aria-label="Illustration of work moving through states">
+            <div class="work-visual" role="img" aria-label="Illustration of work moving through states">
               <article><span class="work-state">READY</span><strong>Verify sources</strong><small>Researcher</small></article>
               <b aria-hidden="true">→</b>
               <article class="work-active"><span class="work-state">RUNNING</span><strong>Synthesize findings</strong><small>Codex · 12m</small></article>
@@ -230,7 +230,7 @@
               <h3>Expert teams keep what works.</h3>
               <p>Turn reviewed knowledge and successful methods into reusable roles, skills, and tools—ready for the next project and the next agent.</p>
             </div>
-            <div class="expert-visual" aria-label="Illustration of a structured expert team">
+            <div class="expert-visual" role="img" aria-label="Illustration of a structured expert team">
               <div class="expert-root"><span>EXPERT TEAM</span><strong>Research</strong><small>Reviewed release · v3</small></div>
               <div class="expert-lines" aria-hidden="true"><i></i><i></i><i></i></div>
               <div class="expert-roles"><span>Source analyst</span><span>Domain reviewer</span><span>Evidence editor</span></div>
@@ -272,7 +272,7 @@
           <p>Agents keep working in their own interfaces. You keep one authoritative view of work, blockers, approvals, failures, and deliverables.</p>
         </div>
 
-        <div class="control-room reveal" aria-label="Illustration of the ContextOctopus control room">
+        <div class="control-room reveal" role="img" aria-label="Illustration of the ContextOctopus control room">
           <aside class="control-nav" aria-hidden="true">
             <div class="control-logo"><span></span>CO</div>
             <nav><b>Today</b><span>Projects</span><span>Work</span><span>Experts</span><span>Connections</span></nav>

@@ -79,7 +79,6 @@ function showAgent(index, userInitiated = false) {
     const selected = current === index;
     agent.classList.toggle("is-active", selected);
     agent.setAttribute("aria-pressed", String(selected));
-    agent.setAttribute("aria-label", `${agent.dataset.agent}, ${selected ? "working" : "ready"}`);
     agent.querySelector("small").textContent = selected ? "Working" : "Ready";
   });
   activeAgent.textContent = agents[index].dataset.agent;
