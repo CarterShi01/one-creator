@@ -142,6 +142,13 @@ The rollback validates Nginx, reloads it, and confirms the Cockpit build marker
 at the public root. It does not delete either product's immutable releases, so
 the unified entry can be diagnosed and reinstalled without rebuilding.
 
+A final read-only recovery rehearsal verified that the live site contains both
+the Cockpit and unified-entry includes, while the exact backup contains the
+Cockpit include and no unified-entry include. Both immutable release roots were
+present, the rollback script passed shell parsing, and the production Nginx
+configuration passed a privileged syntax check. The rehearsal did not switch
+or reload the live route.
+
 ## Verification evidence
 
 ### Build and dependency gates
