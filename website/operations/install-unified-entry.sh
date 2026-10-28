@@ -55,6 +55,18 @@ fi
 host_root /usr/sbin/nginx -s reload
 REMOTE_SCRIPT
 
+ROLLBACK_REQUIRED=1
+rollback_on_smoke_failure() {
+  trap - ERR
+  if [ "$ROLLBACK_REQUIRED" -eq 1 ]; then
+    echo "Public smoke failed; restoring the exact pre-unification site" >&2
+    CONTEXTOCTOPUS_DEPLOY_HOST="$DEPLOY_HOST" \
+      CONTEXTOCTOPUS_ALPINE_IMAGE="$ALPINE_IMAGE" \
+      "$HERE/rollback-unified-entry.sh"
+  fi
+}
+trap rollback_on_smoke_failure ERR
+
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/app)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
@@ -63,4 +75,6 @@ grep -Fq 'Keep the work.' <<<"$homepage"
 grep -Fq 'name="oc-build-revision"' <<<"$app"
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
+ROLLBACK_REQUIRED=0
+trap - ERR
 printf 'unified entry smoke passed: https://oc.enjoyapier.cloud/ -> /app\n'
