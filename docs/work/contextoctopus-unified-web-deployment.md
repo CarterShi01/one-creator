@@ -35,19 +35,22 @@ The unified-entry sequence is recorded in these reviewable commits:
 - `34d29b09` — release revision resolution fix;
 - `4c722b12` — isolated Cockpit release builds;
 - `1d56b190` — automatic edge rollback when a public smoke check fails;
-- `7db6a47b` — audited web toolchain and ownership-safe artifact export.
+- `7db6a47b` — audited web toolchain and ownership-safe artifact export;
+- `f3a6b131` — initial unified public release receipt;
+- `09baf975` — removal of unavailable private-repository, documentation,
+  setup, and email destinations from the public experience.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
 ```text
-7db6a47b3aba0e12255b15c3b489f4f471037c70
+09baf975d44a506f59fd1049a5a720a6d92d200f
 ```
 
 The public edge points to these immutable releases:
 
 ```text
 /var/www/contextoctopus/current
-  -> releases/20261028T195510Z-7db6a47b3aba
+  -> releases/20261028T201242Z-09baf975d44a
 
 /var/www/oc-cockpit-next/current
   -> releases/7db6a47b-20261028T195305Z
@@ -143,6 +146,12 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
 - hashed website assets are served with a one-year immutable cache policy;
 - the public root uses a same-origin CSP, denies framing, disables camera,
   microphone, and geolocation, and sends nosniff and strict referrer headers;
+- every advertised public destination was checked anonymously; the page no
+  longer exposes the private source repository, an unavailable public-docs
+  route, the agent-facing setup manual, or an email address without verified
+  delivery;
+- organization access is accurately labeled as an invitation-only private
+  preview until a verified public contact route and open enrollment exist;
 - `/app` retains Cockpit's same-origin, workbench-frame, PWA, and media policy;
 - the previously deployed Omnigent return `/?omnigent_auth=complete` remains in
   the Cockpit compatibility allowlist, while the checked-in provider contract
