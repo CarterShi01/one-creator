@@ -18,6 +18,12 @@ npm run build
 npm run preview
 ```
 
+The complete shared-origin release gate uses the production asset namespace:
+
+```bash
+npm run verify
+```
+
 The generated site is entirely static. `dist/` is disposable build output and
 must not be committed.
 

@@ -39,6 +39,8 @@ assert(nginx.includes("location = / {"), "unified edge does not own the exact pu
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
+assert(nginx.includes("location = /contextoctopus/site.webmanifest"), "website manifest has no exact route");
+assert(nginx.includes("default_type application/manifest+json"), "website manifest has no standard media type");
 assert(nginx.includes("style-src 'self' 'unsafe-inline'"), "website CSP does not allow the bundled inline stylesheet");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
