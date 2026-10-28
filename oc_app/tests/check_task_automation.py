@@ -370,6 +370,18 @@ def check() -> None:
     assert repaired["task"]["status"] == "blocked"
     assert repaired["session_state"] == "stop_accepted"
     assert repaired_sessions == ["session-2"]
+    retried = repair_app.retry(
+        repair_attempt["attempt_id"],
+        repaired["attempt"]["control_revision"], repair_work.task["revision"],
+        reason="retry after repaired stop",
+    )
+    assert retried["task"]["status"] == "ready"
+    assert retried["previous_attempt"]["control_mode"] == "automation_control"
+    assert retried["previous_attempt"]["control_revision"] == 4
+    assert repair_app.reconcile_operator_stop(repair_attempt["attempt_id"]) == {
+        "reconciled": False, "reason": "not_operator_stopped",
+    }
+    assert repair_work.task["status"] == "ready"
 
     host_state["online"] = False
     try:

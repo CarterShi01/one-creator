@@ -626,6 +626,8 @@ class TaskAutomationApplication:
             raise RuntimeError("automation control revision conflict")
         if attempt.outcome != "blocked":
             raise RuntimeError("only a blocked automatic Attempt can be retried")
+        if attempt.control_mode not in {"automation_control", "human_control"}:
+            raise RuntimeError("Attempt control transition is still in progress")
         latest = self.repository.list(attempt.project, attempt.task_id, limit=1)
         if not latest or latest[0].attempt_id != attempt.attempt_id:
             raise RuntimeError("only the latest Attempt can be retried")
@@ -634,6 +636,15 @@ class TaskAutomationApplication:
             raise RuntimeError("retry requires a blocked Task")
         if str(task.get("revision")) != str(expected_task_revision):
             raise RuntimeError("Task revision conflict")
+        # A stopped Attempt remains durable history, but it must relinquish
+        # human control before the Task becomes dispatchable.  Otherwise the
+        # resident stop reconciler can race this move and put the freshly
+        # retried Task back into ``blocked`` before its new Flow starts.
+        if attempt.control_mode == "human_control":
+            attempt = self.repository.update_control(
+                attempt, mode="automation_control",
+                expected_revision=attempt.control_revision, updated_at=self.clock(),
+            )
         task = self.work.move_task(
             attempt.project, attempt.task_id, "todo",
             expected_revision=str(expected_task_revision),
