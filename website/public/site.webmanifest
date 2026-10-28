@@ -1,0 +1,16 @@
+{
+  "name": "ContextOctopus",
+  "short_name": "ContextOctopus",
+  "description": "The shared work brain for AI agents.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#f5f7fa",
+  "theme_color": "#f5f7fa",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

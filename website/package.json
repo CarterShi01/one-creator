@@ -1,0 +1,22 @@
+{
+  "name": "@contextoctopus/website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "5.2.8",
+    "@fontsource-variable/source-sans-3": "5.2.8",
+    "@fontsource/ibm-plex-mono": "5.2.7"
+  },
+  "devDependencies": {
+    "vite": "8.1.1"
+  }
+}

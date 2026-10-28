@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f5f7fa"/>
+  <path d="M0 530h1200v100H0z" fill="#49384f"/>
+  <g transform="translate(86 70)" fill="none" stroke="#4e8790" stroke-width="7" stroke-linecap="round">
+    <circle cx="47" cy="47" r="17" fill="#e7f0f1"/>
+    <path d="M47 0v30M47 64v30M0 47h30M64 47h30M14 14l21 21M59 59l21 21M80 14L59 35M35 59L14 80"/>
+    <circle cx="80" cy="14" r="7" fill="#ff6652" stroke="#ff6652"/>
+  </g>
+  <text x="210" y="138" fill="#171a2b" font-family="Arial, sans-serif" font-size="48" font-weight="700">ContextOctopus</text>
+  <text x="86" y="306" fill="#171a2b" font-family="Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-4">Keep the work.</text>
+  <text x="86" y="410" fill="#49384f" font-family="Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-4">Change the agent.</text>
+  <text x="90" y="484" fill="#687083" font-family="Arial, sans-serif" font-size="28">The shared work brain for AI agents.</text>
+  <circle cx="88" cy="580" r="7" fill="#ff6652"/>
+  <text x="112" y="588" fill="#ffffff" font-family="monospace" font-size="20">PROJECTS · WORK · EXPERT TEAMS</text>
+</svg>
