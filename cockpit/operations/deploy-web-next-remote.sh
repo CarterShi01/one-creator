@@ -50,7 +50,7 @@ docker build \
   --build-arg VITE_OMNIGENT_SSO_ENABLED=1 \
   -t "$IMAGE" \
   "$COCKPIT_ROOT"
-docker run --rm -v "$LOCAL_STAGE:/out" "$IMAGE"
+docker run --rm --user "$(id -u):$(id -g)" -v "$LOCAL_STAGE:/out" "$IMAGE"
 
 test -f "$LOCAL_STAGE/index.html"
 test -f "$LOCAL_STAGE/handbook/index.html"

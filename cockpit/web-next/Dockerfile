@@ -29,4 +29,4 @@ RUN npm run build
 FROM alpine:3.20
 WORKDIR /dist
 COPY --from=build /src/web-next/dist ./
-CMD ["sh", "-c", "cp -a /dist/. /out/ && echo 'Cockpit Next dist exported' && ls -la /out"]
+CMD ["sh", "-c", "cp -r /dist/. /out/ && echo 'Cockpit Next dist exported' && ls -la /out"]
