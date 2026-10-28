@@ -57,7 +57,10 @@ The unified-entry sequence is recorded in these reviewable commits:
   with the edge so every historical deep link has the same offline owner;
 - `dc217144` — keep installable-PWA ownership with Cockpit, remove the
   marketing Manifest request, and exclude the noindex Privacy page from the
-  sitemap.
+  sitemap;
+- `94b69dea` — require public-release tests to name the immutable revision under
+  test and give the multi-surface public integration check a realistic 90 s
+  network budget without removing any assertion.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
@@ -163,6 +166,10 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
   CSS-token gates passed, as did all 17 focused core UI contracts; the website
   release gate now mechanically compares every edge application-query key with
   the Service Worker allowlist.
+- the complete Cockpit accessibility suite passed all 52 desktop/mobile
+  scenarios with no critical or serious axe violation, and the deployed
+  public-release contract passed 2/2 in Firefox desktop and 390 x 844 mobile
+  profiles against revision `54394447-20261028T205112Z`.
 
 ### Public route and security checks
 
