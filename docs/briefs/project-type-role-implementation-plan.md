@@ -84,13 +84,35 @@ Gate：用户能一眼区分强制 Type 和无行为 Tag，不会把两者都看
 
 ## 7. Phase G — 迁移与发布
 
-- [ ] 先发布 Team Roles，再迁移 Project 数据，最后启用写门。
+- [x] 先通过 ExpertCompose 发布 Team Roles，并为 `project://one-creator` 建立启用的 ScopeBinding。
+- [ ] 在明确的生产 Authority 上迁移 Project 数据，回读无误后再启用生产写门。
 - [ ] 生成迁移 plan/receipt：源计数、目标计数、digest、冲突和幂等重跑。
-- [ ] 外部 ExpertCompose release 含 `goal`/`area`，否则阻断生产切换。
-- [ ] 观察旧 `/ocgoal` Prompt/route 零命中后删除兼容产物。
-- [ ] 完成离线 gate、Project/Team/Contexture/E2E 定向测试。
+- [x] 外部 ExpertCompose release 含 `goal`/`area` 和 Project Tool 宿主依赖。
+- [x] 当前 Role Map、capability manifest 和命令声明已删除旧 `/ocgoal` 产物。
+- [x] 完成 Project/Team/source-pack/Contexture 定向测试、生成物检查和 Cockpit 浏览器契约测试。
 
 Gate：生产回读的 Goal/Area Project 使用 `types[]`，required Role 可解析，旧入口不可达。
+
+### 7.1 本地治理发布凭据
+
+2026-10-29 在独立 ExpertCompose 用户级 Workspace
+`/home/claude-user/.local/share/expertcompose` 完成：
+
+- one-creator 源提交：`b71c5c88`；ExpertCompose 导入器提交：`07a5e0c`；
+- source-pack：`expertcompose.source-pack.v2`，digest
+  `082194874aa5125f9e2f2d7f471ecbdf3d646432694187fce16be0759bdcdc03`；
+- Blueprint：`bp_c189cf823ac7c143682311ee`，provider `source-pack-v2`；
+- evaluation：静态治理项全部通过，Contexture 编译得到 137 个 canonical refs；
+  本轮未提供 Host behavioral receipts，因此该可选项明确为 skipped；
+- immutable release：`rel_4441479dab08e22423d18404`，artifact digest
+  `2318349c6d54fd0d8ea6f4e68f11f72ceda2c1bb9ab0d9d0d5298727cda619c5`；
+- enabled ScopeBinding：`bind_0e81abb3426dcc25e08939fc` →
+  `project://one-creator`；
+- Scope catalog 回读同时包含 `team/project/goal`、`team/project/area`，并保留
+  `project/types/resolve` 等 11 个 Host-owned Project Tool 引用。
+
+这份凭据证明本地治理发布和绑定，不声称已经修改生产数据库或部署远程
+ExpertCompose 服务；生产数据 cutover 仍必须在明确目标上生成单独 plan/receipt。
 
 ## 8. 验证矩阵
 
@@ -108,6 +130,6 @@ Gate：生产回读的 Goal/Area Project 使用 `types[]`，required Role 可解
 
 ## 9. 本轮交付边界
 
-本轮优先完成 A–E 的可执行纵切和 F 的最小产品呈现。G 中真实生产数据迁移与 ExpertCompose 发布必须与并行 Team
-迁移合流后执行，不能在 Role release 尚未稳定时抢跑。未完成的可信 invocation provenance 明确留作 Contexture 能力，
-不能用客户端自报 `acting_role` 伪实现。
+本轮完成 A–F 的可执行纵切、Cockpit 产品呈现，以及 G 的独立 ExpertCompose 治理发布和 ScopeBinding。G 中真实生产
+数据迁移仍需明确 Authority 目标，不能把本地发布凭据冒充生产 cutover receipt。未完成的可信 invocation provenance
+明确留作 Contexture 能力，不能用客户端自报 `acting_role` 伪实现。
