@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import re
-from pathlib import Path
 from typing import Any
 
 from . import bodies
@@ -107,14 +106,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Export OC Team declarations as an inert ExpertCompose source pack."
     )
-    parser.add_argument("--output", type=Path)
-    arguments = parser.parse_args(argv)
+    parser.parse_args(argv)
     text = json.dumps(build_source_pack(), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    if arguments.output is None:
-        print(text, end="")
-    else:
-        arguments.output.parent.mkdir(parents=True, exist_ok=True)
-        arguments.output.write_text(text, encoding="utf-8")
+    print(text, end="")
     return 0
 
 

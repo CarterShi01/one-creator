@@ -24,7 +24,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      - name: Materialize the pinned Contexture source and install OC
+        run: |
+          uv venv
+          uv pip install PyYAML
+          .venv/bin/python ops/source_manager.py prepare --id contexture
+          echo "PYTHONPATH=$(.venv/bin/python ops/source_manager.py path --id contexture):$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          uv sync --frozen
       - name: Contexture application contract
         run: OC_STORAGE_ROOT=/tmp/one-creator-contexture-check uv run contexture check
       - name: Storage custody boundary and selftests
