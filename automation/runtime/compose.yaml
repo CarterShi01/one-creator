@@ -105,7 +105,7 @@ services:
       oc-kanboard:
         condition: service_healthy
     healthcheck:
-      test: [CMD, python, -m, automation.prefect_flows, health]
+      test: [CMD, python, -m, automation.health]
       interval: 60s
       # The official Omnigent auth file may refresh its token before the
       # authoritative Host probe.  Keep this above the normal refresh + API
