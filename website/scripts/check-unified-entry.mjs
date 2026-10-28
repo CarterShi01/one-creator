@@ -6,11 +6,13 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, privacy, manifestSource, nginx, installer, rollback, assetNames] = await Promise.all([
+const [index, privacy, manifestSource, nginx, canonicalNginx, edgeBootstrap, installer, rollback, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
   readFile(new URL("dist/site.webmanifest", root), "utf8"),
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
+  readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
+  readFile(new URL("operations/bootstrap-edge.sh", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
@@ -53,6 +55,12 @@ assert(nginx.includes("default_type application/manifest+json"), "website manife
 assert(nginx.includes("style-src 'self' 'unsafe-inline'"), "website CSP does not allow the bundled inline stylesheet");
 assert((nginx.match(/add_header Content-Security-Policy/g) || []).length >= 4, "compatibility documents do not retain the website CSP");
 assert((nginx.match(/add_header Strict-Transport-Security/g) || []).length >= 6, "website routes do not consistently establish HSTS");
+assert(canonicalNginx.includes("include /etc/nginx/snippets/oc-cockpit-next-app.conf;"), "canonical host does not include Cockpit");
+assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unified.conf;"), "canonical host does not include the public entry");
+assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the website/Cockpit asset collision");
+assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
+assert(edgeBootstrap.includes("https://contextoctopus.com/app"), "canonical bootstrap does not smoke the application entry");
+assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");

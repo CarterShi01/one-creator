@@ -37,7 +37,7 @@ All public destinations are configured at build time:
 | `VITE_PRIMARY_URL` | Primary action destination; defaults to `/app` |
 | `VITE_APP_URL` | Open-app/application destination; defaults to `/app` |
 | `VITE_CANONICAL_URL` | Public website origin used for canonical and social metadata |
-| `VITE_BASE_PATH` | URL base: `/` for the canonical domain or `./` for a relocatable temporary build |
+| `VITE_BASE_PATH` | Asset base: `/contextoctopus/` for the unified product or `./` for a relocatable disaster-recovery build |
 
 Vite embeds these values in the public bundle. Never put credentials or
 private service URLs in this file.
@@ -72,8 +72,9 @@ For the existing public-edge host:
 # /contextoctopus/ so they cannot collide with Cockpit's /assets/ namespace.
 ./operations/deploy-static.sh
 
-# Run once after DNS points both names to the edge. This installs an isolated
-# Nginx site and obtains the contextoctopus.com + www certificate.
+# Run once after DNS and the filing gate allow public TLS. This installs the
+# canonical website + Cockpit route composition and obtains the root + www
+# certificate.
 ./operations/bootstrap-edge.sh
 ```
 

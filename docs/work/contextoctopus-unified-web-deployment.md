@@ -235,9 +235,10 @@ certificate issuance are available, the route architecture does not change:
 
 1. verify a public ACME probe reaches the origin;
 2. issue and install the canonical root + `www` certificate;
-3. deploy the website with its root asset base instead of the temporary
-   `/contextoctopus/` asset namespace;
-4. point both website and `/app` route contracts at the canonical HTTPS server;
+3. install the canonical TLS server with both checked-in includes: the existing
+   Cockpit application contract and the unified website entry contract;
+4. retain `/contextoctopus/` as the website asset namespace so it cannot
+   collide with Cockpit's `/assets/`; only the public host changes;
 5. repeat the route, identity, mobile, accessibility, and rollback checks in
    this receipt;
 6. retain the `.cloud` origin as a time-bounded redirect or operational
