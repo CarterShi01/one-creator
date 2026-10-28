@@ -64,6 +64,8 @@ The following passed against the public route after the final release:
 - Nginx configuration test and reload;
 - HTTP 200 for the homepage, Privacy page, JavaScript, CSS, fonts, favicon, and
   manifest;
+- canonical trailing-slash redirect for the temporary path, no-cache HTML, and
+  one-year caching plus gzip for hashed assets;
 - real Chromium review at 1440px and 390px;
 - no horizontal overflow;
 - zero browser console errors or warnings;
