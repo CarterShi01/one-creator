@@ -8,6 +8,7 @@ import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
+import { admissionHref } from "@/platform/product-entry";
 import "./system-surface.css";
 import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
 import { InformationConnections } from "../assistant/information-connections";
@@ -133,7 +134,7 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const resetMutation = useMutation({
     mutationFn: (id: string) => systemApi.issuePasswordReset(id),
     onSuccess: async (result) => {
-      setOneTimeReset({ user: result.user.id, link: `${window.location.origin}/#reset=${result.code}` });
+      setOneTimeReset({ user: result.user.id, link: admissionHref("reset", result.code) });
       setResetPreview(null);
       await refresh();
     },

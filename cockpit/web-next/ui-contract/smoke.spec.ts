@@ -24,12 +24,12 @@ test("M1 probe verifies bundle, API, principal and canonical release", async ({ 
   await expect(page.getByText("founder:e2e")).toBeVisible();
   await expect(page.getByText("通过", { exact: true })).toHaveCount(5);
   await expect(page.getByText("唯一 Cockpit Web 产物")).toBeVisible();
-  await expect(page.getByRole("link", { name: "进入主界面" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "进入主界面" })).toHaveAttribute("href", "/app");
   expect(consoleErrors).toEqual([]);
 });
 
 test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/app");
   const global = page.getByRole("navigation", { name: "业务导航" });
   for (const label of ["消息", "聊天", "自动化", "工作台", "空间", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
@@ -42,7 +42,7 @@ test("M6 shell exposes six primary destinations and keeps Notebook inside Space"
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
   await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
   await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
@@ -1038,10 +1038,10 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
 test("M9 HITL execution returns to Today while retaining its related Task", async ({ page }) => {
   await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=automation&entry=today");
   await expect(page).toHaveURL(/entry=today/);
-  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/app");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await page.getByRole("link", { name: "返回待我处理" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 

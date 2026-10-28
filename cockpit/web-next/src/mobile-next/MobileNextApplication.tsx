@@ -7,14 +7,15 @@ import { MobileMessagesSurface } from "./MobileMessagesSurface";
 import { MobileResidentChatSurface } from "./MobileResidentChatSurface";
 import { MobileWorkSurface } from "./MobileWorkSurface";
 import { mobileHref, navigateMobile, useMobileRoute, type MobileRoute } from "./mobile-router";
+import { PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 
 function MobileNextShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
   const route = useMobileRoute();
   const scope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
-  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "聊天" : "进行中"} · One Creator`; }, [route]);
+  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "聊天" : "进行中"} · ${PRODUCT_NAME}`; }, [route]);
   const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "聊天", "Hermes"], ["work", "进行中", "Root"]];
   return <MobileContextProvider scope={scope}><main className="oc-mobile-next">
-    <header className="oc-mobile-next__topbar"><a href="/m" aria-label="One Creator Mobile Next 首页">OC</a><div><strong>ONE CREATOR</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
+    <header className="oc-mobile-next__topbar"><a href="/m" aria-label={`${PRODUCT_NAME} 移动工作台首页`}>{PRODUCT_MARK}</a><div><strong>{PRODUCT_NAME.toUpperCase()}</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">
       {route === "messages" ? <MobileMessagesSurface onChat={() => navigateMobile("chat")} /> : null}
       {route === "chat" ? <MobileResidentChatSurface /> : null}

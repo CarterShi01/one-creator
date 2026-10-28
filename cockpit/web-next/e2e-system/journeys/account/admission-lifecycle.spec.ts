@@ -81,7 +81,7 @@ test("J01 Founder 完成登录、邀请、激活与实时权限闭环", journey(
       const partner = await partnerContext.newPage();
       const partnerTransport: TransportEntry[] = [];
       observeTransport(partner, partnerTransport);
-      await partner.goto(`/#invite=${encodeURIComponent(inviteCode)}`);
+      await partner.goto(`/app#invite=${encodeURIComponent(inviteCode)}`);
       await expect(partner.getByText("使用一次性邀请码建立你的账号密码。")).toBeVisible();
       await partner.getByLabel("设置密码").fill("local-partner-fixture-password");
       await partner.getByLabel("再次输入").fill("local-partner-fixture-password");

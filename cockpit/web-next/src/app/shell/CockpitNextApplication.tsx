@@ -11,6 +11,7 @@ import { SystemTopBar } from "@/app/chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeDomain, activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
+import { PRODUCT_NAME } from "@/platform/product-entry";
 import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
@@ -75,7 +76,7 @@ function SurfaceWorkspace({ route, active }: {
   const item = activeNavigationLeaf(domain, surface.surfaceId);
   const title = item ? `${domain.label} / ${item.label}` : domain.label;
   useEffect(() => {
-    document.title = `${title} · Cockpit Next`;
+    document.title = `${title} · ${PRODUCT_NAME}`;
     const restore = () => document.querySelector<HTMLElement>("[data-restoration-key='surface-title']")?.focus({ preventScroll: true });
     window.addEventListener("cockpit-focus-restoration", restore);
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
@@ -177,7 +178,7 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
     {showCompatibilityReturn ? <aside className="oc-mobile-compatibility" aria-label="Mobile Next 兼容返回"><a href="/m/chat">← 返回对话</a><span>兼容页面 · {compatibilityReturn.context?.label ?? "完整 Web 工作面"}</span></aside> : null}
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
-      label="Cockpit Next 应用壳"
+      label={`${PRODUCT_NAME} 工作台应用壳`}
       systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountKind={accountKind} accountName={accountName} handbookHref={handbook.href} handbookTitle={handbook.title} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
       navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} onNavigate={navigateFromTree} />}
       navigationCollapsed={navigationCollapsed}
@@ -277,7 +278,7 @@ export function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
   const heading = mode === "bootstrap" ? "建立首个 Owner"
     : mode === "reset" ? "设置新密码"
       : mode === "recovery-request" ? "找回登录"
-        : "Cockpit Next";
+        : PRODUCT_NAME;
   const description = mode === "bootstrap" ? "这是一条短期安装会话。成功建立首个 Owner 后，入口将永久关闭。"
     : mode === "reset" ? "新密码生效时，旧会话和其他未完成重置链接会同时失效。"
       : mode === "recovery-request" ? "提交账号 ID 后，Owner 会在成员与权限中看到恢复请求。"

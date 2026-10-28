@@ -77,8 +77,8 @@ test("invite activation and first-Owner bootstrap use one-time fragment secrets"
     authed = true;
     await route.fulfill({ json: { ok: true, user: "first-owner", principal: admitted("first-owner").principal } });
   });
-  await page.goto("/#bootstrap=oc_bootstrap_fixture");
-  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/app#bootstrap=oc_bootstrap_fixture");
+  await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText("建立首个 Owner", { exact: true })).toBeVisible();
   await page.getByLabel("账号 ID").fill("first-owner");
   await page.getByLabel("显示名称").fill("First Owner");
@@ -91,11 +91,22 @@ test("invite activation and first-Owner bootstrap use one-time fragment secrets"
 test("Owner previews a password reset before issuing its one-time link", async ({ page }) => {
   let writes = 0;
   await page.route("**/api/me", (route) => route.fulfill({ json: admitted("founder", ["account.manage"]) }));
+  await page.route("**/api/my-permissions", (route) => route.fulfill({ json: {
+    ok: true, tenant_id: "tenant-main", principal_id: "founder", tenant_role: "owner",
+    capabilities: ["account.manage"], access_revision: 1, permission_revision: 1,
+    memberships: [{ scope_kind: "tenant", scope_ref: "tenant://tenant-main", role: "owner", revision: 1 }],
+  } }));
   await page.route("**/api/members", (route) => route.fulfill({ json: {
     ok: true,
-    users: [{ id: "partner-a", display_name: "Partner A", role: "member", status: "active", permission_profile: "full-collaborator", permission_overrides: {}, permission_revision: 1, effective_permissions: [] }],
+    tenant_id: "tenant-main",
+    users: [{
+      id: "partner-a", display_name: "Partner A", account_role: "member", status: "active",
+      tenant_role: "member", membership_status: "active", membership_revision: 1,
+      permission_profile: "full-collaborator", permission_overrides: {}, permission_revision: 1,
+      effective_permissions: [], project_memberships: [],
+    }],
     password_reset_requests: [{ user_id: "partner-a", requested_at: "2026-09-13T08:00:00Z", expires_at: "2026-09-14T08:00:00Z" }],
-    catalog: { version: 2, permissions: [] },
+    catalog: { version: 2, profiles: [], capabilities: [], role_derived_capabilities: [] },
   } }));
   await page.route("**/api/members/password-reset", async (route) => {
     writes += 1;
@@ -109,6 +120,6 @@ test("Owner previews a password reset before issuing its one-time link", async (
   expect(writes).toBe(0);
   await page.getByRole("button", { name: "确认签发" }).click();
   await expect(page.getByText("partner-a 的密码重置链接")).toBeVisible();
-  await expect(page.getByText(/#reset=oc_reset_member_fixture/)).toBeVisible();
+  await expect(page.getByText(/\/app#reset=oc_reset_member_fixture/)).toBeVisible();
   expect(writes).toBe(1);
 });

@@ -1,4 +1,5 @@
 import { Button, Label, Spinner } from "@patternfly/react-core";
+import { APP_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 
 export type ProbeState = "checking" | "passed" | "failed";
 
@@ -36,9 +37,9 @@ export function DeploymentProbeView({
       <a className="oc-skip-link" href="#verification">跳到验证结果</a>
 
       <header className="oc-probe-masthead">
-        <a className="oc-wordmark" href="/" aria-label="Cockpit Next 首页">
-          <span className="oc-wordmark-mark">OC</span>
-          <span>Cockpit Next</span>
+        <a className="oc-wordmark" href={APP_HOME_PATH} aria-label={`${PRODUCT_NAME} 工作台首页`}>
+          <span className="oc-wordmark-mark">{PRODUCT_MARK}</span>
+          <span>{PRODUCT_NAME}</span>
         </a>
         <div className="oc-build-stamp" aria-label={`构建版本 ${buildRevision}`}>
           <span>CHANNEL / {channel.toUpperCase()}</span>

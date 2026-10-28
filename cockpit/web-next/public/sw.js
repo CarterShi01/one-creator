@@ -12,6 +12,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request; const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const publicRoot = request.mode === "navigate" && url.pathname === "/" && ![...url.searchParams.keys()].some((key) => [
+    "v", "assistant", "today_view", "act", "f", "mode", "msg", "omnigent_auth", "oidc_resume", "setup",
+  ].includes(key));
+  if (publicRoot || url.pathname === "/privacy.html" || url.pathname.startsWith("/contextoctopus/")) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));
     return;

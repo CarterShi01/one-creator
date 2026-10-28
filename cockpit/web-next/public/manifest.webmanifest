@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "One Creator Cockpit",
-  "short_name": "Cockpit",
-  "description": "One Creator 的个人工作与执行控制台",
+  "name": "ContextOctopus Cockpit",
+  "short_name": "ContextOctopus",
+  "description": "ContextOctopus 的个人工作与执行控制台",
   "lang": "zh-CN",
   "start_url": "/m",
   "scope": "/",

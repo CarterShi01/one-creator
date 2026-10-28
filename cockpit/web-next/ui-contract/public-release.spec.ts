@@ -8,10 +8,10 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   const deepLink = "/?v=workbench&workbench=center&runtime_resource=runner-main";
   const response = await page.goto(deepLink, { waitUntil: "networkidle" });
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveTitle("Cockpit Next");
+  await expect(page).toHaveTitle("ContextOctopus");
   await expect(page.locator('meta[name="oc-build-revision"]')).toHaveAttribute("content", revision);
   await expect(page).toHaveURL(new RegExp("workbench=center&runtime_resource=runner-main$"));
-  await expect(page.getByText("Cockpit Next", { exact: true })).toBeVisible();
+  await expect(page.getByText("ContextOctopus", { exact: true })).toBeVisible();
   await expect(page.getByLabel("账号 ID")).toBeVisible();
   expect(consoleErrors).toEqual([]);
 

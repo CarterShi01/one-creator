@@ -18,6 +18,17 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
+import { APP_HOME_PATH, PRODUCT_NAME, admissionHref } from "../src/platform/product-entry";
+
+test("the product entry keeps public root and Cockpit home distinct", () => {
+  expect(PRODUCT_NAME).toBe("ContextOctopus");
+  expect(APP_HOME_PATH).toBe("/app");
+  expect(canonicalizeRoute(APP_HOME_PATH).href).toBe(APP_HOME_PATH);
+  expect(admissionHref("reset", "secret value", "https://oc.example.test")).toBe(
+    "https://oc.example.test/app#reset=secret+value",
+  );
+});
+
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
   const projects = [
     { slug: "child", title: "Child", parent: "root", types: ["goal"], tags: [] },
@@ -249,7 +260,7 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
   expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud");
-  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/?omnigent_auth=complete");
+  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/app?omnigent_auth=complete");
   expect(providerNginx).toContain("/__oc/workbench/c/");
   expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
   expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');
@@ -268,13 +279,16 @@ test("canonical artifacts publish atomically without a Legacy fallback", async (
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {
   const root = new URL("../", import.meta.url);
-  const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8")) as { display: string; start_url: string; icons: Array<{ sizes: string }> };
+  const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8")) as { name: string; display: string; start_url: string; icons: Array<{ sizes: string }> };
   const worker = await readFile(new URL("public/sw.js", root), "utf8");
   const html = await readFile(new URL("index.html", root), "utf8");
   expect(manifest.display).toBe("standalone");
+  expect(manifest.name).toBe("ContextOctopus Cockpit");
   expect(manifest.start_url).toBe("/m");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
   expect(worker).toContain('url.pathname.startsWith("/api/")');
+  expect(worker).toContain('url.pathname === "/privacy.html"');
+  expect(worker).toContain('url.pathname.startsWith("/contextoctopus/")');
   expect(worker).toContain('addEventListener("push"');
   expect(worker).toContain('addEventListener("notificationclick"');
   expect(worker).toContain('addEventListener("notificationclose"');

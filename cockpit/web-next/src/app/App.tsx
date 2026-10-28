@@ -4,6 +4,7 @@ import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
 import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
 import { MobileNextApplication } from "@/mobile-next";
+import { APP_HOME_PATH } from "@/platform/product-entry";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -58,7 +59,7 @@ function DeploymentProbe() {
       buildRevision={buildRevision}
       overallState={checking ? "checking" : failed ? "failed" : "passed"}
       lines={lines}
-      previewHref="/"
+      previewHref={APP_HOME_PATH}
       onRetry={() => {
         void health.refetch();
         void principal.refetch();

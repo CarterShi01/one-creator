@@ -346,9 +346,9 @@ function pageHtml({ file, title, outline, html }, documents, revision) {
 <body>
   <a class="skip-link" href="#handbook-content">跳到正文</a>
   <header class="product-bar">
-    <a class="brand" href="/" aria-label="返回 One Creator"><span class="brand-mark">OC</span><strong class="brand-name">One Creator</strong></a>
+    <a class="brand" href="/app" aria-label="返回 ContextOctopus 工作台"><span class="brand-mark">CO</span><strong class="brand-name">ContextOctopus</strong></a>
     <span class="publication">Handbook · 产品使用手册</span>
-    <a class="back-to-cockpit" href="/"><strong>回到 Cockpit</strong><span aria-hidden="true">↗</span></a>
+    <a class="back-to-cockpit" href="/app"><strong>回到 Cockpit</strong><span aria-hidden="true">↗</span></a>
   </header>
   <details class="mobile-index">
     <summary>使用旅程目录</summary>
