@@ -11,6 +11,7 @@ from automation.prefect_flows import (
     MAINTENANCE_TAGS, TAG, attempt_key, configured_projects, deployments, dispatch_ready,
     execute_task, reap_stale_maintenance_runs,
     reconcile_control_transitions, reconcile_human_waits,
+    worker_healthcheck,
 )
 from automation.domain import AutomationAttemptBinding
 from datetime import datetime, timezone
@@ -169,6 +170,20 @@ class Repository:
 
 
 def check() -> None:
+    healthy = worker_healthcheck(
+        provider=SimpleNamespace(name="omnigent", list_hosts=lambda: [object()]),
+        prefect_probe=lambda url, timeout: 200,
+    )
+    assert healthy == {"status": "ready", "provider": "omnigent", "hosts": 1}
+    try:
+        worker_healthcheck(
+            provider=SimpleNamespace(name="omnigent", list_hosts=lambda: []),
+            prefect_probe=lambda url, timeout: 503,
+        )
+    except RuntimeError as error:
+        assert "Prefect" in str(error)
+    else:
+        raise AssertionError("worker health accepted an unhealthy Prefect API")
     work, sessions, repository = Work(), Sessions(), Repository()
     controls = []
     host_state = {

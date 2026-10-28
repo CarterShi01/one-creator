@@ -69,6 +69,29 @@ def configured_projects(value: str | None = None) -> tuple[str, ...]:
     return projects
 
 
+def _prefect_health_status(url: str, timeout: float) -> int:
+    from urllib.request import urlopen
+
+    with urlopen(url, timeout=timeout) as response:
+        return int(response.status)
+
+
+def worker_healthcheck(*, provider=None, prefect_probe=None) -> dict:
+    """Verify the worker's authorities, not merely the Prefect sidecar."""
+
+    from hands.providers.omnigent import configured_hands_provider
+
+    api = os.environ.get("PREFECT_API_URL", "http://127.0.0.1:4200/api").rstrip("/")
+    probe = prefect_probe or _prefect_health_status
+    if probe(f"{api}/health", 3.0) != 200:
+        raise RuntimeError("Prefect API health probe failed")
+    selected = provider or configured_hands_provider()
+    if getattr(selected, "name", None) != "omnigent":
+        raise RuntimeError("automation worker requires the Omnigent Hands provider")
+    hosts = selected.list_hosts()
+    return {"status": "ready", "provider": "omnigent", "hosts": len(hosts)}
+
+
 def attempt_key(project: str, task_id: str, revision: str) -> str:
     # The namespace is part of the durable routing contract.  v2 separates
     # ProjectWorkspace + Runner attempts from historical Lane-based runs so a
@@ -506,7 +529,7 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prefect automation for OC Kanboard Tasks")
-    parser.add_argument("command", choices=("serve", "deploy", "dispatch"))
+    parser.add_argument("command", choices=("serve", "deploy", "dispatch", "health"))
     parser.add_argument("--projects", default=None, help="comma-separated Project slugs")
     parser.add_argument("--interval", type=int, default=15)
     parser.add_argument("--work-pool", default=None)
@@ -516,6 +539,9 @@ def main(argv: list[str] | None = None) -> int:
     _, runtime = configure_storage()
     runtime.check()
     projects = configured_projects(args.projects) if args.projects is not None else None
+    if args.command == "health":
+        print(worker_healthcheck())
+        return 0
     if args.command == "dispatch":
         print(dispatch_ready(list(projects) if projects is not None else None))
         return 0
@@ -543,4 +569,5 @@ __all__ = [
     "active_dispatch_counts", "attempt_key", "configured_projects", "deployments", "dispatch_ready",
     "execute_task", "reap_stale_maintenance_runs", "reconcile_control_transitions",
     "reconcile_human_waits",
+    "worker_healthcheck",
 ]
