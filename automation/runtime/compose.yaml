@@ -105,7 +105,10 @@ services:
     healthcheck:
       test: [CMD, python, -m, automation.prefect_flows, health]
       interval: 60s
-      timeout: 20s
+      # The official Omnigent auth file may refresh its token before the
+      # authoritative Host probe.  Keep this above the normal refresh + API
+      # round trip so a valid worker does not flap unhealthy at 20 seconds.
+      timeout: 45s
       retries: 8
       start_period: 30s
     restart: on-failure:5
