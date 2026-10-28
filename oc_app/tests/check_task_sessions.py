@@ -61,6 +61,7 @@ class Provider:
         self.intent = {}
         self.deliveries = {}
         self.responses = set()
+        self.failures = set()
 
     def find_session_by_intent(self, digest):
         return self.intent.get(digest)
@@ -91,7 +92,9 @@ class Provider:
         if current is None:
             return "absent"
         assert current[0] == session_ref
-        return "responded" if delivery_key in self.responses else "pending"
+        if delivery_key in self.responses:
+            return "responded"
+        return "failed" if delivery_key in self.failures else "pending"
 
     def message_states(self, session_ref, delivery_keys):
         return {key: self.message_state(session_ref, key) for key in delivery_keys}
@@ -250,6 +253,11 @@ def check() -> None:
         automatic_binding.binding_id, continuation_keys=("b" * 64,),
     )
     assert continuation["kind"] == "continuation" and continuation["state"] == "pending"
+    automatic_provider.failures.add("b" * 64)
+    assert automatic_app.automatic_delivery_state(
+        automatic_binding.binding_id, continuation_keys=("b" * 64,),
+    )["state"] == "failed"
+    automatic_provider.failures.clear()
     automatic_provider.responses.add("b" * 64)
     assert automatic_app.automatic_delivery_state(
         automatic_binding.binding_id, continuation_keys=("b" * 64,),

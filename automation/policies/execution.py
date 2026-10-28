@@ -23,8 +23,10 @@ def session_signal(session: dict, usage: dict, *, delivery_state: str | None = N
     if status != "idle":
         return "running"
     if delivery_state is not None:
-        if delivery_state not in {"absent", "pending", "responded"}:
+        if delivery_state not in {"absent", "pending", "responded", "failed"}:
             raise RuntimeError("automatic delivery state is invalid")
+        if delivery_state == "failed":
+            return "failed"
         return "turn_complete" if delivery_state == "responded" else "running"
     completed_turn = any(
         int(usage.get(field) or 0) > 0 for field in ("output_tokens", "total_tokens")

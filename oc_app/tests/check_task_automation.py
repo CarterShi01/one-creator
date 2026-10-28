@@ -287,6 +287,10 @@ def check() -> None:
     }
     assert app.observe(attempt_id)["signal"] == "running"
     sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
+        "kind": "initial", "delivery_key": "d" * 64, "state": "failed",
+    }
+    assert app.observe(attempt_id)["signal"] == "failed"
+    sessions.automatic_delivery_state = lambda binding_id, **kwargs: {
         "kind": "initial", "delivery_key": "d" * 64, "state": "responded",
     }
     native_complete = app.observe(attempt_id)

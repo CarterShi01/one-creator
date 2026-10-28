@@ -118,7 +118,7 @@ class TaskSessionApplication:
         state = self.provider.ensure_message(
             binding.provider_session_ref, str(message), str(delivery_key),
         )
-        if state not in {"posted", "pending", "responded"}:
+        if state not in {"posted", "pending", "responded", "failed"}:
             raise RuntimeError("Omnigent message delivery returned an invalid state")
         return {
             "binding": binding.model_dump(mode="json"),
@@ -154,7 +154,7 @@ class TaskSessionApplication:
         )
         for kind, key in candidates:
             state = states.get(key)
-            if state not in {"absent", "pending", "responded"}:
+            if state not in {"absent", "pending", "responded", "failed"}:
                 raise RuntimeError("Omnigent delivery-state read returned an invalid state")
             if state != "absent":
                 return {"kind": kind, "delivery_key": key, "state": state}

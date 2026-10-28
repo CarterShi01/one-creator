@@ -195,6 +195,22 @@ def check() -> None:
     }), control)
     assert responded.message_state(created.ref, digest) == "responded"
     assert responded.ensure_message(created.ref, "Return only OK", digest) == "responded"
+    failed = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "error", "text": "harness turn timed out"},
+            {"id": digest[:32], "type": "message", "role": "user", "content": []},
+        ], "has_more": False},
+    }), control)
+    assert failed.message_state(created.ref, digest) == "failed"
+    assert failed.ensure_message(created.ref, "Return only OK", digest) == "failed"
+    recovered = provider(FakeTransport({
+        "/v1/sessions/session-created/items": {"data": [
+            {"type": "message", "role": "assistant", "content": []},
+            {"type": "error", "text": "older transient failure"},
+            {"id": digest[:32], "type": "message", "role": "user", "content": []},
+        ], "has_more": False},
+    }), control)
+    assert recovered.message_state(created.ref, digest) == "responded"
     archived = creator.set_session_archived(created.ref, True)
     assert archived.archived is True and control.calls[-1][0] == "PATCH"
     assert json.loads(control.calls[-1][4]) == {"archived": True}

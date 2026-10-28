@@ -908,6 +908,14 @@ class OmnigentHandsProvider:
                 if item.get("type") == "message" and data.get("role") == "assistant":
                     states[key] = "responded"
                     break
+                # Items are newest-first.  A provider terminal error after the
+                # marked user turn is authoritative when no newer assistant
+                # response exists.  Treating that turn as perpetually pending
+                # leaves a resumed automation Flow polling until its one-hour
+                # observation timeout after a harness-side timeout.
+                if item.get("type") == "error":
+                    states[key] = "failed"
+                    break
         return states
 
     def message_state(self, session_ref: str, delivery_key: str) -> str:
