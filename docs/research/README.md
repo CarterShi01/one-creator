@@ -41,6 +41,11 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 ### Hand 交互 / 渐进式披露
 - [`post-migration-progressive-disclosure-audit.md`](post-migration-progressive-disclosure-audit.md) — Distribution / Agent Profile / Team 大迁移后的披露面回归审计：恢复“短入口 + 按需正文 + 按接收者分通道”旧原则，复核迁移提交链与既有 `ResolvedProfile → InstallationPlan` 分层，定位 operations/entrypoint/lifecycle 语义未穿透，结论是补完统一 logical disclosure 的 `plan → render → adapter`，不新增平行 Disclosure 层（2026-08-16；ADR 0117 已修订，P1/P2 与三端 cold/base adapter 已落地；provider-aware receipt 第一阶段与五条 deterministic golden journey 已落地；同会话精确刷新与 live journey 仍待实施）。
 
+### 常驻 Agent / Connector 接入
+
+- [`resident-agent-first-product-direction-2026-10-27.md`](resident-agent-first-product-direction-2026-10-27.md) — Muse、Grok Bot 等常驻 Agent 作为日常入口、OC 作为共享工作大脑的方向备忘；只记录迁移前提，不据此实施或退休 Hermes。
+- [`muse-connector-platform-approval-readiness-2026-10-28.md`](muse-connector-platform-approval-readiness-2026-10-28.md) — Muse 支持 MCP 但公开分发走 Connector 审核；区分 Connector/MCP，核实主体与三阶段安全审核门槛、非排他/非背书边界、OC 当前准备度、窄 V1 范围和产品成熟后的重启条件；本轮明确延后。
+
 ### 知识文件与笔记
 
 - [Cockpit 知识 Provider 调研](cockpit-knowledge-providers-2026-09-17.md) — 基于 master d7fa922a7 对比 OpenViking、RAGFlow 等候选；同日新增一期 Desk＋空间 Memory 的正文直接托管评估（第 9 节），Notebook 二期。区分自有 Storage、显式 Resource 正文与自动 Memory；未批准采用、迁移或部署（2026-09-17 快照）。
