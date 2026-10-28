@@ -54,19 +54,22 @@ The unified-entry sequence is recorded in these reviewable commits:
 - `fed20364` — make the future canonical TLS host compose the same website and
   Cockpit includes without reintroducing an `/assets` collision;
 - `54394447` — align the Cockpit Service Worker application-query allowlist
-  with the edge so every historical deep link has the same offline owner.
+  with the edge so every historical deep link has the same offline owner;
+- `dc217144` — keep installable-PWA ownership with Cockpit, remove the
+  marketing Manifest request, and exclude the noindex Privacy page from the
+  sitemap.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
 ```text
-1a8d7c92a35b0362ad22210e047dd001020d7735
+dc217144d8a575e55bd24d2aa0b7bf2d0e65328d
 ```
 
 The public edge points to these immutable releases:
 
 ```text
 /var/www/contextoctopus/current
-  -> releases/20261028T204233Z-1a8d7c92a35b
+  -> releases/20261028T205533Z-dc217144d8a5
 
 /var/www/oc-cockpit-next/current
   -> releases/54394447-20261028T205112Z
@@ -170,6 +173,9 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
 - the scoped Web Manifest is served as `application/manifest+json`; its
   relative SVG icon resolves correctly on the shared origin and remains valid
   after the canonical-domain cutover;
+- the marketing document does not declare that compatibility Manifest:
+  Cockpit alone owns the installable `/manifest.webmanifest`, and the sitemap
+  contains only the indexable homepage rather than the noindex Privacy notice;
 - the public root uses a same-origin CSP, denies framing, disables camera,
   microphone, and geolocation, establishes one-year host-only HSTS, and sends
   nosniff and strict referrer headers;
@@ -222,16 +228,15 @@ The public release was reviewed with a real headless Chromium instance at
   review confirmed ratios of 14.57:1 for white expert labels on the dark panel,
   5.92:1 for muted copy on white, and 15.54:1 for ink on the coral tint.
 
-The final cold public Lighthouse run made six total requests (the document and
-five subresources), loaded one 1.93 kB interaction script, two self-hosted
+The final cold public Lighthouse run made five total requests (the document and
+four subresources), loaded one 1.93 kB interaction script, two self-hosted
 fonts, no external stylesheet, and no render-blocking resource. It transferred
-about 92 kB and scored 87 Performance, 100 Accessibility, 100 Best Practices,
-and 100 SEO. Observed metrics were FCP 1.4 s, LCP 1.7 s, TBT 460 ms, and CLS
-0.052 over a roughly 91 ms emulated RTT. The equivalent clean local run scored
-89 / 100 / 100 / 100. The first public performance baseline before stylesheet
-and preload removal was 61, so the final score is a material improvement rather
-than a selected local-only result. These are rollout observations, not a
-cross-region performance guarantee.
+about 91 kB and scored 96 Performance, 100 Accessibility, 100 Best Practices,
+and 100 SEO. Observed metrics were FCP 1.4 s, LCP 1.5 s, TBT 220 ms, and CLS
+0.052 over a roughly 117 ms emulated RTT. The first public performance baseline
+before stylesheet, preload, and duplicate-Manifest removal was 61, so the final
+score is a material improvement rather than a selected local-only result. These
+are rollout observations, not a cross-region performance guarantee.
 
 Reviewed screenshots and browser traces remain under ignored
 `output/playwright/` paths and are intentionally not committed.
