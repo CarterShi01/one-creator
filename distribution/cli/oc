@@ -574,9 +574,51 @@ _omnigent_runtime_component_install() {
   root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
   state="${OC_OMNIGENT_RUNTIME_STATE:-$HOME/.oc/client/installations/omnigent-runtime/user.json}"
   curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-    "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
-  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
     "$base/bundle/omnigent-runtime/manifest" -o "$tmp/omnigent-runtime.manifest.json"
+  if python3 - "$tmp/omnigent-runtime.manifest.json" "$state" "$root" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+try:
+    manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    state = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+    root = Path(sys.argv[3]).resolve(strict=True)
+    if (
+        manifest.get("component") != "omnigent-runtime"
+        or state.get("schema") != "oc.installed-state/1"
+        or state.get("target") != "omnigent-runtime"
+        or state.get("release_digest") != manifest.get("version")
+    ):
+        raise ValueError("release changed")
+    rows = state.get("owned_files")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("owned files missing")
+    for row in rows:
+        relative = Path(row["path"])
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError("unsafe owned path")
+        candidate = root / relative
+        if candidate.is_symlink() or not candidate.is_file():
+            raise ValueError("owned file missing")
+        if "sha256:" + hashlib.sha256(candidate.read_bytes()).hexdigest() != row["digest"]:
+            raise ValueError("owned file changed")
+except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+    raise SystemExit(1)
+PY
+  then
+    echo "✓ Omnigent runtime 已是当前锁定版本"
+    return 0
+  fi
+  echo "· 下载锁定 Omnigent runtime（约 5.4 MiB；首次安装一次）" >&2
+  if [ -t 2 ]; then
+    curl -fL --progress-bar ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
+  else
+    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
+      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
+  fi
   _unpack_verified "$tmp/omnigent-runtime.tar.gz" \
     "$tmp/omnigent-runtime.manifest.json" "$tmp/unpack"
   python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
