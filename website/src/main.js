@@ -1,7 +1,3 @@
-import "@fontsource-variable/schibsted-grotesk";
-import "@fontsource-variable/source-sans-3";
-import "./styles.css";
-
 const admissionFragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 if (window.location.pathname === "/" && ["bootstrap", "invite", "reset"].some((key) => admissionFragment.has(key))) {
   window.location.replace(`/app${window.location.hash}`);

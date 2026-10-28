@@ -26,6 +26,7 @@ assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is no
 assert(privacy.includes("<style data-bundled-styles>"), "privacy stylesheet is not inlined");
 assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking stylesheet");
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
+assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
 assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
 assert(index.includes('<main id="main" tabindex="-1">'), "homepage skip link has no focusable target");
 assert(privacy.includes('id="main" class="legal-main shell" tabindex="-1"'), "privacy skip link has no focusable target");

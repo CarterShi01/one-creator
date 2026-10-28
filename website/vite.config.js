@@ -49,6 +49,7 @@ export default defineConfig(() => {
     base,
     plugins: [inlineWebsiteStyles(base)],
     build: {
+      modulePreload: { polyfill: false },
       sourcemap: true,
       target: "es2022",
       rollupOptions: {

@@ -1,3 +1,6 @@
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource-variable/source-sans-3";
+
 :root {
   color-scheme: light;
   --cloud: #f5f7fa;
