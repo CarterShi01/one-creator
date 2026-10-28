@@ -64,6 +64,7 @@ a {
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 :focus-visible {
@@ -517,7 +518,7 @@ a {
   inset: 0;
   transform-origin: left;
   background: var(--coral);
-  animation: spine-signal 4.2s ease-in-out infinite;
+  animation: spine-signal 1.4s ease-out 1;
 }
 
 .handoff-spine b,
@@ -1613,7 +1614,10 @@ a {
 }
 
 .footer-grid nav a {
+  display: inline-flex;
+  align-items: center;
   width: fit-content;
+  min-height: 24px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -1630,7 +1634,7 @@ a {
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-family: var(--font-utility);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.04em;
 }
 

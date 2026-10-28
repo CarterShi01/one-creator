@@ -59,14 +59,10 @@ const onScroll = () => header.toggleAttribute("data-scrolled", window.scrollY > 
 onScroll();
 window.addEventListener("scroll", onScroll, { passive: true });
 
-const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 const agents = [...document.querySelectorAll("[data-agent]")];
 const activeAgent = document.querySelector("[data-active-agent]");
-let activeIndex = 0;
-let handoffTimer;
 
-function showAgent(index, userInitiated = false) {
-  activeIndex = index;
+function showAgent(index) {
   agents.forEach((agent, current) => {
     const selected = current === index;
     agent.classList.toggle("is-active", selected);
@@ -74,18 +70,6 @@ function showAgent(index, userInitiated = false) {
     agent.querySelector("small").textContent = selected ? "Working" : "Ready";
   });
   activeAgent.textContent = agents[index].dataset.agent;
-  if (userInitiated) startAgentRotation();
 }
 
-function startAgentRotation() {
-  window.clearInterval(handoffTimer);
-  if (motionQuery.matches || document.hidden) return;
-  handoffTimer = window.setInterval(() => {
-    showAgent((activeIndex + 1) % agents.length);
-  }, 4200);
-}
-
-agents.forEach((agent, index) => agent.addEventListener("click", () => showAgent(index, true)));
-motionQuery.addEventListener("change", startAgentRotation);
-document.addEventListener("visibilitychange", startAgentRotation);
-startAgentRotation();
+agents.forEach((agent, index) => agent.addEventListener("click", () => showAgent(index)));

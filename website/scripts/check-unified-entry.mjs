@@ -35,7 +35,9 @@ assert(index.includes('href="/privacy.html"'), "homepage privacy link is not can
 assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains a legacy absolute app action");
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
+assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
+assert(!index.includes("infinite"), "homepage includes an unpausable automatic animation");
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
 assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
