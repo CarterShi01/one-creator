@@ -38,19 +38,29 @@ The unified-entry sequence is recorded in these reviewable commits:
 - `7db6a47b` — audited web toolchain and ownership-safe artifact export;
 - `f3a6b131` — initial unified public release receipt;
 - `09baf975` — removal of unavailable private-repository, documentation,
-  setup, and email destinations from the public experience.
+  setup, and email destinations from the public experience;
+- `6c4eb873` — inline critical website styles and remove the render-blocking
+  stylesheet request;
+- `aeb7e2dc` — serve the public Web Manifest with its standard media type and
+  make the release gate self-contained;
+- `d9c61070` — keep Manifest icon resolution valid on both the temporary and
+  canonical asset namespaces;
+- `a666c9a4` — make both skip links transfer keyboard focus to main content;
+- `2f9209c1` — remove the redundant Vite module-preload shim and its request;
+- `1a8d7c92` — stop unpausable motion, mark decorative graphics correctly,
+  and meet the 24 px minimum touch-target size.
 
 At deployment time, local `master` and `origin/master` both resolved to:
 
 ```text
-09baf975d44a506f59fd1049a5a720a6d92d200f
+1a8d7c92a35b0362ad22210e047dd001020d7735
 ```
 
 The public edge points to these immutable releases:
 
 ```text
 /var/www/contextoctopus/current
-  -> releases/20261028T201242Z-09baf975d44a
+  -> releases/20261028T204233Z-1a8d7c92a35b
 
 /var/www/oc-cockpit-next/current
   -> releases/7db6a47b-20261028T195305Z
@@ -101,7 +111,7 @@ Deployment-time SHA-256 evidence:
 ```text
 59c69334ec96cfb368ae3ba3571faf1ede6972913ce6e7c000d7ba4613e56fbf  oc-cockpit
 7b9aa22ddcbc09debc3abc4ece78062e9425ccfcf3b591850fe23d1cc473de6e  oc-cockpit.pre-contextoctopus-unified
-8051b4ef2dac9047fc366a2a0331a61ef99f59be0e43f935489fbfb0cb8c896c  contextoctopus-unified.conf
+07675da67720d5113261b44e2936412ef2cb94783d66f1f5580937d25a7b5025  contextoctopus-unified.conf
 ```
 
 `website/operations/install-unified-entry.sh` performs an Nginx syntax check
@@ -126,6 +136,9 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
 
 - website `npm ci`, dependency audit, Vite production build, and unified-entry
   contract check passed;
+- the release contract also verifies the Manifest route/media type, relative
+  icon scope, focusable skip targets, absence of unpausable motion, isolated
+  assets, and the lack of redundant stylesheet or preload-shim artifacts;
 - Cockpit dependency audit reports zero known vulnerabilities at `moderate` or
   higher after updating Storybook, Vite, Markdown-It, source-map-js, and
   brace-expansion resolution;
@@ -144,6 +157,9 @@ the unified entry can be diagnosed and reinstalled without rebuilding.
 - all route-table entries above returned their expected owner and HTTP 200;
 - public HTML and Cockpit HTML are not stored by clients;
 - hashed website assets are served with a one-year immutable cache policy;
+- the scoped Web Manifest is served as `application/manifest+json`; its
+  relative SVG icon resolves correctly on the shared origin and remains valid
+  after the canonical-domain cutover;
 - the public root uses a same-origin CSP, denies framing, disables camera,
   microphone, and geolocation, and sends nosniff and strict referrer headers;
 - every advertised public destination was checked anonymously; the page no
@@ -170,23 +186,33 @@ The public release was reviewed with a real headless Chromium instance at
 - no horizontal overflow appeared at either viewport;
 - mobile navigation opened cleanly, Escape closed it, and focus returned to
   the menu button;
+- both skip links moved focus to `MAIN#main`, not merely the URL fragment;
+- every visible link and button met the 24 x 24 px WCAG 2.2 target minimum at
+  the 390 px viewport;
 - normal navigation produced no browser console errors or warnings;
 - UTM navigation stayed public and made no application API requests;
 - historical query routes reached Cockpit without losing their query;
 - the legacy reset fragment reached the real recovery form and removed the
   sensitive fragment after consumption;
-- reduced-motion preference stopped automatic agent handoff rotation;
+- the expert selector no longer rotates or animates indefinitely: Claude stays
+  selected until the user deliberately chooses another agent, and the short
+  handoff signal plays once;
 - axe-core WCAG A/AA checks reported zero violations on desktop website,
   mobile website, and Cockpit admission. The website's one incomplete group
   consisted of decorative glyphs and illustration labels; manual computed-style
-  review confirmed white text on the dark expert panel.
+  review confirmed ratios of 14.57:1 for white expert labels on the dark panel,
+  5.92:1 for muted copy on white, and 15.54:1 for ink on the coral tint.
 
-The static homepage requested seven subresources and transferred about 100 KiB
-in a cold browser sample. Direct requests on the edge host returned the root in
-about 4 ms. External browser and curl timings varied with the network path;
-three warm real-browser runs completed load in approximately 0.66 s, 0.86 s,
-and 1.95 s. These are rollout observations, not a cross-region performance
-guarantee.
+The final cold public Lighthouse run made six total requests (the document and
+five subresources), loaded one 1.93 kB interaction script, two self-hosted
+fonts, no external stylesheet, and no render-blocking resource. It transferred
+about 92 kB and scored 87 Performance, 100 Accessibility, 100 Best Practices,
+and 100 SEO. Observed metrics were FCP 1.4 s, LCP 1.7 s, TBT 460 ms, and CLS
+0.052 over a roughly 91 ms emulated RTT. The equivalent clean local run scored
+89 / 100 / 100 / 100. The first public performance baseline before stylesheet
+and preload removal was 61, so the final score is a material improvement rather
+than a selected local-only result. These are rollout observations, not a
+cross-region performance guarantee.
 
 Reviewed screenshots and browser traces remain under ignored
 `output/playwright/` paths and are intentionally not committed.
