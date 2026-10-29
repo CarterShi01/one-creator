@@ -60,10 +60,10 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
 付费，ContextOctopus 不接收云 API token。镜像只预装 Docker、固定版本 installer 和 first-boot service，绝不
 预埋 instance ID、owner、模型 key、Agent token 或工作数据。
 
-Marketplace 审核前，可对 Docker-ready 主机使用短小 cloud-init bridge。它只下载 HTTPS installer、校验固定
-SHA-256、执行同一个 `install --target recommended-cloud`；不使用 `get.docker.com`，不携带产品配置或 secret，
-也不复制 lifecycle 逻辑。当前 `cloud-plan` 保持 blocked，直到签名 installer、Personal release 和 first-run edge
-真实可用。
+Marketplace 审核前，短小 cloud-init bridge 只负责准备可信输入：下载 HTTPS installer、校验固定 SHA-256，
+再通过已发布的 installer acquisition interface 执行真实的 `acquire-release`。它不使用 `get.docker.com`，不携带
+产品配置或 secret，也不会在 first-run service 尚不存在时虚构 install 参数或宣称实例已经安装。当前
+`cloud-plan` 保持 blocked，直到签名 installer、Personal release、first-run service 和 edge 真实可用。
 
 创建后用户进入私有实例 first-run URL，而不是进入一个 ContextOctopus 托管工作区。远程实例只从 443 或批准的
 私网/tunnel 暴露统一 edge；OC App/MCP 内部端口不直接公网监听。Agent 仍由 Distribution 做设备授权。

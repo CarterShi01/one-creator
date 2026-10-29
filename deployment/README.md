@@ -227,11 +227,14 @@ maintenance window begins.
 The recommended-cloud path starts with a provider-hosted DigitalOcean
 Marketplace checkout. The user pays DigitalOcean directly and ContextOctopus
 does not receive a cloud API token. The Marketplace image will contain Docker,
-the verified installer and a first-boot service only—never an instance ID,
-owner, model key, Agent credential or work data. Until that image is approved,
-`deployment/providers/digitalocean.py` can render a short, secret-free
-cloud-init bridge for a Docker-ready host, but deliberately refuses to render
-while the signed installer release is unavailable.
+the verified installer, its trusted release verifier and a first-boot service
+only—never an instance ID, owner, model key, Agent credential or work data.
+Until that image is approved, `deployment/providers/digitalocean.py` defines a
+short, secret-free cloud-init preparation bridge. Once the signed installer
+declares the exact acquisition interface, the bridge can verify and stage a
+Personal release with the real `acquire-release` command. It deliberately does
+not call `install`, invent non-existent CLI flags or claim to provide first-run;
+those remain blocked until the first-boot service is published.
 
 ## Current gate
 

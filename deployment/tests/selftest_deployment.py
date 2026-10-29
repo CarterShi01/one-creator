@@ -73,6 +73,7 @@ from deployment.personal_runtime import (
     runtime_gate,
 )
 from deployment.providers.digitalocean import (
+    CLOUD_ACQUISITION_INTERFACE,
     CLOUD_PLAN_SCHEMA,
     render_cloud_init,
 )
@@ -218,6 +219,10 @@ def main() -> int:
         assert cloud_plan["contextoctopus_receives_cloud_token"] is False
         assert cloud_plan["billing"] == "user-pays-digitalocean-directly"
         assert cloud_plan["status"] == "blocked"
+        assert cloud_plan["cloud_init_bridge"] == (
+            "prepare-signed-release-only-not-install-or-first-run"
+        )
+        assert "first-run-service-not-published" in cloud_plan["blockers"]
         runtime_selection = load_runtime_selection(ROOT)
         assert runtime_selection["schema"] == RUNTIME_SELECTION_SCHEMA
         assert runtime_selection["status"] == "blocked"
@@ -244,30 +249,34 @@ def main() -> int:
             render_cloud_init(
                 installer_url="https://releases.contextoctopus.com/installer",
                 installer_sha256="1" * 64,
-                release_url="https://releases.contextoctopus.com/personal/release.json",
+                release_url="https://releases.contextoctopus.com/personal.tar",
             )
         except ValueError as error:
-            assert "installer release" in str(error)
+            assert "installer acquisition interface" in str(error)
         else:
             raise AssertionError("unreleased cloud bootstrap was rendered")
         cloud_init = render_cloud_init(
             installer_url="https://releases.contextoctopus.com/installer",
             installer_sha256="1" * 64,
-            release_url="https://releases.contextoctopus.com/personal/release.json",
-            installer_ready=True,
+            release_url="https://releases.contextoctopus.com/personal.tar",
+            installer_interface=CLOUD_ACQUISITION_INTERFACE,
         )
         assert cloud_init.startswith("#cloud-config\n")
         assert "get.docker.com" not in cloud_init
         assert "--proto\",\"=https" in cloud_init
         assert "--proto-redir\",\"=https" in cloud_init
         assert "API_TOKEN" not in cloud_init
+        assert "acquire-release" in cloud_init
+        assert "--release-destination" in cloud_init
+        assert "--non-interactive-first-boot" not in cloud_init
+        assert 'contextoctopus-installer","install"' not in cloud_init
         assert len(cloud_init.encode()) < 64 * 1024
         try:
             render_cloud_init(
                 installer_url="https://releases.contextoctopus.com/installer?token=secret",
                 installer_sha256="1" * 64,
-                release_url="https://releases.contextoctopus.com/personal/release.json",
-                installer_ready=True,
+                release_url="https://releases.contextoctopus.com/personal.tar",
+                installer_interface=CLOUD_ACQUISITION_INTERFACE,
             )
         except ValueError as error:
             assert "public HTTPS" in str(error)

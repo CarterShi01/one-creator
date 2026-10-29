@@ -36,7 +36,7 @@ Distribution 连接 Agent。
 | 恢复 | `deployment/restore.py` | 固定 owner argv、全新隔离目录；无 live overwrite/start/cutover 假承诺 |
 | 故障诊断 | `deployment/status.py`、`deployment/diagnostics.py` | 只含 allow-list 状态/收据摘要；不读日志正文、配置值或自动上传 |
 | Agent 接入 | `deployment/handoff.py` | 只传 ready endpoint 与 `oc connect` argv；credential/device flow 仍归 Distribution |
-| 云入口 | `deployment/providers/digitalocean.py` | 用户直接付云商、不交云 token；installer 未发布前 cloud-init 保持 blocked |
+| 云入口 | `deployment/providers/digitalocean.py` | 用户直接付云商、不交云 token；cloud-init 只准备已验签 release，不冒充 install/first-run；入口保持 blocked |
 | 已有服务器 | `deployment/ingress.py` | 只生成 review-only edge 片段；不改 Nginx/Caddy、防火墙或其他 workload |
 
 所有主机 placement 只允许一个产品入口。local / existing-server 的 release 必须精确发布 loopback `8787`；
@@ -67,7 +67,8 @@ recommended-cloud 必须发布受管 `443`。`8932` 是实例网络内部 OC App
 
 `deployment/personal-runtime.json` 是 release gate。当前阻断包括：repo-less OC App image、高级 provider 解耦、
 同实例 Cockpit、空 owned-storage 初始化/激活、单 edge release、Kanboard digest、writer maintenance、恢复业务
-探针与 release CI。
+探针与 release CI。推荐云还单独需要签名 installer acquisition interface 与 first-run service；当前 provider
+adapter 不再输出实际 CLI 不支持的 `install --release-url --non-interactive-first-boot` 伪链路。
 
 Account HTTP 全进程测试未通过启动阶段：当前 vendored Contexture 不导出 OC App 需要的
 `ExplicitSchemaTool`。这验证了 immutable image 必须锁定一组真正相容的 Contexture/OC App 版本；本任务没有

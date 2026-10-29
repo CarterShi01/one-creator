@@ -88,7 +88,9 @@ storage 的初始化与激活，而不是重做账号协议。
 
 - 第一家推荐云只做很薄的 provider adapter：选择规格、生成 cloud-init/user-data、等待实例 ready、返回 URL。
 - 用户直接向云商付费；官网不代理主机账单。云 API token 使用短期浏览器/云商授权，不进入实例日志。
-- cloud-init 只安装 Docker、下载并验证固定 installer/release、运行同一 `install`；不复制业务逻辑。
+- Marketplace image 预装 Docker；cloud-init 只下载并校验固定 installer，再调用其真实
+  `acquire-release` 接口准备已验签 release。安装与 first-run 必须由已发布的 first-boot service 继续，不能在
+  user-data 中虚构 CLI 参数或复制 lifecycle 逻辑。
 - 提供成本、地区、最低/推荐规格、备份盘和删除责任的明确确认页。
 - Marketplace image 可以优化速度，但必须与通用 installer 共享 release 和升级合同。
 
@@ -150,7 +152,7 @@ deployment/
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
 | P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行 | repo-less images、同实例 Cockpit、provider 解耦、release CI |
 | P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、备份计划、隔离 restore 已实现 | writer-maintenance adapter、data migration adapter、恢复业务探针/cutover |
-| P3 推荐云 | DigitalOcean Marketplace 决策和无 token cloud-init 计划已实现 | 签名 installer 与 Marketplace image 未发布，入口保持 blocked |
+| P3 推荐云 | DigitalOcean Marketplace 决策和无 token、prepare-only cloud-init 计划已实现 | 签名 installer acquisition interface、first-run service 与 Marketplace image 未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 
 所有 placement 现在只允许一个主机产品 edge：local/existing-server 为 loopback `8787`，recommended-cloud

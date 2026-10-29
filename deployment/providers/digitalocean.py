@@ -7,6 +7,7 @@ import re
 from urllib.parse import urlparse
 
 CLOUD_PLAN_SCHEMA = "contextoctopus.cloud-plan/1"
+CLOUD_ACQUISITION_INTERFACE = "contextoctopus.installer-acquisition/1"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _MAX_USER_DATA_BYTES = 64 * 1024
 
@@ -19,7 +20,11 @@ def launch_plan() -> dict:
         "target": "recommended-cloud",
         "profile": "personal",
         "status": "blocked",
-        "blockers": ["personal-release-not-published", "marketplace-image-not-published"],
+        "blockers": [
+            "personal-release-not-published",
+            "first-run-service-not-published",
+            "marketplace-image-not-published",
+        ],
         "user_flow": [
             "leave-contextoctopus-for-provider-checkout",
             "sign-in-or-create-digitalocean-account",
@@ -37,7 +42,12 @@ def launch_plan() -> dict:
         "instance_data_authority": "user-owned-droplet",
         "marketplace_image": {
             "status": "not-published",
-            "contents": ["docker-engine", "verified-installer", "first-boot-service"],
+            "contents": [
+                "docker-engine",
+                "verified-installer",
+                "trusted-release-verifier",
+                "first-boot-service",
+            ],
             "must_not_contain": [
                 "instance-id", "owner-account", "model-key", "agent-token", "work-data",
             ],
@@ -45,6 +55,7 @@ def launch_plan() -> dict:
         "provider_backup": "optional-supplement-not-owner-recovery-replacement",
         "lifecycle": "same-signed-release-and-recovery-contract-as-other-targets",
         "release_acquisition": "bounded-https-archive-plus-fixed-sigstore-identity",
+        "cloud_init_bridge": "prepare-signed-release-only-not-install-or-first-run",
     }
 
 
@@ -73,11 +84,14 @@ def render_cloud_init(
     installer_url: str,
     installer_sha256: str,
     release_url: str,
-    installer_ready: bool = False,
+    installer_interface: str | None = None,
 ) -> str:
-    """Render the pre-Marketplace bridge; it contains no account or instance secret."""
-    if installer_ready is not True:
-        raise ValueError("cloud bootstrap is blocked until the installer release is ready")
+    """Prepare one trusted release; installation waits for the first-run service."""
+    if installer_interface != CLOUD_ACQUISITION_INTERFACE:
+        raise ValueError(
+            "cloud bootstrap is blocked until the signed installer acquisition "
+            "interface is ready",
+        )
     installer_url = _https_url(installer_url)
     release_url = _https_url(release_url)
     if not _SHA256.fullmatch(installer_sha256):
@@ -92,11 +106,14 @@ def render_cloud_init(
         ["sha256sum", "--check", "/run/contextoctopus-installer.sha256"],
         ["chmod", "0700", "/run/contextoctopus-installer"],
         [
-            "/run/contextoctopus-installer", "install",
-            "--target", "recommended-cloud",
+            "install", "--directory", "--mode", "0700",
+            "/opt/contextoctopus-bootstrap",
+        ],
+        [
+            "/run/contextoctopus-installer", "acquire-release",
             "--release-url", release_url,
-            "--instance-root", "/opt/contextoctopus",
-            "--non-interactive-first-boot",
+            "--release-destination", "/opt/contextoctopus-bootstrap/release",
+            "--apply",
         ],
     ]
     rows = [
