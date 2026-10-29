@@ -127,12 +127,17 @@ def validate_compose_model(
             if not isinstance(port, dict):
                 raise InstallError("compose-port-invalid")
             host_ip = port.get("host_ip") or "0.0.0.0"
-            published = int(port.get("published") or 0)
+            try:
+                published = int(port.get("published") or 0)
+            except (TypeError, ValueError) as error:
+                raise InstallError("compose-port-invalid") from error
+            if port.get("protocol", "tcp") != "tcp":
+                raise InstallError("compose-product-edge-must-use-tcp")
             loopback = host_ip in {"127.0.0.1", "::1"}
             managed_cloud_edge = (
                 placement.target == "recommended-cloud"
                 and host_ip in {"0.0.0.0", "::"}
-                and published in {80, 443}
+                and published == 443
             )
             if not loopback and not managed_cloud_edge:
                 raise InstallError("compose-port-exposure-violates-target")
@@ -151,11 +156,12 @@ def validate_compose_model(
             and next(iter(published_ports))[1] == 8787
         ):
             raise InstallError("compose-must-expose-one-loopback-product-edge")
-    elif not any(
-        host in {"0.0.0.0", "::"} and port == 443
-        for host, port in published_ports
+    elif not (
+        len(published_ports) == 1
+        and next(iter(published_ports))[0] in {"0.0.0.0", "::"}
+        and next(iter(published_ports))[1] == 443
     ):
-        raise InstallError("compose-must-expose-managed-https-edge")
+        raise InstallError("compose-must-expose-one-managed-https-edge")
     return {
         "service_count": len(services),
         "image_count": len(actual_images),

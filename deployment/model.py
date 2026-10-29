@@ -122,9 +122,6 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
         "cpu": Requirement(2, 4, "logical-cores"),
         "memory": Requirement(8, 16, "GiB"),
         "disk": Requirement(20, 40, "GiB-free"),
-        # The host exposes one product edge. OC App/MCP stays on the instance
-        # network and is never assigned a second host port.
-        "observed_ports": (("127.0.0.1", 8787),),
     }
     if target == "local":
         return DeploymentPlan(
@@ -136,6 +133,7 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
             # supported Windows route runs this Linux installer inside WSL2.
             operating_systems=("linux", "darwin"),
             required_ports=(("127.0.0.1", 8787),),
+            observed_ports=(("127.0.0.1", 8787),),
             **common,
         )
     if target == "recommended-cloud":
@@ -145,7 +143,8 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
             ingress="https-or-approved-private-network",
             agent_connection="remote-distribution",
             operating_systems=("linux",),
-            required_ports=(("0.0.0.0", 80), ("0.0.0.0", 443)),
+            required_ports=(("0.0.0.0", 443),),
+            observed_ports=(),
             **common,
         )
     return DeploymentPlan(
@@ -156,5 +155,6 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
         operating_systems=("linux",),
         # Existing ingress may already own 80/443; it is observed, not required free.
         required_ports=(),
+        observed_ports=(("127.0.0.1", 8787),),
         **common,
     )
