@@ -845,6 +845,28 @@ def main() -> int:
             assert (local.instance_root / "state/receipts" / (
                 "backup-" + "7" * 32 + ".json"
             )).is_file()
+            replay_maintenance_calls = []
+
+            def replay_maintenance(action, instance, release, operation_id):
+                replay_maintenance_calls.append(action)
+                return maintenance(action, instance, release, operation_id)
+
+            try:
+                execute_backup(
+                    local.instance_root,
+                    recovery_config,
+                    ROOT,
+                    operation_id="7" * 32,
+                    verified_at="2026-10-29T11:41:00Z",
+                    maintenance=replay_maintenance,
+                    runner=recovery_runner,
+                    apply=True,
+                )
+            except InstanceError as error:
+                assert str(error) == "lifecycle receipt already exists"
+            else:
+                raise AssertionError("backup operation ID replay was accepted")
+            assert replay_maintenance_calls == []
 
             failed_maintenance_calls = []
 

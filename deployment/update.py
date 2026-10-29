@@ -26,6 +26,7 @@ from deployment.executor import (
 from deployment.instance import (
     inspect_instance,
     maintenance_lock,
+    require_receipt_absent,
     stage_release,
     switch_release,
     write_receipt,
@@ -163,6 +164,7 @@ def execute_update(
 
     with maintenance_lock(instance_root):
         instance = inspect_instance(instance_root)
+        require_receipt_absent(instance_root, f"update-{operation_id}.json")
         current_id = instance.get("current_release_id")
         if not isinstance(current_id, str):
             raise UpdateError("current-release-unavailable")

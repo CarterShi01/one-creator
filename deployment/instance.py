@@ -373,3 +373,19 @@ def write_receipt(
     finally:
         os.close(descriptor)
     return target
+
+
+def require_receipt_absent(root: Path, name: str) -> None:
+    """Reject an operation-ID replay before any lifecycle side effect."""
+    _require(bool(_RECEIPT_NAME.fullmatch(name)), "invalid receipt name")
+    _real_private_directory(root)
+    _load_marker(root / "state" / "instance.json")
+    receipts = root / "state" / "receipts"
+    if not receipts.exists() and not receipts.is_symlink():
+        return
+    _real_private_directory(receipts)
+    target = receipts / name
+    _require(
+        not target.exists() and not target.is_symlink(),
+        "lifecycle receipt already exists",
+    )

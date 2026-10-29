@@ -17,6 +17,7 @@ from deployment.config import load_config, write_environment, write_private_conf
 from deployment.instance import (
     initialize_instance,
     maintenance_lock,
+    require_receipt_absent,
     stage_release,
     switch_release,
     write_receipt,
@@ -161,6 +162,10 @@ def _install_owned(
     runner: Runner,
     probe: Probe,
 ) -> dict[str, Any]:
+    require_receipt_absent(
+        placement.instance_root,
+        f"install-{release.release_id}.json",
+    )
     staged_root = stage_release(placement.instance_root, release, apply=True)
     staged_release = load_release(staged_root)
     staged_bundle = staged_root / "release.sigstore.json"

@@ -14,6 +14,7 @@ from typing import Any
 from deployment.instance import (
     inspect_instance,
     maintenance_lock,
+    require_receipt_absent,
     write_receipt,
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_restore
@@ -166,6 +167,7 @@ def execute_restore(
 
     with maintenance_lock(instance_root):
         instance = inspect_instance(instance_root)
+        require_receipt_absent(instance_root, f"restore-{operation_id}.json")
         current_id = instance.get("current_release_id")
         if not isinstance(current_id, str):
             raise RestoreError("current-release-unavailable")
