@@ -15,6 +15,7 @@ from typing import Any
 
 from deployment.model import TARGETS
 from deployment.release import Release, load_release
+from deployment.timestamps import validate_utc_timestamp
 
 LAYOUT_SCHEMA = "contextoctopus.instance-layout/1"
 LAYOUT_VERSION = 1
@@ -146,7 +147,10 @@ def initialize_instance(
     _require(root.is_absolute() and root != Path("/"), "instance root must be absolute and non-root")
     _require(target in TARGETS, "unknown deployment target")
     _require(bool(_INSTANCE_ID.fullmatch(instance_id)), "invalid instance ID")
-    _require(isinstance(created_at, str) and created_at.endswith("Z"), "UTC created_at is required")
+    try:
+        validate_utc_timestamp(created_at, "created_at")
+    except ValueError as error:
+        raise InstanceError("UTC RFC3339 created_at is required") from error
 
     if root.exists():
         _real_private_directory(root)

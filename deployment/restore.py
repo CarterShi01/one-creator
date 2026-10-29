@@ -20,6 +20,7 @@ from deployment.instance import (
 from deployment.lifecycle import STATE_SCHEMA, plan_restore
 from deployment.recovery import recovery_command, validate_recovery_bindings
 from deployment.release import load_release
+from deployment.timestamps import validate_utc_timestamp
 
 RESTORE_RECEIPT_SCHEMA = "contextoctopus.restore-receipt/1"
 _MAX_RECEIPT_BYTES = 1024 * 1024
@@ -201,8 +202,10 @@ def execute_restore(
         or any(character not in "0123456789abcdef" for character in operation_id)
     ):
         raise RestoreError("invalid-restore-operation-id")
-    if not isinstance(restored_at, str) or not restored_at.endswith("Z"):
-        raise RestoreError("restore-time-must-be-utc")
+    try:
+        validate_utc_timestamp(restored_at, "restored_at")
+    except ValueError as error:
+        raise RestoreError("restore-time-must-be-utc-rfc3339") from error
     _private_file(recovery_config)
     if not repository_root.is_absolute() or not validate_recovery_bindings(repository_root)["ok"]:
         raise RestoreError("trusted-recovery-engine-unavailable")

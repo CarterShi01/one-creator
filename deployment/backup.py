@@ -25,6 +25,7 @@ from deployment.recovery import (
     validate_recovery_bindings,
 )
 from deployment.release import Release, load_release
+from deployment.timestamps import validate_utc_timestamp
 
 WRITER_MAINTENANCE_SCHEMA = "contextoctopus.writer-maintenance/1"
 BACKUP_ATTEMPT_SCHEMA = "contextoctopus.backup-attempt/1"
@@ -150,6 +151,10 @@ def execute_backup(
         raise BackupError("backup-requires-apply")
     if not _OPERATION_ID.fullmatch(operation_id):
         raise BackupError("invalid-backup-operation-id")
+    try:
+        validate_utc_timestamp(verified_at, "verified_at")
+    except ValueError as error:
+        raise BackupError("backup-time-must-be-utc-rfc3339") from error
     if maintenance is None:
         raise BackupError("trusted-writer-maintenance-unavailable")
     _private_file(recovery_config)

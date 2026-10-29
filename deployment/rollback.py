@@ -32,6 +32,7 @@ from deployment.signature import (
     CERTIFICATE_ISSUER,
     SIGNATURE_SCHEMA,
 )
+from deployment.timestamps import validate_utc_timestamp
 
 ROLLBACK_RECEIPT_SCHEMA = "contextoctopus.rollback-receipt/1"
 ROLLBACK_PLAN_SCHEMA = "contextoctopus.lifecycle-plan/1"
@@ -165,8 +166,10 @@ def execute_rollback(
         raise RollbackError("rollback-requires-apply")
     if not _OPERATION_ID.fullmatch(operation_id):
         raise RollbackError("invalid-rollback-operation-id")
-    if not isinstance(rolled_back_at, str) or not rolled_back_at.endswith("Z"):
-        raise RollbackError("rollback-time-must-be-utc")
+    try:
+        validate_utc_timestamp(rolled_back_at, "rolled_back_at")
+    except ValueError as error:
+        raise RollbackError("rollback-time-must-be-utc-rfc3339") from error
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
         raise RollbackError("docker-path-must-be-absolute")
 

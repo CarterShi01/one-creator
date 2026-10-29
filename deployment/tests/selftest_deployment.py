@@ -114,6 +114,7 @@ from deployment.signature import (
     verify_release_signature,
 )
 from deployment.status import STATUS_SCHEMA, instance_status
+from deployment.timestamps import validate_utc_timestamp
 from deployment.update import (
     MIGRATION_EVIDENCE_SCHEMA,
     UPDATE_RECEIPT_SCHEMA,
@@ -223,6 +224,15 @@ def _recovery_receipts(release):
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        assert validate_utc_timestamp(
+            "2026-10-29T10:00:00.123456Z", "test_time",
+        ).endswith("Z")
+        try:
+            validate_utc_timestamp("receipt-injectionZ", "test_time")
+        except ValueError as error:
+            assert "UTC RFC3339" in str(error)
+        else:
+            raise AssertionError("look-alike receipt timestamp was accepted")
         with mock.patch.dict(
             os.environ,
             {
@@ -355,7 +365,7 @@ def main() -> int:
             instance_root,
             target="local",
             instance_id="a" * 32,
-            created_at="ignored-on-reconcileZ",
+            created_at="2026-10-29T10:01:00Z",
             apply=True,
         )
         assert again["reconciled"] is True

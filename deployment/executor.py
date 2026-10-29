@@ -32,6 +32,7 @@ from deployment.signature import (
     CERTIFICATE_ISSUER,
     SIGNATURE_SCHEMA,
 )
+from deployment.timestamps import validate_utc_timestamp
 
 INSTALL_RECEIPT_SCHEMA = "contextoctopus.install-receipt/1"
 
@@ -318,6 +319,10 @@ def execute_install(
     """Install with fixed Compose actions; no shell, hook or global Docker prune."""
     if apply is not True:
         raise InstallError("install-requires-apply")
+    try:
+        validate_utc_timestamp(installed_at, "installed_at")
+    except ValueError as error:
+        raise InstallError("install-time-must-be-utc-rfc3339") from error
     if not (
         signature.get("schema") == SIGNATURE_SCHEMA
         and signature.get("verified") is True

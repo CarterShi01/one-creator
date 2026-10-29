@@ -40,6 +40,7 @@ from deployment.signature import (
     CERTIFICATE_ISSUER,
     SIGNATURE_SCHEMA,
 )
+from deployment.timestamps import validate_utc_timestamp
 
 UPDATE_RECEIPT_SCHEMA = "contextoctopus.update-receipt/1"
 MIGRATION_EVIDENCE_SCHEMA = "contextoctopus.migration-evidence/1"
@@ -153,8 +154,10 @@ def execute_update(
         raise UpdateError("update-requires-apply")
     if not _OPERATION_ID.fullmatch(operation_id):
         raise UpdateError("invalid-update-operation-id")
-    if not isinstance(updated_at, str) or not updated_at.endswith("Z"):
-        raise UpdateError("update-time-must-be-utc")
+    try:
+        validate_utc_timestamp(updated_at, "updated_at")
+    except ValueError as error:
+        raise UpdateError("update-time-must-be-utc-rfc3339") from error
     if not _signature_ok(signature, release):
         raise UpdateError("release-signature-not-verified")
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
