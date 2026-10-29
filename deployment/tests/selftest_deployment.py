@@ -32,6 +32,7 @@ from deployment.executor import (
 from deployment.instance import (
     InstanceError,
     initialize_instance,
+    maintenance_lock,
     rollback_release,
     switch_release,
 )
@@ -62,6 +63,12 @@ from deployment.signature import (
     verify_release_signature,
 )
 from deployment.status import STATUS_SCHEMA, instance_status
+from deployment.update import (
+    MIGRATION_EVIDENCE_SCHEMA,
+    UPDATE_RECEIPT_SCHEMA,
+    UpdateError,
+    execute_update,
+)
 
 
 def _done(command, returncode=0, stdout=""):
@@ -209,6 +216,14 @@ def main() -> int:
         )
         assert again["reconciled"] is True
         assert again["created_at"] == "2026-10-29T10:00:00Z"
+        with maintenance_lock(instance_root):
+            try:
+                with maintenance_lock(instance_root):
+                    raise AssertionError("unreachable")
+            except InstanceError as error:
+                assert str(error) == "another lifecycle operation is active"
+            else:
+                raise AssertionError("concurrent lifecycle mutation was accepted")
         try:
             initialize_instance(
                 instance_root,
@@ -275,6 +290,12 @@ def main() -> int:
             version="1.1.1",
             directory="release-1-patch",
         ))
+        release_v1_next = load_release(_release(
+            root,
+            data_format=1,
+            version="1.1.2",
+            directory="release-1-next",
+        ))
         inspection = release_v1.inspection()
         assert inspection["schema"] == INSPECTION_SCHEMA
         assert inspection["content_valid"] is True
@@ -290,6 +311,9 @@ def main() -> int:
             "reason": "signature-bundle-missing",
         }
         (release_v1.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
+        (release_v1_patch.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
+        (release_v1_next.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
+        (release_v2.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
         cosign = root / "cosign"
         cosign.write_text("fixture", encoding="utf-8")
         cosign.chmod(0o700)
@@ -306,6 +330,23 @@ def main() -> int:
         assert verified_signature["certificate_identity"] == CERTIFICATE_IDENTITY
         assert verified_signature["certificate_issuer"] == CERTIFICATE_ISSUER
         assert verified_signature["bundle_sha256"] == _digest(b"{}")
+        assert verified_signature["release_id"] == release_v1.release_id
+        assert verified_signature["manifest_sha256"] == release_v1.manifest_sha256
+        patch_signature = {
+            **verified_signature,
+            "release_id": release_v1_patch.release_id,
+            "manifest_sha256": release_v1_patch.manifest_sha256,
+        }
+        next_signature = {
+            **verified_signature,
+            "release_id": release_v1_next.release_id,
+            "manifest_sha256": release_v1_next.manifest_sha256,
+        }
+        v2_signature = {
+            **verified_signature,
+            "release_id": release_v2.release_id,
+            "manifest_sha256": release_v2.manifest_sha256,
+        }
         assert signature_calls == [(
             str(cosign),
             "verify-blob",
@@ -575,6 +616,104 @@ def main() -> int:
             assert status["ready"] is True
             assert status["reason"] == "ready"
             assert "API_TOKEN" not in json.dumps(status)
+
+            update_calls = []
+
+            def update_runner(command, cwd):
+                update_calls.append((tuple(command), cwd))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(compose_model))
+                return _done(command)
+
+            update_receipt = execute_update(
+                local.instance_root,
+                release_v1_patch,
+                patch_signature,
+                backup_evidence,
+                operation_id="4" * 32,
+                updated_at="2026-10-29T12:00:00Z",
+                docker=docker,
+                runner=update_runner,
+                probe=lambda item: True,
+                apply=True,
+            )
+            assert update_receipt["schema"] == UPDATE_RECEIPT_SCHEMA
+            assert update_receipt["ok"] is True
+            assert update_receipt["result"] == "updated"
+            assert update_receipt["migration"] is None
+            assert update_receipt["release_pointer"] == {
+                "current": release_v1_patch.release_id,
+                "previous": release_v1.release_id,
+            }
+            assert (local.instance_root / "releases/current").readlink() == Path(
+                release_v1_patch.release_id,
+            )
+            assert any(call[0][-1] == "down" for call in update_calls)
+
+            patch_capture, patch_verifications = _recovery_receipts(release_v1_patch)
+            patch_backup_evidence = build_backup_evidence(
+                release_v1_patch,
+                patch_capture,
+                patch_verifications,
+                verified_at="2026-10-29T12:10:00Z",
+            )
+            try:
+                execute_update(
+                    local.instance_root,
+                    release_v1_next,
+                    next_signature,
+                    patch_backup_evidence,
+                    operation_id="5" * 32,
+                    updated_at="2026-10-29T12:20:00Z",
+                    docker=docker,
+                    runner=update_runner,
+                    probe=lambda item: False,
+                    apply=True,
+                )
+            except UpdateError as error:
+                assert str(error) == "release-probe-failed"
+                assert error.receipt["result"] == "rolled-back"
+                assert error.receipt["restore_required"] is False
+                assert error.receipt["service_state"] == "previous-release-started"
+            else:
+                raise AssertionError("failed same-format update did not roll back")
+            assert (local.instance_root / "releases/current").readlink() == Path(
+                release_v1_patch.release_id,
+            )
+
+            def migration(current, target):
+                return {
+                    "schema": MIGRATION_EVIDENCE_SCHEMA,
+                    "from_data_format": current.data_format,
+                    "to_data_format": target.data_format,
+                    "applied": True,
+                }
+
+            try:
+                execute_update(
+                    local.instance_root,
+                    release_v2,
+                    v2_signature,
+                    patch_backup_evidence,
+                    operation_id="6" * 32,
+                    updated_at="2026-10-29T12:30:00Z",
+                    docker=docker,
+                    runner=update_runner,
+                    probe=lambda item: False,
+                    migration=migration,
+                    apply=True,
+                )
+            except UpdateError as error:
+                assert str(error) == "release-probe-failed"
+                assert error.receipt["result"] == "restore-required"
+                assert error.receipt["restore_required"] is True
+                assert error.receipt["service_state"] == "stopped"
+                assert error.receipt["migration"]["applied"] is True
+            else:
+                raise AssertionError("migrated data was silently code-rolled-back")
+            assert (local.instance_root / "releases/current").readlink() == Path(
+                release_v1_patch.release_id,
+            )
 
             public_model = json.loads(json.dumps(compose_model))
             public_model["services"]["app"]["ports"][0]["host_ip"] = "0.0.0.0"

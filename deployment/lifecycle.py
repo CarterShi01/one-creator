@@ -67,7 +67,12 @@ def plan_update(
         blockers.append("invalid-instance-state")
     current_version = state.get("current_version")
     current_format = state.get("data_format")
-    if current_version == release.version:
+    if (
+        current_version != current_release.version
+        or current_format != current_release.data_format
+    ):
+        blockers.append("current-release-state-mismatch")
+    if current_release.release_id == release.release_id:
         blockers.append("release-already-current")
     if not isinstance(current_format, int) or current_format < 1:
         blockers.append("invalid-current-data-format")

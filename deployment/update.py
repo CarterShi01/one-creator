@@ -1,0 +1,296 @@
+"""Guarded, receipt-producing update executor for one owned instance."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from deployment.compose import COMPOSE_PROJECT, command_prefix
+from deployment.executor import (
+    InstallError,
+    Probe,
+    Runner,
+    _invoke,
+    _probe,
+    _run,
+    validate_compose_model,
+)
+from deployment.instance import (
+    inspect_instance,
+    maintenance_lock,
+    stage_release,
+    switch_release,
+    write_receipt,
+)
+from deployment.lifecycle import STATE_SCHEMA, plan_update
+from deployment.model import build_plan
+from deployment.release import Release, load_release
+from deployment.signature import (
+    CERTIFICATE_IDENTITY,
+    CERTIFICATE_ISSUER,
+    SIGNATURE_SCHEMA,
+)
+
+UPDATE_RECEIPT_SCHEMA = "contextoctopus.update-receipt/1"
+MIGRATION_EVIDENCE_SCHEMA = "contextoctopus.migration-evidence/1"
+_OPERATION_ID = re.compile(r"[0-9a-f]{32}")
+
+Migration = Callable[[Release, Release], dict[str, Any]]
+
+
+class UpdateError(RuntimeError):
+    """The update was rejected or failed; receipt is safe product evidence."""
+
+    def __init__(self, message: str, receipt: dict[str, Any] | None = None):
+        super().__init__(message)
+        self.receipt = receipt
+
+
+def _signature_ok(signature: dict[str, Any], release: Release) -> bool:
+    return bool(
+        signature.get("schema") == SIGNATURE_SCHEMA
+        and signature.get("verified") is True
+        and signature.get("release_id") == release.release_id
+        and signature.get("manifest_sha256") == release.manifest_sha256
+        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
+        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
+    )
+
+
+def _runtime_environment(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except OSError as error:
+        raise UpdateError("runtime-environment-unavailable") from error
+    if not (
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.geteuid()
+        and info.st_nlink == 1
+        and stat.S_IMODE(info.st_mode) == 0o600
+    ):
+        raise UpdateError("runtime-environment-unsafe")
+
+
+def _compose(
+    runner: Runner,
+    command: Sequence[str],
+    cwd: Path,
+    failure: str,
+) -> None:
+    result = _invoke(runner, command, cwd, failure + "-execution-failed")
+    if result.returncode != 0:
+        raise UpdateError(failure)
+
+
+def _verify_staged_bundle(release: Release, signature: dict[str, Any]) -> None:
+    try:
+        digest = "sha256:" + hashlib.sha256(
+            (release.root / "release.sigstore.json").read_bytes(),
+        ).hexdigest()
+    except OSError as error:
+        raise UpdateError("staged-signature-bundle-unreadable") from error
+    if digest != signature.get("bundle_sha256"):
+        raise UpdateError("staged-signature-bundle-mismatch")
+
+
+def _probe_release(release: Release, probe: Probe) -> list[dict[str, Any]]:
+    evidence = [{"id": item["id"], "ok": bool(probe(item))} for item in release.probes]
+    if not all(item["ok"] for item in evidence):
+        raise UpdateError("release-probe-failed")
+    return evidence
+
+
+def _migration_evidence(
+    current: Release,
+    target: Release,
+    migration: Migration | None,
+) -> dict[str, Any] | None:
+    if current.data_format == target.data_format:
+        return None
+    if migration is None:
+        raise UpdateError("trusted-data-migration-unavailable")
+    try:
+        evidence = migration(current, target)
+    except Exception as error:
+        raise UpdateError("trusted-data-migration-failed") from error
+    expected = {
+        "schema": MIGRATION_EVIDENCE_SCHEMA,
+        "from_data_format": current.data_format,
+        "to_data_format": target.data_format,
+        "applied": True,
+    }
+    if evidence != expected:
+        raise UpdateError("trusted-data-migration-evidence-invalid")
+    return evidence
+
+
+def execute_update(
+    instance_root: Path,
+    release: Release,
+    signature: dict[str, Any],
+    backup_evidence: dict[str, Any],
+    *,
+    operation_id: str,
+    updated_at: str,
+    docker: Path,
+    runner: Runner = _run,
+    probe: Probe = _probe,
+    migration: Migration | None = None,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Apply one signed release; never execute release-provided hooks or shell."""
+    if apply is not True:
+        raise UpdateError("update-requires-apply")
+    if not _OPERATION_ID.fullmatch(operation_id):
+        raise UpdateError("invalid-update-operation-id")
+    if not isinstance(updated_at, str) or not updated_at.endswith("Z"):
+        raise UpdateError("update-time-must-be-utc")
+    if not _signature_ok(signature, release):
+        raise UpdateError("release-signature-not-verified")
+    if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
+        raise UpdateError("docker-path-must-be-absolute")
+
+    with maintenance_lock(instance_root):
+        instance = inspect_instance(instance_root)
+        current_id = instance.get("current_release_id")
+        if not isinstance(current_id, str):
+            raise UpdateError("current-release-unavailable")
+        current = load_release(instance_root / "releases" / current_id)
+        state = {
+            "schema": STATE_SCHEMA,
+            "current_version": current.version,
+            "data_format": current.data_format,
+        }
+        action = plan_update(
+            state,
+            current,
+            release,
+            signature_verified=True,
+            backup_evidence=backup_evidence,
+        )
+        if not action["allowed"]:
+            raise UpdateError("update-plan-blocked")
+        if current.data_format != release.data_format and migration is None:
+            raise UpdateError("trusted-data-migration-unavailable")
+        _runtime_environment(instance_root / "config" / "runtime.env")
+        staged_root = stage_release(instance_root, release, apply=True)
+        target = load_release(staged_root)
+        _verify_staged_bundle(target, signature)
+        placement = build_plan(instance["target"], instance_root)
+        target_prefix = command_prefix(docker, instance_root, target)
+        current_prefix = command_prefix(docker, instance_root, current)
+
+        rendered = _invoke(
+            runner,
+            (*target_prefix, "config", "--format", "json"),
+            target.root,
+            "compose-config-execution-failed",
+        )
+        if rendered.returncode != 0:
+            raise UpdateError("compose-config-failed")
+        try:
+            compose_model = json.loads(rendered.stdout)
+        except (ValueError, TypeError) as error:
+            raise UpdateError("compose-config-output-invalid") from error
+        try:
+            compose_evidence = validate_compose_model(compose_model, target, placement)
+        except InstallError as error:
+            raise UpdateError(str(error)) from error
+        _compose(
+            runner,
+            (*target_prefix, "pull", "--policy", "always"),
+            target.root,
+            "compose-pull-failed",
+        )
+
+        migration_attempted = False
+        migrated = False
+        migration_evidence = None
+        try:
+            _compose(runner, (*current_prefix, "down"), current.root, "current-compose-down-failed")
+            migration_attempted = current.data_format != target.data_format
+            migration_evidence = _migration_evidence(current, target, migration)
+            migrated = migration_evidence is not None
+            _compose(
+                runner,
+                (*target_prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
+                target.root,
+                "target-compose-up-failed",
+            )
+            probes = _probe_release(target, probe)
+        except UpdateError as failure:
+            try:
+                runner((*target_prefix, "down"), target.root)
+            except (OSError, subprocess.SubprocessError):
+                pass
+            rollback_started = False
+            restore_required = migrated or migration_attempted
+            if not restore_required:
+                try:
+                    rollback = runner(
+                        (*current_prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
+                        current.root,
+                    )
+                    rollback_started = rollback.returncode == 0
+                except (OSError, subprocess.SubprocessError):
+                    rollback_started = False
+            result = "restore-required" if restore_required else (
+                "rolled-back" if rollback_started else "rollback-failed"
+            )
+            receipt = {
+                "schema": UPDATE_RECEIPT_SCHEMA,
+                "ok": False,
+                "operation_id": operation_id,
+                "updated_at": updated_at,
+                "instance_id": instance["instance_id"],
+                "compose_project": COMPOSE_PROJECT,
+                "from_release_id": current.release_id,
+                "to_release_id": target.release_id,
+                "from_data_format": current.data_format,
+                "to_data_format": target.data_format,
+                "backup_capture_run_id": backup_evidence["capture_run_id"],
+                "migration": migration_evidence,
+                "result": result,
+                "failure": str(failure),
+                "service_state": "stopped" if restore_required else (
+                    "previous-release-started" if rollback_started else "unknown"
+                ),
+                "restore_required": restore_required,
+            }
+            write_receipt(
+                instance_root, f"update-{operation_id}.json", receipt, apply=True,
+            )
+            raise UpdateError(str(failure), receipt) from failure
+
+        pointer = switch_release(instance_root, target.release_id, apply=True)
+        receipt = {
+            "schema": UPDATE_RECEIPT_SCHEMA,
+            "ok": True,
+            "operation_id": operation_id,
+            "updated_at": updated_at,
+            "instance_id": instance["instance_id"],
+            "compose_project": COMPOSE_PROJECT,
+            "from_release_id": current.release_id,
+            "to_release_id": target.release_id,
+            "from_data_format": current.data_format,
+            "to_data_format": target.data_format,
+            "backup_capture_run_id": backup_evidence["capture_run_id"],
+            "migration": migration_evidence,
+            "result": "updated",
+            "compose": compose_evidence,
+            "probes": probes,
+            "release_pointer": {
+                "current": pointer["current"],
+                "previous": pointer["previous"],
+            },
+            "restore_required": False,
+        }
+        write_receipt(instance_root, f"update-{operation_id}.json", receipt, apply=True)
+        return receipt

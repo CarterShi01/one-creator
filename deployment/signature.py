@@ -98,6 +98,8 @@ def verify_release_signature(
         "schema": SIGNATURE_SCHEMA,
         "verified": result.returncode == 0,
         "reason": "verified" if result.returncode == 0 else "signature-invalid",
+        "release_id": release.release_id,
+        "manifest_sha256": release.manifest_sha256,
         "certificate_identity": CERTIFICATE_IDENTITY,
         "certificate_issuer": CERTIFICATE_ISSUER,
         "bundle_sha256": bundle_sha256,

@@ -112,6 +112,12 @@ instance/
 时，“回滚代码”不是数据回滚；系统必须停止并提示从更新前备份恢复到隔离目标，经验证后再切换。恢复永不
 覆盖当前 live root，先恢复到新目录并运行 owner verification 与最小业务探针。
 
+升级入口不接受调用方传入的 `backup_ok=true`。它只接受与当前不可变 release 绑定的产品收据：同一捕获批次
+必须覆盖 release 声明的全部 recovery owner，并且每个 owner 都要有独立的
+`decrypted-owner-verify` 成功回执。更新执行由实例维护锁串行化；目标 release 的 Compose、镜像摘要、签名和
+配置边界全部验证并拉取完成后才停止旧服务，健康探针通过后才移动 `current` 指针。release 不能携带脚本或
+迁移 hook；数据格式迁移只能由安装器内置、可测试的可信 adapter 执行。
+
 现有 `storage/owned_backup.py` 和 `ops/recovery/` 提供严格的 owner backup/verify/isolated restore 基础，
 产品部署层负责生成受控配置、协调停写窗口和把收据呈现给用户，不另写一个宽松的 tar 备份器。
 
@@ -124,6 +130,6 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 一键安装成功。
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
-`deployment/release.py:1`、`deployment/lifecycle.py:1`、
+`deployment/release.py:1`、`deployment/lifecycle.py:1`、`deployment/update.py:1`、
 `distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
 `ops/recovery/cli.py:1`。

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
 import shutil
 import stat
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +26,42 @@ _RECEIPT_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,95}\.json")
 
 class InstanceError(RuntimeError):
     """The requested instance mutation does not own a safe target."""
+
+
+@contextmanager
+def maintenance_lock(root: Path) -> Iterator[None]:
+    """Serialize lifecycle mutations without trusting a PID file."""
+    _real_private_directory(root)
+    state = root / "state"
+    _real_private_directory(state)
+    _load_marker(state / "instance.json")
+    path = state / "maintenance.lock"
+    flags = os.O_RDWR | os.O_CREAT
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except OSError as error:
+        raise InstanceError("maintenance lock cannot be opened") from error
+    try:
+        info = os.fstat(descriptor)
+        _require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600,
+            "maintenance lock ownership or mode is invalid",
+        )
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise InstanceError("another lifecycle operation is active") from error
+        yield
+    finally:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
 
 def _require(condition: bool, message: str) -> None:

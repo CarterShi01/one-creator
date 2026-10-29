@@ -167,6 +167,8 @@ def execute_install(
     if not (
         signature.get("schema") == SIGNATURE_SCHEMA
         and signature.get("verified") is True
+        and signature.get("release_id") == release.release_id
+        and signature.get("manifest_sha256") == release.manifest_sha256
         and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
         and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
     ):

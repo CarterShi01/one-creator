@@ -65,6 +65,15 @@ scoped `down` on failed startup; it never invokes a shell, arbitrary release
 hook, global prune or build. The public `install` command remains gated until a
 real Personal runtime passes this engine end to end.
 
+`deployment/update.py` uses the same closed Compose policy under a single
+instance maintenance lock. It stops the current release only after target
+validation and pull. Same-format startup/probe failure restarts the previous
+release; after a trusted in-process data migration has been attempted, failure
+leaves services stopped and writes `restore-required` evidence. A release can
+never supply a shell command or migration hook. Until a compiled, trusted
+Personal migration adapter exists, data-format-changing updates fail before the
+maintenance window begins.
+
 The recommended-cloud path starts with a provider-hosted DigitalOcean
 Marketplace checkout. The user pays DigitalOcean directly and ContextOctopus
 does not receive a cloud API token. The Marketplace image will contain Docker,
