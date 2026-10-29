@@ -155,6 +155,8 @@ enforces duplicate-key rejection, safe real files, size limits, byte digests,
 product-loopback-only `8787` probe URLs without query/fragment, and cross-field
 recovery rules that JSON Schema alone does not prove. A signed release still
 cannot turn readiness checks into requests to another host-local service.
+Image, probe and recovery-owner counts are bounded before pull or probe work is
+planned.
 Before Compose receives the file, the loader also rejects `include`,
 `extends`, `env_file`, `label_file` and service/top-level config or secret file
 inputs. Rendered-model validation remains a second gate, so Compose cannot read

@@ -191,7 +191,10 @@ def load_release(root: Path) -> Release:
     _validate_compose_source(compose_path)
 
     images = document["images"]
-    _require(isinstance(images, list) and images, "at least one image is required")
+    _require(
+        isinstance(images, list) and 1 <= len(images) <= 64,
+        "release requires between one and 64 images",
+    )
     image_names: set[str] = set()
     normalized_images = []
     for image in images:
@@ -218,7 +221,10 @@ def load_release(root: Path) -> Release:
         normalized_images.append({"name": image["name"], "reference": reference})
 
     probes = document["probes"]
-    _require(isinstance(probes, list) and probes, "at least one probe is required")
+    _require(
+        isinstance(probes, list) and 1 <= len(probes) <= 32,
+        "release requires between one and 32 probes",
+    )
     probe_ids: set[str] = set()
     normalized_probes = []
     for probe in probes:
@@ -266,7 +272,7 @@ def load_release(root: Path) -> Release:
     owners = recovery["owners"]
     _require(
         isinstance(owners, list)
-        and owners
+        and 1 <= len(owners) <= len(SUPPORTED_RECOVERY_OWNERS)
         and len(owners) == len(set(owners))
         and all(isinstance(owner, str) and _ID.fullmatch(owner) for owner in owners),
         "invalid recovery owners",
