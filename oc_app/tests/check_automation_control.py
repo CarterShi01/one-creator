@@ -19,10 +19,15 @@ class Team:
 
     @staticmethod
     def resolve_assignment(project, assignee):
-        if project != "demo" or assignee != "pi-operator":
+        profiles = {
+            "pi-operator": {"hand": "pi", "compatible_harnesses": ["pi"]},
+            "codex-operator": {
+                "hand": "codex", "compatible_harnesses": ["codex"],
+            },
+        }
+        if project != "demo" or assignee not in profiles:
             raise ValueError("unknown Team assignment")
-        return {"profile": {"name": assignee, "hand": "pi",
-                            "compatible_harnesses": ["pi"]}}
+        return {"profile": {"name": assignee, **profiles[assignee]}}
 
 
 class Workspaces:
@@ -118,6 +123,10 @@ def main() -> int:
             "agent://pi-other": {"ref": "pi-other", "harness": "pi"},
             "agent://codex-only": {"ref": "codex-only", "harness": "codex"},
         }[ref]
+        codex = app.update_runner(
+            "beijing-codex", unavailable["revision"], status="enabled",
+        )["runner"]
+        assert codex["status"] == "enabled"
         policy = app.set_project_policy(
             project="demo", enabled=True, max_concurrency=3,
             default_runner_ref="beijing-pi",
@@ -130,6 +139,13 @@ def main() -> int:
         resolved = app.resolve_task_runner("demo", "pi-operator", "pi")
         assert resolved.runner_ref == "beijing-pi"
         assert resolved.workspace.machine_ref == "machine://beijing"
+        # An explicit Task Hand selects that Hand's unique Runner even when the
+        # Project default points at another Hand. The default is only the route
+        # for Tasks without an explicit Hand.
+        codex_resolved = app.resolve_task_runner(
+            "demo", "codex-operator", "codex",
+        )
+        assert codex_resolved.runner_ref == "beijing-codex"
         try:
             app.resolve_task_runner("demo", "pi-operator", "codex")
         except RuntimeError as error:
@@ -140,7 +156,7 @@ def main() -> int:
         try:
             app.resolve_task_runner("demo", "pi-operator", "pi")
         except RuntimeError as error:
-            assert "no configured execution slot" in str(error)
+            assert "no enabled 'pi' execution slot" in str(error)
         else:
             raise AssertionError("Runner on a Machine without the Project was selected")
         identity["founder"] = False

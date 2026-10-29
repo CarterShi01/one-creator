@@ -199,12 +199,20 @@ class AutomationControlApplication:
             row for row in self.repository.runners()
             if row.status == "enabled" and row.machine_ref == workspace.machine_ref
             and (not task_hand or row.hand == task_hand)
-            and (not policy.default_runner_ref or row.runner_ref == policy.default_runner_ref)
+            and (
+                bool(task_hand)
+                or not policy.default_runner_ref
+                or row.runner_ref == policy.default_runner_ref
+            )
         ]
         if not candidates:
-            expected = (f"configured execution slot {policy.default_runner_ref!r}"
-                        if policy.default_runner_ref else
-                        f"enabled execution slot on {workspace.machine_ref}")
+            expected = (
+                f"enabled {task_hand!r} execution slot on {workspace.machine_ref}"
+                if task_hand else
+                f"configured execution slot {policy.default_runner_ref!r}"
+                if policy.default_runner_ref else
+                f"enabled execution slot on {workspace.machine_ref}"
+            )
             raise RuntimeError(
                 f"no {expected} is available for Project {slug!r}"
             )
