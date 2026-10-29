@@ -29,6 +29,7 @@ from deployment.backup import (
     BACKUP_ATTEMPT_SCHEMA,
     WRITER_MAINTENANCE_SCHEMA,
     BackupError,
+    backup_plan,
     execute_backup,
 )
 from deployment.config import (
@@ -88,7 +89,12 @@ from deployment.recovery import (
     validate_recovery_bindings,
 )
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
-from deployment.restore import RESTORE_RECEIPT_SCHEMA, RestoreError, execute_restore
+from deployment.restore import (
+    RESTORE_RECEIPT_SCHEMA,
+    RestoreError,
+    execute_restore,
+    restore_plan,
+)
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
     CERTIFICATE_ISSUER,
@@ -513,12 +519,12 @@ def main() -> int:
         bindings = validate_recovery_bindings(ROOT)
         assert bindings["ok"] is True
         assert set(bindings["checks"]) == {"oc-owned", "notebook-dr", "openviking-content"}
-        backup_plan = plan_backup(release_v1, root / "private-recovery.json")
-        assert backup_plan["schema"] == RECOVERY_PLAN_SCHEMA
-        assert backup_plan["allowed"] is True
-        assert backup_plan["automatic_resume"] is False
-        assert backup_plan["complete_instance_checkpoint"] is False
-        assert [job["id"] for job in backup_plan["jobs"]] == [
+        recovery_plan = plan_backup(release_v1, root / "private-recovery.json")
+        assert recovery_plan["schema"] == RECOVERY_PLAN_SCHEMA
+        assert recovery_plan["allowed"] is True
+        assert recovery_plan["automatic_resume"] is False
+        assert recovery_plan["complete_instance_checkpoint"] is False
+        assert [job["id"] for job in recovery_plan["jobs"]] == [
             "oc-owned", "openviking-content",
         ]
         capture_receipt, verification_receipts = _recovery_receipts(release_v1)
@@ -875,6 +881,22 @@ def main() -> int:
             recovery_config = root / "private-recovery-config.json"
             recovery_config.write_text("{}", encoding="utf-8")
             recovery_config.chmod(0o600)
+            gated_backup_plan = backup_plan(
+                local.instance_root, recovery_config, ROOT,
+            )
+            assert gated_backup_plan["allowed"] is False
+            assert gated_backup_plan["apply_available"] is False
+            assert gated_backup_plan["blockers"] == [
+                "trusted-writer-maintenance-unavailable",
+            ]
+            enabled_backup_plan = backup_plan(
+                local.instance_root,
+                recovery_config,
+                ROOT,
+                writer_maintenance_available=True,
+            )
+            assert enabled_backup_plan["allowed"] is True
+            assert enabled_backup_plan["instance_id"] == "d" * 32
             maintenance_calls = []
 
             def maintenance(action, instance, release, operation_id):
@@ -1055,6 +1077,17 @@ def main() -> int:
                 "oc-owned", "openviking-content",
             ]
             assert all("/" not in row["target"] for row in restored["owners"])
+            planned_restore = restore_plan(
+                local.instance_root,
+                recovery_config,
+                ROOT,
+                executed_backup,
+            )
+            assert planned_restore["allowed"] is True
+            assert planned_restore["target"] == "new-instance-owned-isolated-directory"
+            assert planned_restore["overwrites_live_root"] is False
+            assert planned_restore["starts_business_services"] is False
+            assert planned_restore["cutover_included"] is False
 
             def failed_restore_runner(command, cwd):
                 owner = command[command.index("--job") + 1]

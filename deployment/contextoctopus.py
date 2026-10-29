@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from deployment.backup import BackupError, backup_plan
 from deployment.config import ConfigError, load_config
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
@@ -28,6 +29,7 @@ from deployment.owner import OwnerBootstrapError, execute_owner_link, owner_link
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
+from deployment.restore import RestoreError, execute_restore, restore_plan
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
 from deployment.update import UpdateError, execute_update
@@ -76,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "update", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "update", "backup", "restore", "status", "diagnostics", "handoff",
             "owner-link", "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
@@ -85,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--backup-evidence", type=Path)
+    parser.add_argument("--recovery-config", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
     parser.add_argument("--hostname")
@@ -128,6 +131,70 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "backup":
+        if args.recovery_config is None:
+            parser.error("backup requires --recovery-config")
+        try:
+            document = backup_plan(instance_root, args.recovery_config, ROOT)
+        except (BackupError, ReleaseError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.recovery-plan/1",
+                "action": "backup",
+                "allowed": False,
+                "blockers": [str(error)],
+            }
+        if args.apply:
+            document = {
+                **document,
+                "allowed": False,
+                "apply_available": False,
+                "blockers": list(dict.fromkeys([
+                    *document.get("blockers", []),
+                    "trusted-writer-maintenance-unavailable",
+                ])),
+            }
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed") is True else 1
+    if args.command == "restore":
+        if args.recovery_config is None or args.backup_evidence is None:
+            parser.error("restore requires --recovery-config and --backup-evidence")
+        try:
+            instance = inspect_instance(instance_root)
+            current_id = instance.get("current_release_id")
+            if not isinstance(current_id, str):
+                raise RestoreError("current-release-unavailable")
+            current = load_release(instance_root / "releases" / current_id)
+            evidence = load_backup_evidence(
+                args.backup_evidence,
+                current,
+                instance_id=instance["instance_id"],
+            )
+            document = restore_plan(
+                instance_root, args.recovery_config, ROOT, evidence,
+            )
+            if args.apply:
+                if not document["allowed"]:
+                    raise RestoreError("restore-plan-blocked")
+                restored_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+                document = execute_restore(
+                    instance_root,
+                    args.recovery_config,
+                    ROOT,
+                    evidence,
+                    operation_id=secrets.token_hex(16),
+                    restored_at=restored_at,
+                    apply=True,
+                )
+        except (RecoveryEvidenceError, ReleaseError, RestoreError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.restore-result/1",
+                "ok": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
     if args.command == "update":
         if args.release_dir is None or args.backup_evidence is None:
             parser.error("update requires --release-dir and --backup-evidence")

@@ -35,6 +35,50 @@ class RestoreError(RuntimeError):
         self.receipt = receipt
 
 
+def restore_plan(
+    instance_root: Path,
+    recovery_config: Path,
+    repository_root: Path,
+    backup_evidence: dict[str, Any],
+) -> dict[str, Any]:
+    """Plan a same-release restore into a new isolated target."""
+    instance = inspect_instance(instance_root)
+    current_id = instance.get("current_release_id")
+    if not isinstance(current_id, str):
+        raise RestoreError("current-release-unavailable")
+    release = load_release(instance_root / "releases" / current_id)
+    state = {
+        "schema": STATE_SCHEMA,
+        "instance_id": instance["instance_id"],
+        "current_version": release.version,
+        "data_format": release.data_format,
+    }
+    document = plan_restore(
+        state,
+        release,
+        backup_evidence=backup_evidence,
+        target_absent=True,
+    )
+    blockers = list(document["blockers"])
+    try:
+        _private_file(recovery_config)
+    except RestoreError as error:
+        blockers.append(str(error))
+    if not repository_root.is_absolute() or not validate_recovery_bindings(repository_root)["ok"]:
+        blockers.append("trusted-recovery-engine-unavailable")
+    blockers = list(dict.fromkeys(blockers))
+    return {
+        **document,
+        "instance_id": instance["instance_id"],
+        "release_id": release.release_id,
+        "recovery_config": str(recovery_config),
+        "allowed": not blockers,
+        "blockers": blockers,
+        "target": "new-instance-owned-isolated-directory",
+        "cutover_included": False,
+    }
+
+
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     environment = {
         name: os.environ[name]

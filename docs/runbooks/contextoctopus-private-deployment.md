@@ -84,11 +84,13 @@ SHA-256、执行同一个 `install --target recommended-cloud`；不使用 `get.
 - `diagnostics`：汇总 release 指针、运行状态、磁盘余量和收据 allow-list；不读取日志、配置值或任意扩展字段，
   不自动上传。
 - `backup`：可信 writer adapter 真实暂停并 drain，固定调用现有 recovery owner，逐 owner 取回、解密并校验，
-  恢复 writer 后才生成绑定 instance/release/operation 的绿色证据。
+  恢复 writer 后才生成绑定 instance/release/operation 的绿色证据。当前 CLI 能展示并验证完整计划，但
+  `--apply` 明确阻断在尚未实现的 Personal writer adapter，不接受人工勾选替代。
 - `update`：签名 + doctor + 当前实例备份证据 + pull 完成后才停旧服务。相同 data format 失败会重新启动并探测
   旧 release；旧探针未通过就标 `rollback-failed`。
 - `restore`：每个 owner 恢复到全新隔离目录。owner 全绿仍为 `business_probes=not-run`、
-  `cutover_allowed=false`；不能覆盖 live root 或自动切流。
+  `cutover_allowed=false`；不能覆盖 live root 或自动切流。CLI 默认只计划，显式 `--apply` 才会调用固定 recovery
+  argv 写入实例自有隔离目录。
 
 ## 当前可以验收与不能声称的内容
 

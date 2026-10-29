@@ -39,6 +39,39 @@ class BackupError(RuntimeError):
     """Backup orchestration failed without exposing subprocess output."""
 
 
+def backup_plan(
+    instance_root: Path,
+    recovery_config: Path,
+    repository_root: Path,
+    *,
+    writer_maintenance_available: bool = False,
+) -> dict[str, Any]:
+    """Plan current-instance backup and expose every missing trusted adapter."""
+    instance = inspect_instance(instance_root)
+    current_id = instance.get("current_release_id")
+    if not isinstance(current_id, str):
+        raise BackupError("current-release-unavailable")
+    release = load_release(instance_root / "releases" / current_id)
+    document = plan_backup(release, recovery_config)
+    blockers = list(document["blockers"])
+    try:
+        _private_file(recovery_config)
+    except BackupError as error:
+        blockers.append(str(error))
+    if not repository_root.is_absolute() or not validate_recovery_bindings(repository_root)["ok"]:
+        blockers.append("trusted-recovery-engine-unavailable")
+    if not writer_maintenance_available:
+        blockers.append("trusted-writer-maintenance-unavailable")
+    blockers = list(dict.fromkeys(blockers))
+    return {
+        **document,
+        "instance_id": instance["instance_id"],
+        "allowed": not blockers,
+        "blockers": blockers,
+        "apply_available": not blockers,
+    }
+
+
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     environment = {
         name: os.environ[name]

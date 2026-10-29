@@ -23,6 +23,14 @@ python3 deployment/contextoctopus.py update \
   --release-dir /absolute/path/to/release \
   --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
 # Update is also plan-only unless --apply is explicit.
+python3 deployment/contextoctopus.py backup \
+  --instance-root /srv/contextoctopus \
+  --recovery-config /absolute/path/to/recovery-config.json
+python3 deployment/contextoctopus.py restore \
+  --instance-root /srv/contextoctopus \
+  --recovery-config /absolute/path/to/recovery-config.json \
+  --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
+# Restore is plan-only unless --apply is explicit. Backup apply remains gated.
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
@@ -64,6 +72,16 @@ same-data-format update. A data-format change remains blocked before downtime
 until the Personal runtime ships its compiled trusted migration adapter. Every
 target release must first validate the canonical private config against its own
 schema, before Compose pull or service downtime.
+
+`backup` now exposes the current release's exact owner plan and validates the
+owner-only recovery config plus the fixed recovery recipes. Its apply gate is
+deliberately closed until the Personal runtime supplies a compiled adapter that
+can prove every writer is paused and drained; the CLI does not turn a checkbox
+into source-stopped evidence. `restore` accepts only the resulting
+instance-and-release-bound evidence. It is dry-first and `--apply` can restore
+each owner into a new private isolated directory through fixed trusted argv.
+Even a green restore does not overwrite live data, start services or permit
+cutover; owner-specific business probes remain a separate release blocker.
 
 `handoff` is available only for a ready, identity-matching instance. It emits
 the existing OC Client `connect` argv and an endpoint, never a shell string,
