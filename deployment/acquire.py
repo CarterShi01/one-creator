@@ -7,8 +7,12 @@ import shutil
 import stat
 import tarfile
 import tempfile
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urlsplit
 
 from deployment.release import Release, load_release
 from deployment.signature import Runner, verify_release_signature
@@ -18,9 +22,32 @@ _MAX_MEMBER_BYTES = 16 * 1024 * 1024
 _MAX_TOTAL_BYTES = 32 * 1024 * 1024
 _MAX_MEMBERS = 32
 
+Opener = Callable[..., Any]
+
 
 class AcquisitionError(RuntimeError):
     """Release material was unsafe, invalid or not trusted."""
+
+
+def _release_url(value: str) -> str:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as error:
+        raise AcquisitionError("release URL is invalid") from error
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or not parsed.path
+        or any(character in value for character in ("\n", "\r"))
+        or (port is not None and not 1 <= port <= 65535)
+    ):
+        raise AcquisitionError("release URL must be credential-free HTTPS without query")
+    return value
 
 
 def _private_parent(path: Path) -> None:
@@ -174,3 +201,83 @@ def acquire_release_archive(
     finally:
         if not committed:
             shutil.rmtree(staging, ignore_errors=True)
+
+
+def acquire_release_url(
+    url: str,
+    destination: Path,
+    *,
+    cosign: Path,
+    signature_runner: Runner,
+    opener: Opener = urllib.request.urlopen,
+    apply: bool = False,
+) -> tuple[Release, dict[str, Any]]:
+    """Download a bounded public HTTPS archive, then use the local trust gate."""
+    if apply is not True:
+        raise AcquisitionError("release acquisition requires apply")
+    source = _release_url(url)
+    if not destination.is_absolute() or destination == Path("/"):
+        raise AcquisitionError("release destination must be absolute and non-root")
+    _private_parent(destination.parent)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=".contextoctopus-download-",
+        suffix=".tar",
+        dir=destination.parent,
+    )
+    temporary = Path(temporary_name)
+    try:
+        os.fchmod(descriptor, 0o600)
+        request = urllib.request.Request(
+            source,
+            headers={"User-Agent": "ContextOctopus-Installer/1"},
+            method="GET",
+        )
+        try:
+            response = opener(request, timeout=60)
+        except (OSError, urllib.error.URLError) as error:
+            raise AcquisitionError("release download failed") from error
+        try:
+            _release_url(response.geturl())
+            length_value = response.headers.get("Content-Length")
+            content_length = None
+            if length_value is not None:
+                try:
+                    content_length = int(length_value)
+                except (TypeError, ValueError) as error:
+                    raise AcquisitionError("release download length is invalid") from error
+                if content_length < 0 or content_length > _MAX_ARCHIVE_BYTES:
+                    raise AcquisitionError("release download is too large")
+            total = 0
+            with os.fdopen(descriptor, "wb", closefd=False) as output:
+                while True:
+                    block = response.read(1024 * 1024)
+                    if not block:
+                        break
+                    total += len(block)
+                    if total > _MAX_ARCHIVE_BYTES:
+                        raise AcquisitionError("release download exceeds the limit")
+                    output.write(block)
+                output.flush()
+                os.fsync(output.fileno())
+            if not total:
+                raise AcquisitionError("release download is empty")
+            if content_length is not None and total != content_length:
+                raise AcquisitionError("release download length does not match the response")
+        finally:
+            response.close()
+        os.close(descriptor)
+        descriptor = -1
+        return acquire_release_archive(
+            temporary,
+            destination,
+            cosign=cosign,
+            signature_runner=signature_runner,
+            apply=True,
+        )
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass

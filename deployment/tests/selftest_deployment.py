@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import subprocess
 import sys
@@ -19,7 +20,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from deployment import contextoctopus
-from deployment.acquire import AcquisitionError, acquire_release_archive
+from deployment.acquire import (
+    AcquisitionError,
+    acquire_release_archive,
+    acquire_release_url,
+)
 from deployment.backup import (
     WRITER_MAINTENANCE_SCHEMA,
     BackupError,
@@ -421,6 +426,50 @@ def main() -> int:
         assert acquired_release.release_id == release_v1.release_id
         assert acquired_signature["verified"] is True
         assert acquired_release.root == root / "acquired-release"
+        archive_bytes = release_archive.read_bytes()
+
+        class DownloadResponse(io.BytesIO):
+            def __init__(self, content, final_url):
+                super().__init__(content)
+                self.headers = {"Content-Length": str(len(content))}
+                self._final_url = final_url
+
+            def geturl(self):
+                return self._final_url
+
+        def release_opener(request, timeout):
+            assert request.full_url == "https://releases.contextoctopus.com/personal.tar"
+            assert timeout == 60
+            return DownloadResponse(archive_bytes, request.full_url)
+
+        downloaded_release, downloaded_signature = acquire_release_url(
+            "https://releases.contextoctopus.com/personal.tar",
+            root / "downloaded-release",
+            cosign=cosign,
+            signature_runner=signature_runner,
+            opener=release_opener,
+            apply=True,
+        )
+        assert downloaded_release.release_id == release_v1.release_id
+        assert downloaded_signature["verified"] is True
+
+        def downgraded_opener(request, timeout):
+            return DownloadResponse(archive_bytes, "http://releases.example/personal.tar")
+
+        try:
+            acquire_release_url(
+                "https://releases.contextoctopus.com/personal.tar",
+                root / "downgraded-release",
+                cosign=cosign,
+                signature_runner=signature_runner,
+                opener=downgraded_opener,
+                apply=True,
+            )
+        except AcquisitionError as error:
+            assert "credential-free HTTPS" in str(error)
+        else:
+            raise AssertionError("HTTPS-to-HTTP release redirect was accepted")
+        assert not (root / "downgraded-release").exists()
         malicious_archive = root / "malicious-release.tar.gz"
         with tarfile.open(malicious_archive, mode="w:gz") as package:
             package.add(
