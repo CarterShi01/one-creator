@@ -15,6 +15,7 @@ patches:
   - hands/providers/omnigent/patches/0009-use-canonical-session-id-in-executor-adapter.patch
   - hands/providers/omnigent/patches/0010-export-copilot-auth-token-to-win32.patch
   - hands/providers/omnigent/patches/0011-translate-claude-bundle-path-for-win32.patch
+  - hands/providers/omnigent/patches/0012-expose-claude-bundle-to-linux-sandbox.patch
 short_commit: fc89a3ba3
 package_version: 0.14.0
 license: Apache-2.0
