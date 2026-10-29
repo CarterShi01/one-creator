@@ -19,6 +19,8 @@ python3 deployment/contextoctopus.py acquire-release \
   --release-destination /absolute/private/cache/personal-release
 # Offline uses --release-archive instead. Acquisition is dry unless --apply.
 python3 deployment/contextoctopus.py doctor --target local
+python3 deployment/contextoctopus.py doctor --target local \
+  --release-dir /absolute/path/to/acquired-release
 python3 deployment/contextoctopus.py install --target local \
   --release-dir /absolute/path/to/release --config /absolute/path/to/private-config.json
 # The command above is plan-only. Add --apply only after reviewing it.
@@ -58,7 +60,11 @@ python3 deployment/contextoctopus.py ingress-plan --target existing-server \
   --hostname octopus.example.com
 ```
 
-`plan` is declarative and `doctor` is read-only. The JSON forms are stable
+`plan` is declarative and `doctor` is read-only. Without `--release-dir`, doctor
+reports host readiness separately from the expected `not-supplied` release
+gate. With a release directory, it validates the closed manifest and fixed
+Sigstore identity, distinguishing an invalid/untrusted package from a trusted
+install candidate. The JSON forms are stable
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.

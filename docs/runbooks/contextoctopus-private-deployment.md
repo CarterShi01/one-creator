@@ -45,7 +45,8 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
 1. 官网显示 Docker Desktop/Engine 前置条件。Linux 与 macOS 原生支持；Windows 走 WSL2 内的 Linux 安装器，
    不宣称当前 POSIX ownership/lock 实现支持 Windows 原生 Python。
 2. 安装器运行 `plan --target local` 和 `doctor --target local`。只读展示 CPU、内存、磁盘、Docker/Compose、
-   loopback 端口和实例目录；不自动安装 Docker，不修改防火墙。
+   loopback 端口和实例目录；不自动安装 Docker，不修改防火墙。取得 release 后再以 `--release-dir` 运行同一
+   doctor，明确区分 not-supplied、release-invalid、signature-invalid 与 trusted，而不是把所有失败都写成“未发布”。
 3. `acquire-release` 先 dry-run，再从无凭据 HTTPS URL 或离线包进入同一签名 gate；校验固定 CI 身份后才原子
    落到私有 cache。用户 review 后 `install ... --apply`。所有端口只绑定 loopback，所有持久数据只进入显式实例根。
 4. 实例 ready 后先 dry-run `owner-link --endpoint http://127.0.0.1:8787`，再显式 `--apply`。终端只显示一次

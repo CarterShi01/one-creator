@@ -162,6 +162,7 @@ def run_doctor(
     runner: Runner = _run,
     port_checker: Callable[[str, int], bool] = _port_is_free,
     release_available: bool = False,
+    release_reason: str | None = None,
 ) -> dict:
     """Return a redacted report. No check mutates host or instance state."""
     checks: list[Check] = []
@@ -340,13 +341,22 @@ def run_doctor(
             "Review the generated reverse-proxy snippet before changing the existing edge." if occupied else None,
         ))
 
+    release_state = "trusted" if release_available else (release_reason or "not-supplied")
     checks.append(Check(
         "personal-release",
         "pass" if release_available else "fail",
-        "A Personal release is available." if release_available else "The Personal runtime release is not published yet.",
-        "available" if release_available else "not-published",
-        "signed contextoctopus.release/1",
-        None if release_available else "Complete the Personal runtime and signed image release gate; do not install the operator core stack.",
+        (
+            "A trusted Personal release was supplied."
+            if release_available
+            else "No trusted Personal release was supplied."
+        ),
+        release_state,
+        "trusted signed contextoctopus.release/1",
+        (
+            None
+            if release_available
+            else "Acquire or select a Personal release, then rerun doctor with --release-dir."
+        ),
     ))
 
     failures = [check.id for check in checks if check.status == "fail"]

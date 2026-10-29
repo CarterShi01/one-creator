@@ -452,7 +452,11 @@ def main(argv: list[str] | None = None) -> int:
                 "reason": str(error),
             }, indent=2, sort_keys=True))
             return 1
-        doctor = run_doctor(plan, release_available=signature.get("verified") is True)
+        doctor = run_doctor(
+            plan,
+            release_available=signature.get("verified") is True,
+            release_reason=str(signature.get("reason") or "signature-not-verified"),
+        )
         action = plan_install(
             plan,
             doctor,
@@ -493,7 +497,23 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
 
-    document = run_doctor(plan)
+    release_available = False
+    release_reason = "not-supplied"
+    if args.release_dir is not None:
+        try:
+            selected_release = load_release(args.release_dir)
+            selected_signature = verify_release_signature(selected_release)
+            release_available = selected_signature.get("verified") is True
+            release_reason = str(
+                selected_signature.get("reason") or "signature-not-verified",
+            )
+        except ReleaseError:
+            release_reason = "release-invalid"
+    document = run_doctor(
+        plan,
+        release_available=release_available,
+        release_reason=release_reason,
+    )
     print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_doctor(document))
     return 0 if document["install_ready"] else 1
 

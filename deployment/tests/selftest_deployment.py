@@ -762,6 +762,10 @@ def main() -> int:
             assert healthy["host_ready"] is True
             assert healthy["install_ready"] is True
             assert healthy["failures"] == []
+            trusted_release_check = next(
+                check for check in healthy["checks"] if check["id"] == "personal-release"
+            )
+            assert trusted_release_check["observed"] == "trusted"
             project_check = next(
                 check for check in healthy["checks"] if check["id"] == "compose-project-name"
             )
@@ -778,6 +782,18 @@ def main() -> int:
             )
             assert cloud_doctor["target"] == "recommended-cloud"
             assert cloud_ports == [("0.0.0.0", 443)]
+            unsigned_doctor = run_doctor(
+                local,
+                runner=runner,
+                port_checker=lambda host, port: True,
+                release_reason="signature-invalid",
+            )
+            unsigned_release_check = next(
+                check
+                for check in unsigned_doctor["checks"]
+                if check["id"] == "personal-release"
+            )
+            assert unsigned_release_check["observed"] == "signature-invalid"
             install = plan_install(local, healthy, release_v1, signature_verified=True)
             assert install["allowed"] is True
             assert install["steps"][-1] == "offer-agent-connection"
@@ -1674,6 +1690,24 @@ def main() -> int:
                 "target": "local",
                 "instance_root": str(planned_root),
             }
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ) as doctor_call, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "doctor",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["install_ready"] is True
+                assert doctor_call.call_args.kwargs == {
+                    "release_available": True,
+                    "release_reason": "verified",
+                }
             private_config.chmod(0o600)
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",
