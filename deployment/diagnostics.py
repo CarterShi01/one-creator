@@ -69,6 +69,7 @@ def _receipt_summaries(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
         }
         allowed = {
             "operation_id", "installed_at", "updated_at", "verified_at",
+            "restored_at",
             "release_id", "from_release_id", "to_release_id", "result",
             "restore_required", "capture_run_id",
         }

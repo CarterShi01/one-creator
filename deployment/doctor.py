@@ -14,6 +14,7 @@ from pathlib import Path
 
 from deployment.compose import COMPOSE_PROJECT
 from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
+from deployment.platforms import normalize_architecture
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 GIB = 1024 ** 3
@@ -38,13 +39,7 @@ def _safe_run(runner: Runner, command: Sequence[str]) -> subprocess.CompletedPro
 
 
 def _machine() -> str:
-    value = platform.machine().lower()
-    return {
-        "x86_64": "amd64",
-        "amd64": "amd64",
-        "aarch64": "arm64",
-        "arm64": "arm64",
-    }.get(value, value)
+    return normalize_architecture(platform.machine())
 
 
 def _memory_bytes() -> int | None:

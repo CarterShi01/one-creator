@@ -23,6 +23,7 @@ from deployment.instance import (
 )
 from deployment.lifecycle import plan_install
 from deployment.model import DeploymentPlan
+from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -284,6 +285,8 @@ def execute_install(
         raise InstallError("install-plan-blocked")
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
         raise InstallError("docker-path-must-be-absolute")
+    if current_architecture() not in release.architectures:
+        raise InstallError("release-does-not-support-host-architecture")
 
     user_environment = load_config(private_config, release)
     environment = {

@@ -31,6 +31,7 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_update
 from deployment.model import build_plan
+from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -156,6 +157,8 @@ def execute_update(
         raise UpdateError("release-signature-not-verified")
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
         raise UpdateError("docker-path-must-be-absolute")
+    if current_architecture() not in release.architectures:
+        raise UpdateError("release-does-not-support-host-architecture")
 
     with maintenance_lock(instance_root):
         instance = inspect_instance(instance_root)

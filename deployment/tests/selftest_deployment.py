@@ -648,6 +648,27 @@ def main() -> int:
             assert receipt["agent_connection"] == "not-started"
             assert receipt["signature_identity"] == CERTIFICATE_IDENTITY
             assert install_lock_observed == ["another lifecycle operation is active"]
+            with mock.patch(
+                "deployment.executor.current_architecture", return_value="s390x",
+            ):
+                try:
+                    execute_install(
+                        local,
+                        healthy,
+                        release_v1,
+                        verified_signature,
+                        private_config=private_config,
+                        instance_id="d" * 32,
+                        installed_at="2026-10-29T11:00:00Z",
+                        docker=docker,
+                        runner=install_runner,
+                        probe=lambda item: True,
+                        apply=True,
+                    )
+                except InstallError as error:
+                    assert str(error) == "release-does-not-support-host-architecture"
+                else:
+                    raise AssertionError("unsupported release architecture was installed")
             assert (local.instance_root / "releases/current").readlink() == Path(release_v1.release_id)
             assert (local.instance_root / "config/runtime.env").stat().st_mode & 0o777 == 0o600
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
@@ -754,6 +775,30 @@ def main() -> int:
             assert not (local.instance_root / "state/receipts" / (
                 "backup-" + "8" * 32 + ".json"
             )).exists()
+            partial_pause_calls = []
+
+            def partial_pause(action, instance, release, operation_id):
+                partial_pause_calls.append(action)
+                if action == "enter":
+                    raise RuntimeError("fixture partial pause")
+                return maintenance(action, instance, release, operation_id)
+
+            try:
+                execute_backup(
+                    local.instance_root,
+                    recovery_config,
+                    ROOT,
+                    operation_id="f" * 32,
+                    verified_at="2026-10-29T11:47:00Z",
+                    maintenance=partial_pause,
+                    runner=recovery_runner,
+                    apply=True,
+                )
+            except BackupError as error:
+                assert str(error) == "writers-pause-failed"
+            else:
+                raise AssertionError("partial writer pause was reported successful")
+            assert partial_pause_calls == ["enter", "exit"]
 
             def restore_runner(command, cwd):
                 assert cwd == ROOT

@@ -137,11 +137,11 @@ def execute_backup(
         primary_error: BackupError | None = None
         evidence: dict[str, Any] | None = None
         try:
+            entered = True
             try:
                 paused = maintenance("enter", instance, release, operation_id)
             except Exception as error:
                 raise BackupError("writers-pause-failed") from error
-            entered = True
             _maintenance(
                 paused,
                 state="paused-and-drained",
