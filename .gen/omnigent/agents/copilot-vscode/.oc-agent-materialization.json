@@ -4,11 +4,11 @@
   "canonical_sha256": "026820f7ef29d714c8675e6128ab03fb22a3a8d98d8497a6f01f21f25940b56e",
   "generated_files": {
     "INSTRUCTIONS.md": "e2b50a744947730cbe30caa4bf967fd5e84effd2a934e6f8974751ad76203251",
-    "config.yaml": "2e944767268b4ccf1b30f1168d23f431280c60609ff6d2811df509c1d8cbfed6"
+    "config.yaml": "d7f5b83da8bf60295ecb588a138289fb4436644f4cf2921d8ed46745a959c34e"
   },
   "schema": "oc.omnigent-agent-materialization/1",
   "source": "hands/providers/omnigent/operations/agents/copilot-vscode",
   "source_files": {
-    "config.yaml": "3937132d30695bac21bb9dd9ddf95ab4265c804418c9701ab8edf70537d45185"
+    "config.yaml": "bfb8ce80408ddb216fcec1bd77f6b2db9e0953b0d7da16774016a72ec62773e0"
   }
 }

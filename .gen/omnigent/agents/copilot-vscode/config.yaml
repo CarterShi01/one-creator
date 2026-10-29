@@ -6,7 +6,7 @@ executor:
   type: omnigent
   config:
     harness: copilot
-    runtime_path: /mnt/c/Users/kexingshi/AppData/Roaming/npm/node_modules/@github/copilot/node_modules/@github/copilot-win32-x64/copilot.exe
+    runtime_path: /mnt/c/Users/kexingshi/AppData/Local/GitHubCopilotCLI/copilot.exe
     runtime_kind: windows-interop
 interaction:
   conversational: true
