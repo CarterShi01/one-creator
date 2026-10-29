@@ -53,6 +53,11 @@ recovery. It then verifies `release.json` against a Sigstore bundle and the
 fixed ContextOctopus GitHub Actions workflow identity. A missing trusted
 verifier, missing bundle or wrong signing identity is non-success; matching
 hashes without a trusted signature do not establish release provenance.
+The portable structural contract lives at
+`deployment/schemas/release.schema.json`; the Python loader additionally
+enforces duplicate-key rejection, safe real files, size limits, byte digests,
+local URL semantics and cross-field recovery rules that JSON Schema alone does
+not prove.
 
 Backup and restore do not introduce a second archive format. A Personal release
 names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs

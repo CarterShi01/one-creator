@@ -11,6 +11,8 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+import jsonschema
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -305,6 +307,14 @@ def main() -> int:
             version="1.1.2",
             directory="release-1-next",
         ))
+        release_schema = json.loads(
+            (ROOT / "deployment/schemas/release.schema.json").read_text(encoding="utf-8"),
+        )
+        jsonschema.validators.validator_for(release_schema).check_schema(release_schema)
+        jsonschema.validate(
+            json.loads((release_v1.root / "release.json").read_text(encoding="utf-8")),
+            release_schema,
+        )
         inspection = release_v1.inspection()
         assert inspection["schema"] == INSPECTION_SCHEMA
         assert inspection["content_valid"] is True
