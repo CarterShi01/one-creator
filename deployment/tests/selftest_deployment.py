@@ -850,6 +850,21 @@ def main() -> int:
         else:
             raise AssertionError("release probe could target another host service")
 
+        ambiguous_status = _release(root, data_format=11)
+        ambiguous_status_manifest = json.loads(
+            (ambiguous_status / "release.json").read_text(encoding="utf-8"),
+        )
+        ambiguous_status_manifest["probes"][0]["statuses"] = [True]
+        (ambiguous_status / "release.json").write_text(
+            json.dumps(ambiguous_status_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(ambiguous_status)
+        except ReleaseError as error:
+            assert str(error) == "invalid probe statuses"
+        else:
+            raise AssertionError("boolean probe status was accepted as an integer")
+
         external_compose = _release(root, data_format=6)
         external_compose_bytes = (
             "services:\n"

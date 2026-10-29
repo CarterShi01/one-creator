@@ -258,8 +258,14 @@ def load_release(root: Path) -> Release:
         statuses = probe["statuses"]
         _require(
             isinstance(statuses, list)
-            and statuses
-            and all(isinstance(status, int) and 100 <= status <= 599 for status in statuses),
+            and 1 <= len(statuses) <= 16
+            and all(
+                isinstance(status, int)
+                and not isinstance(status, bool)
+                and 100 <= status <= 599
+                for status in statuses
+            )
+            and len(statuses) == len(set(statuses)),
             "invalid probe statuses",
         )
         normalized_probes.append({"id": probe["id"], "url": probe["url"], "statuses": statuses})
