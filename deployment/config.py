@@ -83,8 +83,13 @@ def load_config(path: Path, release: Release) -> dict[str, str]:
 def render_environment(environment: dict[str, str]) -> bytes:
     lines = []
     for name in sorted(environment):
-        value = environment[name].replace("'", "\\'")
-        lines.append(f"{name}='{value}'\n")
+        value = (
+            environment[name]
+            .replace("\\", "\\\\")
+            .replace('"', '\\"')
+            .replace("$", "$$")
+        )
+        lines.append(f'{name}="{value}"\n')
     return "".join(lines).encode()
 
 

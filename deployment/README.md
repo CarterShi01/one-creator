@@ -85,7 +85,9 @@ instance or call Compose. The public download/URL wrapper remains gated on the
 first published Personal release; this command does not make the operator core
 stack installable. On apply, the validated secret-bearing input is preserved as
 owner-only `config/instance.json`; generated `runtime.env` is not treated as the
-configuration authority.
+configuration authority. Its Compose dotenv encoding escapes backslash, double
+quote and dollar explicitly, so model keys and paths are not silently changed
+by interpolation.
 
 `update` has the same dry-first contract. It loads backup evidence only from an
 owner-only regular file, rejects duplicate keys, and binds that evidence to the

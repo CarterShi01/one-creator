@@ -914,7 +914,16 @@ def main() -> int:
             private_config.chmod(0o600)
             loaded_environment = load_config(private_config, release_v1)
             assert loaded_environment == {"API_TOKEN": "literal$token'quote"}
-            assert render_environment(loaded_environment) == b"API_TOKEN='literal$token\\'quote'\n"
+            assert render_environment(loaded_environment) == (
+                b'API_TOKEN="literal$$token\'quote"\n'
+            )
+            assert render_environment({
+                "BACKSLASH": "ends-with-backslash\\",
+                "DOUBLE_QUOTE": 'double"quote',
+            }) == (
+                b'BACKSLASH="ends-with-backslash\\\\"\n'
+                b'DOUBLE_QUOTE="double\\"quote"\n'
+            )
             docker = root / "docker"
             docker.write_text("fixture", encoding="utf-8")
             docker.chmod(0o700)
@@ -993,7 +1002,7 @@ def main() -> int:
                 "environment": {"API_TOKEN": "literal$token'quote"},
             }
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
-            assert "literal$token" in runtime_environment
+            assert "literal$$token" in runtime_environment
             assert str(local.instance_root / "data") in runtime_environment
             flattened_commands = [call[0] for call in install_calls]
             assert any("pull" in command for command in flattened_commands)
