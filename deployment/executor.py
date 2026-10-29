@@ -101,6 +101,7 @@ def validate_compose_model(
         raise InstallError("compose-model-has-no-services")
     expected_images = {image["reference"] for image in release.images}
     actual_images: set[str] = set()
+    published_ports: set[tuple[str, int]] = set()
     data_root = placement.instance_root / "data"
     config_root = placement.instance_root / "config"
     for spec in services.values():
@@ -135,6 +136,7 @@ def validate_compose_model(
             )
             if not loopback and not managed_cloud_edge:
                 raise InstallError("compose-port-exposure-violates-target")
+            published_ports.add((host_ip, published))
     if actual_images != expected_images:
         raise InstallError("compose-images-do-not-match-release")
     for network in (document.get("networks") or {}).values():
@@ -142,9 +144,22 @@ def validate_compose_model(
             raise InstallError("compose-network-must-be-instance-owned")
     if document.get("volumes") or document.get("configs") or document.get("secrets"):
         raise InstallError("compose-top-level-storage-must-use-instance-binds")
+    if placement.target in {"local", "existing-server"}:
+        if not (
+            len(published_ports) == 1
+            and next(iter(published_ports))[0] in {"127.0.0.1", "::1"}
+            and next(iter(published_ports))[1] == 8787
+        ):
+            raise InstallError("compose-must-expose-one-loopback-product-edge")
+    elif not any(
+        host in {"0.0.0.0", "::"} and port == 443
+        for host, port in published_ports
+    ):
+        raise InstallError("compose-must-expose-managed-https-edge")
     return {
         "service_count": len(services),
         "image_count": len(actual_images),
+        "published_edge_count": len(published_ports),
         "owned_bind_roots": [str(config_root), str(data_root)],
         "ok": True,
     }

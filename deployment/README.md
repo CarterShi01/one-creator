@@ -199,6 +199,11 @@ hook, global prune or build. The public URL/download wrapper remains gated until
 a real Personal runtime passes this engine end to end; the local signed-release
 CLI already uses this executor for release and CI validation.
 
+The rendered model must expose exactly one host-facing product edge: loopback
+`8787` for local/existing-server placements, or managed public `443` for the
+recommended-cloud placement. OC App/MCP remains internal to the Compose network;
+publishing its `8932` port as a second host entry is rejected.
+
 `deployment/update.py` uses the same closed Compose policy under a single
 instance maintenance lock. It stops the current release only after target
 validation and pull. Same-format startup/probe failure restarts the previous

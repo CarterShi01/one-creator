@@ -110,13 +110,14 @@ instance/
   state/        # 安装、更新、诊断和备份收据，不含 secret value
 ```
 
-默认容器端口不直接暴露公网。本机只绑定 `127.0.0.1`；远程实例只由 443 ingress 或批准的私网/tunnel
-进入。复用已有服务器时，安装器不得修改已有反向代理、防火墙或其他 Compose project，除非计划中逐项展示并
+默认只有一个产品 edge 进入主机：本机绑定 `127.0.0.1:8787`；远程实例由 443 ingress 或批准的私网/tunnel
+转到该 loopback edge。OC App/MCP 的 `8932` 只在实例网络内可达，不占用或发布主机端口。复用已有服务器时，
+安装器不得修改已有反向代理、防火墙或其他 Compose project，除非计划中逐项展示并
 得到确认。Compose project、网络、volume/bind root 和容器名都使用 ContextOctopus 专属命名，避免碰撞。
 
-安装器将用户输入的 canonical 私有配置保存为 `config/instance.json`（0600），再派生 Compose
+安装器将用户输入的规范私有配置保存为 `config/instance.json`（0600），再派生 Compose
 `runtime.env`；后者不是配置 authority。每次更新都必须在 pull 和停机之前，用目标 release 的 config schema
-重新校验 canonical 配置并重建同一份 runtime 环境。新增必填配置尚未提供时更新直接阻断，不能等容器启动失败。
+重新校验规范配置并重建同一份 runtime 环境。新增必填配置尚未提供时更新直接阻断，不能等容器启动失败。
 
 ## 安全更新、回滚与恢复
 
@@ -155,6 +156,7 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
 `deployment/release.py:1`、`deployment/lifecycle.py:1`、`deployment/update.py:1`、
-`deployment/backup.py:1`、`deployment/restore.py:1`、`deployment/handoff.py:1`、
+`deployment/acquire.py:1`、`deployment/backup.py:1`、`deployment/restore.py:1`、
+`deployment/owner.py:1`、`deployment/handoff.py:1`、
 `distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
 `ops/recovery/cli.py:1`。

@@ -122,7 +122,9 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
         "cpu": Requirement(2, 4, "logical-cores"),
         "memory": Requirement(8, 16, "GiB"),
         "disk": Requirement(20, 40, "GiB-free"),
-        "observed_ports": (("127.0.0.1", 8787), ("127.0.0.1", 8932)),
+        # The host exposes one product edge. OC App/MCP stays on the instance
+        # network and is never assigned a second host port.
+        "observed_ports": (("127.0.0.1", 8787),),
     }
     if target == "local":
         return DeploymentPlan(
@@ -133,7 +135,7 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
             # Native Windows lacks the POSIX ownership/lock contract. The
             # supported Windows route runs this Linux installer inside WSL2.
             operating_systems=("linux", "darwin"),
-            required_ports=(("127.0.0.1", 8787), ("127.0.0.1", 8932)),
+            required_ports=(("127.0.0.1", 8787),),
             **common,
         )
     if target == "recommended-cloud":

@@ -148,7 +148,7 @@ def _release(
             "reference": "ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64,
         }],
         "probes": [{
-            "id": "app-ready", "url": "http://127.0.0.1:8932/health/ready", "statuses": [200],
+            "id": "app-ready", "url": "http://127.0.0.1:8787/health/ready", "statuses": [200],
         }],
         "recovery": {
             "complete": True,
@@ -758,7 +758,7 @@ def main() -> int:
                     "app": {
                         "image": release_v1.images[0]["reference"],
                         "ports": [{
-                            "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
+                            "host_ip": "127.0.0.1", "published": "8787", "target": 8787,
                         }],
                     },
                 },
@@ -1147,12 +1147,12 @@ def main() -> int:
             else:
                 raise AssertionError("partial isolated restore was reported successful")
             handoff = connection_handoff(
-                local.instance_root, "http://127.0.0.1:8932/", status,
+                local.instance_root, "http://127.0.0.1:8787/", status,
             )
             assert handoff["schema"] == HANDOFF_SCHEMA
             assert handoff["contains_credential"] is False
             assert handoff["client_command_argv"] == [
-                "oc", "connect", "--server", "http://127.0.0.1:8932",
+                "oc", "connect", "--server", "http://127.0.0.1:8787",
             ]
             assert handoff["deployment_complete"] is True
             assert handoff["distribution_complete"] is False
@@ -1166,7 +1166,7 @@ def main() -> int:
             not_ready = {**status, "ready": False}
             try:
                 connection_handoff(
-                    local.instance_root, "http://127.0.0.1:8932", not_ready,
+                    local.instance_root, "http://127.0.0.1:8787", not_ready,
                 )
             except HandoffError as error:
                 assert "must be ready" in str(error)
@@ -1341,6 +1341,30 @@ def main() -> int:
                 assert str(error) == "compose-port-exposure-violates-target"
             else:
                 raise AssertionError("public Personal port was accepted for local placement")
+            no_edge_model = json.loads(json.dumps(compose_model))
+            no_edge_model["services"]["app"].pop("ports")
+            try:
+                validate_compose_model(no_edge_model, release_v1, local)
+            except InstallError as error:
+                assert str(error) == "compose-must-expose-one-loopback-product-edge"
+            else:
+                raise AssertionError("Personal release without a product edge was accepted")
+            extra_edge_model = json.loads(json.dumps(compose_model))
+            extra_edge_model["services"]["app"]["ports"].append({
+                "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
+            })
+            try:
+                validate_compose_model(extra_edge_model, release_v1, local)
+            except InstallError as error:
+                assert str(error) == "compose-must-expose-one-loopback-product-edge"
+            else:
+                raise AssertionError("second host product port was accepted")
+            cloud_model = json.loads(json.dumps(compose_model))
+            cloud_model["services"]["app"]["ports"] = [{
+                "host_ip": "0.0.0.0", "published": "443", "target": 8787,
+            }]
+            cloud_evidence = validate_compose_model(cloud_model, release_v1, cloud)
+            assert cloud_evidence["published_edge_count"] == 1
 
             failing_plan = build_plan("local", root / "failing-instance")
             failing_doctor = {
@@ -1394,11 +1418,11 @@ def main() -> int:
             occupied = run_doctor(
                 existing,
                 runner=runner,
-                port_checker=lambda host, port: port not in {80, 443, 8932},
+                port_checker=lambda host, port: port not in {80, 443, 8787},
                 release_available=True,
             )
             assert occupied["host_ready"] is False
-            assert "port-8932" in occupied["failures"]
+            assert "port-8787" in occupied["failures"]
             ingress = next(check for check in occupied["checks"] if check["id"] == "existing-ingress")
             assert ingress["status"] == "warn"
             assert ingress["observed"] == {"occupied_ports": [80, 443]}
