@@ -63,7 +63,18 @@ per-owner capture times and intentionally does not claim an atomic cross-owner
 checkpoint. Update planning never accepts a caller-supplied `backup_ok` flag:
 the product evidence must bind the current immutable release, the trusted
 capture run and one successful `decrypted-owner-verify` receipt for every owner
-declared by that release.
+declared by that release. It also binds the private instance and one backup
+operation, so evidence cannot be replayed across two instances on the same
+release.
+
+`deployment/backup.py` is the product coordinator, not another archive engine.
+Under the instance maintenance lock it requires a trusted, compiled writer
+adapter to return exact pause-and-drain evidence, invokes only fixed
+`ops/recovery` argv, performs a separate decrypted owner verification for every
+release owner, explicitly resumes writers, and only then persists product
+evidence. A failed owner check or failed resume never writes the green receipt.
+The public backup action stays gated until the Personal runtime implements that
+writer adapter; a UI checkbox cannot substitute for actual drain evidence.
 
 `deployment/instance.py` owns the on-disk instance boundary. Initialization is
 explicit, idempotent for the same instance ID and target, mode `0700`, and

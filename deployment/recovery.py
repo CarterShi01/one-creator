@@ -14,6 +14,7 @@ from deployment.release import SUPPORTED_RECOVERY_OWNERS, Release
 RECOVERY_PLAN_SCHEMA = "contextoctopus.recovery-plan/1"
 BACKUP_EVIDENCE_SCHEMA = "contextoctopus.backup-evidence/1"
 _RUN_ID = re.compile(r"[0-9a-f]{32}")
+_INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
 
 _OWNER_RECIPES = {
     "oc-owned": "storage/storage-ops/recovery.json",
@@ -57,6 +58,8 @@ def build_backup_evidence(
     capture_receipt: dict[str, Any],
     verification_receipts: Sequence[dict[str, Any]],
     *,
+    instance_id: str,
+    operation_id: str,
     verified_at: str,
 ) -> dict[str, Any]:
     """Bind trusted Ops capture/verify receipts to one immutable release.
@@ -66,6 +69,8 @@ def build_backup_evidence(
     owner needs a separate decrypted owner verification receipt.
     """
     _utc(verified_at)
+    _require(bool(_INSTANCE_ID.fullmatch(instance_id)), "invalid backup instance ID")
+    _require(bool(_RUN_ID.fullmatch(operation_id)), "invalid backup operation ID")
     _require(
         capture_receipt.get("schema") == "oc.ops-recovery-receipt/1"
         and capture_receipt.get("action") == "run"
@@ -128,6 +133,9 @@ def build_backup_evidence(
     _require(set(by_owner) == set(release.recovery_owners), "not every release owner was verified")
     evidence = {
         "schema": BACKUP_EVIDENCE_SCHEMA,
+        "ok": True,
+        "instance_id": instance_id,
+        "operation_id": operation_id,
         "release_id": release.release_id,
         "manifest_sha256": release.manifest_sha256,
         "capture_run_id": capture_run_id,
@@ -138,13 +146,28 @@ def build_backup_evidence(
     return evidence
 
 
-def validate_backup_evidence(release: Release, evidence: Any) -> dict[str, Any]:
+def validate_backup_evidence(
+    release: Release,
+    evidence: Any,
+    *,
+    instance_id: str | None = None,
+) -> dict[str, Any]:
     """Validate the small product receipt before update or restore planning."""
     _require(isinstance(evidence, dict), "backup evidence must be an object")
     _require(set(evidence) == {
-        "schema", "release_id", "manifest_sha256", "capture_run_id", "verified_at", "owners",
+        "schema", "ok", "instance_id", "operation_id", "release_id",
+        "manifest_sha256", "capture_run_id", "verified_at", "owners",
     }, "invalid backup evidence fields")
     _require(evidence.get("schema") == BACKUP_EVIDENCE_SCHEMA, "unsupported backup evidence schema")
+    _require(evidence.get("ok") is True, "backup evidence is not successful")
+    evidence_instance = evidence.get("instance_id")
+    _require(
+        isinstance(evidence_instance, str) and bool(_INSTANCE_ID.fullmatch(evidence_instance)),
+        "invalid backup instance ID",
+    )
+    if instance_id is not None:
+        _require(evidence_instance == instance_id, "backup evidence belongs to a different instance")
+    _run_id(evidence.get("operation_id"), "backup operation ID")
     _require(
         evidence.get("release_id") == release.release_id
         and evidence.get("manifest_sha256") == release.manifest_sha256,

@@ -165,6 +165,7 @@ def execute_update(
         current = load_release(instance_root / "releases" / current_id)
         state = {
             "schema": STATE_SCHEMA,
+            "instance_id": instance["instance_id"],
             "current_version": current.version,
             "data_format": current.data_format,
         }

@@ -16,6 +16,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from deployment import contextoctopus
+from deployment.backup import (
+    WRITER_MAINTENANCE_SCHEMA,
+    BackupError,
+    execute_backup,
+)
 from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
@@ -374,6 +379,8 @@ def main() -> int:
             release_v1,
             capture_receipt,
             verification_receipts,
+            instance_id="d" * 32,
+            operation_id="b" * 32,
             verified_at="2026-10-29T10:30:00Z",
         )
         assert backup_evidence["schema"] == BACKUP_EVIDENCE_SCHEMA
@@ -395,6 +402,8 @@ def main() -> int:
                 release_v1,
                 capture_receipt,
                 missing_verification,
+                instance_id="d" * 32,
+                operation_id="c" * 32,
                 verified_at="2026-10-29T10:30:00Z",
             )
         except RecoveryEvidenceError as error:
@@ -619,6 +628,86 @@ def main() -> int:
             assert status["ready"] is True
             assert status["reason"] == "ready"
             assert "API_TOKEN" not in json.dumps(status)
+            recovery_config = root / "private-recovery-config.json"
+            recovery_config.write_text("{}", encoding="utf-8")
+            recovery_config.chmod(0o600)
+            maintenance_calls = []
+
+            def maintenance(action, instance, release, operation_id):
+                maintenance_calls.append(action)
+                return {
+                    "schema": WRITER_MAINTENANCE_SCHEMA,
+                    "instance_id": instance["instance_id"],
+                    "release_id": release.release_id,
+                    "operation_id": operation_id,
+                    "state": "paused-and-drained" if action == "enter" else "resumed",
+                    "owners": list(release.recovery_owners),
+                }
+
+            capture_for_backup, verifications_for_backup = _recovery_receipts(release_v1)
+            verification_by_owner = {
+                receipt["jobs"][0]["job_id"]: receipt
+                for receipt in verifications_for_backup
+            }
+
+            def recovery_runner(command, cwd):
+                assert cwd == ROOT
+                if command[3] == "run":
+                    return _done(command, stdout=json.dumps(capture_for_backup))
+                if command[3] == "verify":
+                    owner = command[command.index("--job") + 1]
+                    return _done(command, stdout=json.dumps(verification_by_owner[owner]))
+                raise AssertionError(command)
+
+            executed_backup = execute_backup(
+                local.instance_root,
+                recovery_config,
+                ROOT,
+                operation_id="7" * 32,
+                verified_at="2026-10-29T11:40:00Z",
+                maintenance=maintenance,
+                runner=recovery_runner,
+                apply=True,
+            )
+            assert executed_backup["schema"] == BACKUP_EVIDENCE_SCHEMA
+            assert executed_backup["instance_id"] == "d" * 32
+            assert executed_backup["operation_id"] == "7" * 32
+            assert maintenance_calls == ["enter", "exit"]
+            assert (local.instance_root / "state/receipts" / (
+                "backup-" + "7" * 32 + ".json"
+            )).is_file()
+
+            failed_maintenance_calls = []
+
+            def failed_maintenance(action, instance, release, operation_id):
+                failed_maintenance_calls.append(action)
+                return maintenance(action, instance, release, operation_id)
+
+            def failed_recovery_runner(command, cwd):
+                result = recovery_runner(command, cwd)
+                if command[3] == "verify" and command[command.index("--job") + 1] == "openviking-content":
+                    return _done(command, returncode=1)
+                return result
+
+            try:
+                execute_backup(
+                    local.instance_root,
+                    recovery_config,
+                    ROOT,
+                    operation_id="8" * 32,
+                    verified_at="2026-10-29T11:45:00Z",
+                    maintenance=failed_maintenance,
+                    runner=failed_recovery_runner,
+                    apply=True,
+                )
+            except BackupError as error:
+                assert str(error) == "recovery-verification-failed"
+            else:
+                raise AssertionError("failed owner verification produced backup evidence")
+            assert failed_maintenance_calls == ["enter", "exit"]
+            assert not (local.instance_root / "state/receipts" / (
+                "backup-" + "8" * 32 + ".json"
+            )).exists()
             handoff = connection_handoff(
                 local.instance_root, "http://127.0.0.1:8932/", status,
             )
@@ -658,7 +747,7 @@ def main() -> int:
                 local.instance_root,
                 release_v1_patch,
                 patch_signature,
-                backup_evidence,
+                executed_backup,
                 operation_id="4" * 32,
                 updated_at="2026-10-29T12:00:00Z",
                 docker=docker,
@@ -714,6 +803,8 @@ def main() -> int:
                 release_v1_patch,
                 patch_capture,
                 patch_verifications,
+                instance_id="d" * 32,
+                operation_id="d" * 32,
                 verified_at="2026-10-29T12:10:00Z",
             )
             try:
@@ -876,6 +967,7 @@ def main() -> int:
 
         state = {
             "schema": STATE_SCHEMA,
+            "instance_id": "d" * 32,
             "current_version": "1.1.0",
             "data_format": 1,
         }

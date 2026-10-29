@@ -81,7 +81,11 @@ def plan_update(
     if not signature_verified:
         blockers.append("signature-not-verified")
     try:
-        validate_backup_evidence(current_release, backup_evidence)
+        validate_backup_evidence(
+            current_release,
+            backup_evidence,
+            instance_id=state.get("instance_id"),
+        )
     except RecoveryEvidenceError:
         blockers.append("verified-backup-required")
     rollback = "release-switch" if current_format == release.data_format else "isolated-restore"

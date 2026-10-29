@@ -125,6 +125,10 @@ instance/
 
 现有 `storage/owned_backup.py` 和 `ops/recovery/` 提供严格的 owner backup/verify/isolated restore 基础，
 产品部署层负责生成受控配置、协调停写窗口和把收据呈现给用户，不另写一个宽松的 tar 备份器。
+产品层必须由随 Personal runtime 发布并测试的 writer adapter 真实暂停、drain、再恢复所有声明 owner；它只
+调用固定 recovery argv，不接收 release 中的命令文本。只有捕获、逐 owner 解密校验以及 writer 恢复全部成功，
+才写入绑定 `instance_id + release_id + operation_id` 的绿色备份证据。当前 runtime 尚无此 adapter，因此公开
+备份按钮保持阻断；不能把人工勾选“已经停写”当实现完成。
 
 ## 当前实现边界
 
