@@ -43,7 +43,12 @@ class Release:
     def release_id(self) -> str:
         return f"{self.version}-{self.manifest_sha256.removeprefix('sha256:')[:12]}"
 
-    def inspection(self, *, signature_verified: bool = False) -> dict[str, Any]:
+    def inspection(
+        self,
+        *,
+        signature_verified: bool = False,
+        signature: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         blockers = [] if signature_verified else ["signature-not-verified"]
         return {
             "schema": INSPECTION_SCHEMA,
@@ -59,6 +64,7 @@ class Release:
             "recovery_owners": list(self.recovery_owners),
             "content_valid": True,
             "signature_verified": signature_verified,
+            "signature": signature or {"verified": False, "reason": "not-checked"},
             "installable": not blockers,
             "blockers": blockers,
         }

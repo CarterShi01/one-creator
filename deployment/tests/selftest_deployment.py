@@ -32,6 +32,12 @@ from deployment.recovery import (
     validate_recovery_bindings,
 )
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
+from deployment.signature import (
+    CERTIFICATE_IDENTITY,
+    CERTIFICATE_ISSUER,
+    SIGNATURE_SCHEMA,
+    verify_release_signature,
+)
 
 
 def _done(command, returncode=0, stdout=""):
@@ -173,6 +179,36 @@ def main() -> int:
         assert inspection["blockers"] == ["signature-not-verified"]
         assert release_v1.release_id.startswith("1.1.0-")
         assert release_v1.recovery_owners == ("oc-owned", "openviking-content")
+        missing_signature = verify_release_signature(release_v1)
+        assert missing_signature == {
+            "schema": SIGNATURE_SCHEMA,
+            "verified": False,
+            "reason": "signature-bundle-missing",
+        }
+        (release_v1.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
+        cosign = root / "cosign"
+        cosign.write_text("fixture", encoding="utf-8")
+        cosign.chmod(0o700)
+        signature_calls = []
+
+        def signature_runner(command):
+            signature_calls.append(tuple(command))
+            return _done(command, stdout="Verified OK\n")
+
+        verified_signature = verify_release_signature(
+            release_v1, cosign=cosign, runner=signature_runner,
+        )
+        assert verified_signature["verified"] is True
+        assert verified_signature["certificate_identity"] == CERTIFICATE_IDENTITY
+        assert verified_signature["certificate_issuer"] == CERTIFICATE_ISSUER
+        assert signature_calls == [(
+            str(cosign),
+            "verify-blob",
+            "--bundle", str(release_v1.root / "release.sigstore.json"),
+            "--certificate-identity", CERTIFICATE_IDENTITY,
+            "--certificate-oidc-issuer", CERTIFICATE_ISSUER,
+            str(release_v1.root / "release.json"),
+        )]
         bindings = validate_recovery_bindings(ROOT)
         assert bindings["ok"] is True
         assert set(bindings["checks"]) == {"oc-owned", "notebook-dr", "openviking-content"}

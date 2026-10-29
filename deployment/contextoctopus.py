@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 from deployment.doctor import run_doctor
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.release import ReleaseError, load_release, rejected_inspection
+from deployment.signature import verify_release_signature
 
 
 def _human_plan(document: dict) -> str:
@@ -57,7 +58,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.release_dir is None:
             parser.error("inspect-release requires --release-dir")
         try:
-            document = load_release(args.release_dir).inspection()
+            release = load_release(args.release_dir)
+            signature = verify_release_signature(release)
+            document = release.inspection(
+                signature_verified=signature["verified"], signature=signature,
+            )
         except ReleaseError as error:
             document = rejected_inspection(error)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))

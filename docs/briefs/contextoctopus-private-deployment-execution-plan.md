@@ -48,6 +48,10 @@ Owner：Delivery / Deployment
 - 删除当前 core 环境特有的 Tailscale、Windows bridge、多 resident、固定域名与主机路径假设。
 - 在 CI 构建多架构 OCI 镜像；基础镜像和外部镜像全部固定 digest，生成 SBOM、provenance 和签名。
 - 发布 `contextoctopus.release/1` manifest，包含 config schema、data format、探针与恢复兼容范围。
+- CI 使用 Sigstore keyless `sign-blob --bundle` 签名 manifest；安装器用固定 GitHub Actions workflow
+  identity 与 OIDC issuer 执行 `verify-blob`，不接受任意 identity regexp。官方
+  [blob signing](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/) 文档建议 bundle，因为其中同时携带
+  signature、certificate 与透明日志证明。
 - `install` 只消费 release，不要求 Git checkout；随机生成本地 secret，配置文件 0600，Compose project 隔离。
 - local 只监听 loopback；remote 默认引导私网或 443 edge，不公开 MCP 内部端口。
 

@@ -29,9 +29,10 @@ be distinguished from a publishable product release.
 
 `inspect-release` verifies the closed manifest shape, local artifact digests,
 digest-pinned images, local-only health probes and declared complete owner
-recovery. It deliberately still returns non-success because signature
-verification has not been connected yet; matching hashes without a trusted
-signature do not establish release provenance.
+recovery. It then verifies `release.json` against a Sigstore bundle and the
+fixed ContextOctopus GitHub Actions workflow identity. A missing trusted
+verifier, missing bundle or wrong signing identity is non-success; matching
+hashes without a trusted signature do not establish release provenance.
 
 Backup and restore do not introduce a second archive format. A Personal release
 names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs
