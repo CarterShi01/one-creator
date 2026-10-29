@@ -329,6 +329,9 @@ def main() -> int:
         assert "--release-destination" in cloud_init
         assert "--non-interactive-first-boot" not in cloud_init
         assert 'contextoctopus-installer","install"' not in cloud_init
+        assert '"/usr/bin/curl"' in cloud_init
+        assert '"/usr/bin/sha256sum"' in cloud_init
+        assert '"/usr/bin/install"' in cloud_init
         assert len(cloud_init.encode()) < 64 * 1024
         try:
             render_cloud_init(

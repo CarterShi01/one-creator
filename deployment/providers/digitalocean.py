@@ -110,14 +110,14 @@ def render_cloud_init(
     checksum_line = f"{installer_sha256}  /run/contextoctopus-installer"
     commands = [
         [
-            "curl", "--fail", "--show-error", "--silent", "--location",
+            "/usr/bin/curl", "--fail", "--show-error", "--silent", "--location",
             "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2",
             "--output", "/run/contextoctopus-installer", installer_url,
         ],
-        ["sha256sum", "--check", "/run/contextoctopus-installer.sha256"],
-        ["chmod", "0700", "/run/contextoctopus-installer"],
+        ["/usr/bin/sha256sum", "--check", "/run/contextoctopus-installer.sha256"],
+        ["/usr/bin/chmod", "0700", "/run/contextoctopus-installer"],
         [
-            "install", "--directory", "--mode", "0700",
+            "/usr/bin/install", "--directory", "--mode", "0700",
             "/opt/contextoctopus-bootstrap",
         ],
         [
