@@ -91,6 +91,14 @@ enforces duplicate-key rejection, safe real files, size limits, byte digests,
 local URL semantics and cross-field recovery rules that JSON Schema alone does
 not prove.
 
+`deployment/acquire.py` is the shared offline/download-package boundary for
+future installers. It manually extracts a bounded archive into a private
+staging directory, rejects traversal, links/devices, duplicates, undeclared
+files and expansion limits, validates every manifest digest, then verifies the
+fixed Sigstore identity. Only a fully trusted release is atomically committed
+to its absent destination. HTTPS or an archive checksum alone is not release
+provenance.
+
 Backup and restore do not introduce a second archive format. A Personal release
 names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs
 to the existing `ops/recovery/` recipes with fixed argv. An update backup keeps

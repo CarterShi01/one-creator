@@ -53,6 +53,8 @@ Owner：Delivery / Deployment
   [blob signing](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/) 文档建议 bundle，因为其中同时携带
   signature、certificate 与透明日志证明。
 - `install` 只消费 release，不要求 Git checkout；随机生成本地 secret，配置文件 0600，Compose project 隔离。
+- 本机离线包、已有服务器下载器和云 first-boot 共用同一 archive acquisition：受限手工解包，拒绝路径穿越、
+  link/device、重复/额外成员和体积膨胀；manifest 摘要及固定 Sigstore 身份全绿后才原子提交 release 目录。
 - local 只监听 loopback；remote 默认引导私网或 443 edge，不公开 MCP 内部端口。
 
 退出条件：三种入口在干净 fixture 主机安装相同 release；重跑幂等；卸载默认保留 data/backups。

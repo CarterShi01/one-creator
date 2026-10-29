@@ -7,6 +7,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -18,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from deployment import contextoctopus
+from deployment.acquire import AcquisitionError, acquire_release_archive
 from deployment.backup import (
     WRITER_MAINTENANCE_SCHEMA,
     BackupError,
@@ -403,6 +405,42 @@ def main() -> int:
             "--certificate-oidc-issuer", CERTIFICATE_ISSUER,
             str(release_v1.root / "release.json"),
         )]
+        release_archive = root / "contextoctopus-release.tar.gz"
+        with tarfile.open(release_archive, mode="w:gz") as package:
+            for name in (
+                "release.json", "release.sigstore.json", "compose.yaml", "config.schema.json",
+            ):
+                package.add(release_v1.root / name, arcname=name, recursive=False)
+        acquired_release, acquired_signature = acquire_release_archive(
+            release_archive,
+            root / "acquired-release",
+            cosign=cosign,
+            signature_runner=signature_runner,
+            apply=True,
+        )
+        assert acquired_release.release_id == release_v1.release_id
+        assert acquired_signature["verified"] is True
+        assert acquired_release.root == root / "acquired-release"
+        malicious_archive = root / "malicious-release.tar.gz"
+        with tarfile.open(malicious_archive, mode="w:gz") as package:
+            package.add(
+                release_v1.root / "release.json",
+                arcname="../release.json",
+                recursive=False,
+            )
+        try:
+            acquire_release_archive(
+                malicious_archive,
+                root / "must-not-exist",
+                cosign=cosign,
+                signature_runner=signature_runner,
+                apply=True,
+            )
+        except AcquisitionError as error:
+            assert "path is unsafe" in str(error)
+        else:
+            raise AssertionError("path-traversing release archive was accepted")
+        assert not (root / "must-not-exist").exists()
         bindings = validate_recovery_bindings(ROOT)
         assert bindings["ok"] is True
         assert set(bindings["checks"]) == {"oc-owned", "notebook-dr", "openviking-content"}
