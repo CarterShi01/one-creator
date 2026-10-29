@@ -14,6 +14,10 @@ python3 deployment/contextoctopus.py plan --target local
 python3 deployment/contextoctopus.py plan --target recommended-cloud
 python3 deployment/contextoctopus.py plan --target existing-server
 
+python3 deployment/contextoctopus.py acquire-release \
+  --release-url https://releases.contextoctopus.com/personal.tar \
+  --release-destination /absolute/private/cache/personal-release
+# Offline uses --release-archive instead. Acquisition is dry unless --apply.
 python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py install --target local \
   --release-dir /absolute/path/to/release --config /absolute/path/to/private-config.json
@@ -55,6 +59,15 @@ python3 deployment/contextoctopus.py ingress-plan --target existing-server \
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.
+
+`acquire-release` is the shared online/offline trust boundary used before
+`install`. It accepts exactly one credential-free HTTPS URL or one bounded
+local archive, an absent destination under a private parent and the trusted
+`cosign` verifier on PATH. The default command only prints the plan. `--apply`
+downloads if needed, manually extracts into private staging, verifies the
+closed manifest, every byte digest and the fixed GitHub Actions identity, then
+atomically commits the destination. It never treats TLS or a caller-provided
+checksum as release provenance.
 
 `install` is also dry by default. It accepts only a local release directory and
 private config, verifies the fixed CI signing identity, runs the same doctor and

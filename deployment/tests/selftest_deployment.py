@@ -21,9 +21,11 @@ if str(ROOT) not in sys.path:
 
 from deployment import contextoctopus
 from deployment.acquire import (
+    ACQUISITION_PLAN_SCHEMA,
     AcquisitionError,
     acquire_release_archive,
     acquire_release_url,
+    plan_release_acquisition,
 )
 from deployment.backup import (
     BACKUP_ATTEMPT_SCHEMA,
@@ -442,6 +444,36 @@ def main() -> int:
                 "release.json", "release.sigstore.json", "compose.yaml", "config.schema.json",
             ):
                 package.add(release_v1.root / name, arcname=name, recursive=False)
+        offline_acquisition = plan_release_acquisition(
+            root / "planned-offline-release",
+            archive=release_archive,
+            cosign=cosign,
+        )
+        assert offline_acquisition["schema"] == ACQUISITION_PLAN_SCHEMA
+        assert offline_acquisition["allowed"] is True
+        assert offline_acquisition["network_access"] is False
+        https_acquisition = plan_release_acquisition(
+            root / "planned-download-release",
+            url="https://releases.contextoctopus.com/personal.tar",
+            cosign=cosign,
+        )
+        assert https_acquisition["allowed"] is True
+        assert https_acquisition["network_access"] is True
+        assert https_acquisition["credentials_allowed_in_url"] is False
+        unavailable_verifier = plan_release_acquisition(
+            root / "planned-without-verifier",
+            archive=release_archive,
+        )
+        assert unavailable_verifier["allowed"] is False
+        assert unavailable_verifier["blockers"] == ["trusted-verifier-unavailable"]
+        ambiguous_source = plan_release_acquisition(
+            root / "planned-ambiguous-release",
+            archive=release_archive,
+            url="https://releases.contextoctopus.com/personal.tar",
+            cosign=cosign,
+        )
+        assert ambiguous_source["allowed"] is False
+        assert "choose-exactly-one-release-source" in ambiguous_source["blockers"]
         acquired_release, acquired_signature = acquire_release_archive(
             release_archive,
             root / "acquired-release",

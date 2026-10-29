@@ -6,15 +6,25 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import secrets
 import shutil
+import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from deployment.acquire import (
+    ACQUISITION_RESULT_SCHEMA,
+    AcquisitionError,
+    acquire_release_archive,
+    acquire_release_url,
+    plan_release_acquisition,
+)
 from deployment.backup import BackupError, backup_plan
 from deployment.config import ConfigError, load_config
 from deployment.diagnostics import diagnostics_report
@@ -33,6 +43,13 @@ from deployment.restore import RestoreError, execute_restore, restore_plan
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
 from deployment.update import UpdateError, execute_update
+
+
+def _run_cosign(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(command), check=False, capture_output=True, text=True, timeout=30,
+        env={"PATH": os.environ.get("PATH", "")},
+    )
 
 
 def _human_plan(document: dict) -> str:
@@ -79,12 +96,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "command", choices=(
             "plan", "doctor", "install", "update", "backup", "restore", "status", "diagnostics", "handoff",
-            "owner-link", "ingress-plan", "inspect-release", "cloud-plan",
+            "owner-link", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
     parser.add_argument("--instance-root", type=Path)
     parser.add_argument("--release-dir", type=Path)
+    parser.add_argument("--release-url")
+    parser.add_argument("--release-archive", type=Path)
+    parser.add_argument("--release-destination", type=Path)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument("--recovery-config", type=Path)
@@ -97,6 +117,63 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "cloud-plan":
         document = digitalocean_launch_plan()
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "acquire-release":
+        if args.release_destination is None:
+            parser.error("acquire-release requires --release-destination")
+        if (args.release_url is None) == (args.release_archive is None):
+            parser.error("acquire-release requires exactly one of --release-url or --release-archive")
+        cosign_name = shutil.which("cosign")
+        cosign = Path(cosign_name) if cosign_name else None
+        document = plan_release_acquisition(
+            args.release_destination,
+            url=args.release_url,
+            archive=args.release_archive,
+            cosign=cosign,
+        )
+        if not args.apply:
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0 if document["allowed"] else 1
+        if not document["allowed"] or cosign is None:
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        try:
+            if args.release_url is not None:
+                release, signature = acquire_release_url(
+                    args.release_url,
+                    args.release_destination,
+                    cosign=cosign,
+                    signature_runner=_run_cosign,
+                    apply=True,
+                )
+            else:
+                assert args.release_archive is not None
+                release, signature = acquire_release_archive(
+                    args.release_archive,
+                    args.release_destination,
+                    cosign=cosign,
+                    signature_runner=_run_cosign,
+                    apply=True,
+                )
+            document = {
+                "schema": ACQUISITION_RESULT_SCHEMA,
+                "ok": True,
+                "release_id": release.release_id,
+                "version": release.version,
+                "manifest_sha256": release.manifest_sha256,
+                "signature_verified": signature.get("verified") is True,
+                "destination": str(release.root),
+            }
+        except (AcquisitionError, OSError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": ACQUISITION_RESULT_SCHEMA,
+                "ok": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
 

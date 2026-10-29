@@ -21,12 +21,75 @@ _MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 _MAX_MEMBER_BYTES = 16 * 1024 * 1024
 _MAX_TOTAL_BYTES = 32 * 1024 * 1024
 _MAX_MEMBERS = 32
+ACQUISITION_PLAN_SCHEMA = "contextoctopus.release-acquisition-plan/1"
+ACQUISITION_RESULT_SCHEMA = "contextoctopus.release-acquisition-result/1"
 
 Opener = Callable[..., Any]
 
 
 class AcquisitionError(RuntimeError):
     """Release material was unsafe, invalid or not trusted."""
+
+
+def plan_release_acquisition(
+    destination: Path,
+    *,
+    url: str | None = None,
+    archive: Path | None = None,
+    cosign: Path | None = None,
+) -> dict[str, Any]:
+    """Validate one download/offline input without fetching or extracting it."""
+    blockers: list[str] = []
+    if (url is None) == (archive is None):
+        blockers.append("choose-exactly-one-release-source")
+    source_kind = "https" if url is not None else "offline-archive"
+    if url is not None:
+        try:
+            _release_url(url)
+        except AcquisitionError as error:
+            blockers.append(str(error))
+    if archive is not None:
+        try:
+            _archive(archive)
+        except AcquisitionError as error:
+            blockers.append(str(error))
+    if not destination.is_absolute() or destination == Path("/"):
+        blockers.append("release-destination-must-be-absolute-and-non-root")
+    elif destination.exists() or destination.is_symlink():
+        blockers.append("release-destination-must-be-absent")
+    else:
+        try:
+            _private_parent(destination.parent)
+        except AcquisitionError as error:
+            blockers.append(str(error))
+    if (
+        cosign is None
+        or not cosign.is_absolute()
+        or not cosign.is_file()
+        or not os.access(cosign, os.X_OK)
+    ):
+        blockers.append("trusted-verifier-unavailable")
+    blockers = list(dict.fromkeys(blockers))
+    return {
+        "schema": ACQUISITION_PLAN_SCHEMA,
+        "action": "acquire-release",
+        "source": source_kind,
+        "destination": str(destination),
+        "allowed": not blockers,
+        "blockers": blockers,
+        "network_access": url is not None,
+        "credentials_allowed_in_url": False,
+        "destination_must_be_absent": True,
+        "trust_gate": "fixed-sigstore-workflow-identity",
+        "steps": [
+            "download-bounded-archive" if url is not None else "open-local-bounded-archive",
+            "extract-to-private-staging",
+            "reject-links-devices-traversal-duplicates-and-extra-files",
+            "validate-manifest-and-artifact-digests",
+            "verify-fixed-sigstore-identity",
+            "atomically-commit-absent-destination",
+        ],
+    }
 
 
 def _release_url(value: str) -> str:

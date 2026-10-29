@@ -22,6 +22,7 @@
 ```text
 Choose placement
   → read-only doctor
+  → acquire signed release (HTTPS or offline archive)
   → review install plan
   → explicit apply
   → ready probes
@@ -45,7 +46,8 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
    不宣称当前 POSIX ownership/lock 实现支持 Windows 原生 Python。
 2. 安装器运行 `plan --target local` 和 `doctor --target local`。只读展示 CPU、内存、磁盘、Docker/Compose、
    loopback 端口和实例目录；不自动安装 Docker，不修改防火墙。
-3. 用户 review 后 `install ... --apply`。所有端口只绑定 loopback，所有持久数据只进入显式实例根。
+3. `acquire-release` 先 dry-run，再从无凭据 HTTPS URL 或离线包进入同一签名 gate；校验固定 CI 身份后才原子
+   落到私有 cache。用户 review 后 `install ... --apply`。所有端口只绑定 loopback，所有持久数据只进入显式实例根。
 4. 实例 ready 后先 dry-run `owner-link --endpoint http://127.0.0.1:8787`，再显式 `--apply`。终端只显示一次
    15 分钟 `/app#bootstrap=...` 链接；Deployment 不保存它。浏览器消费后建立私有 Owner，Account 永久关闭
    空库入口。其他随机 secret 只写 `config/` 的 0600 文件。
