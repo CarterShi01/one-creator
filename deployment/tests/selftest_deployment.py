@@ -48,6 +48,11 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.personal_runtime import (
+    RUNTIME_SELECTION_SCHEMA,
+    load_runtime_selection,
+    runtime_gate,
+)
 from deployment.providers.digitalocean import (
     CLOUD_PLAN_SCHEMA,
     render_cloud_init,
@@ -182,6 +187,16 @@ def main() -> int:
         assert cloud_plan["contextoctopus_receives_cloud_token"] is False
         assert cloud_plan["billing"] == "user-pays-digitalocean-directly"
         assert cloud_plan["status"] == "blocked"
+        runtime_selection = load_runtime_selection(ROOT)
+        assert runtime_selection["schema"] == RUNTIME_SELECTION_SCHEMA
+        assert runtime_selection["status"] == "blocked"
+        assert {row["id"] for row in runtime_selection["required"]} == {
+            "oc-app", "cockpit", "kanboard", "openviking", "distribution-handoff",
+        }
+        runtime_release_gate = runtime_gate(ROOT)
+        assert runtime_release_gate["release_allowed"] is False
+        assert "optional-provider-decoupling" in runtime_release_gate["blockers"]
+        assert "omnigent-server" in runtime_release_gate["deferred_optional"]
         try:
             render_cloud_init(
                 installer_url="https://releases.contextoctopus.com/installer",

@@ -130,7 +130,9 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
             placement="this-computer",
             ingress="loopback-only",
             agent_connection="same-machine-distribution",
-            operating_systems=("linux", "darwin", "windows"),
+            # Native Windows lacks the POSIX ownership/lock contract. The
+            # supported Windows route runs this Linux installer inside WSL2.
+            operating_systems=("linux", "darwin"),
             required_ports=(("127.0.0.1", 8787), ("127.0.0.1", 8932)),
             **common,
         )

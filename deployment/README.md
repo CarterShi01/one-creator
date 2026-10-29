@@ -133,6 +133,13 @@ multiple resident Agent and host-path assumptions. It is not a Personal
 release. The P0 CLI therefore reports `personal-runtime-not-published` and
 does not expose a misleading `install` command.
 
+The reviewed minimum is OC App + same-instance Cockpit + Kanboard +
+OpenViking, followed by one external Agent through Distribution. Omnigent,
+Prefect, resident Hermes and enterprise services are deferred optional depth.
+`deployment/personal-runtime.json` is the machine-validated selection and its
+current blockers; it prevents optional core-host topology from drifting back
+into the Personal first-run path.
+
 The next implementation slice will add `install` only after an immutable,
 signed Personal release can be installed without a Git checkout. That release
 must include pinned OCI image digests, a config schema, data-format version,

@@ -1,0 +1,58 @@
+# ContextOctopus Personal 最小 Runtime 选择
+
+状态：reviewed selection，release blocked
+
+日期：2026-10-29
+
+## 首次使用只保留一个闭环
+
+```text
+浏览器 → Cockpit → OC App → Project / Work / Experts
+                       ├── Kanboard（Work）
+                       └── OpenViking（Project、Task Context、Expert 内容）
+
+用户选择的一个外部 Agent ← Distribution / OC Client ← OC App MCP
+```
+
+Personal 首次启动不内置 Agent，也不要求 Prefect、Omnigent 或常驻 Hermes。用户先得到 Project、Work、
+Experts 和 MCP 的完整单人闭环，再按需增加自动化、常驻 Agent、多机器和企业协作。这与收费无关：安装、更新、
+诊断、备份和恢复始终是基础能力；可选组件只增加使用深度。
+
+机器可读选择位于 `deployment/personal-runtime.json`，由 `deployment/personal_runtime.py` 校验。只要 blocker
+非空，release gate 就是 blocked，CI 和安装器都不能把现有 core stack 标成 Personal。
+
+## 首发必须包含什么
+
+| 组成 | 必须保留的职责 | 当前可复用材料 | 发布前必须改变 |
+| --- | --- | --- | --- |
+| OC App | 私有账号、Project、Work、Experts、MCP、lifecycle API 的 authority | `oc_app/`、OC App Dockerfile | 源码和 Contexture 打入不可变镜像；去掉源码 bind mount；高级 provider 不再是启动依赖 |
+| Cockpit | first-run、日常 UI、System 运维页 | Panel、Web Next、Gateway | 合为同实例单 edge；去掉两机 Tailscale、宿主 nginx 和固定公网域名假设 |
+| Kanboard | 第一版 Work task authority | 当前 operator Compose | 镜像固定 digest；data root 归入实例；由 writer-maintenance adapter 管理 |
+| OpenViking | Project、Task Context、Expert 内容 | 已固定 digest 的 provider Compose | 安装器生成私有配置；同一实例私网访问；备份、重定位恢复和业务探针产品化 |
+| Distribution handoff | 连接用户选择的一个 Agent | 现有 OC Client/Distribution | 只消费 ready endpoint 和设备授权，不进入服务端安装收据 |
+
+## 首发明确不包含什么
+
+- Omnigent Server/PostgreSQL：后续常驻 Agent、多机器和企业运行深度；不是第一次使用 Project/Work/Experts 的
+  前置条件。
+- Prefect Server/PostgreSQL、Work Automation：后续自动化深度；基础手动 Work 流程必须不依赖它们。
+- resident Hermes、Provider Studio 和环境专属 Agent：用户通过 Distribution 选择自己的 Agent。
+- 企业 OIDC/SCIM/RBAC、fleet、HA：Enterprise 插件能力，不分叉 Personal 的 release 或数据格式。
+
+“默认不启动”和“镜像里仍硬依赖”不是一回事。OC App 只有在启动、ready probe、Project/Work/Experts 的最小
+业务探针都不访问上述可选服务时，才能说它们真正被解耦。
+
+## 真实 blocker 与消除顺序
+
+1. 构建 repo-less OC App 镜像：复制运行源码、固定全部依赖和 Contexture 版本，禁止生产 bind mount。
+2. 为高级 provider 增加显式 unavailable adapter；基础路由不得在 bootstrap 时创建 Prefect/Omnigent client。
+3. 构建同实例 Cockpit edge：本机只监听 loopback；远程只暴露 443；内部 OC App/MCP 端口不公开。
+4. 完成私有 owner first-run，所有随机 secret 只写实例 `config/`，官网账号保持可选配对。
+5. 固定 Kanboard 镜像摘要并收拢所有持久目录到实例 `data/`。
+6. 实现 Personal writer-maintenance adapter，真实停止并 drain 四个 release owner 的 writer。
+7. 为隔离恢复增加 Project/Work/Experts/账号最小业务探针和显式 cutover；不得只检查文件或容器存活。
+8. CI 构建 amd64/arm64 镜像，生成 SBOM/provenance，发布 release manifest 和固定 workflow 身份的 Sigstore bundle。
+9. 三条部署路径用同一 release 做端到端 install → connect → backup → restore drill → update 验收。
+
+前三项决定用户能否安装，6–7 决定用户是否敢长期保存数据，8–9 决定能否公开发布。推荐云 Marketplace 镜像
+只是同一 release 的交付加速器，不能早于这些 gate 成为另一套 runtime。

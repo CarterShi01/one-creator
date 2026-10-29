@@ -57,6 +57,12 @@ Owner：Delivery / Deployment
 
 退出条件：三种入口在干净 fixture 主机安装相同 release；重跑幂等；卸载默认保留 data/backups。
 
+当前选择已冻结为 OC App + Cockpit + Kanboard + OpenViking，并由 Distribution 在 ready 后连接一个外部
+Agent；Omnigent、Prefect、resident Hermes 和企业组件全部延期为可选深度。机器 gate 位于
+`deployment/personal-runtime.json`。当前仍 blocked：OC App 依赖源码挂载和高级 provider，Cockpit 是两机
+Tailscale 拓扑，Kanboard 未固定 digest，first-run/ingress/writer drain/恢复业务探针/release CI 尚未完成。
+详细取舍见 [Personal 最小 Runtime 选择](contextoctopus-personal-runtime-selection.md)。
+
 ### P2：统一生命周期
 
 - `status/doctor/logs` 输出相同结构化诊断包，并默认脱敏。
@@ -112,19 +118,23 @@ authorization code + PKCE、最小 `droplet:create/read` scope、短期 token �
 - 官方控制面只接收用户授权的实例元数据和诊断摘要；远程动作使用短期、可审计授权。
 - Personal 与 Enterprise 不分叉成两套安装器或两套数据格式。
 
-## 首批代码结构
+## 当前代码结构
 
 ```text
 deployment/
-  README.md                 # 用户/维护者边界和命令
-  contextoctopus.py         # 单一产品部署入口
-  model.py                  # target plan 与检查结果 schema
-  doctor.py                 # 只读主机检查
+  README.md                 # 用户/维护者边界和当前 gate
+  contextoctopus.py         # plan/doctor/status/diagnostics/handoff 入口
+  model.py, doctor.py       # 三种 placement 与只读主机检查
+  release.py, signature.py  # 不可变 release 与固定 CI 身份
+  instance.py, compose.py   # 私有实例、维护锁与 Compose project
+  executor.py, update.py    # 安装、更新、同格式失败回退
+  backup.py, restore.py     # 复用 owner recovery 的备份与隔离恢复
+  diagnostics.py            # 可分享但默认不上传的脱敏诊断包
+  personal-runtime.json     # Personal 最小服务选择与真实 blockers
+  providers/                # 薄云商入口；不持有用户云 token
+  schemas/                  # 语言中立 release 结构合同
   tests/selftest_deployment.py
 ```
-
-后续只有在 P1 release 合同稳定后才增加 `release.py`、`lifecycle.py` 和 provider adapter，避免今天先写一套
-只能服务当前 core 主机的伪通用安装器。
 
 ## 风险与决策门
 

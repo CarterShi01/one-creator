@@ -1,0 +1,88 @@
+{
+  "schema": "contextoctopus.personal-runtime-selection/1",
+  "profile": "personal",
+  "status": "blocked",
+  "first_use": "one-private-instance-one-external-agent",
+  "required": [
+    {
+      "id": "oc-app",
+      "purpose": "Project, Work, Experts, account, MCP and lifecycle API authority",
+      "source": "oc_app/runtime/compose.yaml",
+      "release_shape": "immutable-image"
+    },
+    {
+      "id": "cockpit",
+      "purpose": "same-instance first-run, daily UI and System lifecycle surface",
+      "source": "cockpit/docker-compose.yml",
+      "release_shape": "panel-plus-static-web-behind-one-edge"
+    },
+    {
+      "id": "kanboard",
+      "purpose": "Work task authority for the first product loop",
+      "source": "ops/compose/stack.yml",
+      "release_shape": "digest-pinned-image"
+    },
+    {
+      "id": "openviking",
+      "purpose": "Project, task context and Expert content authority",
+      "source": "storage/providers/openviking/compose.yaml",
+      "release_shape": "digest-pinned-image"
+    },
+    {
+      "id": "distribution-handoff",
+      "purpose": "connect one user-selected external Agent after the instance is ready",
+      "source": "distribution/README.md",
+      "release_shape": "separate-client-lifecycle"
+    }
+  ],
+  "deferred_optional": [
+    "omnigent-server",
+    "omnigent-postgres",
+    "prefect-server",
+    "prefect-postgres",
+    "work-automation",
+    "resident-hermes",
+    "provider-studio",
+    "enterprise-identity",
+    "fleet-management",
+    "high-availability"
+  ],
+  "blockers": [
+    {
+      "id": "oc-app-immutable-image",
+      "reason": "the current image expects repository source bind mounts and core-only generated projections"
+    },
+    {
+      "id": "optional-provider-decoupling",
+      "reason": "OC App currently declares hard runtime dependencies on Omnigent, Prefect and resident Hermes"
+    },
+    {
+      "id": "same-instance-cockpit",
+      "reason": "the current Cockpit compose is a two-machine Tailscale topology with host nginx"
+    },
+    {
+      "id": "first-run-owner",
+      "reason": "the private owner setup and recovery flow is not yet packaged for an uninitialized instance"
+    },
+    {
+      "id": "personal-ingress",
+      "reason": "one local loopback edge and one remote HTTPS edge have not yet replaced environment-specific routes"
+    },
+    {
+      "id": "kanboard-image-digest",
+      "reason": "the selected Kanboard image is still tag-only in the operator stack"
+    },
+    {
+      "id": "writer-maintenance-adapter",
+      "reason": "the runtime cannot yet prove all release owners are paused and drained for backup"
+    },
+    {
+      "id": "restore-business-probes",
+      "reason": "owner restore is isolated and verified, but runtime-specific business probes and cutover are not implemented"
+    },
+    {
+      "id": "release-ci",
+      "reason": "multi-architecture images, SBOM, provenance, Sigstore bundle and published manifest are not yet produced"
+    }
+  ]
+}
