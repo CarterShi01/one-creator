@@ -365,11 +365,11 @@ class ProjectSessionOptions(Tool):
     async def invoke(self, project: str | None = None):
         selected = str(project or "").removeprefix("project://").strip()
         page = services(self).runtime_center_api.runtime_center(
-            # The chooser needs active/recent manual Sessions, not the full
-            # provider history. Twenty matches Runtime Center's resumable
-            # display bound and keeps the federated read inside the MCP
-            # request budget on a long-lived Host.
-            session_limit=20, project_filter=selected or None,
+            # The chooser needs the recent manual Sessions, not the full
+            # provider history. Ten leaves enough headroom for Contexture's
+            # transport envelope even when the long-lived Host inventory is
+            # cold; older Sessions remain available in Runtime Center pages.
+            session_limit=10, project_filter=selected or None,
         )
         projects = [
             row for row in page.get("projects", [])

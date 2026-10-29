@@ -181,7 +181,7 @@ async def check_project_session_start() -> None:
     class Runtime:
         def __init__(self): self.started = []
         def runtime_center(self, session_limit=50, project_filter=None):
-            assert session_limit == 20
+            assert session_limit == 10
             assert project_filter == "one-creator"
             return {
                 "observed_at": "2026-09-20T00:00:00Z", "partial": False,
