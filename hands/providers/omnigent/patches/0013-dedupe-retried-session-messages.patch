@@ -1,0 +1,153 @@
+diff --git a/omnigent/server/routes/_sessions/orchestration.py b/omnigent/server/routes/_sessions/orchestration.py
+index 86bcff9c1..a568bd4bf 100644
+--- a/omnigent/server/routes/_sessions/orchestration.py
++++ b/omnigent/server/routes/_sessions/orchestration.py
+@@ -5091,6 +5091,33 @@ def _runner_reject_detail(response: httpx.Response) -> str:
+     return f"{code}: {detail}" if code else detail
+ 
+ 
++def _client_message_stable_id(
++    session_id: str,
++    body: SessionEventInput,
++    *,
++    created_by: str | None,
++) -> str | None:
++    """Namespace a client message key into a store-safe item id.
++
++    ``data.stable_id`` is supplied by retrying clients, but it must not be
++    copied straight onto a conversation item: item ids are visible and a
++    collaborator could otherwise collide with another actor's append.  The
++    session and authenticated attribution scope make the resulting id useful
++    only for retries of the same logical submit on the same Session.
++    """
++
++    if body.type != "message":
++        return None
++    raw = body.data.get("stable_id")
++    if not isinstance(raw, str) or re.fullmatch(r"[0-9a-f]{32}", raw) is None:
++        return None
++    material = (
++        f"omnigent.session-message/1:{session_id}:"
++        f"{created_by or 'single-user'}:{raw}"
++    )
++    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:32]
++
++
+ async def _forward_event_to_runner(
+     session_id: str,
+     conv: Conversation,
+@@ -5140,11 +5167,23 @@ async def _forward_event_to_runner(
+ 
+     turn_id = f"turn_{uuid.uuid4().hex}"
+     item = _build_new_item(body, turn_id, created_by=created_by)
++    stable_id = _client_message_stable_id(
++        session_id, body, created_by=created_by,
++    )
++    if stable_id is not None:
++        item = item.model_copy(update={"stable_id": stable_id})
+     persisted_items = await asyncio.to_thread(
+         conversation_store.append,
+         session_id,
+         [item],
+     )
++    # A response-loss retry can arrive while the original request is still
++    # forwarding the already-persisted turn.  The append is the durable
++    # idempotency fence: do not publish or dispatch the duplicate a second
++    # time.  A server crash between persist and forward is recovered by the
++    # existing trailing-user-item replay when the runner reconnects.
++    if persisted_items[0].deduplicated:
++        return persisted_items[0].id
+     await _seed_missing_title_from_user_message(
+         conv,
+         item,
+diff --git a/tests/server/integration/test_routing_integration.py b/tests/server/integration/test_routing_integration.py
+index 0e09c20cd..b0af00f0b 100644
+--- a/tests/server/integration/test_routing_integration.py
++++ b/tests/server/integration/test_routing_integration.py
+@@ -71,6 +71,86 @@ async def _parent_and_child(
+     return parent, child, conv_store
+ 
+ 
++async def test_non_native_message_retry_is_persisted_and_dispatched_once(
++    client: httpx.AsyncClient,
++    db_uri: str,
++) -> None:
++    """The same client stable id fences both persistence and dispatch."""
++
++    agent = await create_test_agent(client, name="stable-message-retry")
++    response = await client.post("/v1/sessions", json={"agent_id": agent["id"]})
++    assert response.status_code == 201, response.text
++    session_id = response.json()["id"]
++    store = SqlAlchemyConversationStore(db_uri)
++    conversation = store.get_conversation(session_id)
++    assert conversation is not None
++    body = SessionEventInput(
++        type="message",
++        data={
++            "role": "user",
++            "content": [{"type": "input_text", "text": "run once"}],
++            "stable_id": "ab" * 16,
++        },
++    )
++    forwarded: list[httpx.Request] = []
++
++    def _runner(request: httpx.Request) -> httpx.Response:
++        forwarded.append(request)
++        return httpx.Response(202, json={"queued": True})
++
++    async with httpx.AsyncClient(
++        base_url="http://runner.test",
++        transport=httpx.MockTransport(_runner),
++    ) as runner_client:
++        first = await orchestration_module._forward_event_to_runner(
++            session_id,
++            conversation,
++            body,
++            store,
++            runner_client,
++            created_by="alice@example.com",
++        )
++        second = await orchestration_module._forward_event_to_runner(
++            session_id,
++            conversation,
++            body,
++            store,
++            runner_client,
++            created_by="alice@example.com",
++        )
++
++    assert first == second
++    assert len(forwarded) == 1
++    matching = [
++        item for item in store.list_items(session_id).data
++        if getattr(item, "type", None) == "message"
++    ]
++    assert len(matching) == 1
++
++
++async def test_client_message_stable_id_is_scoped_by_session_and_actor() -> None:
++    body = SessionEventInput(
++        type="message",
++        data={
++            "role": "user",
++            "content": [{"type": "input_text", "text": "x"}],
++            "stable_id": "cd" * 16,
++        },
++    )
++    alice = orchestration_module._client_message_stable_id(
++        "session-a", body, created_by="alice@example.com",
++    )
++    assert alice == orchestration_module._client_message_stable_id(
++        "session-a", body, created_by="alice@example.com",
++    )
++    assert alice != orchestration_module._client_message_stable_id(
++        "session-b", body, created_by="alice@example.com",
++    )
++    assert alice != orchestration_module._client_message_stable_id(
++        "session-a", body, created_by="bob@example.com",
++    )
++
++
+ def _host_reporting_gateway(gateway: dict[str, bool]) -> Any:  # type: ignore[explicit-any]
+     """A host row whose gateway-backing map is already reported to the server.
+ 

@@ -2,17 +2,17 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:5d6dfabdd82d0fd2151b2a2083a353bea973e16b50643ee28634710df2a52a39",
+  "content_digest": "sha256:f1954b3f296625344dff13f7ca6440fb24f8904f6be551c5ace73998b57f33b7",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
       "fragment": "hands/providers/omnigent/compose.yaml",
-      "sha256": "7124aef192cfcfccba1c737bb756ec942299ea6dea43e0c307cac2a367f89ff3"
+      "sha256": "f98f3443aacee350f7797dd1d877c2164ff699db34cd02a3839d4aee0718f253"
     },
     {
       "unit": "automation/work",
       "fragment": "automation/runtime/compose.yaml",
-      "sha256": "86b9fe7cc87c94c603c8fc9deb9ea3b71f6a4b178b335350e84e9aacdd87cb7e"
+      "sha256": "ea334a78d353d2a6ee6a20290734718815781d92cb0a2b409aebe006062d969a"
     },
     {
       "unit": "hermes/instances/conversation",
