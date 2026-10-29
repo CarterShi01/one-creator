@@ -24,6 +24,19 @@ agent_session_sharing: none
 os_env:
   type: caller_process
   cwd: .
+  sandbox:
+    type: linux_bwrap
+    # Automatic coding Tasks must be able to produce their requested
+    # workspace artifacts. Keep the grant scoped to the selected workspace;
+    # every path outside it remains read-only or hidden by bwrap.
+    write_paths:
+    - .
+    # Git metadata is required for observable acceptance such as
+    # `git rev-parse HEAD`. Other hidden roots (.oc, .env, credentials, etc.)
+    # stay masked by the sandbox.
+    cwd_allow_hidden:
+    - .venv
+    - .git
 tools:
   oc-app:
     type: mcp

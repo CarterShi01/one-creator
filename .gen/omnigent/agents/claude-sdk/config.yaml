@@ -23,6 +23,13 @@ agent_session_sharing: none
 os_env:
   type: caller_process
   cwd: .
+  sandbox:
+    type: linux_bwrap
+    write_paths:
+    - .
+    cwd_allow_hidden:
+    - .venv
+    - .git
 tools:
   oc-app:
     type: mcp
