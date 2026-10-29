@@ -42,7 +42,7 @@ def plan_install(
             "verify-release",
             "acquire-instance-lock",
             "create-owned-layout",
-            "generate-private-config",
+            "persist-canonical-private-config",
             "validate-compose",
             "pull-pinned-images",
             "start-compose",

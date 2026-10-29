@@ -950,6 +950,8 @@ def main() -> int:
             assert unsigned_release_check["observed"] == "signature-invalid"
             install = plan_install(local, healthy, release_v1, signature_verified=True)
             assert install["allowed"] is True
+            assert "persist-canonical-private-config" in install["steps"]
+            assert "generate-private-config" not in install["steps"]
             assert install["steps"][-1] == "offer-agent-connection"
             unsigned = plan_install(local, healthy, release_v1, signature_verified=False)
             assert unsigned["allowed"] is False
