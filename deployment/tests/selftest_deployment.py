@@ -233,6 +233,12 @@ def main() -> int:
             assert "UTC RFC3339" in str(error)
         else:
             raise AssertionError("look-alike receipt timestamp was accepted")
+        try:
+            validate_utc_timestamp("2026-10-29Z", "test_time")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("date-only receipt timestamp was accepted")
         with mock.patch.dict(
             os.environ,
             {
