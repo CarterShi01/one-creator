@@ -1,0 +1,165 @@
+diff --git a/omnigent/inner/claude_sdk_executor.py b/omnigent/inner/claude_sdk_executor.py
+index 05fe36433..d62034eb4 100644
+--- a/omnigent/inner/claude_sdk_executor.py
++++ b/omnigent/inner/claude_sdk_executor.py
+@@ -33,6 +33,7 @@ import json
+ import logging
+ import os
+ import pathlib
++import subprocess
+ import sys
+ import tempfile
+ import time
+@@ -97,6 +98,31 @@ logger = logging.getLogger(__name__)
+ _WINDOWS_INTEROP = "windows-interop"
+ _OC_OWNED_IDE_SESSION = "oc-owned-ide"
+ 
++
++def _windows_interop_path(path: pathlib.Path) -> str:
++    """Translate a WSL path into a path a Win32 child can open.
++
++    Paths below the WSL filesystem (for example the materialized agent
++    bundle under ``/tmp``) are not drive-mounted paths.  Passing them
++    verbatim to a Windows Claude CLI makes Node interpret ``/tmp`` as
++    ``C:\\tmp``.  ``wslpath`` returns the distribution's canonical UNC path
++    for those files and a drive path for ``/mnt/<drive>`` files.
++    """
++    try:
++        completed = subprocess.run(
++            ["wslpath", "-w", str(path)],
++            check=False,
++            capture_output=True,
++            text=True,
++            timeout=5,
++        )
++    except (OSError, subprocess.SubprocessError) as exc:
++        raise ValueError(f"could not translate WSL path for Windows runtime: {path}") from exc
++    translated = completed.stdout.strip()
++    if completed.returncode != 0 or not translated:
++        raise ValueError(f"could not translate WSL path for Windows runtime: {path}")
++    return translated
++
+ # Default auth-token refresh cadence (ms) for the vendor-neutral gateway
+ # transport when ``HARNESS_CLAUDE_SDK_GATEWAY_AUTH_REFRESH_INTERVAL_MS`` is
+ # unset. Not Databricks-specific: the same fallback applies to any gateway
+@@ -1676,6 +1702,9 @@ class ClaudeSDKExecutor(Executor):
+             gateway_auth_refresh_interval_ms
+         )
+         self._bundle_dir = bundle_dir
++        self._bundle_plugin_path = str(bundle_dir) if bundle_dir is not None else None
++        if bundle_dir is not None and runtime_kind == _WINDOWS_INTEROP:
++            self._bundle_plugin_path = _windows_interop_path(bundle_dir)
+         self._agent_name = agent_name
+         self._skills_filter = skills_filter
+         # Write the bundle's plugin manifest now (idempotent) so that
+@@ -2598,8 +2627,8 @@ class ClaudeSDKExecutor(Executor):
+         # ``name`` (and thus the skill-listing prefix) comes from
+         # the manifest written at construction time.
+         bundle_plugins: list[Any] = []  # type: ignore[explicit-any]  # SdkPluginConfig is a TypedDict — typed Any here to keep the import lazy
+-        if self._bundle_dir is not None:
+-            bundle_plugins.append({"type": "local", "path": str(self._bundle_dir)})
++        if self._bundle_plugin_path is not None:
++            bundle_plugins.append({"type": "local", "path": self._bundle_plugin_path})
+         extra_args: dict[str, str | None] = {}
+         if self._session_mode != _OC_OWNED_IDE_SESSION:
+             extra_args["no-session-persistence"] = None
+diff --git a/tests/inner/test_claude_sdk_executor.py b/tests/inner/test_claude_sdk_executor.py
+index 129a9eae8..4c6c32bc3 100644
+--- a/tests/inner/test_claude_sdk_executor.py
++++ b/tests/inner/test_claude_sdk_executor.py
+@@ -5727,3 +5727,95 @@ async def test_oc_owned_ide_session_uses_omnigent_uuid_and_persists() -> None:
+     assert options.session_id == "12345678-1234-5678-1234-567812345678"
+     assert "no-session-persistence" not in options.extra_args
+     assert options.env["CLAUDE_CODE_AUTO_CONNECT_IDE"] == "true"
++
++
++@pytest.mark.asyncio
++async def test_windows_interop_translates_bundle_path_for_windows_cli(
++    tmp_path: Path,
++) -> None:
++    from claude_agent_sdk.types import ClaudeAgentOptions as SDKClaudeAgentOptions
++    from claude_agent_sdk.types import ResultMessage as SDKResultMessage
++
++    from omnigent.inner.claude_sdk_executor import ClaudeSDKExecutor
++
++    captured: dict[str, object] = {}
++    bundle = tmp_path / "runner-specs" / "agent-v1"
++    (bundle / "skills" / "check").mkdir(parents=True)
++    (bundle / "skills" / "check" / "SKILL.md").write_text("# check\n")
++    windows_bundle = r"\\\\wsl.localhost\\Ubuntu\\tmp\\runner-specs\\agent-v1"
++
++    class _Sentinel:
++        pass
++
++    class _FakeSDK:
++        AssistantMessage = _Sentinel
++        UserMessage = _Sentinel
++        SystemMessage = _Sentinel
++        StreamEvent = _Sentinel
++        ResultMessage = SDKResultMessage
++        ClaudeAgentOptions = SDKClaudeAgentOptions
++
++        class ClaudeSDKClient:
++            def __init__(self, options):
++                captured["options"] = options
++
++            async def connect(self):
++                return None
++
++            async def query(self, prompt, session_id="default"):
++                return None
++
++            async def receive_response(self):
++                yield SDKResultMessage(
++                    subtype="result",
++                    session_id="12345678-1234-5678-1234-567812345678",
++                    result="done",
++                    total_cost_usd=0.0,
++                    duration_ms=1,
++                    duration_api_ms=1,
++                    is_error=False,
++                    num_turns=1,
++                    usage={},
++                )
++
++            async def disconnect(self):
++                return None
++
++    translated = SimpleNamespace(returncode=0, stdout=f"{windows_bundle}\n")
++    with patch(
++        "omnigent.inner.claude_sdk_executor.subprocess.run", return_value=translated
++    ) as run:
++        executor = ClaudeSDKExecutor(
++            cwd="/mnt/c/Users/example/repo",
++            bundle_dir=bundle,
++            runtime_path="/mnt/c/Users/example/.local/bin/claude.exe",
++            runtime_kind="windows-interop",
++            session_mode="oc-owned-ide",
++        )
++
++    with patch("omnigent.inner.claude_sdk_executor._ensure_sdk", return_value=_FakeSDK):
++        events = [
++            event
++            async for event in executor.run_turn(
++                [
++                    {
++                        "role": "user",
++                        "content": "hi",
++                        "session_id": "12345678123456781234567812345678",
++                    }
++                ],
++                [],
++                "",
++            )
++        ]
++
++    assert any(isinstance(event, TurnComplete) for event in events)
++    run.assert_called_once_with(
++        ["wslpath", "-w", str(bundle)],
++        check=False,
++        capture_output=True,
++        text=True,
++        timeout=5,
++    )
++    options = captured["options"]
++    assert options.plugins == [{"type": "local", "path": windows_bundle}]
