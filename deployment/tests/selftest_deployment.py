@@ -860,6 +860,29 @@ def main() -> int:
         else:
             raise AssertionError("Personal release embedded a resident Hermes Agent")
 
+        resident_service = _release(root, data_format=8)
+        resident_service_bytes = (
+            "services:\n"
+            "  hermes-agent:\n"
+            "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+        ).encode()
+        (resident_service / "compose.yaml").write_bytes(resident_service_bytes)
+        resident_service_manifest = json.loads(
+            (resident_service / "release.json").read_text(encoding="utf-8"),
+        )
+        resident_service_manifest["compose"]["sha256"] = _digest(
+            resident_service_bytes,
+        )
+        (resident_service / "release.json").write_text(
+            json.dumps(resident_service_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(resident_service)
+        except ReleaseError as error:
+            assert "resident Hermes service" in str(error)
+        else:
+            raise AssertionError("Personal Compose embedded a resident Hermes service")
+
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))
         existing = build_plan("existing-server", Path("/srv/contextoctopus"))
