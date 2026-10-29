@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import stat
 import sys
 from collections.abc import Sequence
 from datetime import datetime
@@ -15,6 +18,7 @@ RECOVERY_PLAN_SCHEMA = "contextoctopus.recovery-plan/1"
 BACKUP_EVIDENCE_SCHEMA = "contextoctopus.backup-evidence/1"
 _RUN_ID = re.compile(r"[0-9a-f]{32}")
 _INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
+_MAX_EVIDENCE_BYTES = 1024 * 1024
 
 _OWNER_RECIPES = {
     "oc-owned": "storage/storage-ops/recovery.json",
@@ -25,6 +29,14 @@ _OWNER_RECIPES = {
 
 class RecoveryEvidenceError(ValueError):
     """Recovery receipts do not prove a complete release backup."""
+
+
+def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        _require(key not in result, "duplicate backup evidence key")
+        result[key] = value
+    return result
 
 
 def _require(condition: bool, message: str) -> None:
@@ -195,6 +207,31 @@ def validate_backup_evidence(
         "backup evidence does not exactly cover release owners",
     )
     return evidence
+
+
+def load_backup_evidence(
+    path: Path,
+    release: Release,
+    *,
+    instance_id: str,
+) -> dict[str, Any]:
+    """Read one owner-only product receipt without accepting ambient state."""
+    if not path.is_absolute():
+        raise RecoveryEvidenceError("backup evidence path must be absolute")
+    try:
+        info = path.lstat()
+        _require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600
+            and info.st_size <= _MAX_EVIDENCE_BYTES,
+            "backup evidence file is unsafe",
+        )
+        document = json.loads(path.read_bytes(), object_pairs_hook=_pairs)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RecoveryEvidenceError("backup evidence file is unreadable") from error
+    return validate_backup_evidence(release, document, instance_id=instance_id)
 
 
 def plan_backup(release: Release, config: Path) -> dict[str, Any]:

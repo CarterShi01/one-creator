@@ -18,6 +18,11 @@ python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py install --target local \
   --release-dir /absolute/path/to/release --config /absolute/path/to/private-config.json
 # The command above is plan-only. Add --apply only after reviewing it.
+python3 deployment/contextoctopus.py update \
+  --instance-root /srv/contextoctopus \
+  --release-dir /absolute/path/to/release \
+  --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
+# Update is also plan-only unless --apply is explicit.
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
@@ -45,6 +50,12 @@ prints the lifecycle plan. `--apply` is required before it may initialize the
 instance or call Compose. The public download/URL wrapper remains gated on the
 first published Personal release; this command does not make the operator core
 stack installable.
+
+`update` has the same dry-first contract. It loads backup evidence only from an
+owner-only regular file, rejects duplicate keys, and binds that evidence to the
+installed instance and current release before planning. `--apply` can execute a
+same-data-format update. A data-format change remains blocked before downtime
+until the Personal runtime ships its compiled trusted migration adapter.
 
 `handoff` is available only for a ready, identity-matching instance. It emits
 the existing OC Client `connect` argv and an endpoint, never a shell string,

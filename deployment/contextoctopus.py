@@ -20,12 +20,15 @@ from deployment.doctor import run_doctor
 from deployment.executor import InstallError, execute_install
 from deployment.handoff import HandoffError, connection_handoff
 from deployment.ingress import existing_ingress_plan
-from deployment.lifecycle import plan_install
+from deployment.instance import inspect_instance
+from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
+from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
+from deployment.update import UpdateError, execute_update
 
 
 def _human_plan(document: dict) -> str:
@@ -71,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "update", "status", "diagnostics", "handoff",
             "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
@@ -79,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instance-root", type=Path)
     parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
     parser.add_argument("--hostname")
@@ -122,6 +126,74 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "update":
+        if args.release_dir is None or args.backup_evidence is None:
+            parser.error("update requires --release-dir and --backup-evidence")
+        try:
+            instance = inspect_instance(instance_root)
+            current_id = instance.get("current_release_id")
+            if not isinstance(current_id, str):
+                raise UpdateError("current-release-unavailable")
+            current = load_release(instance_root / "releases" / current_id)
+            release = load_release(args.release_dir)
+            signature = verify_release_signature(release)
+            backup = load_backup_evidence(
+                args.backup_evidence,
+                current,
+                instance_id=instance["instance_id"],
+            )
+            state = {
+                "schema": STATE_SCHEMA,
+                "instance_id": instance["instance_id"],
+                "current_version": current.version,
+                "data_format": current.data_format,
+            }
+            action = plan_update(
+                state,
+                current,
+                release,
+                signature_verified=signature.get("verified") is True,
+                backup_evidence=backup,
+            )
+        except (RecoveryEvidenceError, ReleaseError, RuntimeError, ValueError) as error:
+            print(json.dumps({
+                "schema": "contextoctopus.update-result/1",
+                "ok": False,
+                "reason": str(error),
+            }, indent=2, sort_keys=True))
+            return 1
+        if not args.apply:
+            print(json.dumps(action, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0 if action["allowed"] else 1
+        docker_name = shutil.which("docker")
+        if docker_name is None:
+            print(json.dumps({
+                "schema": "contextoctopus.update-result/1",
+                "ok": False,
+                "reason": "docker-unavailable",
+            }, indent=2, sort_keys=True))
+            return 1
+        updated_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+        try:
+            receipt = execute_update(
+                instance_root,
+                release,
+                signature,
+                backup,
+                operation_id=secrets.token_hex(16),
+                updated_at=updated_at,
+                docker=Path(docker_name),
+                apply=True,
+            )
+        except (RuntimeError, ValueError) as error:
+            print(json.dumps({
+                "schema": "contextoctopus.update-result/1",
+                "ok": False,
+                "reason": str(error),
+            }, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
     if args.command == "diagnostics":
         document = diagnostics_report(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))

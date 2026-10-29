@@ -66,6 +66,7 @@ from deployment.recovery import (
     RECOVERY_PLAN_SCHEMA,
     RecoveryEvidenceError,
     build_backup_evidence,
+    load_backup_evidence,
     plan_backup,
     recovery_command,
     validate_backup_evidence,
@@ -739,6 +740,12 @@ def main() -> int:
             assert executed_backup["schema"] == BACKUP_EVIDENCE_SCHEMA
             assert executed_backup["instance_id"] == "d" * 32
             assert executed_backup["operation_id"] == "7" * 32
+            loaded_backup = load_backup_evidence(
+                local.instance_root / "state/receipts" / ("backup-" + "7" * 32 + ".json"),
+                release_v1,
+                instance_id="d" * 32,
+            )
+            assert loaded_backup == executed_backup
             assert maintenance_calls == ["enter", "exit"]
             assert (local.instance_root / "state/receipts" / (
                 "backup-" + "7" * 32 + ".json"
@@ -963,6 +970,12 @@ def main() -> int:
                 instance_id="d" * 32,
                 operation_id="d" * 32,
                 verified_at="2026-10-29T12:10:00Z",
+            )
+            patch_evidence_path = write_receipt(
+                local.instance_root,
+                "backup-" + "d" * 32 + ".json",
+                patch_backup_evidence,
+                apply=True,
             )
             try:
                 failed_update_probe_results = iter((False, True))
@@ -1255,6 +1268,21 @@ def main() -> int:
                 assert emitted["action"] == "install"
                 assert emitted["allowed"] is True
                 assert not planned_root.exists()
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=next_signature,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "update",
+                    "--instance-root", str(local.instance_root),
+                    "--release-dir", str(release_v1_next.root),
+                    "--backup-evidence", str(patch_evidence_path),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == "contextoctopus.lifecycle-plan/1"
+                assert emitted["action"] == "update"
+                assert emitted["allowed"] is True
 
     print("ContextOctopus deployment selftest: PASS")
     return 0
