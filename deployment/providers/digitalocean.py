@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from urllib.parse import urlparse
@@ -65,9 +66,19 @@ def _https_url(value: str) -> str:
         port = parsed.port
     except ValueError as error:
         raise ValueError("bootstrap URL is invalid") from error
+    hostname = (parsed.hostname or "").lower()
+    private_hostname = (
+        hostname == "localhost"
+        or hostname.endswith((".localhost", ".local"))
+    )
+    try:
+        private_hostname = private_hostname or not ipaddress.ip_address(hostname).is_global
+    except ValueError:
+        pass
     if (
         parsed.scheme != "https"
-        or not parsed.hostname
+        or not hostname
+        or private_hostname
         or parsed.username is not None
         or parsed.password is not None
         or parsed.query

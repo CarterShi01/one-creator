@@ -283,6 +283,17 @@ def main() -> int:
             assert "public HTTPS" in str(error)
         else:
             raise AssertionError("secret-bearing cloud-init URL was accepted")
+        try:
+            render_cloud_init(
+                installer_url="https://127.0.0.1/installer",
+                installer_sha256="1" * 64,
+                release_url="https://releases.contextoctopus.com/personal.tar",
+                installer_interface=CLOUD_ACQUISITION_INTERFACE,
+            )
+        except ValueError as error:
+            assert "public HTTPS" in str(error)
+        else:
+            raise AssertionError("host-local cloud bootstrap URL was accepted")
         instance_parent = root / "private"
         instance_parent.mkdir(mode=0o700)
         instance_root = instance_parent / "instance"
@@ -560,10 +571,25 @@ def main() -> int:
                 apply=True,
             )
         except AcquisitionError as error:
-            assert "credential-free HTTPS" in str(error)
+            assert "public HTTPS" in str(error)
         else:
             raise AssertionError("HTTPS-to-HTTP release redirect was accepted")
         assert not (root / "downgraded-release").exists()
+        try:
+            acquire_release_url(
+                "https://localhost/release.tar",
+                root / "local-service-release",
+                cosign=cosign,
+                signature_runner=signature_runner,
+                opener=lambda request, timeout: (_ for _ in ()).throw(
+                    AssertionError("host-local URL reached the network opener"),
+                ),
+                apply=True,
+            )
+        except AcquisitionError as error:
+            assert "public HTTPS" in str(error)
+        else:
+            raise AssertionError("host-local release URL was accepted")
         malicious_archive = root / "malicious-release.tar.gz"
         with tarfile.open(malicious_archive, mode="w:gz") as package:
             package.add(

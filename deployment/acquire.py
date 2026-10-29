@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import shutil
 import stat
@@ -98,9 +99,19 @@ def _release_url(value: str) -> str:
         port = parsed.port
     except ValueError as error:
         raise AcquisitionError("release URL is invalid") from error
+    hostname = (parsed.hostname or "").lower()
+    private_hostname = (
+        hostname == "localhost"
+        or hostname.endswith((".localhost", ".local"))
+    )
+    try:
+        private_hostname = private_hostname or not ipaddress.ip_address(hostname).is_global
+    except ValueError:
+        pass
     if (
         parsed.scheme != "https"
-        or not parsed.hostname
+        or not hostname
+        or private_hostname
         or parsed.username is not None
         or parsed.password is not None
         or parsed.query
@@ -109,7 +120,9 @@ def _release_url(value: str) -> str:
         or any(character in value for character in ("\n", "\r"))
         or (port is not None and not 1 <= port <= 65535)
     ):
-        raise AcquisitionError("release URL must be credential-free HTTPS without query")
+        raise AcquisitionError(
+            "release URL must be credential-free public HTTPS without query",
+        )
     return value
 
 

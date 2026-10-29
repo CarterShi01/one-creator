@@ -161,9 +161,11 @@ files and expansion limits, validates every manifest digest, then verifies the
 fixed Sigstore identity. Only a fully trusted release is atomically committed
 to its absent destination. HTTPS or an archive checksum alone is not release
 provenance. Its URL layer accepts only credential-free public HTTPS without a
-query/fragment, revalidates the final redirect URL, bounds both declared and
-actual bytes, and stores the response only in a 0600 temporary file before
-entering the same archive trust gate.
+query/fragment, rejects localhost, `.local` and non-public IP literals,
+revalidates the final redirect URL, bounds both declared and actual bytes, and
+stores the response only in a 0600 temporary file before entering the same
+archive trust gate. A private mirror uses the explicit offline archive path
+instead of silently turning the root installer into a host-local HTTP client.
 
 Backup and restore do not introduce a second archive format. A Personal release
 names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs
