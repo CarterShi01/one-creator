@@ -138,7 +138,13 @@ def _release(
 ) -> Path:
     release = root / (directory or f"release-{data_format}")
     release.mkdir()
-    compose = b"services: {}\n"
+    compose = (
+        "services:\n"
+        "  app:\n"
+        "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+        "    ports:\n"
+        "      - 127.0.0.1:8787:8787\n"
+    ).encode()
     config_schema = b'{"type":"object"}\n'
     (release / "compose.yaml").write_bytes(compose)
     (release / "config.schema.json").write_bytes(config_schema)
@@ -763,6 +769,28 @@ def main() -> int:
             assert "loopback product edge" in str(error)
         else:
             raise AssertionError("release probe could target another host service")
+
+        external_compose = _release(root, data_format=6)
+        external_compose_bytes = (
+            "services:\n"
+            "  app:\n"
+            "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+            "    env_file: /etc/contextoctopus-host-secrets\n"
+        ).encode()
+        (external_compose / "compose.yaml").write_bytes(external_compose_bytes)
+        external_manifest = json.loads(
+            (external_compose / "release.json").read_text(encoding="utf-8"),
+        )
+        external_manifest["compose"]["sha256"] = _digest(external_compose_bytes)
+        (external_compose / "release.json").write_text(
+            json.dumps(external_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(external_compose)
+        except ReleaseError as error:
+            assert "cannot read external files" in str(error)
+        else:
+            raise AssertionError("release compose could read a host env file")
 
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))

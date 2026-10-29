@@ -153,6 +153,10 @@ enforces duplicate-key rejection, safe real files, size limits, byte digests,
 product-loopback-only `8787` probe URLs without query/fragment, and cross-field
 recovery rules that JSON Schema alone does not prove. A signed release still
 cannot turn readiness checks into requests to another host-local service.
+Before Compose receives the file, the loader also rejects `include`,
+`extends`, `env_file`, `label_file` and service/top-level config or secret file
+inputs. Rendered-model validation remains a second gate, so Compose cannot read
+an unsigned host path before the policy sees it.
 
 `deployment/acquire.py` is the shared offline/download-package boundary for
 future installers. It manually extracts a bounded archive into a private

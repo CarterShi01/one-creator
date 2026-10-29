@@ -107,7 +107,10 @@ def validate_compose_model(
         if not isinstance(image, str) or "@sha256:" not in image:
             raise InstallError("compose-service-image-not-pinned")
         actual_images.add(image)
-        if any(key in spec for key in ("build", "container_name", "devices")):
+        if any(key in spec for key in (
+            "build", "container_name", "devices", "env_file", "label_file",
+            "extends", "configs", "secrets",
+        )):
             raise InstallError("compose-service-host-ownership-violation")
         if spec.get("privileged") is True:
             raise InstallError("compose-service-privileged")

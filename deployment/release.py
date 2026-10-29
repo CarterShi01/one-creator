@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import yaml  # pyright: ignore[reportMissingModuleSource]
+
 RELEASE_SCHEMA = "contextoctopus.release/1"
 INSPECTION_SCHEMA = "contextoctopus.release-inspection/1"
 SUPPORTED_RECOVERY_OWNERS = frozenset({"oc-owned", "notebook-dr", "openviking-content"})
@@ -118,6 +120,29 @@ def _timestamp(value: Any) -> None:
         raise ReleaseError("created_at must be UTC RFC3339") from error
 
 
+def _validate_compose_source(path: Path) -> None:
+    """Reject Compose features that read files before rendered-model review."""
+    try:
+        document = yaml.safe_load(path.read_bytes())
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        raise ReleaseError("release compose source is unreadable") from error
+    _require(isinstance(document, dict), "release compose source must be an object")
+    _require("include" not in document, "release compose cannot include external files")
+    _require(
+        not any(name in document for name in ("configs", "secrets")),
+        "release compose cannot declare external file inputs",
+    )
+    services = document.get("services")
+    _require(isinstance(services, dict) and services, "release compose requires services")
+    file_inputs = {"env_file", "label_file", "extends", "configs", "secrets"}
+    for service in services.values():
+        _require(isinstance(service, dict), "release compose service must be an object")
+        _require(
+            not file_inputs.intersection(service),
+            "release compose service cannot read external files",
+        )
+
+
 def load_release(root: Path) -> Release:
     """Validate bytes and semantics without executing release-provided content."""
     _require(root.is_absolute(), "release root must be absolute")
@@ -159,6 +184,7 @@ def load_release(root: Path) -> Release:
     _exact(config_schema, {"path", "sha256"}, "config schema artifact")
     compose_path = _relative_file(root, compose["path"], compose["sha256"])
     config_schema_path = _relative_file(root, config_schema["path"], config_schema["sha256"])
+    _validate_compose_source(compose_path)
 
     images = document["images"]
     _require(isinstance(images, list) and images, "at least one image is required")
