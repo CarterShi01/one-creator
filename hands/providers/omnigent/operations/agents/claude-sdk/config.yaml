@@ -29,5 +29,9 @@ tools:
     type: mcp
     description: Authenticated gateway to the OC business application.
     url: ${OC_AGENT_MCP_URL}
+    # Bound a lost steady-state transport so a dead MCP request cannot leave
+    # this unattended turn waiting forever. The runtime reconnect policy can
+    # then retry the same managed server within the normal failure contract.
+    timeout: 30
     headers:
       Authorization: Bearer ${OC_AGENT_MCP_TOKEN}

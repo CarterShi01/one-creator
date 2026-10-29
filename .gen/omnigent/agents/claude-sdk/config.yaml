@@ -28,6 +28,7 @@ tools:
     type: mcp
     description: Authenticated gateway to the OC business application.
     url: ${OC_AGENT_MCP_URL}
+    timeout: 30
     headers:
       Authorization: Bearer ${OC_AGENT_MCP_TOKEN}
 instructions: INSTRUCTIONS.md

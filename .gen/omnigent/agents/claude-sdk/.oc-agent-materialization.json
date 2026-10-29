@@ -4,11 +4,11 @@
   "canonical_sha256": "026820f7ef29d714c8675e6128ab03fb22a3a8d98d8497a6f01f21f25940b56e",
   "generated_files": {
     "INSTRUCTIONS.md": "e2b50a744947730cbe30caa4bf967fd5e84effd2a934e6f8974751ad76203251",
-    "config.yaml": "d3b418b34e0e523e2acf416905660d1ec3b5f01a574af394b1e1b7d8b862276e"
+    "config.yaml": "f3e7daacbb9910dadae65e71a16cf545426664ddccd453d12ae4129791ee963d"
   },
   "schema": "oc.omnigent-agent-materialization/1",
   "source": "hands/providers/omnigent/operations/agents/claude-sdk",
   "source_files": {
-    "config.yaml": "705e05892b9a947bc501bd2c7a2a8e4657410dce994ccd7d8408ca4e76fb2732"
+    "config.yaml": "0e40d5586d6bd304c108314dae55a5e627971aed9e14cc9d1313d3ab59c160b2"
   }
 }
