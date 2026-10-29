@@ -363,8 +363,10 @@ class ProjectSessionOptions(Tool):
         )
 
     async def invoke(self, project: str | None = None):
-        page = services(self).runtime_center_api.runtime_center(session_limit=50)
         selected = str(project or "").removeprefix("project://").strip()
+        page = services(self).runtime_center_api.runtime_center(
+            session_limit=50, project_filter=selected or None,
+        )
         projects = [
             row for row in page.get("projects", [])
             if not selected or row.get("project") == selected

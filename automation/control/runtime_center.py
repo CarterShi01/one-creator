@@ -281,9 +281,13 @@ class RuntimeCenterApplication:
         return {**result, "automation_disabled": disabled}
 
     def runtime_center(self, session_limit: int = 50,
-                       session_cursor: str | None = None) -> dict:
+                       session_cursor: str | None = None,
+                       project_filter: str | None = None) -> dict:
         actor = self.control.actor()
         require_permission(actor.permissions, "runtime.workbench")
+        selected_project = str(project_filter or "").removeprefix("project://").strip()
+        if selected_project:
+            self.control.require_project_access(selected_project, "read")
         observed_at = self.clock()
         policies = self.control.observe_project_policies()
         workspace_page = self.project_workspaces.list_workspaces()
@@ -300,6 +304,8 @@ class RuntimeCenterApplication:
                 if project in set(actor.allowed_projects)
             )
             for project in known_projects:
+                if selected_project and project != selected_project:
+                    continue
                 if project not in configured_projects:
                     policies["policies"].append({
                         "project": project, "enabled": False,
@@ -307,6 +313,12 @@ class RuntimeCenterApplication:
                         "revision": 0,
                     })
             policies["policies"].sort(key=lambda row: row["project"])
+            policies["count"] = len(policies["policies"])
+        if selected_project:
+            policies["policies"] = [
+                row for row in policies["policies"]
+                if row["project"] == selected_project
+            ]
             policies["count"] = len(policies["policies"])
         runners = self.control.observe_runners()
         agents: list[dict] = []
@@ -395,7 +407,9 @@ class RuntimeCenterApplication:
 
         # Tenant administration never implies Project visibility. An empty
         # membership set must remain empty, not degrade into provider-global.
-        visible_projects = frozenset(actor.allowed_projects)
+        visible_projects = frozenset(
+            {selected_project} if selected_project else actor.allowed_projects
+        )
         # Repository filters are an optimization, never the authorization
         # boundary.  Re-check every returned row so an adapter regression (or
         # an empty-list-as-all implementation) cannot widen visibility.
@@ -815,10 +829,11 @@ class RuntimeCenterApplication:
                              category: str | None = None, limit: int = 50,
                              cursor: str | None = None) -> dict:
         bounded = max(1, min(int(limit), 100))
+        selected_project = str(project or "").removeprefix("project://").strip()
         projection = self.runtime_center(
             session_limit=bounded, session_cursor=str(cursor) if cursor else None,
+            project_filter=selected_project or None,
         )
-        selected_project = str(project or "").removeprefix("project://").strip()
         if selected_project:
             self.control.require_project_access(selected_project, "read")
         selected_category = str(category or "").strip().lower()

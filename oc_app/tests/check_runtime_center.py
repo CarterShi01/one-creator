@@ -383,6 +383,8 @@ def check() -> None:
     assert [site["kind"] for site in sites["sites"]] == [
         "task_automatic", "project_manual",
     ]
+    scoped = application().runtime_center(project_filter="demo")
+    assert [row["project"] for row in scoped["projects"]] == ["demo"]
     assert sites["sites"][0]["control"]["supported_actions"] == [
         "inspect", "progress", "takeover", "stop",
     ]
