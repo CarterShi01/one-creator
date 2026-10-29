@@ -197,7 +197,10 @@ explicit, idempotent for the same instance ID and target, mode `0700`, and
 fails closed around unknown files or symlinks. Release directories are
 immutable inputs; only `current` and `previous` relative pointers move. A code
 rollback may swap those pointers only after the lifecycle decision has proved
-that the data format did not change.
+that the data format did not change. Because the two filesystem pointers cannot
+be renamed as one syscall, a failed `current` rename compensates the already
+changed `previous` pointer before reporting failure; injected-failure coverage
+proves the old pair is retained instead of silently losing the rollback slot.
 
 `deployment/executor.py` is the guarded first-install engine used by the future
 public installer. Before Compose starts, it requires the exact trusted signing

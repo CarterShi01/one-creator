@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -344,6 +345,26 @@ def main() -> int:
         assert rolled_back["rollback"] is True
         assert rolled_back["current"] == release_id_v1
         assert rolled_back["previous"] == release_id_v2
+        release_id_v3 = "1.3.0-" + "3" * 12
+        (releases / release_id_v3).mkdir(mode=0o700)
+        real_replace = os.replace
+
+        def fail_current_pointer(source, destination):
+            if Path(destination).name == "current":
+                raise OSError("injected current pointer failure")
+            return real_replace(source, destination)
+
+        with mock.patch("deployment.instance.os.replace", side_effect=fail_current_pointer):
+            try:
+                switch_release(instance_root, release_id_v3, apply=True)
+            except InstanceError as error:
+                assert str(error) == "release pointer switch failed"
+            else:
+                raise AssertionError("partial release pointer switch was accepted")
+        assert (releases / "current").readlink() == Path(release_id_v1)
+        assert (releases / "previous").readlink() == Path(release_id_v2)
+        assert not list(releases.glob(".*-previous-*"))
+        assert not list(releases.glob(".current-*"))
 
         foreign_root = instance_parent / "foreign"
         foreign_root.mkdir(mode=0o700)

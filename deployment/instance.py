@@ -232,25 +232,44 @@ def switch_release(root: Path, release_id: str, *, apply: bool = False) -> dict[
     nonce = os.urandom(8).hex()
     pending_current = releases / f".current-{nonce}"
     pending_previous = releases / f".previous-{nonce}"
+    restore_previous = releases / f".restore-previous-{nonce}"
+    previous_replaced = False
+    current_replaced = False
     try:
         os.symlink(release_id, pending_current)
         if current is not None:
             os.symlink(current, pending_previous)
             os.replace(pending_previous, releases / "previous")
+            previous_replaced = True
         os.replace(pending_current, releases / "current")
+        current_replaced = True
+    except OSError as error:
+        if previous_replaced and not current_replaced:
+            try:
+                if previous is None:
+                    (releases / "previous").unlink()
+                else:
+                    os.symlink(previous, restore_previous)
+                    os.replace(restore_previous, releases / "previous")
+            except OSError as recovery_error:
+                raise InstanceError(
+                    "release pointer switch failed and previous pointer recovery failed",
+                ) from recovery_error
+        raise InstanceError("release pointer switch failed") from error
+    finally:
+        for path in (pending_current, pending_previous, restore_previous):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+    try:
         descriptor = os.open(releases, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
     except OSError as error:
-        raise InstanceError("release pointer switch failed") from error
-    finally:
-        for path in (pending_current, pending_previous):
-            try:
-                path.unlink()
-            except FileNotFoundError:
-                pass
+        raise InstanceError("release pointer directory sync failed") from error
     return {"current": release_id, "previous": current, "changed": True}
 
 

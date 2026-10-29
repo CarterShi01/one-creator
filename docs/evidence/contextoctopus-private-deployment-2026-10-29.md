@@ -28,7 +28,7 @@ Distribution 连接 Agent。
 | --- | --- | --- |
 | 三路径同 profile | `deployment/model.py`、`deployment/doctor.py` | local / recommended-cloud / existing-server 只改变 placement 检查和 edge |
 | 在线/离线 release | `deployment/acquire.py`、`deployment/signature.py` | 受限 staging、拒绝 traversal/link/device/extra、固定 CI Sigstore identity |
-| 安装 | `deployment/executor.py`、`deployment/compose.py`、`deployment/instance.py` | dry-first、显式 apply、单 edge、digest image、owned bind、无 build/shell/prune |
+| 安装 | `deployment/executor.py`、`deployment/compose.py`、`deployment/instance.py` | dry-first、显式 apply、单 edge、digest image、owned bind、无 build/shell/prune；双 release 指针半切换可补偿 |
 | 首次 Owner | `deployment/owner.py`、`oc_app/modules/account/adapters/users.py` | 复用空库、15 分钟、单次、hash-only Account 协议；Deployment 不落 secret |
 | 更新与自动回退 | `deployment/update.py` | 备份证据绑定当前 release；同格式失败探测旧版；迁移后失败要求 restore |
 | 手动回滚 | `deployment/rollback.py` | 只允许 previous 同 data format；上一版本探针通过后才换指针；不恢复数据 |
