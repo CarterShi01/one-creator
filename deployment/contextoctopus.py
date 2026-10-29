@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and inspect a ContextOctopus private-instance deployment."""
+"""Manage a ContextOctopus private-instance deployment lifecycle."""
 
 from __future__ import annotations
 

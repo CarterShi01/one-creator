@@ -51,6 +51,7 @@ Distribution 连接 Agent。
 | `uvx ruff check deployment` | PASS |
 | `python3 -B deployment/tests/selftest_deployment.py` | PASS |
 | `uvx --with jsonschema pyright deployment` | PASS，0 errors / warnings |
+| live CLI matrix：三种 `plan` / `doctor`、`cloud-plan`、空实例 `status` / `diagnostics` | PASS；三种 placement 均为同一 Personal profile，未发布 release、宿主资源和端口问题分别 fail-closed；云入口保持 blocked |
 | local Docker Compose dotenv round-trip | PASS；`$`、单/双引号、末尾反斜杠进入临时容器后与规范配置逐字一致 |
 | `PYTHONPATH=. uv run python -B oc_app/tests/check_account_recovery.py` | PASS；bootstrap/reset hash-only lifecycle |
 | `npm test` in `cockpit/panel` | PASS，42/42 |
