@@ -5,17 +5,20 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import stat
 from pathlib import Path
 from typing import Any
 
 from deployment.model import TARGETS
+from deployment.release import Release, load_release
 
 LAYOUT_SCHEMA = "contextoctopus.instance-layout/1"
 LAYOUT_VERSION = 1
 DIRECTORIES = ("config", "data", "releases", "backups", "state")
 _INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
 _RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
+_RECEIPT_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,95}\.json")
 
 
 class InstanceError(RuntimeError):
@@ -222,3 +225,95 @@ def rollback_release(root: Path, *, apply: bool = False) -> dict[str, Any]:
     switched = switch_release(root, previous, apply=True)
     _require(switched["previous"] == current, "rollback release pointers changed unexpectedly")
     return {**switched, "rollback": True}
+
+
+def stage_release(root: Path, release: Release, *, apply: bool = False) -> Path:
+    """Copy only validated release material into its immutable instance slot."""
+    _require(apply is True, "release staging requires apply")
+    _real_private_directory(root)
+    _load_marker(root / "state" / "instance.json")
+    releases = root / "releases"
+    _real_private_directory(releases)
+    destination = releases / release.release_id
+    if destination.exists() or destination.is_symlink():
+        _real_private_directory(destination)
+        staged = load_release(destination)
+        _require(
+            staged.manifest_sha256 == release.manifest_sha256,
+            "staged release identity conflicts with requested release",
+        )
+        return destination
+
+    try:
+        destination.mkdir(mode=0o700)
+    except OSError as error:
+        raise InstanceError("release destination cannot be created") from error
+    sources = {
+        Path("release.json"): release.root / "release.json",
+        Path("release.sigstore.json"): release.root / "release.sigstore.json",
+        release.compose_path.relative_to(release.root): release.compose_path,
+        release.config_schema_path.relative_to(release.root): release.config_schema_path,
+    }
+    try:
+        for relative, source in sources.items():
+            target = destination / relative
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            shutil.copyfile(source, target, follow_symlinks=False)
+            os.chmod(target, 0o400, follow_symlinks=False)
+        staged = load_release(destination)
+        _require(
+            staged.manifest_sha256 == release.manifest_sha256,
+            "staged release differs from verified release",
+        )
+        descriptor = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except (OSError, ValueError) as error:
+        raise InstanceError("release staging failed; partial directory retained") from error
+    return destination
+
+
+def write_receipt(
+    root: Path,
+    name: str,
+    document: dict[str, Any],
+    *,
+    apply: bool = False,
+) -> Path:
+    """Persist one non-secret lifecycle receipt without overwriting evidence."""
+    _require(apply is True, "receipt write requires apply")
+    _require(bool(_RECEIPT_NAME.fullmatch(name)), "invalid receipt name")
+    _real_private_directory(root)
+    _load_marker(root / "state" / "instance.json")
+    receipts = root / "state" / "receipts"
+    if receipts.exists() or receipts.is_symlink():
+        _real_private_directory(receipts)
+    else:
+        receipts.mkdir(mode=0o700)
+        _real_private_directory(receipts)
+    target = receipts / name
+    expected = json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
+    if target.exists() or target.is_symlink():
+        try:
+            info = target.lstat()
+            existing = target.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise InstanceError("existing receipt is unreadable") from error
+        _require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600,
+            "existing receipt ownership or mode is invalid",
+        )
+        _require(existing == expected, "existing receipt conflicts with requested evidence")
+        return target
+    _write_exclusive_json(target, document)
+    descriptor = os.open(receipts, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    return target

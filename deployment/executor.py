@@ -1,0 +1,292 @@
+"""Guarded first-install executor for a verified Personal release."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from deployment.config import load_config, write_environment
+from deployment.instance import (
+    initialize_instance,
+    stage_release,
+    switch_release,
+    write_receipt,
+)
+from deployment.lifecycle import plan_install
+from deployment.model import DeploymentPlan
+from deployment.release import Release, load_release
+from deployment.signature import (
+    CERTIFICATE_IDENTITY,
+    CERTIFICATE_ISSUER,
+    SIGNATURE_SCHEMA,
+)
+
+INSTALL_RECEIPT_SCHEMA = "contextoctopus.install-receipt/1"
+COMPOSE_PROJECT = "contextoctopus"
+
+Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
+Probe = Callable[[dict[str, Any]], bool]
+
+
+class InstallError(RuntimeError):
+    """An install phase failed; command output and secrets remain private."""
+
+
+def _invoke(
+    runner: Runner,
+    command: Sequence[str],
+    cwd: Path,
+    phase: str,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        return runner(command, cwd)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise InstallError(phase) from error
+
+
+def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    allowed_environment = {
+        name: os.environ[name]
+        for name in ("PATH", "HOME", "XDG_CONFIG_HOME", "DOCKER_HOST", "DOCKER_CONTEXT")
+        if name in os.environ
+    }
+    return subprocess.run(
+        list(command),
+        cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env=allowed_environment,
+    )
+
+
+def _probe(probe: dict[str, Any]) -> bool:
+    request = urllib.request.Request(probe["url"], method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return response.status in probe["statuses"]
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
+def _within(path: str, roots: tuple[Path, ...]) -> bool:
+    candidate = Path(path)
+    if not candidate.is_absolute():
+        return False
+    resolved = candidate.resolve(strict=False)
+    return any(resolved == root or root in resolved.parents for root in roots)
+
+
+def validate_compose_model(
+    document: dict[str, Any],
+    release: Release,
+    placement: DeploymentPlan,
+) -> dict[str, Any]:
+    """Reject host-escaping or non-release services after Compose interpolation."""
+    if not isinstance(document, dict) or not isinstance(document.get("services"), dict):
+        raise InstallError("compose-model-invalid")
+    services = document["services"]
+    if not services:
+        raise InstallError("compose-model-has-no-services")
+    expected_images = {image["reference"] for image in release.images}
+    actual_images: set[str] = set()
+    data_root = placement.instance_root / "data"
+    config_root = placement.instance_root / "config"
+    for spec in services.values():
+        if not isinstance(spec, dict):
+            raise InstallError("compose-service-invalid")
+        image = spec.get("image")
+        if not isinstance(image, str) or "@sha256:" not in image:
+            raise InstallError("compose-service-image-not-pinned")
+        actual_images.add(image)
+        if any(key in spec for key in ("build", "container_name", "devices")):
+            raise InstallError("compose-service-host-ownership-violation")
+        if spec.get("privileged") is True:
+            raise InstallError("compose-service-privileged")
+        if spec.get("network_mode") == "host" or spec.get("pid") == "host" or spec.get("ipc") == "host":
+            raise InstallError("compose-service-host-namespace")
+        for volume in spec.get("volumes") or []:
+            if not isinstance(volume, dict) or volume.get("type") != "bind":
+                raise InstallError("compose-volume-must-be-owned-bind")
+            source = volume.get("source")
+            if not isinstance(source, str) or not _within(source, (data_root, config_root)):
+                raise InstallError("compose-bind-escapes-instance")
+        for port in spec.get("ports") or []:
+            if not isinstance(port, dict):
+                raise InstallError("compose-port-invalid")
+            host_ip = port.get("host_ip") or "0.0.0.0"
+            published = int(port.get("published") or 0)
+            loopback = host_ip in {"127.0.0.1", "::1"}
+            managed_cloud_edge = (
+                placement.target == "recommended-cloud"
+                and host_ip in {"0.0.0.0", "::"}
+                and published in {80, 443}
+            )
+            if not loopback and not managed_cloud_edge:
+                raise InstallError("compose-port-exposure-violates-target")
+    if actual_images != expected_images:
+        raise InstallError("compose-images-do-not-match-release")
+    for network in (document.get("networks") or {}).values():
+        if isinstance(network, dict) and network.get("external") is True:
+            raise InstallError("compose-network-must-be-instance-owned")
+    if document.get("volumes") or document.get("configs") or document.get("secrets"):
+        raise InstallError("compose-top-level-storage-must-use-instance-binds")
+    return {
+        "service_count": len(services),
+        "image_count": len(actual_images),
+        "owned_bind_roots": [str(config_root), str(data_root)],
+        "ok": True,
+    }
+
+
+def execute_install(
+    placement: DeploymentPlan,
+    doctor: dict[str, Any],
+    release: Release,
+    signature: dict[str, Any],
+    *,
+    private_config: Path,
+    instance_id: str,
+    installed_at: str,
+    docker: Path,
+    runner: Runner = _run,
+    probe: Probe = _probe,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Install with fixed Compose actions; no shell, hook or global Docker prune."""
+    if apply is not True:
+        raise InstallError("install-requires-apply")
+    if not (
+        signature.get("schema") == SIGNATURE_SCHEMA
+        and signature.get("verified") is True
+        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
+        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
+    ):
+        raise InstallError("release-signature-not-verified")
+    action = plan_install(
+        placement, doctor, release, signature_verified=signature["verified"],
+    )
+    if not action["allowed"]:
+        raise InstallError("install-plan-blocked")
+    if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
+        raise InstallError("docker-path-must-be-absolute")
+
+    user_environment = load_config(private_config, release)
+    environment = {
+        **user_environment,
+        "CONTEXTOCTOPUS_CONFIG_ROOT": str(placement.instance_root / "config"),
+        "CONTEXTOCTOPUS_DATA_ROOT": str(placement.instance_root / "data"),
+        "CONTEXTOCTOPUS_INSTANCE_ROOT": str(placement.instance_root),
+    }
+    initialize_instance(
+        placement.instance_root,
+        target=placement.target,
+        instance_id=instance_id,
+        created_at=installed_at,
+        apply=True,
+    )
+    staged_root = stage_release(placement.instance_root, release, apply=True)
+    staged_release = load_release(staged_root)
+    staged_bundle = staged_root / "release.sigstore.json"
+    try:
+        staged_bundle_sha256 = "sha256:" + hashlib.sha256(staged_bundle.read_bytes()).hexdigest()
+    except OSError as error:
+        raise InstallError("staged-signature-bundle-unreadable") from error
+    if staged_bundle_sha256 != signature.get("bundle_sha256"):
+        raise InstallError("staged-signature-bundle-mismatch")
+    environment_file = placement.instance_root / "config" / "runtime.env"
+    write_environment(environment_file, environment, apply=True)
+    compose = staged_root / staged_release.compose_path.relative_to(staged_release.root)
+    prefix = (
+        str(docker),
+        "compose",
+        "--project-name", COMPOSE_PROJECT,
+        "--project-directory", str(staged_root),
+        "--env-file", str(environment_file),
+        "--file", str(compose),
+    )
+
+    rendered = _invoke(
+        runner,
+        (*prefix, "config", "--format", "json"),
+        staged_root,
+        "compose-config-execution-failed",
+    )
+    if rendered.returncode != 0:
+        raise InstallError("compose-config-failed")
+    try:
+        compose_model = json.loads(rendered.stdout)
+    except json.JSONDecodeError as error:
+        raise InstallError("compose-config-output-invalid") from error
+    compose_evidence = validate_compose_model(compose_model, staged_release, placement)
+
+    pulled = _invoke(
+        runner,
+        (*prefix, "pull", "--policy", "always"),
+        staged_root,
+        "compose-pull-execution-failed",
+    )
+    if pulled.returncode != 0:
+        raise InstallError("compose-pull-failed")
+    up_attempted = False
+    try:
+        up_attempted = True
+        up = _invoke(
+            runner,
+            (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
+            staged_root,
+            "compose-up-execution-failed",
+        )
+        if up.returncode != 0:
+            raise InstallError("compose-up-failed")
+        probe_evidence = [
+            {"id": item["id"], "ok": bool(probe(item))}
+            for item in staged_release.probes
+        ]
+        if not all(item["ok"] for item in probe_evidence):
+            raise InstallError("release-probe-failed")
+    except InstallError:
+        if up_attempted:
+            try:
+                runner((*prefix, "down"), staged_root)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        raise
+
+    pointer = switch_release(placement.instance_root, staged_release.release_id, apply=True)
+    receipt = {
+        "schema": INSTALL_RECEIPT_SCHEMA,
+        "ok": True,
+        "instance_id": instance_id,
+        "target": placement.target,
+        "installed_at": installed_at,
+        "compose_project": COMPOSE_PROJECT,
+        "release_id": staged_release.release_id,
+        "version": staged_release.version,
+        "data_format": staged_release.data_format,
+        "manifest_sha256": staged_release.manifest_sha256,
+        "signature_identity": signature.get("certificate_identity"),
+        "signature_issuer": signature.get("certificate_issuer"),
+        "compose": compose_evidence,
+        "probes": probe_evidence,
+        "release_pointer": {
+            "current": pointer["current"],
+            "previous": pointer["previous"],
+        },
+        "agent_connection": "not-started",
+    }
+    write_receipt(
+        placement.instance_root,
+        f"install-{staged_release.release_id}.json",
+        receipt,
+        apply=True,
+    )
+    return receipt

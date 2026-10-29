@@ -49,6 +49,16 @@ immutable inputs; only `current` and `previous` relative pointers move. A code
 rollback may swap those pointers only after the lifecycle decision has proved
 that the data format did not change.
 
+`deployment/executor.py` is the guarded first-install engine used by the future
+public installer. Before Compose starts, it requires the exact trusted signing
+identity, validates private config mode/schema, stages the verified bytes,
+renders Compose to JSON, and rejects build contexts, container names, devices,
+privileged/host namespaces, unowned storage, external networks, unpinned images
+or target-inappropriate public ports. It only runs `config`, `pull`, `up` and a
+scoped `down` on failed startup; it never invokes a shell, arbitrary release
+hook, global prune or build. The public `install` command remains gated until a
+real Personal runtime passes this engine end to end.
+
 ## Current gate
 
 The repository's current root Compose stack is a source-built operator

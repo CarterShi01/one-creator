@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import stat
@@ -85,10 +86,19 @@ def verify_release_signature(
             "verified": False,
             "reason": "signature-verifier-failed",
         }
+    try:
+        bundle_sha256 = "sha256:" + hashlib.sha256(bundle.read_bytes()).hexdigest()
+    except OSError:
+        return {
+            "schema": SIGNATURE_SCHEMA,
+            "verified": False,
+            "reason": "signature-bundle-unreadable",
+        }
     return {
         "schema": SIGNATURE_SCHEMA,
         "verified": result.returncode == 0,
         "reason": "verified" if result.returncode == 0 else "signature-invalid",
         "certificate_identity": CERTIFICATE_IDENTITY,
         "certificate_issuer": CERTIFICATE_ISSUER,
+        "bundle_sha256": bundle_sha256,
     }

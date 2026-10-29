@@ -1,0 +1,126 @@
+"""Validate private instance input and render a Compose interpolation file."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import stat
+from pathlib import Path
+from typing import Any
+
+import jsonschema
+
+from deployment.release import Release
+
+CONFIG_SCHEMA = "contextoctopus.instance-config/1"
+_ENVIRONMENT_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,127}")
+_DENIED_NAMES = frozenset({"HOME", "PATH", "PYTHONPATH", "PYTHONHOME"})
+_RESERVED_NAMES = frozenset({
+    "CONTEXTOCTOPUS_CONFIG_ROOT",
+    "CONTEXTOCTOPUS_DATA_ROOT",
+    "CONTEXTOCTOPUS_INSTANCE_ROOT",
+})
+_DENIED_PREFIXES = ("COMPOSE_", "DOCKER_")
+_MAX_CONFIG_BYTES = 1024 * 1024
+
+
+class ConfigError(ValueError):
+    """Private configuration is invalid; values are never included in errors."""
+
+
+def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ConfigError("duplicate configuration key")
+        result[key] = value
+    return result
+
+
+def load_config(path: Path, release: Release) -> dict[str, str]:
+    if not path.is_absolute():
+        raise ConfigError("configuration path must be absolute")
+    try:
+        info = path.lstat()
+        if not (
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600
+            and info.st_size <= _MAX_CONFIG_BYTES
+        ):
+            raise ConfigError("configuration must be an owner-only single-link regular file")
+        document = json.loads(path.read_bytes(), object_pairs_hook=_pairs)
+        schema = json.loads(release.config_schema_path.read_bytes(), object_pairs_hook=_pairs)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ConfigError("configuration or schema is unreadable") from error
+    if not isinstance(document, dict) or set(document) != {"schema", "environment"}:
+        raise ConfigError("invalid configuration fields")
+    if document.get("schema") != CONFIG_SCHEMA or not isinstance(document.get("environment"), dict):
+        raise ConfigError("invalid configuration schema or environment")
+    try:
+        validator = jsonschema.validators.validator_for(schema)
+        validator.check_schema(schema)
+        validator(schema).validate(document)
+    except jsonschema.exceptions.SchemaError as error:
+        raise ConfigError("release configuration schema is invalid") from error
+    except jsonschema.exceptions.ValidationError as error:
+        raise ConfigError("configuration does not satisfy the release schema") from error
+    environment = document["environment"]
+    for name, value in environment.items():
+        if not isinstance(name, str) or not _ENVIRONMENT_NAME.fullmatch(name):
+            raise ConfigError("invalid environment name")
+        if name in _DENIED_NAMES or name in _RESERVED_NAMES or name.startswith(_DENIED_PREFIXES):
+            raise ConfigError("environment name can control the installer")
+        if not isinstance(value, str):
+            raise ConfigError("environment values must be strings")
+        if any(ord(character) < 32 or ord(character) == 127 for character in value):
+            raise ConfigError("environment value contains a control character")
+    return environment
+
+
+def render_environment(environment: dict[str, str]) -> bytes:
+    lines = []
+    for name in sorted(environment):
+        value = environment[name].replace("'", "\\'")
+        lines.append(f"{name}='{value}'\n")
+    return "".join(lines).encode()
+
+
+def write_environment(
+    path: Path,
+    environment: dict[str, str],
+    *,
+    apply: bool = False,
+) -> None:
+    if apply is not True:
+        raise ConfigError("environment write requires apply")
+    payload = render_environment(environment)
+    if path.exists() or path.is_symlink():
+        try:
+            info = path.lstat()
+            existing = path.read_bytes()
+        except OSError as error:
+            raise ConfigError("existing environment file is unreadable") from error
+        if not (
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600
+            and existing == payload
+        ):
+            raise ConfigError("existing environment file conflicts with requested configuration")
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(path, 0o600, follow_symlinks=False)
+    except OSError as error:
+        raise ConfigError("environment file cannot be created") from error

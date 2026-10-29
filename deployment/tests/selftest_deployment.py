@@ -16,7 +16,19 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from deployment import contextoctopus
+from deployment.config import (
+    CONFIG_SCHEMA,
+    ConfigError,
+    load_config,
+    render_environment,
+)
 from deployment.doctor import run_doctor
+from deployment.executor import (
+    INSTALL_RECEIPT_SCHEMA,
+    InstallError,
+    execute_install,
+    validate_compose_model,
+)
 from deployment.instance import (
     InstanceError,
     initialize_instance,
@@ -201,6 +213,7 @@ def main() -> int:
         assert verified_signature["verified"] is True
         assert verified_signature["certificate_identity"] == CERTIFICATE_IDENTITY
         assert verified_signature["certificate_issuer"] == CERTIFICATE_ISSUER
+        assert verified_signature["bundle_sha256"] == _digest(b"{}")
         assert signature_calls == [(
             str(cosign),
             "verify-blob",
@@ -354,6 +367,116 @@ def main() -> int:
             unsigned = plan_install(local, healthy, release_v1, signature_verified=False)
             assert unsigned["allowed"] is False
             assert unsigned["blockers"] == ["signature-not-verified"]
+
+            private_config = root / "private-config.json"
+            private_config.write_text(json.dumps({
+                "schema": CONFIG_SCHEMA,
+                "environment": {"API_TOKEN": "literal$token'quote"},
+            }), encoding="utf-8")
+            private_config.chmod(0o600)
+            loaded_environment = load_config(private_config, release_v1)
+            assert loaded_environment == {"API_TOKEN": "literal$token'quote"}
+            assert render_environment(loaded_environment) == b"API_TOKEN='literal$token\\'quote'\n"
+            docker = root / "docker"
+            docker.write_text("fixture", encoding="utf-8")
+            docker.chmod(0o700)
+            install_calls = []
+            compose_model = {
+                "services": {
+                    "app": {
+                        "image": release_v1.images[0]["reference"],
+                        "ports": [{
+                            "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
+                        }],
+                    },
+                },
+                "networks": {"default": {"external": False}},
+            }
+
+            def install_runner(command, cwd):
+                install_calls.append((tuple(command), cwd))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(compose_model))
+                return _done(command)
+
+            receipt = execute_install(
+                local,
+                healthy,
+                release_v1,
+                verified_signature,
+                private_config=private_config,
+                instance_id="d" * 32,
+                installed_at="2026-10-29T11:00:00Z",
+                docker=docker,
+                runner=install_runner,
+                probe=lambda item: item["id"] == "app-ready",
+                apply=True,
+            )
+            assert receipt["schema"] == INSTALL_RECEIPT_SCHEMA
+            assert receipt["ok"] is True
+            assert receipt["agent_connection"] == "not-started"
+            assert receipt["signature_identity"] == CERTIFICATE_IDENTITY
+            assert (local.instance_root / "releases/current").readlink() == Path(release_v1.release_id)
+            assert (local.instance_root / "config/runtime.env").stat().st_mode & 0o777 == 0o600
+            runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
+            assert "literal$token" in runtime_environment
+            assert str(local.instance_root / "data") in runtime_environment
+            flattened_commands = [call[0] for call in install_calls]
+            assert any("pull" in command for command in flattened_commands)
+            assert any("up" in command for command in flattened_commands)
+            assert not any("prune" in command or "build" in command for command in flattened_commands)
+
+            public_model = json.loads(json.dumps(compose_model))
+            public_model["services"]["app"]["ports"][0]["host_ip"] = "0.0.0.0"
+            try:
+                validate_compose_model(public_model, release_v1, local)
+            except InstallError as error:
+                assert str(error) == "compose-port-exposure-violates-target"
+            else:
+                raise AssertionError("public Personal port was accepted for local placement")
+
+            failing_plan = build_plan("local", root / "failing-instance")
+            failing_doctor = {
+                **healthy,
+                "instance_root": str(failing_plan.instance_root),
+            }
+            failing_calls = []
+
+            def failing_runner(command, cwd):
+                failing_calls.append(tuple(command))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(compose_model))
+                return _done(command)
+
+            try:
+                execute_install(
+                    failing_plan,
+                    failing_doctor,
+                    release_v1,
+                    verified_signature,
+                    private_config=private_config,
+                    instance_id="e" * 32,
+                    installed_at="2026-10-29T11:30:00Z",
+                    docker=docker,
+                    runner=failing_runner,
+                    probe=lambda item: False,
+                    apply=True,
+                )
+            except InstallError as error:
+                assert str(error) == "release-probe-failed"
+            else:
+                raise AssertionError("failed health probe committed an install")
+            assert any(command[-1] == "down" for command in failing_calls)
+            assert not (failing_plan.instance_root / "releases/current").exists()
+            assert not (failing_plan.instance_root / "state/receipts").exists()
+
+            private_config.chmod(0o644)
+            try:
+                load_config(private_config, release_v1)
+            except ConfigError as error:
+                assert "owner-only" in str(error)
+            else:
+                raise AssertionError("world-readable private configuration was accepted")
 
             gated = run_doctor(local, runner=runner, port_checker=lambda host, port: True)
             assert gated["host_ready"] is True
