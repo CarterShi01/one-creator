@@ -120,14 +120,21 @@ def plan_update(
 
 def plan_restore(
     state: dict[str, Any],
+    current_release: Release,
     *,
-    backup_verified: bool,
+    backup_evidence: dict[str, Any] | None,
     target_absent: bool,
 ) -> dict[str, Any]:
     blockers: list[str] = []
     if state.get("schema") != STATE_SCHEMA:
         blockers.append("invalid-instance-state")
-    if not backup_verified:
+    try:
+        validate_backup_evidence(
+            current_release,
+            backup_evidence,
+            instance_id=state.get("instance_id"),
+        )
+    except RecoveryEvidenceError:
         blockers.append("verified-backup-required")
     if not target_absent:
         blockers.append("restore-target-must-be-absent")

@@ -130,6 +130,11 @@ instance/
 才写入绑定 `instance_id + release_id + operation_id` 的绿色备份证据。当前 runtime 尚无此 adapter，因此公开
 备份按钮保持阻断；不能把人工勾选“已经停写”当实现完成。
 
+恢复协调器只把每个 owner 恢复到 `backups/restores/<operation>/<owner>` 的全新隔离目标，并校验现有 recovery
+引擎的 `isolated-owner-restore` 回执。部分恢复会保留证据但整体失败；全部 owner 成功仍明确记录
+`business_probes=not-run`、`cutover_allowed=false`，不启动服务、不覆盖 live root、不更换 endpoint。只有后续
+Personal runtime 的最小业务探针通过并经显式 cutover，才可能成为活动数据。
+
 ## 当前实现边界
 
 仓库现有 Compose 是 source-built 的完整创始人环境，其中包括 Tailscale、Windows bridge、多 Hermes 实例、
@@ -140,6 +145,6 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
 `deployment/release.py:1`、`deployment/lifecycle.py:1`、`deployment/update.py:1`、
-`deployment/handoff.py:1`、
+`deployment/backup.py:1`、`deployment/restore.py:1`、`deployment/handoff.py:1`、
 `distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
 `ops/recovery/cli.py:1`。

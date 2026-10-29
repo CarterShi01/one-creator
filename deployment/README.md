@@ -76,6 +76,15 @@ evidence. A failed owner check or failed resume never writes the green receipt.
 The public backup action stays gated until the Personal runtime implements that
 writer adapter; a UI checkbox cannot substitute for actual drain evidence.
 
+`deployment/restore.py` consumes that exact instance-bound backup evidence and
+invokes one fixed trusted restore per owner. Every target is absent and lives
+under a new private `backups/restores/<operation>` directory. Partial results
+are retained and recorded, but never become green. Even a complete owner
+restore writes `business_probes: not-run` and `cutover_allowed: false`: it does
+not overwrite the live root, start services or switch an endpoint. A later
+runtime-specific business-probe and explicit cutover gate must be implemented
+before restored bytes can become the active instance.
+
 `deployment/instance.py` owns the on-disk instance boundary. Initialization is
 explicit, idempotent for the same instance ID and target, mode `0700`, and
 fails closed around unknown files or symlinks. Release directories are

@@ -64,6 +64,7 @@ from deployment.recovery import (
     validate_recovery_bindings,
 )
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
+from deployment.restore import RESTORE_RECEIPT_SCHEMA, RestoreError, execute_restore
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
     CERTIFICATE_ISSUER,
@@ -708,6 +709,72 @@ def main() -> int:
             assert not (local.instance_root / "state/receipts" / (
                 "backup-" + "8" * 32 + ".json"
             )).exists()
+
+            def restore_runner(command, cwd):
+                assert cwd == ROOT
+                owner = command[command.index("--job") + 1]
+                target = Path(command[command.index("--target") + 1])
+                target.mkdir(mode=0o700)
+                source = verification_by_owner[owner]
+                document = {
+                    **source,
+                    "run_id": ("9" if owner == "oc-owned" else "a") * 32,
+                    "action": "restore",
+                    "jobs": [{
+                        **source["jobs"][0],
+                        "restored": True,
+                        "verification_level": "isolated-owner-restore",
+                        "business_probes": "owner-required-not-run",
+                    }],
+                }
+                return _done(command, stdout=json.dumps(document))
+
+            restored = execute_restore(
+                local.instance_root,
+                recovery_config,
+                ROOT,
+                executed_backup,
+                operation_id="9" * 32,
+                restored_at="2026-10-29T11:50:00Z",
+                runner=restore_runner,
+                apply=True,
+            )
+            assert restored["schema"] == RESTORE_RECEIPT_SCHEMA
+            assert restored["ok"] is True
+            assert restored["isolated"] is True
+            assert restored["overwrites_live_root"] is False
+            assert restored["starts_business_services"] is False
+            assert restored["business_probes"] == "not-run"
+            assert restored["cutover_allowed"] is False
+            assert [row["owner"] for row in restored["owners"]] == [
+                "oc-owned", "openviking-content",
+            ]
+            assert all("/" not in row["target"] for row in restored["owners"])
+
+            def failed_restore_runner(command, cwd):
+                owner = command[command.index("--job") + 1]
+                if owner == "openviking-content":
+                    return _done(command, returncode=1)
+                return restore_runner(command, cwd)
+
+            try:
+                execute_restore(
+                    local.instance_root,
+                    recovery_config,
+                    ROOT,
+                    executed_backup,
+                    operation_id="a" * 32,
+                    restored_at="2026-10-29T11:55:00Z",
+                    runner=failed_restore_runner,
+                    apply=True,
+                )
+            except RestoreError as error:
+                assert str(error) == "isolated-owner-restore-failed"
+                assert error.receipt["ok"] is False
+                assert error.receipt["failed_owner"] == "openviking-content"
+                assert error.receipt["cutover_allowed"] is False
+            else:
+                raise AssertionError("partial isolated restore was reported successful")
             handoff = connection_handoff(
                 local.instance_root, "http://127.0.0.1:8932/", status,
             )
@@ -1009,11 +1076,21 @@ def main() -> int:
         )
         assert "data-format-downgrade" in downgrade["blockers"]
 
-        restore = plan_restore(state, backup_verified=True, target_absent=True)
+        restore = plan_restore(
+            state,
+            release_v1,
+            backup_evidence=backup_evidence,
+            target_absent=True,
+        )
         assert restore["allowed"] is True
         assert restore["overwrites_live_root"] is False
         assert restore["starts_business_services"] is False
-        unsafe_restore = plan_restore(state, backup_verified=True, target_absent=False)
+        unsafe_restore = plan_restore(
+            state,
+            release_v1,
+            backup_evidence=backup_evidence,
+            target_absent=False,
+        )
         assert unsafe_restore["allowed"] is False
         assert unsafe_restore["blockers"] == ["restore-target-must-be-absent"]
 
