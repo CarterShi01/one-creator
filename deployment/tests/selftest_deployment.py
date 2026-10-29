@@ -1231,6 +1231,30 @@ def main() -> int:
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["schema"] == INSPECTION_SCHEMA
                 assert emitted["blockers"] == ["signature-not-verified"]
+            planned_root = root / ".contextoctopus" / "instance"
+            install_doctor = {
+                **healthy,
+                "target": "local",
+                "instance_root": str(planned_root),
+            }
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == "contextoctopus.lifecycle-plan/1"
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                assert not planned_root.exists()
 
     print("ContextOctopus deployment selftest: PASS")
     return 0

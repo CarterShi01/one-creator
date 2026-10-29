@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
+import secrets
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,8 +17,10 @@ if str(ROOT) not in sys.path:
 
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
+from deployment.executor import InstallError, execute_install
 from deployment.handoff import HandoffError, connection_handoff
 from deployment.ingress import existing_ingress_plan
+from deployment.lifecycle import plan_install
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -66,17 +71,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "status", "diagnostics", "handoff",
             "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
     parser.add_argument("--instance-root", type=Path)
     parser.add_argument("--release-dir", type=Path)
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
     parser.add_argument("--hostname")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
+    parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
     args = parser.parse_args(argv)
 
     if args.command == "cloud-plan":
@@ -143,6 +150,56 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "plan":
         document = plan.to_dict()
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_plan(document))
+        return 0
+
+    if args.command == "install":
+        if args.release_dir is None or args.config is None:
+            parser.error("install requires --release-dir and --config")
+        try:
+            release = load_release(args.release_dir)
+            signature = verify_release_signature(release)
+        except ReleaseError as error:
+            print(json.dumps(rejected_inspection(error), ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        doctor = run_doctor(plan, release_available=signature.get("verified") is True)
+        action = plan_install(
+            plan,
+            doctor,
+            release,
+            signature_verified=signature.get("verified") is True,
+        )
+        if not args.apply:
+            print(json.dumps(action, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0 if action["allowed"] else 1
+        docker_name = shutil.which("docker")
+        if docker_name is None:
+            print(json.dumps({
+                "schema": "contextoctopus.install-result/1",
+                "ok": False,
+                "reason": "docker-unavailable",
+            }, indent=2, sort_keys=True))
+            return 1
+        installed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+        try:
+            receipt = execute_install(
+                plan,
+                doctor,
+                release,
+                signature,
+                private_config=args.config,
+                instance_id=secrets.token_hex(16),
+                installed_at=installed_at,
+                docker=Path(docker_name),
+                apply=True,
+            )
+        except (InstallError, RuntimeError, ValueError) as error:
+            print(json.dumps({
+                "schema": "contextoctopus.install-result/1",
+                "ok": False,
+                "reason": str(error),
+            }, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
 
     document = run_doctor(plan)

@@ -15,6 +15,9 @@ python3 deployment/contextoctopus.py plan --target recommended-cloud
 python3 deployment/contextoctopus.py plan --target existing-server
 
 python3 deployment/contextoctopus.py doctor --target local
+python3 deployment/contextoctopus.py install --target local \
+  --release-dir /absolute/path/to/release --config /absolute/path/to/private-config.json
+# The command above is plan-only. Add --apply only after reviewing it.
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
@@ -35,6 +38,13 @@ python3 deployment/contextoctopus.py ingress-plan --target existing-server \
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.
+
+`install` is also dry by default. It accepts only a local release directory and
+private config, verifies the fixed CI signing identity, runs the same doctor and
+prints the lifecycle plan. `--apply` is required before it may initialize the
+instance or call Compose. The public download/URL wrapper remains gated on the
+first published Personal release; this command does not make the operator core
+stack installable.
 
 `handoff` is available only for a ready, identity-matching instance. It emits
 the existing OC Client `connect` argv and an endpoint, never a shell string,
@@ -111,8 +121,9 @@ renders Compose to JSON, and rejects build contexts, container names, devices,
 privileged/host namespaces, unowned storage, external networks, unpinned images
 or target-inappropriate public ports. It only runs `config`, `pull`, `up` and a
 scoped `down` on failed startup; it never invokes a shell, arbitrary release
-hook, global prune or build. The public `install` command remains gated until a
-real Personal runtime passes this engine end to end.
+hook, global prune or build. The public URL/download wrapper remains gated until
+a real Personal runtime passes this engine end to end; the local signed-release
+CLI already uses this executor for release and CI validation.
 
 `deployment/update.py` uses the same closed Compose policy under a single
 instance maintenance lock. It stops the current release only after target
