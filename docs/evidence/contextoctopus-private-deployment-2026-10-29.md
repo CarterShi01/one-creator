@@ -85,6 +85,10 @@ Account HTTP 全进程测试未通过启动阶段：当前 vendored Contexture �
 `docs/work/contextoctopus-*` 缺 frontmatter；另有 2 个旧 research TODO warning。本任务产生的 design 术语错误
 已修正并复验，没有顺手改写这些无关历史文件。
 
+无选择器的仓库级 `uv run pytest -q` 不是当前有效 gate：它会递归收集 vendored Contexture/Hermes/Omnigent
+及 live provider 测试，在测试执行前因未安装各 vendor 的独立 optional dependencies 和 package roots 产生 61 个
+collection errors。没有据此修改 vendor、安装无关依赖或跳过测试；本交付使用上表中各 owner 自己的可执行 gate。
+
 ## 发布判定
 
 - **可以 review / 继续实现**：是。
