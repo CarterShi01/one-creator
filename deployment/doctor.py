@@ -195,7 +195,7 @@ def run_doctor(
     memory_gib = None if memory is None else round(memory / GIB, 2)
     checks.append(_capacity_check(
         "memory", memory_gib, plan.memory.minimum, plan.memory.recommended, plan.memory.unit,
-        "Choose a host with more memory; Agent workloads need headroom beyond the containers.",
+        "Choose a host with more memory for the ContextOctopus service containers.",
     ))
 
     parent = _existing_parent(plan.instance_root)

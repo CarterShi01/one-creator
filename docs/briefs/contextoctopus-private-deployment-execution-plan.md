@@ -43,8 +43,9 @@ Owner：Delivery / Deployment
 
 ### P1：Personal runtime 与可重复安装
 
-- 从 owner Compose fragments 选择 Personal 最小闭环：OC App、Cockpit、一个 Agent/Hand、Project/Work/Expert
-  必需存储；Prefect/Omnigent 的高级运行模式保持可选，不能成为首次看到 UI 的前置条件。
+- 从 owner Compose fragments 选择 Personal 最小闭环：OC App、Cockpit、Project/Work/Expert 必需存储，以及
+  实例 ready 后交给 Distribution 的无密钥 handoff；Personal runtime 不包含 Agent/Hand。Prefect/Omnigent
+  的高级运行模式保持可选，不能成为首次看到 UI 的前置条件。
 - 删除当前 core 环境特有的 Tailscale、Windows bridge、多 resident、固定域名与主机路径假设。
 - 在 CI 构建多架构 OCI 镜像；基础镜像和外部镜像全部固定 digest，生成 SBOM、provenance 和签名。
 - 发布 `contextoctopus.release/1` manifest，包含 config schema、data format、探针与恢复兼容范围。
