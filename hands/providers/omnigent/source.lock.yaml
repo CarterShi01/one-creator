@@ -9,6 +9,7 @@ patches:
   - hands/providers/omnigent/patches/0003-reproducible-wheel-timestamp.patch
   - hands/providers/omnigent/patches/0004-allow-headless-sdk-agents-to-skip-repl-terminal.patch
   - hands/providers/omnigent/patches/0005-thread-copilot-runtime-from-agent-spec.patch
+  - hands/providers/omnigent/patches/0006-support-oc-owned-claude-ide-sessions.patch
 short_commit: fc89a3ba3
 package_version: 0.14.0
 license: Apache-2.0

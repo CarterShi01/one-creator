@@ -1,0 +1,294 @@
+diff --git a/omnigent/inner/claude_sdk_executor.py b/omnigent/inner/claude_sdk_executor.py
+index 250460042..05fe36433 100644
+--- a/omnigent/inner/claude_sdk_executor.py
++++ b/omnigent/inner/claude_sdk_executor.py
+@@ -36,6 +36,7 @@ import pathlib
+ import sys
+ import tempfile
+ import time
++import uuid
+ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
+ from contextlib import ExitStack, contextmanager, suppress
+ from dataclasses import dataclass
+@@ -93,6 +94,9 @@ from .sandbox import (
+ 
+ logger = logging.getLogger(__name__)
+ 
++_WINDOWS_INTEROP = "windows-interop"
++_OC_OWNED_IDE_SESSION = "oc-owned-ide"
++
+ # Default auth-token refresh cadence (ms) for the vendor-neutral gateway
+ # transport when ``HARNESS_CLAUDE_SDK_GATEWAY_AUTH_REFRESH_INTERVAL_MS`` is
+ # unset. Not Databricks-specific: the same fallback applies to any gateway
+@@ -1560,6 +1564,9 @@ class ClaudeSDKExecutor(Executor):
+         agent_name: str | None = None,
+         skills_filter: str | list[str] = "all",
+         api_key_helper: str | None = None,
++        runtime_path: str | None = None,
++        runtime_kind: str | None = None,
++        session_mode: str | None = None,
+     ) -> None:
+         """Create a ClaudeSDKExecutor.
+ 
+@@ -1643,7 +1650,19 @@ class ClaudeSDKExecutor(Executor):
+                 f"Databricks provider with `{cli_invocation()} setup`, to route through "
+                 "the Databricks Anthropic gateway."
+             )
++        if runtime_kind not in {None, _WINDOWS_INTEROP}:
++            raise ValueError(f"unsupported Claude runtime kind: {runtime_kind}")
++        if runtime_kind and not runtime_path:
++            raise ValueError("Claude runtime kind requires an explicit runtime path")
++        if runtime_path and not os.path.isabs(runtime_path):
++            raise ValueError("Claude runtime path must be absolute")
++        if session_mode not in {None, _OC_OWNED_IDE_SESSION}:
++            raise ValueError(f"unsupported Claude session mode: {session_mode}")
++        if session_mode == _OC_OWNED_IDE_SESSION and runtime_kind != _WINDOWS_INTEROP:
++            raise ValueError("OC-owned IDE sessions require the Windows interop runtime")
+         self._cwd = cwd
++        self._runtime_kind = runtime_kind
++        self._session_mode = session_mode
+         self._os_env_spec = os_env
+         self._os_env = os_env is not None
+         self._model_override = model
+@@ -1691,9 +1710,18 @@ class ClaudeSDKExecutor(Executor):
+         # The bundled CLI may be older and send beta flags that the
+         # Databricks gateway doesn't support.
+         self._cli_wrapper_path: str | None = None
+-        self._cli_path: str | None = _find_system_claude()
++        self._cli_path: str | None = runtime_path or _find_system_claude()
+         if self._cli_path:
+-            if self._os_env_spec is not None:
++            if self._runtime_kind == _WINDOWS_INTEROP:
++                # A Windows executable launched through WSL interop must not be
++                # wrapped in the Linux bwrap launcher. WSL translates the
++                # process cwd to its Windows spelling while the CLI uses the
++                # Windows user's own ~/.claude store and IDE discovery.
++                if self._cwd is None or not self._cwd.startswith("/mnt/"):
++                    raise ValueError(
++                        "windows-interop Claude runtime requires a workspace under /mnt/<drive>"
++                    )
++            elif self._os_env_spec is not None:
+                 prepared = prepare_claude_cli_path(
+                     self._cli_path,
+                     self._os_env_spec,
+@@ -1740,6 +1768,8 @@ class ClaudeSDKExecutor(Executor):
+         # Eagerly resolve the gateway transport env so errors surface at
+         # construction time.
+         self._extra_env: dict[str, str] = {}
++        if self._session_mode == _OC_OWNED_IDE_SESSION:
++            self._extra_env["CLAUDE_CODE_AUTO_CONNECT_IDE"] = "true"
+         if gateway:
+             gateway_env = _resolve_gateway_env(
+                 databricks_profile,
+@@ -2570,6 +2600,9 @@ class ClaudeSDKExecutor(Executor):
+         bundle_plugins: list[Any] = []  # type: ignore[explicit-any]  # SdkPluginConfig is a TypedDict — typed Any here to keep the import lazy
+         if self._bundle_dir is not None:
+             bundle_plugins.append({"type": "local", "path": str(self._bundle_dir)})
++        extra_args: dict[str, str | None] = {}
++        if self._session_mode != _OC_OWNED_IDE_SESSION:
++            extra_args["no-session-persistence"] = None
+         options_kwargs: dict[str, Any] = {  # type: ignore[explicit-any]  # ClaudeAgentOptions accepts mixed-typed kwargs (str / list / dict / callable / etc.)
+             "tools": base_tools,
+             "system_prompt": system_prompt or None,
+@@ -2584,9 +2617,18 @@ class ClaudeSDKExecutor(Executor):
+             "include_hook_events": True,
+             "skills": resolved.skills,
+             "plugins": bundle_plugins,
+-            "extra_args": {"no-session-persistence": None},
++            "extra_args": extra_args,
+             "max_buffer_size": 10 * 1024 * 1024,
+         }
++        if self._session_mode == _OC_OWNED_IDE_SESSION:
++            try:
++                options_kwargs["session_id"] = str(uuid.UUID(session_key))
++            except ValueError:
++                yield ExecutorError(
++                    message="OC-owned IDE session requires the Omnigent Session id to be a UUID",
++                    retryable=False,
++                )
++                return
+         # Only forward ``setting_sources`` when explicitly set.
+         # ``None`` lets the SDK apply its default
+         # (``["user", "project"]`` when ``skills`` is non-None).
+diff --git a/omnigent/inner/claude_sdk_harness.py b/omnigent/inner/claude_sdk_harness.py
+index 7f37a21ed..a88564bac 100644
+--- a/omnigent/inner/claude_sdk_harness.py
++++ b/omnigent/inner/claude_sdk_harness.py
+@@ -81,6 +81,12 @@ Env vars read at startup:
+   stable plugin name (so bundled skills show as
+   ``<agent>:<skill>`` rather than the bundle's tmpdir
+   basename).
++- ``HARNESS_CLAUDE_SDK_RUNTIME_PATH`` / ``_RUNTIME_KIND``: an explicit
++  Windows Claude executable and ``windows-interop`` marker for an OC-owned
++  VS Code session. The default remains the local WSL/system Claude CLI.
++- ``HARNESS_CLAUDE_SDK_SESSION_MODE``: ``oc-owned-ide`` enables durable
++  Claude session persistence, pins the Claude session UUID to the Omnigent
++  Session id, and opts into official IDE auto-connect discovery.
+ """
+ 
+ from __future__ import annotations
+@@ -114,6 +120,9 @@ _ENV_RETRY_POLICY = "HARNESS_CLAUDE_SDK_RETRY_POLICY"
+ _ENV_SKILLS_FILTER = "HARNESS_CLAUDE_SDK_SKILLS_FILTER"
+ _ENV_BUNDLE_DIR = "HARNESS_CLAUDE_SDK_BUNDLE_DIR"
+ _ENV_AGENT_NAME = "HARNESS_CLAUDE_SDK_AGENT_NAME"
++_ENV_RUNTIME_PATH = "HARNESS_CLAUDE_SDK_RUNTIME_PATH"
++_ENV_RUNTIME_KIND = "HARNESS_CLAUDE_SDK_RUNTIME_KIND"
++_ENV_SESSION_MODE = "HARNESS_CLAUDE_SDK_SESSION_MODE"
+ _ENV_GATEWAY_BASE_URL = "HARNESS_CLAUDE_SDK_GATEWAY_BASE_URL"
+ _ENV_GATEWAY_AUTH_COMMAND = "HARNESS_CLAUDE_SDK_GATEWAY_AUTH_COMMAND"
+ _ENV_GATEWAY_AUTH_REFRESH_INTERVAL_MS = "HARNESS_CLAUDE_SDK_GATEWAY_AUTH_REFRESH_INTERVAL_MS"
+@@ -296,6 +305,9 @@ def _build_claude_sdk_executor() -> Executor:
+         agent_name=agent_name,
+         skills_filter=_resolve_skills_filter(),
+         api_key_helper=os.environ.get(_ENV_API_KEY_HELPER) or None,
++        runtime_path=os.environ.get(_ENV_RUNTIME_PATH) or None,
++        runtime_kind=os.environ.get(_ENV_RUNTIME_KIND) or None,
++        session_mode=os.environ.get(_ENV_SESSION_MODE) or None,
+     )
+ 
+ 
+diff --git a/omnigent/runtime/workflow.py b/omnigent/runtime/workflow.py
+index ae314e315..3b6607f1c 100644
+--- a/omnigent/runtime/workflow.py
++++ b/omnigent/runtime/workflow.py
+@@ -1221,6 +1221,15 @@ def _build_claude_sdk_spawn_env(
+     # ``HARNESS_CLAUDE_SDK_CWD`` in ``omnigent/inner/claude_sdk_harness.py``.
+     if cwd is not None:
+         env["HARNESS_CLAUDE_SDK_CWD"] = str(cwd)
++    runtime_path = spec.executor.config.get("runtime_path")
++    runtime_kind = spec.executor.config.get("runtime_kind")
++    session_mode = spec.executor.config.get("session_mode")
++    if runtime_path is not None:
++        env["HARNESS_CLAUDE_SDK_RUNTIME_PATH"] = str(runtime_path)
++    if runtime_kind is not None:
++        env["HARNESS_CLAUDE_SDK_RUNTIME_KIND"] = str(runtime_kind)
++    if session_mode is not None:
++        env["HARNESS_CLAUDE_SDK_SESSION_MODE"] = str(session_mode)
+ 
+     # ── Auth resolution ────────────────────────────────────────────────
+     # Priority (highest first):
+diff --git a/tests/inner/test_claude_sdk_executor.py b/tests/inner/test_claude_sdk_executor.py
+index b61d07cb0..37eeb7134 100644
+--- a/tests/inner/test_claude_sdk_executor.py
++++ b/tests/inner/test_claude_sdk_executor.py
+@@ -5652,3 +5652,78 @@ async def test_terminal_error_carries_observed_usage() -> None:
+     assert usage["context_tokens"] == 100_000
+     # output_tokens is unknown on an incomplete turn — reported as 0.
+     assert usage["output_tokens"] == 0
++
++
++@pytest.mark.asyncio
++async def test_oc_owned_ide_session_uses_omnigent_uuid_and_persists() -> None:
++    from claude_agent_sdk.types import ClaudeAgentOptions as SDKClaudeAgentOptions
++    from claude_agent_sdk.types import ResultMessage as SDKResultMessage
++
++    from omnigent.inner.claude_sdk_executor import ClaudeSDKExecutor
++
++    captured: dict[str, object] = {}
++
++    class _Sentinel:
++        pass
++
++    class _FakeSDK:
++        AssistantMessage = _Sentinel
++        UserMessage = _Sentinel
++        SystemMessage = _Sentinel
++        StreamEvent = _Sentinel
++        ResultMessage = SDKResultMessage
++        ClaudeAgentOptions = SDKClaudeAgentOptions
++
++        class ClaudeSDKClient:
++            def __init__(self, options):
++                captured["options"] = options
++
++            async def connect(self):
++                return None
++
++            async def query(self, prompt, session_id="default"):
++                return None
++
++            async def receive_response(self):
++                yield SDKResultMessage(
++                    subtype="result",
++                    session_id="12345678-1234-5678-1234-567812345678",
++                    result="done",
++                    total_cost_usd=0.0,
++                    duration_ms=1,
++                    duration_api_ms=1,
++                    is_error=False,
++                    num_turns=1,
++                    usage={},
++                )
++
++            async def disconnect(self):
++                return None
++
++    executor = ClaudeSDKExecutor(
++        cwd="/mnt/c/Users/example/repo",
++        runtime_path="/mnt/c/Users/example/.local/bin/claude.exe",
++        runtime_kind="windows-interop",
++        session_mode="oc-owned-ide",
++    )
++    with patch("omnigent.inner.claude_sdk_executor._ensure_sdk", return_value=_FakeSDK):
++        events = [
++            event
++            async for event in executor.run_turn(
++                [
++                    {
++                        "role": "user",
++                        "content": "hi",
++                        "session_id": "12345678123456781234567812345678",
++                    }
++                ],
++                [],
++                "",
++            )
++        ]
++
++    assert any(isinstance(event, TurnComplete) for event in events)
++    options = captured["options"]
++    assert options.session_id == "12345678-1234-5678-1234-567812345678"
++    assert "no-session-persistence" not in options.extra_args
++    assert options.env["CLAUDE_CODE_AUTO_CONNECT_IDE"] == "true"
+diff --git a/tests/runtime/test_claude_sdk_spawn_env.py b/tests/runtime/test_claude_sdk_spawn_env.py
+index 7a032876c..63a3ce854 100644
+--- a/tests/runtime/test_claude_sdk_spawn_env.py
++++ b/tests/runtime/test_claude_sdk_spawn_env.py
+@@ -49,6 +49,7 @@ def _make_spec(
+     model: str | None = "databricks-claude-sonnet-4-6",
+     profile: str | None = None,
+     auth: ApiKeyAuth | DatabricksAuth | None = None,
++    executor_config: dict[str, object] | None = None,
+ ) -> AgentSpec:
+     """
+     Build a minimal claude-sdk :class:`AgentSpec` for spawn-env tests.
+@@ -66,6 +67,7 @@ def _make_spec(
+         config["model"] = model
+     if profile is not None:
+         config["profile"] = profile
++    config.update(executor_config or {})
+     return AgentSpec(
+         spec_version=1,
+         name="test-claude-sdk",
+@@ -115,6 +117,21 @@ def test_bare_model_is_passed_through_unchanged() -> None:
+     assert env["HARNESS_CLAUDE_SDK_MODEL"] == "claude-sonnet-4-6"
+ 
+ 
++def test_oc_owned_windows_ide_config_is_threaded() -> None:
++    spec = _make_spec(
++        model=None,
++        executor_config={
++            "runtime_path": "/mnt/c/Users/example/.local/bin/claude.exe",
++            "runtime_kind": "windows-interop",
++            "session_mode": "oc-owned-ide",
++        },
++    )
++    env = _build_claude_sdk_spawn_env(spec, workdir=None)
++    assert env["HARNESS_CLAUDE_SDK_RUNTIME_PATH"].endswith("/claude.exe")
++    assert env["HARNESS_CLAUDE_SDK_RUNTIME_KIND"] == "windows-interop"
++    assert env["HARNESS_CLAUDE_SDK_SESSION_MODE"] == "oc-owned-ide"
++
++
+ def test_api_key_auth_sets_helper_env_var() -> None:
+     """
+     ``executor.auth: {type: api_key, api_key: …}`` sets
