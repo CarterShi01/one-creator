@@ -123,6 +123,9 @@ release owner, explicitly resumes writers, and only then persists product
 evidence. A failed owner check or failed resume never writes the green receipt.
 The public backup action stays gated until the Personal runtime implements that
 writer adapter; a UI checkbox cannot substitute for actual drain evidence.
+Failed capture, owner verification, pause or resume writes a redacted
+`backup-attempt` receipt with `update_evidence: false`; this both prevents a
+blind operation-ID replay and keeps failure evidence from unlocking update.
 
 `deployment/restore.py` consumes that exact instance-bound backup evidence and
 invokes one fixed trusted restore per owner. Every target is absent and lives

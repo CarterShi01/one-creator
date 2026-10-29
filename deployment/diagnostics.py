@@ -18,6 +18,7 @@ _RECEIPT_SCHEMAS = {
     "contextoctopus.install-receipt/1": "install",
     "contextoctopus.update-receipt/1": "update",
     "contextoctopus.backup-evidence/1": "backup",
+    "contextoctopus.backup-attempt/1": "backup",
     "contextoctopus.restore-receipt/1": "restore",
 }
 

@@ -26,6 +26,7 @@ from deployment.acquire import (
     acquire_release_url,
 )
 from deployment.backup import (
+    BACKUP_ATTEMPT_SCHEMA,
     WRITER_MAINTENANCE_SCHEMA,
     BackupError,
     execute_backup,
@@ -896,9 +897,14 @@ def main() -> int:
             else:
                 raise AssertionError("failed owner verification produced backup evidence")
             assert failed_maintenance_calls == ["enter", "exit"]
-            assert not (local.instance_root / "state/receipts" / (
+            failed_backup_receipt = local.instance_root / "state/receipts" / (
                 "backup-" + "8" * 32 + ".json"
-            )).exists()
+            )
+            failed_backup = json.loads(failed_backup_receipt.read_text(encoding="utf-8"))
+            assert failed_backup["schema"] == BACKUP_ATTEMPT_SCHEMA
+            assert failed_backup["ok"] is False
+            assert failed_backup["writers"] == "resumed"
+            assert failed_backup["update_evidence"] is False
             partial_pause_calls = []
 
             def partial_pause(action, instance, release, operation_id):
@@ -923,6 +929,11 @@ def main() -> int:
             else:
                 raise AssertionError("partial writer pause was reported successful")
             assert partial_pause_calls == ["enter", "exit"]
+            partial_receipt = json.loads((
+                local.instance_root / "state/receipts" / ("backup-" + "f" * 32 + ".json")
+            ).read_text(encoding="utf-8"))
+            assert partial_receipt["failure"] == "writers-pause-failed"
+            assert partial_receipt["writers"] == "resumed"
 
             def restore_runner(command, cwd):
                 assert cwd == ROOT

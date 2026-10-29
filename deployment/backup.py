@@ -27,6 +27,7 @@ from deployment.recovery import (
 from deployment.release import Release, load_release
 
 WRITER_MAINTENANCE_SCHEMA = "contextoctopus.writer-maintenance/1"
+BACKUP_ATTEMPT_SCHEMA = "contextoctopus.backup-attempt/1"
 _MAX_RECEIPT_BYTES = 1024 * 1024
 _OPERATION_ID = re.compile(r"[0-9a-f]{32}")
 
@@ -137,6 +138,7 @@ def execute_backup(
 
         entered = False
         primary_error: BackupError | None = None
+        resume_error: BackupError | None = None
         evidence: dict[str, Any] | None = None
         try:
             entered = True
@@ -203,10 +205,28 @@ def execute_backup(
                         release=release,
                         operation_id=operation_id,
                     )
-                except Exception as error:
-                    raise BackupError("writers-resume-failed") from error
-        if primary_error is not None:
-            raise primary_error
+                except (OSError, RuntimeError, TypeError, ValueError):
+                    resume_error = BackupError("writers-resume-failed")
+        failure = resume_error or primary_error
+        if failure is not None:
+            attempt = {
+                "schema": BACKUP_ATTEMPT_SCHEMA,
+                "ok": False,
+                "operation_id": operation_id,
+                "verified_at": verified_at,
+                "instance_id": instance["instance_id"],
+                "release_id": release.release_id,
+                "failure": str(failure),
+                "writers": "unknown" if resume_error is not None else "resumed",
+                "update_evidence": False,
+            }
+            write_receipt(
+                instance_root,
+                f"backup-{operation_id}.json",
+                attempt,
+                apply=True,
+            )
+            raise failure
         if evidence is None:
             raise BackupError("backup-evidence-unavailable")
         write_receipt(
