@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import load_config, write_environment
 from deployment.instance import (
     initialize_instance,
@@ -29,7 +30,6 @@ from deployment.signature import (
 )
 
 INSTALL_RECEIPT_SCHEMA = "contextoctopus.install-receipt/1"
-COMPOSE_PROJECT = "contextoctopus"
 
 Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 Probe = Callable[[dict[str, Any]], bool]
@@ -204,15 +204,7 @@ def execute_install(
         raise InstallError("staged-signature-bundle-mismatch")
     environment_file = placement.instance_root / "config" / "runtime.env"
     write_environment(environment_file, environment, apply=True)
-    compose = staged_root / staged_release.compose_path.relative_to(staged_release.root)
-    prefix = (
-        str(docker),
-        "compose",
-        "--project-name", COMPOSE_PROJECT,
-        "--project-directory", str(staged_root),
-        "--env-file", str(environment_file),
-        "--file", str(compose),
-    )
+    prefix = command_prefix(docker, placement.instance_root, staged_release)
 
     rendered = _invoke(
         runner,

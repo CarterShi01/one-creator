@@ -227,6 +227,22 @@ def rollback_release(root: Path, *, apply: bool = False) -> dict[str, Any]:
     return {**switched, "rollback": True}
 
 
+def inspect_instance(root: Path) -> dict[str, Any]:
+    """Read the owned identity and release pointers without exposing config."""
+    _real_private_directory(root)
+    marker = _load_marker(root / "state" / "instance.json")
+    releases = root / "releases"
+    _real_private_directory(releases)
+    current = _release_pointer(releases, "current")
+    previous = _release_pointer(releases, "previous")
+    return {
+        **marker,
+        "root": str(root),
+        "current_release_id": current,
+        "previous_release_id": previous,
+    }
+
+
 def stage_release(root: Path, release: Release, *, apply: bool = False) -> Path:
     """Copy only validated release material into its immutable instance slot."""
     _require(apply is True, "release staging requires apply")

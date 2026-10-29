@@ -57,6 +57,7 @@ from deployment.signature import (
     SIGNATURE_SCHEMA,
     verify_release_signature,
 )
+from deployment.status import STATUS_SCHEMA, instance_status
 
 
 def _done(command, returncode=0, stdout=""):
@@ -467,6 +468,23 @@ def main() -> int:
             assert any("pull" in command for command in flattened_commands)
             assert any("up" in command for command in flattened_commands)
             assert not any("prune" in command or "build" in command for command in flattened_commands)
+            status = instance_status(
+                local.instance_root,
+                docker=docker,
+                runner=lambda command, cwd: _done(
+                    command,
+                    stdout=json.dumps([{
+                        "Service": "app", "State": "running", "Health": "healthy",
+                    }]),
+                ),
+                probe=lambda item: True,
+            )
+            assert status["schema"] == STATUS_SCHEMA
+            assert status["installed"] is True
+            assert status["live"] is True
+            assert status["ready"] is True
+            assert status["reason"] == "ready"
+            assert "API_TOKEN" not in json.dumps(status)
 
             public_model = json.loads(json.dumps(compose_model))
             public_model["services"]["app"]["ports"][0]["host_ip"] = "0.0.0.0"

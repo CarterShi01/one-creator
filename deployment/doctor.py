@@ -12,11 +12,11 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from deployment.compose import COMPOSE_PROJECT
 from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 GIB = 1024 ** 3
-COMPOSE_PROJECT_NAME = "contextoctopus"
 
 
 def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
@@ -286,7 +286,7 @@ def run_doctor(
         ))
         projects = _safe_run(runner, (docker_path, "compose", "ls", "--format", "json"))
         project_names = _compose_project_names(projects.stdout) if projects.returncode == 0 else set()
-        collision = COMPOSE_PROJECT_NAME in project_names
+        collision = COMPOSE_PROJECT in project_names
         checks.append(Check(
             "compose-project-name",
             "fail" if projects.returncode != 0 or collision else "pass",
@@ -299,7 +299,7 @@ def run_doctor(
                 "existing_project_count": len(project_names),
                 "contextoctopus_present": collision,
             },
-            f"no existing {COMPOSE_PROJECT_NAME} project",
+            f"no existing {COMPOSE_PROJECT} project",
             (
                 None
                 if projects.returncode == 0 and not collision

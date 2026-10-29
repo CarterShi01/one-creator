@@ -17,6 +17,7 @@ python3 deployment/contextoctopus.py plan --target existing-server
 python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
+python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
 
 python3 deployment/contextoctopus.py inspect-release \
   --release-dir /absolute/path/to/release
