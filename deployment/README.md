@@ -176,3 +176,5 @@ health probes and owner recovery compatibility.
 
 See [the canonical instance deployment design](../docs/design/50-delivery/instance-deployment.md)
 and [the execution plan](../docs/briefs/contextoctopus-private-deployment-execution-plan.md).
+The three user journeys and their present release gate are summarized in the
+[private deployment runbook](../docs/runbooks/contextoctopus-private-deployment.md).
