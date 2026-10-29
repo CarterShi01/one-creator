@@ -60,7 +60,9 @@ Owner：Delivery / Deployment
 退出条件：三种入口在干净 fixture 主机安装相同 release；重跑幂等；卸载默认保留 data/backups。
 
 当前选择已冻结为 OC App + Cockpit + Kanboard + OpenViking，并由 Distribution 在 ready 后连接一个外部
-Agent；Omnigent、Prefect、resident Hermes 和企业组件全部延期为可选深度。机器 gate 位于
+Agent；Omnigent、Prefect 和企业组件延期为可选深度。resident Hermes 不属于延期组件，而是明确排除在
+Deployment release 之外：它只能作为外部 Agent 经 Distribution 连接，避免基础服务依赖将被替代的 Agent
+实现。机器 gate 位于
 `deployment/personal-runtime.json`。当前仍 blocked：OC App 依赖源码挂载和高级 provider，Cockpit 是两机
 Tailscale 拓扑，Kanboard 未固定 digest，Personal 空库初始化/ingress/writer drain/恢复业务探针/release CI
 尚未完成。Account 已有空库限定的短期单次 Owner bootstrap；Deployment 已用固定容器命令编排成 dry-first

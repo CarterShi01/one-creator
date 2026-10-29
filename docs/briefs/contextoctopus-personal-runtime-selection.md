@@ -15,7 +15,7 @@
 ```
 
 Personal 首次启动不内置 Agent，也不要求 Prefect、Omnigent 或常驻 Hermes。用户先得到 Project、Work、
-Experts 和 MCP 的完整单人闭环，再按需增加自动化、常驻 Agent、多机器和企业协作。这与收费无关：安装、更新、
+Experts 和 MCP 的完整单人闭环，再按需连接外部 Agent runtime、增加自动化、多机器和企业协作。这与收费无关：安装、更新、
 诊断、备份和恢复始终是基础能力；可选组件只增加使用深度。
 
 机器可读选择位于 `deployment/personal-runtime.json`，由 `deployment/personal_runtime.py` 校验。只要 blocker
@@ -36,7 +36,8 @@ Experts 和 MCP 的完整单人闭环，再按需增加自动化、常驻 Agent�
 - Omnigent Server/PostgreSQL：后续常驻 Agent、多机器和企业运行深度；不是第一次使用 Project/Work/Experts 的
   前置条件。
 - Prefect Server/PostgreSQL、Work Automation：后续自动化深度；基础手动 Work 流程必须不依赖它们。
-- resident Hermes、Provider Studio 和环境专属 Agent：用户通过 Distribution 选择自己的 Agent。
+- resident Hermes 不是 deferred optional Deployment 组件，也不能进入 Personal release；Hermes 若仍使用，只能与
+  Provider Studio、其他环境专属 Agent 一样，由用户通过 Distribution 作为外部 Agent 连接，并可被后续实现替代。
 - 企业 OIDC/SCIM/RBAC、fleet、HA：Enterprise 插件能力，不分叉 Personal 的 release 或数据格式。
 
 “默认不启动”和“镜像里仍硬依赖”不是一回事。OC App 只有在启动、ready probe、Project/Work/Experts 的最小

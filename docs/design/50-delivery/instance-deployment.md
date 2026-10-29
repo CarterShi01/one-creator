@@ -47,6 +47,9 @@ Operations  是仓库维护者管理具体环境的内部执行层，可被 Depl
 - `distribution/` 保持现有边界：实例已经可用后，安装 OC Client/MCP bridge 和具体
   [Hand](../glossary.md#hand) adapter。
   它不创建服务端容器，也不接管实例数据。
+- Hermes 只可以作为 Distribution 连接的外部 Agent/Hand，不属于 Deployment runtime。Personal release
+  若声明 Hermes service 或 image 必须直接拒绝；这不是“暂缓默认安装”，而是避免基础服务依赖一个将被逐步
+  替代的 Agent 实现。
 - `ops/` 继续管理本仓库当前的开发/生产环境投影、source checkout 和复杂主机拓扑。现有
   `ops/deploy/oc.py` 是内部环境部署器，不直接暴露为个人用户的一键安装器。
 

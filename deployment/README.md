@@ -271,7 +271,11 @@ Personal release.
 
 The reviewed minimum is OC App + same-instance Cockpit + Kanboard +
 OpenViking, followed by one external Agent through Distribution. Omnigent,
-Prefect, resident Hermes and enterprise services are deferred optional depth.
+Prefect and enterprise services are deferred optional depth. Resident Hermes
+is not a deferred Deployment component: Hermes may connect as an external
+Agent through Distribution, but a Personal release containing a Hermes service
+or image is rejected. This keeps Deployment independent of an Agent runtime
+that the product expects to replace over time.
 `deployment/personal-runtime.json` is the machine-validated selection and its
 current blockers; it prevents optional core-host topology from drifting back
 into the Personal first-run path.

@@ -71,6 +71,9 @@ Distribution 连接 Agent。
 探针与 release CI。推荐云还单独需要签名 installer acquisition interface 与 first-run service；当前 provider
 adapter 不再输出实际 CLI 不支持的 `install --release-url --non-interactive-first-boot` 伪链路。
 
+Hermes 不在 Deployment 的 deferred optional 清单中。release loader 会拒绝 Hermes service/image；Hermes 若继续
+使用，只能作为 Distribution 连接的外部 Agent/Hand，不能成为 Personal 安装、更新、备份或恢复的依赖。
+
 Account HTTP 全进程测试未通过启动阶段：当前 vendored Contexture 不导出 OC App 需要的
 `ExplicitSchemaTool`。这验证了 immutable image 必须锁定一组真正相容的 Contexture/OC App 版本；本任务没有
 通过修改或跳过测试来隐藏它。Account 领域测试、Panel 42 项和真实浏览器 bootstrap UI contract 仍分别通过，

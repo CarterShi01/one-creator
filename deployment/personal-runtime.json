@@ -41,7 +41,6 @@
     "prefect-server",
     "prefect-postgres",
     "work-automation",
-    "resident-hermes",
     "provider-studio",
     "enterprise-identity",
     "fleet-management",

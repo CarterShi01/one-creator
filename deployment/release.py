@@ -135,7 +135,11 @@ def _validate_compose_source(path: Path) -> None:
     services = document.get("services")
     _require(isinstance(services, dict) and services, "release compose requires services")
     file_inputs = {"env_file", "label_file", "extends", "configs", "secrets"}
-    for service in services.values():
+    for service_name, service in services.items():
+        _require(
+            isinstance(service_name, str) and "hermes" not in service_name.lower(),
+            "Personal release cannot contain a resident Hermes service",
+        )
         _require(isinstance(service, dict), "release compose service must be an object")
         _require(
             not file_inputs.intersection(service),
@@ -195,6 +199,10 @@ def load_release(root: Path) -> Release:
         _exact(image, {"name", "reference"}, "image")
         _require(isinstance(image["name"], str) and _ID.fullmatch(image["name"]), "invalid image name")
         _require(image["name"] not in image_names, "duplicate image name")
+        _require(
+            "hermes" not in image["name"].lower(),
+            "Personal release cannot contain a resident Hermes image",
+        )
         image_names.add(image["name"])
         reference = image["reference"]
         _require(
@@ -202,6 +210,10 @@ def load_release(root: Path) -> Release:
             and "@sha256:" in reference
             and _DIGEST.fullmatch("sha256:" + reference.rsplit("@sha256:", 1)[1]),
             "image reference must be pinned by sha256 digest",
+        )
+        _require(
+            "hermes" not in reference.lower(),
+            "Personal release cannot contain a resident Hermes image",
         )
         normalized_images.append({"name": image["name"], "reference": reference})
 

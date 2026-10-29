@@ -255,6 +255,7 @@ def main() -> int:
         assert runtime_release_gate["release_allowed"] is False
         assert "optional-provider-decoupling" in runtime_release_gate["blockers"]
         assert "omnigent-server" in runtime_release_gate["deferred_optional"]
+        assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
         ingress_plan = existing_ingress_plan("octopus.example.com")
         assert ingress_plan["schema"] == INGRESS_PLAN_SCHEMA
         assert ingress_plan["applies_changes"] is False
@@ -791,6 +792,24 @@ def main() -> int:
             assert "cannot read external files" in str(error)
         else:
             raise AssertionError("release compose could read a host env file")
+
+        resident_agent = _release(root, data_format=7)
+        resident_manifest = json.loads(
+            (resident_agent / "release.json").read_text(encoding="utf-8"),
+        )
+        resident_manifest["images"][0] = {
+            "name": "resident-hermes",
+            "reference": "ghcr.io/contextoctopus/hermes@sha256:" + "a" * 64,
+        }
+        (resident_agent / "release.json").write_text(
+            json.dumps(resident_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(resident_agent)
+        except ReleaseError as error:
+            assert "resident Hermes" in str(error)
+        else:
+            raise AssertionError("Personal release embedded a resident Hermes Agent")
 
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))
