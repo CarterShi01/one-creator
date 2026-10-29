@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
 
 from deployment.doctor import run_doctor
 from deployment.model import TARGETS, build_plan, default_instance_root
+from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.release import ReleaseError, load_release, rejected_inspection
 from deployment.signature import verify_release_signature
 
@@ -47,12 +48,18 @@ def _human_doctor(document: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("plan", "doctor", "inspect-release"))
+    parser.add_argument("command", choices=("plan", "doctor", "inspect-release", "cloud-plan"))
     parser.add_argument("--target", choices=TARGETS, default="local")
     parser.add_argument("--instance-root", type=Path)
     parser.add_argument("--release-dir", type=Path)
+    parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     args = parser.parse_args(argv)
+
+    if args.command == "cloud-plan":
+        document = digitalocean_launch_plan()
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
 
     if args.command == "inspect-release":
         if args.release_dir is None:

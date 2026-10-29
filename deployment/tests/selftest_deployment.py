@@ -37,6 +37,13 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.providers.digitalocean import (
+    CLOUD_PLAN_SCHEMA,
+    render_cloud_init,
+)
+from deployment.providers.digitalocean import (
+    launch_plan as digitalocean_launch_plan,
+)
 from deployment.recovery import (
     RECOVERY_PLAN_SCHEMA,
     plan_backup,
@@ -99,6 +106,32 @@ def _release(root: Path, *, data_format: int = 1) -> Path:
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        cloud_plan = digitalocean_launch_plan()
+        assert cloud_plan["schema"] == CLOUD_PLAN_SCHEMA
+        assert cloud_plan["contextoctopus_receives_cloud_token"] is False
+        assert cloud_plan["billing"] == "user-pays-digitalocean-directly"
+        assert cloud_plan["status"] == "blocked"
+        try:
+            render_cloud_init(
+                installer_url="https://releases.contextoctopus.com/installer",
+                installer_sha256="1" * 64,
+                release_url="https://releases.contextoctopus.com/personal/release.json",
+            )
+        except ValueError as error:
+            assert "installer release" in str(error)
+        else:
+            raise AssertionError("unreleased cloud bootstrap was rendered")
+        cloud_init = render_cloud_init(
+            installer_url="https://releases.contextoctopus.com/installer",
+            installer_sha256="1" * 64,
+            release_url="https://releases.contextoctopus.com/personal/release.json",
+            installer_ready=True,
+        )
+        assert cloud_init.startswith("#cloud-config\n")
+        assert "get.docker.com" not in cloud_init
+        assert "--proto\",\"=https" in cloud_init
+        assert "API_TOKEN" not in cloud_init
+        assert len(cloud_init.encode()) < 64 * 1024
         instance_parent = root / "private"
         instance_parent.mkdir(mode=0o700)
         instance_root = instance_parent / "instance"

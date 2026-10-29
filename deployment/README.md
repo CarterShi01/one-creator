@@ -20,6 +20,8 @@ python3 deployment/contextoctopus.py doctor --target existing-server \
 
 python3 deployment/contextoctopus.py inspect-release \
   --release-dir /absolute/path/to/release
+
+python3 deployment/contextoctopus.py cloud-plan --provider digitalocean
 ```
 
 `plan` is declarative and `doctor` is read-only. The JSON forms are stable
@@ -58,6 +60,15 @@ or target-inappropriate public ports. It only runs `config`, `pull`, `up` and a
 scoped `down` on failed startup; it never invokes a shell, arbitrary release
 hook, global prune or build. The public `install` command remains gated until a
 real Personal runtime passes this engine end to end.
+
+The recommended-cloud path starts with a provider-hosted DigitalOcean
+Marketplace checkout. The user pays DigitalOcean directly and ContextOctopus
+does not receive a cloud API token. The Marketplace image will contain Docker,
+the verified installer and a first-boot service only—never an instance ID,
+owner, model key, Agent credential or work data. Until that image is approved,
+`deployment/providers/digitalocean.py` can render a short, secret-free
+cloud-init bridge for a Docker-ready host, but deliberately refuses to render
+while the signed installer release is unavailable.
 
 ## Current gate
 

@@ -1,0 +1,109 @@
+"""DigitalOcean launch plan without cloud credentials or product logic."""
+
+from __future__ import annotations
+
+import json
+import re
+from urllib.parse import urlparse
+
+CLOUD_PLAN_SCHEMA = "contextoctopus.cloud-plan/1"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_MAX_USER_DATA_BYTES = 64 * 1024
+
+
+def launch_plan() -> dict:
+    """Describe the provider-hosted one-click route; perform no API mutation."""
+    return {
+        "schema": CLOUD_PLAN_SCHEMA,
+        "provider": "digitalocean",
+        "target": "recommended-cloud",
+        "profile": "personal",
+        "status": "blocked",
+        "blockers": ["personal-release-not-published", "marketplace-image-not-published"],
+        "user_flow": [
+            "leave-contextoctopus-for-provider-checkout",
+            "sign-in-or-create-digitalocean-account",
+            "choose-region-and-recommended-size",
+            "review-provider-price-and-backup-option",
+            "create-contextoctopus-droplet",
+            "wait-for-instance-ready",
+            "return-to-private-instance-first-run",
+        ],
+        "minimum_host": {"vcpu": 2, "memory_gib": 8, "disk_free_gib": 20},
+        "recommended_host": {"vcpu": 4, "memory_gib": 16, "disk_free_gib": 40},
+        "billing": "user-pays-digitalocean-directly",
+        "cloud_authorization": "provider-hosted-checkout",
+        "contextoctopus_receives_cloud_token": False,
+        "instance_data_authority": "user-owned-droplet",
+        "marketplace_image": {
+            "status": "not-published",
+            "contents": ["docker-engine", "verified-installer", "first-boot-service"],
+            "must_not_contain": [
+                "instance-id", "owner-account", "model-key", "agent-token", "work-data",
+            ],
+        },
+        "provider_backup": "optional-supplement-not-owner-recovery-replacement",
+        "lifecycle": "same-signed-release-and-recovery-contract-as-other-targets",
+    }
+
+
+def _https_url(value: str) -> str:
+    parsed = urlparse(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or any(character in value for character in ("\n", "\r", "'", '"'))
+    ):
+        raise ValueError("bootstrap URL must be credential-free HTTPS")
+    return value
+
+
+def render_cloud_init(
+    *,
+    installer_url: str,
+    installer_sha256: str,
+    release_url: str,
+    installer_ready: bool = False,
+) -> str:
+    """Render the pre-Marketplace bridge; it contains no account or instance secret."""
+    if installer_ready is not True:
+        raise ValueError("cloud bootstrap is blocked until the installer release is ready")
+    installer_url = _https_url(installer_url)
+    release_url = _https_url(release_url)
+    if not _SHA256.fullmatch(installer_sha256):
+        raise ValueError("installer SHA-256 must be lowercase hex")
+    checksum_line = f"{installer_sha256}  /run/contextoctopus-installer"
+    commands = [
+        [
+            "curl", "--fail", "--show-error", "--silent", "--location",
+            "--proto", "=https", "--tlsv1.2",
+            "--output", "/run/contextoctopus-installer", installer_url,
+        ],
+        ["sha256sum", "--check", "/run/contextoctopus-installer.sha256"],
+        ["chmod", "0700", "/run/contextoctopus-installer"],
+        [
+            "/run/contextoctopus-installer", "install",
+            "--target", "recommended-cloud",
+            "--release-url", release_url,
+            "--instance-root", "/opt/contextoctopus",
+            "--non-interactive-first-boot",
+        ],
+    ]
+    rows = [
+        "#cloud-config",
+        "package_update: false",
+        "write_files:",
+        "  - path: /run/contextoctopus-installer.sha256",
+        "    owner: root:root",
+        "    permissions: '0600'",
+        "    content: |",
+        f"      {checksum_line}",
+        "runcmd:",
+    ]
+    rows.extend("  - " + json.dumps(command, separators=(",", ":")) for command in commands)
+    rendered = "\n".join(rows) + "\n"
+    if len(rendered.encode()) > _MAX_USER_DATA_BYTES:
+        raise ValueError("cloud-init exceeds provider user-data limit")
+    return rendered

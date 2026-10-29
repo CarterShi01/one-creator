@@ -86,6 +86,12 @@ bootstrap，不能塞入产品配置或长期 secret。cloud-init `runcmd` 使�
 [官方 apt repository 安装流程](https://docs.docker.com/engine/install/ubuntu/)；官方明确不建议在生产中使用
 `get.docker.com` convenience script，所以一键部署也不能用便利脚本绕过版本和升级政策。
 
+面向普通用户优先采用 DigitalOcean Marketplace 的 provider-hosted checkout，而不是让官网代持云 API
+token。Marketplace 的 [Droplet 1-Click App](https://docs.digitalocean.com/products/marketplace/droplet-1-click-apps/)
+本来就支持用户在控制台登录、选择规格并直接创建主机。后续若为了官网内向导引入 OAuth，也只能使用
+authorization code + PKCE、最小 `droplet:create/read` scope、短期 token 和显式 revoke；它不是第一版依赖，
+不能让“一键部署”反向变成 ContextOctopus 托管用户云账号。
+
 ### P4：已有服务器与迁移
 
 - 增加端口、反代、磁盘、容器名、网络、cgroup、SELinux/AppArmor、已有 Docker workload 共存检查。
