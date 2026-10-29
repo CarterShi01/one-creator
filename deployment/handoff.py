@@ -17,7 +17,8 @@ class HandoffError(ValueError):
     """A connection handoff would be ambiguous or expose an unsafe endpoint."""
 
 
-def _endpoint(value: str, target: str) -> str:
+def validated_endpoint(value: str, target: str) -> str:
+    """Validate a user-facing instance origin for one deployment placement."""
     try:
         parsed = urlsplit(value)
         port = parsed.port
@@ -67,7 +68,7 @@ def connection_handoff(
         and status.get("release_id") == instance["current_release_id"]
     ):
         raise HandoffError("instance must be ready before connecting an Agent")
-    origin = _endpoint(endpoint, instance["target"])
+    origin = validated_endpoint(endpoint, instance["target"])
     return {
         "schema": HANDOFF_SCHEMA,
         "instance_id": instance["instance_id"],

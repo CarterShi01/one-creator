@@ -62,7 +62,7 @@
     },
     {
       "id": "first-run-owner",
-      "reason": "the private owner setup and recovery flow is not yet packaged for an uninitialized instance"
+      "reason": "Account and Deployment now provide the one-time owner-link flow, but the unpublished Personal image still needs to initialize and activate its empty owned-storage authority"
     },
     {
       "id": "personal-ingress",

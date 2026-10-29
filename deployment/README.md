@@ -26,6 +26,10 @@ python3 deployment/contextoctopus.py update \
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
+python3 deployment/contextoctopus.py owner-link \
+  --target existing-server --instance-root /srv/contextoctopus \
+  --endpoint https://octopus.example.com
+# owner-link is plan-only unless --apply is explicit.
 python3 deployment/contextoctopus.py diagnostics \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
@@ -67,6 +71,16 @@ device code or credential. Local instances require loopback HTTP; remote
 instances require HTTPS. Its receipt says Deployment is complete and
 Distribution is still the next owner, so connecting an Agent cannot be
 misreported as part of the server install.
+
+`owner-link` reuses Account's existing first-owner protocol; Deployment does
+not create another user store or identity type. The dry run proves that the
+installed instance is ready and that the browser origin is loopback for a local
+instance or HTTPS for a remote instance. `--apply` runs one fixed command in
+the signed `oc-app` image, against the owned Account database, and returns a
+15-minute one-time `/app#bootstrap=...` URL. The plaintext link is displayed
+once and is never written to a Deployment receipt, config file or diagnostic.
+Account accepts it only while the authority has no users, stores only its hash,
+and permanently closes the bootstrap path when the first Owner is created.
 
 `diagnostics` produces a bounded support artifact from owned state. It includes
 release pointers, redacted Compose/probe status, disk headroom, configuration
@@ -177,8 +191,9 @@ while the signed installer release is unavailable.
 The repository's current root Compose stack is a source-built operator
 environment. It contains deployment-specific Tailscale, Windows bridge,
 multiple resident Agent and host-path assumptions. It is not a Personal
-release. The P0 CLI therefore reports `personal-runtime-not-published` and
-does not expose a misleading `install` command.
+release. The CLI therefore reports `personal-runtime-not-published` unless an
+explicit signed release is supplied; it never treats the operator stack as a
+Personal release.
 
 The reviewed minimum is OC App + same-instance Cockpit + Kanboard +
 OpenViking, followed by one external Agent through Distribution. Omnigent,
@@ -187,8 +202,9 @@ Prefect, resident Hermes and enterprise services are deferred optional depth.
 current blockers; it prevents optional core-host topology from drifting back
 into the Personal first-run path.
 
-The next implementation slice will add `install` only after an immutable,
-signed Personal release can be installed without a Git checkout. That release
+The install engine and its dry-first CLI are implemented, but no public
+installer or release is advertised until an immutable, signed Personal release
+can be installed without a Git checkout. That release
 must include pinned OCI image digests, a config schema, data-format version,
 health probes and owner recovery compatibility.
 

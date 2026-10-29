@@ -47,7 +47,8 @@ Experts 和 MCP 的完整单人闭环，再按需增加自动化、常驻 Agent�
 1. 构建 repo-less OC App 镜像：复制运行源码、固定全部依赖和 Contexture 版本，禁止生产 bind mount。
 2. 为高级 provider 增加显式 unavailable adapter；基础路由不得在 bootstrap 时创建 Prefect/Omnigent client。
 3. 构建同实例 Cockpit edge：本机只监听 loopback；远程只暴露 443；内部 OC App/MCP 端口不公开。
-4. 完成私有 owner first-run，所有随机 secret 只写实例 `config/`，官网账号保持可选配对。
+4. 把现有 Account owner bootstrap 随 Personal 镜像发布：初始化并激活空 owned-storage authority；Deployment
+   已提供 dry-first `owner-link`，只显示一次 15 分钟链接且不落收据，官网账号继续保持可选配对。
 5. 固定 Kanboard 镜像摘要并收拢所有持久目录到实例 `data/`。
 6. 实现 Personal writer-maintenance adapter，真实停止并 drain 四个 release owner 的 writer。
 7. 为隔离恢复增加 Project/Work/Experts/账号最小业务探针和显式 cutover；不得只检查文件或容器存活。

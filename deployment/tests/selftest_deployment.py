@@ -57,6 +57,13 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.owner import (
+    OWNER_LINK_PLAN_SCHEMA,
+    OWNER_LINK_RESULT_SCHEMA,
+    OwnerBootstrapError,
+    execute_owner_link,
+    owner_link_plan,
+)
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
     load_runtime_selection,
@@ -804,6 +811,67 @@ def main() -> int:
             assert status["ready"] is True
             assert status["reason"] == "ready"
             assert "API_TOKEN" not in json.dumps(status)
+            owner_plan = owner_link_plan(
+                local.instance_root, "http://127.0.0.1:8787", status,
+            )
+            assert owner_plan["schema"] == OWNER_LINK_PLAN_SCHEMA
+            assert owner_plan["cockpit_url"] == "http://127.0.0.1:8787/app"
+            assert owner_plan["secret_persisted_by_deployment"] is False
+            owner_calls = []
+
+            def owner_runner(command, cwd):
+                owner_calls.append((tuple(command), cwd))
+                return _done(
+                    command,
+                    stdout=(
+                        "First Owner install link:\n  "
+                        "http://127.0.0.1:8787/app#bootstrap=oc_bootstrap_"
+                        + "A" * 32
+                        + "\n"
+                    ),
+                )
+
+            owner_result = execute_owner_link(
+                local.instance_root,
+                "http://127.0.0.1:8787",
+                status,
+                docker=docker,
+                runner=owner_runner,
+                apply=True,
+            )
+            assert owner_result["schema"] == OWNER_LINK_RESULT_SCHEMA
+            assert owner_result["contains_one_time_secret"] is True
+            assert owner_result["persisted_by_deployment"] is False
+            assert owner_result["url"].startswith(
+                "http://127.0.0.1:8787/app#bootstrap=oc_bootstrap_",
+            )
+            owner_command = owner_calls[0][0]
+            assert owner_command[-13:] == (
+                "exec", "--no-TTY", "oc-app", "python", "-m",
+                "oc_app.modules.account.adapters.users", "--database",
+                "/var/lib/one-creator/storage/state/oc.db", "bootstrap-link",
+                "--ttl-minutes", "15", "--cockpit-url",
+                "http://127.0.0.1:8787/app",
+            )
+            assert not list((local.instance_root / "state").glob("*owner*"))
+            try:
+                owner_link_plan(
+                    local.instance_root, "https://public.example", status,
+                )
+            except (OwnerBootstrapError, HandoffError) as error:
+                assert "loopback" in str(error)
+            else:
+                raise AssertionError("public first-owner URL was accepted locally")
+            try:
+                owner_link_plan(
+                    local.instance_root,
+                    "http://127.0.0.1:8787",
+                    {**status, "ready": False},
+                )
+            except OwnerBootstrapError as error:
+                assert "must be ready" in str(error)
+            else:
+                raise AssertionError("unready instance issued a first-owner plan")
             recovery_config = root / "private-recovery-config.json"
             recovery_config.write_text("{}", encoding="utf-8")
             recovery_config.chmod(0o600)

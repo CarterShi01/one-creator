@@ -14,6 +14,9 @@ NEW_PASSWORD = "new correct horse battery staple"
 
 
 def check() -> None:
+    assert users._bootstrap_link(
+        "https://octopus.example/app/", "oc_bootstrap_fixture",
+    ) == "https://octopus.example/app#bootstrap=oc_bootstrap_fixture"
     with tempfile.TemporaryDirectory(prefix="oc-account-recovery-") as directory:
         store = account_store(Path(directory) / "object.db")
         with bind(store):

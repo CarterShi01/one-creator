@@ -76,6 +76,11 @@ MAX_USERS = policies.MAX_USERS
 MIN_PASSWORD_CHARS = policies.MIN_PASSWORD_CHARS
 
 
+def _bootstrap_link(cockpit_url, code):
+    """Keep the one-time fragment on the exact Cockpit application route."""
+    return str(cockpit_url).rstrip("/#") + "#bootstrap=" + str(code)
+
+
 class UserStoreError(RuntimeError):
     pass
 
@@ -813,7 +818,7 @@ def _run_command(args, ap):
             out = issue_owner_bootstrap(args.ttl_minutes)
             if out.get("ok"):
                 print("首个 Owner 安装链接(仅此一次可见,请只在可信浏览器打开):")
-                print("  " + str(args.cockpit_url).rstrip("/#") + "/#bootstrap=" + out["code"])
+                print("  " + _bootstrap_link(args.cockpit_url, out["code"]))
                 print("链接 %d 分钟后过期；首个账号建立后入口永久关闭。" % args.ttl_minutes)
                 return 0
         elif args.cmd == "invite":

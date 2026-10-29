@@ -46,7 +46,9 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
 2. 安装器运行 `plan --target local` 和 `doctor --target local`。只读展示 CPU、内存、磁盘、Docker/Compose、
    loopback 端口和实例目录；不自动安装 Docker，不修改防火墙。
 3. 用户 review 后 `install ... --apply`。所有端口只绑定 loopback，所有持久数据只进入显式实例根。
-4. 浏览器打开本机 Cockpit，创建私有 owner。随机 secret 只写 `config/` 的 0600 文件。
+4. 实例 ready 后先 dry-run `owner-link --endpoint http://127.0.0.1:8787`，再显式 `--apply`。终端只显示一次
+   15 分钟 `/app#bootstrap=...` 链接；Deployment 不保存它。浏览器消费后建立私有 Owner，Account 永久关闭
+   空库入口。其他随机 secret 只写 `config/` 的 0600 文件。
 5. ready 后生成不含 token 的 handoff argv；Distribution 在本机完成 `oc connect --server <origin>` 和目标 Agent
    配置。用户从此在 Cockpit System 页面维护实例，不需要理解 Compose project 或内部端口。
 
@@ -73,7 +75,8 @@ SHA-256、执行同一个 `install --target recommended-cloud`；不使用 `get.
    privileged、host namespace、device、external network、未固定镜像、非 owned bind 和全局 prune。
 4. `ingress-plan --target existing-server --hostname ...` 只生成 loopback upstream 的 Nginx/Caddy 片段。用户 review、
    用 edge 原生命令校验并显式 reload；安装器不编辑 edge、不开放防火墙。
-5. HTTPS ready 后走同一 first-run 与 Distribution handoff。
+5. HTTPS ready 后，用公网 origin dry-run/apply 同一 `owner-link`；只有 HTTPS 可通过远程校验。随后再走
+   Distribution handoff。
 
 ## 基础运维闭环
 
@@ -94,7 +97,7 @@ dry-first 安装/更新、同格式失败回退、备份证据、隔离恢复、
 Distribution handoff。
 
 现在不能声称“普通用户已可一键安装”：OC App 仍需 repo-less 镜像和高级 provider 解耦；Cockpit 仍需同实例
-edge；Kanboard 需固定 digest；Personal first-run、writer-maintenance adapter、恢复业务探针、release CI 与三路径
+edge；Kanboard 需固定 digest；Personal 空库 storage 初始化/激活、writer-maintenance adapter、恢复业务探针、release CI 与三路径
 实机演练尚未完成。完整 blocker 以 `deployment/personal-runtime.json` 为准，任何文案、官网按钮或 Marketplace
 提交都不能绕过这个机器 gate。
 

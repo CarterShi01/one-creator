@@ -24,6 +24,7 @@ from deployment.ingress import existing_ingress_plan
 from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
+from deployment.owner import OwnerBootstrapError, execute_owner_link, owner_link_plan
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "command", choices=(
             "plan", "doctor", "install", "update", "status", "diagnostics", "handoff",
-            "ingress-plan", "inspect-release", "cloud-plan",
+            "owner-link", "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -209,6 +210,33 @@ def main(argv: list[str] | None = None) -> int:
             document = {
                 "schema": "contextoctopus.agent-connection-handoff/1",
                 "allowed": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+    if args.command == "owner-link":
+        if not args.endpoint:
+            parser.error("owner-link requires --endpoint")
+        status = instance_status(instance_root)
+        try:
+            document = owner_link_plan(instance_root, args.endpoint, status)
+            if args.apply:
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise OwnerBootstrapError("docker-unavailable")
+                document = execute_owner_link(
+                    instance_root,
+                    args.endpoint,
+                    status,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (OwnerBootstrapError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.owner-link-result/1",
+                "ok": False,
                 "reason": str(error),
             }
             print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))

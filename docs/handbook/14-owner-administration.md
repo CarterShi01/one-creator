@@ -16,7 +16,7 @@
 ```bash
 uv run python -m oc_app.modules.account.adapters.users \
   --database /absolute/path/to/object.db \
-  bootstrap-link --cockpit-url http://127.0.0.1:4173/
+  bootstrap-link --cockpit-url http://127.0.0.1:4173/app
 ```
 
 打开链接后，地址栏中的 bootstrap fragment 会立即被清除；在 Cockpit 输入首个 Owner 的账号 ID、显示名和密码。命令输出和浏览器中的链接都视为一次性 secret，不截图、不写 `.env`。远程部署只能改用已审核的 HTTPS Cockpit URL。首个账号建立后，再签发会明确返回 `bootstrap_closed`。

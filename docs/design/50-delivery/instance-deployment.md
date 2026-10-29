@@ -72,6 +72,12 @@ Distribution 认领。
 6. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
    Compose project、容器名或内部端口。
 
+实例 ready 后，首次建 Owner 复用 Account 已有的空库 bootstrap 协议。Deployment 的 `owner-link`
+只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内运行固定 Account CLI；
+它不拥有账号、不保存链接，也不把一次性 secret 写入收据。浏览器统一进入 `/app#bootstrap=...`，链接
+15 分钟失效，成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
+Distribution 连接 Agent 之前。
+
 ## 基础能力与付费正交
 
 所有版本都必须具备安装、健康检查、日志诊断、签名更新、失败回滚、手动/定时备份、恢复验证和迁移导出。

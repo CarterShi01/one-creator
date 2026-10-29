@@ -275,7 +275,7 @@ Founder 已裁决 H15 与 H11（Notebook 之外）不进入当前产品阶段。
 ```bash
 uv run python -m oc_app.modules.account.adapters.users \
   --database /absolute/path/to/object.db \
-  bootstrap-link --cockpit-url http://127.0.0.1:4173/
+  bootstrap-link --cockpit-url http://127.0.0.1:4173/app
 ```
 
 命令只把明文链接输出到当前终端，不写 `.env`。远程部署可以把 `--cockpit-url` 指向已审核的 HTTPS Cockpit；该 URL 的 fragment 不会随首次页面请求发送给 Web Server。
