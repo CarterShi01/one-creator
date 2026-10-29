@@ -189,13 +189,27 @@ def load_release(root: Path) -> Release:
         _require(isinstance(probe["id"], str) and _ID.fullmatch(probe["id"]), "invalid probe id")
         _require(probe["id"] not in probe_ids, "duplicate probe id")
         probe_ids.add(probe["id"])
-        parsed = urlparse(str(probe["url"]))
+        _require(isinstance(probe["url"], str), "probe URL must be a string")
+        try:
+            parsed = urlparse(probe["url"])
+            port = parsed.port
+        except ValueError as error:
+            raise ReleaseError("probe URL is invalid") from error
         _require(
             parsed.scheme == "http"
-            and parsed.hostname in {"127.0.0.1", "localhost"}
+            and parsed.hostname in {"127.0.0.1", "::1"}
+            and port == 8787
             and parsed.username is None
             and parsed.password is None,
-            "probe URL must use local HTTP without credentials",
+            "probe URL must use the loopback product edge without credentials",
+        )
+        _require(
+            parsed.path.startswith("/")
+            and not parsed.path.startswith("//")
+            and not parsed.params
+            and not parsed.query
+            and not parsed.fragment,
+            "probe URL must be a local path without parameters",
         )
         statuses = probe["statuses"]
         _require(

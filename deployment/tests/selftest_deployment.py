@@ -706,6 +706,23 @@ def main() -> int:
         else:
             raise AssertionError("release with an untrusted recovery owner was accepted")
 
+        unsafe_probe = _release(root, data_format=5)
+        unsafe_probe_manifest = json.loads(
+            (unsafe_probe / "release.json").read_text(encoding="utf-8"),
+        )
+        unsafe_probe_manifest["probes"][0]["url"] = (
+            "http://127.0.0.1:2375/containers/json?all=true"
+        )
+        (unsafe_probe / "release.json").write_text(
+            json.dumps(unsafe_probe_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(unsafe_probe)
+        except ReleaseError as error:
+            assert "loopback product edge" in str(error)
+        else:
+            raise AssertionError("release probe could target another host service")
+
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))
         existing = build_plan("existing-server", Path("/srv/contextoctopus"))

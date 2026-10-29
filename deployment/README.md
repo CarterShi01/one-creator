@@ -150,8 +150,9 @@ hashes without a trusted signature do not establish release provenance.
 The portable structural contract lives at
 `deployment/schemas/release.schema.json`; the Python loader additionally
 enforces duplicate-key rejection, safe real files, size limits, byte digests,
-local URL semantics and cross-field recovery rules that JSON Schema alone does
-not prove.
+product-loopback-only `8787` probe URLs without query/fragment, and cross-field
+recovery rules that JSON Schema alone does not prove. A signed release still
+cannot turn readiness checks into requests to another host-local service.
 
 `deployment/acquire.py` is the shared offline/download-package boundary for
 future installers. It manually extracts a bounded archive into a private
