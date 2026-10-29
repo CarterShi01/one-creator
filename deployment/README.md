@@ -41,6 +41,13 @@ retrieval, decryption and owner verification pass. The current engine records
 per-owner capture times and intentionally does not claim an atomic cross-owner
 checkpoint.
 
+`deployment/instance.py` owns the on-disk instance boundary. Initialization is
+explicit, idempotent for the same instance ID and target, mode `0700`, and
+fails closed around unknown files or symlinks. Release directories are
+immutable inputs; only `current` and `previous` relative pointers move. A code
+rollback may swap those pointers only after the lifecycle decision has proved
+that the data format did not change.
+
 ## Current gate
 
 The repository's current root Compose stack is a source-built operator

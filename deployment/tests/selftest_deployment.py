@@ -17,6 +17,12 @@ if str(ROOT) not in sys.path:
 
 from deployment import contextoctopus
 from deployment.doctor import run_doctor
+from deployment.instance import (
+    InstanceError,
+    initialize_instance,
+    rollback_release,
+    switch_release,
+)
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
 from deployment.recovery import (
@@ -75,6 +81,88 @@ def _release(root: Path, *, data_format: int = 1) -> Path:
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        instance_parent = root / "private"
+        instance_parent.mkdir(mode=0o700)
+        instance_root = instance_parent / "instance"
+        instance = initialize_instance(
+            instance_root,
+            target="local",
+            instance_id="a" * 32,
+            created_at="2026-10-29T10:00:00Z",
+            apply=True,
+        )
+        assert instance["reconciled"] is False
+        assert (instance_root / "state/instance.json").stat().st_mode & 0o777 == 0o600
+        assert all((instance_root / name).stat().st_mode & 0o777 == 0o700 for name in (
+            "config", "data", "releases", "backups", "state",
+        ))
+        again = initialize_instance(
+            instance_root,
+            target="local",
+            instance_id="a" * 32,
+            created_at="ignored-on-reconcileZ",
+            apply=True,
+        )
+        assert again["reconciled"] is True
+        assert again["created_at"] == "2026-10-29T10:00:00Z"
+        try:
+            initialize_instance(
+                instance_root,
+                target="existing-server",
+                instance_id="a" * 32,
+                created_at="2026-10-29T10:00:00Z",
+                apply=True,
+            )
+        except InstanceError as error:
+            assert "target does not match" in str(error)
+        else:
+            raise AssertionError("existing instance target was silently changed")
+
+        releases = instance_root / "releases"
+        release_id_v1 = "1.1.0-" + "1" * 12
+        release_id_v2 = "1.2.0-" + "2" * 12
+        (releases / release_id_v1).mkdir(mode=0o700)
+        (releases / release_id_v2).mkdir(mode=0o700)
+        first_switch = switch_release(instance_root, release_id_v1, apply=True)
+        assert first_switch == {"current": release_id_v1, "previous": None, "changed": True}
+        second_switch = switch_release(instance_root, release_id_v2, apply=True)
+        assert second_switch == {
+            "current": release_id_v2, "previous": release_id_v1, "changed": True,
+        }
+        assert (releases / "current").readlink() == Path(release_id_v2)
+        assert (releases / "previous").readlink() == Path(release_id_v1)
+        rolled_back = rollback_release(instance_root, apply=True)
+        assert rolled_back["rollback"] is True
+        assert rolled_back["current"] == release_id_v1
+        assert rolled_back["previous"] == release_id_v2
+
+        foreign_root = instance_parent / "foreign"
+        foreign_root.mkdir(mode=0o700)
+        (foreign_root / "user-file").write_text("not ours", encoding="utf-8")
+        try:
+            initialize_instance(
+                foreign_root,
+                target="local",
+                instance_id="b" * 32,
+                created_at="2026-10-29T10:00:00Z",
+                apply=True,
+            )
+        except InstanceError as error:
+            assert str(error) == "unowned material exists in instance root"
+        else:
+            raise AssertionError("unowned instance root was accepted")
+
+        nested_root = root / "new-parent" / "instance"
+        nested = initialize_instance(
+            nested_root,
+            target="local",
+            instance_id="c" * 32,
+            created_at="2026-10-29T10:00:00Z",
+            apply=True,
+        )
+        assert nested["reconciled"] is False
+        assert nested_root.parent.stat().st_mode & 0o777 == 0o700
+
         release_v1 = load_release(_release(root, data_format=1))
         release_v2 = load_release(_release(root, data_format=2))
         inspection = release_v1.inspection()

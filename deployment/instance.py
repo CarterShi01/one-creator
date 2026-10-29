@@ -1,0 +1,224 @@
+"""Owned instance layout and atomic release pointers."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import stat
+from pathlib import Path
+from typing import Any
+
+from deployment.model import TARGETS
+
+LAYOUT_SCHEMA = "contextoctopus.instance-layout/1"
+LAYOUT_VERSION = 1
+DIRECTORIES = ("config", "data", "releases", "backups", "state")
+_INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
+_RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
+
+
+class InstanceError(RuntimeError):
+    """The requested instance mutation does not own a safe target."""
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise InstanceError(message)
+
+
+def _real_private_directory(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except OSError as error:
+        raise InstanceError("instance directory is missing") from error
+    _require(stat.S_ISDIR(info.st_mode), "instance path must be a real directory")
+    _require(info.st_uid == os.geteuid(), "instance path must be owned by the current user")
+    _require(stat.S_IMODE(info.st_mode) == 0o700, "instance path mode must be 0700")
+
+
+def _safe_parent_directory(path: Path) -> None:
+    try:
+        info = path.lstat()
+    except OSError as error:
+        raise InstanceError("instance parent is missing") from error
+    _require(stat.S_ISDIR(info.st_mode), "instance parent must be a real directory")
+    _require(info.st_uid == os.geteuid(), "instance parent must be owned by the current user")
+    _require(not stat.S_IMODE(info.st_mode) & 0o022, "instance parent must not be group/world writable")
+
+
+def _write_exclusive_json(path: Path, document: dict[str, Any]) -> None:
+    payload = (json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except OSError as error:
+        raise InstanceError("instance state already exists or cannot be created") from error
+    try:
+        with os.fdopen(descriptor, "wb", closefd=False) as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+    finally:
+        os.close(descriptor)
+    os.chmod(path, 0o600, follow_symlinks=False)
+
+
+def _load_marker(path: Path) -> dict[str, Any]:
+    try:
+        info = path.lstat()
+        _require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600,
+            "invalid instance marker ownership or mode",
+        )
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise InstanceError("instance marker is unreadable") from error
+    _require(
+        isinstance(document, dict)
+        and set(document) == {
+            "schema", "layout_version", "instance_id", "target", "created_at",
+        }
+        and document.get("schema") == LAYOUT_SCHEMA
+        and document.get("layout_version") == LAYOUT_VERSION,
+        "invalid instance marker",
+    )
+    return document
+
+
+def initialize_instance(
+    root: Path,
+    *,
+    target: str,
+    instance_id: str,
+    created_at: str,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Create or reconcile the closed layout; never delete unknown material."""
+    _require(apply is True, "instance initialization requires apply")
+    _require(root.is_absolute() and root != Path("/"), "instance root must be absolute and non-root")
+    _require(target in TARGETS, "unknown deployment target")
+    _require(bool(_INSTANCE_ID.fullmatch(instance_id)), "invalid instance ID")
+    _require(isinstance(created_at, str) and created_at.endswith("Z"), "UTC created_at is required")
+
+    if root.exists():
+        _real_private_directory(root)
+    else:
+        parent = root.parent
+        if not parent.exists():
+            _safe_parent_directory(parent.parent)
+            try:
+                parent.mkdir(mode=0o700)
+            except OSError as error:
+                raise InstanceError("instance parent cannot be created") from error
+        _safe_parent_directory(parent)
+        try:
+            root.mkdir(mode=0o700)
+        except OSError as error:
+            raise InstanceError("instance root cannot be created") from error
+        _real_private_directory(root)
+
+    marker = root / "state" / "instance.json"
+    if marker.exists() or marker.is_symlink():
+        document = _load_marker(marker)
+        _require(document["instance_id"] == instance_id, "instance ID does not match existing owner")
+        _require(document["target"] == target, "deployment target does not match existing owner")
+        for name in DIRECTORIES:
+            _real_private_directory(root / name)
+        return {**document, "reconciled": True}
+
+    allowed = set(DIRECTORIES)
+    unknown = sorted(path.name for path in root.iterdir() if path.name not in allowed)
+    _require(not unknown, "unowned material exists in instance root")
+    for name in DIRECTORIES:
+        path = root / name
+        if path.exists() or path.is_symlink():
+            _real_private_directory(path)
+        else:
+            path.mkdir(mode=0o700)
+            _real_private_directory(path)
+
+    document = {
+        "schema": LAYOUT_SCHEMA,
+        "layout_version": LAYOUT_VERSION,
+        "instance_id": instance_id,
+        "target": target,
+        "created_at": created_at,
+    }
+    _write_exclusive_json(marker, document)
+    state_descriptor = os.open(root / "state", os.O_RDONLY | os.O_DIRECTORY)
+    root_descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(state_descriptor)
+        os.fsync(root_descriptor)
+    finally:
+        os.close(state_descriptor)
+        os.close(root_descriptor)
+    return {**document, "reconciled": False}
+
+
+def _release_pointer(releases: Path, name: str) -> str | None:
+    pointer = releases / name
+    if not pointer.exists() and not pointer.is_symlink():
+        return None
+    _require(pointer.is_symlink(), f"{name} release pointer must be a symlink")
+    value = os.readlink(pointer)
+    _require(bool(_RELEASE_ID.fullmatch(value)), f"{name} release pointer is unsafe")
+    _real_private_directory(releases / value)
+    return value
+
+
+def switch_release(root: Path, release_id: str, *, apply: bool = False) -> dict[str, Any]:
+    """Atomically switch current; retain the former current as previous."""
+    _require(apply is True, "release switch requires apply")
+    _real_private_directory(root)
+    _load_marker(root / "state" / "instance.json")
+    releases = root / "releases"
+    _real_private_directory(releases)
+    _require(bool(_RELEASE_ID.fullmatch(release_id)), "invalid release ID")
+    _real_private_directory(releases / release_id)
+    current = _release_pointer(releases, "current")
+    previous = _release_pointer(releases, "previous")
+    if current == release_id:
+        return {"current": current, "previous": previous, "changed": False}
+
+    nonce = os.urandom(8).hex()
+    pending_current = releases / f".current-{nonce}"
+    pending_previous = releases / f".previous-{nonce}"
+    try:
+        os.symlink(release_id, pending_current)
+        if current is not None:
+            os.symlink(current, pending_previous)
+            os.replace(pending_previous, releases / "previous")
+        os.replace(pending_current, releases / "current")
+        descriptor = os.open(releases, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        raise InstanceError("release pointer switch failed") from error
+    finally:
+        for path in (pending_current, pending_previous):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+    return {"current": release_id, "previous": current, "changed": True}
+
+
+def rollback_release(root: Path, *, apply: bool = False) -> dict[str, Any]:
+    """Swap current and previous; caller must already prove data compatibility."""
+    _require(apply is True, "release rollback requires apply")
+    releases = root / "releases"
+    current = _release_pointer(releases, "current")
+    previous = _release_pointer(releases, "previous")
+    _require(current is not None and previous is not None, "current and previous releases are required")
+    switched = switch_release(root, previous, apply=True)
+    _require(switched["previous"] == current, "rollback release pointers changed unexpectedly")
+    return {**switched, "rollback": True}
