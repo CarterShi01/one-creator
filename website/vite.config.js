@@ -55,6 +55,7 @@ export default defineConfig(() => {
       rollupOptions: {
         input: {
           home: resolve(import.meta.dirname, "index.html"),
+          start: resolve(import.meta.dirname, "start.html"),
           privacy: resolve(import.meta.dirname, "privacy.html"),
         },
       },

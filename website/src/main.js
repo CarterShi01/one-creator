@@ -1,11 +1,6 @@
-const admissionFragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-if (window.location.pathname === "/" && ["bootstrap", "invite", "reset"].some((key) => admissionFragment.has(key))) {
-  window.location.replace(`/app${window.location.hash}`);
-}
-
 const config = {
-  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Start free",
-  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/app",
+  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Get started",
+  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/start",
   appUrl: import.meta.env.VITE_APP_URL || "/app",
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
 };

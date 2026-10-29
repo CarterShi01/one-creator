@@ -6,8 +6,9 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, assetNames] = await Promise.all([
+const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
+  readFile(new URL("dist/start.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
   readFile(new URL("dist/sitemap.xml", root), "utf8"),
   readFile(new URL("dist/site.webmanifest", root), "utf8"),
@@ -17,6 +18,7 @@ const [index, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBoots
   readFile(new URL("../cockpit/web-next/public/sw.js", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
+  readFile(new URL("operations/deploy-static.sh", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
 ]);
 
@@ -30,12 +32,19 @@ assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not 
 assert(!index.includes("%VITE_SOCIAL_IMAGE_URL%"), "social image URL was not resolved at build time");
 assert((index.match(/content="https:\/\/[^\"]+\/social-card\.png"/g) || []).length === 2, "homepage social cards do not use absolute fetchable URLs");
 assert(index.includes("<style data-bundled-styles>"), "homepage stylesheet is not inlined");
+assert(start.includes("<style data-bundled-styles>"), "get-started stylesheet is not inlined");
 assert(privacy.includes("<style data-bundled-styles>"), "privacy stylesheet is not inlined");
 assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking stylesheet");
 assert(!index.includes('rel="manifest"'), "public website competes with the Cockpit PWA manifest");
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
 assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
-assert(index.includes('href="/app"'), "homepage has no no-JavaScript /app action");
+assert(index.includes('href="/app"'), "homepage has no no-JavaScript sign-in action");
+assert(index.includes('href="/start"'), "homepage has no no-JavaScript get-started action");
+assert(index.includes('>Sign in</a>'), "homepage does not name the returning-user intent");
+assert(start.includes('href="/app"'), "get-started page cannot reach sign in");
+assert(start.includes('href="/app?intent=accept-invite"'), "get-started page cannot reach universal invite acceptance");
+assert(start.includes('name="robots" content="noindex"'), "transactional get-started page is indexable");
+assert(start.includes('data-instance-form'), "get-started page cannot open an existing instance");
 assert(index.includes('<main id="main" tabindex="-1">'), "homepage skip link has no focusable target");
 assert(privacy.includes('id="main" class="legal-main shell" tabindex="-1"'), "privacy skip link has no focusable target");
 assert(index.includes('href="/?v=map&amp;kind=team"'), "homepage has no Expert Teams application route");
@@ -49,12 +58,13 @@ assert(!index.includes("infinite"), "homepage includes an unpausable automatic a
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
 assert(privacy.includes('name="robots" content="noindex"'), "privacy indexing policy changed unexpectedly");
 assert(!sitemap.includes("privacy.html"), "noindex privacy notice remains in the sitemap");
-assert(homeScript.includes("window.location.replace(`/app${window.location.hash}`)"), "legacy admission fragments do not move to /app");
+assert(!homeScript.includes("bootstrap") && !homeScript.includes("reset"), "homepage retains a legacy credential route");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
 assert(manifest.start_url === "/", "website manifest does not return to the public product entry");
 assert(manifest.icons?.every((icon) => !icon.src.startsWith("/")), "website manifest icons escape the active asset namespace");
 
 assert(nginx.includes("location = / {"), "unified edge does not own the exact public root");
+assert(nginx.includes("location = /start {"), "unified edge does not own the get-started route");
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
@@ -74,5 +84,6 @@ assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), "servic
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
+assert(deployer.includes("test -f dist/start.html"), "website deployer does not require the get-started artifact");
 
 process.stdout.write("✓ ContextOctopus unified entry contract passed\n");
