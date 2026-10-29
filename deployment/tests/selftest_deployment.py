@@ -45,9 +45,13 @@ from deployment.providers.digitalocean import (
     launch_plan as digitalocean_launch_plan,
 )
 from deployment.recovery import (
+    BACKUP_EVIDENCE_SCHEMA,
     RECOVERY_PLAN_SCHEMA,
+    RecoveryEvidenceError,
+    build_backup_evidence,
     plan_backup,
     recovery_command,
+    validate_backup_evidence,
     validate_recovery_bindings,
 )
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
@@ -68,8 +72,14 @@ def _digest(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
 
 
-def _release(root: Path, *, data_format: int = 1) -> Path:
-    release = root / f"release-{data_format}"
+def _release(
+    root: Path,
+    *,
+    data_format: int = 1,
+    version: str | None = None,
+    directory: str | None = None,
+) -> Path:
+    release = root / (directory or f"release-{data_format}")
     release.mkdir()
     compose = b"services: {}\n"
     config_schema = b'{"type":"object"}\n'
@@ -79,7 +89,7 @@ def _release(root: Path, *, data_format: int = 1) -> Path:
         "schema": "contextoctopus.release/1",
         "product": "ContextOctopus",
         "profile": "personal",
-        "version": f"1.{data_format}.0",
+        "version": version or f"1.{data_format}.0",
         "created_at": "2026-10-29T10:00:00Z",
         "data_format": data_format,
         "architectures": ["amd64", "arm64"],
@@ -102,6 +112,48 @@ def _release(root: Path, *, data_format: int = 1) -> Path:
         json.dumps(manifest, sort_keys=True), encoding="utf-8",
     )
     return release
+
+
+def _recovery_receipts(release):
+    capture_run_id = "1" * 32
+    capture = {
+        "schema": "oc.ops-recovery-receipt/1",
+        "run_id": capture_run_id,
+        "source_run_id": None,
+        "action": "run",
+        "ok": True,
+        "status": "success",
+        "jobs": [{
+            "job_id": owner,
+            "capture_run_id": capture_run_id,
+            "status": "verified",
+            "exported": True,
+            "published": True,
+            "verified": True,
+            "decrypted_verified": False,
+            "verification_level": "remote-payload",
+        } for owner in release.recovery_owners],
+    }
+    verifications = []
+    for index, owner in enumerate(release.recovery_owners, start=2):
+        verifications.append({
+            "schema": "oc.ops-recovery-receipt/1",
+            "run_id": f"{index:032x}",
+            "source_run_id": capture_run_id,
+            "action": "verify",
+            "ok": True,
+            "status": "success",
+            "jobs": [{
+                "job_id": owner,
+                "capture_run_id": capture_run_id,
+                "status": "verified",
+                "published": True,
+                "verified": True,
+                "decrypted_verified": True,
+                "verification_level": "decrypted-owner-verify",
+            }],
+        })
+    return capture, verifications
 
 
 def main() -> int:
@@ -217,6 +269,12 @@ def main() -> int:
 
         release_v1 = load_release(_release(root, data_format=1))
         release_v2 = load_release(_release(root, data_format=2))
+        release_v1_patch = load_release(_release(
+            root,
+            data_format=1,
+            version="1.1.1",
+            directory="release-1-patch",
+        ))
         inspection = release_v1.inspection()
         assert inspection["schema"] == INSPECTION_SCHEMA
         assert inspection["content_valid"] is True
@@ -267,6 +325,38 @@ def main() -> int:
         assert [job["id"] for job in backup_plan["jobs"]] == [
             "oc-owned", "openviking-content",
         ]
+        capture_receipt, verification_receipts = _recovery_receipts(release_v1)
+        backup_evidence = build_backup_evidence(
+            release_v1,
+            capture_receipt,
+            verification_receipts,
+            verified_at="2026-10-29T10:30:00Z",
+        )
+        assert backup_evidence["schema"] == BACKUP_EVIDENCE_SCHEMA
+        assert backup_evidence["release_id"] == release_v1.release_id
+        assert [row["owner"] for row in backup_evidence["owners"]] == [
+            "oc-owned", "openviking-content",
+        ]
+        assert validate_backup_evidence(release_v1, backup_evidence) == backup_evidence
+        wrong_release_evidence = {**backup_evidence, "release_id": release_v2.release_id}
+        try:
+            validate_backup_evidence(release_v1, wrong_release_evidence)
+        except RecoveryEvidenceError as error:
+            assert "different release" in str(error)
+        else:
+            raise AssertionError("backup evidence from a different release was accepted")
+        missing_verification = verification_receipts[:-1]
+        try:
+            build_backup_evidence(
+                release_v1,
+                capture_receipt,
+                missing_verification,
+                verified_at="2026-10-29T10:30:00Z",
+            )
+        except RecoveryEvidenceError as error:
+            assert "every release owner" in str(error)
+        else:
+            raise AssertionError("incomplete owner verification was accepted")
 
         backup_argv = recovery_command(
             "backup",
@@ -593,28 +683,39 @@ def main() -> int:
         }
         same_format = plan_update(
             state,
-            # A different manifest ID with the same data format is sufficient for this pure decision.
             release_v1,
+            release_v1_patch,
             signature_verified=True,
-            backup_verified=True,
+            backup_evidence=backup_evidence,
         )
-        assert same_format["allowed"] is False
+        assert same_format["allowed"] is True
         assert same_format["rollback_mode"] == "release-switch"
-        assert "release-already-current" in same_format["blockers"]
         migrated = plan_update(
-            state, release_v2, signature_verified=True, backup_verified=True,
+            state,
+            release_v1,
+            release_v2,
+            signature_verified=True,
+            backup_evidence=backup_evidence,
         )
         assert migrated["allowed"] is True
         assert migrated["rollback_mode"] == "isolated-restore"
         assert "restore-pre-update-backup" in migrated["failure_policy"]
         no_backup = plan_update(
-            state, release_v2, signature_verified=True, backup_verified=False,
+            state,
+            release_v1,
+            release_v2,
+            signature_verified=True,
+            backup_evidence=None,
         )
         assert no_backup["allowed"] is False
         assert "verified-backup-required" in no_backup["blockers"]
         downgrade_state = {**state, "data_format": 3}
         downgrade = plan_update(
-            downgrade_state, release_v2, signature_verified=True, backup_verified=True,
+            downgrade_state,
+            release_v1,
+            release_v2,
+            signature_verified=True,
+            backup_evidence=backup_evidence,
         )
         assert "data-format-downgrade" in downgrade["blockers"]
 

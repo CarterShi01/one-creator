@@ -43,7 +43,10 @@ to the existing `ops/recovery/` recipes with fixed argv. An update backup keeps
 all selected writers stopped through the capture window and then performs a
 retrieval, decryption and owner verification pass. The current engine records
 per-owner capture times and intentionally does not claim an atomic cross-owner
-checkpoint.
+checkpoint. Update planning never accepts a caller-supplied `backup_ok` flag:
+the product evidence must bind the current immutable release, the trusted
+capture run and one successful `decrypted-owner-verify` receipt for every owner
+declared by that release.
 
 `deployment/instance.py` owns the on-disk instance boundary. Initialization is
 explicit, idempotent for the same instance ID and target, mode `0700`, and

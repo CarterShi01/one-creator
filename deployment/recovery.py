@@ -2,20 +2,176 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from deployment.release import SUPPORTED_RECOVERY_OWNERS, Release
 
 RECOVERY_PLAN_SCHEMA = "contextoctopus.recovery-plan/1"
+BACKUP_EVIDENCE_SCHEMA = "contextoctopus.backup-evidence/1"
+_RUN_ID = re.compile(r"[0-9a-f]{32}")
 
 _OWNER_RECIPES = {
     "oc-owned": "storage/storage-ops/recovery.json",
     "notebook-dr": "oc_app/modules/notebook/operations/recovery.json",
     "openviking-content": "storage/providers/openviking/recovery.json",
 }
+
+
+class RecoveryEvidenceError(ValueError):
+    """Recovery receipts do not prove a complete release backup."""
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise RecoveryEvidenceError(message)
+
+
+def _utc(value: Any) -> None:
+    _require(isinstance(value, str) and value.endswith("Z"), "backup verified_at must be UTC")
+    try:
+        datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
+    except ValueError as error:
+        raise RecoveryEvidenceError("backup verified_at must be RFC3339") from error
+
+
+def _run_id(value: Any, label: str) -> str:
+    _require(isinstance(value, str) and bool(_RUN_ID.fullmatch(value)), f"invalid {label}")
+    return value
+
+
+def _job(receipt: dict[str, Any], owner: str) -> dict[str, Any]:
+    rows = receipt.get("jobs")
+    _require(isinstance(rows, list), "recovery receipt jobs are invalid")
+    matches = [row for row in rows if isinstance(row, dict) and row.get("job_id") == owner]
+    _require(len(matches) == 1, "recovery receipt must contain each owner exactly once")
+    return matches[0]
+
+
+def build_backup_evidence(
+    release: Release,
+    capture_receipt: dict[str, Any],
+    verification_receipts: Sequence[dict[str, Any]],
+    *,
+    verified_at: str,
+) -> dict[str, Any]:
+    """Bind trusted Ops capture/verify receipts to one immutable release.
+
+    The product wrapper deliberately retains only non-secret identifiers.  It
+    cannot turn a remote-payload check into restore evidence: every release
+    owner needs a separate decrypted owner verification receipt.
+    """
+    _utc(verified_at)
+    _require(
+        capture_receipt.get("schema") == "oc.ops-recovery-receipt/1"
+        and capture_receipt.get("action") == "run"
+        and capture_receipt.get("ok") is True
+        and capture_receipt.get("status") == "success",
+        "capture receipt is not a successful trusted recovery run",
+    )
+    capture_run_id = _run_id(capture_receipt.get("run_id"), "capture run ID")
+    capture_owners = {
+        row.get("job_id") for row in capture_receipt.get("jobs", [])
+        if isinstance(row, dict)
+    }
+    _require(
+        capture_owners == set(release.recovery_owners),
+        "capture owners do not exactly match the release",
+    )
+    for owner in release.recovery_owners:
+        row = _job(capture_receipt, owner)
+        _require(
+            row.get("capture_run_id") == capture_run_id
+            and row.get("status") == "verified"
+            and row.get("exported") is True
+            and row.get("published") is True
+            and row.get("verified") is True,
+            "capture owner is not published and remotely verified",
+        )
+
+    by_owner: dict[str, dict[str, Any]] = {}
+    for receipt in verification_receipts:
+        _require(isinstance(receipt, dict), "verification receipt must be an object")
+        _require(
+            receipt.get("schema") == "oc.ops-recovery-receipt/1"
+            and receipt.get("action") == "verify"
+            and receipt.get("source_run_id") == capture_run_id
+            and receipt.get("ok") is True
+            and receipt.get("status") == "success",
+            "owner verification is not a successful check of the capture run",
+        )
+        rows = receipt.get("jobs")
+        _require(isinstance(rows, list) and len(rows) == 1, "verification must contain one owner")
+        row = rows[0]
+        _require(isinstance(row, dict), "verification owner is invalid")
+        owner = row.get("job_id")
+        _require(owner in release.recovery_owners, "verification owner is not in the release")
+        _require(owner not in by_owner, "duplicate owner verification")
+        _require(
+            row.get("capture_run_id") == capture_run_id
+            and row.get("status") == "verified"
+            and row.get("published") is True
+            and row.get("verified") is True
+            and row.get("decrypted_verified") is True
+            and row.get("verification_level") == "decrypted-owner-verify",
+            "owner verification is not decrypted-owner-verify",
+        )
+        by_owner[owner] = {
+            "owner": owner,
+            "verification_run_id": _run_id(receipt.get("run_id"), "verification run ID"),
+            "verification_level": "decrypted-owner-verify",
+        }
+    _require(set(by_owner) == set(release.recovery_owners), "not every release owner was verified")
+    evidence = {
+        "schema": BACKUP_EVIDENCE_SCHEMA,
+        "release_id": release.release_id,
+        "manifest_sha256": release.manifest_sha256,
+        "capture_run_id": capture_run_id,
+        "verified_at": verified_at,
+        "owners": [by_owner[owner] for owner in release.recovery_owners],
+    }
+    validate_backup_evidence(release, evidence)
+    return evidence
+
+
+def validate_backup_evidence(release: Release, evidence: Any) -> dict[str, Any]:
+    """Validate the small product receipt before update or restore planning."""
+    _require(isinstance(evidence, dict), "backup evidence must be an object")
+    _require(set(evidence) == {
+        "schema", "release_id", "manifest_sha256", "capture_run_id", "verified_at", "owners",
+    }, "invalid backup evidence fields")
+    _require(evidence.get("schema") == BACKUP_EVIDENCE_SCHEMA, "unsupported backup evidence schema")
+    _require(
+        evidence.get("release_id") == release.release_id
+        and evidence.get("manifest_sha256") == release.manifest_sha256,
+        "backup evidence belongs to a different release",
+    )
+    _run_id(evidence.get("capture_run_id"), "capture run ID")
+    _utc(evidence.get("verified_at"))
+    rows = evidence.get("owners")
+    _require(isinstance(rows, list), "backup owner evidence is invalid")
+    owners: list[str] = []
+    for row in rows:
+        _require(isinstance(row, dict) and set(row) == {
+            "owner", "verification_run_id", "verification_level",
+        }, "invalid backup owner evidence fields")
+        owner = row.get("owner")
+        _require(isinstance(owner, str), "invalid backup owner")
+        owners.append(owner)
+        _run_id(row.get("verification_run_id"), "verification run ID")
+        _require(
+            row.get("verification_level") == "decrypted-owner-verify",
+            "backup owner was not decrypted and verified",
+        )
+    _require(
+        owners == list(release.recovery_owners) and len(owners) == len(set(owners)),
+        "backup evidence does not exactly cover release owners",
+    )
+    return evidence
 
 
 def plan_backup(release: Release, config: Path) -> dict[str, Any]:

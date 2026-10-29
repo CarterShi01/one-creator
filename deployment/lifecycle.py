@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from deployment.model import DeploymentPlan
+from deployment.recovery import RecoveryEvidenceError, validate_backup_evidence
 from deployment.release import Release
 
 ACTION_SCHEMA = "contextoctopus.lifecycle-plan/1"
@@ -55,10 +56,11 @@ def plan_install(
 
 def plan_update(
     state: dict[str, Any],
+    current_release: Release,
     release: Release,
     *,
     signature_verified: bool,
-    backup_verified: bool,
+    backup_evidence: dict[str, Any] | None,
 ) -> dict[str, Any]:
     blockers: list[str] = []
     if state.get("schema") != STATE_SCHEMA:
@@ -73,7 +75,9 @@ def plan_update(
         blockers.append("data-format-downgrade")
     if not signature_verified:
         blockers.append("signature-not-verified")
-    if not backup_verified:
+    try:
+        validate_backup_evidence(current_release, backup_evidence)
+    except RecoveryEvidenceError:
         blockers.append("verified-backup-required")
     rollback = "release-switch" if current_format == release.data_format else "isolated-restore"
     return {
