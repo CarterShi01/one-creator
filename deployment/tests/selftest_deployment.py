@@ -19,6 +19,12 @@ from deployment import contextoctopus
 from deployment.doctor import run_doctor
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.recovery import (
+    RECOVERY_PLAN_SCHEMA,
+    plan_backup,
+    recovery_command,
+    validate_recovery_bindings,
+)
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
 
 
@@ -79,6 +85,59 @@ def main() -> int:
         assert inspection["blockers"] == ["signature-not-verified"]
         assert release_v1.release_id.startswith("1.1.0-")
         assert release_v1.recovery_owners == ("oc-owned", "openviking-content")
+        bindings = validate_recovery_bindings(ROOT)
+        assert bindings["ok"] is True
+        assert set(bindings["checks"]) == {"oc-owned", "notebook-dr", "openviking-content"}
+        backup_plan = plan_backup(release_v1, root / "private-recovery.json")
+        assert backup_plan["schema"] == RECOVERY_PLAN_SCHEMA
+        assert backup_plan["allowed"] is True
+        assert backup_plan["automatic_resume"] is False
+        assert backup_plan["complete_instance_checkpoint"] is False
+        assert [job["id"] for job in backup_plan["jobs"]] == [
+            "oc-owned", "openviking-content",
+        ]
+
+        backup_argv = recovery_command(
+            "backup",
+            config=root / "private-recovery.json",
+            jobs=release_v1.recovery_owners,
+            python=Path("/usr/bin/python3"),
+        )
+        assert backup_argv[:4] == (
+            "/usr/bin/python3", "-B", "ops/recovery/cli.py", "run",
+        )
+        assert backup_argv[-3:] == ("--apply", "--source-stopped", "--approved-window")
+        verify_argv = recovery_command(
+            "verify",
+            config=root / "private-recovery.json",
+            jobs=("oc-owned",),
+            run_id="retained-run-id",
+            python=Path("/usr/bin/python3"),
+        )
+        assert verify_argv[-2:] == ("--verification-level", "decrypted-owner-verify")
+        restore_argv = recovery_command(
+            "restore",
+            config=root / "private-recovery.json",
+            jobs=("oc-owned",),
+            run_id="retained-run-id",
+            target=root / "isolated-restore",
+            python=Path("/usr/bin/python3"),
+        )
+        assert restore_argv[-2:] == ("--apply", "--approved-window")
+        assert "--source-stopped" not in restore_argv
+        try:
+            recovery_command(
+                "restore",
+                config=root / "private-recovery.json",
+                jobs=("oc-owned", "openviking-content"),
+                run_id="retained-run-id",
+                target=root / "isolated-restore",
+                python=Path("/usr/bin/python3"),
+            )
+        except ValueError as error:
+            assert "one job" in str(error)
+        else:
+            raise AssertionError("multi-owner restore was accepted")
 
         invalid_release = root / "invalid-release"
         invalid_release.mkdir()
@@ -98,6 +157,19 @@ def main() -> int:
             assert str(error) == "release artifact digest mismatch"
         else:
             raise AssertionError("tampered release was accepted")
+
+        unsupported = _release(root, data_format=4)
+        unsupported_manifest = json.loads((unsupported / "release.json").read_text(encoding="utf-8"))
+        unsupported_manifest["recovery"]["owners"].append("unknown-database")
+        (unsupported / "release.json").write_text(
+            json.dumps(unsupported_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(unsupported)
+        except ReleaseError as error:
+            assert str(error) == "unsupported recovery owner"
+        else:
+            raise AssertionError("release with an untrusted recovery owner was accepted")
 
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))

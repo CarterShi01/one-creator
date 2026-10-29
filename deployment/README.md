@@ -33,6 +33,14 @@ recovery. It deliberately still returns non-success because signature
 verification has not been connected yet; matching hashes without a trusted
 signature do not establish release provenance.
 
+Backup and restore do not introduce a second archive format. A Personal release
+names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs
+to the existing `ops/recovery/` recipes with fixed argv. An update backup keeps
+all selected writers stopped through the capture window and then performs a
+retrieval, decryption and owner verification pass. The current engine records
+per-owner capture times and intentionally does not claim an atomic cross-owner
+checkpoint.
+
 ## Current gate
 
 The repository's current root Compose stack is a source-built operator
