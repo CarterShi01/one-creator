@@ -124,3 +124,43 @@ def write_environment(
         os.chmod(path, 0o600, follow_symlinks=False)
     except OSError as error:
         raise ConfigError("environment file cannot be created") from error
+
+
+def write_private_config(
+    path: Path,
+    environment: dict[str, str],
+    *,
+    apply: bool = False,
+) -> None:
+    """Persist the canonical secret-bearing input for future release checks."""
+    if apply is not True:
+        raise ConfigError("private configuration write requires apply")
+    document = {"schema": CONFIG_SCHEMA, "environment": environment}
+    payload = (json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    if path.exists() or path.is_symlink():
+        try:
+            info = path.lstat()
+            existing = path.read_bytes()
+        except OSError as error:
+            raise ConfigError("existing private configuration is unreadable") from error
+        if not (
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600
+            and existing == payload
+        ):
+            raise ConfigError("existing private configuration conflicts with requested input")
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(path, 0o600, follow_symlinks=False)
+    except OSError as error:
+        raise ConfigError("private configuration cannot be created") from error

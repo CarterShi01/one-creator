@@ -49,13 +49,17 @@ private config, verifies the fixed CI signing identity, runs the same doctor and
 prints the lifecycle plan. `--apply` is required before it may initialize the
 instance or call Compose. The public download/URL wrapper remains gated on the
 first published Personal release; this command does not make the operator core
-stack installable.
+stack installable. On apply, the validated secret-bearing input is preserved as
+owner-only `config/instance.json`; generated `runtime.env` is not treated as the
+configuration authority.
 
 `update` has the same dry-first contract. It loads backup evidence only from an
 owner-only regular file, rejects duplicate keys, and binds that evidence to the
 installed instance and current release before planning. `--apply` can execute a
 same-data-format update. A data-format change remains blocked before downtime
-until the Personal runtime ships its compiled trusted migration adapter.
+until the Personal runtime ships its compiled trusted migration adapter. Every
+target release must first validate the canonical private config against its own
+schema, before Compose pull or service downtime.
 
 `handoff` is available only for a ready, identity-matching instance. It emits
 the existing OC Client `connect` argv and an endpoint, never a shell string,

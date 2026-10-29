@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from deployment.config import ConfigError, load_config
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.executor import InstallError, execute_install
@@ -230,8 +231,16 @@ def main(argv: list[str] | None = None) -> int:
         try:
             release = load_release(args.release_dir)
             signature = verify_release_signature(release)
+            load_config(args.config, release)
         except ReleaseError as error:
             print(json.dumps(rejected_inspection(error), ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        except ConfigError as error:
+            print(json.dumps({
+                "schema": "contextoctopus.install-result/1",
+                "ok": False,
+                "reason": str(error),
+            }, indent=2, sort_keys=True))
             return 1
         doctor = run_doctor(plan, release_available=signature.get("verified") is True)
         action = plan_install(

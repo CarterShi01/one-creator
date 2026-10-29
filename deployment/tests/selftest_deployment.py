@@ -672,6 +672,14 @@ def main() -> int:
                     raise AssertionError("unsupported release architecture was installed")
             assert (local.instance_root / "releases/current").readlink() == Path(release_v1.release_id)
             assert (local.instance_root / "config/runtime.env").stat().st_mode & 0o777 == 0o600
+            assert (local.instance_root / "config/instance.json").stat().st_mode & 0o777 == 0o600
+            canonical_config = json.loads(
+                (local.instance_root / "config/instance.json").read_text(encoding="utf-8"),
+            )
+            assert canonical_config == {
+                "schema": CONFIG_SCHEMA,
+                "environment": {"API_TOKEN": "literal$token'quote"},
+            }
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
             assert "literal$token" in runtime_environment
             assert str(local.instance_root / "data") in runtime_environment
@@ -1254,6 +1262,7 @@ def main() -> int:
                 "target": "local",
                 "instance_root": str(planned_root),
             }
+            private_config.chmod(0o600)
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",
                 return_value=verified_signature,

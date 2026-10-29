@@ -112,17 +112,23 @@ def diagnostics_report(
     usage = shutil.disk_usage(root)
     free_gib = usage.free // (1024 ** 3)
     receipts, receipt_warnings = _receipt_summaries(root)
-    environment = root / "config" / "runtime.env"
-    try:
-        environment_info = environment.lstat()
-        environment_state = "present-private" if (
-            stat.S_ISREG(environment_info.st_mode)
-            and environment_info.st_uid == os.geteuid()
-            and environment_info.st_nlink == 1
-            and stat.S_IMODE(environment_info.st_mode) == 0o600
-        ) else "unsafe"
-    except OSError:
-        environment_state = "missing"
+    configuration = {}
+    for label, name in (
+        ("canonical", "instance.json"),
+        ("runtime_environment", "runtime.env"),
+    ):
+        path = root / "config" / name
+        try:
+            item = path.lstat()
+            state = "present-private" if (
+                stat.S_ISREG(item.st_mode)
+                and item.st_uid == os.geteuid()
+                and item.st_nlink == 1
+                and stat.S_IMODE(item.st_mode) == 0o600
+            ) else "unsafe"
+        except OSError:
+            state = "missing"
+        configuration[label] = state
     return {
         "schema": DIAGNOSTICS_SCHEMA,
         "installed": True,
@@ -139,7 +145,7 @@ def diagnostics_report(
             "free_gib": free_gib,
             "headroom": "pass" if free_gib >= 20 else ("warn" if free_gib >= 5 else "fail"),
         },
-        "configuration": {"runtime_environment": environment_state},
+        "configuration": configuration,
         "receipts": receipts,
         "warnings": receipt_warnings,
         "contains_logs": False,

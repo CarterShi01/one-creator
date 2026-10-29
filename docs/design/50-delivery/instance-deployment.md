@@ -108,6 +108,10 @@ instance/
 进入。复用已有服务器时，安装器不得修改已有反向代理、防火墙或其他 Compose project，除非计划中逐项展示并
 得到确认。Compose project、网络、volume/bind root 和容器名都使用 ContextOctopus 专属命名，避免碰撞。
 
+安装器将用户输入的 canonical 私有配置保存为 `config/instance.json`（0600），再派生 Compose
+`runtime.env`；后者不是配置 authority。每次更新都必须在 pull 和停机之前，用目标 release 的 config schema
+重新校验 canonical 配置并重建同一份 runtime 环境。新增必填配置尚未提供时更新直接阻断，不能等容器启动失败。
+
 ## 安全更新、回滚与恢复
 
 更新顺序固定为：验证 release 签名/摘要 → doctor → 创建并验证更新前备份 → 拉取新镜像 → 维护窗口 →

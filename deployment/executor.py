@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
-from deployment.config import load_config, write_environment
+from deployment.config import load_config, write_environment, write_private_config
 from deployment.instance import (
     initialize_instance,
     maintenance_lock,
@@ -171,6 +171,19 @@ def _install_owned(
     if staged_bundle_sha256 != signature.get("bundle_sha256"):
         raise InstallError("staged-signature-bundle-mismatch")
     environment_file = placement.instance_root / "config" / "runtime.env"
+    write_private_config(
+        placement.instance_root / "config" / "instance.json",
+        {
+            name: value
+            for name, value in environment.items()
+            if name not in {
+                "CONTEXTOCTOPUS_CONFIG_ROOT",
+                "CONTEXTOCTOPUS_DATA_ROOT",
+                "CONTEXTOCTOPUS_INSTANCE_ROOT",
+            }
+        },
+        apply=True,
+    )
     write_environment(environment_file, environment, apply=True)
     prefix = command_prefix(docker, placement.instance_root, staged_release)
 

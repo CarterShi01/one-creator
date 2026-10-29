@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
+from deployment.config import load_config, write_environment
 from deployment.executor import (
     InstallError,
     Probe,
@@ -187,6 +188,20 @@ def execute_update(
         staged_root = stage_release(instance_root, release, apply=True)
         target = load_release(staged_root)
         _verify_staged_bundle(target, signature)
+        user_environment = load_config(
+            instance_root / "config" / "instance.json",
+            target,
+        )
+        write_environment(
+            instance_root / "config" / "runtime.env",
+            {
+                **user_environment,
+                "CONTEXTOCTOPUS_CONFIG_ROOT": str(instance_root / "config"),
+                "CONTEXTOCTOPUS_DATA_ROOT": str(instance_root / "data"),
+                "CONTEXTOCTOPUS_INSTANCE_ROOT": str(instance_root),
+            },
+            apply=True,
+        )
         placement = build_plan(instance["target"], instance_root)
         target_prefix = command_prefix(docker, instance_root, target)
         current_prefix = command_prefix(docker, instance_root, current)
