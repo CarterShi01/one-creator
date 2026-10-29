@@ -907,6 +907,7 @@ def main() -> int:
                 verified_at="2026-10-29T12:10:00Z",
             )
             try:
+                failed_update_probe_results = iter((False, True))
                 execute_update(
                     local.instance_root,
                     release_v1_next,
@@ -916,7 +917,7 @@ def main() -> int:
                     updated_at="2026-10-29T12:20:00Z",
                     docker=docker,
                     runner=update_runner,
-                    probe=lambda item: False,
+                    probe=lambda item: next(failed_update_probe_results),
                     apply=True,
                 )
             except UpdateError as error:
@@ -929,6 +930,26 @@ def main() -> int:
             assert (local.instance_root / "releases/current").readlink() == Path(
                 release_v1_patch.release_id,
             )
+            try:
+                failed_rollback_probes = iter((False, False))
+                execute_update(
+                    local.instance_root,
+                    release_v1_next,
+                    next_signature,
+                    patch_backup_evidence,
+                    operation_id="e" * 32,
+                    updated_at="2026-10-29T12:25:00Z",
+                    docker=docker,
+                    runner=update_runner,
+                    probe=lambda item: next(failed_rollback_probes),
+                    apply=True,
+                )
+            except UpdateError as error:
+                assert str(error) == "release-probe-failed"
+                assert error.receipt["result"] == "rollback-failed"
+                assert error.receipt["service_state"] == "unknown"
+            else:
+                raise AssertionError("unready rollback was reported successful")
 
             def migration(current, target):
                 return {

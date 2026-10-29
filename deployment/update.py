@@ -240,6 +240,11 @@ def execute_update(
                         current.root,
                     )
                     rollback_started = rollback.returncode == 0
+                    if rollback_started:
+                        try:
+                            _probe_release(current, probe)
+                        except UpdateError:
+                            rollback_started = False
                 except (OSError, subprocess.SubprocessError):
                     rollback_started = False
             result = "restore-required" if restore_required else (
