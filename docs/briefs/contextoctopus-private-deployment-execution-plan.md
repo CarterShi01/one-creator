@@ -68,6 +68,11 @@ Owner：Delivery / Deployment
 
 退出条件：断电/磁盘满/备份失败/新镜像不健康/不可逆迁移失败均有自动化证据和真实恢复演练。
 
+当前已落地的 P2 基础：实例维护锁、与当前 release 及全部 recovery owner 绑定的备份证据、同格式失败自动
+重启旧 release、迁移尝试后失败强制 `restore-required`、无密钥 Agent handoff，以及只输出 allow-list 字段的
+脱敏 diagnostics。尚未具备的退出条件仍是 Personal writer-maintenance adapter、真实数据迁移 adapter、
+多 owner 隔离恢复后的业务探针与显式 cutover；这些缺口保持阻断，不能由布尔开关或模拟收据替代。
+
 ### P3：推荐云一键部署
 
 - 第一家推荐云只做很薄的 provider adapter：选择规格、生成 cloud-init/user-data、等待实例 ready、返回 URL。

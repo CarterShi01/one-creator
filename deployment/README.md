@@ -18,6 +18,8 @@ python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
+python3 deployment/contextoctopus.py diagnostics \
+  --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
   --instance-root /srv/contextoctopus --endpoint https://octopus.example.com
 
@@ -38,6 +40,12 @@ device code or credential. Local instances require loopback HTTP; remote
 instances require HTTPS. Its receipt says Deployment is complete and
 Distribution is still the next owner, so connecting an Agent cannot be
 misreported as part of the server install.
+
+`diagnostics` produces a bounded support artifact from owned state. It includes
+release pointers, redacted Compose/probe status, disk headroom, configuration
+file safety and allow-listed lifecycle receipt fields. It never reads log
+bodies, configuration values or receipt extensions. The output is marked safe
+to share only after the user reviews it; no diagnostic upload is automatic.
 
 `inspect-release` verifies the closed manifest shape, local artifact digests,
 digest-pinned images, local-only health probes and declared complete owner

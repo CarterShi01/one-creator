@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.handoff import HandoffError, connection_handoff
 from deployment.model import TARGETS, build_plan, default_instance_root
@@ -64,7 +65,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "status", "handoff", "inspect-release", "cloud-plan",
+            "plan", "doctor", "status", "diagnostics", "handoff",
+            "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -98,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "status":
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
+        return 0 if document["ready"] else 1
+    if args.command == "diagnostics":
+        document = diagnostics_report(instance_root)
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0 if document["ready"] else 1
     if args.command == "handoff":
         if not args.endpoint:

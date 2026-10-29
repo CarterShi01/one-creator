@@ -22,6 +22,7 @@ from deployment.config import (
     load_config,
     render_environment,
 )
+from deployment.diagnostics import DIAGNOSTICS_SCHEMA, diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.executor import (
     INSTALL_RECEIPT_SCHEMA,
@@ -36,6 +37,7 @@ from deployment.instance import (
     maintenance_lock,
     rollback_release,
     switch_release,
+    write_receipt,
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
@@ -676,6 +678,36 @@ def main() -> int:
                 release_v1_patch.release_id,
             )
             assert any(call[0][-1] == "down" for call in update_calls)
+            write_receipt(
+                local.instance_root,
+                "install-redaction-fixture.json",
+                {
+                    "schema": INSTALL_RECEIPT_SCHEMA,
+                    "ok": True,
+                    "release_id": release_v1_patch.release_id,
+                    "API_TOKEN": "must-never-appear",
+                },
+                apply=True,
+            )
+            diagnostics = diagnostics_report(
+                local.instance_root,
+                docker=docker,
+                runner=lambda command, cwd: _done(
+                    command,
+                    stdout=json.dumps([{
+                        "Service": "app", "State": "running", "Health": "healthy",
+                    }]),
+                ),
+                probe=lambda item: True,
+            )
+            assert diagnostics["schema"] == DIAGNOSTICS_SCHEMA
+            assert diagnostics["installed"] is True
+            assert diagnostics["ready"] is True
+            assert diagnostics["contains_logs"] is False
+            assert diagnostics["contains_config_values"] is False
+            assert diagnostics["receipts"]
+            assert "must-never-appear" not in json.dumps(diagnostics)
+            assert "API_TOKEN" not in json.dumps(diagnostics)
 
             patch_capture, patch_verifications = _recovery_receipts(release_v1_patch)
             patch_backup_evidence = build_backup_evidence(
