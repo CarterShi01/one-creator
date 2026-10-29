@@ -17,12 +17,21 @@ python3 deployment/contextoctopus.py plan --target existing-server
 python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
+
+python3 deployment/contextoctopus.py inspect-release \
+  --release-dir /absolute/path/to/release
 ```
 
 `plan` is declarative and `doctor` is read-only. The JSON forms are stable
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.
+
+`inspect-release` verifies the closed manifest shape, local artifact digests,
+digest-pinned images, local-only health probes and declared complete owner
+recovery. It deliberately still returns non-success because signature
+verification has not been connected yet; matching hashes without a trusted
+signature do not establish release provenance.
 
 ## Current gate
 

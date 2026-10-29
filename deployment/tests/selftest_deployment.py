@@ -3,30 +3,102 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from unittest import mock
-
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from deployment import contextoctopus  # noqa: E402
-from deployment.doctor import run_doctor  # noqa: E402
-from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan  # noqa: E402
+from deployment import contextoctopus
+from deployment.doctor import run_doctor
+from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
+from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
 
 
 def _done(command, returncode=0, stdout=""):
     return subprocess.CompletedProcess(command, returncode, stdout, "")
 
 
+def _digest(content: bytes) -> str:
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def _release(root: Path, *, data_format: int = 1) -> Path:
+    release = root / f"release-{data_format}"
+    release.mkdir()
+    compose = b"services: {}\n"
+    config_schema = b'{"type":"object"}\n'
+    (release / "compose.yaml").write_bytes(compose)
+    (release / "config.schema.json").write_bytes(config_schema)
+    manifest = {
+        "schema": "contextoctopus.release/1",
+        "product": "ContextOctopus",
+        "profile": "personal",
+        "version": f"1.{data_format}.0",
+        "created_at": "2026-10-29T10:00:00Z",
+        "data_format": data_format,
+        "architectures": ["amd64", "arm64"],
+        "compose": {"path": "compose.yaml", "sha256": _digest(compose)},
+        "config_schema": {"path": "config.schema.json", "sha256": _digest(config_schema)},
+        "images": [{
+            "name": "oc-app",
+            "reference": "ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64,
+        }],
+        "probes": [{
+            "id": "app-ready", "url": "http://127.0.0.1:8932/health/ready", "statuses": [200],
+        }],
+        "recovery": {
+            "complete": True,
+            "owners": ["oc-owned", "openviking-content"],
+            "last_tested_at": "2026-10-29T09:00:00Z",
+        },
+    }
+    (release / "release.json").write_text(
+        json.dumps(manifest, sort_keys=True), encoding="utf-8",
+    )
+    return release
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        release_v1 = load_release(_release(root, data_format=1))
+        release_v2 = load_release(_release(root, data_format=2))
+        inspection = release_v1.inspection()
+        assert inspection["schema"] == INSPECTION_SCHEMA
+        assert inspection["content_valid"] is True
+        assert inspection["signature_verified"] is False
+        assert inspection["installable"] is False
+        assert inspection["blockers"] == ["signature-not-verified"]
+        assert release_v1.release_id.startswith("1.1.0-")
+        assert release_v1.recovery_owners == ("oc-owned", "openviking-content")
+
+        invalid_release = root / "invalid-release"
+        invalid_release.mkdir()
+        (invalid_release / "release.json").write_text("{}", encoding="utf-8")
+        try:
+            load_release(invalid_release)
+        except ReleaseError as error:
+            assert str(error) == "invalid release manifest fields"
+        else:
+            raise AssertionError("invalid release was accepted")
+
+        tampered = _release(root, data_format=3)
+        (tampered / "compose.yaml").write_text("services:\n  injected: {}\n", encoding="utf-8")
+        try:
+            load_release(tampered)
+        except ReleaseError as error:
+            assert str(error) == "release artifact digest mismatch"
+        else:
+            raise AssertionError("tampered release was accepted")
+
         local = build_plan("local", root / "instance")
         cloud = build_plan("recommended-cloud", Path("/opt/contextoctopus"))
         existing = build_plan("existing-server", Path("/srv/contextoctopus"))
@@ -80,6 +152,12 @@ def main() -> int:
             assert healthy["host_ready"] is True
             assert healthy["install_ready"] is True
             assert healthy["failures"] == []
+            install = plan_install(local, healthy, release_v1, signature_verified=True)
+            assert install["allowed"] is True
+            assert install["steps"][-1] == "offer-agent-connection"
+            unsigned = plan_install(local, healthy, release_v1, signature_verified=False)
+            assert unsigned["allowed"] is False
+            assert unsigned["blockers"] == ["signature-not-verified"]
 
             gated = run_doctor(local, runner=runner, port_checker=lambda host, port: True)
             assert gated["host_ready"] is True
@@ -97,6 +175,46 @@ def main() -> int:
             ingress = next(check for check in occupied["checks"] if check["id"] == "existing-ingress")
             assert ingress["status"] == "warn"
             assert ingress["observed"] == {"occupied_ports": [80, 443]}
+
+        state = {
+            "schema": STATE_SCHEMA,
+            "current_version": "1.1.0",
+            "data_format": 1,
+        }
+        same_format = plan_update(
+            state,
+            # A different manifest ID with the same data format is sufficient for this pure decision.
+            release_v1,
+            signature_verified=True,
+            backup_verified=True,
+        )
+        assert same_format["allowed"] is False
+        assert same_format["rollback_mode"] == "release-switch"
+        assert "release-already-current" in same_format["blockers"]
+        migrated = plan_update(
+            state, release_v2, signature_verified=True, backup_verified=True,
+        )
+        assert migrated["allowed"] is True
+        assert migrated["rollback_mode"] == "isolated-restore"
+        assert "restore-pre-update-backup" in migrated["failure_policy"]
+        no_backup = plan_update(
+            state, release_v2, signature_verified=True, backup_verified=False,
+        )
+        assert no_backup["allowed"] is False
+        assert "verified-backup-required" in no_backup["blockers"]
+        downgrade_state = {**state, "data_format": 3}
+        downgrade = plan_update(
+            downgrade_state, release_v2, signature_verified=True, backup_verified=True,
+        )
+        assert "data-format-downgrade" in downgrade["blockers"]
+
+        restore = plan_restore(state, backup_verified=True, target_absent=True)
+        assert restore["allowed"] is True
+        assert restore["overwrites_live_root"] is False
+        assert restore["starts_business_services"] is False
+        unsafe_restore = plan_restore(state, backup_verified=True, target_absent=False)
+        assert unsafe_restore["allowed"] is False
+        assert unsafe_restore["blockers"] == ["restore-target-must-be-absent"]
 
         with mock.patch("deployment.doctor.platform.system", return_value="Darwin"), mock.patch(
             "deployment.doctor.platform.machine", return_value="arm64"
@@ -117,6 +235,13 @@ def main() -> int:
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["schema"] == PLAN_SCHEMA
                 assert emitted["instance_root"] == str(root / ".contextoctopus" / "instance")
+            with mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "inspect-release", "--release-dir", str(release_v1.root),
+                ]) == 1
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == INSPECTION_SCHEMA
+                assert emitted["blockers"] == ["signature-not-verified"]
 
     print("ContextOctopus deployment selftest: PASS")
     return 0

@@ -6,7 +6,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-
 PLAN_SCHEMA = "contextoctopus.deployment-plan/1"
 DOCTOR_SCHEMA = "contextoctopus.deployment-doctor/1"
 TARGETS = ("local", "recommended-cloud", "existing-server")

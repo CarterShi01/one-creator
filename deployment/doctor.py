@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
 import socket
 import subprocess
-from typing import Callable, Sequence
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
-from deployment.model import Check, DOCTOR_SCHEMA, DeploymentPlan
-
+from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 GIB = 1024 ** 3

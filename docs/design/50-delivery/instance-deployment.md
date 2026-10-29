@@ -124,5 +124,6 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 一键安装成功。
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
+`deployment/release.py:1`、`deployment/lifecycle.py:1`、
 `distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
 `ops/recovery/cli.py:1`。

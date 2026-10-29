@@ -74,6 +74,14 @@ Owner：Delivery / Deployment
 
 退出条件：API 创建和云商控制台部署都能落到同一收据，用户可在无官网控制面的情况下继续运维。
 
+首个适配器按 DigitalOcean 的公开合同设计：Droplet 创建时可从控制台、API 或 `doctl` 提供
+[user data](https://docs.digitalocean.com/products/droplets/how-to/provide-user-data/)，由 cloud-init 在首次启动
+以 root 应用；API 的 `user_data` 上限为 64 KiB，且创建后不能修改。因此 user data 只能是短小、固定版本的
+bootstrap，不能塞入产品配置或长期 secret。cloud-init `runcmd` 使用 argv list 而不是 shell string，并使用
+`/run` 而非 `/tmp`。Docker 采用
+[官方 apt repository 安装流程](https://docs.docker.com/engine/install/ubuntu/)；官方明确不建议在生产中使用
+`get.docker.com` convenience script，所以一键部署也不能用便利脚本绕过版本和升级政策。
+
 ### P4：已有服务器与迁移
 
 - 增加端口、反代、磁盘、容器名、网络、cgroup、SELinux/AppArmor、已有 Docker workload 共存检查。

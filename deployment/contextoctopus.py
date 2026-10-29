@@ -5,16 +5,16 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from deployment.doctor import run_doctor  # noqa: E402
-from deployment.model import TARGETS, build_plan, default_instance_root  # noqa: E402
+from deployment.doctor import run_doctor
+from deployment.model import TARGETS, build_plan, default_instance_root
+from deployment.release import ReleaseError, load_release, rejected_inspection
 
 
 def _human_plan(document: dict) -> str:
@@ -46,11 +46,22 @@ def _human_doctor(document: dict) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("plan", "doctor"))
+    parser.add_argument("command", choices=("plan", "doctor", "inspect-release"))
     parser.add_argument("--target", choices=TARGETS, default="local")
     parser.add_argument("--instance-root", type=Path)
+    parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     args = parser.parse_args(argv)
+
+    if args.command == "inspect-release":
+        if args.release_dir is None:
+            parser.error("inspect-release requires --release-dir")
+        try:
+            document = load_release(args.release_dir).inspection()
+        except ReleaseError as error:
+            document = rejected_inspection(error)
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document["installable"] else 1
 
     instance_root = args.instance_root or default_instance_root(args.target, Path.home())
     try:
