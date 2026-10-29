@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
@@ -88,7 +89,12 @@ def instance_status(
     if executable is None:
         located = shutil.which("docker")
         executable = Path(located) if located else None
-    if executable is None or not executable.is_absolute():
+    if (
+        executable is None
+        or not executable.is_absolute()
+        or not executable.is_file()
+        or not os.access(executable, os.X_OK)
+    ):
         return {
             "schema": STATUS_SCHEMA,
             "installed": True,

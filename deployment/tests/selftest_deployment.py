@@ -1071,6 +1071,14 @@ def main() -> int:
             assert status["ready"] is True
             assert status["reason"] == "ready"
             assert "API_TOKEN" not in json.dumps(status)
+            invalid_docker_status = instance_status(
+                local.instance_root,
+                docker=root,
+                runner=lambda command, cwd: (_ for _ in ()).throw(
+                    AssertionError("invalid Docker path reached the runner"),
+                ),
+            )
+            assert invalid_docker_status["reason"] == "docker-unavailable"
             owner_plan = owner_link_plan(
                 local.instance_root, "http://127.0.0.1:8787", status,
             )
