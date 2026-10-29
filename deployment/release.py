@@ -7,12 +7,13 @@ import json
 import re
 import stat
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import yaml  # pyright: ignore[reportMissingModuleSource]
+
+from deployment.timestamps import validate_utc_timestamp
 
 RELEASE_SCHEMA = "contextoctopus.release/1"
 INSPECTION_SCHEMA = "contextoctopus.release-inspection/1"
@@ -112,12 +113,11 @@ def _relative_file(root: Path, value: Any, expected_digest: Any) -> Path:
     return resolved
 
 
-def _timestamp(value: Any) -> None:
-    _require(isinstance(value, str) and value.endswith("Z"), "created_at must be UTC RFC3339")
+def _timestamp(value: Any, label: str) -> None:
     try:
-        datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
+        validate_utc_timestamp(value, label)
     except ValueError as error:
-        raise ReleaseError("created_at must be UTC RFC3339") from error
+        raise ReleaseError(f"{label} must be UTC RFC3339") from error
 
 
 def _validate_compose_source(path: Path) -> None:
@@ -169,7 +169,7 @@ def load_release(root: Path) -> Release:
     _require(document["product"] == "ContextOctopus", "unexpected product")
     _require(document["profile"] == "personal", "unexpected release profile")
     _require(isinstance(document["version"], str) and _VERSION.fullmatch(document["version"]), "invalid release version")
-    _timestamp(document["created_at"])
+    _timestamp(document["created_at"], "created_at")
     _require(isinstance(document["data_format"], int) and document["data_format"] >= 1, "invalid data format")
 
     architectures = document["architectures"]
@@ -268,7 +268,7 @@ def load_release(root: Path) -> Release:
     _require(isinstance(recovery, dict), "recovery contract is required")
     _exact(recovery, {"complete", "owners", "last_tested_at"}, "recovery")
     _require(recovery["complete"] is True, "release recovery coverage is incomplete")
-    _timestamp(recovery["last_tested_at"])
+    _timestamp(recovery["last_tested_at"], "recovery last_tested_at")
     owners = recovery["owners"]
     _require(
         isinstance(owners, list)

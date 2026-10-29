@@ -781,6 +781,36 @@ def main() -> int:
         else:
             raise AssertionError("invalid release was accepted")
 
+        imprecise_release = _release(root, data_format=9)
+        imprecise_manifest = json.loads(
+            (imprecise_release / "release.json").read_text(encoding="utf-8"),
+        )
+        imprecise_manifest["created_at"] = "2026-10-29T10:00:00.1234567Z"
+        (imprecise_release / "release.json").write_text(
+            json.dumps(imprecise_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(imprecise_release)
+        except ReleaseError as error:
+            assert str(error) == "created_at must be UTC RFC3339"
+        else:
+            raise AssertionError("non-portable release timestamp was accepted")
+
+        stale_recovery = _release(root, data_format=10)
+        stale_recovery_manifest = json.loads(
+            (stale_recovery / "release.json").read_text(encoding="utf-8"),
+        )
+        stale_recovery_manifest["recovery"]["last_tested_at"] = "2026-10-29Z"
+        (stale_recovery / "release.json").write_text(
+            json.dumps(stale_recovery_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(stale_recovery)
+        except ReleaseError as error:
+            assert str(error) == "recovery last_tested_at must be UTC RFC3339"
+        else:
+            raise AssertionError("invalid recovery test timestamp was accepted")
+
         tampered = _release(root, data_format=3)
         (tampered / "compose.yaml").write_text("services:\n  injected: {}\n", encoding="utf-8")
         try:
