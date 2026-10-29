@@ -128,11 +128,13 @@ authorization code + PKCE、最小 `droplet:create/read` scope、短期 token �
 ```text
 deployment/
   README.md                 # 用户/维护者边界和当前 gate
-  contextoctopus.py         # plan/doctor/status/diagnostics/handoff 入口
+  contextoctopus.py         # acquire/install/update/rollback/recovery/connection 入口
   model.py, doctor.py       # 三种 placement 与只读主机检查
   release.py, signature.py  # 不可变 release 与固定 CI 身份
   instance.py, compose.py   # 私有实例、维护锁与 Compose project
+  acquire.py                # 在线/离线 release 的同一签名获取边界
   executor.py, update.py    # 安装、更新、同格式失败回退
+  rollback.py               # 用户主动的同格式 previous 回滚
   backup.py, restore.py     # 复用 owner recovery 的备份与隔离恢复
   diagnostics.py            # 可分享但默认不上传的脱敏诊断包
   personal-runtime.json     # Personal 最小服务选择与真实 blockers
@@ -140,6 +142,20 @@ deployment/
   schemas/                  # 语言中立 release 结构合同
   tests/selftest_deployment.py
 ```
+
+## 当前实施进度
+
+| 阶段 | 当前结果 | 尚未放行的门 |
+| --- | --- | --- |
+| P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
+| P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行 | repo-less images、同实例 Cockpit、provider 解耦、release CI |
+| P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、备份计划、隔离 restore 已实现 | writer-maintenance adapter、data migration adapter、恢复业务探针/cutover |
+| P3 推荐云 | DigitalOcean Marketplace 决策和无 token cloud-init 计划已实现 | 签名 installer 与 Marketplace image 未发布，入口保持 blocked |
+| P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
+
+所有 placement 现在只允许一个主机产品 edge：local/existing-server 为 loopback `8787`，recommended-cloud
+为受管 `443`；OC App/MCP `8932` 保留在实例网络。首次 Owner 复用 Account 的短期单次空库协议，Agent 连接
+仍由 Distribution 在 ready 后认领，没有增加新的身份或 Agent 安装概念。
 
 ## 风险与决策门
 
@@ -153,7 +169,13 @@ deployment/
 ## 本轮证据清单
 
 - 设计文档解释三条路径、三层职责、账号、商业版和生命周期边界。
-- `plan`/`doctor` 实现及离线测试。
-- 现有 `ops/deploy` 与 `distribution` 回归测试。
-- design/work index 与文档链接校验。
+- deployment selftest 覆盖三路径、恶意 archive、签名、配置、Compose、实例锁、first Owner、更新/回退、
+  手动 rollback、备份证据、隔离恢复、diagnostics、ingress、cloud plan 与 Distribution handoff。
+- Recovery 原引擎 37 项和 final review 10 项通过；Distribution managed lifecycle、uninstall、MCP bridge 通过。
+- Account hash-only recovery 通过；Panel 42 项通过；Web `/app#bootstrap` UI contract 4 项 Chromium 通过。
+- design index 重新投影无差异。ADR validator 只剩 5 个既有无关问题和 2 个既有 research warning；未由本任务
+  新增错误，也未修改这些无关文件。
+- OC App Account HTTP 全进程回归被既有 Contexture 依赖错配阻断：vendored package 不导出
+  `ExplicitSchemaTool`。该问题归入 repo-less immutable image/依赖锁定 release gate，不降级或跳过测试。
+- 详细命令与结论见 [交付证据](../evidence/contextoctopus-private-deployment-2026-10-29.md)。
 - 分切片提交并推送 `origin/master`；不纳入工作树中与本任务无关的现有修改。

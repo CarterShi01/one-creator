@@ -1652,6 +1652,58 @@ def main() -> int:
                 assert emitted["schema"] == "contextoctopus.lifecycle-plan/1"
                 assert emitted["action"] == "update"
                 assert emitted["allowed"] is True
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=patch_signature,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "rollback",
+                    "--instance-root", str(local.instance_root),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "rollback"
+                assert emitted["allowed"] is True
+                assert emitted["restores_data"] is False
+            with mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "backup",
+                    "--instance-root", str(local.instance_root),
+                    "--recovery-config", str(recovery_config),
+                    "--json",
+                ]) == 1
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "backup"
+                assert emitted["blockers"] == [
+                    "trusted-writer-maintenance-unavailable",
+                ]
+            with mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "restore",
+                    "--instance-root", str(local.instance_root),
+                    "--recovery-config", str(recovery_config),
+                    "--backup-evidence", str(
+                        local.instance_root / "state/receipts" / ("backup-" + "7" * 32 + ".json")
+                    ),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "restore"
+                assert emitted["allowed"] is True
+                assert emitted["cutover_included"] is False
+            with mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "acquire-release",
+                    "--release-archive", str(release_archive),
+                    "--release-destination", str(root / "cli-planned-release"),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == ACQUISITION_PLAN_SCHEMA
+                assert emitted["allowed"] is True
+                assert emitted["network_access"] is False
 
     print("ContextOctopus deployment selftest: PASS")
     return 0
