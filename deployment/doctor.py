@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from deployment.compose import COMPOSE_PROJECT
+from deployment.docker_environment import local_docker_environment
 from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 from deployment.platforms import normalize_architecture
 
@@ -27,7 +28,7 @@ def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         timeout=10,
-        env={"PATH": os.environ.get("PATH", "")},
+        env=local_docker_environment(),
     )
 
 

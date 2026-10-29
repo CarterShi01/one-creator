@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
@@ -11,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import command_prefix
+from deployment.docker_environment import local_docker_environment
 from deployment.instance import InstanceError, inspect_instance
 from deployment.release import ReleaseError, load_release
 
@@ -20,14 +20,9 @@ Probe = Callable[[dict[str, Any]], bool]
 
 
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    environment = {
-        name: os.environ[name]
-        for name in ("PATH", "HOME", "XDG_CONFIG_HOME", "DOCKER_HOST", "DOCKER_CONTEXT")
-        if name in os.environ
-    }
     return subprocess.run(
         list(command), cwd=cwd, check=False, capture_output=True, text=True,
-        timeout=30, env=environment,
+        timeout=30, env=local_docker_environment(),
     )
 
 

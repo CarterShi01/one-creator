@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import command_prefix
+from deployment.docker_environment import local_docker_environment
 from deployment.handoff import validated_endpoint
 from deployment.instance import inspect_instance, maintenance_lock
 from deployment.release import load_release
@@ -30,14 +31,9 @@ class OwnerBootstrapError(RuntimeError):
 
 
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    environment = {
-        name: os.environ[name]
-        for name in ("PATH", "HOME", "XDG_CONFIG_HOME", "DOCKER_HOST", "DOCKER_CONTEXT")
-        if name in os.environ
-    }
     return subprocess.run(
         list(command), cwd=cwd, check=False, capture_output=True, text=True,
-        timeout=30, env=environment,
+        timeout=30, env=local_docker_environment(),
     )
 
 

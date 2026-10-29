@@ -222,6 +222,12 @@ hook, global prune or build. The public URL/download wrapper remains gated until
 a real Personal runtime passes this engine end to end; the local signed-release
 CLI already uses this executor for release and CI validation.
 
+All lifecycle Docker calls intentionally ignore ambient `DOCKER_HOST` and
+`DOCKER_CONTEXT`. They may use the local user's Docker credential/config
+directory, but a doctor run against this host cannot silently turn into an
+install, rollback or owner command against a remote daemon selected by an
+environment variable.
+
 The rendered model must expose exactly one user-reachable product edge.
 Local/existing-server placements publish only loopback `8787`. The
 recommended-cloud placement publishes managed public `443` and retains the

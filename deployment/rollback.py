@@ -15,6 +15,7 @@ from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import load_config, write_environment
+from deployment.docker_environment import local_docker_environment
 from deployment.executor import InstallError, validate_compose_model
 from deployment.instance import (
     inspect_instance,
@@ -49,14 +50,9 @@ class RollbackError(RuntimeError):
 
 
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    environment = {
-        name: os.environ[name]
-        for name in ("PATH", "HOME", "XDG_CONFIG_HOME", "DOCKER_HOST", "DOCKER_CONTEXT")
-        if name in os.environ
-    }
     return subprocess.run(
         list(command), cwd=cwd, check=False, capture_output=True, text=True,
-        timeout=600, env=environment,
+        timeout=600, env=local_docker_environment(),
     )
 
 

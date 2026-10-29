@@ -42,6 +42,7 @@ from deployment.config import (
     render_environment,
 )
 from deployment.diagnostics import DIAGNOSTICS_SCHEMA, diagnostics_report
+from deployment.docker_environment import local_docker_environment
 from deployment.doctor import run_doctor
 from deployment.executor import (
     INSTALL_RECEIPT_SCHEMA,
@@ -215,6 +216,20 @@ def _recovery_receipts(release):
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        with mock.patch.dict(
+            os.environ,
+            {
+                "PATH": "/usr/bin",
+                "HOME": str(root),
+                "DOCKER_HOST": "tcp://remote.example:2376",
+                "DOCKER_CONTEXT": "remote-production",
+            },
+            clear=True,
+        ):
+            assert local_docker_environment() == {
+                "PATH": "/usr/bin",
+                "HOME": str(root),
+            }
         cloud_plan = digitalocean_launch_plan()
         assert cloud_plan["schema"] == CLOUD_PLAN_SCHEMA
         assert cloud_plan["contextoctopus_receives_cloud_token"] is False

@@ -14,6 +14,7 @@ from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import load_config, write_environment, write_private_config
+from deployment.docker_environment import local_docker_environment
 from deployment.instance import (
     initialize_instance,
     maintenance_lock,
@@ -55,11 +56,6 @@ def _invoke(
 
 
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    allowed_environment = {
-        name: os.environ[name]
-        for name in ("PATH", "HOME", "XDG_CONFIG_HOME", "DOCKER_HOST", "DOCKER_CONTEXT")
-        if name in os.environ
-    }
     return subprocess.run(
         list(command),
         cwd=cwd,
@@ -67,7 +63,7 @@ def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         timeout=600,
-        env=allowed_environment,
+        env=local_docker_environment(),
     )
 
 
