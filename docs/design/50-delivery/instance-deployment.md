@@ -1,0 +1,128 @@
+---
+doc: design
+title: "ContextOctopus 实例部署"
+status: current
+summary: "三种入口共用同一套私有实例生命周期；Deployment 安装服务端，Distribution 只连接 Agent，版本与付费不改变基础运维能力。"
+canon_ref: delivery
+last_reconciled: "2026-10-29"
+owns: [instance-deployment]
+acceptance_questions:
+  - "本机、推荐云与已有服务器三条路径为什么不会形成三套产品？"
+  - "Deployment、Distribution 与仓库内部 Operations 各自负责什么？"
+  - "免费与付费为什么不改变安装、更新、备份和诊断能力？"
+  - "更新失败如何停住，何时能够回滚，何时必须从备份恢复？"
+  - "官方账号与私有实例账号怎样解耦？"
+---
+
+# ContextOctopus 实例部署
+
+## 先抓住一个关键
+
+用户不是在选择三种 ContextOctopus，而是在选择同一个私有实例放在哪里：
+
+| 入口 | 用户已有条件 | 默认访问方式 | 安装完成后的产品 |
+| --- | --- | --- | --- |
+| 本机 | 一台日常电脑和 Docker | 只监听 loopback，本机浏览器和本机 Agent 使用 | 同一个 Personal 实例 |
+| 推荐云 | 还没有长期在线主机 | 在推荐云商创建主机后自动安装，以 HTTPS/私网进入 | 同一个 Personal 实例 |
+| 已有服务器 | 已为 Agent 或其他工具购买 Linux 云主机 | 先做共存检查，再以 HTTPS/私网进入 | 同一个 Personal 实例 |
+
+三条路在 `doctor → install → first-run → connect-agent → use` 中汇合。目标位置只影响主机检查、
+网络入口和引导文案，不改变数据模型、功能版型、更新协议或备份格式。用户以后可以通过备份与恢复迁移，
+不需要换产品或换账号。
+
+## 只保留三个现有职责
+
+```text
+Deployment  安装和维护一套 ContextOctopus 服务端实例
+     │ ready endpoint + connection bootstrap
+     ▼
+Distribution  把 Claude Code / Codex / Hermes 等 Agent 接到该实例
+
+Operations  是仓库维护者管理具体环境的内部执行层，可被 Deployment 复用，
+            但不是最终用户需要理解的产品概念。
+```
+
+- `deployment/` 认领主机检查、实例目录、Docker Compose release、安装收据、健康检查、更新、回滚、
+  备份/恢复入口和云商适配。它不安装 Agent 配置，不管理业务 Project/Work/Expert 数据。
+- `distribution/` 保持现有边界：实例已经可用后，安装 OC Client/MCP bridge 和具体
+  [Hand](../glossary.md#hand) adapter。
+  它不创建服务端容器，也不接管实例数据。
+- `ops/` 继续管理本仓库当前的开发/生产环境投影、source checkout 和复杂主机拓扑。现有
+  `ops/deploy/oc.py` 是内部环境部署器，不直接暴露为个人用户的一键安装器。
+
+当实例和 Agent 在同一台机器时，产品引导可以先调用 Deployment、成功后再调用 Distribution；两步仍各写
+自己的收据，任一步失败都不会冒充另一部分成功。
+
+## 唯一用户流程
+
+1. 用户在官网选择 **Run on this computer**、**Create a cloud instance** 或
+   **Use an existing server**。
+2. 安装入口先执行只读 `doctor`，明确显示 CPU、内存、磁盘、Docker、端口、架构和网络入口是否满足。
+3. 用户确认安装位置和数据目录。安装器生成随机实例密钥，拉取固定摘要的镜像，启动 Compose，并等待
+   ready probe。任何密钥都不回传官网。
+4. 首次打开 Cockpit 时，在私有实例内创建 owner；官方 ContextOctopus 账号是可选的配对身份，只负责
+   下载、云部署跳转、许可证和支持，不是私有工作数据的登录依赖。
+5. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
+   为每个 Agent workload 签发独立 credential。
+6. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
+   Compose project、容器名或内部端口。
+
+## 基础能力与付费正交
+
+所有版本都必须具备安装、健康检查、日志诊断、签名更新、失败回滚、手动/定时备份、恢复验证和迁移导出。
+这些能力决定用户是否敢把数据放进产品，不是收费开关。
+
+付费只增加使用深度，例如多用户/多机器、企业 OIDC/SCIM、精细权限、审计与保留策略、集中实例管理、
+高级 Prefect/Omnigent 编排、HA 和支持 SLA。许可证不可禁用本地导出、恢复或安全更新，也不可让私有实例
+因官方账号服务不可用而停止已有工作。
+
+## 实例与账号边界
+
+- 私有实例账号是数据和授权的 [authority](../glossary.md#authority)；Personal 初始只有一个 owner，
+  Enterprise 才启用多人策略。
+- 官方账号只保存最少的产品关系：账号、许可证、用户主动配对的实例 ID、公有版本状态和支持事件。
+- 配对使用可撤销的一次性 code。官方服务不持有实例 owner 密码、Agent token、模型密钥或工作正文。
+- 实例在未配对或离线时仍能登录、运行、备份、恢复和安装离线更新包。
+- “ContextOctopus 不托管工作数据”只描述本产品边界；用户选择的模型或集成服务仍可能收到其主动发送的内容。
+
+## Docker 实例合同
+
+面向用户的 release 是不可变对象，至少包含版本 manifest、按 digest 固定的镜像集合、Compose 定义、
+配置 schema、数据格式版本、健康探针与恢复兼容范围。安装目录只保留：
+
+```text
+instance/
+  config/       # owner-only，用户配置和 secret reference
+  data/         # 所有持久化数据的明确根
+  releases/     # 不可变 release；current/previous 只做原子切换
+  backups/      # 可改为用户指定的独立磁盘或对象存储
+  state/        # 安装、更新、诊断和备份收据，不含 secret value
+```
+
+默认容器端口不直接暴露公网。本机只绑定 `127.0.0.1`；远程实例只由 443 ingress 或批准的私网/tunnel
+进入。复用已有服务器时，安装器不得修改已有反向代理、防火墙或其他 Compose project，除非计划中逐项展示并
+得到确认。Compose project、网络、volume/bind root 和容器名都使用 ContextOctopus 专属命名，避免碰撞。
+
+## 安全更新、回滚与恢复
+
+更新顺序固定为：验证 release 签名/摘要 → doctor → 创建并验证更新前备份 → 拉取新镜像 → 维护窗口 →
+迁移 → 启动 → ready 与业务 probe → 提交收据。备份失败即中止，不能“尽量继续”。
+
+应用镜像未改变数据格式时，可以把 `current` 原子切回 `previous` 并重启旧 Compose。已经执行不可逆数据迁移
+时，“回滚代码”不是数据回滚；系统必须停止并提示从更新前备份恢复到隔离目标，经验证后再切换。恢复永不
+覆盖当前 live root，先恢复到新目录并运行 owner verification 与最小业务探针。
+
+现有 `storage/owned_backup.py` 和 `ops/recovery/` 提供严格的 owner backup/verify/isolated restore 基础，
+产品部署层负责生成受控配置、协调停写窗口和把收据呈现给用户，不另写一个宽松的 tar 备份器。
+
+## 当前实现边界
+
+仓库现有 Compose 是 source-built 的完整创始人环境，其中包括 Tailscale、Windows bridge、多 Hermes 实例、
+OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源和验证环境，但不是 Personal release。
+产品安装正式开放前必须完成独立的 Personal runtime selection、可发布镜像、release 签名、配置生成和
+端到端恢复演练；在这些 gate 完成前，CLI 必须明确报告 `release-not-available`，不得用当前 core 环境伪装
+一键安装成功。
+
+代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
+`distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
+`ops/recovery/cli.py:1`。

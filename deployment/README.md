@@ -1,0 +1,41 @@
+# ContextOctopus Deployment
+
+This directory owns the lifecycle of one user-controlled ContextOctopus server
+instance. It is deliberately separate from:
+
+- `distribution/`, which connects an Agent/Hand after an instance is ready;
+- `ops/`, which converges this repository's maintainer-operated environments.
+
+The three supported placements are entry paths to the same Personal profile,
+not separate editions:
+
+```bash
+python3 deployment/contextoctopus.py plan --target local
+python3 deployment/contextoctopus.py plan --target recommended-cloud
+python3 deployment/contextoctopus.py plan --target existing-server
+
+python3 deployment/contextoctopus.py doctor --target local
+python3 deployment/contextoctopus.py doctor --target existing-server \
+  --instance-root /srv/contextoctopus --json
+```
+
+`plan` is declarative and `doctor` is read-only. The JSON forms are stable
+machine interfaces; the default form is for a human at a terminal. A doctor
+report separates `host_ready` from `install_ready`, so a suitable machine can
+be distinguished from a publishable product release.
+
+## Current gate
+
+The repository's current root Compose stack is a source-built operator
+environment. It contains deployment-specific Tailscale, Windows bridge,
+multiple resident Agent and host-path assumptions. It is not a Personal
+release. The P0 CLI therefore reports `personal-runtime-not-published` and
+does not expose a misleading `install` command.
+
+The next implementation slice will add `install` only after an immutable,
+signed Personal release can be installed without a Git checkout. That release
+must include pinned OCI image digests, a config schema, data-format version,
+health probes and owner recovery compatibility.
+
+See [the canonical instance deployment design](../docs/design/50-delivery/instance-deployment.md)
+and [the execution plan](../docs/briefs/contextoctopus-private-deployment-execution-plan.md).

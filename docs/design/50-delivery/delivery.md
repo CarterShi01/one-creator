@@ -2,12 +2,12 @@
 doc: design
 title: "交付与分发架构"
 status: current
-summary: "Distribution 只安装 Hand 连接 OC App 所需的静态引导物；服务端自动化不下发到客户端。"
+summary: "Deployment 维护私有实例；Distribution 只安装 Hand 连接 OC App 所需的静态引导物，服务端自动化不下发到客户端。"
 canon: delivery
-last_reconciled: "2026-09-16"
+last_reconciled: "2026-10-29"
 owns: [distribution]
 acceptance_questions:
-  - "Distribution 会安装哪些静态引导物，又不会复制哪些业务正文？"
+  - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
   - "Claude Code、Codex 与 Hermes 怎样得到同一 OC App MCP 入口？"
   - "安装事务如何认领文件并支持 reconcile、rollback 与 uninstall？"
   - "Project Binding ticket、manifest 与 receipt 分别承担什么？"
@@ -18,6 +18,10 @@ acceptance_questions:
 
 术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
 [Contexture](../glossary.md#contexture)。
+
+服务端实例安装由 [ContextOctopus 实例部署](instance-deployment.md) 认领。Deployment 负责把一套
+ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
+接入该实例。两者可以出现在同一个引导流程中，但不共享 owned-state 或成功收据。
 
 Distribution 把 Claude Code、Codex、Hermes 等 Hand 连接到 OC App 的 live MCP endpoint。它只管理
 宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务

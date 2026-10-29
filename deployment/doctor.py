@@ -1,0 +1,306 @@
+"""Read-only host checks for all ContextOctopus deployment paths."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import socket
+import subprocess
+from typing import Callable, Sequence
+
+from deployment.model import Check, DOCTOR_SCHEMA, DeploymentPlan
+
+
+Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
+GIB = 1024 ** 3
+
+
+def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(command),
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        env={"PATH": os.environ.get("PATH", "")},
+    )
+
+
+def _machine() -> str:
+    value = platform.machine().lower()
+    return {
+        "x86_64": "amd64",
+        "amd64": "amd64",
+        "aarch64": "arm64",
+        "arm64": "arm64",
+    }.get(value, value)
+
+
+def _memory_bytes() -> int | None:
+    system = platform.system().lower()
+    if system == "linux":
+        try:
+            for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) * 1024
+        except (OSError, ValueError, IndexError):
+            return None
+    if system == "darwin":
+        done = _run(("sysctl", "-n", "hw.memsize"))
+        if done.returncode == 0:
+            try:
+                return int(done.stdout.strip())
+            except ValueError:
+                return None
+    if system == "windows":
+        try:
+            import ctypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [
+                    ("length", ctypes.c_ulong),
+                    ("memory_load", ctypes.c_ulong),
+                    ("total_physical", ctypes.c_ulonglong),
+                    ("available_physical", ctypes.c_ulonglong),
+                    ("total_page_file", ctypes.c_ulonglong),
+                    ("available_page_file", ctypes.c_ulonglong),
+                    ("total_virtual", ctypes.c_ulonglong),
+                    ("available_virtual", ctypes.c_ulonglong),
+                    ("available_extended_virtual", ctypes.c_ulonglong),
+                ]
+
+            status = MemoryStatus()
+            status.length = ctypes.sizeof(status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return int(status.total_physical)
+        except (AttributeError, OSError):
+            return None
+    return None
+
+
+def _existing_parent(path: Path) -> Path:
+    current = path
+    while not current.exists() and current != current.parent:
+        current = current.parent
+    return current
+
+
+def _port_is_free(host: str, port: int) -> bool:
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as candidate:
+        candidate.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            candidate.bind((host, port))
+        except OSError:
+            return False
+    return True
+
+
+def _version(value: str) -> tuple[int, ...]:
+    match = re.search(r"(?:^|[^0-9])(\d+)\.(\d+)(?:\.(\d+))?", value)
+    if not match:
+        return ()
+    return tuple(int(part) for part in match.groups(default="0"))
+
+
+def _capacity_check(
+    check_id: str,
+    value: int | None,
+    minimum: int,
+    recommended: int,
+    unit: str,
+    remediation: str,
+) -> Check:
+    if value is None:
+        return Check(check_id, "fail", f"Could not determine {check_id}.", expected={
+            "minimum": minimum, "recommended": recommended, "unit": unit,
+        }, remediation=remediation)
+    if value < minimum:
+        return Check(check_id, "fail", f"{check_id} is below the minimum.", value, {
+            "minimum": minimum, "recommended": recommended, "unit": unit,
+        }, remediation)
+    status = "pass" if value >= recommended else "warn"
+    summary = (
+        f"{check_id} meets the recommended size."
+        if status == "pass"
+        else f"{check_id} meets the minimum but not the recommended size."
+    )
+    return Check(check_id, status, summary, value, {
+        "minimum": minimum, "recommended": recommended, "unit": unit,
+    }, None if status == "pass" else remediation)
+
+
+def run_doctor(
+    plan: DeploymentPlan,
+    *,
+    runner: Runner = _run,
+    port_checker: Callable[[str, int], bool] = _port_is_free,
+    release_available: bool = False,
+) -> dict:
+    """Return a redacted report. No check mutates host or instance state."""
+    checks: list[Check] = []
+    system = platform.system().lower()
+    machine = _machine()
+    checks.append(Check(
+        "operating-system",
+        "pass" if system in plan.operating_systems else "fail",
+        "Operating system is supported." if system in plan.operating_systems else "Operating system is unsupported for this target.",
+        system,
+        list(plan.operating_systems),
+        None if system in plan.operating_systems else "Choose a supported host or use the local Docker Desktop path.",
+    ))
+    checks.append(Check(
+        "architecture",
+        "pass" if machine in plan.architectures else "fail",
+        "CPU architecture is supported." if machine in plan.architectures else "CPU architecture is unsupported.",
+        machine,
+        list(plan.architectures),
+        None if machine in plan.architectures else "Use an amd64 or arm64 host.",
+    ))
+
+    cpu_count = os.cpu_count()
+    checks.append(_capacity_check(
+        "cpu", cpu_count, plan.cpu.minimum, plan.cpu.recommended, plan.cpu.unit,
+        "Choose a host with more CPU cores.",
+    ))
+    memory = _memory_bytes()
+    memory_gib = None if memory is None else round(memory / GIB, 2)
+    checks.append(_capacity_check(
+        "memory", memory_gib, plan.memory.minimum, plan.memory.recommended, plan.memory.unit,
+        "Choose a host with more memory; Agent workloads need headroom beyond the containers.",
+    ))
+
+    parent = _existing_parent(plan.instance_root)
+    try:
+        free_gib = round(shutil.disk_usage(parent).free / GIB, 2)
+    except OSError:
+        free_gib = None
+    checks.append(_capacity_check(
+        "disk", free_gib, plan.disk.minimum, plan.disk.recommended, plan.disk.unit,
+        "Free disk space or choose a larger data volume.",
+    ))
+
+    unsafe_root = (
+        plan.instance_root == Path("/")
+        or plan.instance_root.is_symlink()
+        or (plan.instance_root.exists() and not plan.instance_root.is_dir())
+    )
+    checks.append(Check(
+        "instance-root",
+        "fail" if unsafe_root else "pass",
+        "Instance root is a safe directory target." if not unsafe_root else "Instance root is unsafe.",
+        str(plan.instance_root),
+        "absolute non-root directory without a symlink at the final component",
+        None if not unsafe_root else "Choose a dedicated absolute directory.",
+    ))
+    checks.append(Check(
+        "instance-root-parent",
+        "pass" if os.access(parent, os.W_OK | os.X_OK) else "fail",
+        "Instance root parent is writable." if os.access(parent, os.W_OK | os.X_OK) else "Instance root parent is not writable by this user.",
+        str(parent),
+        "writable existing parent",
+        None if os.access(parent, os.W_OK | os.X_OK) else "Choose a writable root or run the documented privileged bootstrap.",
+    ))
+
+    docker_path = shutil.which("docker")
+    checks.append(Check(
+        "docker-cli",
+        "pass" if docker_path else "fail",
+        "Docker CLI is installed." if docker_path else "Docker CLI is missing.",
+        docker_path or "missing",
+        "docker command in PATH",
+        None if docker_path else "Install Docker Engine or Docker Desktop from the official Docker packages.",
+    ))
+    if docker_path:
+        engine = runner((docker_path, "version", "--format", "{{.Server.Version}}"))
+        engine_version = engine.stdout.strip() if engine.returncode == 0 else "unavailable"
+        engine_ok = engine.returncode == 0 and _version(engine_version) >= (24, 0, 0)
+        checks.append(Check(
+            "docker-engine",
+            "pass" if engine_ok else "fail",
+            "Docker Engine is reachable and supported." if engine_ok else "Docker Engine is unavailable or too old.",
+            engine_version,
+            ">=24.0",
+            None if engine_ok else "Start or upgrade Docker, then ensure this user can access the daemon.",
+        ))
+        compose = runner((docker_path, "compose", "version", "--short"))
+        compose_version = compose.stdout.strip() if compose.returncode == 0 else "unavailable"
+        compose_ok = compose.returncode == 0 and _version(compose_version) >= (2, 24, 0)
+        checks.append(Check(
+            "docker-compose",
+            "pass" if compose_ok else "fail",
+            "Docker Compose is supported." if compose_ok else "Docker Compose is unavailable or too old.",
+            compose_version,
+            ">=2.24",
+            None if compose_ok else "Install or upgrade the Docker Compose v2 plugin.",
+        ))
+
+    for host, port in plan.observed_ports:
+        available = port_checker(host, port)
+        checks.append(Check(
+            f"port-{port}",
+            "pass" if available else "fail",
+            f"Internal port {port} is available." if available else f"Internal port {port} is already in use.",
+            "available" if available else "in-use",
+            f"{host}:{port} available",
+            None if available else "Stop the conflicting service or select a future supported port override.",
+        ))
+    for host, port in plan.required_ports:
+        if (host, port) in plan.observed_ports:
+            continue
+        available = port_checker(host, port)
+        checks.append(Check(
+            f"ingress-port-{port}",
+            "pass" if available else "fail",
+            f"Ingress port {port} is available." if available else f"Ingress port {port} is already in use.",
+            "available" if available else "in-use",
+            f"{host}:{port} available",
+            None if available else "Resolve the conflict before the recommended-cloud installer manages ingress.",
+        ))
+    if plan.target == "existing-server":
+        occupied = [port for port in (80, 443) if not port_checker("0.0.0.0", port)]
+        checks.append(Check(
+            "existing-ingress",
+            "warn" if occupied else "pass",
+            (
+                "An existing ingress may be reused; the installer must not replace it."
+                if occupied else "No existing HTTP ingress was detected."
+            ),
+            {"occupied_ports": occupied},
+            "existing ingress is allowed and remains user-owned",
+            "Review the generated reverse-proxy snippet before changing the existing edge." if occupied else None,
+        ))
+
+    checks.append(Check(
+        "personal-release",
+        "pass" if release_available else "fail",
+        "A Personal release is available." if release_available else "The Personal runtime release is not published yet.",
+        "available" if release_available else "not-published",
+        "signed contextoctopus.release/1",
+        None if release_available else "Complete the Personal runtime and signed image release gate; do not install the operator core stack.",
+    ))
+
+    failures = [check.id for check in checks if check.status == "fail"]
+    warnings = [check.id for check in checks if check.status == "warn"]
+    host_failures = [item for item in failures if item != "personal-release"]
+    return {
+        "schema": DOCTOR_SCHEMA,
+        "product": "ContextOctopus",
+        "profile": "personal",
+        "target": plan.target,
+        "instance_root": str(plan.instance_root),
+        "read_only": True,
+        "host_ready": not host_failures,
+        "install_ready": not failures,
+        "failures": failures,
+        "warnings": warnings,
+        "checks": [check.to_dict() for check in checks],
+    }
+
+
+def as_json(report: dict) -> str:
+    return json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)

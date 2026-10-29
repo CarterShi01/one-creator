@@ -44,8 +44,8 @@ branches:
   - id: delivery
     dir: 50-delivery
     name: 交付与安装
-    question: 一个已编译的 OC 能力如何被安全、可回滚地安装进不同 Hand
-    modules: [distribution, external-source-supply, hand-installation]
+    question: 私有实例与已编译的 OC 能力如何被安全、可回滚地安装到用户环境
+    modules: [distribution, instance-deployment, external-source-supply, hand-installation]
 
   - id: data
     dir: 60-data
