@@ -568,6 +568,7 @@ def main() -> int:
             docker.write_text("fixture", encoding="utf-8")
             docker.chmod(0o700)
             install_calls = []
+            install_lock_observed = []
             compose_model = {
                 "services": {
                     "app": {
@@ -583,6 +584,11 @@ def main() -> int:
             def install_runner(command, cwd):
                 install_calls.append((tuple(command), cwd))
                 if command[-3:] == ("config", "--format", "json"):
+                    try:
+                        with maintenance_lock(local.instance_root):
+                            raise AssertionError("unreachable")
+                    except InstanceError as error:
+                        install_lock_observed.append(str(error))
                     return _done(command, stdout=json.dumps(compose_model))
                 return _done(command)
 
@@ -603,6 +609,7 @@ def main() -> int:
             assert receipt["ok"] is True
             assert receipt["agent_connection"] == "not-started"
             assert receipt["signature_identity"] == CERTIFICATE_IDENTITY
+            assert install_lock_observed == ["another lifecycle operation is active"]
             assert (local.instance_root / "releases/current").readlink() == Path(release_v1.release_id)
             assert (local.instance_root / "config/runtime.env").stat().st_mode & 0o777 == 0o600
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")

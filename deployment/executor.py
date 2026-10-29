@@ -16,6 +16,7 @@ from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import load_config, write_environment
 from deployment.instance import (
     initialize_instance,
+    maintenance_lock,
     stage_release,
     switch_release,
     write_receipt,
@@ -147,54 +148,18 @@ def validate_compose_model(
     }
 
 
-def execute_install(
+def _install_owned(
     placement: DeploymentPlan,
-    doctor: dict[str, Any],
     release: Release,
     signature: dict[str, Any],
     *,
-    private_config: Path,
+    environment: dict[str, str],
     instance_id: str,
     installed_at: str,
     docker: Path,
-    runner: Runner = _run,
-    probe: Probe = _probe,
-    apply: bool = False,
+    runner: Runner,
+    probe: Probe,
 ) -> dict[str, Any]:
-    """Install with fixed Compose actions; no shell, hook or global Docker prune."""
-    if apply is not True:
-        raise InstallError("install-requires-apply")
-    if not (
-        signature.get("schema") == SIGNATURE_SCHEMA
-        and signature.get("verified") is True
-        and signature.get("release_id") == release.release_id
-        and signature.get("manifest_sha256") == release.manifest_sha256
-        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
-        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
-    ):
-        raise InstallError("release-signature-not-verified")
-    action = plan_install(
-        placement, doctor, release, signature_verified=signature["verified"],
-    )
-    if not action["allowed"]:
-        raise InstallError("install-plan-blocked")
-    if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
-        raise InstallError("docker-path-must-be-absolute")
-
-    user_environment = load_config(private_config, release)
-    environment = {
-        **user_environment,
-        "CONTEXTOCTOPUS_CONFIG_ROOT": str(placement.instance_root / "config"),
-        "CONTEXTOCTOPUS_DATA_ROOT": str(placement.instance_root / "data"),
-        "CONTEXTOCTOPUS_INSTANCE_ROOT": str(placement.instance_root),
-    }
-    initialize_instance(
-        placement.instance_root,
-        target=placement.target,
-        instance_id=instance_id,
-        created_at=installed_at,
-        apply=True,
-    )
     staged_root = stage_release(placement.instance_root, release, apply=True)
     staged_release = load_release(staged_root)
     staged_bundle = staged_root / "release.sigstore.json"
@@ -284,3 +249,65 @@ def execute_install(
         apply=True,
     )
     return receipt
+
+
+def execute_install(
+    placement: DeploymentPlan,
+    doctor: dict[str, Any],
+    release: Release,
+    signature: dict[str, Any],
+    *,
+    private_config: Path,
+    instance_id: str,
+    installed_at: str,
+    docker: Path,
+    runner: Runner = _run,
+    probe: Probe = _probe,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Install with fixed Compose actions; no shell, hook or global Docker prune."""
+    if apply is not True:
+        raise InstallError("install-requires-apply")
+    if not (
+        signature.get("schema") == SIGNATURE_SCHEMA
+        and signature.get("verified") is True
+        and signature.get("release_id") == release.release_id
+        and signature.get("manifest_sha256") == release.manifest_sha256
+        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
+        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
+    ):
+        raise InstallError("release-signature-not-verified")
+    action = plan_install(
+        placement, doctor, release, signature_verified=signature["verified"],
+    )
+    if not action["allowed"]:
+        raise InstallError("install-plan-blocked")
+    if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
+        raise InstallError("docker-path-must-be-absolute")
+
+    user_environment = load_config(private_config, release)
+    environment = {
+        **user_environment,
+        "CONTEXTOCTOPUS_CONFIG_ROOT": str(placement.instance_root / "config"),
+        "CONTEXTOCTOPUS_DATA_ROOT": str(placement.instance_root / "data"),
+        "CONTEXTOCTOPUS_INSTANCE_ROOT": str(placement.instance_root),
+    }
+    initialize_instance(
+        placement.instance_root,
+        target=placement.target,
+        instance_id=instance_id,
+        created_at=installed_at,
+        apply=True,
+    )
+    with maintenance_lock(placement.instance_root):
+        return _install_owned(
+            placement,
+            release,
+            signature,
+            environment=environment,
+            instance_id=instance_id,
+            installed_at=installed_at,
+            docker=docker,
+            runner=runner,
+            probe=probe,
+        )
