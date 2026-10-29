@@ -144,7 +144,9 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
             agent_connection="remote-distribution",
             operating_systems=("linux",),
             required_ports=(("0.0.0.0", 443),),
-            observed_ports=(),
+            # The signed release probes the same loopback edge on every
+            # placement. Only 443 is remotely reachable on this target.
+            observed_ports=(("127.0.0.1", 8787),),
             **common,
         )
     return DeploymentPlan(

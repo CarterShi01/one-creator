@@ -714,7 +714,7 @@ def main() -> int:
         assert {local.to_dict()["profile"], cloud.to_dict()["profile"], existing.to_dict()["profile"]} == {"personal"}
         assert local.ingress == "loopback-only"
         assert cloud.required_ports == (("0.0.0.0", 443),)
-        assert cloud.observed_ports == ()
+        assert cloud.observed_ports == (("127.0.0.1", 8787),)
         assert existing.required_ports == ()
         assert existing.agent_connection == "remote-distribution"
         assert local.to_dict()["release"]["reason"] == "personal-runtime-not-published"
@@ -781,7 +781,7 @@ def main() -> int:
                 release_available=True,
             )
             assert cloud_doctor["target"] == "recommended-cloud"
-            assert cloud_ports == [("0.0.0.0", 443)]
+            assert cloud_ports == [("127.0.0.1", 8787), ("0.0.0.0", 443)]
             unsigned_doctor = run_doctor(
                 local,
                 runner=runner,
@@ -1481,11 +1481,11 @@ def main() -> int:
             else:
                 raise AssertionError("second host product port was accepted")
             cloud_model = json.loads(json.dumps(compose_model))
-            cloud_model["services"]["app"]["ports"] = [{
+            cloud_model["services"]["app"]["ports"].append({
                 "host_ip": "0.0.0.0", "published": "443", "target": 8787,
-            }]
+            })
             cloud_evidence = validate_compose_model(cloud_model, release_v1, cloud)
-            assert cloud_evidence["published_edge_count"] == 1
+            assert cloud_evidence["published_edge_count"] == 2
             cloud_extra_edge = json.loads(json.dumps(cloud_model))
             cloud_extra_edge["services"]["app"]["ports"].append({
                 "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
@@ -1493,11 +1493,13 @@ def main() -> int:
             try:
                 validate_compose_model(cloud_extra_edge, release_v1, cloud)
             except InstallError as error:
-                assert str(error) == "compose-must-expose-one-managed-https-edge"
+                assert str(error) == (
+                    "compose-cloud-must-expose-loopback-readiness-and-one-https-edge"
+                )
             else:
                 raise AssertionError("cloud release published an internal MCP port")
             cloud_udp_edge = json.loads(json.dumps(cloud_model))
-            cloud_udp_edge["services"]["app"]["ports"][0]["protocol"] = "udp"
+            cloud_udp_edge["services"]["app"]["ports"][1]["protocol"] = "udp"
             try:
                 validate_compose_model(cloud_udp_edge, release_v1, cloud)
             except InstallError as error:

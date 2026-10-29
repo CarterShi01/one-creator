@@ -155,9 +155,10 @@ deployment/
 | P3 推荐云 | DigitalOcean Marketplace 决策和无 token、prepare-only cloud-init 计划已实现 | 签名 installer acquisition interface、first-run service 与 Marketplace image 未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 
-所有 placement 现在只允许一个主机产品 edge：local/existing-server 为 loopback `8787`，recommended-cloud
-为受管 `443`；OC App/MCP `8932` 保留在实例网络。首次 Owner 复用 Account 的短期单次空库协议，Agent 连接
-仍由 Distribution 在 ready 后认领，没有增加新的身份或 Agent 安装概念。
+所有 placement 现在只允许一个用户可达的产品 edge：local/existing-server 为 loopback `8787`；
+recommended-cloud 的远程入口为受管 `443`，并保留同一签名 release 探针所需的 loopback `8787`，不增加第二个
+远程入口。OC App/MCP `8932` 保留在实例网络。首次 Owner 复用 Account 的短期单次空库协议，Agent 连接仍由
+Distribution 在 ready 后认领，没有增加新的身份或 Agent 安装概念。
 
 ## 风险与决策门
 

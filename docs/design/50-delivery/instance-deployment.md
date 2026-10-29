@@ -110,8 +110,9 @@ instance/
   state/        # 安装、更新、诊断和备份收据，不含 secret value
 ```
 
-默认只有一个产品 edge 进入主机：本机绑定 `127.0.0.1:8787`；远程实例由 443 ingress 或批准的私网/tunnel
-转到该 loopback edge。OC App/MCP 的 `8932` 只在实例网络内可达，不占用或发布主机端口。复用已有服务器时，
+默认只有一个用户可达的产品 edge：本机绑定 `127.0.0.1:8787`；远程实例由 443 ingress 或批准的私网/tunnel
+进入。推荐云 release 还保留同一份签名 release ready probe 使用的 loopback `8787`，它不对远程用户开放，也
+不能扩展成第二个公网入口。OC App/MCP 的 `8932` 只在实例网络内可达，不占用或发布主机端口。复用已有服务器时，
 安装器不得修改已有反向代理、防火墙或其他 Compose project，除非计划中逐项展示并
 得到确认。Compose project、网络、volume/bind root 和容器名都使用 ContextOctopus 专属命名，避免碰撞。
 

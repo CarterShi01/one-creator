@@ -156,12 +156,23 @@ def validate_compose_model(
             and next(iter(published_ports))[1] == 8787
         ):
             raise InstallError("compose-must-expose-one-loopback-product-edge")
-    elif not (
-        len(published_ports) == 1
-        and next(iter(published_ports))[0] in {"0.0.0.0", "::"}
-        and next(iter(published_ports))[1] == 443
-    ):
-        raise InstallError("compose-must-expose-one-managed-https-edge")
+    else:
+        loopback_edges = {
+            (host, port)
+            for host, port in published_ports
+            if host in {"127.0.0.1", "::1"}
+        }
+        public_edges = published_ports - loopback_edges
+        if not (
+            len(loopback_edges) == 1
+            and next(iter(loopback_edges))[1] == 8787
+            and len(public_edges) == 1
+            and next(iter(public_edges))[0] in {"0.0.0.0", "::"}
+            and next(iter(public_edges))[1] == 443
+        ):
+            raise InstallError(
+                "compose-cloud-must-expose-loopback-readiness-and-one-https-edge",
+            )
     return {
         "service_count": len(services),
         "image_count": len(actual_images),

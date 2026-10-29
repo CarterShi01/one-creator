@@ -39,8 +39,9 @@ Distribution 连接 Agent。
 | 云入口 | `deployment/providers/digitalocean.py` | 用户直接付云商、不交云 token；cloud-init 只准备已验签 release，不冒充 install/first-run；入口保持 blocked |
 | 已有服务器 | `deployment/ingress.py` | 只生成 review-only edge 片段；不改 Nginx/Caddy、防火墙或其他 workload |
 
-所有主机 placement 只允许一个产品入口。local / existing-server 的 release 必须精确发布 loopback `8787`；
-recommended-cloud 必须发布受管 `443`。`8932` 是实例网络内部 OC App/MCP 端口，不能成为第二个主机入口。
+所有 placement 只允许一个用户可达的产品入口。local / existing-server 的 release 必须精确发布 loopback
+`8787`；recommended-cloud 必须发布受管 `443`，并保留 release ready probe 使用的 loopback `8787`，但不能
+再发布其他公网或 loopback 端口。`8932` 是实例网络内部 OC App/MCP 端口，不能成为主机入口。
 
 ## 本地验证记录
 
