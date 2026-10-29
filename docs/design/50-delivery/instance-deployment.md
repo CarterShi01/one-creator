@@ -53,6 +53,11 @@ Operations  是仓库维护者管理具体环境的内部执行层，可被 Depl
 当实例和 Agent 在同一台机器时，产品引导可以先调用 Deployment、成功后再调用 Distribution；两步仍各写
 自己的收据，任一步失败都不会冒充另一部分成功。
 
+两者之间只传一份无密钥 handoff：已 ready 实例的 ID、当前 release、规范化 endpoint，以及
+`oc connect --server <endpoint>` 的 argv。它不包含 device code、token 或宿主配置；本机实例只允许
+loopback HTTP，远程实例只允许 HTTPS。真正的设备授权、workload credential 签发和 Agent 原生配置仍完全由
+Distribution 认领。
+
 ## 唯一用户流程
 
 1. 用户在官网选择 **Run on this computer**、**Create a cloud instance** 或
@@ -131,5 +136,6 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
 `deployment/release.py:1`、`deployment/lifecycle.py:1`、`deployment/update.py:1`、
+`deployment/handoff.py:1`、
 `distribution/README.md:1`、`ops/deploy/oc.py:1`、`storage/owned_backup.py:1`、
 `ops/recovery/cli.py:1`。

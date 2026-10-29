@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from deployment.doctor import run_doctor
+from deployment.handoff import HandoffError, connection_handoff
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -62,12 +63,15 @@ def _human_status(document: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("plan", "doctor", "status", "inspect-release", "cloud-plan"),
+        "command", choices=(
+            "plan", "doctor", "status", "handoff", "inspect-release", "cloud-plan",
+        ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
     parser.add_argument("--instance-root", type=Path)
     parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
+    parser.add_argument("--endpoint")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     args = parser.parse_args(argv)
 
@@ -95,6 +99,22 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "handoff":
+        if not args.endpoint:
+            parser.error("handoff requires --endpoint")
+        status = instance_status(instance_root)
+        try:
+            document = connection_handoff(instance_root, args.endpoint, status)
+        except HandoffError as error:
+            document = {
+                "schema": "contextoctopus.agent-connection-handoff/1",
+                "allowed": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
     try:
         plan = build_plan(args.target, instance_root)
     except ValueError as error:

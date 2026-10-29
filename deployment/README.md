@@ -18,6 +18,8 @@ python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
+python3 deployment/contextoctopus.py handoff \
+  --instance-root /srv/contextoctopus --endpoint https://octopus.example.com
 
 python3 deployment/contextoctopus.py inspect-release \
   --release-dir /absolute/path/to/release
@@ -29,6 +31,13 @@ python3 deployment/contextoctopus.py cloud-plan --provider digitalocean
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.
+
+`handoff` is available only for a ready, identity-matching instance. It emits
+the existing OC Client `connect` argv and an endpoint, never a shell string,
+device code or credential. Local instances require loopback HTTP; remote
+instances require HTTPS. Its receipt says Deployment is complete and
+Distribution is still the next owner, so connecting an Agent cannot be
+misreported as part of the server install.
 
 `inspect-release` verifies the closed manifest shape, local artifact digests,
 digest-pinned images, local-only health probes and declared complete owner

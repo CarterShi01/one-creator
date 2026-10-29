@@ -29,6 +29,7 @@ from deployment.executor import (
     execute_install,
     validate_compose_model,
 )
+from deployment.handoff import HANDOFF_SCHEMA, HandoffError, connection_handoff
 from deployment.instance import (
     InstanceError,
     initialize_instance,
@@ -616,6 +617,32 @@ def main() -> int:
             assert status["ready"] is True
             assert status["reason"] == "ready"
             assert "API_TOKEN" not in json.dumps(status)
+            handoff = connection_handoff(
+                local.instance_root, "http://127.0.0.1:8932/", status,
+            )
+            assert handoff["schema"] == HANDOFF_SCHEMA
+            assert handoff["contains_credential"] is False
+            assert handoff["client_command_argv"] == [
+                "oc", "connect", "--server", "http://127.0.0.1:8932",
+            ]
+            assert handoff["deployment_complete"] is True
+            assert handoff["distribution_complete"] is False
+            assert "token" not in json.dumps(handoff).lower()
+            try:
+                connection_handoff(local.instance_root, "https://public.example", status)
+            except HandoffError as error:
+                assert "loopback" in str(error)
+            else:
+                raise AssertionError("public endpoint was accepted for a local instance")
+            not_ready = {**status, "ready": False}
+            try:
+                connection_handoff(
+                    local.instance_root, "http://127.0.0.1:8932", not_ready,
+                )
+            except HandoffError as error:
+                assert "must be ready" in str(error)
+            else:
+                raise AssertionError("unready instance issued a connection handoff")
 
             update_calls = []
 
