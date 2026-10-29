@@ -1,0 +1,62 @@
+diff --git a/omnigent/runtime/workflow.py b/omnigent/runtime/workflow.py
+index aa477a1fc..ae314e315 100644
+--- a/omnigent/runtime/workflow.py
++++ b/omnigent/runtime/workflow.py
+@@ -2268,6 +2268,16 @@ def _build_copilot_spawn_env(
+     # ``HARNESS_COPILOT_CWD`` in ``omnigent/inner/copilot_harness.py``.
+     if cwd is not None:
+         env["HARNESS_COPILOT_CWD"] = str(cwd)
++    # A provider-specific runtime is an Agent property, not ambient Host
++    # state.  Keeping these values in executor.config lets one Host serve both
++    # the default WSL Copilot channel and a Windows-native VS Code channel
++    # without service-level environment switches.
++    runtime_path = spec.executor.config.get("runtime_path")
++    runtime_kind = spec.executor.config.get("runtime_kind")
++    if runtime_path is not None:
++        env["HARNESS_COPILOT_RUNTIME_PATH"] = str(runtime_path)
++    if runtime_kind is not None:
++        env["HARNESS_COPILOT_RUNTIME_KIND"] = str(runtime_kind)
+     # Auth precedence: an explicit api-key auth on the spec wins (its ``api_key``
+     # is the GitHub token); with NO spec auth at all, fall back to a token
+     # registered once via ``omnigent setup`` (the dedicated ``copilot:`` config
+diff --git a/tests/runtime/test_copilot_spawn_env.py b/tests/runtime/test_copilot_spawn_env.py
+index d4491e31a..045cd0002 100644
+--- a/tests/runtime/test_copilot_spawn_env.py
++++ b/tests/runtime/test_copilot_spawn_env.py
+@@ -45,11 +45,13 @@ def _make_spec(
+     model: str | None = "claude-haiku-4.5",
+     name: str = "test-copilot",
+     auth: ApiKeyAuth | DatabricksAuth | None = None,
++    executor_config: dict[str, object] | None = None,
+ ) -> AgentSpec:
+     """Build a minimal copilot :class:`AgentSpec` for the spawn-env tests."""
+     config: dict[str, object] = {"harness": "copilot"}
+     if model is not None:
+         config["model"] = model
++    config.update(executor_config or {})
+     return AgentSpec(
+         spec_version=1,
+         name=name,
+@@ -126,3 +128,22 @@ def test_no_token_anywhere_leaves_token_unset() -> None:
+ def test_bundle_dir_threaded(tmp_path: Path) -> None:
+     env = _build_copilot_spawn_env(_make_spec(), workdir=tmp_path)
+     assert env["HARNESS_COPILOT_BUNDLE_DIR"] == str(tmp_path)
++
++
++def test_windows_runtime_configuration_threaded_from_agent_spec() -> None:
++    env = _build_copilot_spawn_env(
++        _make_spec(
++            executor_config={
++                "runtime_path": "/mnt/c/Users/example/copilot.exe",
++                "runtime_kind": "windows-interop",
++            }
++        )
++    )
++    assert env["HARNESS_COPILOT_RUNTIME_PATH"] == "/mnt/c/Users/example/copilot.exe"
++    assert env["HARNESS_COPILOT_RUNTIME_KIND"] == "windows-interop"
++
++
++def test_default_runtime_configuration_is_absent() -> None:
++    env = _build_copilot_spawn_env(_make_spec())
++    assert "HARNESS_COPILOT_RUNTIME_PATH" not in env
++    assert "HARNESS_COPILOT_RUNTIME_KIND" not in env
