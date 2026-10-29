@@ -40,6 +40,7 @@ from deployment.providers.digitalocean import launch_plan as digitalocean_launch
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
 from deployment.restore import RestoreError, execute_restore, restore_plan
+from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
 from deployment.update import UpdateError, execute_update
@@ -95,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "update", "backup", "restore", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
             "owner-link", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
@@ -232,6 +233,43 @@ def main(argv: list[str] | None = None) -> int:
             }
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0 if document.get("allowed") is True else 1
+    if args.command == "rollback":
+        try:
+            instance = inspect_instance(instance_root)
+            previous_id = instance.get("previous_release_id")
+            if not isinstance(previous_id, str):
+                raise RollbackError("previous-release-unavailable")
+            previous = load_release(instance_root / "releases" / previous_id)
+            signature = verify_release_signature(previous)
+            document = plan_rollback(
+                instance_root,
+                signature_verified=signature.get("verified") is True,
+            )
+            if args.apply:
+                if not document["allowed"]:
+                    raise RollbackError("rollback-plan-blocked")
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise RollbackError("docker-unavailable")
+                rolled_back_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+                document = execute_rollback(
+                    instance_root,
+                    signature,
+                    operation_id=secrets.token_hex(16),
+                    rolled_back_at=rolled_back_at,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (ReleaseError, RollbackError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.rollback-result/1",
+                "ok": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
     if args.command == "restore":
         if args.recovery_config is None or args.backup_evidence is None:
             parser.error("restore requires --recovery-config and --backup-evidence")

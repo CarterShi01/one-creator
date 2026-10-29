@@ -17,6 +17,7 @@ _MAX_RECEIPT_BYTES = 1024 * 1024
 _RECEIPT_SCHEMAS = {
     "contextoctopus.install-receipt/1": "install",
     "contextoctopus.update-receipt/1": "update",
+    "contextoctopus.rollback-receipt/1": "rollback",
     "contextoctopus.backup-evidence/1": "backup",
     "contextoctopus.backup-attempt/1": "backup",
     "contextoctopus.restore-receipt/1": "restore",
@@ -73,7 +74,7 @@ def _receipt_summaries(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
         }
         allowed = {
             "operation_id", "installed_at", "updated_at", "verified_at",
-            "restored_at",
+            "restored_at", "rolled_back_at",
             "release_id", "from_release_id", "to_release_id", "result",
             "restore_required", "capture_run_id",
         }

@@ -97,6 +97,12 @@ from deployment.restore import (
     execute_restore,
     restore_plan,
 )
+from deployment.rollback import (
+    ROLLBACK_RECEIPT_SCHEMA,
+    RollbackError,
+    execute_rollback,
+    plan_rollback,
+)
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
     CERTIFICATE_ISSUER,
@@ -1245,7 +1251,7 @@ def main() -> int:
                 operation_id="d" * 32,
                 verified_at="2026-10-29T12:10:00Z",
             )
-            patch_evidence_path = write_receipt(
+            write_receipt(
                 local.instance_root,
                 "backup-" + "d" * 32 + ".json",
                 patch_backup_evidence,
@@ -1331,6 +1337,65 @@ def main() -> int:
                 raise AssertionError("migrated data was silently code-rolled-back")
             assert (local.instance_root / "releases/current").readlink() == Path(
                 release_v1_patch.release_id,
+            )
+
+            rollback_action = plan_rollback(
+                local.instance_root, signature_verified=True,
+            )
+            assert rollback_action["allowed"] is True
+            assert rollback_action["from_release_id"] == release_v1_patch.release_id
+            assert rollback_action["to_release_id"] == release_v1.release_id
+            assert rollback_action["restores_data"] is False
+            rollback_calls = []
+
+            def rollback_runner(command, cwd):
+                rollback_calls.append((tuple(command), cwd))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(compose_model))
+                return _done(command)
+
+            rollback_receipt = execute_rollback(
+                local.instance_root,
+                verified_signature,
+                operation_id="2" * 32,
+                rolled_back_at="2026-10-29T12:40:00Z",
+                docker=docker,
+                runner=rollback_runner,
+                probe=lambda item: True,
+                apply=True,
+            )
+            assert rollback_receipt["schema"] == ROLLBACK_RECEIPT_SCHEMA
+            assert rollback_receipt["ok"] is True
+            assert rollback_receipt["result"] == "rolled-back"
+            assert rollback_receipt["restores_data"] is False
+            assert rollback_receipt["release_pointer"] == {
+                "current": release_v1.release_id,
+                "previous": release_v1_patch.release_id,
+            }
+            assert any(call[0][-1] == "down" for call in rollback_calls)
+
+            failed_manual_probes = iter((False, True))
+            try:
+                execute_rollback(
+                    local.instance_root,
+                    patch_signature,
+                    operation_id="3" * 32,
+                    rolled_back_at="2026-10-29T12:45:00Z",
+                    docker=docker,
+                    runner=rollback_runner,
+                    probe=lambda item: next(failed_manual_probes),
+                    apply=True,
+                )
+            except RollbackError as error:
+                assert str(error) == "previous-release-probe-failed"
+                assert error.receipt is not None
+                assert error.receipt["result"] == "rollback-failed-current-restarted"
+                assert error.receipt["service_state"] == "current-release-ready"
+                assert error.receipt["release_pointer_changed"] is False
+            else:
+                raise AssertionError("failed manual rollback was reported successful")
+            assert (local.instance_root / "releases/current").readlink() == Path(
+                release_v1.release_id,
             )
 
             public_model = json.loads(json.dumps(compose_model))
@@ -1578,7 +1643,9 @@ def main() -> int:
                     "update",
                     "--instance-root", str(local.instance_root),
                     "--release-dir", str(release_v1_next.root),
-                    "--backup-evidence", str(patch_evidence_path),
+                    "--backup-evidence", str(
+                        local.instance_root / "state/receipts" / ("backup-" + "7" * 32 + ".json")
+                    ),
                     "--json",
                 ]) == 0
                 emitted = json.loads(output.call_args.args[0])

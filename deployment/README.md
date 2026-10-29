@@ -27,6 +27,9 @@ python3 deployment/contextoctopus.py update \
   --release-dir /absolute/path/to/release \
   --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
 # Update is also plan-only unless --apply is explicit.
+python3 deployment/contextoctopus.py rollback \
+  --instance-root /srv/contextoctopus
+# Rollback is plan-only unless --apply is explicit.
 python3 deployment/contextoctopus.py backup \
   --instance-root /srv/contextoctopus \
   --recovery-config /absolute/path/to/recovery-config.json
@@ -85,6 +88,14 @@ same-data-format update. A data-format change remains blocked before downtime
 until the Personal runtime ships its compiled trusted migration adapter. Every
 target release must first validate the canonical private config against its own
 schema, before Compose pull or service downtime.
+
+`rollback` is a separate dry-first action for an operator-requested return to
+the staged `previous` release. It re-verifies that release's fixed signing
+identity, requires the exact same data-format version, validates canonical
+config and Compose before downtime, then starts and probes the previous release
+before swapping pointers. If it fails, it restarts and probes the current
+release and leaves pointers unchanged. It never claims to restore data; a
+data-format change must use verified isolated restore instead.
 
 `backup` now exposes the current release's exact owner plan and validates the
 owner-only recovery config plus the fixed recovery recipes. Its apply gate is

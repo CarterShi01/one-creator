@@ -90,6 +90,8 @@ SHA-256、执行同一个 `install --target recommended-cloud`；不使用 `get.
   `--apply` 明确阻断在尚未实现的 Personal writer adapter，不接受人工勾选替代。
 - `update`：签名 + doctor + 当前实例备份证据 + pull 完成后才停旧服务。相同 data format 失败会重新启动并探测
   旧 release；旧探针未通过就标 `rollback-failed`。
+- `rollback`：只允许回到同 data format 的 `previous`；重新验签、验配置和 Compose，上一版本探针通过后才换
+  指针。失败时恢复当前版本且不改指针；它不恢复数据。
 - `restore`：每个 owner 恢复到全新隔离目录。owner 全绿仍为 `business_probes=not-run`、
   `cutover_allowed=false`；不能覆盖 live root 或自动切流。CLI 默认只计划，显式 `--apply` 才会调用固定 recovery
   argv 写入实例自有隔离目录。

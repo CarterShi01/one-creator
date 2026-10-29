@@ -128,6 +128,10 @@ instance/
 时，“回滚代码”不是数据回滚；系统必须停止并提示从更新前备份恢复到隔离目标，经验证后再切换。恢复永不
 覆盖当前 live root，先恢复到新目录并运行 owner verification 与最小业务探针。
 
+用户主动执行 `rollback` 时也遵守同一边界：默认只输出计划；显式 apply 会重新验证 `previous` 签名、配置和
+Compose，确认 data format 相同后才停当前版本。上一版本启动和探针通过后才交换指针；失败则重新启动并探测
+当前版本、保持指针不变。这个动作明确记录 `restores_data=false`，不能替代恢复。
+
 升级入口不接受调用方传入的 `backup_ok=true`。它只接受与当前不可变 release 绑定的产品收据：同一捕获批次
 必须覆盖 release 声明的全部 recovery owner，并且每个 owner 都要有独立的
 `decrypted-owner-verify` 成功回执。更新执行由实例维护锁串行化；目标 release 的 Compose、镜像摘要、签名和
