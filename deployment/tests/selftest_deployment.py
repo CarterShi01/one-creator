@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from jsonschema import validate, validators
+from jsonschema import ValidationError, validate, validators
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -484,6 +484,16 @@ def main() -> int:
             json.loads((release_v1.root / "release.json").read_text(encoding="utf-8")),
             release_schema,
         )
+        schema_unsafe_probe = json.loads(
+            (release_v1.root / "release.json").read_text(encoding="utf-8"),
+        )
+        schema_unsafe_probe["probes"][0]["url"] = "http://127.0.0.1:2375/version"
+        try:
+            validate(schema_unsafe_probe, release_schema)
+        except ValidationError:
+            pass
+        else:
+            raise AssertionError("portable release schema accepted another host port")
         inspection = release_v1.inspection()
         assert inspection["schema"] == INSPECTION_SCHEMA
         assert inspection["content_valid"] is True

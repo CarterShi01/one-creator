@@ -159,6 +159,9 @@ Before Compose receives the file, the loader also rejects `include`,
 `extends`, `env_file`, `label_file` and service/top-level config or secret file
 inputs. Rendered-model validation remains a second gate, so Compose cannot read
 an unsigned host path before the policy sees it.
+The schema and Python gate share the exact loopback probe and UTC timestamp
+shape; schema-only consumers therefore cannot accept a package that this
+installer rejects on those portable fields.
 
 `deployment/acquire.py` is the shared offline/download-package boundary for
 future installers. It manually extracts a bounded archive into a private
