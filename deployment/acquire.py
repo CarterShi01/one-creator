@@ -22,6 +22,7 @@ _MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 _MAX_MEMBER_BYTES = 16 * 1024 * 1024
 _MAX_TOTAL_BYTES = 32 * 1024 * 1024
 _MAX_MEMBERS = 32
+_TRUSTED_RELEASE_HOSTS = frozenset({"releases.contextoctopus.com"})
 ACQUISITION_PLAN_SCHEMA = "contextoctopus.release-acquisition-plan/1"
 ACQUISITION_RESULT_SCHEMA = "contextoctopus.release-acquisition-result/1"
 
@@ -111,6 +112,7 @@ def _release_url(value: str) -> str:
     if (
         parsed.scheme != "https"
         or not hostname
+        or hostname not in _TRUSTED_RELEASE_HOSTS
         or private_hostname
         or parsed.username is not None
         or parsed.password is not None
@@ -121,7 +123,7 @@ def _release_url(value: str) -> str:
         or (port is not None and not 1 <= port <= 65535)
     ):
         raise AcquisitionError(
-            "release URL must be credential-free public HTTPS without query",
+            "release URL must use trusted credential-free public HTTPS without query",
         )
     return value
 

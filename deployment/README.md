@@ -18,6 +18,8 @@ python3 deployment/contextoctopus.py acquire-release \
   --release-url https://releases.contextoctopus.com/personal.tar \
   --release-destination /absolute/private/cache/personal-release
 # Offline uses --release-archive instead. Acquisition is dry unless --apply.
+# Network acquisition accepts only the official release host; private mirrors
+# export a signed archive and use the same offline verification path.
 python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target local \
   --release-dir /absolute/path/to/acquired-release

@@ -578,6 +578,13 @@ def main() -> int:
         assert https_acquisition["allowed"] is True
         assert https_acquisition["network_access"] is True
         assert https_acquisition["credentials_allowed_in_url"] is False
+        foreign_acquisition = plan_release_acquisition(
+            root / "planned-foreign-download",
+            url="https://downloads.example.com/personal.tar",
+            cosign=cosign,
+        )
+        assert foreign_acquisition["allowed"] is False
+        assert any("trusted" in blocker for blocker in foreign_acquisition["blockers"])
         unavailable_verifier = plan_release_acquisition(
             root / "planned-without-verifier",
             archive=release_archive,
