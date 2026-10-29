@@ -49,15 +49,22 @@ def launch_plan() -> dict:
 
 
 def _https_url(value: str) -> str:
-    parsed = urlparse(value)
+    try:
+        parsed = urlparse(value)
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("bootstrap URL is invalid") from error
     if (
         parsed.scheme != "https"
         or not parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or (port is not None and not 1 <= port <= 65535)
         or any(character in value for character in ("\n", "\r", "'", '"'))
     ):
-        raise ValueError("bootstrap URL must be credential-free HTTPS")
+        raise ValueError("bootstrap URL must be credential-free public HTTPS")
     return value
 
 
@@ -79,7 +86,7 @@ def render_cloud_init(
     commands = [
         [
             "curl", "--fail", "--show-error", "--silent", "--location",
-            "--proto", "=https", "--tlsv1.2",
+            "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2",
             "--output", "/run/contextoctopus-installer", installer_url,
         ],
         ["sha256sum", "--check", "/run/contextoctopus-installer.sha256"],

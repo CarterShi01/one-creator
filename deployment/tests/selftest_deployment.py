@@ -238,8 +238,20 @@ def main() -> int:
         assert cloud_init.startswith("#cloud-config\n")
         assert "get.docker.com" not in cloud_init
         assert "--proto\",\"=https" in cloud_init
+        assert "--proto-redir\",\"=https" in cloud_init
         assert "API_TOKEN" not in cloud_init
         assert len(cloud_init.encode()) < 64 * 1024
+        try:
+            render_cloud_init(
+                installer_url="https://releases.contextoctopus.com/installer?token=secret",
+                installer_sha256="1" * 64,
+                release_url="https://releases.contextoctopus.com/personal/release.json",
+                installer_ready=True,
+            )
+        except ValueError as error:
+            assert "public HTTPS" in str(error)
+        else:
+            raise AssertionError("secret-bearing cloud-init URL was accepted")
         instance_parent = root / "private"
         instance_parent.mkdir(mode=0o700)
         instance_root = instance_parent / "instance"
