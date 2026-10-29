@@ -375,6 +375,8 @@ def main() -> int:
                 return _done(command, stdout="27.5.1\n")
             if command[1:3] == ("compose", "version"):
                 return _done(command, stdout="2.32.4\n")
+            if command[1:3] == ("compose", "ls"):
+                return _done(command, stdout='[{"Name":"another-product"}]\n')
             raise AssertionError(command)
 
         with mock.patch("deployment.doctor.platform.system", return_value="Linux"), mock.patch(
@@ -394,6 +396,13 @@ def main() -> int:
             assert healthy["host_ready"] is True
             assert healthy["install_ready"] is True
             assert healthy["failures"] == []
+            project_check = next(
+                check for check in healthy["checks"] if check["id"] == "compose-project-name"
+            )
+            assert project_check["observed"] == {
+                "existing_project_count": 1,
+                "contextoctopus_present": False,
+            }
             install = plan_install(local, healthy, release_v1, signature_verified=True)
             assert install["allowed"] is True
             assert install["steps"][-1] == "offer-agent-connection"
@@ -511,7 +520,8 @@ def main() -> int:
             else:
                 raise AssertionError("world-readable private configuration was accepted")
 
-            gated = run_doctor(local, runner=runner, port_checker=lambda host, port: True)
+            gated_plan = build_plan("local", root / "gated-instance")
+            gated = run_doctor(gated_plan, runner=runner, port_checker=lambda host, port: True)
             assert gated["host_ready"] is True
             assert gated["install_ready"] is False
             assert gated["failures"] == ["personal-release"]
@@ -527,6 +537,36 @@ def main() -> int:
             ingress = next(check for check in occupied["checks"] if check["id"] == "existing-ingress")
             assert ingress["status"] == "warn"
             assert ingress["observed"] == {"occupied_ports": [80, 443]}
+
+            def collision_runner(command):
+                if command[1:3] == ("compose", "ls"):
+                    return _done(command, stdout='[{"Name":"contextoctopus"}]\n')
+                return runner(command)
+
+            collision = run_doctor(
+                existing,
+                runner=collision_runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+            )
+            assert "compose-project-name" in collision["failures"]
+            collision_check = next(
+                check for check in collision["checks"] if check["id"] == "compose-project-name"
+            )
+            assert collision_check["observed"]["contextoctopus_present"] is True
+
+            def unavailable_runner(command):
+                raise OSError("fixture daemon unavailable")
+
+            unavailable = run_doctor(
+                build_plan("local", root / "unavailable-instance"),
+                runner=unavailable_runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+            )
+            assert set(unavailable["failures"]) >= {
+                "docker-engine", "docker-compose", "compose-project-name",
+            }
 
         state = {
             "schema": STATE_SCHEMA,

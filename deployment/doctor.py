@@ -16,6 +16,7 @@ from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 GIB = 1024 ** 3
+COMPOSE_PROJECT_NAME = "contextoctopus"
 
 
 def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
@@ -27,6 +28,13 @@ def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         timeout=10,
         env={"PATH": os.environ.get("PATH", "")},
     )
+
+
+def _safe_run(runner: Runner, command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    try:
+        return runner(command)
+    except (OSError, subprocess.SubprocessError):
+        return subprocess.CompletedProcess(command, 1, "", "")
 
 
 def _machine() -> str:
@@ -104,6 +112,24 @@ def _version(value: str) -> tuple[int, ...]:
     if not match:
         return ()
     return tuple(int(part) for part in match.groups(default="0"))
+
+
+def _compose_project_names(value: str) -> set[str]:
+    try:
+        document = json.loads(value)
+        rows = document if isinstance(document, list) else [document]
+    except json.JSONDecodeError:
+        try:
+            rows = [json.loads(line) for line in value.splitlines() if line.strip()]
+        except json.JSONDecodeError:
+            return set()
+    if not all(isinstance(row, dict) for row in rows):
+        return set()
+    return {
+        str(row.get("Name") or row.get("name"))
+        for row in rows
+        if row.get("Name") or row.get("name")
+    }
 
 
 def _capacity_check(
@@ -204,6 +230,27 @@ def run_doctor(
         "writable existing parent",
         None if os.access(parent, os.W_OK | os.X_OK) else "Choose a writable root or run the documented privileged bootstrap.",
     ))
+    if plan.instance_root.exists() and plan.instance_root.is_dir():
+        entries = list(plan.instance_root.iterdir())
+        marker = plan.instance_root / "state" / "instance.json"
+        if marker.is_file():
+            checks.append(Check(
+                "instance-root-ownership",
+                "fail",
+                "A managed instance already owns this root.",
+                "managed-instance-present",
+                "absent for first install",
+                "Use status or update for the existing instance; choose another root for a new instance.",
+            ))
+        elif entries:
+            checks.append(Check(
+                "instance-root-ownership",
+                "fail",
+                "The instance root contains unowned material.",
+                {"entry_count": len(entries)},
+                "empty or absent",
+                "Choose a dedicated empty root; the installer will not delete or adopt these files.",
+            ))
 
     docker_path = shutil.which("docker")
     checks.append(Check(
@@ -215,7 +262,7 @@ def run_doctor(
         None if docker_path else "Install Docker Engine or Docker Desktop from the official Docker packages.",
     ))
     if docker_path:
-        engine = runner((docker_path, "version", "--format", "{{.Server.Version}}"))
+        engine = _safe_run(runner, (docker_path, "version", "--format", "{{.Server.Version}}"))
         engine_version = engine.stdout.strip() if engine.returncode == 0 else "unavailable"
         engine_ok = engine.returncode == 0 and _version(engine_version) >= (24, 0, 0)
         checks.append(Check(
@@ -226,7 +273,7 @@ def run_doctor(
             ">=24.0",
             None if engine_ok else "Start or upgrade Docker, then ensure this user can access the daemon.",
         ))
-        compose = runner((docker_path, "compose", "version", "--short"))
+        compose = _safe_run(runner, (docker_path, "compose", "version", "--short"))
         compose_version = compose.stdout.strip() if compose.returncode == 0 else "unavailable"
         compose_ok = compose.returncode == 0 and _version(compose_version) >= (2, 24, 0)
         checks.append(Check(
@@ -236,6 +283,28 @@ def run_doctor(
             compose_version,
             ">=2.24",
             None if compose_ok else "Install or upgrade the Docker Compose v2 plugin.",
+        ))
+        projects = _safe_run(runner, (docker_path, "compose", "ls", "--format", "json"))
+        project_names = _compose_project_names(projects.stdout) if projects.returncode == 0 else set()
+        collision = COMPOSE_PROJECT_NAME in project_names
+        checks.append(Check(
+            "compose-project-name",
+            "fail" if projects.returncode != 0 or collision else "pass",
+            (
+                "The ContextOctopus Compose project name is available."
+                if projects.returncode == 0 and not collision
+                else "The ContextOctopus Compose project name cannot be safely claimed."
+            ),
+            {
+                "existing_project_count": len(project_names),
+                "contextoctopus_present": collision,
+            },
+            f"no existing {COMPOSE_PROJECT_NAME} project",
+            (
+                None
+                if projects.returncode == 0 and not collision
+                else "Inspect the existing Compose project; never rename, stop or adopt it automatically."
+            ),
         ))
 
     for host, port in plan.observed_ports:
