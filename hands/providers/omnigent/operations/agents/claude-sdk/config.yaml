@@ -13,6 +13,10 @@ interaction:
     output:
     - text
 skills: none
+params:
+  # This unattended Agent has no interactive terminal surface. Avoid creating
+  # Omnigent's optional tmux-backed REPL presentation pane on every Session.
+  omnigent_auto_repl_terminal: false
 async: false
 timers: false
 spawn: false
