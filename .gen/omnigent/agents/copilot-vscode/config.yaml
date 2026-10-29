@@ -1,0 +1,36 @@
+spec_version: 1
+name: oc_copilot_vscode_operator
+description: Windows-native Copilot session for the DESKTOP-1UP551C daily VS Code
+  workspace.
+executor:
+  type: omnigent
+  config:
+    harness: copilot
+    runtime_path: /mnt/c/Users/kexingshi/AppData/Roaming/npm/node_modules/@github/copilot/node_modules/@github/copilot-win32-x64/copilot.exe
+    runtime_kind: windows-interop
+interaction:
+  conversational: true
+  modalities:
+    input:
+    - text
+    output:
+    - text
+skills: none
+params:
+  omnigent_auto_repl_terminal: false
+async: false
+timers: false
+spawn: false
+agent_session_sharing: none
+os_env:
+  type: caller_process
+  cwd: .
+tools:
+  oc-app:
+    type: mcp
+    description: Authenticated gateway to the OC business application.
+    url: ${OC_AGENT_MCP_URL}
+    timeout: 30
+    headers:
+      Authorization: Bearer ${OC_AGENT_MCP_TOKEN}
+instructions: INSTRUCTIONS.md
