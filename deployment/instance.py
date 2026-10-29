@@ -260,7 +260,8 @@ def rollback_release(root: Path, *, apply: bool = False) -> dict[str, Any]:
     releases = root / "releases"
     current = _release_pointer(releases, "current")
     previous = _release_pointer(releases, "previous")
-    _require(current is not None and previous is not None, "current and previous releases are required")
+    if current is None or previous is None:
+        raise InstanceError("current and previous releases are required")
     switched = switch_release(root, previous, apply=True)
     _require(switched["previous"] == current, "rollback release pointers changed unexpectedly")
     return {**switched, "rollback": True}

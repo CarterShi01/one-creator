@@ -9,7 +9,7 @@ import stat
 from pathlib import Path
 from typing import Any
 
-import jsonschema
+from jsonschema import exceptions, validators
 
 from deployment.release import Release
 
@@ -60,12 +60,12 @@ def load_config(path: Path, release: Release) -> dict[str, str]:
     if document.get("schema") != CONFIG_SCHEMA or not isinstance(document.get("environment"), dict):
         raise ConfigError("invalid configuration schema or environment")
     try:
-        validator = jsonschema.validators.validator_for(schema)
+        validator = validators.validator_for(schema)
         validator.check_schema(schema)
         validator(schema).validate(document)
-    except jsonschema.exceptions.SchemaError as error:
+    except exceptions.SchemaError as error:
         raise ConfigError("release configuration schema is invalid") from error
-    except jsonschema.exceptions.ValidationError as error:
+    except exceptions.ValidationError as error:
         raise ConfigError("configuration does not satisfy the release schema") from error
     environment = document["environment"]
     for name, value in environment.items():

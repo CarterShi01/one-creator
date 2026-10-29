@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-import jsonschema
+from jsonschema import validate, validators
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -339,8 +339,8 @@ def main() -> int:
         release_schema = json.loads(
             (ROOT / "deployment/schemas/release.schema.json").read_text(encoding="utf-8"),
         )
-        jsonschema.validators.validator_for(release_schema).check_schema(release_schema)
-        jsonschema.validate(
+        validators.validator_for(release_schema).check_schema(release_schema)
+        validate(
             json.loads((release_v1.root / "release.json").read_text(encoding="utf-8")),
             release_schema,
         )
@@ -867,6 +867,7 @@ def main() -> int:
                 )
             except RestoreError as error:
                 assert str(error) == "isolated-owner-restore-failed"
+                assert error.receipt is not None
                 assert error.receipt["ok"] is False
                 assert error.receipt["failed_owner"] == "openviking-content"
                 assert error.receipt["cutover_allowed"] is False
@@ -993,6 +994,7 @@ def main() -> int:
                 )
             except UpdateError as error:
                 assert str(error) == "release-probe-failed"
+                assert error.receipt is not None
                 assert error.receipt["result"] == "rolled-back"
                 assert error.receipt["restore_required"] is False
                 assert error.receipt["service_state"] == "previous-release-started"
@@ -1017,6 +1019,7 @@ def main() -> int:
                 )
             except UpdateError as error:
                 assert str(error) == "release-probe-failed"
+                assert error.receipt is not None
                 assert error.receipt["result"] == "rollback-failed"
                 assert error.receipt["service_state"] == "unknown"
             else:
@@ -1046,6 +1049,7 @@ def main() -> int:
                 )
             except UpdateError as error:
                 assert str(error) == "release-probe-failed"
+                assert error.receipt is not None
                 assert error.receipt["result"] == "restore-required"
                 assert error.receipt["restore_required"] is True
                 assert error.receipt["service_state"] == "stopped"

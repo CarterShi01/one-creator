@@ -59,7 +59,8 @@ def _run_id(value: Any, label: str) -> str:
 
 def _job(receipt: dict[str, Any], owner: str) -> dict[str, Any]:
     rows = receipt.get("jobs")
-    _require(isinstance(rows, list), "recovery receipt jobs are invalid")
+    if not isinstance(rows, list):
+        raise RecoveryEvidenceError("recovery receipt jobs are invalid")
     matches = [row for row in rows if isinstance(row, dict) and row.get("job_id") == owner]
     _require(len(matches) == 1, "recovery receipt must contain each owner exactly once")
     return matches[0]
@@ -122,11 +123,14 @@ def build_backup_evidence(
             "owner verification is not a successful check of the capture run",
         )
         rows = receipt.get("jobs")
-        _require(isinstance(rows, list) and len(rows) == 1, "verification must contain one owner")
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise RecoveryEvidenceError("verification must contain one owner")
         row = rows[0]
-        _require(isinstance(row, dict), "verification owner is invalid")
+        if not isinstance(row, dict):
+            raise RecoveryEvidenceError("verification owner is invalid")
         owner = row.get("job_id")
-        _require(owner in release.recovery_owners, "verification owner is not in the release")
+        if not isinstance(owner, str) or owner not in release.recovery_owners:
+            raise RecoveryEvidenceError("verification owner is not in the release")
         _require(owner not in by_owner, "duplicate owner verification")
         _require(
             row.get("capture_run_id") == capture_run_id
@@ -195,7 +199,8 @@ def validate_backup_evidence(
             "owner", "verification_run_id", "verification_level",
         }, "invalid backup owner evidence fields")
         owner = row.get("owner")
-        _require(isinstance(owner, str), "invalid backup owner")
+        if not isinstance(owner, str):
+            raise RecoveryEvidenceError("invalid backup owner")
         owners.append(owner)
         _run_id(row.get("verification_run_id"), "verification run ID")
         _require(

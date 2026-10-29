@@ -56,14 +56,17 @@ def _receipt_summaries(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
             document = json.loads(path.read_bytes())
             if not isinstance(document, dict):
                 raise TypeError
-            action = _RECEIPT_SCHEMAS.get(document.get("schema"))
+            schema = document.get("schema")
+            if not isinstance(schema, str):
+                continue
+            action = _RECEIPT_SCHEMAS.get(schema)
             if action is None:
                 continue
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
             warnings.append("receipt-unreadable-or-unsafe")
             continue
         summary = {
-            "schema": document["schema"],
+            "schema": schema,
             "action": action,
             "ok": document.get("ok") is True,
         }

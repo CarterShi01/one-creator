@@ -77,7 +77,9 @@ def _memory_bytes() -> int | None:
 
             status = MemoryStatus()
             status.length = ctypes.sizeof(status)
-            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            windows_loader = "windll"
+            windows = getattr(ctypes, windows_loader)
+            if windows.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 return int(status.total_physical)
         except (AttributeError, OSError):
             return None
@@ -129,7 +131,7 @@ def _compose_project_names(value: str) -> set[str]:
 
 def _capacity_check(
     check_id: str,
-    value: int | None,
+    value: float | None,
     minimum: int,
     recommended: int,
     unit: str,
