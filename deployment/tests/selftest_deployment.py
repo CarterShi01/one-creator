@@ -71,6 +71,7 @@ from deployment.owner import (
 )
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
+    RuntimeSelectionError,
     load_runtime_selection,
     runtime_gate,
 )
@@ -256,6 +257,25 @@ def main() -> int:
         assert "optional-provider-decoupling" in runtime_release_gate["blockers"]
         assert "omnigent-server" in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
+        forbidden_runtime_root = root / "forbidden-runtime-selection"
+        (forbidden_runtime_root / "deployment").mkdir(parents=True)
+        forbidden_runtime = json.loads(
+            (ROOT / "deployment/personal-runtime.json").read_text(encoding="utf-8"),
+        )
+        forbidden_runtime["deferred_optional"].append("resident-hermes")
+        (forbidden_runtime_root / "deployment/personal-runtime.json").write_text(
+            json.dumps(forbidden_runtime), encoding="utf-8",
+        )
+        for row in forbidden_runtime["required"]:
+            source = forbidden_runtime_root / row["source"]
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text("fixture", encoding="utf-8")
+        try:
+            load_runtime_selection(forbidden_runtime_root)
+        except RuntimeSelectionError as error:
+            assert "external Distribution boundary" in str(error)
+        else:
+            raise AssertionError("runtime selection reintroduced resident Hermes")
         ingress_plan = existing_ingress_plan("octopus.example.com")
         assert ingress_plan["schema"] == INGRESS_PLAN_SCHEMA
         assert ingress_plan["applies_changes"] is False

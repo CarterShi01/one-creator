@@ -61,6 +61,10 @@ def load_runtime_selection(repository_root: Path) -> dict[str, Any]:
         or set(optional) & set(identifiers)
     ):
         raise RuntimeSelectionError("invalid deferred runtime service")
+    if any("hermes" in identifier.lower() for identifier in (*identifiers, *optional)):
+        raise RuntimeSelectionError(
+            "Hermes belongs to the external Distribution boundary, not Deployment",
+        )
     blockers = document["blockers"]
     if not isinstance(blockers, list):
         raise RuntimeSelectionError("invalid personal runtime blockers")
