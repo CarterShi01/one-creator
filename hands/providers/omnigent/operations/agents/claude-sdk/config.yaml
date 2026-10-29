@@ -1,0 +1,29 @@
+spec_version: 1
+name: oc_claude_sdk_operator
+description: Restricted registered Claude SDK Hand for unattended OC Tasks that require no elicitation.
+executor:
+  type: omnigent
+  config:
+    harness: claude-sdk
+interaction:
+  conversational: true
+  modalities:
+    input:
+    - text
+    output:
+    - text
+skills: none
+async: false
+timers: false
+spawn: false
+agent_session_sharing: none
+os_env:
+  type: caller_process
+  cwd: .
+tools:
+  oc-app:
+    type: mcp
+    description: Authenticated gateway to the OC business application.
+    url: ${OC_AGENT_MCP_URL}
+    headers:
+      Authorization: Bearer ${OC_AGENT_MCP_TOKEN}

@@ -1,0 +1,14 @@
+{
+  "bundle_id": "claude-sdk",
+  "canonical_instructions": "hands/providers/omnigent/instructions/OC-HAND-BASE.md",
+  "canonical_sha256": "026820f7ef29d714c8675e6128ab03fb22a3a8d98d8497a6f01f21f25940b56e",
+  "generated_files": {
+    "INSTRUCTIONS.md": "e2b50a744947730cbe30caa4bf967fd5e84effd2a934e6f8974751ad76203251",
+    "config.yaml": "2445e59d7d50db748047749ba2360dd09bce0cc792e6f2ad411cf8e9e647d8df"
+  },
+  "schema": "oc.omnigent-agent-materialization/1",
+  "source": "hands/providers/omnigent/operations/agents/claude-sdk",
+  "source_files": {
+    "config.yaml": "0507e311df108bad42071c472f692a854dadd6efe623b610f53a1f5b7274f8fd"
+  }
+}
