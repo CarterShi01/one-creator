@@ -38,6 +38,7 @@ from deployment.executor import (
     validate_compose_model,
 )
 from deployment.handoff import HANDOFF_SCHEMA, HandoffError, connection_handoff
+from deployment.ingress import INGRESS_PLAN_SCHEMA, existing_ingress_plan
 from deployment.instance import (
     InstanceError,
     initialize_instance,
@@ -197,6 +198,18 @@ def main() -> int:
         assert runtime_release_gate["release_allowed"] is False
         assert "optional-provider-decoupling" in runtime_release_gate["blockers"]
         assert "omnigent-server" in runtime_release_gate["deferred_optional"]
+        ingress_plan = existing_ingress_plan("octopus.example.com")
+        assert ingress_plan["schema"] == INGRESS_PLAN_SCHEMA
+        assert ingress_plan["applies_changes"] is False
+        assert ingress_plan["reloads_existing_edge"] is False
+        assert ingress_plan["upstream"] == "http://127.0.0.1:8787"
+        assert "octopus.example.com" in ingress_plan["snippets"]["caddy-site"]
+        try:
+            existing_ingress_plan("octopus.example.com\ninclude /tmp/evil")
+        except ValueError as error:
+            assert "hostname" in str(error)
+        else:
+            raise AssertionError("unsafe ingress hostname was accepted")
         try:
             render_cloud_init(
                 installer_url="https://releases.contextoctopus.com/installer",

@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.handoff import HandoffError, connection_handoff
+from deployment.ingress import existing_ingress_plan
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -66,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "command", choices=(
             "plan", "doctor", "status", "diagnostics", "handoff",
-            "inspect-release", "cloud-plan",
+            "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -74,11 +75,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-dir", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
+    parser.add_argument("--hostname")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     args = parser.parse_args(argv)
 
     if args.command == "cloud-plan":
         document = digitalocean_launch_plan()
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "ingress-plan":
+        if args.target != "existing-server":
+            parser.error("ingress-plan is only for --target existing-server")
+        if not args.hostname:
+            parser.error("ingress-plan requires --hostname")
+        try:
+            document = existing_ingress_plan(args.hostname)
+        except ValueError as error:
+            parser.error(str(error))
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
 

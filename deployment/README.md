@@ -27,6 +27,8 @@ python3 deployment/contextoctopus.py inspect-release \
   --release-dir /absolute/path/to/release
 
 python3 deployment/contextoctopus.py cloud-plan --provider digitalocean
+python3 deployment/contextoctopus.py ingress-plan --target existing-server \
+  --hostname octopus.example.com
 ```
 
 `plan` is declarative and `doctor` is read-only. The JSON forms are stable
@@ -46,6 +48,11 @@ release pointers, redacted Compose/probe status, disk headroom, configuration
 file safety and allow-listed lifecycle receipt fields. It never reads log
 bodies, configuration values or receipt extensions. The output is marked safe
 to share only after the user reviews it; no diagnostic upload is automatic.
+
+`ingress-plan` is review-only glue for an existing server. It emits Nginx and
+Caddy snippets that proxy the single loopback product edge, plus a TLS/DNS
+checklist. It never edits or reloads the user's edge, changes a firewall, or
+publishes the internal OC App/MCP port.
 
 `inspect-release` verifies the closed manifest shape, local artifact digests,
 digest-pinned images, local-only health probes and declared complete owner
