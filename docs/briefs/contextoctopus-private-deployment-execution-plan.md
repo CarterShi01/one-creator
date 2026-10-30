@@ -64,7 +64,9 @@ Owner：Delivery / Deployment
 Agent；Omnigent、Prefect 和企业组件延期为可选深度。resident Hermes 不属于延期组件，而是明确排除在
 Deployment release 之外：它只能作为外部 Agent 经 Distribution 连接，避免基础服务依赖将被替代的 Agent
 实现。机器 gate 位于
-`deployment/personal-runtime.json`。当前仍 blocked：OC App 依赖源码挂载和高级 provider，Cockpit 是两机
+`deployment/personal-runtime.json`。Personal 组合根现在通过 `OC_RUNTIME_PROFILE=personal` 在 import 和对象图
+两层排除 Hermes、Prefect 与 Omnigent Server，并用 provider-neutral unavailable adapter 保持基础 API 可解释；
+当前仍 blocked：OC App 依赖源码挂载，Personal 专用依赖锁及无可选 SDK 镜像证据尚未发布，Cockpit 是两机
 Tailscale 拓扑，Kanboard 未固定 digest，Personal 空库初始化/ingress/writer drain/恢复业务探针/release CI
 尚未完成。Account 已有空库限定的首个 Owner identity bootstrap；Deployment 已用固定容器命令编排成 dry-first
 `owner-identity`，只预授权 WorkOS 邮箱，不新建身份系统或本地密码。剩余 first-run 阻塞是发布镜像必须完成
@@ -153,7 +155,7 @@ deployment/
 | 阶段 | 当前结果 | 尚未放行的门 |
 | --- | --- | --- |
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
-| P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行 | repo-less images、同实例 Cockpit、provider 解耦、release CI |
+| P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行；Personal 组合根不导入/构造 Hermes、Prefect 或 Omnigent Server | repo-less images、Personal 独立依赖锁/制品证明、同实例 Cockpit、release CI |
 | P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、备份计划、隔离 restore 已实现 | writer-maintenance adapter、data migration adapter、恢复业务探针/cutover |
 | P3 推荐云 | DigitalOcean Marketplace 决策和无 token、prepare-only cloud-init 计划已实现 | 签名 installer acquisition interface、first-run service 与 Marketplace image 未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |

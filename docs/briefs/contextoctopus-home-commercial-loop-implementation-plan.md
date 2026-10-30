@@ -60,6 +60,15 @@ not a claim that the blocked Personal runtime is published:
   and every path ends at the existing proof-of-possession claim. Desktop,
   mobile, and accessibility journeys cover the interaction. The offer remains
   unavailable until the nine Personal-runtime gates below are complete.
+- Slice F optional-provider composition: `OC_RUNTIME_PROFILE=personal` now
+  selects provider-neutral unavailable adapters before optional modules are
+  imported. The resulting OC App object graph contains no resident Agent,
+  Omnigent Hands provider, Prefect control/probe, Schedule provider, or Team
+  collaborator; public GitHub/MCP/npm Expert discovery remains. A fresh-process
+  test proves neither `hermes` nor `prefect` enters `sys.modules`, while the
+  existing operator profile and focused domain regressions remain green. The
+  separate Personal dependency lock and immutable-image build evidence remain
+  a publication blocker.
 
 ## 2. Current-state inventory
 

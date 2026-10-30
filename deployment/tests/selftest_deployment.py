@@ -285,7 +285,7 @@ def main() -> int:
         }
         runtime_release_gate = runtime_gate(ROOT)
         assert runtime_release_gate["release_allowed"] is False
-        assert "optional-provider-decoupling" in runtime_release_gate["blockers"]
+        assert "personal-dependency-lock" in runtime_release_gate["blockers"]
         assert "omnigent-server" in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
         forbidden_runtime_root = root / "forbidden-runtime-selection"

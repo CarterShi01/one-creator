@@ -38,6 +38,8 @@ class ResidentAssistantApplication:
     async def capabilities(self) -> dict:
         self._actor()
         value = await self._provider(self.provider.capabilities)
+        if isinstance(value, dict) and value.get("availability") == "unavailable":
+            return {"ok": True, "resident": False, "capabilities": value}
         return {
             "ok": True,
             "resident": True,

@@ -57,18 +57,15 @@ from ..modules.team.providers.capability_checks import CapabilityCheckers
 from ..modules.team.providers.capability_registry import (
     CapabilityExecutionAdapter, CapabilityExecutionRegistry,
 )
-from hermes.instances.team.client import TeamHermesClient
-from hermes.instances.information.client import InformationHermesClient
-from hermes.instances.notebook.client import NotebookHermesClient
-from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
+from ..modules.schedule.adapters.filesystem import FileScheduleOwnership
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.plan import PlanAccess
-from ..modules.resident.adapters import (
-    HermesResidentProvider, SqlResidentReportRepository,
+from ..modules.resident.adapters.reports import SqlResidentReportRepository
+from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from ..modules.assistant.adapters import HermesResidentAssistantProvider, SqlAssistantSessionBindings
+from ..modules.assistant.adapters.session_bindings import SqlAssistantSessionBindings
 from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
 from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
 from ..modules.distribution.adapters import (
@@ -122,7 +119,6 @@ from automation import (
     TaskExecutionApplication,
     TaskAutomationApplication,
 )
-from automation.prefect_control import PrefectAttemptControl
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -137,6 +133,13 @@ from .access_administration import ProjectAccessAdministration, TenantAccessAdmi
 from ..platform.connectors.agent_gateway import (
     ExternalToolsProjection, ExternalToolStatusRegistry,
 )
+from .optional_providers import (
+    UnavailableAssistantProvider,
+    UnavailableScheduleProvider,
+    UnavailableTeamCollaborator,
+    unavailable_runtime_probe,
+)
+from .runtime_profile import selected_runtime_profile
 
 
 class ApplicationServices:
@@ -146,6 +149,14 @@ class ApplicationServices:
     have no transport lifecycle of their own; outbound connections live on the
     separate :class:`OcApplicationRuntime` handle.
     """
+
+    @staticmethod
+    def _operator_information_processor():
+        # Keep the optional Agent implementation out of the Personal import
+        # graph as well as its running object graph.
+        from hermes.instances.information.client import InformationHermesClient
+        return InformationHermesClient()
+
     def __init__(self, *, goal_db_path: str | Path | None = None,
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
@@ -178,6 +189,8 @@ class ApplicationServices:
         self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
+        self.runtime_profile = selected_runtime_profile()
+        personal = self.runtime_profile == "personal"
         catalog, self.storage_runtime = configure_storage(
             path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,
         )
@@ -297,18 +310,24 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        team_hermes = TeamHermesClient()
+        if personal:
+            team_collaborator = UnavailableTeamCollaborator()
+        else:
+            from hermes.instances.team.client import TeamHermesClient
+            team_collaborator = TeamHermesClient()
         team_executions = CapabilityExecutionRegistry()
-        team_executions.register(CapabilityExecutionAdapter(
-            provider_id="team-hermes", label="Team Hermes", version="native-v1",
-            operations=frozenset({"team.collaborate"}),
-            input_kinds=frozenset({"team-construction"}),
-            target_runtime="isolated-team-hermes",
-            start=lambda command: team_hermes.start_turn(**command),
-            status=team_hermes.run, result=team_hermes.run, cancel=team_hermes.stop,
-            availability=team_hermes.availability,
-            authority_ceiling="propose",
-        ))
+        if not personal:
+            team_executions.register(CapabilityExecutionAdapter(
+                provider_id="team-hermes", label="Team Hermes", version="native-v1",
+                operations=frozenset({"team.collaborate"}),
+                input_kinds=frozenset({"team-construction"}),
+                target_runtime="isolated-team-hermes",
+                start=lambda command: team_collaborator.start_turn(**command),
+                status=team_collaborator.run, result=team_collaborator.run,
+                cancel=team_collaborator.stop,
+                availability=team_collaborator.availability,
+                authority_ceiling="propose",
+            ))
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
             team=self.team_api,
@@ -323,12 +342,15 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
-            collaborator=team_hermes,
+            collaborator=team_collaborator,
             executions=team_executions,
         )
         self.team_ops_api.acquisition = TeamAcquisition(
             repository=AcquisitionRepository(factory=self.relational, session=team_session),
-            sources=DiscoverySources(hermes=team_hermes), checkers=CapabilityCheckers(), team=self.team_api,
+            sources=DiscoverySources(
+                hermes=team_collaborator, include_hermes_hub=not personal,
+            ),
+            checkers=CapabilityCheckers(), team=self.team_api,
             actor=self.team_ops_api.actor, clock=self.clock,
         )
         project_declarations.configure_team_view(self.team_api)
@@ -409,7 +431,7 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
-            processor=InformationHermesClient(),
+            processor=(None if personal else self._operator_information_processor()),
             catalog=InformationConnectionCatalog(),
             uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
             authorize=lambda action: self._authorize_tenant_resource(
@@ -495,7 +517,11 @@ class ApplicationServices:
                 action, "operations.deployed-unit-health",
             ),
         )
-        self.hands_provider = configured_hands_provider()
+        if personal:
+            from hands.providers.omnigent import DisabledHandsProvider
+            self.hands_provider = DisabledHandsProvider()
+        else:
+            self.hands_provider = configured_hands_provider()
         self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
         self.hands_repository = ObjectDbHandsRepository(factory=self.relational)
         self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
@@ -572,11 +598,16 @@ class ApplicationServices:
             access_authorize=self._authorize_project_access,
         )
         self.automation_repository = AutomationAttemptRepository(factory=self.relational)
-        prefect_control = PrefectAttemptControl()
+        prefect_control = None
+        if not personal:
+            from automation.prefect_control import PrefectAttemptControl
+            prefect_control = PrefectAttemptControl()
         self.automation_api = TaskAutomationApplication(
             self.work_api, self.task_sessions_api, self.automation_repository,
-            clock=self.clock, suspend_flow=prefect_control.suspend,
-            resume_flow=prefect_control.resume, cancel_flow=prefect_control.cancel,
+            clock=self.clock,
+            suspend_flow=(prefect_control.suspend if prefect_control else None),
+            resume_flow=(prefect_control.resume if prefect_control else None),
+            cancel_flow=(prefect_control.cancel if prefect_control else None),
             audit=self._audit_automation_attempt_control,
         )
         self.hands_api = HandsApplication(
@@ -598,7 +629,10 @@ class ApplicationServices:
             self.automation_control_api, self.project_workspace_api,
             self.hands_repository, self.hands_provider,
             self.task_sessions_repository, self.automation_repository,
-            prefect_probe=PrefectRuntimeProbe(clock=self.clock), clock=self.clock,
+            prefect_probe=(
+                unavailable_runtime_probe(self.clock)
+                if personal else PrefectRuntimeProbe(clock=self.clock)
+            ),
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             project_allows_new_sessions=lambda slug: (
                 (row := self.project_repository.project(slug)) is not None
@@ -614,8 +648,12 @@ class ApplicationServices:
             runtime_center=self.runtime_center_api, clock=self.clock,
         )
         self.plan_api = PlanAccess.from_environment()
+        schedule_provider = UnavailableScheduleProvider()
+        if not personal:
+            from ..modules.schedule.adapters.hermes import HermesScheduleProvider
+            schedule_provider = HermesScheduleProvider()
         self.schedule_api = ScheduleApplication(
-            HermesScheduleProvider(),
+            schedule_provider,
             FileScheduleOwnership(factory=self.relational),
             actor=lambda: ScheduleActor(
                 principal_id=self.caller().principal_id,
@@ -624,7 +662,6 @@ class ApplicationServices:
             ),
             capability=self.plan_api.decision,
         )
-        hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
             (f"resident-provider://{item.provider_id}", principal_id)
@@ -640,22 +677,34 @@ class ApplicationServices:
             self.resident_report_repository, clock=self.clock,
             declarations=reported_declarations,
         )
-        self.resident_api = ResidentApplication((
-            ResidentProviderRegistration(
+        resident_registrations = [item.registration for item in reported]
+        if not personal:
+            from ..modules.resident.adapters.hermes import HermesResidentProvider
+            hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
+            resident_registrations.insert(0, ResidentProviderRegistration(
                 descriptor=hermes_resident,
                 automations=hermes_resident,
                 connections=hermes_resident,
-            ),
-            *(item.registration for item in reported),
-        ), clock=self.clock, reports=self.resident_report_repository,
+            ))
+        self.resident_api = ResidentApplication(
+            resident_registrations, clock=self.clock, reports=self.resident_report_repository,
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
         assistant_bindings = (
             SqlAssistantSessionBindings(factory=self.relational)
             if self._authorization_enforced else None
         )
+        assistant_provider = UnavailableAssistantProvider()
+        notebook_assistant_provider = UnavailableAssistantProvider()
+        if not personal:
+            from ..modules.assistant.adapters.hermes import HermesResidentAssistantProvider
+            from hermes.instances.notebook.client import NotebookHermesClient
+            assistant_provider = HermesResidentAssistantProvider()
+            notebook_assistant_provider = HermesResidentAssistantProvider(
+                client_factory=NotebookHermesClient,
+            )
         self.assistant_api = ResidentAssistantApplication(
-            HermesResidentAssistantProvider(),
+            assistant_provider,
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,
@@ -663,7 +712,7 @@ class ApplicationServices:
                 tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
             bindings=assistant_bindings,
-            provider_id="resident-hermes",
+            provider_id="resident-hermes" if not personal else "external-agent",
             clock=self.clock,
         )
         # Speech wraps the text conversation boundary; it never replaces or
@@ -676,7 +725,7 @@ class ApplicationServices:
             ),
         )
         self.notebook_assistant_api = ResidentAssistantApplication(
-            HermesResidentAssistantProvider(client_factory=NotebookHermesClient),
+            notebook_assistant_provider,
             actor=lambda: AssistantActor(
                 ref=self.caller().ref,
                 founder=self.caller().founder,
@@ -684,12 +733,12 @@ class ApplicationServices:
                 tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
             bindings=assistant_bindings,
-            provider_id="notebook-hermes",
+            provider_id="notebook-hermes" if not personal else "external-agent",
             clock=self.clock,
         )
         self.team_ops_api.learning = TeamLearning(
             repository=LearningRepository(factory=self.relational),
-            sessions=self.assistant_api, scheduler=team_hermes,
+            sessions=self.assistant_api, scheduler=team_collaborator,
             constructions=self.team_ops_api,
             actor=self.team_ops_api.actor, clock=self.clock,
             authorize=self.team_api.require_tenant,

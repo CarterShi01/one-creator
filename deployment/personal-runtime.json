@@ -52,8 +52,8 @@
       "reason": "the current image expects repository source bind mounts and core-only generated projections"
     },
     {
-      "id": "optional-provider-decoupling",
-      "reason": "OC App currently declares hard runtime dependencies on Omnigent, Prefect and resident Hermes"
+      "id": "personal-dependency-lock",
+      "reason": "the Personal composition excludes Omnigent, Prefect and resident Agent imports, but its dedicated image dependency lock and no-optional-SDK build proof are not published yet"
     },
     {
       "id": "same-instance-cockpit",

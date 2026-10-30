@@ -18,13 +18,15 @@ from .registry import DiscoverySourceAdapter, DiscoverySourceRegistry
 
 class DiscoverySources:
     def __init__(self, *, hub_python: str | None = None, hub_root: str | None = None,
-                 hermes=None, registry: DiscoverySourceRegistry | None = None):
+                 hermes=None, registry: DiscoverySourceRegistry | None = None,
+                 include_hermes_hub: bool = True):
         self.hub_root = hub_root or os.environ.get("OC_TEAM_HUB_ROOT", "")
         self.hub_python = hub_python or os.environ.get("OC_TEAM_HUB_PYTHON", "")
-        if hermes is None:
+        if hermes is None and include_hermes_hub:
             from hermes.instances.team.client import TeamHermesClient
             hermes = TeamHermesClient()
         self.hermes = hermes
+        self.include_hermes_hub = bool(include_hermes_hub)
         self.registry = registry or DiscoverySourceRegistry()
         if registry is None:
             self._register_defaults()
@@ -33,17 +35,22 @@ class DiscoverySources:
         hub_status = lambda: ("ready" if (self.hub_python and self.hub_root)
                               or self.hermes.descriptor()["status"] == "configured"
                               else "unavailable")
-        for adapter in (
+        adapters = [
             DiscoverySourceAdapter("team-curated", "团队已有收集", self._search_curated, None),
             DiscoverySourceAdapter("mcp-registry", "MCP Registry", self._search_mcp, self._resolve_mcp),
             DiscoverySourceAdapter("github", "GitHub", self._search_github,
                                    self._resolve_public,
                                    resolve_component=self._resolve_public_component),
             DiscoverySourceAdapter("npm-registry", "npm Registry", self._search_npm, self._resolve_npm),
-            DiscoverySourceAdapter("hermes-hub", "Hermes Skills Hub", self._search_hub, self._resolve_hub, hub_status),
             DiscoverySourceAdapter("url", "公开链接", None, self._resolve_public,
                                    resolve_component=self._resolve_public_component),
-        ):
+        ]
+        if self.include_hermes_hub:
+            adapters.insert(-1, DiscoverySourceAdapter(
+                "hermes-hub", "Hermes Skills Hub", self._search_hub,
+                self._resolve_hub, hub_status,
+            ))
+        for adapter in adapters:
             self.registry.register(adapter)
 
     def descriptors(self) -> list[dict]:

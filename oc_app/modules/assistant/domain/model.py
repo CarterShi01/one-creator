@@ -100,7 +100,7 @@ def require_resident_capabilities(value: object) -> dict:
     missing = [name for name in required if feature_map.get(name) is not True]
     if missing:
         raise AssistantCapabilityMissing(
-            "Resident Hermes is missing required capabilities: " + ", ".join(missing)
+            "Resident provider is missing required capabilities: " + ", ".join(missing)
         )
     return row
 

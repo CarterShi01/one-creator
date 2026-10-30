@@ -47,6 +47,9 @@ Experts 和 MCP 的完整单人闭环，再按需连接外部 Agent runtime、�
 
 1. 构建 repo-less OC App 镜像：复制运行源码、固定全部依赖和 Contexture 版本，禁止生产 bind mount。
 2. 为高级 provider 增加显式 unavailable adapter；基础路由不得在 bootstrap 时创建 Prefect/Omnigent client。
+   **组合根已完成**：`OC_RUNTIME_PROFILE=personal` 不导入 Hermes/Prefect SDK，Hands、Schedule、Resident、
+   Assistant、Team collaborator 和自动化探针都返回 provider-neutral unavailable；公开镜像仍须用独立依赖锁
+   构建并证明制品中不存在这些可选 SDK，故 release gate 继续保持 blocked。
 3. 构建同实例 Cockpit edge：本机只监听 loopback；远程只暴露 443；内部 OC App/MCP 端口不公开。
 4. 把现有 Account owner identity bootstrap 随 Personal 镜像发布：初始化并激活空 owned-storage authority；
    Deployment 已提供 dry-first `owner-identity`，预授权首个 Owner 邮箱后进入统一 WorkOS 登录，不创建本地密码。
