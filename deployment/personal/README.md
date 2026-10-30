@@ -31,8 +31,14 @@ It is a product release boundary, not an operator checkout:
 - `deployment/personal_maintenance.py` stops that exact five-service set for a
   backup, accepts only clean exit-code-zero observations, and resumes it through
   Compose health before the backup operation can report success;
-- the signed multi-architecture release manifest and public installer remain
-  the next release artifacts assembled from these inputs.
+- `deployment/build_personal_release.py` copies only the reviewed Compose/config
+  inputs, requires the exact five digest-pinned images, emits the portable
+  manifest and validates it again through the consumer before signing;
+- `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
+  It builds amd64/arm64 OC App, Panel and edge images with SBOM/provenance,
+  assembles and keylessly signs the release, attests its archive, and retains a
+  candidate. The first green run, official-host publication and standalone
+  installer remain release gates.
 
 Deployment owns installation, update, health, backup, restore and Instance
 pairing. Distribution starts only after the Instance is ready and connects an

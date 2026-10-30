@@ -39,6 +39,11 @@ from deployment.backup import (
     backup_plan,
     execute_backup,
 )
+from deployment.build_personal_release import (
+    BUILD_RESULT_SCHEMA,
+    PersonalReleaseBuildError,
+    build_personal_release,
+)
 from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
@@ -1738,6 +1743,36 @@ def main() -> int:
                 image["name"]: image["reference"]
                 for image in personal_release.images
             }
+            built_release_root = root / "built-personal-release"
+            built_release = build_personal_release(
+                built_release_root,
+                version="2.1.0",
+                created_at="2026-10-31T08:00:00Z",
+                recovery_tested_at="2026-10-31T07:30:00Z",
+                images=personal_images,
+            )
+            assert built_release["schema"] == BUILD_RESULT_SCHEMA
+            assert built_release["ok"] is True
+            assert built_release["signed"] is False
+            assert built_release["image_count"] == 5
+            assembled_release = load_release(built_release_root)
+            assert assembled_release.version == "2.1.0"
+            assert {row["name"] for row in assembled_release.images} == set(personal_images)
+            try:
+                build_personal_release(
+                    root / "unsafe-built-personal-release",
+                    version="2.1.0",
+                    created_at="2026-10-31T08:00:00Z",
+                    recovery_tested_at="2026-10-31T07:30:00Z",
+                    images={
+                        **personal_images,
+                        "oc-app": "ghcr.io/contextoctopus/hermes@sha256:" + "f" * 64,
+                    },
+                )
+            except PersonalReleaseBuildError:
+                assert not (root / "unsafe-built-personal-release").exists()
+            else:
+                raise AssertionError("resident Hermes image entered a Personal release")
             personal_model = {
                 "services": {
                     name: {

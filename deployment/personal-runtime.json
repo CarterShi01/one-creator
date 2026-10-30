@@ -65,7 +65,7 @@
     },
     {
       "id": "release-ci",
-      "reason": "multi-architecture images, SBOM, provenance, Sigstore bundle and published manifest are not yet produced"
+      "reason": "the fixed master release workflow and manifest builder are implemented, but the first green multi-architecture SBOM/provenance/Sigstore run, official-host publication and standalone installer are not yet produced"
     }
   ]
 }

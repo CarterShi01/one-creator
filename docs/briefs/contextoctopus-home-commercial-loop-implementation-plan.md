@@ -130,6 +130,14 @@ not a claim that the blocked Personal runtime is published:
   returning. Failure evidence cannot unlock update. A real Docker 29.6.1 /
   Compose 5.2.0 isolated drill proved paused-and-drained → resumed and cleaned
   its fixed project afterward.
+- Slice F release candidate contract: the expected fixed
+  `.github/workflows/release.yml@refs/heads/master` Sigstore identity now exists.
+  Its manual master-only job runs deployment gates, builds amd64/arm64 OC App,
+  Panel and edge images with SBOM and provenance, assembles the exact five-image
+  manifest, validates it through the installer-side parser, signs `release.json`
+  keylessly, attests the archive and retains it for official-host publication.
+  No publication claim is made until that workflow completes and an installer
+  plus immutable URLs are served from the configured official release host.
 
 ## 2. Current-state inventory
 
@@ -282,7 +290,8 @@ Deliver in the existing Deployment order, without weakening its current gates:
    derivation and automatic claim registration complete; browser form plus the
    packaged wrapper that opens and finishes the claim remain;
 6. writer maintenance adapter complete; restore business probes/cutover remain;
-7. multi-architecture release, SBOM, provenance, fixed-workflow Sigstore bundle;
+7. multi-architecture release workflow, manifest and signing contract complete;
+   first green run and official publication remain;
 8. public bounded installer and first-boot service;
 9. identical three-placement install/claim/connect/restart/backup/restore/update
    drills.
