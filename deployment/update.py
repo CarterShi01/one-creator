@@ -13,7 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
-from deployment.config import load_config, runtime_owned_environment, write_environment
+from deployment.config import (
+    is_full_personal_release,
+    load_config,
+    release_owned_environment,
+    runtime_owned_environment,
+    write_environment,
+)
 from deployment.executor import (
     InstallError,
     Probe,
@@ -34,6 +40,8 @@ from deployment.instance import (
 from deployment.lifecycle import STATE_SCHEMA, plan_update
 from deployment.model import build_plan
 from deployment.platforms import current_architecture
+from deployment.pairing import ensure_instance_identity
+from deployment.personal_first_run import load_personal_secrets
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -197,12 +205,24 @@ def execute_update(
             instance_root / "config" / "instance.json",
             target,
         )
+        identity = ensure_instance_identity(instance_root)
         write_environment(
             instance_root / "config" / "runtime.env",
             {
                 **user_environment,
-                **runtime_owned_environment(instance_root),
+                **release_owned_environment(target),
+                **(
+                    load_personal_secrets(instance_root)
+                    if is_full_personal_release(target)
+                    else {}
+                ),
+                **runtime_owned_environment(
+                    instance_root,
+                    instance_id=instance["instance_id"],
+                    instance_key_thumbprint=identity["public_key_thumbprint"],
+                ),
             },
+            replace=True,
             apply=True,
         )
         placement = build_plan(instance["target"], instance_root)

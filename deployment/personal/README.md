@@ -13,10 +13,17 @@ It is a product release boundary, not an operator checkout:
   approved remote HTTPS ingress remains a separate release gate;
 - `requirements.in` lists exact direct Python dependencies and
   `requirements.lock` closes their transitive hashes;
+- `config.schema.json` keeps user input to placement-derived public settings
+  and one OpenAI-compatible embedding provider. Instance service credentials
+  are generated locally and cannot be supplied by the user;
 - the tracked Contexture source lock and patch are materialized before the
   image build; the Dockerfile accepts only that content-addressed path;
-- the Personal Compose, configuration schema, first-run storage operation and
-  signed release manifest are the next release artifacts assembled here.
+- `deployment/personal_first_run.py` creates the closed bind-source layout,
+  stable mode-0600 Instance credentials and rendered OpenViking configuration.
+  The installer then runs fixed SQL and content-provider initialization
+  commands from the verified OC App image before starting the full stack;
+- the signed multi-architecture release manifest and public installer remain
+  the next release artifacts assembled from these inputs.
 
 Deployment owns installation, update, health, backup, restore and Instance
 pairing. Distribution starts only after the Instance is ready and connects an

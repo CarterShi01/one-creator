@@ -89,8 +89,17 @@ not a claim that the blocked Personal runtime is published:
   to official Home, and routes `/cockpit`, `/api` and the Distribution-owned
   `/mcp` surface through one non-root edge. Clean remote builds produced a
   62.8 MB Panel and 24.9 MB edge; static UI, custody redirect, CSP and edge
-  health passed a real container smoke. Provider onboarding, first-run storage
-  and remote HTTPS remain independent blockers.
+  health passed a real container smoke. Provider onboarding, live first-run
+  acceptance and remote HTTPS remain independent blockers.
+- Slice F first-run authority: the installer now derives verified image
+  references and Instance identity before Compose, creates the closed data
+  layout, generates four local-only service credentials, validates one
+  provider setup and renders a private OpenViking config. It executes explicit
+  SQL init/activation and content-provider init/binding before the five-service
+  start. Failure preserves data and tears down containers; a retry reuses the
+  same identity and credentials. Offline tests cover malformed provider input,
+  secret non-disclosure, command order and a failed-binding retry. The product
+  onboarding screen and a real provider-backed drill remain open.
 
 ## 2. Current-state inventory
 
@@ -237,7 +246,9 @@ Deliver in the existing Deployment order, without weakening its current gates:
 2. optional unavailable adapters for Prefect/Omnigent/provider depth;
 3. same-instance Cockpit edge with local loopback and remote HTTPS profiles;
 4. empty owned-storage activation and first Owner claim integration;
-5. digest-pinned Kanboard and private OpenViking configuration;
+5. digest-pinned Kanboard and private OpenViking configuration — runtime
+   preparation and fixed first-run operations complete; onboarding UI and live
+   provider drill remain;
 6. writer maintenance adapter and restore business probes/cutover;
 7. multi-architecture release, SBOM, provenance, fixed-workflow Sigstore bundle;
 8. public bounded installer and first-boot service;

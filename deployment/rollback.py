@@ -14,7 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
-from deployment.config import load_config, runtime_owned_environment, write_environment
+from deployment.config import (
+    is_full_personal_release,
+    load_config,
+    release_owned_environment,
+    runtime_owned_environment,
+    write_environment,
+)
 from deployment.docker_environment import local_docker_environment
 from deployment.executor import InstallError, validate_compose_model
 from deployment.instance import (
@@ -26,6 +32,8 @@ from deployment.instance import (
 )
 from deployment.model import build_plan
 from deployment.platforms import current_architecture
+from deployment.pairing import ensure_instance_identity
+from deployment.personal_first_run import load_personal_secrets
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -191,12 +199,24 @@ def execute_rollback(
             raise RollbackError("previous-release-does-not-support-host-architecture")
 
         user_environment = load_config(instance_root / "config" / "instance.json", previous)
+        identity = ensure_instance_identity(instance_root)
         write_environment(
             instance_root / "config" / "runtime.env",
             {
                 **user_environment,
-                **runtime_owned_environment(instance_root),
+                **release_owned_environment(previous),
+                **(
+                    load_personal_secrets(instance_root)
+                    if is_full_personal_release(previous)
+                    else {}
+                ),
+                **runtime_owned_environment(
+                    instance_root,
+                    instance_id=instance["instance_id"],
+                    instance_key_thumbprint=identity["public_key_thumbprint"],
+                ),
             },
+            replace=True,
             apply=True,
         )
         placement = build_plan(instance["target"], instance_root)

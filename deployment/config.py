@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import stat
 from pathlib import Path
 from typing import Any
@@ -19,12 +20,24 @@ _DENIED_NAMES = frozenset({"HOME", "PATH", "PYTHONPATH", "PYTHONHOME"})
 RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_CONFIG_ROOT",
     "CONTEXTOCTOPUS_DATA_ROOT",
+    "CONTEXTOCTOPUS_EDGE_IMAGE",
+    "CONTEXTOCTOPUS_INSTANCE_ID",
+    "CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT",
     "CONTEXTOCTOPUS_INSTANCE_ROOT",
+    "CONTEXTOCTOPUS_OC_APP_IMAGE",
+    "CONTEXTOCTOPUS_PANEL_IMAGE",
+    "CONTEXTOCTOPUS_RUNTIME_GID",
+    "CONTEXTOCTOPUS_RUNTIME_UID",
+    "OC_ACCOUNT_SESSION_SECRET",
+    "OC_IDENTITY_ASSERTION_SECRET",
+    "OC_KANBOARD_API_TOKEN",
+    "OC_OPENVIKING_API_KEY",
     "OC_PLAN_ENFORCED",
     "OC_PLAN_AUTO_REFRESH",
 })
 _DENIED_PREFIXES = ("COMPOSE_", "DOCKER_")
 _MAX_CONFIG_BYTES = 1024 * 1024
+PERSONAL_IMAGE_NAMES = frozenset({"edge", "panel", "oc-app", "kanboard", "openviking"})
 
 
 class ConfigError(ValueError):
@@ -82,15 +95,43 @@ def load_config(path: Path, release: Release) -> dict[str, str]:
     return environment
 
 
-def runtime_owned_environment(instance_root: Path) -> dict[str, str]:
+def runtime_owned_environment(
+    instance_root: Path,
+    *,
+    instance_id: str,
+    instance_key_thumbprint: str,
+) -> dict[str, str]:
     """Render product-owned values identically across install/update/rollback."""
     return {
         "CONTEXTOCTOPUS_CONFIG_ROOT": str(instance_root / "config"),
         "CONTEXTOCTOPUS_DATA_ROOT": str(instance_root / "data"),
+        "CONTEXTOCTOPUS_INSTANCE_ID": instance_id,
+        "CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT": instance_key_thumbprint,
         "CONTEXTOCTOPUS_INSTANCE_ROOT": str(instance_root),
+        "CONTEXTOCTOPUS_RUNTIME_GID": str(os.getegid()),
+        "CONTEXTOCTOPUS_RUNTIME_UID": str(os.geteuid()),
         "OC_PLAN_ENFORCED": "1",
         "OC_PLAN_AUTO_REFRESH": "1",
     }
+
+
+def release_owned_environment(release: Release) -> dict[str, str]:
+    """Derive immutable image inputs from the verified release, never user input."""
+    names = {
+        "edge": "CONTEXTOCTOPUS_EDGE_IMAGE",
+        "oc-app": "CONTEXTOCTOPUS_OC_APP_IMAGE",
+        "panel": "CONTEXTOCTOPUS_PANEL_IMAGE",
+    }
+    return {
+        names[image["name"]]: image["reference"]
+        for image in release.images
+        if image["name"] in names
+    }
+
+
+def is_full_personal_release(release: Release) -> bool:
+    """Identify the closed five-service Personal release contract."""
+    return {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
 
 
 def render_environment(environment: dict[str, str]) -> bytes:
@@ -110,6 +151,7 @@ def write_environment(
     path: Path,
     environment: dict[str, str],
     *,
+    replace: bool = False,
     apply: bool = False,
 ) -> None:
     if apply is not True:
@@ -121,14 +163,40 @@ def write_environment(
             existing = path.read_bytes()
         except OSError as error:
             raise ConfigError("existing environment file is unreadable") from error
-        if not (
+        safe_existing = (
             stat.S_ISREG(info.st_mode)
             and info.st_uid == os.geteuid()
             and info.st_nlink == 1
             and stat.S_IMODE(info.st_mode) == 0o600
-            and existing == payload
-        ):
+        )
+        if not safe_existing:
             raise ConfigError("existing environment file conflicts with requested configuration")
+        if existing == payload:
+            return
+        if not replace:
+            raise ConfigError("existing environment file conflicts with requested configuration")
+        temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            descriptor = os.open(temporary, flags, 0o600)
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            os.chmod(path, 0o600, follow_symlinks=False)
+            parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(parent)
+            finally:
+                os.close(parent)
+        except OSError as error:
+            raise ConfigError("environment file cannot be replaced") from error
+        finally:
+            if temporary.exists():
+                temporary.unlink()
         return
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):

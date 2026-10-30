@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from jsonschema import exceptions, validators
 
 _REPOSITORY = Path(__file__).resolve().parents[1]
 if str(_REPOSITORY) not in sys.path:
@@ -89,6 +90,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
     compose_file = root / "deployment" / "personal" / "compose.yaml"
+    config_schema_file = root / "deployment" / "personal" / "config.schema.json"
     lockfile = root / "deployment" / "personal" / "requirements.lock"
     source = dockerfile.read_text(encoding="utf-8")
     if f"ARG PYTHON_IMAGE={_BASE}" not in source:
@@ -120,6 +122,36 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     contaminated = sorted(set(packages) & _FORBIDDEN_PACKAGES)
     if contaminated:
         raise PersonalImageContractError("Personal dependency lock contains an optional provider")
+
+    try:
+        config_schema = json.loads(config_schema_file.read_text(encoding="utf-8"))
+        validator = validators.validator_for(config_schema)
+        validator.check_schema(config_schema)
+        user_environment = config_schema["properties"]["environment"]
+        required_input = set(user_environment["required"])
+        declared_input = set(user_environment["properties"])
+    except (
+        OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError,
+        exceptions.SchemaError,
+    ) as error:
+        raise PersonalImageContractError("Personal configuration schema is invalid") from error
+    if required_input != {
+        "OC_APP_ALLOWED_HOSTS",
+        "OC_COOKIE_SECURE",
+        "OC_EMBEDDING_API_BASE",
+        "OC_EMBEDDING_API_KEY",
+        "OC_EMBEDDING_DIMENSION",
+        "OC_EMBEDDING_MODEL",
+        "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64",
+        "OC_OFFICIAL_HOME_ORIGIN",
+        "OC_PRIVATE_PUBLIC_ORIGIN",
+    } or declared_input & {
+        "OC_ACCOUNT_SESSION_SECRET",
+        "OC_IDENTITY_ASSERTION_SECRET",
+        "OC_KANBOARD_API_TOKEN",
+        "OC_OPENVIKING_API_KEY",
+    }:
+        raise PersonalImageContractError("Personal configuration exposes installer-owned inputs")
 
     contexture = next(
         (item for item in load_locks("core") if item.id == "contexture"), None,
@@ -183,6 +215,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "optional_provider_packages": contaminated,
         "runtime_profile": "personal",
         "runtime_services": sorted(services),
+        "user_setup_field_count": len(required_input),
         "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},
         "user": "10001:10001",
     }

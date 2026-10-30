@@ -44,6 +44,7 @@ from deployment.config import (
     ConfigError,
     load_config,
     render_environment,
+    write_environment,
 )
 from deployment.diagnostics import DIAGNOSTICS_SCHEMA, diagnostics_report
 from deployment.docker_environment import local_docker_environment
@@ -85,6 +86,13 @@ from deployment.pairing import (
     refresh_activation,
 )
 from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
+from deployment.personal_first_run import (
+    OPENVIKING_CONFIG_FILE,
+    PERSONAL_SECRET_FILE,
+    PersonalPreparationError,
+    load_personal_secrets,
+    prepare_personal_runtime,
+)
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
     RuntimeSelectionError,
@@ -195,6 +203,65 @@ def _release(
     return release
 
 
+def _personal_release(root: Path) -> Path:
+    release = root / "personal-release"
+    release.mkdir()
+    compose = (ROOT / "deployment/personal/compose.yaml").read_bytes()
+    config_schema = (ROOT / "deployment/personal/config.schema.json").read_bytes()
+    (release / "compose.yaml").write_bytes(compose)
+    (release / "config.schema.json").write_bytes(config_schema)
+    images = [
+        {
+            "name": "edge",
+            "reference": "ghcr.io/contextoctopus/edge@sha256:" + "b" * 64,
+        },
+        {
+            "name": "panel",
+            "reference": "ghcr.io/contextoctopus/panel@sha256:" + "c" * 64,
+        },
+        {
+            "name": "oc-app",
+            "reference": "ghcr.io/contextoctopus/oc-app@sha256:" + "d" * 64,
+        },
+        {
+            "name": "kanboard",
+            "reference": "kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
+        },
+        {
+            "name": "openviking",
+            "reference": "ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
+        },
+    ]
+    manifest = {
+        "schema": "contextoctopus.release/1",
+        "product": "ContextOctopus",
+        "profile": "personal",
+        "version": "2.0.0",
+        "created_at": "2026-10-29T10:00:00Z",
+        "data_format": 1,
+        "architectures": ["amd64", "arm64"],
+        "compose": {"path": "compose.yaml", "sha256": _digest(compose)},
+        "config_schema": {"path": "config.schema.json", "sha256": _digest(config_schema)},
+        "images": images,
+        "probes": [{
+            "id": "product-edge-ready",
+            "url": "http://127.0.0.1:8787/healthz",
+            "statuses": [200],
+        }],
+        "recovery": {
+            "complete": True,
+            "owners": ["oc-owned", "openviking-content"],
+            "last_tested_at": "2026-10-29T09:00:00Z",
+        },
+    }
+    (release / "release.json").write_text(
+        json.dumps(manifest, sort_keys=True),
+        encoding="utf-8",
+    )
+    (release / "release.sigstore.json").write_text("{}", encoding="utf-8")
+    return release
+
+
 def _recovery_receipts(release):
     capture_run_id = "1" * 32
     capture = {
@@ -246,11 +313,78 @@ def main() -> int:
         "edge", "kanboard", "oc-app", "openviking", "panel",
     ]
     assert image_contract["optional_provider_packages"] == []
+    assert image_contract["user_setup_field_count"] == 9
     assert image_contract["dependency_count"] >= len(
         image_contract["direct_dependencies"],
     )
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
+        prepared_root = root / "prepared-instance"
+        initialize_instance(
+            prepared_root,
+            target="local",
+            instance_id="9" * 32,
+            created_at="2026-10-29T10:00:00Z",
+            apply=True,
+        )
+        personal_input = {
+            "OC_APP_ALLOWED_HOSTS": "127.0.0.1:8787,localhost:8787",
+            "OC_COOKIE_SECURE": "0",
+            "OC_EMBEDDING_API_BASE": "https://models.example.com/v1",
+            "OC_EMBEDDING_API_KEY": "fixture-embedding-credential",
+            "OC_EMBEDDING_DIMENSION": "1024",
+            "OC_EMBEDDING_MODEL": "fixture-embedding-model",
+            "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64": base64.b64encode(
+                Ed25519PrivateKey.generate().public_key().public_bytes(
+                    serialization.Encoding.PEM,
+                    serialization.PublicFormat.SubjectPublicKeyInfo,
+                ),
+            ).decode(),
+            "OC_OFFICIAL_HOME_ORIGIN": "https://contextoctopus.example",
+            "OC_PRIVATE_PUBLIC_ORIGIN": "http://127.0.0.1:8787",
+        }
+        prepared = prepare_personal_runtime(
+            prepared_root,
+            personal_input,
+            apply=True,
+        )
+        assert prepared == {
+            "schema": "contextoctopus.personal-preparation/1",
+            "prepared": True,
+            "secrets_created": True,
+            "openviking_config_created": True,
+            "directory_count": 6,
+        }
+        generated = load_personal_secrets(prepared_root)
+        assert set(generated) == {
+            "OC_ACCOUNT_SESSION_SECRET",
+            "OC_IDENTITY_ASSERTION_SECRET",
+            "OC_KANBOARD_API_TOKEN",
+            "OC_OPENVIKING_API_KEY",
+        }
+        assert all(len(value) >= 48 for value in generated.values())
+        assert (prepared_root / "config" / PERSONAL_SECRET_FILE).stat().st_mode & 0o777 == 0o600
+        openviking = json.loads(
+            (prepared_root / "config" / OPENVIKING_CONFIG_FILE).read_text(encoding="utf-8"),
+        )
+        assert openviking["server"]["root_api_key"] == generated["OC_OPENVIKING_API_KEY"]
+        assert openviking["embedding"]["dense"]["dimension"] == 1024
+        assert "vlm" not in openviking
+        repeated = prepare_personal_runtime(prepared_root, personal_input, apply=True)
+        assert repeated["secrets_created"] is False
+        assert repeated["openviking_config_created"] is False
+        assert load_personal_secrets(prepared_root) == generated
+        for unsafe_endpoint in (
+            "http://models.example.com/v1",
+            "https://credential@models.example.com/v1",
+        ):
+            conflicting = dict(personal_input, OC_EMBEDDING_API_BASE=unsafe_endpoint)
+            try:
+                prepare_personal_runtime(prepared_root, conflicting, apply=True)
+            except PersonalPreparationError:
+                pass
+            else:
+                raise AssertionError("unsafe embedding endpoint was accepted")
         assert validate_utc_timestamp(
             "2026-10-29T10:00:00.123456Z", "test_time",
         ).endswith("Z")
@@ -1252,6 +1386,22 @@ def main() -> int:
                 b'BACKSLASH="ends-with-backslash\\\\"\n'
                 b'DOUBLE_QUOTE="double\\"quote"\n'
             )
+            replacement_environment = root / "replace-runtime.env"
+            write_environment(replacement_environment, {"VALUE": "before"}, apply=True)
+            try:
+                write_environment(replacement_environment, {"VALUE": "after"}, apply=True)
+            except ConfigError:
+                pass
+            else:
+                raise AssertionError("runtime environment changed without replacement authority")
+            write_environment(
+                replacement_environment,
+                {"VALUE": "after"},
+                replace=True,
+                apply=True,
+            )
+            assert replacement_environment.read_bytes() == b'VALUE="after"\n'
+            assert replacement_environment.stat().st_mode & 0o777 == 0o600
             docker = root / "docker"
             docker.write_text("fixture", encoding="utf-8")
             docker.chmod(0o700)
@@ -1338,6 +1488,169 @@ def main() -> int:
             assert any("pull" in command for command in flattened_commands)
             assert any("up" in command for command in flattened_commands)
             assert not any("prune" in command or "build" in command for command in flattened_commands)
+
+            personal_release = load_release(_personal_release(root))
+            personal_signature = {
+                "schema": SIGNATURE_SCHEMA,
+                "verified": True,
+                "release_id": personal_release.release_id,
+                "manifest_sha256": personal_release.manifest_sha256,
+                "certificate_identity": CERTIFICATE_IDENTITY,
+                "certificate_issuer": CERTIFICATE_ISSUER,
+                "bundle_sha256": _digest(b"{}"),
+            }
+            personal_config = root / "personal-private-config.json"
+            personal_config.write_text(json.dumps({
+                "schema": CONFIG_SCHEMA,
+                "environment": personal_input,
+            }), encoding="utf-8")
+            personal_config.chmod(0o600)
+            personal_placement = build_plan("local", root / "personal-instance")
+            personal_doctor = {
+                "host_ready": True,
+                "target": "local",
+                "instance_root": str(personal_placement.instance_root),
+            }
+            personal_images = {
+                image["name"]: image["reference"]
+                for image in personal_release.images
+            }
+            personal_model = {
+                "services": {
+                    name: {
+                        "image": personal_images[name],
+                        **({
+                            "ports": [{
+                                "host_ip": "127.0.0.1",
+                                "published": "8787",
+                                "target": 8080,
+                            }],
+                        } if name == "edge" else {}),
+                    }
+                    for name in personal_images
+                },
+                "networks": {"private": {"external": False}},
+            }
+            personal_calls = []
+
+            def personal_runner(command, cwd):
+                personal_calls.append((tuple(command), cwd))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(personal_model))
+                return _done(command)
+
+            personal_receipt = execute_install(
+                personal_placement,
+                personal_doctor,
+                personal_release,
+                personal_signature,
+                private_config=personal_config,
+                instance_id="e" * 32,
+                installed_at="2026-10-29T11:30:00Z",
+                docker=docker,
+                runner=personal_runner,
+                probe=lambda item: item["id"] == "product-edge-ready",
+                apply=True,
+            )
+            assert personal_receipt["initialization"] == {
+                "required": True,
+                "phases": [
+                    {"id": "sql-schema", "ok": True},
+                    {"id": "sql-activation", "ok": True},
+                    {"id": "content-provider", "ok": True},
+                    {"id": "content-binding", "ok": True},
+                ],
+            }
+            personal_receipt_json = json.dumps(personal_receipt)
+            assert all(
+                secret not in personal_receipt_json
+                for secret in load_personal_secrets(personal_placement.instance_root).values()
+            )
+            personal_commands = [call[0] for call in personal_calls]
+            schema_index = next(
+                index for index, command in enumerate(personal_commands)
+                if "oc_app.hosts.cli.storage_sql" in command and "init" in command
+            )
+            activation_index = next(
+                index for index, command in enumerate(personal_commands)
+                if "oc_app.hosts.cli.storage_sql" in command and "activate" in command
+            )
+            provider_index = next(
+                index for index, command in enumerate(personal_commands)
+                if command[-1:] == ("openviking",) and "up" in command
+            )
+            binding_index = next(
+                index for index, command in enumerate(personal_commands)
+                if "storage.providers.openviking.operations" in command
+            )
+            assert schema_index < activation_index < provider_index < binding_index
+            personal_runtime = (
+                personal_placement.instance_root / "config/runtime.env"
+            ).read_text(encoding="utf-8")
+            assert personal_images["edge"] in personal_runtime
+            assert personal_images["panel"] in personal_runtime
+            assert personal_images["oc-app"] in personal_runtime
+            assert "OC_OPENVIKING_API_KEY" in personal_runtime
+            personal_canonical = json.loads(
+                (personal_placement.instance_root / "config/instance.json").read_text(encoding="utf-8"),
+            )
+            assert personal_canonical["environment"] == personal_input
+            assert not set(load_personal_secrets(personal_placement.instance_root)) & set(personal_input)
+
+            retry_placement = build_plan("local", root / "personal-retry-instance")
+            retry_doctor = {
+                "host_ready": True,
+                "target": "local",
+                "instance_root": str(retry_placement.instance_root),
+            }
+            retry_calls = []
+            fail_binding = [True]
+
+            def retry_runner(command, cwd):
+                retry_calls.append((tuple(command), cwd))
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(personal_model))
+                if "storage.providers.openviking.operations" in command and fail_binding[0]:
+                    fail_binding[0] = False
+                    return _done(command, returncode=2)
+                return _done(command)
+
+            try:
+                execute_install(
+                    retry_placement,
+                    retry_doctor,
+                    personal_release,
+                    personal_signature,
+                    private_config=personal_config,
+                    instance_id="f" * 32,
+                    installed_at="2026-10-29T11:45:00Z",
+                    docker=docker,
+                    runner=retry_runner,
+                    probe=lambda item: True,
+                    apply=True,
+                )
+            except InstallError as error:
+                assert str(error) == "personal-content-binding-failed"
+            else:
+                raise AssertionError("failed Personal content binding committed an install")
+            retry_secrets = load_personal_secrets(retry_placement.instance_root)
+            assert any(command[-1:] == ("down",) for command, _ in retry_calls)
+            assert not (retry_placement.instance_root / "releases/current").exists()
+            retried = execute_install(
+                retry_placement,
+                retry_doctor,
+                personal_release,
+                personal_signature,
+                private_config=personal_config,
+                instance_id="f" * 32,
+                installed_at="2026-10-29T11:45:00Z",
+                docker=docker,
+                runner=retry_runner,
+                probe=lambda item: True,
+                apply=True,
+            )
+            assert retried["ok"] is True
+            assert load_personal_secrets(retry_placement.instance_root) == retry_secrets
             status = instance_status(
                 local.instance_root,
                 docker=docker,

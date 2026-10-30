@@ -334,6 +334,14 @@ Hermes, Prefect, Omnigent or SkillOpt runtime. This resolves the OC App image
 and dependency-lock blockers, but does not make the complete Personal runtime
 publishable while the remaining machine-readable gates are present.
 
+The same boundary now includes the five-service Compose and closed user config
+schema. First-run creates all private bind sources and service credentials,
+then executes reviewed SQL activation and OpenViking binding commands from the
+pinned OC App image before the complete stack starts. Users never provide
+internal service secrets. The remaining provider blocker is the minimal
+**Connect model provider** onboarding and its live acceptance drill, not an
+implicit startup migration.
+
 The install engine and its dry-first CLI are implemented, but no public
 installer or release is advertised until an immutable, signed Personal release
 can be installed without a Git checkout. That release

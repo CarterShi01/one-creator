@@ -15,7 +15,9 @@ from typing import Any
 from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import (
     RUNTIME_OWNED_NAMES,
+    is_full_personal_release,
     load_config,
+    release_owned_environment,
     runtime_owned_environment,
     write_environment,
     write_private_config,
@@ -32,6 +34,8 @@ from deployment.instance import (
 from deployment.lifecycle import plan_install
 from deployment.model import DeploymentPlan
 from deployment.platforms import current_architecture
+from deployment.pairing import ensure_instance_identity
+from deployment.personal_first_run import load_personal_secrets, prepare_personal_runtime
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -249,8 +253,44 @@ def _install_owned(
     if pulled.returncode != 0:
         raise InstallError("compose-pull-failed")
     up_attempted = False
+    initialization = {"required": is_full_personal_release(staged_release), "phases": []}
     try:
         up_attempted = True
+        if initialization["required"]:
+            commands = (
+                (
+                    "sql-schema",
+                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
+                     "-m", "oc_app.hosts.cli.storage_sql", "init"),
+                ),
+                (
+                    "sql-activation",
+                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
+                     "-m", "oc_app.hosts.cli.storage_sql", "activate",
+                     "--storage-root", "/var/lib/contextoctopus/storage", "--mode", "fresh",
+                     "--source-digest", staged_release.manifest_sha256, "--approved"),
+                ),
+                (
+                    "content-provider",
+                    (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180", "openviking"),
+                ),
+                (
+                    "content-binding",
+                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
+                     "-m", "storage.providers.openviking.operations", "migrate",
+                     "--storage-root", "/var/lib/contextoctopus/storage", "--mode", "fresh"),
+                ),
+            )
+            for phase, command in commands:
+                result = _invoke(
+                    runner,
+                    command,
+                    staged_root,
+                    f"personal-{phase}-execution-failed",
+                )
+                if result.returncode != 0:
+                    raise InstallError(f"personal-{phase}-failed")
+                initialization["phases"].append({"id": phase, "ok": True})
         up = _invoke(
             runner,
             (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
@@ -288,6 +328,7 @@ def _install_owned(
         "signature_identity": signature.get("certificate_identity"),
         "signature_issuer": signature.get("certificate_issuer"),
         "compose": compose_evidence,
+        "initialization": initialization,
         "probes": probe_evidence,
         "release_pointer": {
             "current": pointer["current"],
@@ -345,10 +386,6 @@ def execute_install(
         raise InstallError("release-does-not-support-host-architecture")
 
     user_environment = load_config(private_config, release)
-    environment = {
-        **user_environment,
-        **runtime_owned_environment(placement.instance_root),
-    }
     initialize_instance(
         placement.instance_root,
         target=placement.target,
@@ -356,7 +393,24 @@ def execute_install(
         created_at=installed_at,
         apply=True,
     )
+    identity = ensure_instance_identity(placement.instance_root)
+    environment = {
+        **user_environment,
+        **release_owned_environment(release),
+        **runtime_owned_environment(
+            placement.instance_root,
+            instance_id=instance_id,
+            instance_key_thumbprint=identity["public_key_thumbprint"],
+        ),
+    }
     with maintenance_lock(placement.instance_root):
+        if is_full_personal_release(release):
+            prepare_personal_runtime(
+                placement.instance_root,
+                environment,
+                apply=True,
+            )
+            environment.update(load_personal_secrets(placement.instance_root))
         return _install_owned(
             placement,
             release,
