@@ -12,7 +12,6 @@ import hashlib
 import json
 import os
 import stat
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -20,19 +19,7 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-
-@dataclass(frozen=True, slots=True)
-class PlanDecision:
-    allowed: bool
-    capability: str
-    plan_id: str
-    state: str
-    reason: str
-    expires_at: str | None = None
-    offline_grace_until: str | None = None
-
-    def view(self) -> dict[str, Any]:
-        return asdict(self)
+from ..domain import PlanDecision
 
 
 def _b64url(value: bytes) -> str:

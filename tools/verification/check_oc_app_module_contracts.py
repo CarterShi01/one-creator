@@ -40,6 +40,7 @@ TEST_MODULES = (
     "check_notebook_domain",
     "check_mobile_voice_push",
     "check_operations_domain",
+    "check_plan_access",
     "check_system_roles",
     "check_tenant_access_administration",
     "check_project_domain",
