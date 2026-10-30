@@ -84,6 +84,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
 
     await test.step("C010 Project 树、标签视角和材料导航保持同一对象", async () => {
       await enter(page, "/?v=map&kind=projects", "项目");
+      await page.getByRole("searchbox", { name: "查找项目" }).fill("端到端验证闭环");
       const goalLink = page.getByRole("treeitem", { name: /端到端验证闭环/ });
       await expect(goalLink).toBeVisible();
       await goalLink.click();
