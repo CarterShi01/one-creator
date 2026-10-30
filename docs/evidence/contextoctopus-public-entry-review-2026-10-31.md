@@ -20,6 +20,9 @@ The existing fallback origin remains a safe unified product entrance:
   access all converge on the same hosted WorkOS AuthKit authorization flow;
 - the authorization page offers verified email plus Google, Microsoft, GitHub,
   and Apple. No local username/password form is reachable;
+- its `Sign up` path presents first name, last name and verified email plus the
+  same four identity providers, and retains the single official callback. The
+  review did not submit a registration;
 - the private invitation capability remains email preauthorization followed by
   this same identity flow. It is not a second authentication system;
 - desktop and a 390 x 844 mobile viewport both expose the same primary action.
