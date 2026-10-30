@@ -18,6 +18,7 @@ import {
   HOME_STATE_SCHEMA,
   HOME_STATE_SCHEMA_V1,
   HOME_STATE_SCHEMA_V2,
+  HOME_STATE_SCHEMA_V3,
   type HomeComponentId,
   type HomePlanId,
 } from "../../../contract/home.js";
@@ -116,6 +117,7 @@ function migrateV1(document: Record<string, unknown>): OfficialHomeState {
       activationStatus: "free",
       publicKeyPem: null,
       publicKeyThumbprint: null,
+      componentsRevision: 1,
     })) as unknown as OfficialHomeState["instances"],
     checkouts: [],
     billingEvents: [],
@@ -156,8 +158,53 @@ function migrateV2(document: Record<string, unknown>): OfficialHomeState {
     ...unsigned,
     schema: HOME_STATE_SCHEMA,
     revision: Number(document.revision) + 1,
+    instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
+      ...instance,
+      componentsRevision: 1,
+    })),
     claimChallenges: [],
     claims: [],
+  } as unknown as Omit<OfficialHomeState, "checksum">);
+}
+
+function migrateV3(document: Record<string, unknown>): OfficialHomeState {
+  const expected = [
+    "accounts", "activations", "billingEvents", "checkouts", "checksum",
+    "claimChallenges", "claims", "instances", "revision", "schema", "sessions",
+  ];
+  if (JSON.stringify(Object.keys(document).sort()) !== JSON.stringify(expected)
+      || document.schema !== HOME_STATE_SCHEMA_V3
+      || !Number.isSafeInteger(document.revision)
+      || !Array.isArray(document.accounts) || !Array.isArray(document.sessions)
+      || !Array.isArray(document.instances) || !Array.isArray(document.checkouts)
+      || !Array.isArray(document.billingEvents) || !Array.isArray(document.activations)
+      || !Array.isArray(document.claimChallenges) || !Array.isArray(document.claims)) {
+    throw new Error("invalid Home v3 state fields");
+  }
+  requireString(document.checksum, "v3 checksum", 64);
+  const unsigned = {
+    schema: document.schema,
+    revision: document.revision,
+    accounts: document.accounts,
+    sessions: document.sessions,
+    instances: document.instances,
+    checkouts: document.checkouts,
+    billingEvents: document.billingEvents,
+    activations: document.activations,
+    claimChallenges: document.claimChallenges,
+    claims: document.claims,
+  };
+  if (!/^[a-f0-9]{64}$/.test(document.checksum) || checksumValue(unsigned) !== document.checksum) {
+    throw new Error("Home state checksum mismatch");
+  }
+  return withChecksum({
+    ...unsigned,
+    schema: HOME_STATE_SCHEMA,
+    revision: Number(document.revision) + 1,
+    instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
+      ...instance,
+      componentsRevision: 1,
+    })),
   } as unknown as Omit<OfficialHomeState, "checksum">);
 }
 
@@ -250,6 +297,8 @@ function validate(document: unknown): OfficialHomeState {
         || !Array.isArray(components)
         || !components.every((item) => typeof item === "string" && COMPONENT_IDS.has(item as HomeComponentId))
         || !components.includes("core")
+        || new Set(components).size !== components.length
+        || !Number.isSafeInteger(instance.componentsRevision) || Number(instance.componentsRevision) < 1
         || typeof instance.primary !== "boolean"
         || (!keyPairAbsent && !keyPairPresent)
         || (instance.activationStatus === "ready" && !keyPairPresent)) {
@@ -452,6 +501,10 @@ function loadState(document: unknown): { readonly state: OfficialHomeState; read
   if (document && typeof document === "object" && !Array.isArray(document)
       && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V2) {
     return { state: validate(migrateV2(document as Record<string, unknown>)), migrated: true };
+  }
+  if (document && typeof document === "object" && !Array.isArray(document)
+      && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V3) {
+    return { state: validate(migrateV3(document as Record<string, unknown>)), migrated: true };
   }
   return { state: validate(document), migrated: false };
 }

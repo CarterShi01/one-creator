@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
-import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
+import type { HomeComponentId } from "@oc/contract/home";
+import { admissionApi, homeQueries, probeQueries, queryClient, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
 import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, M7AssistantSurface, NotebookSurface } from "@/surfaces";
@@ -10,7 +11,7 @@ import { PreferencesProvider, WorkspaceUiProvider, selectContextNavCollapsed, us
 import { SystemTopBar } from "@/app/chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
-import { activeDomain, activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
+import { activeDomain, activeNavigationLeaf, ALL_HOME_COMPONENTS, componentForSurface, navigationBranches, navigationBranchesFor, type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
 
@@ -67,20 +68,31 @@ function AppLink({ href, current, className, children, onNavigate }: {
   return <a href={href} className={className} aria-current={current ? "page" : undefined} onClick={follow}>{children}</a>;
 }
 
-function SurfaceWorkspace({ route, active }: {
+function SurfaceWorkspace({ route, active, enabledComponents }: {
   readonly route: RouteSnapshot;
   readonly active: DomainId;
+  readonly enabledComponents: ReadonlySet<HomeComponentId>;
 }) {
   const surface = resolveSurface(formatRoute(route));
   const domain = navigationBranches.find((item) => item.id === active) ?? navigationBranches[0]!;
   const item = activeNavigationLeaf(domain, surface.surfaceId);
   const title = item ? `${domain.label} / ${item.label}` : domain.label;
+  const requiredComponent = componentForSurface(surface.surfaceId);
   useEffect(() => {
     document.title = `${title} · ${PRODUCT_NAME}`;
     const restore = () => document.querySelector<HTMLElement>("[data-restoration-key='surface-title']")?.focus({ preventScroll: true });
     window.addEventListener("cockpit-focus-restoration", restore);
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [title]);
+  if (!enabledComponents.has(requiredComponent)) {
+    const componentName = requiredComponent === "expert_teams" ? "Expert Teams"
+      : requiredComponent === "projects" ? "Projects" : requiredComponent === "work" ? "Work" : "Core";
+    return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
+      <span>COMPONENT HIDDEN</span><h1>{componentName} is hidden on this Instance.</h1>
+      <p>Your data is still present. Enable the Component in Home to restore its navigation and return here.</p>
+      <a href="/app">Manage Components in Home</a>
+    </main>;
+  }
   const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");
   const isToday = surface.surfaceId === "today.attention";
   const isNotebook = surface.surfaceId === "notebook";
@@ -117,9 +129,9 @@ function MobileSheet({ label, onClose, children }: { readonly label: string; rea
   return <div className="oc-next-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div ref={panel} className="oc-next-mobile-sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div></div>;
 }
 
-function MobileNavigation({ active, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
-  const primary = navigationBranches.filter((item) => ["today", "chat", "automation", "workbench"].includes(item.id));
-  return <nav className="oc-next-mobile-nav" aria-label="手机主要导航">
+function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly branches: readonly NavigationBranch[]; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
+  const primary = branches.filter((item) => ["today", "chat", "automation", "workbench"].includes(item.id));
+  return <nav className="oc-next-mobile-nav" aria-label="手机主要导航" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, 1fr)` }}>
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><span>{item.label.slice(0, 1)}</span><small>{item.label}</small></AppLink>)}
     <button ref={moreButtonRef} type="button" aria-current={active === "space" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>
   </nav>;
@@ -128,6 +140,15 @@ function MobileNavigation({ active, moreOpen, onOpenMore, moreButtonRef }: { rea
 function ApplicationShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
   const surface = useCurrentSurface();
   const active = activeDomain(surface.route);
+  const officialHome = useQuery({ ...homeQueries.current(), retry: false });
+  const enabledComponents = useMemo(() => {
+    if (officialHome.data?.kind !== "ready") return new Set<HomeComponentId>(ALL_HOME_COMPONENTS);
+    const home = officialHome.data.home;
+    const instance = home.instances.find((candidate) => candidate.id === home.primary_instance_id)
+      ?? home.instances[0];
+    return new Set<HomeComponentId>(instance?.enabled_components ?? ALL_HOME_COMPONENTS);
+  }, [officialHome.data]);
+  const branches = useMemo(() => navigationBranchesFor(enabledComponents), [enabledComponents]);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -180,15 +201,15 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
     <F0ContextShell
       label={`${PRODUCT_NAME} 工作台应用壳`}
       systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountKind={accountKind} accountName={accountName} handbookHref={handbook.href} handbookTitle={handbook.title} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
-      navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} onNavigate={navigateFromTree} />}
+      navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={navigateFromTree} />}
       navigationCollapsed={navigationCollapsed}
-      workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} /></div>}
+      workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} /></div>}
       transientLayer={navigationOpen ? <MobileSheet label="业务导航" onClose={() => setNavigationOpen(false)}><div className="oc-next-context-sheet">
-        <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
-      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>空间与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
+        <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
+      </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><span>MORE / PRODUCT AREAS</span><strong>空间与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
     />
     <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>
-    <MobileNavigation active={active} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />
+    <MobileNavigation active={active} branches={branches} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />
   </>;
 }
 

@@ -310,7 +310,26 @@ Initial components:
 - `work` — on;
 - `expert_teams` — on.
 
-### 7.2 Mock billing
+### 7.2 Component preference
+
+Component choice is a per-Instance interface preference, not an entitlement,
+SKU, install/uninstall action, or data lifecycle operation. `core` is always
+enabled. Every update carries the last observed `components_revision`; stale
+updates fail with `409` and must be reviewed again.
+
+The first Cockpit projection is deliberately small:
+
+- `work` controls Today, Chat, Automation, and Workbench;
+- `projects` controls Projects, Notebook, and Architecture;
+- `expert_teams` controls Team;
+- System and lifecycle surfaces remain in `core`.
+
+Home and Cockpit read the same official projection. A hidden Component removes
+navigation only. A direct link remains recoverable and explains that data is
+still present, with one action back to Home. The official mutation cannot
+delete or rewrite any private Project, Work, Expert Team, or history record.
+
+### 7.3 Mock billing
 
 Mock billing is a replaceable adapter, not a special product path. It is
 enabled only by explicit server configuration and is visibly labelled
@@ -337,7 +356,7 @@ The future Stripe adapter creates Checkout/Portal sessions and translates
 verified webhook events into the same provider-neutral event contract. No
 private Instance code imports a Stripe SDK.
 
-### 7.3 Activation lease
+### 7.4 Activation lease
 
 The official service signs a short-lived lease bound to the Instance public key:
 
@@ -369,7 +388,7 @@ POST   /api/home/installations
 GET    /api/home/installations/:id
 POST   /api/home/claims/:code/accept
 GET    /api/home/instances/:id
-PATCH  /api/home/instances/:id/components
+POST   /api/home/instances/:id/components
 POST   /api/home/checkouts
 GET    /api/home/checkouts/:id
 POST   /api/home/checkouts/:id/complete-preview

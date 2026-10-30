@@ -68,6 +68,46 @@ test("one-time Instance claim stays out of request URLs and needs one ownership 
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("contextoctopus.pendingClaim"))).toBe(null);
 });
 
+test("Component preferences focus navigation without deleting or bundling Plan", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Manage" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keep only what you use." });
+  await expect(dialog.getByLabel("Core")).toBeChecked();
+  await expect(dialog.getByLabel("Core")).toBeDisabled();
+  await dialog.getByLabel("Work").uncheck();
+  await dialog.getByLabel("Expert Teams").uncheck();
+  await expect(dialog).toContainText("never deletes Projects, Work, Expert Teams, or history");
+  await expect(dialog).toContainText("Plan and Components are separate");
+  await dialog.getByRole("button", { name: "Save Component view" }).click();
+  await expect(page.getByText("Core · Projects")).toBeVisible();
+
+  await page.goto("/cockpit?v=map&kind=projects");
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  await expect(navigation.getByRole("link", { name: /消息/ })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: /团队/ })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: /空间/ })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: /系统/ })).toBeVisible();
+
+  await page.goto("/cockpit?v=workbench");
+  await expect(page.getByRole("heading", { name: "Work is hidden on this Instance." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Manage Components in Home" })).toHaveAttribute("href", "/app");
+});
+
+test("Space routes to Expert Teams when Projects is hidden", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Manage" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keep only what you use." });
+  await dialog.getByLabel("Projects").uncheck();
+  await dialog.getByLabel("Work").uncheck();
+  await dialog.getByRole("button", { name: "Save Component view" }).click();
+
+  await page.goto("/cockpit?v=onboarding");
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  await navigation.getByRole("link", { name: /空间/ }).click();
+  await expect(page).toHaveURL(/\?v=map&kind=team$/);
+  await expect(page.getByText("2 / 2 Roles").first()).toBeVisible();
+});
+
 test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });

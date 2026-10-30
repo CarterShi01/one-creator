@@ -29,7 +29,8 @@ import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachab
 import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
 import { homeCatalog } from "./home/catalog.js";
 import { ActivationSigner } from "./home/activation.js";
-import { HomeDomainError, PreviewBillingService } from "./home/billing.js";
+import { PreviewBillingService } from "./home/billing.js";
+import { HomeDomainError } from "./home/errors.js";
 import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
@@ -692,6 +693,33 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });
       try {
         return send(res, 200, HOME_BILLING.activation(account.id, activationRoute[1]));
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
+
+    const componentsRoute = path.match(
+      /^\/api\/home\/instances\/([A-Za-z0-9._~-]+)\/components$/,
+    );
+    if (req.method === "POST" && componentsRoute) {
+      if (!acceptHomeMutation(req, res)) return;
+      try {
+        const body = await readBody(req, 2 * 1024);
+        if (body == null || typeof body !== "object" || Array.isArray(body)) {
+          return send(res, 400, { error: "invalid_components", detail: "Component settings must be an object." });
+        }
+        const row = body as Record<string, unknown>;
+        if (Object.keys(row).some((key) => !["expected_revision", "enabled_components"].includes(key))
+            || typeof row.expected_revision !== "number" || !Array.isArray(row.enabled_components)
+            || !row.enabled_components.every((component) => typeof component === "string")) {
+          return send(res, 400, { error: "invalid_components", detail: "Component settings are incomplete." });
+        }
+        return send(res, 200, HOME.updateComponents(
+          account.id,
+          componentsRoute[1],
+          row.expected_revision,
+          row.enabled_components as ("core" | "projects" | "work" | "expert_teams")[],
+        ));
       } catch (error) {
         return sendHomeError(res, error);
       }

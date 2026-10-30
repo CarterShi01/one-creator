@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   HOME_API_SCHEMA,
+  type HomeComponentId,
   type HomeAccountView,
   type HomeInstanceView,
   type HomePlacement,
   type HomeView,
 } from "../../../contract/home.js";
-import { CATALOG_VERSION, DEFAULT_COMPONENTS } from "./catalog.js";
+import { CATALOG_VERSION, COMPONENT_IDS, DEFAULT_COMPONENTS } from "./catalog.js";
 import { publicKeyThumbprint } from "./activation.js";
+import { HomeDomainError } from "./errors.js";
 import type {
   HomeRepository,
   OfficialAccountRecord,
@@ -65,6 +67,7 @@ function instanceView(instance: OfficialInstanceRecord): HomeInstanceView {
     plan_id: instance.planId,
     activation_status: instance.activationStatus,
     enabled_components: instance.enabledComponents,
+    components_revision: instance.componentsRevision,
     primary: instance.primary,
   };
 }
@@ -200,11 +203,54 @@ export class HomeService {
         publicKeyPem,
         publicKeyThumbprint: thumbprint,
         enabledComponents: DEFAULT_COMPONENTS,
+        componentsRevision: 1,
         primary: !hasPrimary,
         createdAt: now,
         updatedAt: now,
       });
     });
+  }
+
+  updateComponents(
+    accountId: string,
+    instanceId: string,
+    expectedRevision: number,
+    enabledComponents: readonly HomeComponentId[],
+  ): HomeInstanceView {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+      throw new HomeDomainError(400, "invalid_components_revision", "A valid Component revision is required.");
+    }
+    if (!Array.isArray(enabledComponents) || enabledComponents.length < 1
+        || enabledComponents.length > COMPONENT_IDS.size
+        || new Set(enabledComponents).size !== enabledComponents.length
+        || enabledComponents.some((component) => !COMPONENT_IDS.has(component))) {
+      throw new HomeDomainError(400, "invalid_components", "Choose each known Component at most once.");
+    }
+    if (!enabledComponents.includes("core")) {
+      throw new HomeDomainError(400, "core_required", "Core is required and cannot be hidden.");
+    }
+    const selected = new Set(enabledComponents);
+    const canonicalComponents = [...COMPONENT_IDS].filter((component) => selected.has(component));
+    let updated: OfficialInstanceRecord | null = null;
+    const now = timestamp(this.clock);
+    this.repository.update((state) => {
+      const instance = state.instances.find((candidate) => candidate.id === instanceId);
+      if (!instance || instance.ownerAccountId !== accountId) {
+        throw new HomeDomainError(404, "instance_not_found", "This Instance is not linked to your Account.");
+      }
+      if (instance.componentsRevision !== expectedRevision) {
+        throw new HomeDomainError(409, "components_changed", "Component settings changed. Review the latest selection.");
+      }
+      updated = {
+        ...instance,
+        enabledComponents: canonicalComponents,
+        componentsRevision: instance.componentsRevision + 1,
+        updatedAt: now,
+      };
+      state.instances = state.instances.map((candidate) => candidate.id === instance.id ? updated! : candidate);
+    });
+    if (!updated) throw new Error("Component settings were not persisted");
+    return instanceView(updated);
   }
 
   home(accountId: string, billingMode: HomeView["billing_mode"]): HomeView {

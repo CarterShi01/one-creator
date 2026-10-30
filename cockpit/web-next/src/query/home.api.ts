@@ -1,4 +1,4 @@
-import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomePlanId, HomeView } from "@oc/contract/home";
+import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomeComponentId, HomeInstanceView, HomePlanId, HomeView } from "@oc/contract/home";
 
 export type HomeSessionView =
   | { readonly kind: "ready"; readonly home: HomeView }
@@ -6,6 +6,12 @@ export type HomeSessionView =
 
 async function json(response: Response): Promise<Record<string, unknown>> {
   return response.json().catch(() => ({})) as Promise<Record<string, unknown>>;
+}
+
+class HomeApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message);
+  }
 }
 
 async function checkoutJson(response: Response): Promise<HomeCheckoutView> {
@@ -22,6 +28,18 @@ async function claimJson(response: Response): Promise<HomeClaimPreview> {
     throw new Error(typeof body.detail === "string" ? body.detail : "This Instance claim is no longer available.");
   }
   return body as unknown as HomeClaimPreview;
+}
+
+async function instanceJson(response: Response): Promise<HomeInstanceView> {
+  const body = await json(response);
+  if (!response.ok) {
+    throw new HomeApiError(
+      response.status,
+      typeof body.error === "string" ? body.error : "home_request_failed",
+      typeof body.detail === "string" ? body.detail : "Component settings could not be saved.",
+    );
+  }
+  return body as unknown as HomeInstanceView;
 }
 
 export const homeApi = {
@@ -112,6 +130,22 @@ export const homeApi = {
       credentials: "same-origin",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({ code }),
+    }));
+  },
+
+  async updateComponents(input: {
+    readonly instanceId: string;
+    readonly expectedRevision: number;
+    readonly enabledComponents: readonly HomeComponentId[];
+  }): Promise<HomeInstanceView> {
+    return instanceJson(await fetch(`/api/home/instances/${encodeURIComponent(input.instanceId)}/components`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({
+        expected_revision: input.expectedRevision,
+        enabled_components: input.enabledComponents,
+      }),
     }));
   },
 };

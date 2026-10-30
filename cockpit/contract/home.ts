@@ -1,6 +1,7 @@
 export const HOME_STATE_SCHEMA_V1 = "contextoctopus.home-state/1";
 export const HOME_STATE_SCHEMA_V2 = "contextoctopus.home-state/2";
-export const HOME_STATE_SCHEMA = "contextoctopus.home-state/3";
+export const HOME_STATE_SCHEMA_V3 = "contextoctopus.home-state/3";
+export const HOME_STATE_SCHEMA = "contextoctopus.home-state/4";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
 
@@ -63,6 +64,7 @@ export interface HomeInstanceView {
   readonly plan_id: HomePlanId;
   readonly activation_status: HomeActivationStatus;
   readonly enabled_components: readonly HomeComponentId[];
+  readonly components_revision: number;
   readonly primary: boolean;
 }
 

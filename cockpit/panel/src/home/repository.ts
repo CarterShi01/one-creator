@@ -39,6 +39,7 @@ export interface OfficialInstanceRecord {
   readonly publicKeyPem: string | null;
   readonly publicKeyThumbprint: string | null;
   readonly enabledComponents: readonly HomeComponentId[];
+  readonly componentsRevision: number;
   readonly primary: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -127,7 +128,7 @@ export interface OfficialClaimRecord {
 }
 
 export interface OfficialHomeState {
-  readonly schema: "contextoctopus.home-state/3";
+  readonly schema: "contextoctopus.home-state/4";
   readonly revision: number;
   readonly accounts: readonly OfficialAccountRecord[];
   readonly sessions: readonly OfficialSessionRecord[];

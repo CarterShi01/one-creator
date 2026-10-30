@@ -19,6 +19,8 @@ export async function mockProbeApi(page: Page) {
 export async function mockHomeApi(page: Page) {
   let planId = "free";
   let checkoutStatus = "pending";
+  let componentsRevision = 1;
+  let enabledComponents = ["core", "projects", "work", "expert_teams"];
   await page.route("**/api/home", (route) => route.fulfill({ json: {
     schema: "contextoctopus.home/1",
     account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
@@ -26,7 +28,7 @@ export async function mockHomeApi(page: Page) {
       id: "private-beijing-01", name: "My private brain", placement: "existing_server",
       status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
       last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: planId === "free" ? "free" : "ready",
-      enabled_components: ["core", "projects", "work", "expert_teams"], primary: true,
+      enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
     }],
     primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
     catalog_version: 1, billing_mode: "preview",
@@ -67,6 +69,21 @@ export async function mockHomeApi(page: Page) {
   await page.route("**/api/home/claims/accept", async (route) => {
     await assertHomeMutation(route.request());
     await route.fulfill({ json: claim("claimed") });
+  });
+  await page.route("**/api/home/instances/*/components", async (route) => {
+    await assertHomeMutation(route.request());
+    const body = route.request().postDataJSON() as { expected_revision: number; enabled_components: string[] };
+    if (body.expected_revision !== componentsRevision) {
+      return route.fulfill({ status: 409, json: { error: "components_changed", detail: "Component settings changed. Review the latest selection." } });
+    }
+    componentsRevision += 1;
+    enabledComponents = body.enabled_components;
+    return route.fulfill({ json: {
+      id: "private-beijing-01", name: "My private brain", placement: "existing_server",
+      status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: planId === "free" ? "free" : "ready",
+      enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
+    } });
   });
 }
 

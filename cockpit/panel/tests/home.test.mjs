@@ -93,6 +93,63 @@ test("an official Account can bind a private Instance without merging its author
   }
 });
 
+test("Component preferences are optimistic, owner-scoped, and never disable Core", () => {
+  const context = fixture();
+  try {
+    const signedIn = context.service.signIn(identity, 3600);
+    context.service.ensureConfiguredInstance(signedIn.account.id, {
+      id: "private-components-01",
+      name: "Focused private brain",
+      placement: "local",
+      cockpitPath: "/cockpit",
+      version: "0.1.0",
+    });
+    const initial = context.service.home(signedIn.account.id, "preview").instances[0];
+    assert.equal(initial.components_revision, 1);
+
+    const updated = context.service.updateComponents(
+      signedIn.account.id,
+      initial.id,
+      initial.components_revision,
+      ["core", "projects"],
+    );
+    assert.deepEqual(updated.enabled_components, ["core", "projects"]);
+    assert.equal(updated.components_revision, 2);
+    assert.equal(updated.plan_id, "free");
+
+    assert.throws(
+      () => context.service.updateComponents(signedIn.account.id, initial.id, 1, ["core", "work"]),
+      (error) => error.code === "components_changed" && error.status === 409,
+    );
+    assert.throws(
+      () => context.service.updateComponents(signedIn.account.id, initial.id, 2, ["projects"]),
+      (error) => error.code === "core_required" && error.status === 400,
+    );
+    assert.throws(
+      () => context.service.updateComponents(signedIn.account.id, initial.id, 2, ["core", "unknown"]),
+      (error) => error.code === "invalid_components" && error.status === 400,
+    );
+
+    const another = context.service.signIn({
+      ...identity,
+      subject: "user_02J",
+      email: "other@example.com",
+    }, 3600);
+    assert.throws(
+      () => context.service.updateComponents(another.account.id, initial.id, 2, ["core"]),
+      (error) => error.code === "instance_not_found" && error.status === 404,
+    );
+
+    const restarted = new HomeService(new FileHomeRepository(context.directory));
+    assert.deepEqual(
+      restarted.home(signedIn.account.id, "preview").instances[0].enabled_components,
+      ["core", "projects"],
+    );
+  } finally {
+    context.close();
+  }
+});
+
 test("Home state rejects identity collision, token reuse after logout, and disk tampering", () => {
   const context = fixture();
   try {

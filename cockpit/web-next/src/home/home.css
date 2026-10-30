@@ -64,6 +64,7 @@
 .co-instance-sheet dd { margin: 0; font-family: "Red Hat Display", system-ui, sans-serif; font-size: 20px; font-weight: 630; text-transform: capitalize; }
 .co-instance-sheet dd[data-state="ready"]::before { display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--co-signal); content: ""; }
 .co-instance-sheet .co-instance-note { margin: 5px 0 0; color: var(--co-graphite); font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; font-size: 11px; font-weight: 400; text-transform: none; }
+.co-instance-sheet .co-instance-note button { padding: 0; border: 0; border-bottom: 1px solid currentColor; color: var(--co-depth); background: transparent; font: inherit; font-weight: 700; cursor: pointer; }
 .co-instance-sheet__components { min-height: 104px !important; }
 .co-instance-sheet__components dd { font-size: 15px; line-height: 1.5; }
 
@@ -165,6 +166,16 @@
 .co-upgrade-result { display: grid; flex: 1; align-content: center; justify-items: start; }
 .co-upgrade-result > strong { display: grid; width: 54px; height: 54px; place-items: center; margin-bottom: 24px; color: #fff; background: var(--co-signal); font-size: 24px; }
 .co-upgrade-result .co-upgrade-progress { width: 100%; margin: 38px 0; }
+.co-component-options { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--co-rule); }
+.co-component-options legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.co-component-options label { display: grid; min-height: 88px; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--co-rule); cursor: pointer; }
+.co-component-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--co-signal); }
+.co-component-options label > span { display: grid; gap: 5px; }
+.co-component-options strong { font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-component-options small { color: var(--co-graphite); font-size: 11px; line-height: 1.45; }
+.co-component-options em { color: var(--co-depth); font: 700 9px/1 "Red Hat Mono", monospace; font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
+.co-component-boundary { margin: 24px 0 0; color: var(--co-graphite); font-size: 12px; line-height: 1.6; }
+.co-component-boundary strong { color: var(--co-ink); }
 
 .co-home-admission,
 .co-home-recovery { display: grid; min-height: 100dvh; place-items: center; padding: 32px; color: #0b1117; background: #f4f7fa; font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; }

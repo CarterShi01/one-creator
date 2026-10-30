@@ -2,26 +2,27 @@ import { useEffect, type MouseEvent } from "react";
 import { NavigationIcon } from "@/ui/enterprise";
 import { PRODUCT_MARK } from "@/platform/product-entry";
 import { useWorkspaceUi } from "@/state";
-import { activeNavigationPath, navigationBranches, navigationNodeIsCurrent, type DomainId, type NavigationNode } from "./navigation.model";
+import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
 
-export function ApplicationNavigation({ active, currentSurfaceId, collapsed, version, buildRevision, onNavigate }: {
+export function ApplicationNavigation({ active, currentSurfaceId, collapsed, version, buildRevision, branches, onNavigate }: {
   readonly active: DomainId;
   readonly currentSurfaceId: string;
   readonly collapsed: boolean;
   readonly version: string;
   readonly buildRevision: string;
+  readonly branches: readonly NavigationBranch[];
   readonly onNavigate: (href: string, restoreFocus: boolean) => void;
 }) {
   const expandedNodeIds = useWorkspaceUi((state) => state.expandedNodeIds);
   const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   useEffect(() => {
     setNodeExpanded(`navigation:${active}`, true);
-    const branch = navigationBranches.find((item) => item.id === active);
+    const branch = branches.find((item) => item.id === active);
     for (const node of branch ? activeNavigationPath(branch, currentSurfaceId).slice(0, -1) : []) {
       setNodeExpanded(`navigation:${active}:${node.id}`, true);
     }
-  }, [active, currentSurfaceId, setNodeExpanded]);
+  }, [active, branches, currentSurfaceId, setNodeExpanded]);
 
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string, expansionKey?: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -48,7 +49,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
 
   return <nav className="oc-application-navigation" aria-label="业务导航" data-collapsed={collapsed || undefined}>
     <div className="oc-application-navigation__scroll"><ul className="oc-application-navigation__domains">
-      {navigationBranches.map((branch) => {
+      {branches.map((branch) => {
         const key = `navigation:${branch.id}`;
         const expanded = expandedNodeIds.has(key);
         const current = branch.id === active;

@@ -82,6 +82,24 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 960 },
   { name: "mobile", width: 390, height: 844 },
 ]) {
+  test(`${viewport.name} Component settings have no critical or serious axe violations`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/app");
+    await page.getByRole("button", { name: "Manage" }).click();
+    await expect(page.getByRole("dialog", { name: "Keep only what you use." })).toBeVisible();
+    await page.addScriptTag({ content: axe.source });
+    const violations = await page.evaluate(async () => {
+      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
+      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
+    });
+    expect(violations).toEqual([]);
+  });
+}
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 960 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
   test(`${viewport.name} preview upgrade has no critical or serious axe violations`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/app");

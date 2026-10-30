@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   HomeCatalogView,
   HomeCheckoutView,
+  HomeComponentId,
   HomeInstanceView,
   HomePlacement,
   HomeView,
@@ -288,11 +289,91 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
   </dialog>;
 }
 
-function ReadyInstance({ instance, catalog }: {
+function ComponentsSheet({ instance, catalog, onClose }: {
+  readonly instance: HomeInstanceView;
+  readonly catalog: HomeCatalogView;
+  readonly onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<ReadonlySet<HomeComponentId>>(
+    () => new Set(instance.enabled_components),
+  );
+  const update = useMutation({
+    mutationFn: () => homeApi.updateComponents({
+      instanceId: instance.id,
+      expectedRevision: instance.components_revision,
+      enabledComponents: catalog.components
+        .map((component) => component.id)
+        .filter((component) => selected.has(component)),
+    }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
+      onClose();
+    },
+    onError: async (error) => {
+      if ("status" in error && error.status === 409) {
+        await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
+      }
+    },
+  });
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  const toggle = (component: HomeComponentId, checked: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(component); else next.delete(component);
+      return next;
+    });
+  };
+  const conflict = update.error && "status" in update.error && update.error.status === 409;
+  return <dialog ref={dialogRef} className="co-upgrade-backdrop" aria-labelledby="components-title" onCancel={(event) => {
+    if (update.isPending) event.preventDefault(); else onClose();
+  }} onMouseDown={(event) => {
+    if (event.target === event.currentTarget && !update.isPending) onClose();
+  }}>
+    <section className="co-upgrade-sheet co-components-sheet">
+      <header><span>INSTANCE / COMPONENTS</span><button autoFocus type="button" onClick={onClose} disabled={update.isPending} aria-label="Close Component settings">×</button></header>
+      <div className="co-upgrade-copy">
+        <span>ONE PRIVATE INSTANCE</span>
+        <h2 id="components-title">Keep only what you use.</h2>
+        <p>This changes navigation for <b>{instance.name}</b>. It never deletes Projects, Work, Expert Teams, or history.</p>
+      </div>
+      <fieldset className="co-component-options">
+        <legend>Visible Components</legend>
+        {catalog.components.map((component) => <label key={component.id}>
+          <input
+            type="checkbox"
+            checked={selected.has(component.id)}
+            disabled={component.required || update.isPending}
+            onChange={(event) => toggle(component.id, event.currentTarget.checked)}
+          />
+          <span><strong>{component.name}</strong><small>{component.promise}</small></span>
+          {component.required ? <em>Always on</em> : null}
+        </label>)}
+      </fieldset>
+      {update.error ? <p className="co-upgrade-error" role="alert">{update.error.message}</p> : null}
+      <p className="co-component-boundary"><strong>Plan and Components are separate.</strong> Your Plan controls capability depth; this selection only keeps the interface focused.</p>
+      <footer>
+        <button type="button" onClick={onClose} disabled={update.isPending}>Cancel</button>
+        <button className="co-upgrade-primary" type="button" onClick={() => conflict ? onClose() : update.mutate()} disabled={update.isPending}>
+          {update.isPending ? "Saving…" : conflict ? "Review latest settings" : "Save Component view"}
+        </button>
+      </footer>
+    </section>
+  </dialog>;
+}
+
+function ReadyInstance({ instance, catalog, billingEnabled = false }: {
   readonly instance: HomeInstanceView;
   readonly catalog: HomeCatalogView | undefined;
+  readonly billingEnabled?: boolean;
 }) {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [componentsOpen, setComponentsOpen] = useState(false);
   const components = instance.enabled_components.map((id) => (
     catalog?.components.find((component) => component.id === id)?.name ?? id
   ));
@@ -303,7 +384,7 @@ function ReadyInstance({ instance, catalog }: {
       <p>Your official Home found the private Instance linked to this account. Working data stays there.</p>
       <div className="co-home-actions">
         <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH}>Open Cockpit <span aria-hidden="true">→</span></a>
-        {instance.plan_id === "free" && catalog?.plans.some((plan) => plan.id === "personal_pro" && plan.billing)
+        {billingEnabled && instance.plan_id === "free" && catalog?.plans.some((plan) => plan.id === "personal_pro" && plan.billing)
           ? <button type="button" onClick={() => setUpgradeOpen(true)}>Explore Personal Pro</button> : null}
       </div>
     </div>
@@ -312,7 +393,7 @@ function ReadyInstance({ instance, catalog }: {
       <div><dt>Signal</dt><dd data-state={instance.status}>{instance.status.replaceAll("_", " ")}</dd><dd className="co-instance-note">{instance.status_reason}</dd></div>
       <div><dt>Placement</dt><dd>{placementCopy[instance.placement].title}</dd><dd className="co-instance-note">{placementCopy[instance.placement].note}</dd></div>
       <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Instance</dd></div>
-      <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included</dd></div>
+      <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included · <button type="button" onClick={() => setComponentsOpen(true)}>Manage</button></dd></div>
     </dl>
     {upgradeOpen ? <UpgradeSheet
       instance={instance}
@@ -320,6 +401,7 @@ function ReadyInstance({ instance, catalog }: {
       plan={catalog!.plans.find((plan) => plan.id === "personal_pro")!}
       onClose={() => setUpgradeOpen(false)}
     /> : null}
+    {componentsOpen && catalog ? <ComponentsSheet instance={instance} catalog={catalog} onClose={() => setComponentsOpen(false)} /> : null}
   </section>;
 }
 
@@ -333,7 +415,7 @@ function HomeBody({ home, catalog }: {
     <a className="co-home-skip" href="#co-home-main">Skip to your Instance</a>
     <ProductHeader home={home} />
     <main id="co-home-main">
-      {primary ? <ReadyInstance instance={primary} catalog={home.billing_mode === "preview" ? catalog : undefined} /> : <PlacementDecision />}
+      {primary ? <ReadyInstance instance={primary} catalog={catalog} billingEnabled={home.billing_mode === "preview"} /> : <PlacementDecision />}
       <CustodyStrip />
       {home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
         <span>OTHER INSTANCES</span><h2 id="other-instances-title">Continue elsewhere</h2>

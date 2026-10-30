@@ -37,7 +37,11 @@ not a claim that the blocked Personal runtime is published:
 - Slice D official half: versioned catalog, preview checkout, provider-neutral
   event, Instance-bound signed lease, failure/delay/cancel simulation, and Home
   Purchased → Ready feedback. Private lease cache and paid Application-service
-  enforcement remain open.
+  enforcement remain open;
+- Slice E: per-Instance Component projection with optimistic revision, Core
+  immutable-on, Home management sheet, filtered desktop/mobile Cockpit
+  navigation, and recoverable deep-link explanation. Component visibility is
+  independent from Plan and never mutates private data.
 
 ## 2. Current-state inventory
 

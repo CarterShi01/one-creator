@@ -9,7 +9,7 @@ import {
 import type { HomeClaimPreview, HomePlacement } from "../../../contract/home.js";
 import { DEFAULT_COMPONENTS } from "./catalog.js";
 import { publicKeyThumbprint } from "./activation.js";
-import { HomeDomainError } from "./billing.js";
+import { HomeDomainError } from "./errors.js";
 import type { HomeRepository, OfficialClaimRecord } from "./repository.js";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1_000;
@@ -326,6 +326,7 @@ export class InstanceClaimService {
         publicKeyPem: claim.publicKeyPem,
         publicKeyThumbprint: claim.publicKeyThumbprint,
         enabledComponents: DEFAULT_COMPONENTS,
+        componentsRevision: 1,
         primary: !hasPrimary,
         createdAt: acceptedAt,
         updatedAt: acceptedAt,
