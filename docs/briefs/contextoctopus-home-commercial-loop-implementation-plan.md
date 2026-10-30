@@ -47,6 +47,10 @@ not a claim that the blocked Personal runtime is published:
   immutable-on, Home management sheet, filtered desktop/mobile Cockpit
   navigation, and recoverable deep-link explanation. Component visibility is
   independent from Plan and never mutates private data.
+- Slice G recovery prerequisite: official Home now has a checksum-bound,
+  mode-0600 backup format, offline verification, session-revoking export, and
+  restore only into a new empty state directory. Production rollout still
+  requires a real pre-change backup/restore drill and retained rollback copy.
 
 ## 2. Current-state inventory
 

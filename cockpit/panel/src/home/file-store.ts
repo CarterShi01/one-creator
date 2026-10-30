@@ -610,6 +610,22 @@ export class FileHomeRepository implements HomeRepository {
     return result;
   }
 
+  restoreIntoEmpty(state: OfficialHomeState): void {
+    const material = [
+      this.state.accounts, this.state.sessions, this.state.instances, this.state.checkouts,
+      this.state.billingEvents, this.state.activations, this.state.claimChallenges, this.state.claims,
+    ];
+    if (this.state.revision !== 0 || material.some((items) => items.length > 0)) {
+      throw new Error("Home restore target must be a new empty state directory");
+    }
+    const restored = validate(structuredClone(state));
+    if (restored.sessions.length !== 0) {
+      throw new Error("Home restore cannot reinstate browser sessions");
+    }
+    this.write(restored);
+    this.state = restored;
+  }
+
   private write(state: OfficialHomeState): void {
     const directoryPath = dirname(this.path);
     const temporary = join(directoryPath, `.home-state-${process.pid}-${randomBytes(8).toString("hex")}`);
