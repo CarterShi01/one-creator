@@ -159,6 +159,29 @@ def personal_writer_maintenance(
         )
         if not _stopped_cleanly(_rows(status.stdout)):
             raise PersonalMaintenanceError("writers-not-paused-and-drained")
+        # The reviewed upstream Kanboard entrypoint recursively owns its data as
+        # nginx. Hand the stopped tree back to the non-root Instance owner so the
+        # fixed owner backup can inspect SQLite and attachments without sudo.
+        _invoke(
+            runner,
+            (
+                *prefix,
+                "run",
+                "--rm",
+                "--no-deps",
+                "--user",
+                "0:0",
+                "--entrypoint",
+                "/bin/chown",
+                "kanboard",
+                "-R",
+                "-h",
+                f"{os.geteuid()}:{os.getegid()}",
+                "/var/www/app/data",
+            ),
+            release.root,
+            "kanboard-data-handoff-failed",
+        )
         state = "paused-and-drained"
     else:
         _invoke(

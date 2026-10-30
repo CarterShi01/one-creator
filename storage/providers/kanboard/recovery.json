@@ -1,0 +1,12 @@
+{
+  "schema": "oc.ops-owner-recovery/1",
+  "job_id": "kanboard-owned",
+  "owner": "storage/providers/kanboard",
+  "unit": "automation/work",
+  "handler": "kanboard-owned",
+  "entrypoint": "storage/storage-ops/backup_oc_owned.py",
+  "verify": "verify",
+  "restore": "restore",
+  "coverage": "Kanboard Work SQLite authority and uploaded attachment bytes from the stopped Personal data directory",
+  "exclusions": ["rebuildable cache", "debug logs", "provider plugin code", "provider TLS material", "API credentials", "runtime business probes"]
+}

@@ -93,7 +93,7 @@ def build_personal_release(
             }],
             "recovery": {
                 "complete": True,
-                "owners": ["oc-owned", "openviking-content"],
+                "owners": ["oc-owned", "kanboard-owned", "openviking-content"],
                 "last_tested_at": recovery_tested_at,
             },
         }

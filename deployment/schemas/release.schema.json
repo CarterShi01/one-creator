@@ -87,11 +87,11 @@
         "owners": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 3,
+          "maxItems": 4,
           "uniqueItems": true,
           "contains": {"const": "oc-owned"},
           "items": {
-            "enum": ["oc-owned", "notebook-dr", "openviking-content"]
+            "enum": ["kanboard-owned", "notebook-dr", "oc-owned", "openviking-content"]
           }
         },
         "last_tested_at": {"$ref": "#/$defs/utcTimestamp"}

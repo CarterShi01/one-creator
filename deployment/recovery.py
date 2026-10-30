@@ -21,6 +21,7 @@ _INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
 _MAX_EVIDENCE_BYTES = 1024 * 1024
 
 _OWNER_RECIPES = {
+    "kanboard-owned": "storage/providers/kanboard/recovery.json",
     "oc-owned": "storage/storage-ops/recovery.json",
     "notebook-dr": "oc_app/modules/notebook/operations/recovery.json",
     "openviking-content": "storage/providers/openviking/recovery.json",

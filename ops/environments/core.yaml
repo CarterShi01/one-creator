@@ -194,7 +194,9 @@ units:
       manual: hands/providers/omnigent/operations/omnigent-backup.sh
       required: false
       coverage: partial-pgdump-artifacts-only-no-automated-restore
-  - {id: automation/work, fragment: automation/runtime/compose.yaml}
+  - id: automation/work
+    fragment: automation/runtime/compose.yaml
+    recovery: {recipe: storage/providers/kanboard/recovery.json, enabled: true, required: true}
   - {id: hermes/instances/conversation, fragment: hermes/instances/conversation/compose.yaml}
   - {id: hermes/instances/cron, fragment: hermes/instances/cron/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}

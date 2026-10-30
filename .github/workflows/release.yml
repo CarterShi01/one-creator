@@ -35,6 +35,7 @@ jobs:
           .venv/bin/python ops/source_manager.py prepare --id contexture
           uv sync --frozen
           uv run python deployment/personal_image.py
+          uv run python ops/tests/selftest_kanboard_recovery.py
           uv run python deployment/tests/selftest_deployment.py
 
       - uses: docker/setup-qemu-action@v3

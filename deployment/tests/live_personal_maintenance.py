@@ -68,8 +68,16 @@ def _compose_fixture(root: Path) -> Release:
         "      retries: 10\n"
         "    restart: unless-stopped\n"
     )
+    kanboard_data = root / "kanboard-data"
+    kanboard_data.mkdir(mode=0o700)
     compose = "services:\n" + "".join(
-        f"  {name}:\n{service}" for name in PERSONAL_SERVICES
+        f"  {name}:\n{service}"
+        + (
+            "    volumes:\n"
+            f"      - {kanboard_data}:/var/www/app/data\n"
+            if name == "kanboard" else ""
+        )
+        for name in PERSONAL_SERVICES
     )
     compose_path = release_root / "compose.yaml"
     compose_path.write_text(compose, encoding="utf-8")
@@ -87,7 +95,7 @@ def _compose_fixture(root: Path) -> Release:
             for name in PERSONAL_SERVICES
         ),
         probes=(),
-        recovery_owners=("oc-owned", "openviking-content"),
+        recovery_owners=("oc-owned", "kanboard-owned", "openviking-content"),
         manifest_sha256="sha256:" + "a" * 64,
     )
 

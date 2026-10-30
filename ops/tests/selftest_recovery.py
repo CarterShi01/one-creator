@@ -436,7 +436,8 @@ class RecoveryTests(unittest.TestCase):
         result = ops.execute(self.config, apply=True, source_stopped=True, approved_window=True)
         jobs = [r for r in result['jobs'] if r['job_id']]
         self.assertEqual([(r['job_id'], r['status']) for r in jobs],
-                         [('notebook-dr', 'failed'), ('oc-owned', 'verified'),
+                         [('kanboard-owned', 'not-configured'),
+                          ('notebook-dr', 'failed'), ('oc-owned', 'verified'),
                           ('openviking-content', 'not-configured')])
         self.assertFalse(result['ok'])
 

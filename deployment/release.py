@@ -17,7 +17,12 @@ from deployment.timestamps import validate_utc_timestamp
 
 RELEASE_SCHEMA = "contextoctopus.release/1"
 INSPECTION_SCHEMA = "contextoctopus.release-inspection/1"
-SUPPORTED_RECOVERY_OWNERS = frozenset({"oc-owned", "notebook-dr", "openviking-content"})
+SUPPORTED_RECOVERY_OWNERS = frozenset({
+    "kanboard-owned",
+    "notebook-dr",
+    "oc-owned",
+    "openviking-content",
+})
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 _ID = re.compile(r"[a-z][a-z0-9-]{0,63}")

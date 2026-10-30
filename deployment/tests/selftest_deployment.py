@@ -288,7 +288,7 @@ def _personal_release(root: Path) -> Path:
         }],
         "recovery": {
             "complete": True,
-            "owners": ["oc-owned", "openviking-content"],
+            "owners": ["oc-owned", "kanboard-owned", "openviking-content"],
             "last_tested_at": "2026-10-29T09:00:00Z",
         },
     }
@@ -391,7 +391,7 @@ def main() -> int:
             "prepared": True,
             "secrets_created": True,
             "openviking_config_created": True,
-            "directory_count": 6,
+            "directory_count": 7,
         }
         generated = load_personal_secrets(prepared_root)
         assert set(generated) == {
@@ -1360,7 +1360,9 @@ def main() -> int:
         assert not (root / "must-not-exist").exists()
         bindings = validate_recovery_bindings(ROOT)
         assert bindings["ok"] is True
-        assert set(bindings["checks"]) == {"oc-owned", "notebook-dr", "openviking-content"}
+        assert set(bindings["checks"]) == {
+            "kanboard-owned", "notebook-dr", "oc-owned", "openviking-content",
+        }
         recovery_plan = plan_backup(release_v1, root / "private-recovery.json")
         assert recovery_plan["schema"] == RECOVERY_PLAN_SCHEMA
         assert recovery_plan["allowed"] is True
@@ -2087,6 +2089,8 @@ def main() -> int:
                         command,
                         stdout="\n".join(json.dumps(row) for row in rows),
                     )
+                if "/bin/chown" in command:
+                    return _done(command)
                 raise AssertionError(command)
 
             paused = personal_writer_maintenance(
@@ -2120,6 +2124,14 @@ def main() -> int:
             )
             assert any(
                 command[-5:] == ("up", "--detach", "--wait", "--wait-timeout", "180")
+                for command, _ in maintenance_calls
+            )
+            assert any(
+                command[-12:] == (
+                    "run", "--rm", "--no-deps", "--user", "0:0", "--entrypoint",
+                    "/bin/chown", "kanboard", "-R", "-h",
+                    f"{os.geteuid()}:{os.getegid()}", "/var/www/app/data",
+                )
                 for command, _ in maintenance_calls
             )
 

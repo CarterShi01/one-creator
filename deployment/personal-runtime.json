@@ -53,7 +53,7 @@
     },
     {
       "id": "restore-business-probes",
-      "reason": "owner restore is isolated and verified, but runtime-specific business probes and cutover are not implemented"
+      "reason": "OC, Kanboard Work and OpenViking content owners are declared for isolated restore, but runtime-specific business probes and cutover are not implemented"
     },
     {
       "id": "release-ci",

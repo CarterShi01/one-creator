@@ -232,9 +232,12 @@ archive trust gate. A private mirror uses the explicit offline archive path
 instead of silently turning the root installer into a host-local HTTP client.
 
 Backup and restore do not introduce a second archive format. A Personal release
-names only trusted owner recovery IDs; `deployment/recovery.py` maps those IDs
-to the existing `ops/recovery/` recipes with fixed argv. An update backup keeps
-all selected writers stopped through the capture window and then performs a
+names the three trusted business-data owners `oc-owned`, `kanboard-owned`, and
+`openviking-content`; `deployment/recovery.py` maps those IDs to the existing
+`ops/recovery/` recipes with fixed argv. `kanboard-owned` covers the Work SQLite
+authority and uploaded attachment tree, rather than silently treating Kanboard
+as disposable provider state. An update backup keeps all selected writers
+stopped through the capture window and then performs a
 retrieval, decryption and owner verification pass. The current engine records
 per-owner capture times and intentionally does not claim an atomic cross-owner
 checkpoint. Update planning never accepts a caller-supplied `backup_ok` flag:
@@ -252,8 +255,11 @@ release owner, explicitly resumes writers, and only then persists product
 evidence. A failed owner check or failed resume never writes the green receipt.
 `deployment/personal_maintenance.py` is that adapter for the exact Personal
 service set; an unknown service, duplicate/missing container, non-zero exit,
-unhealthy resume, or untrusted Docker path fails closed. A UI checkbox cannot
-substitute for this observed drain evidence.
+unhealthy resume, or untrusted Docker path fails closed. After the observed
+clean stop it uses the same digest-pinned Kanboard image, with a fixed `chown`
+entrypoint, to return the provider-owned data bind to the non-root Instance
+owner for capture. The upstream entrypoint restores runtime ownership when the
+stack resumes. A UI checkbox cannot substitute for this observed drain evidence.
 Failed capture, owner verification, pause or resume writes a redacted
 `backup-attempt` receipt with `update_evidence: false`; this both prevents a
 blind operation-ID replay and keeps failure evidence from unlocking update.

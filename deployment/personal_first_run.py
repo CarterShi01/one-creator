@@ -39,6 +39,7 @@ _DIRECTORIES = (
     "data/oc/providers/openviking/coordination",
     "data/openviking",
     "data/kanboard",
+    "data/kanboard/files",
 )
 _MAX_FILE_BYTES = 64 * 1024
 

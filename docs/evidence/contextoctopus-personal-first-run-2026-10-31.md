@@ -47,6 +47,10 @@ applied-install oracle also proves automatic post-health claim registration,
 the returned first-boot result, and the absence of a second manual pairing
 step in the happy path.
 
+A real Chromium desktop/mobile review subsequently accepted the loopback-only
+browser form, native submission, CSRF/origin policy, secret-free success DOM,
+keyboard semantics, and zero console errors.
+
 `deployment/tests/live_personal_compose.py` then ran on the isolated
 `beijing-idea-factory` Docker host using a unique project, temporary Instance,
 the exact pinned Kanboard/OpenViking artifacts already present, release-shaped
@@ -69,7 +73,8 @@ only its labeled Compose project, model fixture and temporary Instance.
 This was a source-overlay acceptance of the final Dockerfile/Compose behavior;
 a registry-published multi-architecture image with SBOM, provenance and
 Sigstore evidence is still required. The browser model-provider form, packaged
-first-boot wrapper that opens and completes the registered claim, remote HTTPS
-profile, writer drain, restore business probes and three-placement lifecycle
-drills remain blockers in
-`deployment/personal-runtime.json`.
+first-boot wrapper that opens and completes the registered claim, and closed
+writer drain are now implemented and tested. The remaining publication gates
+are the remote HTTPS profile, runtime restore business probes/cutover, first
+green signed release workflow, and three-placement lifecycle drills recorded
+in `deployment/personal-runtime.json`.

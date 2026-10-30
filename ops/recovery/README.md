@@ -16,11 +16,23 @@
 [cli.py](cli.py) 是手工隔离入口；`--help` 可执行。
 [orchestrator.py](orchestrator.py) 仅从 [core 声明](../environments/core.yaml) 的 units 与现有 required projects 选择
 代码白名单中的 [OC recipe](../../storage/storage-ops/recovery.json) 与
+[Kanboard Work recipe](../../storage/providers/kanboard/recovery.json)、
 [Notebook recipe](../../oc_app/modules/notebook/operations/recovery.json)，以及
 [OpenViking recipe](../../storage/providers/openviking/recovery.json)。没有扫描目录执行任意脚本、
 动态 plugin、第二份 service catalog 或 provider 私有 DB 接口。
 Omnigent 只公开引用其 owner wrapper，manual/partial（PG dump/artifacts 不等于完整恢复）；
 无完整合同的 provider 为 not-configured，不以全覆盖名义补内部耦合。
+
+### 2026-10-31 增量：Kanboard Work owner
+
+Personal runtime 的 Work 权威不再被 OC 本体备份隐含覆盖。固定
+`kanboard-owned` owner 选择 `db.sqlite` 与完整 `files/` 附件树；停止五个服务并确认
+ExitCode 0 后，维护适配器使用同一 digest-pinned Kanboard 镜像把 data bind 交回非 root
+Instance owner，再调用现有 owner engine。恢复只写入不存在的隔离目录。cache、debug log、
+插件代码、TLS material 和 API credential 不属于 Work 业务内容；业务探针和显式 cutover
+仍是独立发布门。来源声明见
+[recovery-sources.json](../../storage/providers/kanboard/recovery-sources.json)，执行证据见
+[Kanboard recovery evidence](../../docs/evidence/contextoctopus-kanboard-recovery-2026-10-31.md)。
 
 ### 2026-09-18 增量：OpenViking OC 正文子树恢复
 
