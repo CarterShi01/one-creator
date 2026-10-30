@@ -60,7 +60,10 @@ export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
 
 /** Read only the authorities consumed by one Space object surface. */
 export function spaceObjectResources(kind: SpaceResourceKind): readonly ExperienceResource[] {
-  if (kind === "project") return ["projects"];
+  // A Project Type is a binding to a published Team Role. Read the lightweight
+  // roster too, or the detail surface would render every valid Type as an
+  // unresolved `team/{type}` dependency.
+  if (kind === "project") return ["projects", "team"];
   if (kind === "infra") return ["infra"];
   return ["projects", "team", "team_resources", "team_drafts", "team_ops"];
 }
