@@ -127,6 +127,16 @@ def main() -> int:
         assert item["host_role"] == "core"
     provider = by_path["storage/providers/openviking/compose.yaml"]
     assert provider["disposition"] == "managed-required"
+    personal = by_path["deployment/personal/compose.yaml"]
+    assert personal == {
+        "id": "contextoctopus-personal",
+        "path": "deployment/personal/compose.yaml",
+        "kind": "compose-project",
+        "host_role": "personal-instance",
+        "disposition": "managed-entry",
+        "managed_by": "deployment/personal",
+    }
+    assert personal["path"] not in environment_paths()
     deployment = yaml.safe_load(ENVIRONMENT.read_text(encoding="utf-8"))["deployment"]
     assert "openviking" not in deployment.get("optional_features", {})
     assert any(project["id"] == "openviking" for project in deployment["required_projects"])
