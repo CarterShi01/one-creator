@@ -327,6 +327,7 @@ export class InstanceClaimService {
         publicKeyThumbprint: claim.publicKeyThumbprint,
         enabledComponents: DEFAULT_COMPONENTS,
         componentsRevision: 1,
+        activationRequestDigests: [],
         primary: !hasPrimary,
         createdAt: acceptedAt,
         updatedAt: acceptedAt,

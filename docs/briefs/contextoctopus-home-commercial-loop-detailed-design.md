@@ -371,6 +371,25 @@ The Instance validates signature, issuer, audience, schema, time window, key
 binding, and catalog compatibility locally. The last valid lease is cached in
 private storage. Free is compiled into the product and requires no lease.
 
+Lease delivery uses the same Instance Ed25519 identity as claim. A refresh
+request signs a fresh nonce and timestamp; official Home rejects replay and
+returns only the Instance-bound lease plus public verification keys. Deployment
+verifies the response before atomically replacing the owner-only cache. OC App
+re-verifies that cache independently and never calls official Home on a business
+request. `work.scheduling` is the first server-side paid mutation gate; listing,
+pausing, deleting, and reading existing schedules remain available for safe
+recovery.
+
+The private runtime invokes that Deployment operation from a bounded background
+lease loop. It checks a Free Instance at most once per minute so a purchase
+becomes usable without a manual command; after a paid lease arrives it renews
+every six hours, with bounded retry on network failure. The loop starts only in
+an installer-owned runtime (`OC_PLAN_AUTO_REFRESH=1`) and never handles browser
+traffic. Home polls only its own coarse Instance projection while the purchase
+sheet is open and renders **Ready** only after the Instance has proved possession,
+downloaded the lease, verified it, and caused official activation state to move
+from `activating` to `ready`.
+
 Paid checks exist in Application services as well as the UI. Loss or expiry of
 a lease never removes data or disables read, export, backup, restore,
 diagnostics, update, or Free operations. Paid-only mutations become unavailable
@@ -389,6 +408,7 @@ GET    /api/home/installations/:id
 POST   /api/home/claims/:code/accept
 GET    /api/home/instances/:id
 POST   /api/home/instances/:id/components
+POST   /api/instances/:id/activation       # Instance-key proof, no browser cookie
 POST   /api/home/checkouts
 GET    /api/home/checkouts/:id
 POST   /api/home/checkouts/:id/complete-preview

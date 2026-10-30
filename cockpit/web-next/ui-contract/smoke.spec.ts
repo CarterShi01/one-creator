@@ -48,6 +48,7 @@ test("preview upgrade confirms one Instance and reaches signed activation withou
   await dialog.getByRole("button", { name: "Continue with preview" }).click();
   await expect(dialog.getByRole("button", { name: "Complete preview purchase" })).toBeVisible();
   await dialog.getByRole("button", { name: "Complete preview purchase" }).click();
+  await expect(page.getByRole("heading", { name: "Personal Pro is purchased." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Personal Pro is ready." })).toBeVisible();
   await page.getByRole("button", { name: "Return to Home" }).click();
   await expect(page.getByText("Personal Pro", { exact: true })).toBeVisible();

@@ -18,6 +18,7 @@ from unittest import mock
 
 from jsonschema import ValidationError, validate, validators
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -73,6 +74,7 @@ from deployment.owner import (
     owner_identity_plan,
 )
 from deployment.pairing import (
+    ACTIVATION_CACHE_FILE,
     BINDING_FILE,
     CLAIM_FILE,
     KEY_FILE,
@@ -80,6 +82,7 @@ from deployment.pairing import (
     claim_status,
     ensure_instance_identity,
     pair_instance,
+    refresh_activation,
 )
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
@@ -452,6 +455,15 @@ def main() -> int:
 
         pairing_calls = []
         exchange_count = 0
+        activation_signing_key = Ed25519PrivateKey.generate()
+        activation_public = activation_signing_key.public_key()
+        activation_der = activation_public.public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        activation_public_pem = activation_public.public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode()
+        activation_key_id = hashlib.sha256(activation_der).hexdigest()[:24]
 
         def decode_urlsafe(value):
             return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
@@ -490,6 +502,27 @@ def main() -> int:
                     "human_code": "ABCD-EFGH",
                     "claim_path": "/app#claim=ABCD-EFGH",
                     "expires_at": "2026-10-29T10:15:00.000Z",
+                }
+            if url.endswith("/api/instances/" + "a" * 32 + "/activation"):
+                message = "\n".join((
+                    "contextoctopus.instance-activation-request/1",
+                    "a" * 32,
+                    identity["public_key_thumbprint"],
+                    body["request_nonce"],
+                    body["requested_at"],
+                )).encode()
+                public_key.verify(decode_urlsafe(body["proof"]), message)
+                return {
+                    "schema": "contextoctopus.instance-activation/1",
+                    "instance_id": "a" * 32,
+                    "plan_id": "free",
+                    "catalog_version": 1,
+                    "activation_token": None,
+                    "verification_keys": [{
+                        "key_id": activation_key_id,
+                        "public_key_pem": activation_public_pem,
+                    }],
+                    "refreshed_at": body["requested_at"],
                 }
             assert url.endswith("/api/instances/claims/clm_official_01/exchange")
             secret_digest = hashlib.sha256(body["claim_secret"].encode()).hexdigest()
@@ -561,6 +594,17 @@ def main() -> int:
         restarted_pair = claim_status(instance_root, post=pairing_post)
         assert restarted_pair["state"] == "claimed"
         assert len(pairing_calls) == calls_before_restart
+        activation = refresh_activation(
+            instance_root,
+            post=pairing_post,
+            now=lambda: datetime.datetime(2026, 10, 29, 10, 5, tzinfo=datetime.UTC),
+        )
+        assert activation["state"] == "free"
+        assert activation["plan_id"] == "free"
+        activation_cache = instance_root / "config" / ACTIVATION_CACHE_FILE
+        assert activation_cache.stat().st_mode & 0o777 == 0o600
+        assert "activation_token" in activation_cache.read_text(encoding="utf-8")
+        assert "proof" not in activation_cache.read_text(encoding="utf-8")
         try:
             pair_instance(
                 instance_root,
@@ -1266,6 +1310,8 @@ def main() -> int:
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
             assert "literal$$token" in runtime_environment
             assert str(local.instance_root / "data") in runtime_environment
+            assert 'OC_PLAN_ENFORCED="1"' in runtime_environment
+            assert 'OC_PLAN_AUTO_REFRESH="1"' in runtime_environment
             flattened_commands = [call[0] for call in install_calls]
             assert any("pull" in command for command in flattened_commands)
             assert any("up" in command for command in flattened_commands)

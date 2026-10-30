@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
-from deployment.config import load_config, write_environment
+from deployment.config import load_config, runtime_owned_environment, write_environment
 from deployment.executor import (
     InstallError,
     Probe,
@@ -201,9 +201,7 @@ def execute_update(
             instance_root / "config" / "runtime.env",
             {
                 **user_environment,
-                "CONTEXTOCTOPUS_CONFIG_ROOT": str(instance_root / "config"),
-                "CONTEXTOCTOPUS_DATA_ROOT": str(instance_root / "data"),
-                "CONTEXTOCTOPUS_INSTANCE_ROOT": str(instance_root),
+                **runtime_owned_environment(instance_root),
             },
             apply=True,
         )

@@ -62,6 +62,7 @@ from hermes.instances.information.client import InformationHermesClient
 from hermes.instances.notebook.client import NotebookHermesClient
 from ..modules.schedule.adapters import FileScheduleOwnership, HermesScheduleProvider
 from ..modules.schedule.application import ScheduleActor, ScheduleApplication
+from ..modules.plan import PlanAccess
 from ..modules.resident.adapters import (
     HermesResidentProvider, SqlResidentReportRepository,
     reported_provider_configurations, reported_provider_declarations,
@@ -612,6 +613,7 @@ class ApplicationServices:
             self.hands_provider, hands=self.hands_api,
             runtime_center=self.runtime_center_api, clock=self.clock,
         )
+        self.plan_api = PlanAccess.from_environment()
         self.schedule_api = ScheduleApplication(
             HermesScheduleProvider(),
             FileScheduleOwnership(factory=self.relational),
@@ -620,6 +622,7 @@ class ApplicationServices:
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
+            capability=self.plan_api.decision,
         )
         hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
         reported_declarations = reported_provider_declarations()

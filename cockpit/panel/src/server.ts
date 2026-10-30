@@ -28,7 +28,7 @@ import {
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
 import { homeCatalog } from "./home/catalog.js";
-import { ActivationSigner } from "./home/activation.js";
+import { ActivationSigner, InstanceActivationExchange } from "./home/activation.js";
 import { PreviewBillingService } from "./home/billing.js";
 import { HomeDomainError } from "./home/errors.js";
 import { InstanceClaimService } from "./home/claim.js";
@@ -144,6 +144,9 @@ const HOME_ACTIVATION = config.home?.activation ? new ActivationSigner(
 ) : null;
 const HOME_BILLING = HOME_REPOSITORY && HOME_ACTIVATION
   ? new PreviewBillingService(HOME_REPOSITORY, HOME_ACTIVATION)
+  : null;
+const HOME_MACHINE_ACTIVATION = HOME_REPOSITORY && HOME_ACTIVATION
+  ? new InstanceActivationExchange(HOME_REPOSITORY, HOME_ACTIVATION)
   : null;
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
@@ -593,6 +596,32 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, HOME_CLAIMS.exchange({
         claimId: instanceClaimExchange[1],
         claimSecret: row.claim_secret,
+        requestNonce: row.request_nonce,
+        requestedAt: row.requested_at,
+        proof: row.proof,
+      }));
+    } catch (error) {
+      return sendHomeError(res, error);
+    }
+  }
+
+  const instanceActivation = path.match(/^\/api\/instances\/([A-Za-z0-9._~-]+)\/activation$/);
+  if (req.method === "POST" && instanceActivation) {
+    if (!HOME_MACHINE_ACTIVATION) return send(res, 404, { error: "activation_not_enabled" });
+    if (!acceptMachineJson(req, res)) return;
+    try {
+      const body = await readBody(req, 8 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)) {
+        return send(res, 400, { error: "invalid_activation_request" });
+      }
+      const row = body as Record<string, unknown>;
+      if (Object.keys(row).some((key) => !["request_nonce", "requested_at", "proof"].includes(key))
+          || typeof row.request_nonce !== "string" || typeof row.requested_at !== "string"
+          || typeof row.proof !== "string") {
+        return send(res, 400, { error: "invalid_activation_request" });
+      }
+      return send(res, 200, HOME_MACHINE_ACTIVATION.refresh({
+        instanceId: instanceActivation[1],
         requestNonce: row.request_nonce,
         requestedAt: row.requested_at,
         proof: row.proof,

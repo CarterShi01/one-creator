@@ -15,6 +15,7 @@ class ScheduleApplication:
     provider: ScheduleProvider
     ownership: ScheduleOwnership
     actor: Callable[[], ScheduleActor]
+    capability: Callable[[str], dict] | None = None
 
     def _principal(self) -> str:
         return require_schedule(self.actor())
@@ -72,6 +73,19 @@ class ScheduleApplication:
                               deliver: str | None = None, skills: list[str] | None = None,
                               model: str | None = None, provider: str | None = None) -> dict:
         principal = self._principal()
+        if self.capability is not None:
+            decision = self.capability("work.scheduling")
+            if decision.get("allowed") is not True:
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": "plan-capability-required",
+                        "message": "Personal Pro is required to create a schedule.",
+                        "capability": "work.scheduling",
+                        "plan_id": decision.get("plan_id", "free"),
+                        "state": decision.get("state", "needs_attention"),
+                    },
+                }
         result = await self._invoke(self.provider.create, prompt, schedule, name, deliver,
                                     skills, model, provider)
         if result.get("ok") is False:

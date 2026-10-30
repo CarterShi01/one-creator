@@ -18,21 +18,29 @@ export async function mockProbeApi(page: Page) {
 
 export async function mockHomeApi(page: Page) {
   let planId = "free";
+  let activationStatus = "free";
+  let activationPolls = 0;
   let checkoutStatus = "pending";
   let componentsRevision = 1;
   let enabledComponents = ["core", "projects", "work", "expert_teams"];
-  await page.route("**/api/home", (route) => route.fulfill({ json: {
+  await page.route("**/api/home", (route) => {
+    if (activationStatus === "activating") {
+      activationPolls += 1;
+      if (activationPolls >= 3) activationStatus = "ready";
+    }
+    return route.fulfill({ json: {
     schema: "contextoctopus.home/1",
     account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
     instances: [{
       id: "private-beijing-01", name: "My private brain", placement: "existing_server",
       status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: planId === "free" ? "free" : "ready",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
       enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
     }],
     primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
     catalog_version: 1, billing_mode: "preview",
-  } }));
+    } });
+  });
   await page.route("**/api/home/catalog", (route) => route.fulfill({ json: {
     schema: "contextoctopus.catalog/1", version: 1,
     plans: [
@@ -55,6 +63,8 @@ export async function mockHomeApi(page: Page) {
     await assertHomeMutation(route.request());
     checkoutStatus = "completed";
     planId = "personal_pro";
+    activationStatus = "activating";
+    activationPolls = 0;
     await route.fulfill({ json: checkout(checkoutStatus) });
   });
   await page.route("**/api/home/checkouts/*/cancel", async (route) => {
@@ -81,7 +91,7 @@ export async function mockHomeApi(page: Page) {
     return route.fulfill({ json: {
       id: "private-beijing-01", name: "My private brain", placement: "existing_server",
       status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: planId === "free" ? "free" : "ready",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
       enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
     } });
   });

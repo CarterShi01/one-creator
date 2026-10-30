@@ -206,7 +206,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [checkout, setCheckout] = useState<HomeCheckoutView | null>(null);
-  const [ready, setReady] = useState(false);
+  const [activationPhase, setActivationPhase] = useState<"checkout" | "activating" | "ready">("checkout");
   const create = useMutation({
     mutationFn: () => homeApi.createCheckout({
       instanceId: instance.id,
@@ -223,7 +223,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
       setCheckout(result);
       if (result.status === "completed") {
         await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
-        setReady(true);
+        setActivationPhase("activating");
       }
     },
   });
@@ -238,6 +238,25 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
     if (dialog && !dialog.open) dialog.showModal();
     return () => { if (dialog?.open) dialog.close(); };
   }, []);
+  useEffect(() => {
+    if (activationPhase !== "activating") return;
+    let active = true;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const result = await queryClient.fetchQuery({ ...homeQueries.current(), staleTime: 0 });
+        const current = result.kind === "ready"
+          ? result.home.instances.find((candidate) => candidate.id === instance.id) : undefined;
+        if (current?.activation_status === "ready") {
+          if (active) setActivationPhase("ready");
+          return;
+        }
+      } catch { /* the private Instance may still complete while Home reconnects */ }
+      if (active) timer = window.setTimeout(poll, 2_000);
+    };
+    void poll();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [activationPhase, instance.id, queryClient]);
   if (!billing) return null;
 
   return <dialog ref={dialogRef} className="co-upgrade-backdrop" aria-labelledby="upgrade-title" onCancel={(event) => {
@@ -251,12 +270,20 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
         <span>PREVIEW BILLING — NO CHARGE</span>
         <button autoFocus type="button" onClick={onClose} disabled={create.isPending || complete.isPending} aria-label="Close upgrade">×</button>
       </header>
-      {ready ? <div className="co-upgrade-result" role="status">
+      {activationPhase === "ready" ? <div className="co-upgrade-result" role="status">
         <strong aria-hidden="true">✓</strong>
         <h2 id="upgrade-title">Personal Pro is ready.</h2>
         <p>A signed activation is now bound to <b>{instance.name}</b>. No payment was taken.</p>
         <ol className="co-upgrade-progress" aria-label="Upgrade progress">
           <li data-complete="true">Purchased</li><li data-complete="true">Activated</li><li data-complete="true">Ready</li>
+        </ol>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Home</button>
+      </div> : activationPhase === "activating" ? <div className="co-upgrade-result" role="status">
+        <strong aria-hidden="true">↻</strong>
+        <h2 id="upgrade-title">Personal Pro is purchased.</h2>
+        <p>Waiting for <b>{instance.name}</b> to collect and verify its signed activation. Your private work stays available; this usually completes within a minute.</p>
+        <ol className="co-upgrade-progress" aria-label="Upgrade progress">
+          <li data-complete="true">Purchased</li><li data-current="true">Activating</li><li>Ready</li>
         </ol>
         <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Home</button>
       </div> : <>
@@ -392,7 +419,7 @@ function ReadyInstance({ instance, catalog, billingEnabled = false }: {
       <div><dt>Instance</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
       <div><dt>Signal</dt><dd data-state={instance.status}>{instance.status.replaceAll("_", " ")}</dd><dd className="co-instance-note">{instance.status_reason}</dd></div>
       <div><dt>Placement</dt><dd>{placementCopy[instance.placement].title}</dd><dd className="co-instance-note">{placementCopy[instance.placement].note}</dd></div>
-      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Instance</dd></div>
+      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Instance · {instance.activation_status.replaceAll("_", " ")}</dd></div>
       <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included · <button type="button" onClick={() => setComponentsOpen(true)}>Manage</button></dd></div>
     </dl>
     {upgradeOpen ? <UpgradeSheet

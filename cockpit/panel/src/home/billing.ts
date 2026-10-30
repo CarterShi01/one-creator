@@ -218,7 +218,7 @@ export class PreviewBillingService {
       const activeInstance: OfficialInstanceRecord = {
         ...instance,
         planId: checkout.targetPlanId,
-        activationStatus: "ready",
+        activationStatus: "activating",
         updatedAt: now,
       };
       state.checkouts[index] = completed;

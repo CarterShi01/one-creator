@@ -36,8 +36,11 @@ not a claim that the blocked Personal runtime is published:
   from a public Personal installer remains blocked with Slice F;
 - Slice D official half: versioned catalog, preview checkout, provider-neutral
   event, Instance-bound signed lease, failure/delay/cancel simulation, and Home
-  Purchased → Ready feedback. Private lease cache and paid Application-service
-  enforcement remain open;
+  Purchased → Activating → Ready feedback. The private half now includes proof-of-possession
+  lease refresh, a mode-0600 verified cache, active/offline-grace/Free fallback,
+  a local Plan projection, and a real `work.scheduling` Application-service
+  gate. Installer-owned automatic background refresh and post-checkout readiness
+  polling are implemented; release publication remains governed by Slice F;
 - Slice E: per-Instance Component projection with optimistic revision, Core
   immutable-on, Home management sheet, filtered desktop/mobile Cockpit
   navigation, and recoverable deep-link explanation. Component visibility is
@@ -220,7 +223,7 @@ cockpit/panel/src/home/http.ts           narrow Home routes
 cockpit/panel/src/home/activation.ts     signing adapter boundary
 cockpit/web-next/src/home/               Home route, state, and views
 deployment/pairing.py                    Instance key and claim client
-oc_app/modules/commercial/               private catalog/lease/gates
+oc_app/modules/plan/                     private lease projection, refresh and gates
 ```
 
 The first store adapter is acceptable only behind the repository port, with a

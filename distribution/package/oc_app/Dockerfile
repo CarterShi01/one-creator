@@ -14,6 +14,7 @@ RUN apt-get update \
        sqlalchemy==2.0.52 \
        pydantic==2.13.4 \
        PyYAML==6.0.3 \
+       'cryptography>=43,<51' \
        'pywebpush>=2.5,<3' \
       'jsonschema>=4.18,<5' \
        uvicorn==0.52.4 \

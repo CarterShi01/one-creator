@@ -13,7 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
-from deployment.config import load_config, write_environment, write_private_config
+from deployment.config import (
+    RUNTIME_OWNED_NAMES,
+    load_config,
+    runtime_owned_environment,
+    write_environment,
+    write_private_config,
+)
 from deployment.docker_environment import local_docker_environment
 from deployment.instance import (
     initialize_instance,
@@ -213,11 +219,7 @@ def _install_owned(
         {
             name: value
             for name, value in environment.items()
-            if name not in {
-                "CONTEXTOCTOPUS_CONFIG_ROOT",
-                "CONTEXTOCTOPUS_DATA_ROOT",
-                "CONTEXTOCTOPUS_INSTANCE_ROOT",
-            }
+            if name not in RUNTIME_OWNED_NAMES
         },
         apply=True,
     )
@@ -345,9 +347,7 @@ def execute_install(
     user_environment = load_config(private_config, release)
     environment = {
         **user_environment,
-        "CONTEXTOCTOPUS_CONFIG_ROOT": str(placement.instance_root / "config"),
-        "CONTEXTOCTOPUS_DATA_ROOT": str(placement.instance_root / "data"),
-        "CONTEXTOCTOPUS_INSTANCE_ROOT": str(placement.instance_root),
+        **runtime_owned_environment(placement.instance_root),
     }
     initialize_instance(
         placement.instance_root,

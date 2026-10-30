@@ -7,12 +7,16 @@ import {
   verify,
   type KeyObject,
 } from "node:crypto";
-import type { HomePlanId } from "../../../contract/home.js";
+import type { HomeMachineActivationView, HomePlanId } from "../../../contract/home.js";
+import { CATALOG_VERSION, capabilitiesFor } from "./catalog.js";
+import { HomeDomainError } from "./errors.js";
+import type { HomeRepository, OfficialActivationRecord } from "./repository.js";
 
 const ACTIVATION_SCHEMA = "contextoctopus.activation/1";
 const ACTIVATION_AUDIENCE = "contextoctopus.instance.activation";
 const LEASE_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 const OFFLINE_GRACE_MS = 14 * 24 * 60 * 60 * 1_000;
+const ACTIVATION_REQUEST_CLOCK_SKEW_MS = 5 * 60 * 1_000;
 
 export interface ActivationPayload {
   readonly schema: typeof ACTIVATION_SCHEMA;
@@ -48,6 +52,21 @@ export interface ActivationExpectation {
 export interface VerifiedActivation {
   readonly payload: ActivationPayload;
   readonly state: "active" | "offline_grace";
+}
+
+export function activationRequestProofMessage(input: {
+  readonly instanceId: string;
+  readonly publicKeyThumbprint: string;
+  readonly requestNonce: string;
+  readonly requestedAt: string;
+}): string {
+  return [
+    "contextoctopus.instance-activation-request/1",
+    input.instanceId,
+    input.publicKeyThumbprint,
+    input.requestNonce,
+    input.requestedAt,
+  ].join("\n");
 }
 
 function canonical(value: unknown): string {
@@ -191,6 +210,114 @@ export class ActivationSigner {
   }
 }
 
+export class InstanceActivationExchange {
+  constructor(
+    private readonly repository: HomeRepository,
+    private readonly signer: ActivationSigner,
+    private readonly clock: () => number = Date.now,
+  ) {}
+
+  refresh(input: {
+    readonly instanceId: string;
+    readonly requestNonce: string;
+    readonly requestedAt: string;
+    readonly proof: string;
+  }): HomeMachineActivationView {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{2,95}$/.test(input.instanceId)
+        || !/^[A-Za-z0-9_-]{16,128}$/.test(input.requestNonce)
+        || !Number.isFinite(Date.parse(input.requestedAt))
+        || Math.abs(this.clock() - Date.parse(input.requestedAt)) > ACTIVATION_REQUEST_CLOCK_SKEW_MS
+        || !/^[A-Za-z0-9_-]{64,128}$/.test(input.proof)) {
+      throw new HomeDomainError(400, "invalid_activation_request", "Instance activation request is invalid.");
+    }
+    const nonceDigest = createHash("sha256").update(input.requestNonce, "utf8").digest("hex");
+    const refreshedAt = iso(this.clock());
+    return this.repository.update((state) => {
+      const instanceIndex = state.instances.findIndex((candidate) => candidate.id === input.instanceId);
+      const instance = state.instances[instanceIndex];
+      if (!instance?.publicKeyPem || !instance.publicKeyThumbprint) {
+        throw new HomeDomainError(404, "instance_not_found", "Instance activation is unavailable.");
+      }
+      if (instance.activationRequestDigests.includes(nonceDigest)) {
+        throw new HomeDomainError(409, "activation_request_replayed", "Instance activation request was already used.");
+      }
+      let validProof = false;
+      try {
+        validProof = verify(
+          null,
+          Buffer.from(activationRequestProofMessage({
+            instanceId: instance.id,
+            publicKeyThumbprint: instance.publicKeyThumbprint,
+            requestNonce: input.requestNonce,
+            requestedAt: input.requestedAt,
+          }), "utf8"),
+          createPublicKey(instance.publicKeyPem),
+          Buffer.from(input.proof, "base64url"),
+        );
+      } catch {
+        validProof = false;
+      }
+      if (!validProof) {
+        throw new HomeDomainError(404, "instance_not_found", "Instance activation is unavailable.");
+      }
+      state.instances[instanceIndex] = {
+        ...instance,
+        activationRequestDigests: [...instance.activationRequestDigests.slice(-15), nonceDigest],
+        lastSeenAt: refreshedAt,
+        updatedAt: refreshedAt,
+      };
+      let activationToken: string | null = null;
+      if (instance.planId !== "free") {
+        const issued = this.signer.issue({
+          accountId: instance.ownerAccountId,
+          instanceId: instance.id,
+          publicKeyThumbprint: instance.publicKeyThumbprint,
+          planId: instance.planId,
+          catalogVersion: CATALOG_VERSION,
+          capabilities: capabilitiesFor(instance.planId),
+        });
+        const activation: OfficialActivationRecord = {
+          leaseId: issued.payload.lease_id,
+          accountId: instance.ownerAccountId,
+          instanceId: instance.id,
+          planId: instance.planId,
+          catalogVersion: CATALOG_VERSION,
+          keyId: issued.payload.key_id,
+          publicKeyThumbprint: instance.publicKeyThumbprint,
+          token: issued.token,
+          issuedAt: issued.payload.issued_at,
+          notBefore: issued.payload.not_before,
+          expiresAt: issued.payload.expires_at,
+          offlineGraceUntil: issued.payload.offline_grace_until,
+        };
+        const referencedLeases = new Set(state.checkouts
+          .map((checkout) => checkout.activationLeaseId)
+          .filter((leaseId): leaseId is string => leaseId !== null));
+        state.activations = [
+          ...state.activations.filter((candidate) => (
+            candidate.instanceId !== instance.id || referencedLeases.has(candidate.leaseId)
+          )),
+          activation,
+        ];
+        state.instances[instanceIndex] = {
+          ...state.instances[instanceIndex]!,
+          activationStatus: "ready",
+        };
+        activationToken = issued.token;
+      }
+      return {
+        schema: "contextoctopus.instance-activation/1",
+        instance_id: instance.id,
+        plan_id: instance.planId,
+        catalog_version: CATALOG_VERSION,
+        activation_token: activationToken,
+        verification_keys: [{ key_id: this.signer.keyId, public_key_pem: this.signer.publicKeyPem }],
+        refreshed_at: refreshedAt,
+      };
+    });
+  }
+}
+
 export function verifyActivation(
   token: string,
   signingPublicKeyPem: string,
@@ -200,6 +327,10 @@ export function verifyActivation(
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== "act1" || !parts[1] || !parts[2]) {
     throw new Error("invalid activation token format");
+  }
+  if (!/^[A-Za-z0-9_-]+$/.test(parts[2])
+      || Buffer.from(parts[2], "base64url").toString("base64url") !== parts[2]) {
+    throw new Error("activation signature encoding is invalid");
   }
   let publicKey: KeyObject;
   try {

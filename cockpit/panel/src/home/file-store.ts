@@ -19,6 +19,7 @@ import {
   HOME_STATE_SCHEMA_V1,
   HOME_STATE_SCHEMA_V2,
   HOME_STATE_SCHEMA_V3,
+  HOME_STATE_SCHEMA_V4,
   type HomeComponentId,
   type HomePlanId,
 } from "../../../contract/home.js";
@@ -118,6 +119,7 @@ function migrateV1(document: Record<string, unknown>): OfficialHomeState {
       publicKeyPem: null,
       publicKeyThumbprint: null,
       componentsRevision: 1,
+      activationRequestDigests: [],
     })) as unknown as OfficialHomeState["instances"],
     checkouts: [],
     billingEvents: [],
@@ -161,6 +163,7 @@ function migrateV2(document: Record<string, unknown>): OfficialHomeState {
     instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
       ...instance,
       componentsRevision: 1,
+      activationRequestDigests: [],
     })),
     claimChallenges: [],
     claims: [],
@@ -204,6 +207,48 @@ function migrateV3(document: Record<string, unknown>): OfficialHomeState {
     instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
       ...instance,
       componentsRevision: 1,
+      activationRequestDigests: [],
+    })),
+  } as unknown as Omit<OfficialHomeState, "checksum">);
+}
+
+function migrateV4(document: Record<string, unknown>): OfficialHomeState {
+  const expected = [
+    "accounts", "activations", "billingEvents", "checkouts", "checksum",
+    "claimChallenges", "claims", "instances", "revision", "schema", "sessions",
+  ];
+  if (JSON.stringify(Object.keys(document).sort()) !== JSON.stringify(expected)
+      || document.schema !== HOME_STATE_SCHEMA_V4
+      || !Number.isSafeInteger(document.revision)
+      || !Array.isArray(document.accounts) || !Array.isArray(document.sessions)
+      || !Array.isArray(document.instances) || !Array.isArray(document.checkouts)
+      || !Array.isArray(document.billingEvents) || !Array.isArray(document.activations)
+      || !Array.isArray(document.claimChallenges) || !Array.isArray(document.claims)) {
+    throw new Error("invalid Home v4 state fields");
+  }
+  requireString(document.checksum, "v4 checksum", 64);
+  const unsigned = {
+    schema: document.schema,
+    revision: document.revision,
+    accounts: document.accounts,
+    sessions: document.sessions,
+    instances: document.instances,
+    checkouts: document.checkouts,
+    billingEvents: document.billingEvents,
+    activations: document.activations,
+    claimChallenges: document.claimChallenges,
+    claims: document.claims,
+  };
+  if (!/^[a-f0-9]{64}$/.test(document.checksum) || checksumValue(unsigned) !== document.checksum) {
+    throw new Error("Home state checksum mismatch");
+  }
+  return withChecksum({
+    ...unsigned,
+    schema: HOME_STATE_SCHEMA,
+    revision: Number(document.revision) + 1,
+    instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
+      ...instance,
+      activationRequestDigests: [],
     })),
   } as unknown as Omit<OfficialHomeState, "checksum">);
 }
@@ -283,6 +328,7 @@ function validate(document: unknown): OfficialHomeState {
       throw new Error("invalid Home instance version");
     }
     const components = instance.enabledComponents as unknown[];
+    const activationRequestDigests = instance.activationRequestDigests as unknown[];
     const keyPairAbsent = instance.publicKeyPem === null && instance.publicKeyThumbprint === null;
     const keyPairPresent = typeof instance.publicKeyPem === "string"
       && instance.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----")
@@ -291,7 +337,7 @@ function validate(document: unknown): OfficialHomeState {
     if (!accountIds.has(instance.ownerAccountId) || instanceIds.has(instance.id)
         || !new Set(["local", "recommended_cloud", "existing_server"]).has(instance.placement)
         || !new Set(["preparing", "waiting_for_claim", "ready", "offline", "needs_attention"]).has(instance.status)
-        || !new Set(["free", "ready", "needs_attention"]).has(instance.activationStatus)
+        || !new Set(["free", "activating", "ready", "needs_attention"]).has(instance.activationStatus)
         || !instance.cockpitPath.startsWith("/") || instance.cockpitPath.startsWith("//")
         || !PLAN_IDS.has(instance.planId as HomePlanId)
         || !Array.isArray(components)
@@ -299,6 +345,9 @@ function validate(document: unknown): OfficialHomeState {
         || !components.includes("core")
         || new Set(components).size !== components.length
         || !Number.isSafeInteger(instance.componentsRevision) || Number(instance.componentsRevision) < 1
+        || !Array.isArray(activationRequestDigests) || activationRequestDigests.length > 16
+        || !activationRequestDigests.every((item) => typeof item === "string" && /^[a-f0-9]{64}$/.test(item))
+        || new Set(activationRequestDigests).size !== activationRequestDigests.length
         || typeof instance.primary !== "boolean"
         || (!keyPairAbsent && !keyPairPresent)
         || (instance.activationStatus === "ready" && !keyPairPresent)) {
@@ -505,6 +554,10 @@ function loadState(document: unknown): { readonly state: OfficialHomeState; read
   if (document && typeof document === "object" && !Array.isArray(document)
       && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V3) {
     return { state: validate(migrateV3(document as Record<string, unknown>)), migrated: true };
+  }
+  if (document && typeof document === "object" && !Array.isArray(document)
+      && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V4) {
+    return { state: validate(migrateV4(document as Record<string, unknown>)), migrated: true };
   }
   return { state: validate(document), migrated: false };
 }

@@ -36,7 +36,7 @@ from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.owner import OwnerBootstrapError, execute_owner_identity, owner_identity_plan
-from deployment.pairing import PairingError, claim_status, pair_instance
+from deployment.pairing import PairingError, claim_status, pair_instance, refresh_activation
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         "command", choices=(
             "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
-            "pair", "claim-status",
+            "pair", "claim-status", "activation-refresh",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -287,6 +287,27 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0 if document["state"] in {"claimed", "ready_for_login"} else 2
+    if args.command == "activation-refresh":
+        if not args.apply:
+            print(json.dumps({
+                "schema": "contextoctopus.activation-cache/1",
+                "state": "not_refreshed",
+                "allowed": False,
+                "reason": "activation-refresh-requires-apply",
+            }, indent=2, sort_keys=True))
+            return 1
+        try:
+            document = refresh_activation(instance_root)
+        except (PairingError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.activation-cache/1",
+                "state": "failed",
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
     if args.command == "backup":
         if args.recovery_config is None:
             parser.error("backup requires --recovery-config")

@@ -60,6 +60,10 @@ python3 deployment/contextoctopus.py claim-status \
   --endpoint https://octopus.example.com --apply
 # Once claimed, this also preauthorizes the first private Owner and returns the
 # normal WorkOS login URL. Without --endpoint it stops at the reviewed binding.
+python3 deployment/contextoctopus.py activation-refresh \
+  --instance-root /srv/contextoctopus --apply
+# Refreshes the signed Plan lease into owner-only local config. It never uploads
+# private work data and Free produces no lease token.
 python3 deployment/contextoctopus.py diagnostics \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
@@ -155,6 +159,14 @@ fails closed. Once accepted it durably writes the non-secret binding before
 removing the local claim secret and returns the existing `owner-identity`
 inputs. These
 commands do not copy Project, Work, Expert, or Agent data into official Home.
+
+`activation-refresh` proves possession again with a fresh signed nonce, checks
+the official response and activation signature locally, then atomically writes
+mode-0600 `config/activation-cache.json`. The private OC App reads that cache;
+business requests do not call official Home. A valid lease remains usable
+during its bounded offline grace window. Missing, tampered, or expired evidence
+falls back to Free rather than stopping read, export, backup, restore,
+diagnostics, update, or the private Instance itself.
 
 `diagnostics` produces a bounded support artifact from owned state. It includes
 release pointers, redacted Compose/probe status, disk headroom, configuration

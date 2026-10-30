@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,8 @@ import test from "node:test";
 
 import {
   ActivationSigner,
+  InstanceActivationExchange,
+  activationRequestProofMessage,
   publicKeyThumbprint,
   verifyActivation,
 } from "../dist/panel/src/home/activation.js";
@@ -58,12 +60,33 @@ function fixture({ paired = true } = {}) {
     random,
   );
   const billing = new PreviewBillingService(repository, signer, () => now, random);
+  const activationExchange = new InstanceActivationExchange(repository, signer, () => now);
   return {
-    directory, repository, home, signedIn, instanceKeys, signingKeys, signer, billing,
+    directory, repository, home, signedIn, instanceKeys, signingKeys, signer, billing, activationExchange,
     advance(milliseconds) { now += milliseconds; },
     now() { return now; },
     close() { rmSync(directory, { recursive: true, force: true }); },
   };
+}
+
+function activationRequest(context, overrides = {}) {
+  const input = {
+    instanceId: "private-preview-01",
+    requestNonce: "nonce_0123456789_abcdef",
+    requestedAt: new Date(context.now()).toISOString(),
+    ...overrides,
+  };
+  const proof = sign(
+    null,
+    Buffer.from(activationRequestProofMessage({
+      instanceId: input.instanceId,
+      publicKeyThumbprint: publicKeyThumbprint(context.instanceKeys.publicPem),
+      requestNonce: input.requestNonce,
+      requestedAt: input.requestedAt,
+    }), "utf8"),
+    context.instanceKeys.privatePem,
+  ).toString("base64url");
+  return { ...input, proof };
 }
 
 function checkoutRequest(overrides = {}) {
@@ -93,7 +116,7 @@ test("preview checkout is idempotent and activates exactly one paired Instance",
     const completed = context.billing.complete(accountId, pending.id);
     assert.equal(completed.status, "completed");
     assert.equal(context.home.home(accountId, "preview").instances[0].plan_id, "personal_pro");
-    assert.equal(context.home.home(accountId, "preview").instances[0].activation_status, "ready");
+    assert.equal(context.home.home(accountId, "preview").instances[0].activation_status, "activating");
     const state = context.repository.read();
     assert.equal(state.billingEvents.length, 1);
     assert.equal(state.activations.length, 1);
@@ -112,6 +135,63 @@ test("preview checkout is idempotent and activates exactly one paired Instance",
     assert.equal(verified.payload.plan_id, "personal_pro");
     assert(verified.payload.capabilities.includes("work.automation"));
     assert.equal("token" in context.billing.activation(accountId, "private-preview-01"), false);
+  } finally {
+    context.close();
+  }
+});
+
+test("paired Instance refreshes a signed lease while Free remains tokenless", () => {
+  const context = fixture();
+  try {
+    const free = context.activationExchange.refresh(activationRequest(context));
+    assert.equal(free.plan_id, "free");
+    assert.equal(free.activation_token, null);
+    assert.equal(free.verification_keys[0].key_id, context.signer.keyId);
+
+    const checkout = context.billing.create(context.signedIn.account.id, checkoutRequest());
+    context.billing.complete(context.signedIn.account.id, checkout.id);
+    const paidRequest = activationRequest(context, { requestNonce: "nonce_0123456789_paid_01" });
+    const paid = context.activationExchange.refresh(paidRequest);
+    assert.equal(paid.plan_id, "personal_pro");
+    assert.match(paid.activation_token, /^act1\./);
+    const verified = verifyActivation(paid.activation_token, paid.verification_keys[0].public_key_pem, {
+      issuer: "https://oc.example.test",
+      accountId: context.signedIn.account.id,
+      instanceId: "private-preview-01",
+      publicKeyThumbprint: publicKeyThumbprint(context.instanceKeys.publicPem),
+      catalogVersion: CATALOG_VERSION,
+    }, context.now());
+    assert(verified.payload.capabilities.includes("work.scheduling"));
+    assert.equal(context.repository.read().activations.at(-1).leaseId, verified.payload.lease_id);
+    assert.equal(
+      context.home.home(context.signedIn.account.id, "preview").instances[0].activation_status,
+      "ready",
+    );
+  } finally {
+    context.close();
+  }
+});
+
+test("Instance activation rejects bad proof, stale time, and nonce replay", () => {
+  const context = fixture();
+  try {
+    const request = activationRequest(context);
+    assert.throws(
+      () => context.activationExchange.refresh({ ...request, proof: "A".repeat(86) }),
+      (error) => error.code === "instance_not_found" && error.status === 404,
+    );
+    context.activationExchange.refresh(request);
+    assert.throws(
+      () => context.activationExchange.refresh(request),
+      (error) => error.code === "activation_request_replayed" && error.status === 409,
+    );
+    assert.throws(
+      () => context.activationExchange.refresh(activationRequest(context, {
+        requestNonce: "nonce_0123456789_stale_1",
+        requestedAt: new Date(context.now() - 10 * 60_000).toISOString(),
+      })),
+      (error) => error.code === "invalid_activation_request" && error.status === 400,
+    );
   } finally {
     context.close();
   }
@@ -268,15 +348,16 @@ test("v1 official state migrates only after its original checksum verifies", () 
       revision: current.revision,
       accounts: current.accounts,
       sessions: current.sessions,
-      instances: current.instances.map(({ activationStatus, publicKeyPem, publicKeyThumbprint, componentsRevision, ...row }) => row),
+      instances: current.instances.map(({ activationStatus, publicKeyPem, publicKeyThumbprint, componentsRevision, activationRequestDigests, ...row }) => row),
       checkouts: [],
     };
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/4");
+    assert.equal(migrated.schema, "contextoctopus.home-state/5");
     assert.equal(migrated.revision, unsigned.revision + 1);
     assert.equal(migrated.instances[0].activationStatus, "free");
     assert.equal(migrated.instances[0].componentsRevision, 1);
+    assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
     assert.deepEqual(migrated.activations, []);
     assert.deepEqual(migrated.claims, []);
   } finally {
@@ -296,7 +377,7 @@ test("v2 billing state migrates without changing checkout or activation facts", 
       revision: current.revision,
       accounts: current.accounts,
       sessions: current.sessions,
-      instances: current.instances.map(({ componentsRevision, ...row }) => row),
+      instances: current.instances.map(({ componentsRevision, activationRequestDigests, ...row }) => row),
       checkouts: current.checkouts,
       billingEvents: current.billingEvents,
       activations: current.activations,
@@ -304,13 +385,14 @@ test("v2 billing state migrates without changing checkout or activation facts", 
     const path = join(context.directory, "home-state.json");
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/4");
+    assert.equal(migrated.schema, "contextoctopus.home-state/5");
     assert.equal(migrated.revision, current.revision + 1);
     assert.equal(migrated.checkouts[0].status, "completed");
     assert.equal(migrated.activations.length, 1);
     assert.deepEqual(migrated.claimChallenges, []);
     assert.deepEqual(migrated.claims, []);
     assert.equal(migrated.instances[0].componentsRevision, 1);
+    assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
   } finally {
     context.close();
   }
@@ -323,16 +405,39 @@ test("v3 claim state migrates with a Component revision and unchanged ownership"
     const unsigned = {
       ...current,
       schema: "contextoctopus.home-state/3",
-      instances: current.instances.map(({ componentsRevision, ...row }) => row),
+      instances: current.instances.map(({ componentsRevision, activationRequestDigests, ...row }) => row),
     };
     delete unsigned.checksum;
     const path = join(context.directory, "home-state.json");
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/4");
+    assert.equal(migrated.schema, "contextoctopus.home-state/5");
     assert.equal(migrated.revision, current.revision + 1);
     assert.equal(migrated.instances[0].ownerAccountId, current.instances[0].ownerAccountId);
     assert.equal(migrated.instances[0].componentsRevision, 1);
+    assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
+  } finally {
+    context.close();
+  }
+});
+
+test("v4 Component state migrates with an empty activation replay window", () => {
+  const context = fixture();
+  try {
+    const current = context.repository.read();
+    const unsigned = {
+      ...current,
+      schema: "contextoctopus.home-state/4",
+      instances: current.instances.map(({ activationRequestDigests, ...row }) => row),
+    };
+    delete unsigned.checksum;
+    const path = join(context.directory, "home-state.json");
+    writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
+    const migrated = new FileHomeRepository(context.directory).read();
+    assert.equal(migrated.schema, "contextoctopus.home-state/5");
+    assert.equal(migrated.revision, current.revision + 1);
+    assert.equal(migrated.instances[0].componentsRevision, current.instances[0].componentsRevision);
+    assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
   } finally {
     context.close();
   }

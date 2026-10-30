@@ -18,16 +18,18 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from deployment.instance import inspect_instance
 from deployment.status import STATUS_SCHEMA
 
 PAIRING_SCHEMA = "contextoctopus.instance-pairing/1"
 BINDING_SCHEMA = "contextoctopus.official-binding/1"
+ACTIVATION_CACHE_SCHEMA = "contextoctopus.activation-cache/1"
 KEY_FILE = "official-instance-key.pem"
 CLAIM_FILE = "official-claim.json"
 BINDING_FILE = "official-binding.json"
+ACTIVATION_CACHE_FILE = "activation-cache.json"
 _MAX_RESPONSE_BYTES = 32 * 1024
 _OPAQUE_ID = re.compile(r"[A-Za-z0-9_-]{8,96}")
 _HUMAN_CODE = re.compile(r"[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")
@@ -208,6 +210,137 @@ def _exchange_message(claim_id: str, secret_digest: str, nonce: str, requested_a
     )).encode()
 
 
+def _activation_request_message(instance_id: str, thumbprint: str,
+                                nonce: str, requested_at: str) -> bytes:
+    return "\n".join((
+        "contextoctopus.instance-activation-request/1",
+        instance_id,
+        thumbprint,
+        nonce,
+        requested_at,
+    )).encode()
+
+
+def _decode_base64url(value: str) -> bytes:
+    if not value or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise PairingError("activation token encoding is invalid")
+    try:
+        decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    except (ValueError, TypeError) as error:
+        raise PairingError("activation token encoding is invalid") from error
+    if _base64url(decoded) != value:
+        raise PairingError("activation token encoding is invalid")
+    return decoded
+
+
+def _verify_activation_response(response: dict[str, Any], *, binding: dict[str, Any],
+                                now: datetime.datetime) -> dict[str, Any]:
+    required = {
+        "schema", "instance_id", "plan_id", "catalog_version", "activation_token",
+        "verification_keys", "refreshed_at",
+    }
+    if (
+        set(response) != required
+        or response.get("schema") != "contextoctopus.instance-activation/1"
+        or response.get("instance_id") != binding["instance_id"]
+        or response.get("plan_id") not in {"free", "personal_pro", "enterprise"}
+        or not isinstance(response.get("catalog_version"), int)
+        or response["catalog_version"] < 1
+        or not isinstance(response.get("verification_keys"), list)
+        or not 1 <= len(response["verification_keys"]) <= 4
+        or not isinstance(response.get("refreshed_at"), str)
+    ):
+        raise PairingError("official activation response is invalid")
+    keys: dict[str, Any] = {}
+    for item in response["verification_keys"]:
+        if not (
+            isinstance(item, dict)
+            and set(item) == {"key_id", "public_key_pem"}
+            and isinstance(item.get("key_id"), str)
+            and re.fullmatch(r"[a-f0-9]{16,64}", item["key_id"])
+            and isinstance(item.get("public_key_pem"), str)
+            and len(item["public_key_pem"]) <= 2048
+        ):
+            raise PairingError("activation verification key is invalid")
+        try:
+            public_key = serialization.load_pem_public_key(item["public_key_pem"].encode())
+            der = public_key.public_bytes(
+                serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+        except (ValueError, TypeError) as error:
+            raise PairingError("activation verification key is invalid") from error
+        if not isinstance(public_key, Ed25519PublicKey) \
+                or item["key_id"] != hashlib.sha256(der).hexdigest()[:24]:
+            raise PairingError("activation verification key ID is invalid")
+        keys[item["key_id"]] = public_key
+    try:
+        refreshed_at = datetime.datetime.fromisoformat(
+            response["refreshed_at"].replace("Z", "+00:00")
+        )
+    except ValueError as error:
+        raise PairingError("activation refresh time is invalid") from error
+    if refreshed_at.tzinfo is None or abs((now - refreshed_at).total_seconds()) > 300:
+        raise PairingError("activation refresh time is invalid")
+    token = response["activation_token"]
+    if response["plan_id"] == "free":
+        if token is not None:
+            raise PairingError("Free activation must not contain a lease")
+        return {"state": "free", "expires_at": None, "offline_grace_until": None}
+    if not isinstance(token, str) or len(token) > 16_384:
+        raise PairingError("paid activation lease is missing")
+    parts = token.split(".")
+    if len(parts) != 3 or parts[0] != "act1" or not parts[1] or not parts[2]:
+        raise PairingError("activation token format is invalid")
+    try:
+        payload_raw = _decode_base64url(parts[1])
+        payload = json.loads(payload_raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PairingError("activation token payload is invalid") from error
+    payload_fields = {
+        "schema", "audience", "issuer", "lease_id", "key_id", "account_id",
+        "instance_id", "public_key_thumbprint", "plan_id", "catalog_version",
+        "capabilities", "issued_at", "not_before", "expires_at", "offline_grace_until",
+    }
+    if (
+        not isinstance(payload, dict) or set(payload) != payload_fields
+        or payload.get("schema") != "contextoctopus.activation/1"
+        or payload.get("audience") != "contextoctopus.instance.activation"
+        or payload.get("issuer") != binding["official_home"]
+        or payload.get("instance_id") != binding["instance_id"]
+        or payload.get("public_key_thumbprint") != binding["public_key_thumbprint"]
+        or payload.get("plan_id") != response["plan_id"]
+        or payload.get("catalog_version") != response["catalog_version"]
+        or not isinstance(payload.get("account_id"), str) or not payload["account_id"]
+        or not isinstance(payload.get("capabilities"), list)
+        or not all(isinstance(item, str) and len(item) <= 128 for item in payload["capabilities"])
+        or len(set(payload["capabilities"])) != len(payload["capabilities"])
+    ):
+        raise PairingError("activation lease binding is invalid")
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    if _base64url(canonical) != parts[1]:
+        raise PairingError("activation token payload is not canonical")
+    public_key = keys.get(payload.get("key_id"))
+    if public_key is None:
+        raise PairingError("activation verification key is unavailable")
+    try:
+        public_key.verify(_decode_base64url(parts[2]), parts[1].encode("ascii"))
+    except Exception as error:
+        raise PairingError("activation signature is invalid") from error
+    try:
+        not_before = datetime.datetime.fromisoformat(payload["not_before"].replace("Z", "+00:00"))
+        expires_at = datetime.datetime.fromisoformat(payload["expires_at"].replace("Z", "+00:00"))
+        grace = datetime.datetime.fromisoformat(payload["offline_grace_until"].replace("Z", "+00:00"))
+    except (KeyError, ValueError, AttributeError) as error:
+        raise PairingError("activation lease time window is invalid") from error
+    if not (not_before <= now < expires_at < grace):
+        raise PairingError("fresh activation lease time window is invalid")
+    return {
+        "state": "active",
+        "expires_at": payload["expires_at"],
+        "offline_grace_until": payload["offline_grace_until"],
+    }
+
+
 def pair_instance(
     instance_root: Path,
     official_home: str,
@@ -307,7 +440,7 @@ def _load_claim(instance_root: Path) -> dict[str, Any]:
     return document
 
 
-def _binding_result(instance_root: Path) -> dict[str, Any] | None:
+def _load_binding(instance_root: Path) -> dict[str, Any] | None:
     path = instance_root / "config" / BINDING_FILE
     if not path.exists() and not path.is_symlink():
         return None
@@ -325,11 +458,25 @@ def _binding_result(instance_root: Path) -> dict[str, Any] | None:
         and set(binding) == required
         and binding.get("schema") == BINDING_SCHEMA
         and binding.get("plan_id") == "free"
+        and isinstance(binding.get("official_home"), str)
+        and _official_origin(binding["official_home"]) == binding["official_home"]
+        and isinstance(binding.get("instance_id"), str)
+        and _OPAQUE_ID.fullmatch(binding["instance_id"])
+        and isinstance(binding.get("public_key_thumbprint"), str)
+        and re.fullmatch(r"[a-f0-9]{64}", binding["public_key_thumbprint"])
+        and isinstance(binding.get("claimed_at"), str)
         and isinstance(binding.get("account"), dict)
         and set(binding["account"]) == {"owner_id", "email", "display_name", "issuer", "subject"}
         and all(isinstance(value, str) for value in binding["account"].values())
     ):
         raise PairingError("local official binding is invalid")
+    return binding
+
+
+def _binding_result(instance_root: Path) -> dict[str, Any] | None:
+    binding = _load_binding(instance_root)
+    if binding is None:
+        return None
     return {
         "schema": PAIRING_SCHEMA,
         "state": "claimed",
@@ -413,4 +560,61 @@ def claim_status(
     if persisted is None:
         raise PairingError("official binding was not persisted")
     return persisted
+
+
+def refresh_activation(
+    instance_root: Path,
+    *,
+    post: Post = _post_json,
+    now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
+) -> dict[str, Any]:
+    """Fetch, verify, and atomically cache the Plan lease for this paired Instance."""
+    instance = inspect_instance(instance_root)
+    binding = _load_binding(instance_root)
+    if binding is None or binding["instance_id"] != instance["instance_id"]:
+        raise PairingError("Instance must be claimed before activation refresh")
+    instant = now().astimezone(datetime.UTC)
+    requested_at = instant.isoformat().replace("+00:00", "Z")
+    nonce = _base64url(secrets.token_bytes(18))
+    proof = _base64url(_key(instance_root).sign(_activation_request_message(
+        binding["instance_id"], binding["public_key_thumbprint"], nonce, requested_at,
+    )))
+    response = post(urljoin(
+        binding["official_home"], f"/api/instances/{binding['instance_id']}/activation",
+    ), {
+        "request_nonce": nonce,
+        "requested_at": requested_at,
+        "proof": proof,
+    })
+    verified = _verify_activation_response(response, binding=binding, now=instant)
+    cache = {
+        "schema": ACTIVATION_CACHE_SCHEMA,
+        "official_home": binding["official_home"],
+        "instance_id": binding["instance_id"],
+        "public_key_thumbprint": binding["public_key_thumbprint"],
+        "plan_id": response["plan_id"],
+        "catalog_version": response["catalog_version"],
+        "activation_token": response["activation_token"],
+        "verification_keys": response["verification_keys"],
+        "refreshed_at": response["refreshed_at"],
+    }
+    cache_path = instance_root / "config" / ACTIVATION_CACHE_FILE
+    replace = cache_path.exists() or cache_path.is_symlink()
+    if replace:
+        _private_file(cache_path)
+    _write_private_json(
+        cache_path,
+        cache,
+        replace=replace,
+    )
+    return {
+        "schema": ACTIVATION_CACHE_SCHEMA,
+        "state": verified["state"],
+        "instance_id": binding["instance_id"],
+        "plan_id": response["plan_id"],
+        "catalog_version": response["catalog_version"],
+        "expires_at": verified["expires_at"],
+        "offline_grace_until": verified["offline_grace_until"],
+        "cache_path": str(cache_path),
+    }
 

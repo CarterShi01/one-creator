@@ -1,7 +1,8 @@
 export const HOME_STATE_SCHEMA_V1 = "contextoctopus.home-state/1";
 export const HOME_STATE_SCHEMA_V2 = "contextoctopus.home-state/2";
 export const HOME_STATE_SCHEMA_V3 = "contextoctopus.home-state/3";
-export const HOME_STATE_SCHEMA = "contextoctopus.home-state/4";
+export const HOME_STATE_SCHEMA_V4 = "contextoctopus.home-state/4";
+export const HOME_STATE_SCHEMA = "contextoctopus.home-state/5";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
 
@@ -15,7 +16,7 @@ export type HomeInstanceStatus = (
   | "offline"
   | "needs_attention"
 );
-export type HomeActivationStatus = "free" | "ready" | "needs_attention";
+export type HomeActivationStatus = "free" | "activating" | "ready" | "needs_attention";
 export type HomeCheckoutStatus = "pending" | "completed" | "cancelled" | "failed";
 
 export interface HomeAccountView {
@@ -92,6 +93,19 @@ export interface HomeActivationView {
   readonly issued_at: string | null;
   readonly expires_at: string | null;
   readonly offline_grace_until: string | null;
+}
+
+export interface HomeMachineActivationView {
+  readonly schema: "contextoctopus.instance-activation/1";
+  readonly instance_id: string;
+  readonly plan_id: HomePlanId;
+  readonly catalog_version: number;
+  readonly activation_token: string | null;
+  readonly verification_keys: readonly {
+    readonly key_id: string;
+    readonly public_key_pem: string;
+  }[];
+  readonly refreshed_at: string;
 }
 
 export interface HomeClaimPreview {

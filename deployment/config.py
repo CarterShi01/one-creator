@@ -16,10 +16,12 @@ from deployment.release import Release
 CONFIG_SCHEMA = "contextoctopus.instance-config/1"
 _ENVIRONMENT_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,127}")
 _DENIED_NAMES = frozenset({"HOME", "PATH", "PYTHONPATH", "PYTHONHOME"})
-_RESERVED_NAMES = frozenset({
+RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_CONFIG_ROOT",
     "CONTEXTOCTOPUS_DATA_ROOT",
     "CONTEXTOCTOPUS_INSTANCE_ROOT",
+    "OC_PLAN_ENFORCED",
+    "OC_PLAN_AUTO_REFRESH",
 })
 _DENIED_PREFIXES = ("COMPOSE_", "DOCKER_")
 _MAX_CONFIG_BYTES = 1024 * 1024
@@ -71,13 +73,24 @@ def load_config(path: Path, release: Release) -> dict[str, str]:
     for name, value in environment.items():
         if not isinstance(name, str) or not _ENVIRONMENT_NAME.fullmatch(name):
             raise ConfigError("invalid environment name")
-        if name in _DENIED_NAMES or name in _RESERVED_NAMES or name.startswith(_DENIED_PREFIXES):
+        if name in _DENIED_NAMES or name in RUNTIME_OWNED_NAMES or name.startswith(_DENIED_PREFIXES):
             raise ConfigError("environment name can control the installer")
         if not isinstance(value, str):
             raise ConfigError("environment values must be strings")
         if any(ord(character) < 32 or ord(character) == 127 for character in value):
             raise ConfigError("environment value contains a control character")
     return environment
+
+
+def runtime_owned_environment(instance_root: Path) -> dict[str, str]:
+    """Render product-owned values identically across install/update/rollback."""
+    return {
+        "CONTEXTOCTOPUS_CONFIG_ROOT": str(instance_root / "config"),
+        "CONTEXTOCTOPUS_DATA_ROOT": str(instance_root / "data"),
+        "CONTEXTOCTOPUS_INSTANCE_ROOT": str(instance_root),
+        "OC_PLAN_ENFORCED": "1",
+        "OC_PLAN_AUTO_REFRESH": "1",
+    }
 
 
 def render_environment(environment: dict[str, str]) -> bytes:

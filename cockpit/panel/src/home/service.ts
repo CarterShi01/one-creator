@@ -204,6 +204,7 @@ export class HomeService {
         publicKeyThumbprint: thumbprint,
         enabledComponents: DEFAULT_COMPONENTS,
         componentsRevision: 1,
+        activationRequestDigests: [],
         primary: !hasPrimary,
         createdAt: now,
         updatedAt: now,

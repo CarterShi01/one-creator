@@ -287,12 +287,21 @@ async def _check_runtime_composition() -> None:
             yield self
             events.append("close")
 
+    class PlanRefresher:
+        @asynccontextmanager
+        async def lifespan(self):
+            events.append("plan-open")
+            yield self
+            events.append("plan-close")
+
     services = object()
-    runtime = OcApplicationRuntime(services=services, gateway=Gateway())
+    runtime = OcApplicationRuntime(
+        services=services, gateway=Gateway(), plan_lease_refresher=PlanRefresher(),
+    )
     async with runtime.lifespan() as opened:
         assert opened.services is services
-        assert events == ["open"]
-    assert events == ["open", "close"]
+        assert events == ["open", "plan-open"]
+    assert events == ["open", "plan-open", "plan-close", "close"]
 
 
 async def _check_github_curated_adapter() -> None:
