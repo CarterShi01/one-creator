@@ -152,6 +152,11 @@ not a claim that the blocked Personal runtime is published:
   canonical certificate yet. Production remained untouched and healthy. The
   exact observations and operator actions are recorded in
   [`contextoctopus-public-entry-review-2026-10-31.md`](../evidence/contextoctopus-public-entry-review-2026-10-31.md).
+- Final local acceptance: one uninterrupted 71-step offline gate, 13/13
+  browser journeys, current Personal image builds, Deployment lifecycle and
+  the complete Storage custody suite passed. The exact executable boundary and
+  the two remaining external publication gates are recorded in
+  [`contextoctopus-commercial-loop-final-gate-2026-10-31.md`](../evidence/contextoctopus-commercial-loop-final-gate-2026-10-31.md).
 
 ## 2. Current-state inventory
 
