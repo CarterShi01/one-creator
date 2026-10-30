@@ -53,6 +53,9 @@
 .co-home-decision__intro > p { max-width: 610px; margin: 0; color: var(--co-graphite); font-size: 16px; line-height: 1.7; }
 .co-home-primary-action { display: inline-flex; min-height: 52px; align-items: center; gap: 38px; margin-top: 36px; padding: 0 22px; color: #fff; background: var(--co-ink); font-weight: 700; text-decoration: none; }
 .co-home-primary-action span { color: #73d4d7; font-size: 20px; }
+.co-home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; margin-top: 36px; }
+.co-home-actions .co-home-primary-action { margin-top: 0; }
+.co-home-actions > button { min-height: 44px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--co-ink); color: var(--co-ink); background: transparent; font-weight: 700; cursor: pointer; }
 
 .co-instance-sheet { align-self: stretch; margin: 0; padding: 68px 0 48px 48px; border-left: 1px solid var(--co-rule); background: rgb(255 255 255 / 44%); }
 .co-instance-sheet > div { display: grid; min-height: 78px; grid-template-columns: 110px minmax(0, 1fr); align-content: center; column-gap: 18px; border-top: 1px solid var(--co-rule); }
@@ -96,6 +99,49 @@
 .co-home-footer span { margin-right: auto; font-weight: 700; }
 .co-home-footer a { color: inherit; }
 
+.co-upgrade-backdrop {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--co-ink);
+  background: rgb(11 17 23 / 34%);
+}
+.co-upgrade-backdrop::backdrop { background: transparent; }
+.co-upgrade-sheet { position: absolute; top: 0; right: 0; display: flex; width: min(600px, 100%); min-height: 100%; flex-direction: column; padding: 42px 48px 34px; background: var(--co-paper); box-shadow: -24px 0 80px rgb(11 17 23 / 18%); }
+.co-upgrade-sheet > header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 28px; border-bottom: 1px solid var(--co-rule); }
+.co-upgrade-sheet > header > span { color: var(--co-depth); font: 750 11px/1 "Red Hat Mono", monospace; letter-spacing: .12em; }
+.co-upgrade-sheet > header > button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; font-size: 24px; cursor: pointer; }
+.co-upgrade-copy { padding: 46px 0 32px; }
+.co-upgrade-copy > span { color: var(--co-signal); font: 700 10px/1 "Red Hat Mono", monospace; letter-spacing: .13em; }
+.co-upgrade-copy h2,
+.co-upgrade-result h2 { margin: 14px 0 16px; font: 540 43px/1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.04em; }
+.co-upgrade-copy p,
+.co-upgrade-result p { margin: 0; color: var(--co-graphite); line-height: 1.65; }
+.co-upgrade-order { margin: 0; border-top: 1px solid var(--co-rule); }
+.co-upgrade-order > div { display: grid; min-height: 75px; grid-template-columns: 145px minmax(0, 1fr); align-content: center; border-bottom: 1px solid var(--co-rule); }
+.co-upgrade-order dt { color: var(--co-graphite); font: 700 10px/1.2 "Red Hat Mono", monospace; letter-spacing: .09em; text-transform: uppercase; }
+.co-upgrade-order dd { display: grid; gap: 5px; margin: 0; font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-upgrade-order dd small { color: var(--co-graphite); font: 400 11px/1.4 "Red Hat Text", system-ui, sans-serif; }
+.co-upgrade-progress { display: grid; grid-template-columns: repeat(3, 1fr); margin: 28px 0 0; padding: 0; list-style: none; }
+.co-upgrade-progress li { padding-top: 12px; border-top: 2px solid var(--co-rule); color: var(--co-graphite); font: 650 10px/1 "Red Hat Mono", monospace; letter-spacing: .07em; text-transform: uppercase; }
+.co-upgrade-progress li[data-current="true"],
+.co-upgrade-progress li[data-complete="true"] { border-color: var(--co-signal); color: var(--co-ink); }
+.co-upgrade-error { margin: 24px 0 0; padding: 12px 14px; border-left: 3px solid #a51d23; color: #83151a; background: #fff2f1; font-size: 13px; }
+.co-upgrade-sheet > footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: auto; padding-top: 34px; }
+.co-upgrade-sheet > footer button,
+.co-upgrade-result > button { min-height: 48px; padding: 0 18px; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; font-weight: 700; cursor: pointer; }
+.co-upgrade-sheet button.co-upgrade-primary,
+.co-upgrade-result button.co-upgrade-primary { border-color: var(--co-ink); color: #fff; background: var(--co-ink); }
+.co-upgrade-sheet button:disabled { cursor: wait; opacity: .62; }
+.co-upgrade-disclaimer { margin-top: 20px; color: var(--co-graphite); font-size: 10px; line-height: 1.55; text-align: right; }
+.co-upgrade-result { display: grid; flex: 1; align-content: center; justify-items: start; }
+.co-upgrade-result > strong { display: grid; width: 54px; height: 54px; place-items: center; margin-bottom: 24px; color: #fff; background: var(--co-signal); font-size: 24px; }
+.co-upgrade-result .co-upgrade-progress { width: 100%; margin: 38px 0; }
+
 .co-home-admission,
 .co-home-recovery { display: grid; min-height: 100dvh; place-items: center; padding: 32px; color: #0b1117; background: #f4f7fa; font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; }
 .co-home-admission section { display: grid; width: min(600px, 100%); justify-items: start; padding: 64px; border-top: 3px solid #007b83; background: #fbfcfd; box-shadow: 0 24px 80px rgb(11 17 23 / 10%); }
@@ -135,10 +181,17 @@
   .co-placement-list li > span { padding-top: 5px; }
   .co-placement-list button { grid-column: 2; justify-self: start; }
   .co-home-admission section { min-height: calc(100dvh - 32px); align-content: center; padding: 32px 24px; }
+  .co-upgrade-sheet { padding: 28px 22px 24px; }
+  .co-upgrade-copy { padding-top: 34px; }
+  .co-upgrade-copy h2,
+  .co-upgrade-result h2 { font-size: 35px; }
+  .co-upgrade-order > div { grid-template-columns: 110px minmax(0, 1fr); }
+  .co-upgrade-sheet > footer { flex-direction: column-reverse; }
+  .co-upgrade-sheet > footer button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .co-home-frame *, .co-home-admission *, .co-home-recovery * { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
+  .co-home-frame *, .co-home-admission *, .co-home-recovery *, .co-upgrade-backdrop * { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
 
 @media (forced-colors: active) {
@@ -150,4 +203,6 @@
   .co-home-admission a,
   .co-home-recovery button { border: 1px solid ButtonText; color: ButtonText; background: ButtonFace; }
   .co-home-primary-action span { color: LinkText; }
+  .co-upgrade-backdrop { background: Canvas; }
+  .co-upgrade-sheet { border-left: 2px solid CanvasText; box-shadow: none; }
 }

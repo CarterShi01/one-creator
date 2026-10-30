@@ -28,7 +28,10 @@ import {
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
 import { homeCatalog } from "./home/catalog.js";
+import { ActivationSigner } from "./home/activation.js";
+import { HomeDomainError, PreviewBillingService } from "./home/billing.js";
 import { FileHomeRepository } from "./home/file-store.js";
+import { homeMutationRejection } from "./home/http.js";
 import { HomeService } from "./home/service.js";
 import {
   HOME_SESSION_COOKIE,
@@ -128,7 +131,15 @@ const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
 const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
-const HOME = config.home ? new HomeService(new FileHomeRepository(config.home.stateDir)) : null;
+const HOME_REPOSITORY = config.home ? new FileHomeRepository(config.home.stateDir) : null;
+const HOME = HOME_REPOSITORY ? new HomeService(HOME_REPOSITORY) : null;
+const HOME_ACTIVATION = config.home?.activation ? new ActivationSigner(
+  config.home.activation.signingPrivateKeyBase64,
+  config.home.activation.issuer,
+) : null;
+const HOME_BILLING = HOME_REPOSITORY && HOME_ACTIVATION
+  ? new PreviewBillingService(HOME_REPOSITORY, HOME_ACTIVATION)
+  : null;
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
   permission_revision: number; access_revision: number;
@@ -282,6 +293,27 @@ async function readTextBody(req: IncomingMessage, limit = 64 * 1024): Promise<st
 async function readBody(req: IncomingMessage, limit = 64 * 1024): Promise<unknown> {
   const text = await readTextBody(req, limit);
   return text ? JSON.parse(text) : {};
+}
+
+function acceptHomeMutation(req: IncomingMessage, res: ServerResponse): boolean {
+  const rejection = homeMutationRejection(req.headers);
+  if (rejection) {
+    send(res, rejection.status, { error: rejection.error, detail: rejection.detail });
+    return false;
+  }
+  return true;
+}
+
+function sendHomeError(res: ServerResponse, error: unknown): void {
+  if (error instanceof HomeDomainError) {
+    send(res, error.status, { error: error.code, detail: error.message });
+    return;
+  }
+  if (error instanceof SyntaxError) {
+    send(res, 400, { error: "invalid_json", detail: "Request body is not valid JSON." });
+    return;
+  }
+  throw error;
 }
 
 async function applyIntent(intent: Intent, principal: Principal): Promise<unknown> {
@@ -480,6 +512,84 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
+  }
+
+  if (path.startsWith("/api/home/checkouts") || path.startsWith("/api/home/instances/")) {
+    if (!HOME || !config.home) return send(res, 404, { error: "home_not_enabled" });
+    const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
+    if (!account) return send(res, 401, { error: "official_session_required" });
+
+    if (req.method === "POST" && path === "/api/home/checkouts") {
+      if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });
+      if (!acceptHomeMutation(req, res)) return;
+      try {
+        const body = await readBody(req, 8 * 1024);
+        if (body == null || typeof body !== "object" || Array.isArray(body)) {
+          return send(res, 400, { error: "invalid_checkout", detail: "Checkout body must be an object." });
+        }
+        const row = body as Record<string, unknown>;
+        if (typeof row.instance_id !== "string" || typeof row.target_plan_id !== "string"
+            || typeof row.catalog_version !== "number" || typeof row.idempotency_key !== "string"
+            || typeof row.return_to !== "string"
+            || (row.simulation !== undefined && typeof row.simulation !== "string")) {
+          return send(res, 400, { error: "invalid_checkout", detail: "Checkout fields are incomplete." });
+        }
+        const checkout = HOME_BILLING.create(account.id, {
+          instanceId: row.instance_id,
+          targetPlanId: row.target_plan_id as "free" | "personal_pro" | "enterprise",
+          catalogVersion: row.catalog_version,
+          idempotencyKey: row.idempotency_key,
+          returnTo: row.return_to,
+          simulation: row.simulation as "success" | "failure" | "delayed" | undefined,
+        });
+        return send(res, 201, checkout);
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
+
+    const checkoutRoute = path.match(/^\/api\/home\/checkouts\/([A-Za-z0-9_-]+)$/);
+    if (req.method === "GET" && checkoutRoute) {
+      if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });
+      try {
+        return send(res, 200, HOME_BILLING.get(account.id, checkoutRoute[1]));
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
+
+    const checkoutAction = path.match(
+      /^\/api\/home\/checkouts\/([A-Za-z0-9_-]+)\/(complete-preview|cancel)$/,
+    );
+    if (req.method === "POST" && checkoutAction) {
+      if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });
+      if (!acceptHomeMutation(req, res)) return;
+      try {
+        const body = await readBody(req, 1_024);
+        if (body == null || typeof body !== "object" || Array.isArray(body)
+            || Object.keys(body as Record<string, unknown>).length !== 0) {
+          return send(res, 400, { error: "empty_body_required" });
+        }
+        const checkout = checkoutAction[2] === "complete-preview"
+          ? HOME_BILLING.complete(account.id, checkoutAction[1])
+          : HOME_BILLING.cancel(account.id, checkoutAction[1]);
+        return send(res, 200, checkout);
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
+
+    const activationRoute = path.match(
+      /^\/api\/home\/instances\/([A-Za-z0-9._~-]+)\/activation$/,
+    );
+    if (req.method === "GET" && activationRoute) {
+      if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });
+      try {
+        return send(res, 200, HOME_BILLING.activation(account.id, activationRoute[1]));
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
   }
 
   const wantsLogin = true;

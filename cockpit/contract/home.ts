@@ -1,4 +1,5 @@
-export const HOME_STATE_SCHEMA = "contextoctopus.home-state/1";
+export const HOME_STATE_SCHEMA_V1 = "contextoctopus.home-state/1";
+export const HOME_STATE_SCHEMA = "contextoctopus.home-state/2";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
 
@@ -12,6 +13,8 @@ export type HomeInstanceStatus = (
   | "offline"
   | "needs_attention"
 );
+export type HomeActivationStatus = "free" | "ready" | "needs_attention";
+export type HomeCheckoutStatus = "pending" | "completed" | "cancelled" | "failed";
 
 export interface HomeAccountView {
   readonly id: string;
@@ -25,6 +28,11 @@ export interface HomePlanView {
   readonly audience: string;
   readonly capabilities: readonly string[];
   readonly self_serve: boolean;
+  readonly billing: {
+    readonly currency: "usd";
+    readonly amount_minor: number;
+    readonly interval: "month";
+  } | null;
 }
 
 export interface HomeComponentView {
@@ -52,8 +60,35 @@ export interface HomeInstanceView {
   readonly version: string | null;
   readonly last_seen_at: string | null;
   readonly plan_id: HomePlanId;
+  readonly activation_status: HomeActivationStatus;
   readonly enabled_components: readonly HomeComponentId[];
   readonly primary: boolean;
+}
+
+export interface HomeCheckoutView {
+  readonly id: string;
+  readonly instance_id: string;
+  readonly instance_name: string;
+  readonly target_plan_id: HomePlanId;
+  readonly catalog_version: number;
+  readonly currency: "usd";
+  readonly amount_minor: number;
+  readonly interval: "month";
+  readonly status: HomeCheckoutStatus;
+  readonly status_reason: string;
+  readonly preview: true;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface HomeActivationView {
+  readonly instance_id: string;
+  readonly plan_id: HomePlanId;
+  readonly status: HomeActivationStatus;
+  readonly key_id: string | null;
+  readonly issued_at: string | null;
+  readonly expires_at: string | null;
+  readonly offline_grace_until: string | null;
 }
 
 export interface HomeView {

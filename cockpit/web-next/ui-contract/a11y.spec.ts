@@ -78,6 +78,24 @@ test("Workbench start dialog has no critical or serious axe violations", async (
   expect(violations).toEqual([]);
 });
 
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 960 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`${viewport.name} preview upgrade has no critical or serious axe violations`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/app");
+    await page.getByRole("button", { name: "Explore Personal Pro" }).click();
+    await expect(page.getByRole("dialog", { name: "Unlock deeper personal automation." })).toBeVisible();
+    await page.addScriptTag({ content: axe.source });
+    const violations = await page.evaluate(async () => {
+      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
+      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
+    });
+    expect(violations).toEqual([]);
+  });
+}
+
 test("mobile M10 More sheet has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

@@ -1,4 +1,4 @@
-import type { HomeCatalogView, HomeView } from "@oc/contract/home";
+import type { HomeCatalogView, HomeCheckoutView, HomePlanId, HomeView } from "@oc/contract/home";
 
 export type HomeSessionView =
   | { readonly kind: "ready"; readonly home: HomeView }
@@ -6,6 +6,14 @@ export type HomeSessionView =
 
 async function json(response: Response): Promise<Record<string, unknown>> {
   return response.json().catch(() => ({})) as Promise<Record<string, unknown>>;
+}
+
+async function checkoutJson(response: Response): Promise<HomeCheckoutView> {
+  const body = await json(response);
+  if (!response.ok) {
+    throw new Error(typeof body.detail === "string" ? body.detail : `Checkout returned HTTP ${response.status}.`);
+  }
+  return body as unknown as HomeCheckoutView;
 }
 
 export const homeApi = {
@@ -38,5 +46,46 @@ export const homeApi = {
     });
     if (!response.ok) throw new Error(`Plan catalog returned HTTP ${response.status}.`);
     return response.json() as Promise<HomeCatalogView>;
+  },
+
+  async createCheckout(input: {
+    readonly instanceId: string;
+    readonly targetPlanId: HomePlanId;
+    readonly catalogVersion: number;
+    readonly idempotencyKey: string;
+    readonly returnTo: string;
+    readonly simulation?: "success" | "failure" | "delayed";
+  }): Promise<HomeCheckoutView> {
+    return checkoutJson(await fetch("/api/home/checkouts", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({
+        instance_id: input.instanceId,
+        target_plan_id: input.targetPlanId,
+        catalog_version: input.catalogVersion,
+        idempotency_key: input.idempotencyKey,
+        return_to: input.returnTo,
+        ...(input.simulation ? { simulation: input.simulation } : {}),
+      }),
+    }));
+  },
+
+  async completePreviewCheckout(checkoutId: string): Promise<HomeCheckoutView> {
+    return checkoutJson(await fetch(`/api/home/checkouts/${encodeURIComponent(checkoutId)}/complete-preview`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: "{}",
+    }));
+  },
+
+  async cancelCheckout(checkoutId: string): Promise<HomeCheckoutView> {
+    return checkoutJson(await fetch(`/api/home/checkouts/${encodeURIComponent(checkoutId)}/cancel`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: "{}",
+    }));
   },
 };

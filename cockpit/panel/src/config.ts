@@ -3,6 +3,7 @@
 import type { LoginConfig } from "./session.js";
 import type { WorkosIdentityConfig } from "./identity-client.js";
 import type { HomePlacement } from "../../contract/home.js";
+import { publicKeyThumbprint } from "./home/activation.js";
 
 export function envStr(name: string, dflt: string): string {
   const value = process.env[name];
@@ -40,6 +41,11 @@ const loginBypass = process.env.OC_LOGIN_BYPASS === "1" && Boolean(bypassCredent
 const oidcEnabled = process.env.OC_OIDC_PROVIDER_ENABLED === "1";
 const identityEnabled = process.env.OC_IDENTITY_PROVIDER === "workos";
 const homeEnabled = process.env.OC_HOME_ENABLED === "1";
+const billingMode = process.env.OC_BILLING_PROVIDER === "preview" ? "preview" as const : "disabled" as const;
+const bootstrapPublicKeyBase64 = envStr("OC_HOME_BOOTSTRAP_INSTANCE_PUBLIC_KEY_B64", "");
+const bootstrapPublicKeyPem = bootstrapPublicKeyBase64
+  ? Buffer.from(bootstrapPublicKeyBase64, "base64").toString("utf8")
+  : null;
 
 const identity: WorkosIdentityConfig | null = identityEnabled ? {
   clientId: required("WORKOS_CLIENT_ID", "OC_IDENTITY_PROVIDER=workos"),
@@ -77,13 +83,21 @@ const workbenchAuth = oidcEnabled ? {
 
 const home = homeEnabled ? {
   stateDir: required("OC_HOME_STATE_DIR", "OC_HOME_ENABLED=1"),
-  billingMode: process.env.OC_BILLING_PROVIDER === "preview" ? "preview" as const : "disabled" as const,
+  billingMode,
+  activation: billingMode === "preview" ? {
+    signingPrivateKeyBase64: required(
+      "OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64", "OC_BILLING_PROVIDER=preview",
+    ),
+    issuer: required("OC_HOME_ACTIVATION_ISSUER", "OC_BILLING_PROVIDER=preview").replace(/\/+$/, ""),
+  } : null,
   bootstrapInstance: envStr("OC_HOME_BOOTSTRAP_INSTANCE_ID", "") ? {
     id: envStr("OC_HOME_BOOTSTRAP_INSTANCE_ID", ""),
     name: envStr("OC_HOME_BOOTSTRAP_INSTANCE_NAME", "Private Instance"),
     placement: placement("OC_HOME_BOOTSTRAP_INSTANCE_PLACEMENT", "existing_server"),
     cockpitPath: envStr("OC_HOME_BOOTSTRAP_COCKPIT_PATH", "/cockpit"),
     version: envStr("OC_HOME_BOOTSTRAP_INSTANCE_VERSION", "") || null,
+    publicKeyPem: bootstrapPublicKeyPem,
+    publicKeyThumbprint: bootstrapPublicKeyPem ? publicKeyThumbprint(bootstrapPublicKeyPem) : null,
   } : null,
 } : null;
 

@@ -1,5 +1,7 @@
 import type {
+  HomeActivationStatus,
   HomeComponentId,
+  HomeCheckoutStatus,
   HomeInstanceStatus,
   HomePlacement,
   HomePlanId,
@@ -33,19 +35,73 @@ export interface OfficialInstanceRecord {
   readonly version: string | null;
   readonly lastSeenAt: string | null;
   readonly planId: HomePlanId;
+  readonly activationStatus: HomeActivationStatus;
+  readonly publicKeyPem: string | null;
+  readonly publicKeyThumbprint: string | null;
   readonly enabledComponents: readonly HomeComponentId[];
   readonly primary: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+export interface OfficialCheckoutRecord {
+  readonly id: string;
+  readonly accountId: string;
+  readonly instanceId: string;
+  readonly targetPlanId: HomePlanId;
+  readonly catalogVersion: number;
+  readonly currency: "usd";
+  readonly amountMinor: number;
+  readonly interval: "month";
+  readonly status: HomeCheckoutStatus;
+  readonly statusReason: string;
+  readonly simulation: "success" | "failure" | "delayed";
+  readonly idempotencyDigest: string;
+  readonly returnTo: string;
+  readonly eventId: string | null;
+  readonly activationLeaseId: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface OfficialBillingEventRecord {
+  readonly id: string;
+  readonly provider: "preview";
+  readonly providerEventId: string;
+  readonly type: "checkout.completed";
+  readonly checkoutId: string;
+  readonly accountId: string;
+  readonly instanceId: string;
+  readonly targetPlanId: HomePlanId;
+  readonly catalogVersion: number;
+  readonly occurredAt: string;
+  readonly consumedAt: string;
+}
+
+export interface OfficialActivationRecord {
+  readonly leaseId: string;
+  readonly accountId: string;
+  readonly instanceId: string;
+  readonly planId: HomePlanId;
+  readonly catalogVersion: number;
+  readonly keyId: string;
+  readonly publicKeyThumbprint: string;
+  readonly token: string;
+  readonly issuedAt: string;
+  readonly notBefore: string;
+  readonly expiresAt: string;
+  readonly offlineGraceUntil: string;
+}
+
 export interface OfficialHomeState {
-  readonly schema: "contextoctopus.home-state/1";
+  readonly schema: "contextoctopus.home-state/2";
   readonly revision: number;
   readonly accounts: readonly OfficialAccountRecord[];
   readonly sessions: readonly OfficialSessionRecord[];
   readonly instances: readonly OfficialInstanceRecord[];
-  readonly checkouts: readonly never[];
+  readonly checkouts: readonly OfficialCheckoutRecord[];
+  readonly billingEvents: readonly OfficialBillingEventRecord[];
+  readonly activations: readonly OfficialActivationRecord[];
   readonly checksum: string;
 }
 

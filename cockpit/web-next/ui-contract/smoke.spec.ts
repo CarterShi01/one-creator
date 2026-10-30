@@ -38,6 +38,22 @@ test("official Home gives one clear continuation into a private Instance", async
   await expect(page).toHaveTitle("Home · ContextOctopus");
 });
 
+test("preview upgrade confirms one Instance and reaches signed activation without a charge", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Explore Personal Pro" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unlock deeper personal automation." });
+  await expect(dialog.getByText("PREVIEW BILLING — NO CHARGE")).toBeVisible();
+  await expect(dialog).toContainText("My private brain");
+  await expect(dialog).toContainText("$19 / month");
+  await dialog.getByRole("button", { name: "Continue with preview" }).click();
+  await expect(dialog.getByRole("button", { name: "Complete preview purchase" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Complete preview purchase" }).click();
+  await expect(page.getByRole("heading", { name: "Personal Pro is ready." })).toBeVisible();
+  await page.getByRole("button", { name: "Return to Home" }).click();
+  await expect(page.getByText("Personal Pro", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Explore Personal Pro" })).toHaveCount(0);
+});
+
 test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });

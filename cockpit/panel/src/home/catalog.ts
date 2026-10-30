@@ -20,6 +20,7 @@ const plans: HomeCatalogView["plans"] = [
       "lifecycle.full",
     ],
     self_serve: true,
+    billing: null,
   },
   {
     id: "personal_pro",
@@ -40,6 +41,7 @@ const plans: HomeCatalogView["plans"] = [
       "lifecycle.full",
     ],
     self_serve: true,
+    billing: { currency: "usd", amount_minor: 1900, interval: "month" },
   },
   {
     id: "enterprise",
@@ -63,6 +65,7 @@ const plans: HomeCatalogView["plans"] = [
       "lifecycle.full",
     ],
     self_serve: false,
+    billing: null,
   },
 ];
 

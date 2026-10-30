@@ -17,13 +17,15 @@ export async function mockProbeApi(page: Page) {
 }
 
 export async function mockHomeApi(page: Page) {
+  let planId = "free";
+  let checkoutStatus = "pending";
   await page.route("**/api/home", (route) => route.fulfill({ json: {
     schema: "contextoctopus.home/1",
     account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
     instances: [{
       id: "private-beijing-01", name: "My private brain", placement: "existing_server",
       status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-      last_seen_at: "2026-10-30T08:00:00Z", plan_id: "free",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: planId === "free" ? "free" : "ready",
       enabled_components: ["core", "projects", "work", "expert_teams"], primary: true,
     }],
     primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
@@ -31,7 +33,10 @@ export async function mockHomeApi(page: Page) {
   } }));
   await page.route("**/api/home/catalog", (route) => route.fulfill({ json: {
     schema: "contextoctopus.catalog/1", version: 1,
-    plans: [{ id: "free", name: "Free", audience: "Personal", capabilities: ["lifecycle.full"], self_serve: true }],
+    plans: [
+      { id: "free", name: "Free", audience: "Personal", capabilities: ["lifecycle.full"], self_serve: true, billing: null },
+      { id: "personal_pro", name: "Personal Pro", audience: "Power user", capabilities: ["work.automation"], self_serve: true, billing: { currency: "usd", amount_minor: 1900, interval: "month" } },
+    ],
     components: [
       { id: "core", name: "Core", promise: "Private system", required: true, default_enabled: true },
       { id: "projects", name: "Projects", promise: "Durable context", required: false, default_enabled: true },
@@ -39,6 +44,37 @@ export async function mockHomeApi(page: Page) {
       { id: "expert_teams", name: "Expert Teams", promise: "Reusable expertise", required: false, default_enabled: true },
     ],
   } }));
+  await page.route("**/api/home/checkouts", async (route) => {
+    await assertHomeMutation(route.request());
+    checkoutStatus = "pending";
+    await route.fulfill({ status: 201, json: checkout(checkoutStatus) });
+  });
+  await page.route("**/api/home/checkouts/*/complete-preview", async (route) => {
+    await assertHomeMutation(route.request());
+    checkoutStatus = "completed";
+    planId = "personal_pro";
+    await route.fulfill({ json: checkout(checkoutStatus) });
+  });
+  await page.route("**/api/home/checkouts/*/cancel", async (route) => {
+    await assertHomeMutation(route.request());
+    checkoutStatus = "cancelled";
+    await route.fulfill({ json: checkout(checkoutStatus) });
+  });
+}
+
+async function assertHomeMutation(request: { method(): string; headerValue(name: string): Promise<string | null> }) {
+  if (request.method() !== "POST") throw new Error("Home mutation must use POST");
+  const value = await request.headerValue("content-type");
+  if (!value?.startsWith("application/json")) throw new Error("Home mutation must use JSON");
+}
+
+function checkout(status: string) {
+  return {
+    id: "co_preview_01", instance_id: "private-beijing-01", instance_name: "My private brain",
+    target_plan_id: "personal_pro", catalog_version: 1, currency: "usd", amount_minor: 1900,
+    interval: "month", status, status_reason: status === "completed" ? "preview_purchase_completed" : status,
+    preview: true, created_at: "2026-10-30T08:00:00Z", updated_at: "2026-10-30T08:00:01Z",
+  };
 }
 
 export const m5ProjectFixture = {

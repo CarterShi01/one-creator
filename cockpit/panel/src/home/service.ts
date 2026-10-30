@@ -7,6 +7,7 @@ import {
   type HomeView,
 } from "../../../contract/home.js";
 import { CATALOG_VERSION, DEFAULT_COMPONENTS } from "./catalog.js";
+import { publicKeyThumbprint } from "./activation.js";
 import type {
   HomeRepository,
   OfficialAccountRecord,
@@ -31,6 +32,8 @@ export interface ConfiguredInstance {
   readonly placement: HomePlacement;
   readonly cockpitPath: string;
   readonly version: string | null;
+  readonly publicKeyPem?: string | null;
+  readonly publicKeyThumbprint?: string | null;
 }
 
 function digest(token: string): string {
@@ -60,6 +63,7 @@ function instanceView(instance: OfficialInstanceRecord): HomeInstanceView {
     version: instance.version,
     last_seen_at: instance.lastSeenAt,
     plan_id: instance.planId,
+    activation_status: instance.activationStatus,
     enabled_components: instance.enabledComponents,
     primary: instance.primary,
   };
@@ -151,6 +155,12 @@ export class HomeService {
         || !configured.cockpitPath.startsWith("/") || configured.cockpitPath.startsWith("//")) {
       throw new Error("invalid configured Instance");
     }
+    const publicKeyPem = configured.publicKeyPem ?? null;
+    const thumbprint = configured.publicKeyThumbprint ?? null;
+    if ((publicKeyPem === null) !== (thumbprint === null)
+        || (publicKeyPem !== null && publicKeyThumbprint(publicKeyPem) !== thumbprint)) {
+      throw new Error("configured Instance public key does not match its thumbprint");
+    }
     const now = timestamp(this.clock);
     this.repository.update((state) => {
       if (!state.accounts.some((account) => account.id === accountId)) throw new Error("official Account not found");
@@ -163,6 +173,8 @@ export class HomeService {
           placement: configured.placement,
           cockpitPath: configured.cockpitPath,
           version: configured.version,
+          publicKeyPem: publicKeyPem ?? existing.publicKeyPem,
+          publicKeyThumbprint: thumbprint ?? existing.publicKeyThumbprint,
           status: "ready",
           statusReason: "healthy",
           lastSeenAt: now,
@@ -184,6 +196,9 @@ export class HomeService {
         version: configured.version,
         lastSeenAt: now,
         planId: "free",
+        activationStatus: "free",
+        publicKeyPem,
+        publicKeyThumbprint: thumbprint,
         enabledComponents: DEFAULT_COMPONENTS,
         primary: !hasPrimary,
         createdAt: now,

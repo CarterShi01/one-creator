@@ -1,12 +1,13 @@
-import { useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   HomeCatalogView,
+  HomeCheckoutView,
   HomeInstanceView,
   HomePlacement,
   HomeView,
 } from "@oc/contract/home";
-import { admissionApi, homeQueries } from "@/query";
+import { admissionApi, homeApi, homeQueries } from "@/query";
 import { COCKPIT_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 
 const placementCopy: Readonly<Record<HomePlacement, {
@@ -119,10 +120,109 @@ function planName(catalog: HomeCatalogView | undefined, id: HomeInstanceView["pl
   return catalog?.plans.find((plan) => plan.id === id)?.name ?? id;
 }
 
+function price(amountMinor: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency", currency: currency.toUpperCase(), minimumFractionDigits: 0,
+  }).format(amountMinor / 100);
+}
+
+function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
+  readonly instance: HomeInstanceView;
+  readonly catalogVersion: number;
+  readonly plan: NonNullable<HomeCatalogView["plans"][number]>;
+  readonly onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [checkout, setCheckout] = useState<HomeCheckoutView | null>(null);
+  const [ready, setReady] = useState(false);
+  const create = useMutation({
+    mutationFn: () => homeApi.createCheckout({
+      instanceId: instance.id,
+      targetPlanId: plan.id,
+      catalogVersion,
+      idempotencyKey: crypto.randomUUID(),
+      returnTo: "/app",
+    }),
+    onSuccess: setCheckout,
+  });
+  const complete = useMutation({
+    mutationFn: () => homeApi.completePreviewCheckout(checkout!.id),
+    onSuccess: async (result) => {
+      setCheckout(result);
+      if (result.status === "completed") {
+        await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
+        setReady(true);
+      }
+    },
+  });
+  const cancel = useMutation({
+    mutationFn: () => homeApi.cancelCheckout(checkout!.id),
+    onSuccess: onClose,
+  });
+  const error = create.error ?? complete.error ?? cancel.error;
+  const billing = plan.billing;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  if (!billing) return null;
+
+  return <dialog ref={dialogRef} className="co-upgrade-backdrop" aria-labelledby="upgrade-title" onCancel={(event) => {
+    if (create.isPending || complete.isPending) event.preventDefault();
+    else onClose();
+  }} onMouseDown={(event) => {
+    if (event.target === event.currentTarget && !create.isPending && !complete.isPending) onClose();
+  }}>
+    <section className="co-upgrade-sheet">
+      <header>
+        <span>PREVIEW BILLING — NO CHARGE</span>
+        <button autoFocus type="button" onClick={onClose} disabled={create.isPending || complete.isPending} aria-label="Close upgrade">×</button>
+      </header>
+      {ready ? <div className="co-upgrade-result" role="status">
+        <strong aria-hidden="true">✓</strong>
+        <h2 id="upgrade-title">Personal Pro is ready.</h2>
+        <p>A signed activation is now bound to <b>{instance.name}</b>. No payment was taken.</p>
+        <ol className="co-upgrade-progress" aria-label="Upgrade progress">
+          <li data-complete="true">Purchased</li><li data-complete="true">Activated</li><li data-complete="true">Ready</li>
+        </ol>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Home</button>
+      </div> : <>
+        <div className="co-upgrade-copy">
+          <span>{checkout ? "FINAL CONFIRMATION" : "ONE INSTANCE · ONE PLAN"}</span>
+          <h2 id="upgrade-title">Unlock deeper personal automation.</h2>
+          <p>Personal Pro adds scheduling, evaluation, automated Expert Team generation, and room for more personal Agents.</p>
+        </div>
+        <dl className="co-upgrade-order">
+          <div><dt>Instance</dt><dd>{instance.name}<small>{instance.id}</small></dd></div>
+          <div><dt>Plan</dt><dd>{plan.name}<small>Bound only to this Instance</small></dd></div>
+          <div><dt>Price after preview</dt><dd>{price(billing.amount_minor, billing.currency)} / month<small>Today: $0 · Preview mode</small></dd></div>
+          <div><dt>Working data</dt><dd>Stays private<small>Billing never receives Projects, Work, or Expert content</small></dd></div>
+        </dl>
+        {checkout ? <ol className="co-upgrade-progress" aria-label="Upgrade progress">
+          <li data-complete="true">Reviewed</li><li data-current="true">Confirm</li><li>Activate</li>
+        </ol> : null}
+        {error ? <p className="co-upgrade-error" role="alert">{error.message}</p> : null}
+        <footer>
+          {checkout ? <button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending || complete.isPending}>Cancel</button> : <button type="button" onClick={onClose}>Not now</button>}
+          {checkout ? <button className="co-upgrade-primary" type="button" onClick={() => complete.mutate()} disabled={complete.isPending || cancel.isPending}>
+            {complete.isPending ? "Activating…" : "Complete preview purchase"}
+          </button> : <button className="co-upgrade-primary" type="button" onClick={() => create.mutate()} disabled={create.isPending}>
+            {create.isPending ? "Preparing…" : "Continue with preview"}
+          </button>}
+        </footer>
+        <small className="co-upgrade-disclaimer">Preview simulates checkout and signed activation for product testing. It does not collect a card or create a charge.</small>
+      </>}
+    </section>
+  </dialog>;
+}
+
 function ReadyInstance({ instance, catalog }: {
   readonly instance: HomeInstanceView;
   readonly catalog: HomeCatalogView | undefined;
 }) {
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const components = instance.enabled_components.map((id) => (
     catalog?.components.find((component) => component.id === id)?.name ?? id
   ));
@@ -131,7 +231,11 @@ function ReadyInstance({ instance, catalog }: {
       <span>PRIVATE INSTANCE / {instance.status.toUpperCase()}</span>
       <h1 id="ready-title">Continue where your Agents left off.</h1>
       <p>Your official Home found the private Instance linked to this account. Working data stays there.</p>
-      <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH}>Open Cockpit <span aria-hidden="true">→</span></a>
+      <div className="co-home-actions">
+        <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH}>Open Cockpit <span aria-hidden="true">→</span></a>
+        {instance.plan_id === "free" && catalog?.plans.some((plan) => plan.id === "personal_pro" && plan.billing)
+          ? <button type="button" onClick={() => setUpgradeOpen(true)}>Explore Personal Pro</button> : null}
+      </div>
     </div>
     <dl className="co-instance-sheet">
       <div><dt>Instance</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
@@ -140,6 +244,12 @@ function ReadyInstance({ instance, catalog }: {
       <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Instance</dd></div>
       <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included</dd></div>
     </dl>
+    {upgradeOpen ? <UpgradeSheet
+      instance={instance}
+      catalogVersion={catalog!.version}
+      plan={catalog!.plans.find((plan) => plan.id === "personal_pro")!}
+      onClose={() => setUpgradeOpen(false)}
+    /> : null}
   </section>;
 }
 
@@ -153,7 +263,7 @@ function HomeBody({ home, catalog }: {
     <a className="co-home-skip" href="#co-home-main">Skip to your Instance</a>
     <ProductHeader home={home} />
     <main id="co-home-main">
-      {primary ? <ReadyInstance instance={primary} catalog={catalog} /> : <PlacementDecision />}
+      {primary ? <ReadyInstance instance={primary} catalog={home.billing_mode === "preview" ? catalog : undefined} /> : <PlacementDecision />}
       <CustodyStrip />
       {home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
         <span>OTHER INSTANCES</span><h2 id="other-instances-title">Continue elsewhere</h2>
