@@ -7,7 +7,7 @@
     {
       "id": "oc-app",
       "purpose": "Project, Work, Experts, account, MCP and lifecycle API authority",
-      "source": "oc_app/runtime/compose.yaml",
+      "source": "deployment/personal/oc-app.Dockerfile",
       "release_shape": "immutable-image"
     },
     {
@@ -48,20 +48,12 @@
   ],
   "blockers": [
     {
-      "id": "oc-app-immutable-image",
-      "reason": "the current image expects repository source bind mounts and core-only generated projections"
-    },
-    {
-      "id": "personal-dependency-lock",
-      "reason": "the Personal composition excludes Omnigent, Prefect and resident Agent imports, but its dedicated image dependency lock and no-optional-SDK build proof are not published yet"
-    },
-    {
       "id": "same-instance-cockpit",
       "reason": "the current Cockpit compose is a two-machine Tailscale topology with host nginx"
     },
     {
       "id": "first-run-owner",
-      "reason": "Account and Deployment now provide the WorkOS-backed owner-identity flow, but the unpublished Personal image still needs to initialize and activate its empty owned-storage authority"
+      "reason": "Account and Deployment provide the owner-identity flow, but the Personal lifecycle still needs to initialize and activate its empty owned-storage authority before the services start"
     },
     {
       "id": "personal-ingress",

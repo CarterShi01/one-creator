@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 import os
 from urllib.parse import urlparse
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from pywebpush import WebPushException, webpush
 
-from storage.relational import SQLiteFactory, SQLiteRepository
 from oc_app.bootstrap.storage import repository_factory
 from oc_app.platform.persistence.object_db import NOTIFICATION_SCHEMA_SQL
 from storage.migrations import Migration
+from storage.relational import SQLiteFactory, SQLiteRepository
+
 from ..application.ports import PushDeliveryError
 
 
@@ -163,6 +164,7 @@ class PyWebPushProvider:
                 len(public) == 65 and public[0] == 4 and len(private) == 32
                 and public == derived_public and valid_subject
                 and 0 < self.ttl <= 2_419_200 and self.timeout_seconds > 0
+                and importlib.util.find_spec("pywebpush") is not None
             )
         except (TypeError, ValueError, OverflowError):
             configured = False
@@ -176,6 +178,7 @@ class PyWebPushProvider:
             "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]},
         }
         try:
+            from pywebpush import WebPushException, webpush
             webpush(
                 subscription_info=info,
                 data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
@@ -184,6 +187,8 @@ class PyWebPushProvider:
                 ttl=self.ttl,
                 timeout=self.timeout_seconds,
             )
+        except ImportError as error:
+            raise PushDeliveryError("web push adapter is not installed") from error
         except WebPushException as error:
             status = getattr(getattr(error, "response", None), "status_code", None)
             raise PushDeliveryError(

@@ -1,0 +1,17 @@
+schema_version: 1
+machines:
+  - name: personal-instance
+    title: Personal Instance
+    description: The one user-controlled machine that runs this private ContextOctopus Instance.
+    platform: linux
+    machine_type: virtual
+    layer: host
+    area: private-instance
+    trust_zone: user-controlled
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "cmd:docker info"}
+    recovery:
+      how: Reinstall the signed Personal release, then restore the verified owner backups.
+      data: Instance configuration and owner backup sets
+    presence: active

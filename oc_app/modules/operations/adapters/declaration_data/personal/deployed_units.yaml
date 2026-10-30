@@ -1,0 +1,50 @@
+schema_version: 1
+deployed_units:
+  - name: product-edge
+    owner_ref: deployment
+    layer: compose
+    area: cockpit
+    category: mechanism
+    domain: io-access
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-edge-1"}
+    recovery: {how: Reconcile the signed Personal release, data: none}
+    depends_on_refs: [deployed-unit://core/oc-app]
+
+  - name: oc-app
+    owner_ref: oc-app
+    layer: compose
+    area: product
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-oc-app-1"}
+    recovery: {how: Reconcile the signed Personal release, data: OC-owned backup}
+    depends_on_refs:
+      - deployed-unit://core/kanboard
+      - deployed-unit://core/openviking
+    surfaces: [oc-app://private/mcp]
+
+  - name: kanboard
+    owner_ref: work
+    layer: compose
+    area: work
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-kanboard-1"}
+    recovery: {how: Restore the verified Work owner backup, data: Kanboard database}
+
+  - name: openviking
+    owner_ref: project
+    layer: compose
+    area: context
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-openviking-1"}
+    recovery: {how: Restore the verified content owner backup, data: OpenViking content}

@@ -19,6 +19,12 @@ oc-notebook-vault
 external/inference
 **/__pycache__
 **/*.pyc
+**/tests
+**/test_*.py
+# Personal does not install these optional provider modules.  Operator images
+# still receive their application source through the existing bind mount.
+automation/prefect_control.py
+automation/prefect_flows.py
 e2e/report
 .gen/*.tmp
 *.log

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import base64
+import datetime
 import hashlib
 import io
 import json
@@ -11,14 +13,12 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import base64
-import datetime
 from pathlib import Path
 from unittest import mock
 
-from jsonschema import ValidationError, validate, validators
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from jsonschema import ValidationError, validate, validators
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -84,6 +84,7 @@ from deployment.pairing import (
     pair_instance,
     refresh_activation,
 )
+from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
     RuntimeSelectionError,
@@ -237,6 +238,14 @@ def _recovery_receipts(release):
 
 
 def main() -> int:
+    image_contract = validate_personal_image(ROOT)
+    assert image_contract["schema"] == IMAGE_CONTRACT_SCHEMA
+    assert image_contract["ok"] is True
+    assert image_contract["runtime_profile"] == "personal"
+    assert image_contract["optional_provider_packages"] == []
+    assert image_contract["dependency_count"] >= len(
+        image_contract["direct_dependencies"],
+    )
     with tempfile.TemporaryDirectory(prefix="contextoctopus-deployment-") as raw:
         root = Path(raw)
         assert validate_utc_timestamp(
@@ -285,7 +294,12 @@ def main() -> int:
         }
         runtime_release_gate = runtime_gate(ROOT)
         assert runtime_release_gate["release_allowed"] is False
-        assert "personal-dependency-lock" in runtime_release_gate["blockers"]
+        assert "personal-dependency-lock" not in runtime_release_gate["blockers"]
+        assert "oc-app-immutable-image" not in runtime_release_gate["blockers"]
+        assert "same-instance-cockpit" in runtime_release_gate["blockers"]
+        assert runtime_selection["required"][0]["source"] == (
+            "deployment/personal/oc-app.Dockerfile"
+        )
         assert "omnigent-server" in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
         forbidden_runtime_root = root / "forbidden-runtime-selection"

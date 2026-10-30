@@ -59,16 +59,21 @@ not a claim that the blocked Personal runtime is published:
   existing-server share the verified command, cloud remains provider-hosted,
   and every path ends at the existing proof-of-possession claim. Desktop,
   mobile, and accessibility journeys cover the interaction. The offer remains
-  unavailable until the nine Personal-runtime gates below are complete.
-- Slice F optional-provider composition: `OC_RUNTIME_PROFILE=personal` now
+  unavailable until the remaining Personal-runtime gates below are complete.
+- Slice F OC App artifact: `OC_RUNTIME_PROFILE=personal` now
   selects provider-neutral unavailable adapters before optional modules are
   imported. The resulting OC App object graph contains no resident Agent,
   Omnigent Hands provider, Prefect control/probe, Schedule provider, or Team
   collaborator; public GitHub/MCP/npm Expert discovery remains. A fresh-process
-  test proves neither `hermes` nor `prefect` enters `sys.modules`, while the
-  existing operator profile and focused domain regressions remain green. The
-  separate Personal dependency lock and immutable-image build evidence remain
-  a publication blocker.
+  test proves neither `hermes` nor `prefect` enters `sys.modules`. The Personal
+  image is now repo-bind-free, non-root, based on a digest-pinned Python image,
+  uses a fully hashed wheel-only dependency lock, and consumes Contexture only
+  from the tracked source lock's content-addressed materialization. Its
+  product-neutral Operations declaration contains one user-controlled machine
+  and only edge, OC App, Kanboard and OpenViking. A clean remote Docker build
+  and runtime import probe verified a 60.6 MB image with no Hermes, Prefect,
+  Omnigent, SkillOpt or Web Push package; the existing operator profile and
+  focused domain regressions remain the compatibility gate.
 
 ## 2. Current-state inventory
 
@@ -222,7 +227,8 @@ Deliver in the existing Deployment order, without weakening its current gates:
 9. identical three-placement install/claim/connect/restart/backup/restore/update
    drills.
 
-Until all nine gates pass, Home displays the exact blocker and a safe action; it
+The first two deliverables are complete in the immutable OC App artifact. Until
+all remaining gates pass, Home displays the exact blocker and a safe action; it
 does not claim a new user can finish installation.
 
 ### Slice G — deployment and release acceptance

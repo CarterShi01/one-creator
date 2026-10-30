@@ -277,6 +277,23 @@ or MCP host to the already running Instance, manages only its owned bootstrap
 files and device credential, and cannot deploy OC App, Cockpit, Storage,
 Prefect, Omnigent Server, or a resident Agent.
 
+### 5.6 Personal OC App artifact
+
+The Personal OC App is a separate release artifact rather than the operator
+checkout in a container. It runs non-root, has no repository bind mount, and
+installs a wheel-only, fully hash-locked dependency closure. Contexture enters
+the image only through the canonical source lock and its content-addressed
+patched materialization; an arbitrary local `vendor/contexture` tree is never
+an image input.
+
+The Personal dependency and source boundary excludes resident Agent,
+orchestrator and optional provider SDKs. Web Push remains an operator feature
+behind a lazy adapter boundary and reports unavailable when its package is not
+installed. The Personal Operations projection describes the user's single
+Instance and only the selected product services; it never exposes the
+founder's machines or operator topology. These are build-time and runtime
+contracts, not merely Compose omissions.
+
 ## 6. Instance claim protocol
 
 Every Instance generates an Ed25519 key pair locally. The private key is mode

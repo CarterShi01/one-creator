@@ -1,0 +1,16 @@
+# ContextOctopus Personal OC App runtime dependencies.
+#
+# Keep every direct requirement exact.  ``requirements.lock`` is generated
+# from this file with hashes and is the only input installed in the image.
+# Contexture itself is copied from the reviewed vendored source tree so the
+# image cannot silently resolve a different framework release from an index.
+anyio==4.14.2
+cryptography==50.0.0
+httpx2==2.12.0
+jsonschema==4.26.0
+kanboard==1.1.8
+mcp==2.1.1
+mcp-types==2.1.1
+pydantic==2.13.4
+PyYAML==6.0.3
+uvicorn==0.52.4

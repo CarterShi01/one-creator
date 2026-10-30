@@ -323,6 +323,14 @@ that the product expects to replace over time.
 current blockers; it prevents optional core-host topology from drifting back
 into the Personal first-run path.
 
+The OC App part of that selection now has a dedicated release boundary in
+`deployment/personal/`: a digest-pinned base, hash-locked wheel dependency
+closure, content-addressed Contexture source input, reviewed source allowlist,
+non-root runtime and a static contract validator. It deliberately contains no
+Hermes, Prefect, Omnigent or SkillOpt runtime. This resolves the OC App image
+and dependency-lock blockers, but does not make the complete Personal runtime
+publishable while the remaining machine-readable gates are present.
+
 The install engine and its dry-first CLI are implemented, but no public
 installer or release is advertised until an immutable, signed Personal release
 can be installed without a Git checkout. That release

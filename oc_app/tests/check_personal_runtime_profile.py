@@ -45,6 +45,14 @@ def main() -> int:
                 storage_root=Path(directory), principal="owner", founder=True,
             )
             assert services.runtime_profile == "personal"
+            machines = services.infrastructure_api.machines()
+            assert machines["count"] == 1
+            assert machines["machines"][0]["ref"] == "machine://personal-instance"
+            assert {
+                row["name"] for row in services.operations_declarations.deployed_units()
+            } == {"product-edge", "oc-app", "kanboard", "openviking"}
+            assert services.operations_declarations.validation_errors() == []
+            assert services.operations_declarations.findings() == []
             assert services.hands_provider.capabilities().availability == "disabled"
             assert services.runtime_center_api.prefect_probe()["availability"] == "unavailable"
             assert services.team_ops_api.collaborator.descriptor()["status"] == "unavailable"

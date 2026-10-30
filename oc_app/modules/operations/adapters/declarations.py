@@ -41,6 +41,7 @@ _OPERATIONS_CORE = (
 #: Where capabilities come from; see `OperationsDeclarationRepository.gateway_capabilities`.
 _GATEWAY_CONFIG = _REPO / "substrate" / "tool_access" / "gateway" / "config.yaml"
 _GENERATED_OPERATIONS = _REPO / ".gen" / "ops" / "core"
+_DEFAULT_GENERATED = object()
 
 _STEMS = ("machines", "deployed_units")
 _SCHEME_OF = {"machines": "machine", "deployed_units": "deployed-unit"}
@@ -201,11 +202,24 @@ class OperationsDeclarationRepository:
     """
 
     def __init__(self, core: Path | None = None, gateway_config: Path | None = None,
-                 repo: Path | None = None, operations_core: Path | None = None) -> None:
+                 repo: Path | None = None, operations_core: Path | None = None,
+                 schema_core: Path | None = None,
+                 operations_schema_core: Path | None = None,
+                 generated_operations: Path | None | object = _DEFAULT_GENERATED) -> None:
         self.core = Path(core) if core else _CORE
         self.operations_core = (
             Path(operations_core) if operations_core is not None
             else (Path(core) if core is not None else _OPERATIONS_CORE)
+        )
+        self.schema_core = Path(schema_core) if schema_core else _CORE
+        self.operations_schema_core = (
+            Path(operations_schema_core)
+            if operations_schema_core else _OPERATIONS_CORE
+        )
+        self.generated_operations = (
+            _GENERATED_OPERATIONS
+            if generated_operations is _DEFAULT_GENERATED
+            else Path(generated_operations) if generated_operations is not None else None
         )
         self.gateway_config = Path(gateway_config) if gateway_config else _GATEWAY_CONFIG
         self.repo = Path(repo) if repo else _REPO
@@ -224,6 +238,11 @@ class OperationsDeclarationRepository:
             return self.core
         return self.operations_core
 
+    def _schema_dir(self, stem: str) -> Path:
+        if stem == "machines":
+            return self.schema_core
+        return self.operations_schema_core
+
     def _table(self, stem: str, key: str | None = None) -> list[dict[str, Any]]:
         path = self._source_dir(stem) / f"{stem}.yaml"
         if not path.is_file():
@@ -231,8 +250,10 @@ class OperationsDeclarationRepository:
         rows = list(self._yaml(path).get(key or stem) or [])
         if stem != "deployed_units":
             return rows
-        generated_path = _GENERATED_OPERATIONS / "deployed-units.json"
-        manifest_path = _GENERATED_OPERATIONS / "manifest.json"
+        if self.generated_operations is None:
+            return rows
+        generated_path = self.generated_operations / "deployed-units.json"
+        manifest_path = self.generated_operations / "manifest.json"
         if not generated_path.is_file() or not manifest_path.is_file():
             raise RuntimeError(
                 "generated Operations projection is unavailable; run ops/generate_runtime.py"
@@ -288,7 +309,7 @@ class OperationsDeclarationRepository:
 
         for stem in (*_STEMS, *_SIDE_TABLES):
             yaml_path = self._source_dir(stem) / f"{stem}.yaml"
-            schema_path = self._source_dir(stem) / f"{stem}.schema.json"
+            schema_path = self._schema_dir(stem) / f"{stem}.schema.json"
             if stem in _SIDE_TABLES and not yaml_path.is_file():
                 continue
             try:

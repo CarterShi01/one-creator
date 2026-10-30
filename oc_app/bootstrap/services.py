@@ -507,8 +507,21 @@ class ApplicationServices:
                 action, "notebook.vault-document",
             ),
         )
-        self.machine_declarations = MachineDeclarationRepository()
-        self.operations_declarations = OperationsDeclarationRepository()
+        if personal:
+            personal_declarations = (
+                Path(__file__).resolve().parents[1]
+                / "modules/operations/adapters/declaration_data/personal"
+            )
+            self.machine_declarations = MachineDeclarationRepository(personal_declarations)
+            self.operations_declarations = OperationsDeclarationRepository(
+                core=personal_declarations,
+                operations_core=personal_declarations,
+                gateway_config=personal_declarations / "no-private-gateway.yaml",
+                generated_operations=None,
+            )
+        else:
+            self.machine_declarations = MachineDeclarationRepository()
+            self.operations_declarations = OperationsDeclarationRepository()
         operational_projection = PersistedOperationsProjection()
         self.infrastructure_api = MachineCatalog(self.machine_declarations)
         self.operations_api = OperationsApplication(
