@@ -69,6 +69,21 @@ CREATE TABLE oc_account_bootstrap_grant (
 );
 """
 
+IDENTITY_SQL = """
+CREATE TABLE oc_account_identity (
+ issuer TEXT NOT NULL, subject TEXT NOT NULL,
+ user_id TEXT NOT NULL REFERENCES oc_account_user(id),
+ email TEXT NOT NULL, display_name TEXT NOT NULL,
+ linked_at TEXT NOT NULL, last_login_at TEXT NOT NULL,
+ PRIMARY KEY (issuer, subject), UNIQUE (issuer, user_id), UNIQUE (issuer, email)
+);
+CREATE TABLE oc_account_identity_claim (
+ email TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES oc_account_user(id),
+ issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+);
+CREATE INDEX oc_account_identity_user ON oc_account_identity(user_id);
+"""
+
 
 def schema_contributions():
     return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
@@ -77,6 +92,11 @@ def schema_contributions():
 def recovery_schema_contributions():
     """Append after the frozen twenty-migration prefix."""
     return (Migration('account.v2', 'account', 2, RECOVERY_SQL, ('usage.v1',)),)
+
+
+def identity_schema_contributions():
+    """Append after every existing owner: registry order is a production ABI."""
+    return (Migration('account.v3', 'account', 3, IDENTITY_SQL, ('resident.v1',)),)
 
 
 _current: ContextVar[AccountStore | None] = ContextVar('oc_account_binding', default=None)
@@ -256,7 +276,9 @@ WRITES = frozenset({'invite','activate','touch_login','set_permissions',
                    'set_status','revoke_sessions','ensure_owner','issue','register_digest',
                    'register_provisioned','revoke','start','approve','exchange',
                    'request_password_reset','issue_password_reset','reset_password',
-                   'issue_owner_bootstrap','activate_owner_bootstrap'})
+                   'issue_owner_bootstrap','activate_owner_bootstrap','invite_identity',
+                   'bootstrap_identity_owner',
+                   'authorize_identity','authenticate_identity','unlink_identity'})
 
 
 class BoundAdapter:

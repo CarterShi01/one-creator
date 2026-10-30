@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-client";
 import { APP_HOME_PATH, PRODUCT_MARK } from "@/platform/product-entry";
@@ -23,33 +23,15 @@ function SetupInstructions() {
   </main>;
 }
 
-function ConnectionLogin({ onDone }: { readonly onDone: () => void }) {
-  const [user, setUser] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true); setError("");
-    try {
-      await admissionApi.login(user.trim(), password);
-      onDone();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "登录失败，请重试。");
-      setPassword("");
-    } finally { setBusy(false); }
-  };
+function ConnectionLogin() {
+  const returnTo = `${window.location.pathname}${window.location.search}`;
+  const loginUrl = admissionApi.loginUrl(returnTo);
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
       <a className="oc-device-setup__brand" href={APP_HOME_PATH}>{PRODUCT_MARK}</a>
       <header><span>连接开发机</span><h1>登录并继续</h1></header>
-      <p>使用你登录 OC 的同一个账号。密码只会提交给 OC，不会交给 Agent。</p>
-      <form className="oc-device-setup__login" onSubmit={(event) => void submit(event)}>
-        <label>账号 ID<input value={user} onChange={(event) => setUser(event.target.value)} autoComplete="username" autoFocus /></label>
-        <label>密码<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label>
-        {error ? <p className="oc-device-setup__error" role="alert">{error}</p> : null}
-        <button type="submit" disabled={busy || !user.trim() || !password}>{busy ? "正在登录…" : "登录并继续"}</button>
-      </form>
+      <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱验证码。Agent 不会接触你的登录凭据。</p>
+      <a className="oc-device-setup__login" href={loginUrl}>登录并继续</a>
     </section>
   </main>;
 }
@@ -118,6 +100,6 @@ export function DeviceSetupApplication() {
   if (!requestCode) return <main className="oc-device-setup"><section className="oc-device-setup__state" role="alert"><span>OC</span><h1>连接链接不完整</h1><p>请使用 Agent 给出的完整链接。</p></section></main>;
   if (principal.isPending) return <main className="oc-device-setup"><section className="oc-device-setup__state" aria-busy="true"><span>OC</span><h1>正在确认登录</h1></section></main>;
   if (principal.isError) return <main className="oc-device-setup"><section className="oc-device-setup__state" role="alert"><span>OC</span><h1>暂时无法连接 OC</h1><button type="button" onClick={() => void principal.refetch()}>重试</button></section></main>;
-  if (principal.data.login_required && !principal.data.authed) return <ConnectionLogin onDone={() => void principal.refetch()} />;
+  if (principal.data.login_required && !principal.data.authed) return <ConnectionLogin />;
   return <Approval requestCode={requestCode} />;
 }

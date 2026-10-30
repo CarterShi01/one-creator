@@ -17,6 +17,7 @@ from oc_app.modules.account.api import AccountAPI
 
 from oc_app.platform.http import BearerAuthenticator
 from .account_session_config import secret_from_environment, ttl_from_environment
+from .identity_assertion import IdentityAssertionVerifier
 
 
 _MAX_BODY = 16 * 1024
@@ -150,6 +151,12 @@ class AccountHttpApplication:
     recovery_throttle: LoginThrottle = field(default_factory=LoginThrottle)
     session_secret: str = field(default_factory=secret_from_environment, repr=False)
     session_ttl: int = field(default_factory=ttl_from_environment)
+    identity_assertions: IdentityAssertionVerifier = field(default_factory=lambda:
+        IdentityAssertionVerifier(
+            secret=os.environ.get("OC_IDENTITY_ASSERTION_SECRET", ""),
+            issuer=os.environ.get("OC_IDENTITY_ISSUER", "https://api.workos.com/"),
+        )
+    )
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -162,6 +169,37 @@ class AccountHttpApplication:
         # it contains no plaintext credential and Account remains its owner.
         if method == "GET" and path in {"/admission", "/v1/account/admission"}:
             await _json(send, 200, self.account_api.public_admission())
+            return
+
+        if method == "POST" and path == "/v1/account/identity-session":
+            if not self.session_secret:
+                await _json(send, 503, {"error": "account_session_not_configured"})
+                return
+            try:
+                identity = self.identity_assertions.verify(await _body(receive))
+                result = self.account_api.authenticate_identity(**identity)
+            except ValueError as error:
+                await _json(send, 400, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                await _json(send, 503, {"error": str(error)})
+                return
+            if result.get("ok") is not True:
+                status = 403 if result.get("error") in {
+                    "identity_not_linked", "identity_not_active",
+                } else 409
+                await _json(send, status, result)
+                return
+            account = result["account"]
+            token = self.account_api.issue_session(
+                account, secret=self.session_secret, ttl_seconds=self.session_ttl,
+            )
+            await _json(send, 200, {
+                "ok": True,
+                "account": account,
+                "session_token": token,
+                "expires_in": self.session_ttl,
+            })
             return
 
         recovery_paths = {
@@ -625,6 +663,19 @@ class AccountHttpApplication:
                 administration = self.access_administration or self.account_api
                 result = _invoke_as(principal, lambda: administration.invite_account(
                     str(body.get("user_id") or ""), str(body.get("display_name") or ""),
+                    str(body.get("role") or "member"), int(body.get("ttl_days") or 7),
+                ))
+            except (ValueError, RuntimeError) as error:
+                await _json(send, _service_error_status(error), {"error": str(error)})
+                return
+            await _json(send, 201 if result.get("ok") else 409, result)
+            return
+        if path == admin_prefix + "/identity-invite" and method == "POST":
+            try:
+                body = await _body(receive)
+                result = _invoke_as(principal, lambda: self.account_api.invite_identity_account(
+                    str(body.get("user_id") or ""), str(body.get("email") or ""),
+                    str(body.get("display_name") or ""),
                     str(body.get("role") or "member"), int(body.get("ttl_days") or 7),
                 ))
             except (ValueError, RuntimeError) as error:

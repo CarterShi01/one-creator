@@ -80,6 +80,37 @@ class AccountApplication:
             self.accounts.touch_login(str(account["id"]))
         return {"ok": True, "account": account}
 
+    def authenticate_identity(
+        self, issuer: str, subject: str, email: str, display_name: str = "",
+    ) -> dict:
+        """Resolve a verified upstream identity to the local Account authority."""
+        result = self.accounts.authenticate_identity(
+            issuer, subject, email, display_name,
+        )
+        if result.get("ok") is True and self.authorization_reconcile is not None:
+            self.authorization_reconcile(result["account"])
+        return result
+
+    def authorize_account_identity(
+        self, user_id: str, email: str, ttl_days: int = 7,
+    ) -> dict:
+        actor = self._account_manager()
+        result = self.accounts.authorize_identity(user_id, email, ttl_days)
+        return self._with_lifecycle_receipt(
+            result, actor, "identity-authorized", user_id,
+        )
+
+    def list_account_identities(self, user_id: str) -> list[dict]:
+        self._account_manager()
+        return self.accounts.list_identities(user_id)
+
+    def unlink_account_identity(self, user_id: str, issuer: str) -> dict:
+        actor = self._account_manager()
+        result = self.accounts.unlink_identity(user_id, issuer)
+        return self._with_lifecycle_receipt(
+            result, actor, "identity-unlinked", user_id,
+        )
+
     def activate_account(self, code: str, password: str) -> dict:
         result = self.accounts.activate(code, password)
         if result.get("ok") is True and self.authorization_reconcile is not None:
@@ -119,6 +150,24 @@ class AccountApplication:
         if result.get("ok") is True and self.authorization_reconcile is not None:
             self.authorization_reconcile(result["user"])
         return self._with_lifecycle_receipt(result, actor, "member-invited", user_id)
+
+    def invite_identity_account(
+        self,
+        user_id: str,
+        email: str,
+        display_name: str = "",
+        role: str = "member",
+        ttl_days: int = 7,
+    ) -> dict:
+        actor = self._account_manager()
+        result = self.accounts.invite_identity(
+            user_id, email, display_name, role, ttl_days,
+        )
+        if result.get("ok") is True and self.authorization_reconcile is not None:
+            self.authorization_reconcile(result["user"])
+        return self._with_lifecycle_receipt(
+            result, actor, "identity-member-invited", user_id,
+        )
 
     def set_account_status(self, user_id: str, status: str) -> dict:
         actor = self._account_manager()

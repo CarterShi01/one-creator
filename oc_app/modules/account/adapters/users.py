@@ -40,6 +40,7 @@ it here too would create a second source of truth, guaranteed to drift.
 import json
 import os
 import secrets
+import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -72,6 +73,7 @@ DEFAULT_RESET_REQUEST_TTL_HOURS = 24
 DEFAULT_RESET_TTL_MINUTES = 30
 DEFAULT_BOOTSTRAP_TTL_MINUTES = 15
 MAX_RECOVERY_TTL_MINUTES = 24 * 60
+MAX_IDENTITY_CLAIM_TTL_DAYS = 30
 MAX_USERS = policies.MAX_USERS
 MIN_PASSWORD_CHARS = policies.MIN_PASSWORD_CHARS
 
@@ -277,6 +279,78 @@ def invite(user_id, display_name="", role="member", ttl_days=DEFAULT_INVITE_TTL_
         return {"ok": True, "code": code, "user": _public(user)}
 
 
+def invite_identity(
+    user_id, email, display_name="", role="member", ttl_days=DEFAULT_INVITE_TTL_DAYS,
+):
+    """Invite a member through the sole WorkOS identity path, without a password."""
+    uid = check_user_id(user_id)
+    normalized = _identity_email(email)
+    try:
+        role = policies.validate_role(role)
+        days = int(ttl_days)
+    except (policies.AccountPolicyError, TypeError, ValueError) as error:
+        raise UserStoreError(str(error)) from error
+    if role != "member":
+        raise UserStoreError("owner_role_is_not_delegable")
+    if days < 1 or days > MAX_IDENTITY_CLAIM_TTL_DAYS:
+        raise UserStoreError("invalid_identity_claim_ttl")
+    with file_lock(_lock_path()):
+        doc = _load()
+        user = _find(doc, uid)
+        if user is not None and user.get("status") == "active":
+            return {"ok": False, "error": "already_active"}
+        if user is None and len(doc["users"]) >= MAX_USERS:
+            return {"ok": False, "error": "too_many_users"}
+        now = _now()
+        observed = _iso(now)
+        if user is None:
+            user = {
+                "id": uid,
+                "display_name": str(display_name or uid)[:80],
+                "role": role,
+                "status": "invited",
+                "password": None,
+                "session_epoch": 1,
+                "permission_profile": permissions.FULL_COLLABORATOR,
+                "permission_overrides": {},
+                "permission_revision": 1,
+                "created_at": observed,
+                "last_login_at": None,
+            }
+            doc["users"].append(user)
+        else:
+            user["role"] = role
+            if display_name:
+                user["display_name"] = str(display_name)[:80]
+        connection = current().connection
+        assert connection is not None
+        conflict = connection.execute(
+            "SELECT user_id FROM oc_account_identity_claim "
+            "WHERE email=? AND used_at IS NULL", (normalized,),
+        ).fetchone()
+        if conflict is not None and conflict["user_id"] != uid:
+            return {"ok": False, "error": "identity_email_conflict"}
+        linked = connection.execute(
+            "SELECT user_id FROM oc_account_identity WHERE email=?", (normalized,),
+        ).fetchone()
+        if linked is not None and linked["user_id"] != uid:
+            return {"ok": False, "error": "identity_email_conflict"}
+        doc["invites"] = [entry for entry in doc["invites"] if entry.get("user_id") != uid]
+        _save(doc)
+        connection.execute(
+            "DELETE FROM oc_account_identity_claim WHERE user_id=? OR email=?",
+            (uid, normalized),
+        )
+        expires_at = _iso(now + timedelta(days=days))
+        connection.execute(
+            "INSERT INTO oc_account_identity_claim "
+            "(email,user_id,issued_at,expires_at,used_at) VALUES (?,?,?,?,NULL)",
+            (normalized, uid, observed, expires_at),
+        )
+        return {"ok": True, "user": _public(user), "email": normalized,
+                "expires_at": expires_at}
+
+
 def activate(code, new_password):
     """Activates an account and sets a password using an invite code.
 
@@ -365,6 +439,168 @@ def get(user_id):
 
 def list_users():
     return {"ok": True, "users": [_public(u) for u in _load()["users"]]}
+
+
+def _identity_email(value):
+    email = str(value or "").strip().lower()
+    if (len(email) > 254 or email.count("@") != 1 or email.startswith("@")
+            or email.endswith("@") or any(char.isspace() for char in email)):
+        raise UserStoreError("invalid_identity_email")
+    return email
+
+
+def _identity_part(value, reason, maximum):
+    result = str(value or "").strip()
+    if not result or len(result) > maximum or any(ord(char) < 32 for char in result):
+        raise UserStoreError(reason)
+    return result
+
+
+def authorize_identity(user_id, email, ttl_days=DEFAULT_INVITE_TTL_DAYS):
+    """Pre-authorize one verified email to claim an existing local account.
+
+    WorkOS owns authentication; Account continues to own membership, status,
+    roles and permissions.  Matching an arbitrary email is never enough: an
+    owner must create this bounded claim first.
+    """
+    uid = str(user_id or "").strip()
+    normalized = _identity_email(email)
+    try:
+        days = int(ttl_days)
+    except (TypeError, ValueError):
+        raise UserStoreError("invalid_identity_claim_ttl") from None
+    if days < 1 or days > MAX_IDENTITY_CLAIM_TTL_DAYS:
+        raise UserStoreError("invalid_identity_claim_ttl")
+    with file_lock(_lock_path()):
+        doc = _load()
+        user = _find(doc, uid)
+        if user is None:
+            return {"ok": False, "error": "not_found"}
+        if user.get("status") == "suspended":
+            return {"ok": False, "error": "not_active"}
+        connection = current().connection
+        assert connection is not None
+        bound = connection.execute(
+            "SELECT user_id FROM oc_account_identity WHERE user_id=?", (uid,),
+        ).fetchone()
+        if bound is not None:
+            return {"ok": False, "error": "identity_already_linked"}
+        conflict = connection.execute(
+            "SELECT user_id FROM oc_account_identity_claim "
+            "WHERE email=? AND used_at IS NULL", (normalized,),
+        ).fetchone()
+        if conflict is not None and conflict["user_id"] != uid:
+            return {"ok": False, "error": "identity_email_conflict"}
+        linked = connection.execute(
+            "SELECT user_id FROM oc_account_identity WHERE email=?", (normalized,),
+        ).fetchone()
+        if linked is not None and linked["user_id"] != uid:
+            return {"ok": False, "error": "identity_email_conflict"}
+        now = _now()
+        connection.execute(
+            "DELETE FROM oc_account_identity_claim WHERE user_id=? OR email=?",
+            (uid, normalized),
+        )
+        connection.execute(
+            "INSERT INTO oc_account_identity_claim "
+            "(email,user_id,issued_at,expires_at,used_at) VALUES (?,?,?,?,NULL)",
+            (normalized, uid, _iso(now), _iso(now + timedelta(days=days))),
+        )
+        return {"ok": True, "user": _public(user), "email": normalized,
+                "expires_at": _iso(now + timedelta(days=days))}
+
+
+def authenticate_identity(issuer, subject, email, display_name=""):
+    """Authenticate only a linked subject or a pre-authorized email claim."""
+    normalized_issuer = _identity_part(issuer, "invalid_identity_issuer", 512).rstrip("/")
+    normalized_subject = _identity_part(subject, "invalid_identity_subject", 255)
+    normalized_email = _identity_email(email)
+    name = str(display_name or "").strip()[:80]
+    with file_lock(_lock_path()):
+        now = _now()
+        observed = _iso(now)
+        connection = current().connection
+        assert connection is not None
+        identity = connection.execute(
+            "SELECT user_id,email FROM oc_account_identity "
+            "WHERE issuer=? AND subject=?",
+            (normalized_issuer, normalized_subject),
+        ).fetchone()
+        if identity is None:
+            claim = connection.execute(
+                "SELECT user_id FROM oc_account_identity_claim "
+                "WHERE email=? AND used_at IS NULL AND expires_at>?",
+                (normalized_email, observed),
+            ).fetchone()
+            if claim is None:
+                return {"ok": False, "error": "identity_not_linked"}
+            uid = str(claim["user_id"])
+            try:
+                connection.execute(
+                    "INSERT INTO oc_account_identity "
+                    "(issuer,subject,user_id,email,display_name,linked_at,last_login_at) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    (normalized_issuer, normalized_subject, uid, normalized_email,
+                     name, observed, observed),
+                )
+            except sqlite3.IntegrityError:
+                return {"ok": False, "error": "identity_conflict"}
+            connection.execute(
+                "UPDATE oc_account_identity_claim SET used_at=? WHERE email=?",
+                (observed, normalized_email),
+            )
+        else:
+            uid = str(identity["user_id"])
+            # A provider subject is the durable key. Keep the current verified
+            # email as metadata without silently remapping the local account.
+            try:
+                connection.execute(
+                    "UPDATE oc_account_identity SET email=?,display_name=?,last_login_at=? "
+                    "WHERE issuer=? AND subject=?",
+                    (normalized_email, name, observed, normalized_issuer, normalized_subject),
+                )
+            except sqlite3.IntegrityError:
+                return {"ok": False, "error": "identity_conflict"}
+        doc = _load()
+        user = _find(doc, uid)
+        if user is not None and user.get("status") == "invited":
+            user["status"] = "active"
+            user["activated_at"] = observed
+        if user is None or user.get("status") != "active":
+            return {"ok": False, "error": "identity_not_active"}
+        user["last_login_at"] = observed
+        _save(doc)
+        return {"ok": True, "account": _public(user)}
+
+
+def list_identities(user_id):
+    uid = str(user_id or "").strip()
+    store = current()
+    with store._read() as connection:
+        store.require_active(connection)
+        rows = connection.execute(
+            "SELECT issuer,subject,email,display_name,linked_at,last_login_at "
+            "FROM oc_account_identity WHERE user_id=? ORDER BY issuer", (uid,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def unlink_identity(user_id, issuer):
+    uid = str(user_id or "").strip()
+    normalized_issuer = _identity_part(issuer, "invalid_identity_issuer", 512).rstrip("/")
+    with file_lock(_lock_path()):
+        user = _find(_load(), uid)
+        if user is None:
+            return {"ok": False, "error": "not_found"}
+        connection = current().connection
+        assert connection is not None
+        cursor = connection.execute(
+            "DELETE FROM oc_account_identity WHERE user_id=? AND issuer=?",
+            (uid, normalized_issuer),
+        )
+        if cursor.rowcount != 1:
+            return {"ok": False, "error": "identity_not_found"}
+        return {"ok": True, "user": _public(user)}
 
 
 def permission_migration_report(*, apply=False):
@@ -634,7 +870,9 @@ def issue_owner_bootstrap(ttl_minutes=DEFAULT_BOOTSTRAP_TTL_MINUTES):
             return {"ok": False, "error": "bootstrap_closed"}
         now = _now()
         code = "oc_bootstrap_" + secrets.token_urlsafe(32)
-        current().connection.execute(
+        connection = current().connection
+        assert connection is not None
+        connection.execute(
             "INSERT INTO oc_account_bootstrap_grant (id,hash,issued_at,expires_at,used_at) "
             "VALUES (1,?,?,?,NULL) ON CONFLICT(id) DO UPDATE SET "
             "hash=excluded.hash,issued_at=excluded.issued_at,expires_at=excluded.expires_at,used_at=NULL",
@@ -732,6 +970,52 @@ def ensure_owner(user_id, display_name="", plain=None):
         return {"ok": True, "user": _public(user)}
 
 
+def bootstrap_identity_owner(
+    user_id, email, display_name="", ttl_days=DEFAULT_INVITE_TTL_DAYS,
+):
+    """Private install-time bootstrap for the passwordless first Owner."""
+    uid = check_user_id(user_id)
+    normalized = _identity_email(email)
+    try:
+        days = int(ttl_days)
+    except (TypeError, ValueError):
+        raise UserStoreError("invalid_identity_claim_ttl") from None
+    if days < 1 or days > MAX_IDENTITY_CLAIM_TTL_DAYS:
+        raise UserStoreError("invalid_identity_claim_ttl")
+    with file_lock(_lock_path()):
+        doc = _load()
+        if doc["users"]:
+            return {"ok": False, "error": "bootstrap_closed"}
+        now = _now()
+        observed = _iso(now)
+        user = {
+            "id": uid,
+            "display_name": str(display_name or uid)[:80],
+            "role": "owner",
+            "status": "active",
+            "password": None,
+            "session_epoch": 1,
+            "permission_profile": permissions.FULL_COLLABORATOR,
+            "permission_overrides": {},
+            "permission_revision": 1,
+            "created_at": observed,
+            "activated_at": observed,
+            "last_login_at": None,
+        }
+        doc["users"].append(user)
+        _save(doc)
+        expires_at = _iso(now + timedelta(days=days))
+        connection = current().connection
+        assert connection is not None
+        connection.execute(
+            "INSERT INTO oc_account_identity_claim "
+            "(email,user_id,issued_at,expires_at,used_at) VALUES (?,?,?,?,NULL)",
+            (normalized, uid, observed, expires_at),
+        )
+        return {"ok": True, "user": _public(user), "email": normalized,
+                "expires_at": expires_at}
+
+
 def owners():
     return [u["id"] for u in _load()["users"]
             if u.get("role") == "owner" and u.get("status") == "active"]
@@ -790,6 +1074,29 @@ def _main(argv=None):
     i.add_argument("--role", default="member", choices=("member",))
     i.add_argument("--ttl-days", type=int, default=DEFAULT_INVITE_TTL_DAYS)
 
+    identity_bootstrap = sub.add_parser(
+        "bootstrap-identity", help="建立首个 passwordless Owner 并预授权邮箱",
+    )
+    identity_bootstrap.add_argument("id")
+    identity_bootstrap.add_argument("--email", required=True)
+    identity_bootstrap.add_argument("--name", default="")
+    identity_bootstrap.add_argument("--ttl-days", type=int, default=DEFAULT_INVITE_TTL_DAYS)
+
+    identity_authorize = sub.add_parser(
+        "identity-authorize", help="为现有本地账号预授权一个 WorkOS 邮箱",
+    )
+    identity_authorize.add_argument("id")
+    identity_authorize.add_argument("--email", required=True)
+    identity_authorize.add_argument("--ttl-days", type=int, default=DEFAULT_INVITE_TTL_DAYS)
+
+    identity_invite = sub.add_parser(
+        "identity-invite", help="邀请 passwordless 成员并预授权邮箱",
+    )
+    identity_invite.add_argument("id")
+    identity_invite.add_argument("--email", required=True)
+    identity_invite.add_argument("--name", default="")
+    identity_invite.add_argument("--ttl-days", type=int, default=DEFAULT_INVITE_TTL_DAYS)
+
     sub.add_parser("list")
     migration = sub.add_parser(
         "permissions-migration",
@@ -828,6 +1135,16 @@ def _run_command(args, ap):
                 print("  " + out["code"])
                 print("对方打开座舱 → 用邀请码激活 → 自设密码。%d 天后过期。" % args.ttl_days)
                 return 0
+        elif args.cmd == "bootstrap-identity":
+            out = bootstrap_identity_owner(
+                args.id, args.email, args.name, args.ttl_days,
+            )
+        elif args.cmd == "identity-authorize":
+            out = authorize_identity(args.id, args.email, args.ttl_days)
+        elif args.cmd == "identity-invite":
+            out = invite_identity(
+                args.id, args.email, args.name, "member", args.ttl_days,
+            )
         elif args.cmd == "list":
             for user in list_users()["users"]:
                 print("%-20s %-8s %-10s %s" % (user["id"], user["role"], user["status"],

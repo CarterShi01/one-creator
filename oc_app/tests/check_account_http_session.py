@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 import socket
@@ -23,10 +24,12 @@ from oc_app.tests.content_fixture import content_fixture
 from oc_app.modules.account.domain import PERMISSIONS
 from oc_app.modules.authorization.domain.errors import AuthorizationUnavailable
 from oc_app.http_api.account import LoginThrottle, _service_error_status
+from oc_app.http_api.identity_assertion import canonical_identity_assertion
 
 
 REPO = Path(__file__).resolve().parents[2]
 SECRET = "account-session-test-secret-with-more-than-32-bytes"
+IDENTITY_SECRET = "identity-assertion-test-secret-with-more-than-32-bytes"
 DEVICE_VERIFIER = "a" * 43
 DEVICE_CHALLENGE = base64.urlsafe_b64encode(
     hashlib.sha256(DEVICE_VERIFIER.encode()).digest()
@@ -84,7 +87,6 @@ def _token_contract(directory: str) -> None:
 
 
 def _http_contract(directory: str) -> None:
-    from oc_app.bootstrap.storage import storage_runtime
     from storage.api import StorageCatalog
     store = account_store(StorageCatalog(storage_root=directory).location('oc.object-db').path)
     from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
@@ -94,6 +96,7 @@ def _http_contract(directory: str) -> None:
     writer.close()  # no keeper: HTTP starts after the last managed writer closes
     with bind(store):
         users.ensure_owner("owner-b", plain="correct horse battery staple")
+        users.authorize_identity("owner-b", "owner-b@example.com")
         invite = users.invite("member-b")["code"]
 
     port = _port()
@@ -110,6 +113,8 @@ def _http_contract(directory: str) -> None:
         "OC_APP_AUTH_RESOURCE": base + "/mcp",
         "OC_ACCOUNT_SESSION_SECRET": SECRET,
         "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
+        "OC_IDENTITY_ASSERTION_SECRET": IDENTITY_SECRET,
+        "OC_IDENTITY_ISSUER": "https://api.workos.com/",
         "OC_PLATFORM_ROOT": directory,
         "OC_STORAGE_ROOT": directory,
         "OC_CONTENT_PROVIDER": "openviking",
@@ -152,6 +157,27 @@ def _http_contract(directory: str) -> None:
         assert status == 200 and body["account"]["id"] == "owner-b"
         token = body["session_token"]
         assert token.startswith("oc1.") and body["expires_in"] == 3600
+
+        identity = {
+            "issuer": "https://api.workos.com",
+            "subject": "user_http_fixture",
+            "email": "owner-b@example.com",
+            "display_name": "Owner B",
+            "issued_at": int(time.time()),
+            "nonce": "identity-http-fixture-nonce-000001",
+        }
+        identity["signature"] = hmac.new(
+            IDENTITY_SECRET.encode(), canonical_identity_assertion(identity), hashlib.sha256,
+        ).hexdigest()
+        status, body = _request(
+            base + "/v1/account/identity-session", method="POST", body=identity,
+        )
+        assert status == 200 and body["account"]["id"] == "owner-b"
+        assert body["session_token"].startswith("oc1.")
+        status, replayed = _request(
+            base + "/v1/account/identity-session", method="POST", body=identity,
+        )
+        assert status == 400 and replayed["error"] == "identity_assertion_replayed"
 
         status, device = _request(
             base + "/v1/account/device-authorizations", method="POST",

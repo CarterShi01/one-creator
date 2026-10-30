@@ -50,8 +50,8 @@ export const systemApi = {
   hands: (signal?: AbortSignal) => apiClient.get<{ hands: HandRecord[] }>("/hands", signal),
   myAccess: (signal?: AbortSignal) => apiClient.get<MyAccess>("/my-permissions", signal),
   members: (signal?: AbortSignal) => apiClient.get<MembersPage>("/members", signal),
-  inviteMember: (userId: string, displayName: string) => apiClient.request<{ ok: true; code: string; user: AccountMember }>("/members/invite", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, display_name: displayName }),
+  inviteMember: (userId: string, email: string, displayName: string) => apiClient.request<{ ok: true; email: string; expires_at: string; user: AccountMember }>("/members/invite", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, email, display_name: displayName }),
   }),
   updateMemberPermissions: (member: AccountMember, permissionOverrides: Readonly<Record<string, boolean>>) => apiClient.request<{ ok: true; changed: boolean; user: AccountMember }>("/members/permissions", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: member.id, permission_profile: member.permission_profile ?? "full-collaborator", permission_overrides: permissionOverrides, expected_revision: member.permission_revision }),
@@ -61,9 +61,6 @@ export const systemApi = {
   }),
   updateMemberStatus: (userId: string, status: "active" | "suspended") => apiClient.request<{ ok: true; user: AccountMember }>("/members/status", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, status }),
-  }),
-  issuePasswordReset: (userId: string) => apiClient.request<{ ok: true; code: string; expires_in: number; user: AccountMember }>("/members/password-reset", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, ttl_minutes: 30 }),
   }),
   updateProjectMembership: (projectId: string, principalId: string, role: ProjectRole, expectedRevision?: number) => apiClient.request<{ ok: true }>(`/project-access/${encodeURIComponent(projectId)}/members`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ principal_id: principalId, role, ...(expectedRevision == null ? {} : { expected_revision: expectedRevision }) }),

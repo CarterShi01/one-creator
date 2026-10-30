@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CockpitApiError, canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
+import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { F0ContextShell } from "@/floorplans";
@@ -192,111 +192,25 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   </>;
 }
 
-type AdmissionMode = "login" | "activate" | "recovery-request" | "reset" | "bootstrap";
-
-function admissionError(error: unknown, mode: AdmissionMode): string {
-  const message = error instanceof Error ? error.message : "无法完成准入，请稍后重试。";
-  const status = error instanceof CockpitApiError ? error.status : undefined;
-  if (mode === "activate" && status === 400) return "邀请码无效、已过期或已使用，请申请新的邀请码。";
-  if (mode === "reset" && status === 400) return "重置链接无效、已过期或已使用，请让 Owner 重新签发。";
-  if (mode === "bootstrap" && status === 400) return "安装链接无效、已过期或首个 Owner 已经建立。";
-  if ((mode === "reset" || mode === "bootstrap") && status === 422) return "请检查账号 ID 和密码要求后重试。";
-  if (status === 401) return "账号 ID 或密码不正确。";
-  if (status === 429) return "尝试过于频繁，请稍后再试。";
-  return message;
-}
-
-export function AdmissionGate({ onDone }: { readonly onDone: () => void }) {
-  const [entry] = useState(() => {
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const bootstrap = hash.get("bootstrap") ?? "";
-    const reset = hash.get("reset") ?? "";
-    const invite = hash.get("invite") ?? "";
-    return bootstrap ? { mode: "bootstrap" as const, code: bootstrap }
-      : reset ? { mode: "reset" as const, code: reset }
-        : invite ? { mode: "activate" as const, code: invite }
-          : { mode: "login" as const, code: "" };
-  });
-  const [mode, setMode] = useState<AdmissionMode>(entry.mode);
-  const [user, setUser] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [code, setCode] = useState(entry.code);
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [requestAccepted, setRequestAccepted] = useState(false);
-  const [bootstrapState, setBootstrapState] = useState<"checking" | "available" | "closed" | "error">(entry.mode === "bootstrap" ? "checking" : "available");
-  const activating = mode === "activate";
-  const settingPassword = activating || mode === "reset" || mode === "bootstrap";
-  useEffect(() => {
-    const acceptFragment = () => {
-      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      const bootstrap = hash.get("bootstrap") ?? "";
-      const reset = hash.get("reset") ?? "";
-      const invite = hash.get("invite") ?? "";
-      const next = bootstrap ? { mode: "bootstrap" as const, code: bootstrap }
-        : reset ? { mode: "reset" as const, code: reset }
-          : invite ? { mode: "activate" as const, code: invite }
-            : null;
-      if (!next) return;
-      setMode(next.mode); setCode(next.code); setRequestAccepted(false); setError("");
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-    };
-    acceptFragment();
-    window.addEventListener("hashchange", acceptFragment);
-    return () => window.removeEventListener("hashchange", acceptFragment);
+export function AdmissionGate() {
+  const entry = useMemo(() => {
+    const current = new URL(window.location.href);
+    const error = current.searchParams.get("auth_error");
+    current.searchParams.delete("auth_error");
+    const returnTo = `${current.pathname}${current.search}${current.hash}`;
+    return { error, loginUrl: admissionApi.loginUrl(returnTo) };
   }, []);
   useEffect(() => {
-    if (mode !== "bootstrap") return;
-    setBootstrapState("checking");
-    void admissionApi.bootstrapStatus(code).then((result) => {
-      setBootstrapState(result.state);
-    }).catch((caught) => {
-      setError(admissionError(caught, "bootstrap")); setBootstrapState("error");
-    });
-  }, [code, mode]);
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (settingPassword && password !== confirm) return setError("两次输入的密码不一致。");
-    if (settingPassword && password.length < 8) return setError("密码至少需要 8 位。");
-    setBusy(true); setError("");
-    try {
-      if (mode === "activate") await admissionApi.activate(code.trim(), password);
-      else if (mode === "reset") await admissionApi.resetPassword(code, password);
-      else if (mode === "bootstrap") await admissionApi.bootstrapOwner(code, user.trim(), displayName.trim(), password);
-      else if (mode === "recovery-request") {
-        await admissionApi.requestPasswordReset(user.trim());
-        setRequestAccepted(true);
-        return;
-      } else await admissionApi.login(user.trim(), password);
-      onDone();
-    } catch (caught) {
-      setError(admissionError(caught, mode)); setPassword(""); setConfirm("");
-    } finally { setBusy(false); }
-  };
-  const heading = mode === "bootstrap" ? "建立首个 Owner"
-    : mode === "reset" ? "设置新密码"
-      : mode === "recovery-request" ? "找回登录"
-        : PRODUCT_NAME;
-  const description = mode === "bootstrap" ? "这是一条短期安装会话。成功建立首个 Owner 后，入口将永久关闭。"
-    : mode === "reset" ? "新密码生效时，旧会话和其他未完成重置链接会同时失效。"
-      : mode === "recovery-request" ? "提交账号 ID 后，Owner 会在成员与权限中看到恢复请求。"
-        : activating ? "使用一次性邀请码建立你的账号密码。" : "先确认身份，再恢复你离开的工作面。";
-  if (mode === "recovery-request" && requestAccepted) return <main className="oc-admission-gate"><form><header><span>OC / RECOVERY</span><strong>如果账号存在，Owner 会看到请求</strong><p>请通过独立安全渠道联系 Owner。系统不会在这里确认账号是否存在。</p></header><button type="button" onClick={() => { setMode("login"); setRequestAccepted(false); }}>返回登录</button></form></main>;
-  return <main className="oc-admission-gate"><form onSubmit={(event) => void submit(event)}>
-    <header><span>{mode === "bootstrap" ? "OC / INSTALL SESSION" : mode === "reset" || mode === "recovery-request" ? "OC / RECOVERY" : "OC / ADMISSION"}</span><strong>{heading}</strong><p>{description}</p></header>
-    {activating ? <label>邀请码<input value={code} onChange={(event) => setCode(event.target.value)} autoComplete="one-time-code" autoFocus /></label> : null}
-    {mode === "login" || mode === "recovery-request" || mode === "bootstrap" ? <label>账号 ID<input required value={user} pattern={mode === "bootstrap" ? "[a-z][a-z0-9-]{0,30}[a-z0-9]" : undefined} onChange={(event) => setUser(event.target.value)} autoComplete="username" autoFocus /></label> : null}
-    {mode === "bootstrap" ? <label>显示名称<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label> : null}
-    {mode !== "recovery-request" ? <label>{settingPassword ? "设置密码" : "密码"}<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={settingPassword ? "new-password" : "current-password"} /></label> : null}
-    {settingPassword ? <label>再次输入<input type="password" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" /></label> : null}
-    {mode === "bootstrap" && bootstrapState === "checking" ? <p role="status">正在验证安装会话…</p> : null}
-    {mode === "bootstrap" && bootstrapState === "closed" ? <p className="oc-admission-gate__error" role="alert">安装链接无效、已过期或首个 Owner 已经建立。</p> : null}
-    {error ? <p className="oc-admission-gate__error" role="alert">{error}</p> : null}
-    <button type="submit" disabled={busy || (mode === "bootstrap" && bootstrapState !== "available") || (settingPassword ? (!code || !password || !confirm || mode === "bootstrap" && !user) : !user || mode === "login" && !password)}>{busy ? "正在验证…" : mode === "bootstrap" ? "建立 Owner 并进入" : mode === "reset" ? "设置新密码并进入" : mode === "recovery-request" ? "提交恢复请求" : activating ? "激活并进入" : "进入 Cockpit"}</button>
-    {mode === "login" ? <><button type="button" className="oc-admission-gate__mode" onClick={() => { setMode("recovery-request"); setError(""); }}>无法登录</button><button type="button" className="oc-admission-gate__mode" onClick={() => { setMode("activate"); setError(""); }}>我有一个邀请码</button></> : mode === "activate" || mode === "recovery-request" ? <button type="button" className="oc-admission-gate__mode" onClick={() => { setMode("login"); setError(""); }}>返回登录</button> : null}
-  </form></main>;
+    if (!entry.error) window.location.replace(entry.loginUrl);
+  }, [entry]);
+  const message = entry.error === "identity_not_linked"
+    ? "身份已经验证，但此邮箱尚未获准进入这个 ContextOctopus 实例。请联系实例 Owner。"
+    : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
+  return <main className="oc-admission-gate"><section>
+    <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
+    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 或邮箱验证码继续。</p>}
+    <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
+  </section></main>;
 }
 
 export function CockpitNextApplication() {
@@ -337,7 +251,7 @@ export function CockpitNextApplication() {
   }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
   if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
-  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;
+  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
   const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
-  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => { queryClient.removeQueries(); void principal.refetch(); }); }} /></WorkspaceUiProvider></PreferencesProvider>;
+  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
 }

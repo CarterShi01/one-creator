@@ -10,7 +10,6 @@ import {
   SESSION_COOKIE,
   clearedCookie,
   cookieFrom,
-  createLoginThrottle,
   sessionCookie,
 } from "./session.js";
 import {
@@ -27,6 +26,7 @@ import {
   type SpaceResourceKind,
 } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
+import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
 import { boundedText, resourcePath, MAX_RESOURCE_WRITE_BYTES,
   projectIntentReadRequest, projectResourceReadRequest } from "./authority.js";
 import {
@@ -106,7 +106,7 @@ import {
  * Every successful answer/change/card write carries an audit status of
  * recorded|pending; an audit failure never rewrites a business result that
  * already happened.
- * Admission surface (session.ts): GET /api/me, POST /api/login, POST /api/logout.
+ * Admission surface: GET /api/me and the WorkOS AuthKit redirect loop.
  *
  * Zero dependencies (node: built-ins only): this runs on a public machine, and
  * one fewer package is one less supply-chain attack surface.
@@ -116,14 +116,10 @@ import {
  * drafts rather than introducing a database or a second source of truth. */
 const interactionSecret = randomBytes(32);
 
-/** Login failure throttling. A password is brute-forceable in a way a token is
- * not, so it needs its own gate. */
-const loginThrottle = createLoginThrottle();
-const recoveryThrottle = createLoginThrottle();
-
 const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
+const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
   permission_revision: number; access_revision: number;
@@ -145,39 +141,6 @@ function publicPrincipal(principal: Principal): {
  * a browser-edge cache extending a suspension, role change, or project
  * revocation after the authority revision has advanced.
  */
-/** Ask the native Account adapter to verify a password once; unreachable returns null, leaving the
- * env fallback or an honest failure. */
-interface AuthenticatedAccount {
-  user: AccountUser;
-  sessionToken?: string;
-}
-
-async function authenticateAgainstAccount(user: string, password: string): Promise<AuthenticatedAccount | null> {
-  try {
-    const doc = await accountRequest(
-      "/v1/account/authenticate", "POST", ACCOUNT_API, { user_id: user, password },
-      null,
-    );
-    if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
-    const u = doc.account as Record<string, unknown>;
-    if (typeof u.id !== "string" || (u.role !== "owner" && u.role !== "member")) return null;
-    return {
-      user: {
-        id: u.id,
-        role: u.role,
-        session_epoch: typeof u.session_epoch === "number" ? u.session_epoch : 1,
-        effective_permissions: Array.isArray(u.effective_permissions)
-          ? u.effective_permissions.filter((value): value is string => typeof value === "string") : [],
-        permission_revision: typeof u.permission_revision === "number" ? u.permission_revision : 1,
-        access_revision: typeof u.access_revision === "number" ? u.access_revision : 0,
-      },
-      ...(typeof doc.session_token === "string" ? { sessionToken: doc.session_token } : {}),
-    };
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Which projects this user can see.
  *
@@ -270,7 +233,12 @@ async function readAuthorityResources(
   );
 }
 
-function send(res: ServerResponse, status: number, body: unknown, extraHeaders?: Record<string, string>): void {
+function send(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders?: Record<string, string | readonly string[]>,
+): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -384,6 +352,82 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return sendOidc(res, OIDC.token(new URLSearchParams(await readTextBody(req))));
   }
 
+  if (req.method === "GET" && path === "/api/auth/start") {
+    if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
+    const target = IDENTITY.begin(url.searchParams.get("return_to"));
+    res.writeHead(302, { location: target, "cache-control": "no-store" });
+    res.end();
+    return;
+  }
+
+  if (req.method === "GET" && path === "/api/auth/callback") {
+    if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
+    let returnTo = "/app";
+    try {
+      if (url.searchParams.has("error")) throw new Error("identity_authorization_failed");
+      const completed = await IDENTITY.complete(
+        url.searchParams.get("code") ?? "",
+        url.searchParams.get("state") ?? "",
+        {
+          ipAddress: req.socket.remoteAddress,
+          userAgent: String(req.headers["user-agent"] ?? "").slice(0, 1_000),
+        },
+      );
+      returnTo = completed.returnTo;
+      const admitted = await accountRequest(
+        "/v1/account/identity-session", "POST", ACCOUNT_API,
+        IDENTITY.assertion(completed.identity), null,
+      );
+      if (typeof admitted.session_token !== "string") {
+        throw new Error("account_session_missing");
+      }
+      const cookies = [sessionCookie(admitted.session_token, config.login)];
+      if (completed.identity.sessionId) {
+        cookies.push(IDENTITY.identitySessionCookie(
+          completed.identity.sessionId,
+          config.login.cookieSecure,
+          config.login.ttlSec,
+        ));
+      }
+      res.writeHead(303, {
+        location: returnTo,
+        "cache-control": "no-store",
+        "set-cookie": cookies,
+      });
+      res.end();
+      return;
+    } catch (error) {
+      const target = new URL(returnTo, "https://panel.invalid");
+      target.searchParams.set(
+        "auth_error",
+        error instanceof AccountApiError && error.code === "identity_not_linked"
+          ? "identity_not_linked" : "sign_in_failed",
+      );
+      res.writeHead(303, {
+        location: `${target.pathname}${target.search}`,
+        "cache-control": "no-store",
+      });
+      res.end();
+      return;
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/auth/logout") {
+    const identityCookie = cookieFrom(req.headers.cookie, IDENTITY_SESSION_COOKIE);
+    const logout = IDENTITY?.logoutUrl(identityCookie) ?? config.identity?.logoutReturnUri ?? "/";
+    const cookies = [
+      clearedCookie(config.login),
+      ...(IDENTITY ? [IDENTITY.clearedIdentitySessionCookie(config.login.cookieSecure)] : []),
+    ];
+    res.writeHead(303, {
+      location: logout,
+      "cache-control": "no-store",
+      "set-cookie": cookies,
+    });
+    res.end();
+    return;
+  }
+
   const wantsLogin = true;
   const cookie = cookieFrom(req.headers.cookie, SESSION_COOKIE);
   let principal: Principal | null;
@@ -425,167 +469,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ? publicPrincipal(principal)
         : null,
       bypass: config.loginBypass,
+      login_url: IDENTITY ? "/api/auth/start" : null,
     });
-  }
-
-  if (req.method === "POST" && path === "/api/login") {
-    const who = req.socket.remoteAddress ?? "unknown";
-    const wait = loginThrottle.blockedFor(who);
-    if (wait > 0) {
-      return send(
-        res,
-        429,
-        { error: "too_many_attempts", detail: `尝试过于频繁,请 ${wait} 秒后再试`, retry_after_sec: wait },
-        { "retry-after": String(wait) },
-      );
-    }
-
-    const body = (await readBody(req)) as { user?: unknown; password?: unknown };
-    const who_ = String(body.user ?? "");
-    const pass_ = String(body.password ?? "");
-
-    // ── Leg 1: OC App Account authority ─────────────────────────────────────
-    const authenticated = await authenticateAgainstAccount(who_, pass_);
-    if (authenticated) {
-      loginThrottle.reset(who);
-      const accountUser = authenticated.user;
-      if (!authenticated.sessionToken) return send(res, 502, { error: "account_session_missing" });
-      const principal = principalOf(accountUser, [], authenticated.sessionToken);
-      return send(
-        res,
-        200,
-        { ok: true, user: principal.id, principal: publicPrincipal(principal), login_required: true },
-        { "set-cookie": sessionCookie(
-          authenticated.sessionToken, config.login,
-        ) },
-      );
-    }
-    loginThrottle.fail(who);
-    return send(res, 401, { error: "bad_credentials", detail: "账号 ID 或密码不对" });
-  }
-
-  // Setting a password from an invite code deliberately requires no identity: a
-  // valid invite holder by definition has none yet. The invite code itself is
-  // the defence — one-time, time-limited, and stored only as a hash. Placed
-  // before the admission gate, or a new user could never get in.
-  if (req.method === "POST" && path === "/api/activate") {
-    const who2 = req.socket.remoteAddress ?? "unknown";
-    const wait2 = loginThrottle.blockedFor(who2);
-    if (wait2 > 0) {
-      return send(res, 429, { error: "too_many_attempts", retry_after_sec: wait2 },
-        { "retry-after": String(wait2) });
-    }
-    const body = (await readBody(req)) as { code?: unknown; password?: unknown };
-    try {
-      const doc = await accountRequest("/v1/account/activate", "POST", ACCOUNT_API, {
-        code: String(body.code ?? ""),
-        password: String(body.password ?? ""),
-      }, null);
-      if (doc.ok !== true) {
-        loginThrottle.fail(who2);
-        // a wrong, expired, or already-used code all collapse to one invalid_invite on the private side, and it is passed through unchanged
-        return send(res, 400, { error: String(doc.error ?? "invalid_invite") });
-      }
-      loginThrottle.reset(who2);
-      const user = doc.account as AccountUser;
-      if (user == null || typeof user !== "object" || typeof user.id !== "string"
-        || (user.role !== "owner" && user.role !== "member")) {
-        return send(res, 502, { error: "account_response_invalid" });
-      }
-      if (typeof doc.session_token !== "string") return send(res, 502, { error: "account_session_missing" });
-      const principal = principalOf(user, [], doc.session_token);
-      return send(res, 200,
-        { ok: true, user: principal.id, principal: publicPrincipal(principal) },
-        { "set-cookie": sessionCookie(
-          doc.session_token,
-          config.login,
-        ) });
-    } catch (error) {
-      if (error instanceof AccountApiUnreachable) {
-        return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
-      }
-      if (error instanceof AccountApiError && error.status === 400) {
-        loginThrottle.fail(who2);
-        return send(res, 400, { error: error.code });
-      }
-      return send(res, 502, { error: "activate_failed" });
-    }
-  }
-
-  // Recovery secrets stay in request bodies. Browser links carry them in the
-  // URL fragment, which is removed by the admission UI before normal routing.
-  if (req.method === "POST" && path === "/api/password-reset/request") {
-    const source = req.socket.remoteAddress ?? "unknown";
-    const wait = recoveryThrottle.blockedFor(source);
-    if (wait > 0) return send(res, 429, { error: "too_many_attempts", retry_after_sec: wait }, { "retry-after": String(wait) });
-    try {
-      const body = await readBody(req) as { user_id?: unknown };
-      recoveryThrottle.fail(source);
-      await accountRequest("/v1/account/password-reset-requests", "POST", ACCOUNT_API, {
-        user_id: String(body.user_id ?? ""),
-      }, null);
-      return send(res, 202, { ok: true, accepted: true });
-    } catch (error) {
-      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
-      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
-      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
-      return send(res, 502, { error: "password_reset_request_failed" });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/bootstrap/status") {
-    try {
-      const body = await readBody(req) as { code?: unknown };
-      const value = await accountRequest("/v1/account/owner-bootstrap/status", "POST", ACCOUNT_API, {
-        code: String(body.code ?? ""),
-      }, null);
-      return send(res, 200, value);
-    } catch (error) {
-      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
-      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
-      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
-      return send(res, 502, { error: "bootstrap_status_failed" });
-    }
-  }
-
-  if (req.method === "POST" && (path === "/api/password-reset" || path === "/api/bootstrap")) {
-    const source = req.socket.remoteAddress ?? "unknown";
-    const wait = recoveryThrottle.blockedFor(source);
-    if (wait > 0) return send(res, 429, { error: "too_many_attempts", retry_after_sec: wait }, { "retry-after": String(wait) });
-    const upstream = path === "/api/bootstrap"
-      ? "/v1/account/owner-bootstrap" : "/v1/account/password-reset";
-    try {
-      const body = await readBody(req) as Record<string, unknown>;
-      const doc = await accountRequest(upstream, "POST", ACCOUNT_API, path === "/api/bootstrap" ? {
-        code: String(body.code ?? ""),
-        user_id: String(body.user_id ?? ""),
-        display_name: String(body.display_name ?? ""),
-        password: String(body.password ?? ""),
-      } : {
-        code: String(body.code ?? ""), password: String(body.password ?? ""),
-      }, null);
-      const user = doc.account as AccountUser;
-      if (user == null || typeof user !== "object" || typeof user.id !== "string"
-        || (user.role !== "owner" && user.role !== "member")) {
-        return send(res, 502, { error: "account_response_invalid" });
-      }
-      if (typeof doc.session_token !== "string") return send(res, 502, { error: "account_session_missing" });
-      recoveryThrottle.reset(source);
-      const admitted = principalOf(user, [], doc.session_token);
-      return send(res, 200, {
-        ok: true, user: admitted.id, principal: publicPrincipal(admitted),
-      }, { "set-cookie": sessionCookie(doc.session_token, config.login) });
-    } catch (error) {
-      recoveryThrottle.fail(source);
-      if (error instanceof SyntaxError) return send(res, 400, { error: "invalid_body" });
-      if (error instanceof AccountApiUnreachable) return send(res, 503, { error: "account_api_unreachable", detail: error.detail });
-      if (error instanceof AccountApiError) return send(res, error.status, { error: error.code });
-      return send(res, 502, { error: path === "/api/bootstrap" ? "bootstrap_failed" : "password_reset_failed" });
-    }
-  }
-
-  if (req.method === "POST" && path === "/api/logout") {
-    return send(res, 200, { ok: true }, { "set-cookie": clearedCookie(config.login) });
   }
 
   // Application-layer admission, replacing network-layer admission: a person
@@ -743,10 +628,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
       const body = await readBody(req) as Record<string, unknown>;
       const upstream: Record<string, string> = {
-        "/api/members/invite": "/v1/account/accounts/invite",
+        "/api/members/invite": "/v1/account/accounts/identity-invite",
         "/api/members/status": "/v1/account/accounts/status",
         "/api/members/revoke-sessions": "/v1/account/accounts/revoke-sessions",
-        "/api/members/password-reset": "/v1/account/accounts/password-reset",
         "/api/members/permissions": "/v1/account/accounts/permissions",
         "/api/members/role": "/v1/account/accounts/role",
         "/api/members/credentials/revoke": "/v1/account/accounts/credentials/revoke",
@@ -754,7 +638,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const target = upstream[path];
       if (!target) return send(res, 404, { error: "not_found" });
       const value = await accountRequest(target, "POST", ACCOUNT_API, body, bearer);
-      return send(res, path === "/api/members/invite" || path === "/api/members/password-reset" ? 201 : 200, value);
+      return send(res, path === "/api/members/invite" ? 201 : 200, value);
     } catch (error) {
       if (error instanceof AccountApiUnreachable) {
         return send(res, 503, { error: "account_api_unreachable", detail: error.detail });

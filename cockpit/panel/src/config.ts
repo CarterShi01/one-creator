@@ -1,6 +1,7 @@
 /** Public Panel transport configuration. Identity belongs to OC App Account. */
 
 import type { LoginConfig } from "./session.js";
+import type { WorkosIdentityConfig } from "./identity-client.js";
 
 export function envStr(name: string, dflt: string): string {
   const value = process.env[name];
@@ -14,9 +15,9 @@ export function envNum(name: string, dflt: number): number {
   return Number.isFinite(parsed) ? parsed : dflt;
 }
 
-function required(name: string): string {
+function required(name: string, feature = "OC_OIDC_PROVIDER_ENABLED=1"): string {
   const value = envStr(name, "");
-  if (!value) throw new Error(`${name} is required when OC_OIDC_PROVIDER_ENABLED=1`);
+  if (!value) throw new Error(`${name} is required when ${feature}`);
   return value;
 }
 
@@ -28,6 +29,25 @@ const bypassCredential = envStr("OC_LOGIN_BYPASS_PRINCIPAL_TOKEN", "");
 const loginBypass = process.env.OC_LOGIN_BYPASS === "1" && Boolean(bypassCredential)
   && ["127.0.0.1", "localhost", "::1"].includes(envStr("OC_PANEL_HOST", "127.0.0.1"));
 const oidcEnabled = process.env.OC_OIDC_PROVIDER_ENABLED === "1";
+const identityEnabled = process.env.OC_IDENTITY_PROVIDER === "workos";
+
+const identity: WorkosIdentityConfig | null = identityEnabled ? {
+  clientId: required("WORKOS_CLIENT_ID", "OC_IDENTITY_PROVIDER=workos"),
+  apiKey: required("WORKOS_API_KEY", "OC_IDENTITY_PROVIDER=workos"),
+  redirectUri: required("WORKOS_REDIRECT_URI", "OC_IDENTITY_PROVIDER=workos"),
+  issuer: envStr("OC_IDENTITY_ISSUER", "https://api.workos.com/"),
+  assertionSecret: required("OC_IDENTITY_ASSERTION_SECRET", "OC_IDENTITY_PROVIDER=workos"),
+  authorizationEndpoint: envStr(
+    "WORKOS_AUTHORIZATION_ENDPOINT", "https://api.workos.com/user_management/authorize",
+  ),
+  authenticationEndpoint: envStr(
+    "WORKOS_AUTHENTICATION_ENDPOINT", "https://api.workos.com/user_management/authenticate",
+  ),
+  logoutEndpoint: envStr(
+    "WORKOS_LOGOUT_ENDPOINT", "https://api.workos.com/user_management/sessions/logout",
+  ),
+  logoutReturnUri: required("WORKOS_LOGOUT_RETURN_URI", "OC_IDENTITY_PROVIDER=workos"),
+} : null;
 
 const oidc = oidcEnabled ? {
   issuer: required("OC_OIDC_ISSUER").replace(/\/+$/, ""),
@@ -52,6 +72,7 @@ export const config = {
   login,
   loginBypass,
   bypassCredential: loginBypass ? bypassCredential : "",
+  identity,
   oidc,
   workbenchAuth,
   input: { maxInputChars: envNum("OC_PANEL_MAX_INPUT_CHARS", 4000) },

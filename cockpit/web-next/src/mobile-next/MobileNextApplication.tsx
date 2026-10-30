@@ -46,6 +46,6 @@ export function MobileNextApplication() {
   }, [refetch]);
   if (principal.isPending) return <main className="oc-mobile-next__state" aria-busy="true"><span>IDENTITY</span><h1>正在恢复指令台</h1></main>;
   if (principal.isError) return <main className="oc-mobile-next__state" role="alert"><span>CONNECTION</span><h1>无法确认当前会话</h1><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
-  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate onDone={() => void principal.refetch()} />;
-  return <MobileNextShell principal={principal.data} onLogout={() => { void admissionApi.logout().finally(() => { queryClient.removeQueries(); void principal.refetch(); }); }} />;
+  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
+  return <MobileNextShell principal={principal.data} onLogout={() => admissionApi.logout()} />;
 }

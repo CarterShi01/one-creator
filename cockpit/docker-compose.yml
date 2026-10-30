@@ -105,6 +105,13 @@ services:
       OC_PANEL_PORT:           ${OC_PANEL_PORT:-8787}
       OC_SESSION_TTL_SEC:      ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE:        ${OC_COOKIE_SECURE:-1}
+      OC_IDENTITY_PROVIDER:    ${OC_IDENTITY_PROVIDER:-workos}
+      OC_IDENTITY_ISSUER:      ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
+      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?Panel-to-Account identity assertion secret required}
+      WORKOS_CLIENT_ID:        ${WORKOS_CLIENT_ID:?WorkOS client id required}
+      WORKOS_API_KEY:          ${WORKOS_API_KEY:?WorkOS API key required}
+      WORKOS_REDIRECT_URI:     ${WORKOS_REDIRECT_URI:?WorkOS callback required}
+      WORKOS_LOGOUT_RETURN_URI: ${WORKOS_LOGOUT_RETURN_URI:?WorkOS logout return URI required}
       OC_PANEL_PUBLIC_URL:     ${OC_PANEL_PUBLIC_URL:?用于生成用户可访问的安装命令}
       OC_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_WORKBENCH_URL:-}
       OC_OIDC_PROVIDER_ENABLED: ${OC_OIDC_PROVIDER_ENABLED:-0}
