@@ -90,7 +90,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       });
     });
 
-    await test.step("C030 核实 Agent 固定的 Workspace 并选择默认 Agent", async () => {
+    await test.step("C030 核实 Agent 固定的 Workspace 并选择默认执行身份", async () => {
       await page.getByRole("button", { name: "system-e2e project:system-e2e", exact: true }).click();
       await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
       const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
@@ -98,21 +98,21 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(actions).toContainText("/workspaces/system-e2e");
       await expect(actions.getByLabel("工作目录")).toHaveCount(0);
 
-      await expect(actions.getByLabel("默认 Agent").locator('option[value="system-e2e-pi"]')).toHaveCount(1);
-      await actions.getByLabel("默认 Agent").selectOption("system-e2e-pi");
+      await expect(actions.getByLabel("默认执行身份").locator('option[value="system-e2e-pi"]')).toHaveCount(1);
+      await actions.getByLabel("默认执行身份").selectOption("system-e2e-pi");
       const defaulted = page.waitForResponse((response) => response.request().method() === "PUT"
         && new URL(response.url()).pathname === "/api/projects/system-e2e/automation");
-      await actions.getByRole("button", { name: "预览设置默认 Agent" }).click();
-      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("设置 system-e2e 默认 Agent");
+      await actions.getByRole("button", { name: "预览设置默认执行身份" }).click();
+      await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("设置 system-e2e 默认执行身份");
       await confirm();
       const defaultedResponse = await defaulted;
       expect(defaultedResponse.status()).toBe(200);
       const defaultedPayload = await defaultedResponse.json() as { policy?: { enabled?: boolean; default_runner_ref?: string; revision?: number } };
       expect(defaultedPayload.policy).toMatchObject({ enabled: false, default_runner_ref: "system-e2e-pi", revision: 1 });
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C030", step: "fixed-workspace-and-default-agent", visible: "Agent 创建时固定的 Workspace 只读可见，默认 Agent 已设置，开启自动执行仍需单独动作",
+        case_id: "C030", step: "fixed-workspace-and-default-agent", visible: "Agent 创建时固定的 Workspace 只读可见，默认执行身份已设置，开启自动执行仍需单独动作",
         authority: { project: "system-e2e", workspace: "/workspaces/system-e2e", verification: "confirmed", default_runner_ref: "system-e2e-pi", enabled: false },
-        founder_review: "固定 Workspace、默认 Agent 和最后开启边界是否容易判断，且 Cockpit 是否没有重复选目录",
+        founder_review: "固定 Workspace、默认执行身份和最后开启边界是否容易判断，且 Cockpit 是否没有重复选目录",
       });
     });
 
@@ -134,7 +134,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(page.getByRole("heading", { name: "system-e2e" })).toBeVisible();
       await expect(page.getByText("automation enabled", { exact: true })).toBeVisible();
       await expect(actions).toContainText("/workspaces/system-e2e");
-      await expect(actions.getByLabel("默认 Agent")).toHaveValue("system-e2e-pi");
+      await expect(actions.getByLabel("默认执行身份")).toHaveValue("system-e2e-pi");
       await expect(actions.getByRole("button", { name: "停用自动化" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C030", step: "automation-policy-persisted", visible: "刷新后项目仍显示 automation enabled、已确认 Workspace、默认执行位与停用入口",
