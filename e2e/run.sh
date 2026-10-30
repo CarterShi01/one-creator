@@ -79,7 +79,7 @@ bind_contract_session() {
   # session. Always replace inherited values so a real browser credential can
   # never be sent to the isolated localhost stack.
   export OC_SYSTEM_E2E_ACCOUNT_SESSION_SECRET="synthetic-system-e2e-session-material-32-bytes"
-  OC_E2E_SESSION_TOKEN="$("$REPO/.venv/bin/python" -B "$HERE/system/contract_session.py")"
+  OC_E2E_SESSION_TOKEN="$(PYTHONPATH="$REPO" "$REPO/.venv/bin/python" -B "$HERE/system/contract_session.py")"
   export OC_E2E_SESSION_TOKEN
 }
 
