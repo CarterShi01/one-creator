@@ -671,6 +671,10 @@ def main() -> int:
         assert "oc-app-immutable-image" not in runtime_release_gate["blockers"]
         assert "same-instance-cockpit" not in runtime_release_gate["blockers"]
         assert "content-provider-onboarding" not in runtime_release_gate["blockers"]
+        assert "restore-business-probes" not in runtime_release_gate["blockers"]
+        assert set(runtime_release_gate["blockers"]) == {
+            "personal-ingress", "release-ci",
+        }
         assert runtime_selection["required"][0]["source"] == (
             "deployment/personal/oc-app.Dockerfile"
         )
@@ -1436,6 +1440,20 @@ def main() -> int:
         )
         assert restore_argv[-2:] == ("--apply", "--approved-window")
         assert "--source-stopped" not in restore_argv
+        relocation_argv = recovery_command(
+            "restore",
+            config=root / "private-recovery.json",
+            jobs=("openviking-content",),
+            run_id="retained-run-id",
+            target=root / "isolated-openviking-restore",
+            restore_destination=root / "private-destination.json",
+            destination_approval="f" * 64,
+            python=Path("/usr/bin/python3"),
+        )
+        assert relocation_argv[-4:] == (
+            "--restore-destination", str(root / "private-destination.json"),
+            "--approve-destination", "f" * 64,
+        )
         try:
             recovery_command(
                 "restore",
@@ -1957,6 +1975,7 @@ def main() -> int:
                 "phases": [
                     {"id": "sql-schema", "ok": True},
                     {"id": "sql-activation", "ok": True},
+                    {"id": "sql-owners", "ok": True},
                     {"id": "content-provider", "ok": True},
                     {"id": "content-account", "ok": True},
                     {"id": "content-binding", "ok": True},
@@ -1976,6 +1995,10 @@ def main() -> int:
                 index for index, command in enumerate(personal_commands)
                 if "oc_app.hosts.cli.storage_sql" in command and "activate" in command
             )
+            owners_index = next(
+                index for index, command in enumerate(personal_commands)
+                if "deployment.personal_owner_bootstrap" in command
+            )
             provider_index = next(
                 index for index, command in enumerate(personal_commands)
                 if command[-1:] == ("openviking",) and "up" in command
@@ -1988,7 +2011,7 @@ def main() -> int:
                 index for index, command in enumerate(personal_commands)
                 if "storage.providers.openviking.operations" in command
             )
-            assert schema_index < activation_index < provider_index < account_index < binding_index
+            assert schema_index < activation_index < owners_index < provider_index < account_index < binding_index
             personal_runtime = (
                 personal_placement.instance_root / "config/runtime.env"
             ).read_text(encoding="utf-8")

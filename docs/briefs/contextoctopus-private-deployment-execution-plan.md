@@ -86,8 +86,9 @@ owned storage 的初始化与激活，而不是重做账号协议。
 
 当前已落地的 P2 基础：实例维护锁、与当前 release 及全部 recovery owner 绑定的备份证据、同格式失败自动
 重启旧 release、迁移尝试后失败强制 `restore-required`、无密钥 Agent handoff，以及只输出 allow-list 字段的
-脱敏 diagnostics。尚未具备的退出条件仍是 Personal writer-maintenance adapter、真实数据迁移 adapter、
-多 owner 隔离恢复后的业务探针与显式 cutover；这些缺口保持阻断，不能由布尔开关或模拟收据替代。
+脱敏 diagnostics。尚未具备的 P2 退出条件是跨 data format 的真实数据迁移 adapter。Personal writer
+maintenance、多 owner 隔离恢复后的业务探针、显式 cutover 与自动回滚已由非空 Project/Work
+真实容器演练覆盖，不再是发布 blocker；不能用布尔开关或模拟收据替代这组证据。
 
 ### P3：推荐云一键部署
 
@@ -156,7 +157,7 @@ deployment/
 | --- | --- | --- |
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
 | P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行；Personal 组合根不导入/构造 Hermes、Prefect 或 Omnigent Server | repo-less images、Personal 独立依赖锁/制品证明、同实例 Cockpit、release CI |
-| P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、备份计划、隔离 restore 已实现 | writer-maintenance adapter、data migration adapter、恢复业务探针/cutover |
+| P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、writer maintenance、备份、隔离 restore、业务探针、显式 cutover 与自动原栈回滚已实现 | data migration adapter |
 | P3 推荐云 | DigitalOcean Marketplace 决策和无 token、prepare-only cloud-init 计划已实现 | 签名 installer acquisition interface、first-run service 与 Marketplace image 未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 

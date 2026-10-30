@@ -58,7 +58,8 @@ Experts 和 MCP 的完整单人闭环，再按需连接外部 Agent runtime、�
    **本地 provider onboarding 已完成**：交互式本机安装使用一次性 loopback 表单；无浏览器自动回退隐藏终端输入，
    unattended 继续使用 mode-0600 文件，三者调用同一验证算法且模型 key 不进入 Home。
 6. 实现 Personal writer-maintenance adapter，真实停止并 drain 四个 release owner 的 writer。
-7. 为隔离恢复增加 Project/Work/Experts/账号最小业务探针和显式 cutover；不得只检查文件或容器存活。
+7. **已完成**：隔离恢复会运行 Project/Work/Experts/账号/OpenViking 最小业务探针；显式 cutover 保留旧根，
+   新栈探针失败会自动换回并重新探测原栈，而不是只检查文件或容器存活。
 8. CI 构建 amd64/arm64 镜像，生成 SBOM/provenance，发布 release manifest 和固定 workflow 身份的 Sigstore bundle。
 9. 三条部署路径用同一 release 做端到端 install → connect → backup → restore drill → update 验收。
 

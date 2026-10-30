@@ -305,7 +305,7 @@ Deliver in the existing Deployment order, without weakening its current gates:
    operations, isolated live provider drill, and local onboarding/config
    derivation, loopback browser form, automatic claim registration and the
    restart-safe wrapper that opens and finishes the claim complete;
-6. writer maintenance adapter complete; restore business probes/cutover remain;
+6. writer maintenance、非空隔离恢复业务探针、显式 cutover 和自动原栈回滚均已完成；
 7. multi-architecture release workflow, manifest and signing contract complete;
    first green run and official publication remain;
 8. public bounded installer and first-boot service;

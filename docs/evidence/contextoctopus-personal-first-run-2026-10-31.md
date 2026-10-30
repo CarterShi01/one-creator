@@ -75,6 +75,6 @@ a registry-published multi-architecture image with SBOM, provenance and
 Sigstore evidence is still required. The browser model-provider form, packaged
 first-boot wrapper that opens and completes the registered claim, and closed
 writer drain are now implemented and tested. The remaining publication gates
-are the remote HTTPS profile, runtime restore business probes/cutover, first
-green signed release workflow, and three-placement lifecycle drills recorded
+are the remote HTTPS profile, first green signed release workflow, and
+three-placement lifecycle drills recorded
 in `deployment/personal-runtime.json`.

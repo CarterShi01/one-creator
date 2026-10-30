@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from deployment.config import is_full_personal_release
 from deployment.instance import (
     inspect_instance,
     maintenance_lock,
@@ -18,6 +19,7 @@ from deployment.instance import (
     write_receipt,
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_restore
+from deployment.personal_restore import PersonalRestoreCandidate, PersonalRestoreError
 from deployment.recovery import recovery_command, validate_recovery_bindings
 from deployment.release import load_release
 from deployment.timestamps import validate_utc_timestamp
@@ -68,6 +70,7 @@ def restore_plan(
     if not repository_root.is_absolute() or not validate_recovery_bindings(repository_root)["ok"]:
         blockers.append("trusted-recovery-engine-unavailable")
     blockers = list(dict.fromkeys(blockers))
+    personal = is_full_personal_release(release)
     return {
         **document,
         "instance_id": instance["instance_id"],
@@ -76,6 +79,8 @@ def restore_plan(
         "allowed": not blockers,
         "blockers": blockers,
         "target": "new-instance-owned-isolated-directory",
+        "starts_business_services": personal,
+        "business_probes_included": personal,
         "cutover_included": False,
     }
 
@@ -192,9 +197,12 @@ def execute_restore(
     restored_at: str,
     python: Path = Path(sys.executable),
     runner: Runner = _run,
+    docker: Path | None = None,
+    docker_runner: Runner | None = None,
+    candidate_factory: Callable[..., Any] = PersonalRestoreCandidate,
     apply: bool = False,
 ) -> dict[str, Any]:
-    """Restore every owner to an absent target and stop before business cutover."""
+    """Restore every owner and, for Personal, prove an isolated product runtime."""
     if apply is not True:
         raise RestoreError("restore-requires-apply")
     if (
@@ -234,17 +242,75 @@ def execute_restore(
         if not plan["allowed"]:
             raise RestoreError("restore-plan-blocked")
         root = _operation_root(instance_root, operation_id)
+        personal = is_full_personal_release(release)
+        candidate = None
+        candidate_state = "not-applicable"
+        if personal:
+            if (
+                docker is None
+                or not docker.is_absolute()
+                or not docker.is_file()
+                or not os.access(docker, os.X_OK)
+            ):
+                raise RestoreError("restore-candidate-docker-unavailable")
+            try:
+                options = {
+                    "instance_root": instance_root,
+                    "operation_root": root,
+                    "release": release,
+                    "repository_root": repository_root,
+                    "recovery_config": recovery_config,
+                    "capture_run_id": backup_evidence["capture_run_id"],
+                    "operation_id": operation_id,
+                    "instance_id": instance["instance_id"],
+                    "docker": docker,
+                }
+                if docker_runner is not None:
+                    options["runner"] = docker_runner
+                candidate = candidate_factory(**options)
+                candidate.prepare()
+                candidate_state = "content-provider-ready"
+            except (OSError, RuntimeError, ValueError, PersonalRestoreError) as error:
+                receipt = {
+                    "schema": RESTORE_RECEIPT_SCHEMA,
+                    "ok": False,
+                    "operation_id": operation_id,
+                    "restored_at": restored_at,
+                    "instance_id": instance["instance_id"],
+                    "release_id": release.release_id,
+                    "backup_operation_id": backup_evidence["operation_id"],
+                    "backup_capture_run_id": backup_evidence["capture_run_id"],
+                    "owners": [],
+                    "failed_owner": None,
+                    "failure": "isolated-runtime-prepare-failed",
+                    "isolated": True,
+                    "overwrites_live_root": False,
+                    "starts_business_services": True,
+                    "business_probes": "failed",
+                    "cutover_allowed": False,
+                    "candidate": {"state": "failed", "published_ports": 0},
+                    "next_step": "inspect-private-restore-evidence",
+                }
+                write_receipt(
+                    instance_root, f"restore-{operation_id}.json", receipt, apply=True,
+                )
+                raise RestoreError("isolated-runtime-prepare-failed", receipt) from error
         restored = []
         failed_owner = None
         failure = None
         for owner in release.recovery_owners:
             target = root / owner
+            destination = approval = None
+            if owner == "openviking-content" and candidate is not None:
+                destination, approval = candidate.restore_destination()
             command = recovery_command(
                 "restore",
                 config=recovery_config,
                 jobs=(owner,),
                 run_id=backup_evidence["capture_run_id"],
                 target=target,
+                restore_destination=destination,
+                destination_approval=approval,
                 python=python,
             )
             try:
@@ -266,7 +332,30 @@ def execute_restore(
                 "owner_verified": True,
                 "business_probes": "not-run",
             })
-        ok = failed_owner is None and len(restored) == len(release.recovery_owners)
+        owner_ok = failed_owner is None and len(restored) == len(release.recovery_owners)
+        probe = None
+        probe_failure = None
+        if owner_ok and candidate is not None:
+            try:
+                probe = candidate.probe({
+                    row["owner"]: root / row["owner"] for row in restored
+                })
+                candidate_state = "verified-and-stopped"
+                for row in restored:
+                    row["business_probes"] = "passed"
+            except (OSError, RuntimeError, ValueError, PersonalRestoreError):
+                probe_failure = "business-probes-failed"
+                candidate_state = "failed-and-stopped"
+        elif candidate is not None:
+            try:
+                candidate.cleanup()
+                candidate_state = "owner-restore-failed-and-stopped"
+            except (OSError, RuntimeError, ValueError, PersonalRestoreError):
+                candidate_state = "cleanup-incomplete"
+                failure = "candidate-cleanup-incomplete"
+        ok = owner_ok and (not personal or probe is not None) and failure is None
+        if owner_ok and probe_failure:
+            failure = probe_failure
         receipt = {
             "schema": RESTORE_RECEIPT_SCHEMA,
             "ok": ok,
@@ -281,10 +370,16 @@ def execute_restore(
             "failure": failure,
             "isolated": True,
             "overwrites_live_root": False,
-            "starts_business_services": False,
-            "business_probes": "not-run",
-            "cutover_allowed": False,
-            "next_step": "run-minimum-business-probes",
+            "starts_business_services": personal,
+            "business_probes": "passed" if probe is not None else "not-run" if not personal else "failed",
+            "business_probe_receipt": probe,
+            "cutover_allowed": probe is not None,
+            "candidate": {
+                "state": candidate_state,
+                "published_ports": 0,
+                "data_root": "candidate/openviking-data" if personal else None,
+            },
+            "next_step": "confirm-verified-restore-cutover" if probe is not None else "inspect-private-restore-evidence",
         }
         write_receipt(
             instance_root,
@@ -293,5 +388,6 @@ def execute_restore(
             apply=True,
         )
         if not ok:
-            raise RestoreError("isolated-owner-restore-failed", receipt)
+            reason = "isolated-owner-restore-failed" if not owner_ok else "isolated-business-probes-failed"
+            raise RestoreError(reason, receipt)
         return receipt

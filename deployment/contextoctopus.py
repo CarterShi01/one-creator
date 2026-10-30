@@ -77,6 +77,11 @@ from deployment.providers.digitalocean import launch_plan as digitalocean_launch
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import Release, ReleaseError, load_release, rejected_inspection
 from deployment.restore import RestoreError, execute_restore, restore_plan
+from deployment.restore_cutover import (
+    RestoreCutoverError,
+    execute_restore_cutover,
+    plan_restore_cutover,
+)
 from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
@@ -212,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "restore-cutover", "status", "diagnostics", "handoff",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
             "pair", "claim-status", "activation-refresh", "finish-setup",
         ),
@@ -232,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--private-public-origin")
     parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument("--recovery-config", type=Path)
+    parser.add_argument("--restore-operation")
+    parser.add_argument("--confirm-operation")
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
     parser.add_argument("--owner-id")
@@ -603,6 +610,9 @@ def main(argv: list[str] | None = None) -> int:
             if args.apply:
                 if not document["allowed"]:
                     raise RestoreError("restore-plan-blocked")
+                docker_name = shutil.which("docker") if is_full_personal_release(current) else None
+                if is_full_personal_release(current) and docker_name is None:
+                    raise RestoreError("docker-unavailable")
                 restored_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
                 document = execute_restore(
                     instance_root,
@@ -611,11 +621,44 @@ def main(argv: list[str] | None = None) -> int:
                     evidence,
                     operation_id=secrets.token_hex(16),
                     restored_at=restored_at,
+                    docker=Path(docker_name) if docker_name is not None else None,
                     apply=True,
                 )
         except (RecoveryEvidenceError, ReleaseError, RestoreError, RuntimeError, ValueError) as error:
             document = {
                 "schema": "contextoctopus.restore-result/1",
+                "ok": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
+    if args.command == "restore-cutover":
+        if args.restore_operation is None:
+            parser.error("restore-cutover requires --restore-operation")
+        try:
+            document = plan_restore_cutover(instance_root, args.restore_operation)
+            if args.apply:
+                if args.confirm_operation is None:
+                    raise RestoreCutoverError("restore-cutover-confirmation-required")
+                if not document["allowed"]:
+                    raise RestoreCutoverError("restore-cutover-plan-blocked")
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise RestoreCutoverError("docker-unavailable")
+                switched_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+                document = execute_restore_cutover(
+                    instance_root,
+                    operation_id=args.restore_operation,
+                    confirmed_operation_id=args.confirm_operation,
+                    switched_at=switched_at,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (RestoreCutoverError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.restore-cutover-result/1",
                 "ok": False,
                 "reason": str(error),
             }

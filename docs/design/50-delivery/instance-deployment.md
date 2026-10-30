@@ -155,9 +155,11 @@ Compose，确认 data format 相同后才停当前版本。上一版本启动和
 备份按钮保持阻断；不能把人工勾选“已经停写”当实现完成。
 
 恢复协调器只把每个 owner 恢复到 `backups/restores/<operation>/<owner>` 的全新隔离目标，并校验现有 recovery
-引擎的 `isolated-owner-restore` 回执。部分恢复会保留证据但整体失败；全部 owner 成功仍明确记录
-`business_probes=not-run`、`cutover_allowed=false`，不启动服务、不覆盖 live root、不更换 endpoint。只有后续
-Personal runtime 的最小业务探针通过并经显式 cutover，才可能成为活动数据。
+引擎的 `isolated-owner-restore` 回执。部分恢复会保留证据但整体失败。完整 Personal release 会在零发布端口的
+候选网络启动 OpenViking、Kanboard 与 OC App，执行 Account/Project/Work/Experts/内容业务探针；仅探针全绿才记录
+`cutover_allowed=true`。恢复本身仍不覆盖 live root。用户随后以同一个 operation ID 明确确认 cutover；旧三类
+数据根始终保留，换根、内容重绑定、五服务启动或复探任一步失败都会自动恢复旧根和旧凭据，并以原栈业务探针
+作为“已回滚”的必要条件。
 
 ## 当前实现边界
 

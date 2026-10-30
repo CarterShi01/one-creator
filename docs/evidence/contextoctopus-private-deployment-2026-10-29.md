@@ -97,5 +97,5 @@ collection errors。没有据此修改 vendor、安装无关依赖或跳过测�
 - **可以把 operator core stack 当 Personal release**：否。
 - **可以公开“普通用户一键部署”按钮**：否。
 - **下一解除门顺序**：repo-less OC App + compatible Contexture → optional provider unavailable adapters →
-  same-instance Cockpit/one edge → fresh storage/Owner bootstrap → digest-pinned Kanboard → writer drain + restore probes
-  → multi-arch release CI → 三路径真实演练。
+  same-instance Cockpit/one edge → fresh storage/Owner bootstrap → digest-pinned Kanboard → writer drain →
+  multi-arch release CI → 三路径真实演练。Restore probes/cutover 已在后续非空真实容器证据中关闭。

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -87,7 +88,7 @@ def _write_private(path: Path, document: dict[str, Any]) -> None:
             temporary.unlink()
 
 
-def _endpoint(value: str) -> str:
+def _endpoint(value: str, *, expected: str = "http://172.30.0.3:1933") -> str:
     try:
         parsed = urlsplit(value)
         port = parsed.port
@@ -95,7 +96,7 @@ def _endpoint(value: str) -> str:
         raise OpenVikingBootstrapError("OpenViking endpoint is invalid") from error
     if (
         parsed.scheme != "http"
-        or parsed.hostname != "172.30.0.3"
+        or not parsed.hostname
         or port != 1933
         or parsed.username is not None
         or parsed.password is not None
@@ -104,7 +105,13 @@ def _endpoint(value: str) -> str:
         or parsed.fragment
     ):
         raise OpenVikingBootstrapError("OpenViking endpoint is outside the private service boundary")
-    return "http://172.30.0.3:1933"
+    try:
+        address = ipaddress.ip_address(parsed.hostname)
+    except ValueError as error:
+        raise OpenVikingBootstrapError("OpenViking endpoint is outside the private service boundary") from error
+    if not (address.is_private or address.is_loopback) or value.rstrip("/") != expected.rstrip("/"):
+        raise OpenVikingBootstrapError("OpenViking endpoint is outside the private service boundary")
+    return expected.rstrip("/")
 
 
 def _post(endpoint: str, route: str, root_key: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -217,6 +224,74 @@ def provision_openviking(
     }
 
 
+def provision_isolated_openviking(
+    instance_root: Path,
+    endpoint: str,
+    *,
+    instance_id: str,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Provision the same Instance account on one exact private restore endpoint.
+
+    This entry point is intentionally separate from normal first boot. The
+    caller must obtain the literal endpoint from the operation-owned Docker
+    network; arbitrary names and public addresses remain rejected.
+    """
+    if apply is not True:
+        raise OpenVikingBootstrapError("OpenViking provisioning requires apply")
+    if not isinstance(instance_id, str) or not _INSTANCE_ID.fullmatch(instance_id):
+        raise OpenVikingBootstrapError("Instance identity is invalid")
+    private = _private_json(instance_root / "config" / PERSONAL_SECRET_FILE)
+    environment = private.get("environment")
+    if not isinstance(environment, dict):
+        raise OpenVikingBootstrapError("Personal secret environment is invalid")
+    root_key = environment.get("OC_OPENVIKING_ROOT_API_KEY")
+    account_seed = environment.get("OC_OPENVIKING_ACCOUNT_SEED")
+    if (
+        not isinstance(root_key, str)
+        or len(root_key) < 48
+        or not isinstance(account_seed, str)
+        or len(account_seed) < 48
+    ):
+        raise OpenVikingBootstrapError("OpenViking bootstrap credentials are invalid")
+    server = _private_json(instance_root / "config" / "openviking.json").get("server")
+    if not isinstance(server, dict) or server.get("root_api_key") != root_key:
+        raise OpenVikingBootstrapError("OpenViking root credential does not match server config")
+
+    base = _endpoint(endpoint, expected=endpoint)
+    account_id = "contextoctopus-" + instance_id
+    user_id = "contextoctopus"
+    status, document = _post(base, "/api/v1/admin/accounts", root_key, {
+        "account_id": account_id,
+        "admin_user_id": user_id,
+        "seed": account_seed,
+    })
+    operation = "created"
+    if status != 200:
+        status, document = _post(
+            base,
+            f"/api/v1/admin/accounts/{account_id}/users/{user_id}/key",
+            root_key,
+            {"seed": account_seed},
+        )
+        operation = "rotated"
+    key = _user_key(status, document)
+    _write_private(instance_root / "config" / OPENVIKING_CLIENT_FILE, {
+        "schema": OPENVIKING_CLIENT_SCHEMA,
+        "account_id": account_id,
+        "user_id": user_id,
+        "api_key": key,
+    })
+    return {
+        "schema": "contextoctopus.openviking-bootstrap/1",
+        "ok": True,
+        "operation": operation,
+        "account_id": account_id,
+        "user_id": user_id,
+        "credential_disclosed": False,
+    }
+
+
 def load_openviking_client(instance_root: Path) -> str:
     document = _private_json(instance_root / "config" / OPENVIKING_CLIENT_FILE)
     key = document.get("api_key")
@@ -236,7 +311,15 @@ def main() -> int:
     endpoint = os.environ.get("OC_OPENVIKING_URL", "")
     instance_id = os.environ.get("OC_TENANT_ID", "")
     try:
-        result = provision_openviking(root, endpoint, instance_id=instance_id, apply=True)
+        mode = os.environ.get("OC_OPENVIKING_BOOTSTRAP_MODE", "live")
+        if mode == "live":
+            result = provision_openviking(root, endpoint, instance_id=instance_id, apply=True)
+        elif mode == "isolated":
+            result = provision_isolated_openviking(
+                root, endpoint, instance_id=instance_id, apply=True,
+            )
+        else:
+            raise OpenVikingBootstrapError("OpenViking bootstrap mode is invalid")
     except (OpenVikingBootstrapError, RuntimeError, ValueError) as error:
         print(json.dumps({
             "schema": "contextoctopus.openviking-bootstrap/1",

@@ -49,6 +49,7 @@ The final result was:
 ```
 
 The test removed its fixed Compose project, network, containers and temporary
-directory. The post-cleanup project query was empty. The remaining recovery
-publication blocker is isolated restore business probing and explicit cutover,
-not writer maintenance.
+directory. The post-cleanup project query was empty. Isolated restore business
+probing, explicit cutover and automatic original-runtime rollback were later
+closed by `contextoctopus-personal-restore-cutover-2026-10-31.md`; writer
+maintenance and restore cutover are no longer publication blockers.

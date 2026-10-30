@@ -287,6 +287,8 @@ def recovery_command(
     jobs: Sequence[str],
     run_id: str | None = None,
     target: Path | None = None,
+    restore_destination: Path | None = None,
+    destination_approval: str | None = None,
     python: Path | None = None,
 ) -> tuple[str, ...]:
     """Build fixed argv for the trusted Ops CLI; never accept command text."""
@@ -312,11 +314,21 @@ def recovery_command(
     for job in jobs:
         command.extend(("--job", job))
     if action == "backup":
-        if run_id is not None or target is not None:
+        if (
+            run_id is not None
+            or target is not None
+            or restore_destination is not None
+            or destination_approval is not None
+        ):
             raise ValueError("backup does not accept a run ID or restore target")
         command.extend(("--apply", "--source-stopped", "--approved-window"))
     elif action == "verify":
-        if not run_id or target is not None:
+        if (
+            not run_id
+            or target is not None
+            or restore_destination is not None
+            or destination_approval is not None
+        ):
             raise ValueError("verify requires a run ID and no restore target")
         command.extend((
             "--run-id", run_id,
@@ -331,6 +343,20 @@ def recovery_command(
             "--apply",
             "--approved-window",
         ))
+        relocating = restore_destination is not None or destination_approval is not None
+        if relocating:
+            if (
+                tuple(jobs) != ("openviking-content",)
+                or restore_destination is None
+                or not restore_destination.is_absolute()
+                or not isinstance(destination_approval, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", destination_approval)
+            ):
+                raise ValueError("restore destination requires one approved OpenViking job")
+            command.extend((
+                "--restore-destination", str(restore_destination),
+                "--approve-destination", destination_approval,
+            ))
     return tuple(command)
 
 

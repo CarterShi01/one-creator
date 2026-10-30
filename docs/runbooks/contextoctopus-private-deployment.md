@@ -87,15 +87,18 @@ Marketplace 审核前，短小 cloud-init bridge 只负责准备可信输入：�
 - `diagnostics`：汇总 release 指针、运行状态、磁盘余量和收据 allow-list；不读取日志、配置值或任意扩展字段，
   不自动上传。
 - `backup`：可信 writer adapter 真实暂停并 drain，固定调用现有 recovery owner，逐 owner 取回、解密并校验，
-  恢复 writer 后才生成绑定 instance/release/operation 的绿色证据。当前 CLI 能展示并验证完整计划，但
-  `--apply` 明确阻断在尚未实现的 Personal writer adapter，不接受人工勾选替代。
+  恢复 writer 后才生成绑定 instance/release/operation 的绿色证据。Personal writer adapter 已实现并做过
+  真实 Compose stop/状态观察/恢复演练；不接受人工勾选替代。
 - `update`：签名 + doctor + 当前实例备份证据 + pull 完成后才停旧服务。相同 data format 失败会重新启动并探测
   旧 release；旧探针未通过就标 `rollback-failed`。
 - `rollback`：只允许回到同 data format 的 `previous`；重新验签、验配置和 Compose，上一版本探针通过后才换
   指针。失败时恢复当前版本且不改指针；它不恢复数据。
-- `restore`：每个 owner 恢复到全新隔离目录。owner 全绿仍为 `business_probes=not-run`、
-  `cutover_allowed=false`；不能覆盖 live root 或自动切流。CLI 默认只计划，显式 `--apply` 才会调用固定 recovery
-  argv 写入实例自有隔离目录。
+- `restore`：每个 owner 恢复到全新隔离目录。CLI 默认只计划；显式 `--apply` 调用固定 recovery argv，
+  并仅对完整 Personal release 启动零端口候选，执行 Account/Project/Work/Experts/OpenViking 业务探针。
+  探针全绿只产生 `cutover_allowed=true`，不会自动切流。
+- `restore-cutover`：先展示计划；只有 `--confirm-operation` 与恢复 operation ID 完全一致并显式 `--apply`
+  才停写、保留原三类数据根、换入候选并重跑业务探针。任一步失败都会放回原数据与旧 OpenViking client，
+  重启并探测原栈；原栈探针不绿时只报告人工恢复，不伪称已回滚。
 
 ## 当前可以验收与不能声称的内容
 
@@ -103,10 +106,10 @@ Marketplace 审核前，短小 cloud-init bridge 只负责准备可信输入：�
 dry-first 安装/更新、同格式失败回退、备份证据、隔离恢复、脱敏诊断、existing ingress plan、云入口计划和
 Distribution handoff。
 
-现在不能声称“普通用户已可一键安装”：OC App 仍需 repo-less 镜像和高级 provider 解耦；Cockpit 仍需同实例
-edge；Kanboard 需固定 digest；Personal 空库 storage 初始化/激活、writer-maintenance adapter、恢复业务探针、release CI 与三路径
-实机演练尚未完成。完整 blocker 以 `deployment/personal-runtime.json` 为准，任何文案、官网按钮或 Marketplace
-提交都不能绕过这个机器 gate。
+现在仍不能声称“普通用户已可从官网一键安装”：本地五服务、首次启动、writer maintenance、非空恢复业务探针、
+显式 cutover 与自动回滚已经完成；但首次正式多架构签名 release 尚未产出，远程 HTTPS profile 也未批准发布。
+完整 blocker 以 `deployment/personal-runtime.json` 为准，任何文案、官网按钮或 Marketplace 提交都不能绕过
+这个机器 gate。
 
 设计依据：[实例部署设计](../design/50-delivery/instance-deployment.md)、
 [实施计划](../briefs/contextoctopus-private-deployment-execution-plan.md)、

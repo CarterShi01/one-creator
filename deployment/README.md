@@ -47,6 +47,14 @@ python3 deployment/contextoctopus.py restore \
   --recovery-config /absolute/path/to/recovery-config.json \
   --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
 # Restore is plan-only unless --apply is explicit.
+python3 deployment/contextoctopus.py restore-cutover \
+  --instance-root /srv/contextoctopus \
+  --restore-operation <restore-operation-id>
+# Review this plan first. Apply requires both --apply and the same operation ID:
+python3 deployment/contextoctopus.py restore-cutover \
+  --instance-root /srv/contextoctopus \
+  --restore-operation <restore-operation-id> \
+  --confirm-operation <restore-operation-id> --apply
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
@@ -134,8 +142,14 @@ after a failed capture. Other runtime shapes remain gated; the CLI never turns
 a checkbox into source-stopped evidence. `restore` accepts only the resulting
 instance-and-release-bound evidence. It is dry-first and `--apply` can restore
 each owner into a new private isolated directory through fixed trusted argv.
-Even a green restore does not overwrite live data, start services or permit
-cutover; owner-specific business probes remain a separate release blocker.
+For the exact five-service Personal release, it then starts restored
+OpenViking, Kanboard and OC App services on an operation-owned network with no
+published ports and exercises Account, Project, Work, Experts and content
+reads. A green receipt permits—but never performs—one separately confirmed
+`restore-cutover`. That action retains the original three data roots, rebinds
+OpenViking at the live endpoint, restarts all five services and repeats the
+same probes. Any failure restores the original roots and credential and must
+re-probe the original runtime before reporting an automatic rollback.
 
 `handoff` is available only for a ready, identity-matching instance. It emits
 the existing OC Client `connect` argv and an endpoint, never a shell string,
@@ -267,11 +281,16 @@ blind operation-ID replay and keeps failure evidence from unlocking update.
 `deployment/restore.py` consumes that exact instance-bound backup evidence and
 invokes one fixed trusted restore per owner. Every target is absent and lives
 under a new private `backups/restores/<operation>` directory. Partial results
-are retained and recorded, but never become green. Even a complete owner
-restore writes `business_probes: not-run` and `cutover_allowed: false`: it does
-not overwrite the live root, start services or switch an endpoint. A later
-runtime-specific business-probe and explicit cutover gate must be implemented
-before restored bytes can become the active instance.
+are retained and recorded, but never become green. Non-Personal release shapes
+remain `business_probes: not-run` and cannot cut over. The exact Personal shape
+uses `deployment/personal_restore.py` and
+`deployment/restore_business_probe.py`; only a validated redacted receipt sets
+`business_probes: passed` and `cutover_allowed: true`. It still does not touch
+live data. `deployment/restore_cutover.py` requires the restore operation ID as
+the explicit confirmation, swaps only the three declared roots, preserves the
+originals below the operation evidence tree, writes a separate receipt, and
+automatically restores and probes the original runtime on every post-move
+failure.
 
 `deployment/instance.py` owns the on-disk instance boundary. Initialization is
 explicit, idempotent for the same instance ID and target, mode `0700`, and

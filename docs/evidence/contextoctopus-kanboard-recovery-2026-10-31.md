@@ -42,4 +42,6 @@ The Personal image/runtime validators and focused Ruff checks also passed.
 Owner restore is still deliberately isolated. It does not start a candidate
 runtime, query Project/Work/Expert behavior, overwrite live data, or authorize
 cutover. Those runtime-specific business probes and the explicit reversible
-cutover protocol remain the `restore-business-probes` release blocker.
+cutover protocol were subsequently live-verified and the
+`restore-business-probes` blocker was closed in
+`contextoctopus-personal-restore-cutover-2026-10-31.md`.

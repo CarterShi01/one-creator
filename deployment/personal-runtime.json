@@ -52,10 +52,6 @@
       "reason": "the same-instance loopback edge is live-verified, but an approved remote HTTPS edge profile is not yet published"
     },
     {
-      "id": "restore-business-probes",
-      "reason": "OC, Kanboard Work and OpenViking content owners are declared for isolated restore, but runtime-specific business probes and cutover are not implemented"
-    },
-    {
       "id": "release-ci",
       "reason": "the fixed master release workflow and manifest builder are implemented, but the first green multi-architecture SBOM/provenance/Sigstore run, official-host publication and standalone installer are not yet produced"
     }

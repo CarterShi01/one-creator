@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -26,14 +28,23 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from deployment.config import runtime_owned_environment, write_environment
-from deployment.instance import initialize_instance
+from deployment.config import (
+    runtime_owned_environment,
+    write_environment,
+    write_private_config,
+)
+from deployment.instance import initialize_instance, write_receipt
 from deployment.openviking_bootstrap import load_openviking_client
 from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import (
     load_personal_runtime_environment,
     prepare_personal_runtime,
 )
+from deployment.personal_restore import PersonalRestoreCandidate
+from deployment.release import Release
+from deployment.restore_cutover import RestoreCutoverError, execute_restore_cutover
+from storage.providers.openviking.config import OpenVikingConfig
+from storage.providers.openviking.store import OpenVikingStore
 
 OC_APP_IMAGE = os.environ.get("OC_PERSONAL_OC_APP_IMAGE", "contextoctopus-personal-oc-app:verify")
 PANEL_IMAGE = os.environ.get("OC_PERSONAL_PANEL_IMAGE", "contextoctopus-personal-panel:verify")
@@ -133,6 +144,32 @@ def free_port(port: int) -> None:
             raise LiveFailure(f"loopback port {port} is already owned") from error
 
 
+def docker_bridge_fixture_endpoint(docker: str) -> tuple[str, int]:
+    """Reserve a host bridge endpoint reachable from independent test networks."""
+    done = subprocess.run(
+        (docker, "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"),
+        cwd=ROOT,
+        env={"PATH": os.environ.get("PATH", "")},
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise LiveFailure("Docker bridge gateway is unavailable")
+    gateway = done.stdout.strip()
+    try:
+        address = ipaddress.ip_address(gateway)
+    except ValueError as error:
+        raise LiveFailure("Docker bridge gateway is invalid") from error
+    if address.version != 4 or not address.is_private:
+        raise LiveFailure("Docker bridge gateway is not a private IPv4 address")
+    with socket.socket() as candidate:
+        candidate.bind((gateway, 0))
+        port = int(candidate.getsockname()[1])
+    return gateway, port
+
+
 def compose_rows(value: str) -> list[dict[str, object]]:
     """Accept array or JSON-lines output across Docker Compose releases."""
     try:
@@ -159,6 +196,53 @@ def fixture_command() -> str:
     )
 
 
+def business_fixture_command() -> str:
+    """Create one Project and one Kanboard Task through the authenticated API."""
+    return """
+import json
+import urllib.request
+from deployment.restore_business_probe import _active_owner
+from oc_app.modules.account.adapters import session_tokens
+
+owner = _active_owner()
+token = session_tokens.issue(
+    owner,
+    secret=session_tokens.secret_from_environment(),
+    ttl_seconds=300,
+)
+
+def post(path, body):
+    request = urllib.request.Request(
+        "http://127.0.0.1:8932" + path,
+        data=json.dumps(body).encode(),
+        headers={"authorization": "Bearer " + token, "content-type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+        request,
+        timeout=30,
+    ) as response:
+        if response.status not in {200, 201}:
+            raise RuntimeError("business fixture write failed")
+        return json.loads(response.read())
+
+project = post("/v1/projects", {
+    "slug": "restore-proof",
+    "title": "Restore proof",
+    "description": "Non-empty Personal recovery acceptance fixture.",
+})
+task = post("/v1/work/tasks", {
+    "project": "restore-proof",
+    "title": "Prove restored Work authority",
+    "execution_mode": "manual",
+})
+print(json.dumps({
+    "ok": project.get("ok") is True and isinstance(task.get("task"), dict),
+    "project_created": project.get("created") is True,
+}))
+"""
+
+
 def cleanup_owned_data(docker: str, root: Path) -> None:
     """Remove only this temporary test tree, including provider-owned files."""
     subprocess.run(
@@ -176,6 +260,277 @@ def cleanup_owned_data(docker: str, root: Path) -> None:
     )
 
 
+def restore_candidate_acceptance(
+    *,
+    docker: str,
+    prefix: tuple[str, ...],
+    compose: Path,
+    raw_root: Path,
+    instance_root: Path,
+    instance_id: str,
+) -> dict[str, object]:
+    """Run the restored state through the real three-service product runtime."""
+    database = "/var/lib/contextoctopus/storage/state/oc.db"
+    run((
+        *prefix, "exec", "-T", "oc-app", "python", "-m",
+        "oc_app.modules.account.adapters.users",
+        "--database", database,
+        "bootstrap-identity", "owner", "--email", "owner@example.test",
+        "--name", "Restore owner",
+    ), cwd=compose.parent, phase="restore-owner-bootstrap")
+    plan = json.loads(run((
+        *prefix, "exec", "-T", "oc-app", "python", "-m",
+        "oc_app.hosts.cli.authorization_cutover", "plan",
+        "--database", database, "--tenant-id", instance_id,
+    ), cwd=compose.parent, phase="restore-authorization-plan"))
+    digest = plan.get("approved_digest")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise LiveFailure("Authorization restore fixture did not produce an approval")
+    run((
+        *prefix, "exec", "-T", "oc-app", "python", "-m",
+        "oc_app.hosts.cli.authorization_cutover", "apply",
+        "--database", database, "--tenant-id", instance_id,
+        "--approved-digest", digest,
+    ), cwd=compose.parent, phase="restore-authorization-apply")
+    fixture = json.loads(run((
+        *prefix, "exec", "-T", "oc-app", "python", "-B", "-c",
+        business_fixture_command(),
+    ), cwd=compose.parent, phase="restore-business-fixture"))
+    if fixture.get("ok") is not True or fixture.get("project_created") is not True:
+        raise LiveFailure("non-empty restore business fixture was not created")
+    baseline = json.loads(run((
+        *prefix, "exec", "-T", "oc-app", "python", "-B", "-m",
+        "deployment.restore_business_probe",
+    ), cwd=compose.parent, phase="restore-live-baseline-probe"))
+    if baseline.get("ok") is not True:
+        raise LiveFailure("the source runtime did not pass business probes")
+    baseline_checks = baseline.get("checks", {})
+    if not (
+        baseline_checks.get("project", {}).get("count") == 1
+        and baseline_checks.get("work", {}).get("provider_projects", 0) >= 1
+        and baseline_checks.get("work", {}).get("project_queries") == 1
+        and baseline_checks.get("content", {}).get("project_queries") == 1
+    ):
+        raise LiveFailure("the source business probes did not observe the fixture")
+
+    run(
+        (*prefix, "stop", "--timeout", "60"),
+        cwd=compose.parent,
+        phase="restore-source-stop",
+    )
+    run((
+        *prefix, "run", "--rm", "--no-deps", "--user", "0:0",
+        "--entrypoint", "/bin/chown", "kanboard", "-R", "-h",
+        f"{os.geteuid()}:{os.getegid()}", "/var/www/app/data",
+    ), cwd=compose.parent, phase="restore-kanboard-owner-handoff")
+
+    operation_id = secrets.token_hex(16)
+    restores = instance_root / "backups/restores"
+    restores.mkdir(mode=0o700)
+    operation = restores / operation_id
+    operation.mkdir(mode=0o700, parents=True)
+    for name, source in (
+        ("oc-owned", instance_root / "data/oc"),
+        ("kanboard-owned", instance_root / "data/kanboard"),
+    ):
+        shutil.copytree(source, operation / name, copy_function=shutil.copy2)
+        (operation / name).chmod(0o700)
+    content_target = operation / "openviking-content"
+    coordination = content_target / "providers/openviking/coordination"
+    coordination.mkdir(mode=0o700, parents=True)
+    for path in (
+        content_target,
+        content_target / "providers",
+        content_target / "providers/openviking",
+        coordination,
+    ):
+        path.chmod(0o700)
+    recovery_config = raw_root / "restore-recovery.json"
+    recovery_config.write_text("{}\n", encoding="utf-8")
+    recovery_config.chmod(0o600)
+    release = Release(
+        root=compose.parent,
+        version="0.0.0-live",
+        data_format=1,
+        architectures=("amd64", "arm64"),
+        compose_path=compose,
+        config_schema_path=ROOT / "deployment/personal/config.schema.json",
+        images=tuple({"name": name, "reference": image} for name, image in (
+            ("edge", EDGE_IMAGE),
+            ("panel", PANEL_IMAGE),
+            ("oc-app", OC_APP_IMAGE),
+            ("kanboard", KANBOARD_IMAGE),
+            ("openviking", OPENVIKING_IMAGE),
+        )),
+        probes=(),
+        recovery_owners=("oc-owned", "kanboard-owned", "openviking-content"),
+        manifest_sha256="sha256:" + "0" * 64,
+    )
+    candidate = PersonalRestoreCandidate(
+        instance_root=instance_root,
+        operation_root=operation,
+        release=release,
+        repository_root=ROOT,
+        recovery_config=recovery_config,
+        capture_run_id="0" * 32,
+        operation_id=operation_id,
+        instance_id=instance_id,
+        docker=Path(docker),
+    )
+    with patch(
+        "deployment.personal_restore._destination_approval",
+        return_value="0" * 64,
+    ):
+        candidate.prepare()
+    endpoint = candidate.endpoint
+    if endpoint is None:
+        raise LiveFailure("candidate endpoint was not created")
+    key = load_openviking_client(candidate.root)
+    store = OpenVikingStore(OpenVikingConfig(
+        endpoint,
+        key,
+        "viking://resources/oc-content",
+        coordination,
+    ))
+    store.initialize()
+    owner_targets = {
+        "oc-owned": operation / "oc-owned",
+        "kanboard-owned": operation / "kanboard-owned",
+        "openviking-content": content_target,
+    }
+    try:
+        with patch.object(candidate, "cleanup"):
+            receipt = candidate.probe(owner_targets)
+    except Exception:
+        if os.environ.get("OC_PERSONAL_LIVE_DEBUG") == "1":
+            for name in candidate.created_containers:
+                done = subprocess.run(
+                    (docker, "logs", "--tail", "120", name),
+                    cwd=ROOT,
+                    env={"PATH": os.environ.get("PATH", "")},
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                safe = re.sub(
+                    r"[A-Za-z0-9_~+=-]{32,}",
+                    "<redacted>",
+                    (done.stderr + done.stdout)[-8000:],
+                )
+                print(f"LIVE_CANDIDATE_LOG {name} {safe!r}", flush=True)
+        raise
+    finally:
+        candidate.cleanup(kanboard_target=owner_targets["kanboard-owned"])
+    if receipt.get("ok") is not True:
+        raise LiveFailure("isolated restored runtime business probes failed")
+    candidate_checks = receipt.get("checks", {})
+    if not (
+        candidate_checks.get("project", {}).get("count") == 1
+        and candidate_checks.get("work", {}).get("provider_projects", 0) >= 1
+        and candidate_checks.get("work", {}).get("project_queries") == 1
+        and candidate_checks.get("content", {}).get("project_queries") == 1
+    ):
+        raise LiveFailure("the restored runtime did not retain the business fixture")
+    cutover = None
+    if os.environ.get("OC_PERSONAL_RESTORE_CUTOVER_LIVE") == "1":
+        rollback_requested = os.environ.get(
+            "OC_PERSONAL_RESTORE_CUTOVER_ROLLBACK_LIVE",
+        ) == "1"
+        release_slot = instance_root / "releases" / release.release_id
+        release_slot.mkdir(mode=0o700)
+        os.symlink(release.release_id, instance_root / "releases/current")
+        write_receipt(
+            instance_root,
+            f"restore-{operation_id}.json",
+            {
+                "schema": "contextoctopus.restore-receipt/1",
+                "ok": True,
+                "operation_id": operation_id,
+                "instance_id": instance_id,
+                "release_id": release.release_id,
+                "isolated": True,
+                "overwrites_live_root": False,
+                "business_probes": "passed",
+                "cutover_allowed": True,
+                "owners": [
+                    {"owner": owner, "status": "restored"}
+                    for owner in ("oc-owned", "kanboard-owned", "openviking-content")
+                ],
+            },
+            apply=True,
+        )
+
+        def live_maintenance(action, *_args, **_kwargs):
+            if action == "enter":
+                run((*prefix, "stop", "--timeout", "60"), cwd=compose.parent,
+                    phase="restore-cutover-stop")
+                run((
+                    *prefix, "run", "--rm", "--no-deps", "--user", "0:0",
+                    "--entrypoint", "/bin/chown", "kanboard", "-R", "-h",
+                    f"{os.geteuid()}:{os.getegid()}", "/var/www/app/data",
+                ), cwd=compose.parent, phase="restore-cutover-kanboard-handoff")
+                state = "paused-and-drained"
+            else:
+                run((*prefix, "up", "--detach", "--wait", "--wait-timeout", "240"),
+                    cwd=compose.parent, phase="restore-cutover-start", timeout=300)
+                state = "resumed"
+            return {"state": state}
+
+        with (
+            patch("deployment.restore_cutover.load_release", return_value=release),
+            patch("deployment.restore_cutover.command_prefix", return_value=prefix),
+        ):
+            try:
+                if rollback_requested:
+                    def fail_content_activation(*_args, **_kwargs):
+                        raise RuntimeError("injected-live-content-activation-failure")
+
+                    cutover = execute_restore_cutover(
+                        instance_root,
+                        operation_id=operation_id,
+                        confirmed_operation_id=operation_id,
+                        switched_at="2026-10-31T05:30:00Z",
+                        docker=Path(docker),
+                        maintenance=live_maintenance,
+                        activate_content=fail_content_activation,
+                        apply=True,
+                    )
+                else:
+                    cutover = execute_restore_cutover(
+                        instance_root,
+                        operation_id=operation_id,
+                        confirmed_operation_id=operation_id,
+                        switched_at="2026-10-31T05:30:00Z",
+                        docker=Path(docker),
+                        maintenance=live_maintenance,
+                        apply=True,
+                    )
+            except RestoreCutoverError as error:
+                if not rollback_requested or error.receipt is None:
+                    raise
+                cutover = error.receipt
+        if rollback_requested:
+            if (
+                cutover.get("ok") is not False
+                or cutover.get("status") != "rolled-back"
+                or cutover.get("automatic_rollback") != "passed"
+                or not isinstance(cutover.get("original_runtime_probe"), dict)
+            ):
+                raise LiveFailure("failed restore cutover did not restore the original")
+        elif cutover.get("ok") is not True or cutover.get("status") != "switched":
+            raise LiveFailure("verified restore cutover did not switch")
+    return {
+        "ok": True,
+        "source_probe": baseline,
+        "candidate_probe": receipt,
+        "published_ports": 0,
+        "credential_disclosed": False,
+        "business_content_disclosed": False,
+        "cutover": cutover,
+    }
+
+
 def main() -> int:
     if os.environ.get("OC_PERSONAL_COMPOSE_LIVE") != "1":
         print("SKIP: set OC_PERSONAL_COMPOSE_LIVE=1 on an isolated Docker host")
@@ -186,6 +541,7 @@ def main() -> int:
     if docker is None:
         raise LiveFailure("Docker CLI is unavailable")
     free_port(LIVE_PORT)
+    model_gateway, model_port = docker_bridge_fixture_endpoint(docker)
     for image in (OC_APP_IMAGE, PANEL_IMAGE, EDGE_IMAGE, KANBOARD_IMAGE, OPENVIKING_IMAGE):
         run((docker, "image", "inspect", image), cwd=ROOT, phase="image-inspect", timeout=20)
 
@@ -229,7 +585,7 @@ def main() -> int:
         user_environment = {
             "OC_APP_ALLOWED_HOSTS": f"oc-app:8932,127.0.0.1:{LIVE_PORT},localhost:{LIVE_PORT}",
             "OC_COOKIE_SECURE": "0",
-            "OC_EMBEDDING_API_BASE": f"http://{MODEL_CONTAINER_IP}:8080/v1",
+            "OC_EMBEDDING_API_BASE": f"http://{model_gateway}:{model_port}/v1",
             "OC_EMBEDDING_API_KEY": MODEL_KEY,
             "OC_EMBEDDING_DIMENSION": "8",
             "OC_EMBEDDING_MODEL": "fixture",
@@ -251,6 +607,11 @@ def main() -> int:
             "CONTEXTOCTOPUS_KANBOARD_IMAGE": KANBOARD_IMAGE,
             "CONTEXTOCTOPUS_OPENVIKING_IMAGE": OPENVIKING_IMAGE,
         }
+        write_private_config(
+            instance_root / "config/instance.json",
+            user_environment,
+            apply=True,
+        )
         prepare_personal_runtime(instance_root, environment, apply=True)
         environment.update(load_personal_runtime_environment(
             instance_root,
@@ -264,6 +625,7 @@ def main() -> int:
         run((
             docker, "run", "--detach", "--pull=never", "--name", model_container,
             "--network", network, "--ip", MODEL_CONTAINER_IP,
+            "--publish", f"{model_gateway}:{model_port}:8080",
             "--read-only", "--tmpfs", "/tmp:size=16m,mode=1777", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges:true", "--entrypoint", "python",
             OC_APP_IMAGE, "-c", fixture_command(),
@@ -287,6 +649,12 @@ def main() -> int:
              "activate", "--storage-root", "/var/lib/contextoctopus/storage", "--mode", "fresh",
              "--source-digest", "sha256:personal-live-fixture", "--approved"),
             cwd=compose.parent, phase="sql-activation")
+        sql_owners = run((*prefix, "run", "--rm", "--no-deps", "--pull", "never",
+             "--entrypoint", "python", "oc-app", "-m", "deployment.personal_owner_bootstrap"),
+            cwd=compose.parent, phase="sql-owner-activation")
+        sql_owner_evidence = json.loads(sql_owners)
+        if sql_owner_evidence.get("ok") is not True or len(sql_owner_evidence.get("owners", [])) != 4:
+            raise LiveFailure("Personal SQL owner activation evidence is invalid")
         run((*prefix, "up", "--detach", "--wait", "--wait-timeout", "180", "--pull", "never",
              "openviking"), cwd=compose.parent, phase="content-provider-start")
         model_probe = run((*prefix, "run", "--rm", "--no-deps", "--pull", "never",
@@ -349,6 +717,16 @@ def main() -> int:
             raise LiveFailure("a Personal service is not running and healthy")
         if "ContextOctopus" not in cockpit:
             raise LiveFailure("Cockpit release content was not served")
+        restore_candidate = None
+        if os.environ.get("OC_PERSONAL_RESTORE_CANDIDATE_LIVE") == "1":
+            restore_candidate = restore_candidate_acceptance(
+                docker=docker,
+                prefix=prefix,
+                compose=compose,
+                raw_root=raw_root,
+                instance_root=instance_root,
+                instance_id=identity["instance_id"],
+            )
         print(json.dumps({
             "schema": "contextoctopus.personal-compose-live/1",
             "ok": True,
@@ -360,6 +738,7 @@ def main() -> int:
             "paid_tokens": 0,
             "secrets_disclosed": False,
             "project": project,
+            "restore_candidate": restore_candidate,
         }, sort_keys=True))
         return 0
     finally:
