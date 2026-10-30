@@ -15,7 +15,7 @@ export { notebookApi } from "./knowledge.api";
 export { notebookQueries } from "./knowledge.queries";
 export { systemApi } from "./system.api";
 export { systemQueries } from "./system.queries";
-export type { AccountMember, HandRecord, MembersPage, MyAccess, PasswordResetRequest, ProjectMembership, ProjectRole, TenantRole } from "./system.api";
+export type { AccountMember, HandRecord, MembersPage, MyAccess, ProjectMembership, ProjectRole, TenantRole } from "./system.api";
 export { assistantApi, notebookAssistantApi, streamAssistantEvents } from "./assistant.api";
 export { assistantQueries } from "./assistant.queries";
 export { automationQueries } from "./resident.queries";

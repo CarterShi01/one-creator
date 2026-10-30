@@ -70,11 +70,8 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
 #: the core host), never through the public gateway.  Each needs a reason so a
 #: reviewer can tell an intended boundary from a forgotten route.
 DIRECT_ONLY_CLIENT_PATHS: dict[str, str] = {
-    "/v1/account/authenticate": (
-        "non-interactive OC_USER/OC_PASSWORD login; password login stays off the public face"
-    ),
-    "/v1/account/self": "only follows the direct password login",
-    "/v1/account/client-credentials": "only follows the direct password login",
+    "/v1/account/self": "operator-supplied WorkOS account session introspection",
+    "/v1/account/client-credentials": "operator-supplied WorkOS account session enrollment",
     "/v1/hosts/": "OC Client resident sessions query the private Omnigent Provider directly",
     "/v1/sessions": "OC Client resident sessions create against the private Omnigent Provider directly",
     "/v1/sessions/": "OC Client resident sessions control the private Omnigent Provider directly",

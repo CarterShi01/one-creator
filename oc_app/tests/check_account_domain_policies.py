@@ -3,7 +3,6 @@
 from oc_app.modules.account.domain.policies import (
     AccountPolicyError,
     status_change_error,
-    validate_password,
     validate_role,
     validate_status,
     validate_user_id,
@@ -22,8 +21,6 @@ def main() -> int:
     assert validate_user_id("li-hua") == "li-hua"
     _raises(lambda: validate_user_id("Root"))
     _raises(lambda: validate_user_id("root"))
-    assert validate_password("12345678") == "12345678"
-    _raises(lambda: validate_password("short"))
     assert validate_role("owner") == "owner"
     assert validate_status("suspended") == "suspended"
     _raises(lambda: validate_role("admin"))

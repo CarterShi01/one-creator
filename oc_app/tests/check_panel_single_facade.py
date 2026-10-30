@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters.session_tokens import issue
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -83,7 +84,8 @@ def check() -> None:
         )
         writer = store.factory.connect()
         with bind(store):
-            users.ensure_owner("owner-c", plain="correct horse battery staple")
+            owner = users.ensure_owner("owner-c")["user"]
+            account_token = issue(owner, secret=SECRET, ttl_seconds=3600)
             accounts = users.list_users()["users"]
 
         from oc_app.modules.authorization.adapters import (
@@ -131,10 +133,6 @@ def check() -> None:
             "OC_PANEL_HOST": "127.0.0.1",
             "OC_PANEL_PORT": str(panel_port),
             "OC_COOKIE_SECURE": "0",
-            "OC_LOGIN_USER": "",
-            "OC_LOGIN_PASSWORD": "",
-            "OC_PARTNER_USERS": "[]",
-            "OC_ACCESS_TOKENS": "",
         })
 
         app_process = subprocess.Popen(
@@ -153,21 +151,20 @@ def check() -> None:
             status, body, _ = _request(panel_base + "/api/me")
             assert status == 200 and body["login_required"] is True and body["authed"] is False
 
-            status, body, set_cookie = _request(
+            status, body, _ = _request(
                 panel_base + "/api/login", method="POST",
-                body={"user": "owner-c", "password": "correct horse battery staple"},
+                body={"user": "owner-c"},
             )
-            assert status == 200, (status, body)
+            assert status == 401 and body["error"] == "unauthorized"
+            cookie = "oc_session=" + account_token
+
+            status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
+            assert status == 200 and body["authed"] is True and body["user"] == "owner-c"
             principal = body["principal"]
             assert principal["kind"] == "founder" and principal["id"] == "owner-c"
             assert "runtime.workbench" in principal["permissions"]
             assert type(principal["permission_revision"]) is int \
                 and principal["permission_revision"] >= 1
-            assert set_cookie and "oc_session=oc1." in set_cookie and "HttpOnly" in set_cookie
-            cookie = set_cookie.split(";", 1)[0]
-
-            status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
-            assert status == 200 and body["authed"] is True and body["user"] == "owner-c"
 
             status, body, _ = _request(panel_base + "/api/overview", cookie=cookie)
             assert status == 200 and isinstance(body.get("assembled_at"), str), (status, body)
@@ -177,15 +174,6 @@ def check() -> None:
 
             with bind(store):
                 users.revoke_sessions("owner-c")
-            status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
-            assert status == 200 and body["authed"] is False
-            # Logout still clears the browser cookie after server-side
-            # revocation has already taken effect.
-            status, body, cleared = _request(
-                panel_base + "/api/logout", method="POST", cookie=cookie,
-            )
-            assert status == 200 and body["ok"] is True
-            assert cleared and "Max-Age=0" in cleared
             status, body, _ = _request(panel_base + "/api/me", cookie=cookie)
             assert status == 200 and body["authed"] is False
         finally:

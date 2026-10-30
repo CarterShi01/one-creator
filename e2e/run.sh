@@ -46,8 +46,8 @@ validate_full_environment() {
   # deployment may still override it through the process environment, but a
   # Founder never needs to remember an obsolete alternate hostname.
   export OC_E2E_COCKPIT_ORIGIN="${OC_E2E_COCKPIT_ORIGIN:-https://oc.enjoyapier.cloud}"
-  if [[ -z "${OC_E2E_SESSION_TOKEN:-}" && ( -z "${OC_E2E_USER:-}" || -z "${OC_E2E_PASSWORD:-}" ) ]]; then
-    printf 'online E2E requires a bound acceptance identity\n' >&2
+  if [[ -z "${OC_E2E_SESSION_TOKEN:-}" ]]; then
+    printf 'online E2E requires a pre-issued WorkOS-backed Account session\n' >&2
     return 64
   fi
   : "${OC_E2E_PROJECT:?online E2E requires a bound acceptance project}"

@@ -12,6 +12,14 @@ test("members relay preserves the server-selected tenant identity", () => {
   assert.match(section, /tenant_id: typeof accounts\.tenant_id === "string" \? accounts\.tenant_id : null/);
 });
 
+test("WorkOS admission and Omnigent handoff share the admitted Account principal", () => {
+  const source = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
+  assert.match(source, /"\/v1\/account\/identity-session", "POST"/);
+  assert.match(source, /path === "\/api\/workbench\/auth\/start"/);
+  assert.match(source, /OIDC\.authorize\(url\.searchParams, principal\)/);
+  assert.match(source, /target\.searchParams\.set\("return_to", config\.workbenchAuth\.completionPath\)/);
+});
+
 test("an unavailable Account authority is never reported as an expired session", () => {
   const source = readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
   const principalStart = source.indexOf("async function accountPrincipal");
@@ -85,7 +93,7 @@ test("session cache is bounded and supports explicit logout eviction", async () 
   assert.equal(await cache.get("first", load), 4);
 });
 
-test("session cache evicts every projection for a reset account", async () => {
+test("session cache evicts every projection for a revoked account", async () => {
   const cache = createAsyncTtlCache({ ttlMs: 60_000, maxEntries: 4 });
   let calls = 0;
   const load = async (id) => ({ id, revision: ++calls });

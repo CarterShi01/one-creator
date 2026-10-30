@@ -63,11 +63,11 @@ from deployment.instance import (
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
 from deployment.owner import (
-    OWNER_LINK_PLAN_SCHEMA,
-    OWNER_LINK_RESULT_SCHEMA,
+    OWNER_IDENTITY_PLAN_SCHEMA,
+    OWNER_IDENTITY_RESULT_SCHEMA,
     OwnerBootstrapError,
-    execute_owner_link,
-    owner_link_plan,
+    execute_owner_identity,
+    owner_identity_plan,
 )
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
@@ -1159,62 +1159,62 @@ def main() -> int:
                 ),
             )
             assert invalid_docker_status["reason"] == "docker-unavailable"
-            owner_plan = owner_link_plan(
+            owner_plan = owner_identity_plan(
                 local.instance_root, "http://127.0.0.1:8787", status,
+                user_id="founder", email="founder@example.test",
+                display_name="Founder",
             )
-            assert owner_plan["schema"] == OWNER_LINK_PLAN_SCHEMA
-            assert owner_plan["cockpit_url"] == "http://127.0.0.1:8787/app"
-            assert owner_plan["secret_persisted_by_deployment"] is False
+            assert owner_plan["schema"] == OWNER_IDENTITY_PLAN_SCHEMA
+            assert owner_plan["login_url"] == (
+                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp"
+            )
+            assert owner_plan["authentication_authority"] == "workos"
+            assert owner_plan["local_password_created"] is False
             owner_calls = []
 
             def owner_runner(command, cwd):
                 owner_calls.append((tuple(command), cwd))
-                return _done(
-                    command,
-                    stdout=(
-                        "First Owner install link:\n  "
-                        "http://127.0.0.1:8787/app#bootstrap=oc_bootstrap_"
-                        + "A" * 32
-                        + "\n"
-                    ),
-                )
+                return _done(command, stdout="✓ {\"id\":\"founder\"}\n")
 
-            owner_result = execute_owner_link(
+            owner_result = execute_owner_identity(
                 local.instance_root,
                 "http://127.0.0.1:8787",
                 status,
+                user_id="founder",
+                email="founder@example.test",
+                display_name="Founder",
                 docker=docker,
                 runner=owner_runner,
                 apply=True,
             )
-            assert owner_result["schema"] == OWNER_LINK_RESULT_SCHEMA
-            assert owner_result["contains_one_time_secret"] is True
-            assert owner_result["persisted_by_deployment"] is False
-            assert owner_result["url"].startswith(
-                "http://127.0.0.1:8787/app#bootstrap=oc_bootstrap_",
-            )
+            assert owner_result["schema"] == OWNER_IDENTITY_RESULT_SCHEMA
+            assert owner_result["authentication_authority"] == "workos"
+            assert owner_result["local_password_created"] is False
+            assert owner_result["owner_email"] == "founder@example.test"
             owner_command = owner_calls[0][0]
-            assert owner_command[-13:] == (
+            assert owner_command[-16:] == (
                 "exec", "--no-TTY", "oc-app", "python", "-m",
                 "oc_app.modules.account.adapters.users", "--database",
-                "/var/lib/one-creator/storage/state/oc.db", "bootstrap-link",
-                "--ttl-minutes", "15", "--cockpit-url",
-                "http://127.0.0.1:8787/app",
+                "/var/lib/one-creator/storage/state/oc.db", "bootstrap-identity",
+                "founder", "--email", "founder@example.test", "--name",
+                "Founder", "--ttl-days", "7",
             )
             assert not list((local.instance_root / "state").glob("*owner*"))
             try:
-                owner_link_plan(
+                owner_identity_plan(
                     local.instance_root, "https://public.example", status,
+                    user_id="founder", email="founder@example.test",
                 )
             except (OwnerBootstrapError, HandoffError) as error:
                 assert "loopback" in str(error)
             else:
                 raise AssertionError("public first-owner URL was accepted locally")
             try:
-                owner_link_plan(
+                owner_identity_plan(
                     local.instance_root,
                     "http://127.0.0.1:8787",
                     {**status, "ready": False},
+                    user_id="founder", email="founder@example.test",
                 )
             except OwnerBootstrapError as error:
                 assert "must be ready" in str(error)

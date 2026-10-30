@@ -7,13 +7,13 @@ generated_from:
 default_authority: "Browser -> Panel explicit HTTP route -> OC App owner Module"
 
 actions:
-  - { id: auth.login, surface: app.admission, kind: write, method: POST, endpoint: /api/login, authority: panel-session, risk: medium, migration: migrate }
-  - { id: auth.logout, surface: app.admission, kind: write, method: POST, endpoint: /api/logout, authority: panel-session, risk: low, migration: migrate }
-  - { id: admission.activate, surface: system.connections, kind: write, method: POST, endpoint: /api/activate, authority: account-activation, risk: high, migration: migrate }
-  - { id: auth.request-reset, surface: app.admission, kind: write, method: POST, endpoint: /api/password-reset/request, authority: account-recovery, risk: medium, migration: migrate }
-  - { id: auth.reset-password, surface: app.admission, kind: write, method: POST, endpoint: /api/password-reset, authority: account-recovery, risk: high, migration: migrate }
-  - { id: admission.bootstrap-owner, surface: app.admission, kind: write, method: POST, endpoint: /api/bootstrap, authority: account-bootstrap, risk: critical, migration: migrate, note: "Fragment-only one-time install secret; Account permanently closes after the first user." }
-  - { id: account.issue-password-reset, surface: system.connections, kind: write, method: POST, endpoint: /api/members/password-reset, authority: account-recovery, risk: critical, migration: migrate, note: "One-time link material; never persist in client state or logs." }
+  - { id: auth.start, surface: app.admission, kind: write, method: GET, endpoint: /api/auth/start, authority: workos-authkit, risk: low, migration: migrate, note: "Preserves a validated same-origin return path; no local password material." }
+  - { id: auth.logout, surface: app.admission, kind: write, method: GET, endpoint: /api/auth/logout, authority: workos-authkit, risk: low, migration: migrate }
+  - { id: account.invite-identity, surface: system.connections, kind: write, method: POST, endpoint: /api/members/invite, authority: account-membership, risk: high, migration: migrate, note: "Preauthorizes one verified email; never issues an invite code or password." }
+  - { id: account.set-status, surface: system.connections, kind: write, method: POST, endpoint: /api/members/status, authority: account-membership, risk: high, migration: migrate }
+  - { id: account.revoke-sessions, surface: system.connections, kind: write, method: POST, endpoint: /api/members/revoke-sessions, authority: account-session, risk: high, migration: migrate }
+  - { id: account.set-permissions, surface: system.connections, kind: write, method: POST, endpoint: /api/members/permissions, authority: account-authorization, risk: critical, migration: migrate }
+  - { id: account.set-role, surface: system.connections, kind: write, method: POST, endpoint: /api/members/role, authority: tenant-authorization, risk: critical, migration: migrate }
 
   - { id: assistant.turn, surface: chat.conversation, kind: write, method: POST, endpoint: /api/assistant/turns, authority: resident-hermes, risk: medium, migration: migrate }
   - { id: assistant.message, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/messages", authority: resident-hermes, risk: medium, migration: migrate }

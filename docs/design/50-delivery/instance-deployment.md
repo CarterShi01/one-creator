@@ -68,17 +68,17 @@ Distribution 认领。
 2. 安装入口先执行只读 `doctor`，明确显示 CPU、内存、磁盘、Docker、端口、架构和网络入口是否满足。
 3. 用户确认安装位置和数据目录。安装器生成随机实例密钥，拉取固定摘要的镜像，启动 Compose，并等待
    ready probe。任何密钥都不回传官网。
-4. 首次打开 Cockpit 时，在私有实例内创建 owner；官方 ContextOctopus 账号是可选的配对身份，只负责
-   下载、云部署跳转、许可证和支持，不是私有工作数据的登录依赖。
+4. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
+   独立裁决成员关系、权限和工作数据。
 5. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
    为每个 Agent workload 签发独立 credential。
 6. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
    Compose project、容器名或内部端口。
 
-实例 ready 后，首次建 Owner 复用 Account 已有的空库 bootstrap 协议。Deployment 的 `owner-link`
-只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内运行固定 Account CLI；
-它不拥有账号、不保存链接，也不把一次性 secret 写入收据。浏览器统一进入 `/app#bootstrap=...`，链接
-15 分钟失效，成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
+实例 ready 后，首次建 Owner 复用 Account 的空库身份 bootstrap。Deployment 的 `owner-identity`
+只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内预授权 Owner 邮箱；
+它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fapp` 进入 WorkOS，验证后的 issuer/subject
+与私有 Owner 绑定。成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
 Distribution 连接 Agent 之前。
 
 ## 基础能力与付费正交

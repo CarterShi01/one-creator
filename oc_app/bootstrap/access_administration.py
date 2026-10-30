@@ -89,7 +89,6 @@ class TenantAccessAdministration:
             "tenant_id": self.tenant_id,
             "users": users,
             "catalog": catalog_projection(),
-            "password_reset_requests": accounts.get("password_reset_requests", []),
         }
 
     def my_access(self) -> dict:
@@ -120,27 +119,6 @@ class TenantAccessAdministration:
         if account is None:
             return {"ok": False, "error": "not_found"}
         return {"ok": True, "user": self._member_projection(account)}
-
-    def invite_account(self, user_id: str, display_name: str = "",
-                       role: str = "member", ttl_days: int = 7) -> dict:
-        self._manager()
-        result = self.accounts.invite_account(user_id, display_name, role, ttl_days)
-        if result.get("ok") is not True:
-            return result
-        projection = self._project_account(result["user"])
-        return {
-            **result,
-            "authorization": _transport(projection),
-            "user": self._member_projection(result["user"]),
-        }
-
-    def activate_account(self, code: str, password: str) -> dict:
-        result = self.accounts.activate_account(code, password)
-        user = result.get("user") or result.get("account")
-        if result.get("ok") is not True or not isinstance(user, dict):
-            return result
-        projection = self._project_account(user)
-        return {**result, "authorization": _transport(projection)}
 
     def reconcile_account(self, account: dict) -> dict:
         """Provision an already completed Account lifecycle step."""

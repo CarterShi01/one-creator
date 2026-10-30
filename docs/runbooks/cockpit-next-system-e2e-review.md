@@ -212,8 +212,8 @@ export OC_E2E_SINGAPORE_RUNNER='<Singapore Pi runner>'
 bash e2e/run.sh release
 ```
 
-公开的 `release/review` 不接受普通测试账号替代 Founder Session；`OC_E2E_USER` + `OC_E2E_PASSWORD` 仅供迁移期
-旧 `full` 维护命令。不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一
+公开的 `release/review` 不接受普通测试账号替代 Founder Session，也不接受账号密码或本地登录回退；
+`OC_E2E_SESSION_TOKEN` 必须来自已完成 WorkOS 登录的短期 Founder Account Session。不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一
 标识并可归档/释放；清理失败就是测试失败。Contract 产生的
 确定性 Agent 回执只证明协议装配，不得用于签署 J11/J12 或任何模型语义验收。
 

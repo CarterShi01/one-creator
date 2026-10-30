@@ -8,8 +8,7 @@ const CONNECTION_RECOVERY_ATTEMPTS = 3;
 
 export const mode = process.env.OC_E2E_MODE ?? "contract";
 export const persona = {
-  user: process.env.OC_E2E_USER ?? "e2e-owner",
-  password: process.env.OC_E2E_PASSWORD ?? "local-system-fixture-password",
+  user: process.env.OC_E2E_PRINCIPAL_ID ?? "e2e-owner",
   project: process.env.OC_E2E_PROJECT ?? "system-e2e",
 } as const;
 
@@ -38,19 +37,14 @@ async function installSession(page: Page): Promise<void> {
 }
 
 export async function authenticate(page: Page): Promise<void> {
-  if (process.env.OC_E2E_SESSION_TOKEN) {
-    throw new Error("Cockpit requested interactive login but Full was configured with session-token authentication");
-  }
-  await page.getByLabel("账号 ID").fill(persona.user);
-  await page.getByLabel("密码").fill(persona.password);
-  await page.getByRole("button", { name: "进入 Cockpit" }).click();
-  await expect(page.getByRole("navigation", { name: "业务导航" })).toBeVisible({ timeout: SURFACE_READY_TIMEOUT });
+  void page;
+  throw new Error("system E2E requires a pre-issued WorkOS-backed Account session; local password login is retired");
 }
 
 export async function enter(page: Page, href: string, ready: string | RegExp): Promise<void> {
   await installSession(page);
   await assertFounderSession(page);
-  const admission = page.getByLabel("账号 ID");
+  const admission = page.getByRole("link", { name: "继续登录" });
   const surface = page.getByRole("heading", { name: ready }).first();
   const reconnect = page.getByRole("button", { name: "重新连接" });
   const detectState = async (): Promise<"pending" | "surface" | "admission" | "connection"> => {

@@ -1,6 +1,6 @@
 # ContextOctopus unified entry and identity experience
 
-Status: terminal design approved; production cutover awaits Identity provider credentials
+Status: terminal design approved; provider integration is verified and the private-instance data cutover is pending
 
 Date: 2026-10-29
 
@@ -155,9 +155,10 @@ Do not publish the cutover until all of the following are executable:
 - rollback snapshot, recovery drill, monitoring, and incident runbook;
 - browser review on desktop and mobile through the public domain.
 
-The current server has none of the required provider credentials. Publishing a
-passwordless-looking page before this gate would create a lockout, so the
-existing public instance remains unchanged until the atomic cutover.
+The current public staging environment has the provider integration and callback
+path. The private-instance database still must pass the backup, identity-mapping,
+session-revocation, migration, and browser gates before the atomic cutover is
+declared complete. A password fallback is not an acceptable rollback.
 
 ## Reference patterns
 

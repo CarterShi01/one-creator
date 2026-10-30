@@ -32,10 +32,12 @@ def check() -> None:
         initialize_empty(dataset="account", factory=runtime.relational)
         store = AccountStore(factory=runtime.relational)
         with bind(store):
-            users.ensure_owner("alice", plain="correct horse battery staple")
-            invitation = users.invite("bob", "Bob", "member")
-            assert users.activate(
-                invitation["code"], "correct horse battery staple"
+            users.ensure_owner("alice")
+            assert users.invite_identity(
+                "bob", "bob@example.test", "Bob", "member",
+            )["ok"]
+            assert users.authenticate_identity(
+                "https://identity.example.test", "subject-bob", "bob@example.test", "Bob",
             )["ok"]
         ObjectDbProjectRepository(factory=runtime.relational).put(Project.model_validate({
             "slug": "apollo", "title": "Apollo", "tags": ["category:product"],

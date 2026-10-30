@@ -1,16 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { mode, persona } from "../../support/persona";
+import { enter, mode, persona } from "../../support/persona";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 async function enterMobile(page: Page): Promise<void> {
-  await page.goto("/m", { waitUntil: "domcontentloaded" });
-  await expect(page.getByLabel("账号 ID")).toBeVisible();
-  await page.getByLabel("账号 ID").fill(persona.user);
-  await page.getByLabel("密码").fill(persona.password);
-  await page.getByRole("button", { name: "进入 Cockpit" }).click();
+  await enter(page, "/m", "消息");
   await expect(page.getByRole("navigation", { name: "Mobile Next 导航" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "消息" })).toBeVisible();
 }

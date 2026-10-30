@@ -26,7 +26,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as temporary, bind(
         account_store(Path(temporary) / 'oc.db', project_api=DeclarationProjects())
     ) as store:
-        assert users.ensure_owner("alice", plain="correct horse battery staple")["ok"]
+        assert users.ensure_owner("alice")["ok"]
         ledger = store.factory.path
         first = credentials.issue("mac", owner="alice", selected=ledger)
         assert first["token"] not in json.dumps(store.rows('oc_account_credential'))
@@ -102,9 +102,12 @@ def main() -> int:
         migrated = next(row for row in store.rows('oc_account_credential')
                         if row["hash"] == "a" * 64)
         assert migrated["projects"] == []
-        assert users.ensure_owner("bob", plain="correct horse battery staple")["ok"]
-        invited = users.invite("member-a", role="member")
-        assert users.activate(invited["code"], "member secure password")["ok"]
+        assert users.ensure_owner("bob")["ok"]
+        invited = users.invite_identity("member-a", "member-a@example.test", role="member")
+        assert invited["ok"]
+        assert users.authenticate_identity(
+            "https://api.workos.com", "member-a-subject", "member-a@example.test",
+        )["ok"]
         member_architecture = credentials.issue(
             "member-architect", owner="member-a", kind="architecture",
             engine="cc", selected=ledger,

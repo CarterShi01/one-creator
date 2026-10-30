@@ -22,9 +22,11 @@ def check() -> None:
         path = Path(directory) / "object.db"
         store = account_store(path)
         with bind(store):
-            users.ensure_owner("alice", plain="correct horse battery staple")
-            code = users.invite("bob")["code"]
-            users.activate(code, "correct horse battery staple")
+            users.ensure_owner("alice")
+            assert users.invite_identity("bob", "bob@example.test")["ok"]
+            assert users.authenticate_identity(
+                "https://identity.example.test", "subject-bob", "bob@example.test",
+            )["ok"]
             accounts = users.list_users()["users"]
         repository = SqlAuthorizationRepository(factory=store.factory)
         importer = LegacyAccountImporter(repository)
@@ -59,7 +61,7 @@ def check() -> None:
         cold_path = cold_root / "object.db"
         cold_store = account_store(cold_path)
         with bind(cold_store):
-            users.ensure_owner("alice", plain="correct horse battery staple")
+            users.ensure_owner("alice")
         unavailable = ApplicationServices(
             goal_db_path=cold_path,
             storage_root=cold_root,

@@ -3,7 +3,7 @@
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
-from oc_app.modules.account.api import AccountAPI, DEFAULT_INVITE_TTL_DAYS
+from oc_app.modules.account.api import AccountAPI, DEFAULT_IDENTITY_CLAIM_TTL_DAYS
 
 
 def _api(tool: Tool) -> AccountAPI:
@@ -16,16 +16,6 @@ class GetMyAccount(Tool):
 
     async def invoke(self) -> dict:
         return _api(self).get_my_account()
-
-
-class AuthenticateAccount(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="authenticate-account", description="Verify one platform account password and return its public account fact.", read_only=True)
-
-    async def invoke(self, user_id: str, password: str) -> dict:
-        # A read-only Tool must not update last_login_at. The dedicated login
-        # Host records that observation after successful authentication.
-        return _api(self).authenticate_account(user_id, password, record_login=False)
 
 
 class AccountSessionEpoch(Tool):
@@ -52,19 +42,25 @@ class ListAccounts(Tool):
         return _api(self).list_accounts()
 
 
-class InviteAccount(Tool):
+class InviteIdentityAccount(Tool):
     def __init__(self) -> None:
-        super().__init__(name="invite-account", description="Create or resend a one-time platform account invite.")
+        super().__init__(
+            name="invite-identity-account",
+            description="Invite a member by pre-authorizing their verified WorkOS email.",
+        )
 
     async def invoke(
         self,
         user_id: str,
+        email: str,
         *,
         display_name: str = "",
         role: str = "member",
-        ttl_days: int = DEFAULT_INVITE_TTL_DAYS,
+        ttl_days: int = DEFAULT_IDENTITY_CLAIM_TTL_DAYS,
     ) -> dict:
-        return _api(self).invite_account(user_id, display_name, role, ttl_days)
+        return _api(self).invite_identity_account(
+            user_id, email, display_name, role, ttl_days,
+        )
 
 
 class SetAccountStatus(Tool):
@@ -81,22 +77,6 @@ class RevokeAccountSessions(Tool):
 
     async def invoke(self, user_id: str) -> dict:
         return _api(self).revoke_account_sessions(user_id)
-
-
-class PendingPasswordResets(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="pending-password-resets", description="List unexpired password-reset requests for account administration.", read_only=True)
-
-    async def invoke(self) -> dict:
-        return _api(self).pending_password_resets()
-
-
-class IssuePasswordReset(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="issue-password-reset", description="Issue a one-time password-reset grant for an active account.")
-
-    async def invoke(self, user_id: str, ttl_minutes: int = 30) -> dict:
-        return _api(self).issue_password_reset(user_id, ttl_minutes)
 
 
 class PermissionCatalog(Tool):
@@ -141,9 +121,9 @@ class AccountRole(Role):
                 "resolves Tenant roles, capabilities and Project membership live per request."
             ),
             tools=[
-                GetMyAccount(), AuthenticateAccount(), AccountSessionEpoch(), MyProjects(),
-                ListAccounts(), InviteAccount(), SetAccountStatus(), RevokeAccountSessions(),
-                PendingPasswordResets(), IssuePasswordReset(),
+                GetMyAccount(), AccountSessionEpoch(), MyProjects(),
+                ListAccounts(), InviteIdentityAccount(), SetAccountStatus(),
+                RevokeAccountSessions(),
                 PermissionCatalog(), GetAccountPermissions(), SetAccountPermissions(),
             ],
         )

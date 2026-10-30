@@ -39,9 +39,11 @@ def check() -> None:
         path = Path(directory) / "object.db"
         store = account_store(path)
         with bind(store):
-            users.ensure_owner("alice", plain="correct horse battery staple")
-            code = users.invite("bob")["code"]
-            users.activate(code, "correct horse battery staple")
+            users.ensure_owner("alice")
+            assert users.invite_identity("bob", "bob@example.test")["ok"]
+            assert users.authenticate_identity(
+                "https://identity.example.test", "subject-bob", "bob@example.test",
+            )["ok"]
             account_rows = users.list_users()["users"]
         projects = ObjectDbProjectRepository(factory=store.factory)
         projects.put(project("apollo"), expected_revision=None)
@@ -110,8 +112,10 @@ def check() -> None:
                     raise AssertionError("Project access matrix allowed an unauthorized operation")
 
         with bind(store):
-            code = users.invite("carol")["code"]
-            users.activate(code, "correct horse battery staple")
+            assert users.invite_identity("carol", "carol@example.test")["ok"]
+            assert users.authenticate_identity(
+                "https://identity.example.test", "subject-carol", "carol@example.test",
+            )["ok"]
         services.authorization_api.provision_account_principal(
             "acme", "carol", account_role="member", account_status="active", now=NOW,
         )

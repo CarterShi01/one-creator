@@ -18,7 +18,7 @@ function SetupInstructions() {
       <header><span>连接开发机</span><h1>让当前 Agent 接入 OC</h1></header>
       <p>回到已经安装并登录的 Pi、Codex 或 Claude，把下面这句话发给它。Agent 会安装 OC，并给你一个浏览器连接链接。</p>
       <blockquote>请按照 https://oc.enjoyapier.cloud/setup 把当前 Agent 和这台机器接入 OC。</blockquote>
-      <p className="oc-device-setup__note">浏览器确认后，把页面显示的一次性验证码发回 Agent。不要把 OC 密码发给 Agent。</p>
+      <p className="oc-device-setup__note">浏览器确认后，把页面显示的一次性验证码发回 Agent。不要把任何登录凭据发给 Agent。</p>
     </section>
   </main>;
 }

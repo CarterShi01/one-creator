@@ -146,9 +146,7 @@ class AccountHttpApplication:
     access_administration: Any | None = None
     project_access_administration: Any | None = None
     access_resolver: Any | None = None
-    throttle: LoginThrottle = field(default_factory=LoginThrottle)
     device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
-    recovery_throttle: LoginThrottle = field(default_factory=LoginThrottle)
     session_secret: str = field(default_factory=secret_from_environment, repr=False)
     session_ttl: int = field(default_factory=ttl_from_environment)
     identity_assertions: IdentityAssertionVerifier = field(default_factory=lambda:
@@ -199,141 +197,6 @@ class AccountHttpApplication:
                 "account": account,
                 "session_token": token,
                 "expires_in": self.session_ttl,
-            })
-            return
-
-        recovery_paths = {
-            "/v1/account/password-reset-requests",
-            "/v1/account/password-reset",
-            "/v1/account/owner-bootstrap/status",
-            "/v1/account/owner-bootstrap",
-        }
-        if method == "POST" and path in recovery_paths:
-            now = time.monotonic()
-            wait = self.recovery_throttle.blocked_for(source, now)
-            if wait:
-                await _json(send, 429, {"error": "too_many_attempts", "retry_after_sec": wait},
-                            headers=((b"retry-after", str(wait).encode()),))
-                return
-            try:
-                body = await _body(receive)
-                if path.endswith("/password-reset-requests"):
-                    # Count every request so unknown IDs cannot be used for free
-                    # ledger/CPU amplification. The response remains neutral.
-                    self.recovery_throttle.fail(source, now)
-                    self.account_api.request_password_reset(str(body.get("user_id") or ""))
-                    await _json(send, 202, {"ok": True, "accepted": True})
-                    return
-                if path.endswith("/owner-bootstrap/status"):
-                    result = self.account_api.owner_bootstrap_status(str(body.get("code") or ""))
-                    await _json(send, 200, result)
-                    return
-                if not self.session_secret:
-                    await _json(send, 503, {"error": "account_session_not_configured"})
-                    return
-                if path.endswith("/owner-bootstrap"):
-                    result = self.account_api.activate_owner_bootstrap(
-                        str(body.get("code") or ""),
-                        str(body.get("user_id") or ""),
-                        str(body.get("display_name") or ""),
-                        str(body.get("password") or ""),
-                    )
-                else:
-                    result = self.account_api.reset_password(
-                        str(body.get("code") or ""), str(body.get("password") or "")
-                    )
-            except ValueError as error:
-                self.recovery_throttle.fail(source, now)
-                await _json(send, 413 if str(error) == "body_too_large" else 400,
-                            {"error": str(error)})
-                return
-            except RuntimeError as error:
-                self.recovery_throttle.fail(source, now)
-                await _json(send, 422, {"error": str(error)})
-                return
-            if result.get("ok") is not True:
-                self.recovery_throttle.fail(source, now)
-                await _json(send, 400, result)
-                return
-            account = result["user"]
-            if self.access_administration is not None:
-                try:
-                    self.access_administration.reconcile_account(account)
-                except (ValueError, RuntimeError, PermissionError) as error:
-                    await _json(send, _service_error_status(error), {"error": str(error)})
-                    return
-            token = self.account_api.issue_session(
-                account, secret=self.session_secret, ttl_seconds=self.session_ttl,
-            )
-            self.recovery_throttle.reset(source)
-            await _json(send, 200, {
-                "ok": True,
-                "account": account,
-                "session_token": token,
-                "expires_in": self.session_ttl,
-                **({"lifecycle_receipt": result["lifecycle_receipt"]}
-                   if "lifecycle_receipt" in result else {}),
-            })
-            return
-
-        if method == "POST" and path in {
-            "/v1/account/authenticate", "/v1/account/activate",
-        }:
-            now = time.monotonic()
-            wait = self.throttle.blocked_for(source, now)
-            if wait:
-                await _json(send, 429, {"error": "too_many_attempts", "retry_after_sec": wait},
-                            headers=((b"retry-after", str(wait).encode()),))
-                return
-            secret = self.session_secret
-            if not secret:
-                await _json(send, 503, {"error": "account_session_not_configured"})
-                return
-            try:
-                body = await _body(receive)
-            except ValueError as error:
-                await _json(send, 413 if str(error) == "body_too_large" else 400,
-                            {"error": str(error)})
-                return
-
-            if path.endswith("/authenticate"):
-                result = self.account_api.authenticate_account(
-                    str(body.get("user_id", "")),
-                    str(body.get("password", "")),
-                    record_login=True,
-                )
-                if result.get("ok") is not True:
-                    self.throttle.fail(source, now)
-                    await _json(send, 401, {"ok": False, "error": "bad_credentials"})
-                    return
-                account = result["account"]
-            else:
-                activate = (
-                    self.access_administration.activate_account
-                    if self.access_administration is not None
-                    else self.account_api.activate_account
-                )
-                try:
-                    result = activate(str(body.get("code", "")), str(body.get("password", "")))
-                except (ValueError, RuntimeError, PermissionError) as error:
-                    await _json(send, _service_error_status(error), {"error": str(error)})
-                    return
-                if result.get("ok") is not True:
-                    self.throttle.fail(source, now)
-                    await _json(send, 400, result)
-                    return
-                account = result["user"]
-
-            ttl = self.session_ttl
-            token = self.account_api.issue_session(
-                account, secret=secret, ttl_seconds=ttl
-            )
-            self.throttle.reset(source)
-            await _json(send, 200, {
-                "ok": True,
-                "account": account,
-                "session_token": token,
-                "expires_in": ttl,
             })
             return
 
@@ -649,26 +512,12 @@ class AccountHttpApplication:
                 if self.access_administration is not None
                 else self.account_api.list_accounts,
             )
-            resets = _invoke_as(principal, self.account_api.pending_password_resets)
-            await _json(send, 200, {**accounts, "password_reset_requests": resets["requests"]})
+            await _json(send, 200, accounts)
             return
         if path.startswith(admin_prefix) and (not account_session or not account_manager):
             await _json(send, 403, {
                 "error": "permission_required", "permission": "account.manage",
             })
-            return
-        if path == admin_prefix + "/invite" and method == "POST":
-            try:
-                body = await _body(receive)
-                administration = self.access_administration or self.account_api
-                result = _invoke_as(principal, lambda: administration.invite_account(
-                    str(body.get("user_id") or ""), str(body.get("display_name") or ""),
-                    str(body.get("role") or "member"), int(body.get("ttl_days") or 7),
-                ))
-            except (ValueError, RuntimeError) as error:
-                await _json(send, _service_error_status(error), {"error": str(error)})
-                return
-            await _json(send, 201 if result.get("ok") else 409, result)
             return
         if path == admin_prefix + "/identity-invite" and method == "POST":
             try:
@@ -701,17 +550,6 @@ class AccountHttpApplication:
                 str(body.get("user_id") or "")
             ))
             await _json(send, 200 if result.get("ok") else 404, result)
-            return
-        if path == admin_prefix + "/password-reset" and method == "POST":
-            try:
-                body = await _body(receive)
-                result = _invoke_as(principal, lambda: self.account_api.issue_password_reset(
-                    str(body.get("user_id") or ""), int(body.get("ttl_minutes") or 30),
-                ))
-            except (ValueError, RuntimeError) as error:
-                await _json(send, _service_error_status(error), {"error": str(error)})
-                return
-            await _json(send, 201 if result.get("ok") else 409, result)
             return
         if path == admin_prefix + "/permissions" and method == "GET":
             user_id = (parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8")).get("user_id") or [""])[0]

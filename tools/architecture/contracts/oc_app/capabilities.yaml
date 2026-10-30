@@ -3,7 +3,7 @@ as_of: 2026-10-27
 compiled_baseline:
   git_sha: 11b3d68e
   command: uv run contexture inspect --all --json
-  expected_tool_count: 367
+  expected_tool_count: 365
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -28,16 +28,11 @@ profile_delegated_tools:
   execution_owner: platform/invocation external Tool gateway
   rule: Profile/Skill/Tool remain Contexture declarations; Team domain receives only typed ProfileDescriptor projections
 policy_exceptions:
-  - refs: [account/authenticate-account]
-    principal: anonymous-with-credential
-    scope: presented credential
-    approval: none
-    audit: authentication outcome only
   - refs: [infrastructure/machines/validate, infrastructure/machines/get, infrastructure/machines/list]
     principal: authenticated-principal
     scope: repository declaration visibility
     approval: none
-  - refs: [account/invite-account, account/set-account-status, account/revoke-account-sessions]
+  - refs: [account/invite-identity-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
   - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/activate-task-session, hands/release-task-session, hands/send-session-message, hands/answer-elicitation, hands/interrupt-session, hands/stop-session]
@@ -72,14 +67,11 @@ policy_exceptions:
     audit: append-only idempotent report receipt; no credentials, transcript or output body
 tools:
   - {ref: account/account-session-epoch, read_only: true}
-  - {ref: account/authenticate-account, read_only: true}
   - {ref: account/get-account-permissions, read_only: true}
   - {ref: account/get-my-account, read_only: true}
-  - {ref: account/invite-account, read_only: false}
-  - {ref: account/issue-password-reset, read_only: false}
+  - {ref: account/invite-identity-account, read_only: false}
   - {ref: account/list-accounts, read_only: true}
   - {ref: account/my-projects, read_only: true}
-  - {ref: account/pending-password-resets, read_only: true}
   - {ref: account/permission-catalog, read_only: true}
   - {ref: account/revoke-account-sessions, read_only: false}
   - {ref: account/set-account-permissions, read_only: false}
@@ -183,6 +175,7 @@ tools:
   - {ref: project/resource/write, read_only: false}
   - {ref: project/revoke-project-workspace, read_only: false}
   - {ref: project/select-project-workspace, read_only: false}
+  - {ref: project/types/resolve, read_only: true}
   - {ref: project/update-project, read_only: false}
   - {ref: resident/automations/definitions/create, read_only: false}
   - {ref: resident/automations/definitions/delete, read_only: false}

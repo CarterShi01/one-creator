@@ -6,7 +6,7 @@ type HandbookChapter = { readonly file: string; readonly title: string };
 
 const chapters = {
   start: { file: "00-start-here.html", title: "从这里开始" },
-  account: { file: "01-account.html", title: "账号、激活与登录恢复" },
+  account: { file: "01-account.html", title: "账号、身份与登录" },
   machine: { file: "02-connect-machine.html", title: "接入第一台机器和 Agent" },
   direction: { file: "03-direction.html", title: "方向：Project 层级、Tag 与 Resource" },
   project: { file: "04-project.html", title: "打开、创建或接管 Project" },

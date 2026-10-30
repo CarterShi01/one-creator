@@ -66,9 +66,9 @@ Deployment release 之外：它只能作为外部 Agent 经 Distribution 连接�
 实现。机器 gate 位于
 `deployment/personal-runtime.json`。当前仍 blocked：OC App 依赖源码挂载和高级 provider，Cockpit 是两机
 Tailscale 拓扑，Kanboard 未固定 digest，Personal 空库初始化/ingress/writer drain/恢复业务探针/release CI
-尚未完成。Account 已有空库限定的短期单次 Owner bootstrap；Deployment 已用固定容器命令编排成 dry-first
-`owner-link`，不会新建身份系统，也不把明文链接写入收据。剩余 first-run 阻塞是发布镜像必须完成 owned
-storage 的初始化与激活，而不是重做账号协议。
+尚未完成。Account 已有空库限定的首个 Owner identity bootstrap；Deployment 已用固定容器命令编排成 dry-first
+`owner-identity`，只预授权 WorkOS 邮箱，不新建身份系统或本地密码。剩余 first-run 阻塞是发布镜像必须完成
+owned storage 的初始化与激活，而不是重做账号协议。
 详细取舍见 [Personal 最小 Runtime 选择](contextoctopus-personal-runtime-selection.md)。
 
 ### P2：统一生命周期

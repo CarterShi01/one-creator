@@ -25,10 +25,8 @@ export interface AccountMember {
   readonly permission_revision: number; readonly effective_permissions: readonly string[];
   readonly project_memberships: readonly ProjectMembership[];
 }
-export interface PasswordResetRequest { readonly user_id: string; readonly requested_at: string; readonly expires_at: string; }
 export interface MembersPage {
   readonly ok: true; readonly tenant_id: string; readonly users: readonly AccountMember[];
-  readonly password_reset_requests: readonly PasswordResetRequest[];
   readonly catalog: {
     readonly version: number;
     readonly profiles: readonly { readonly id: string; readonly label: string; readonly description: string }[];

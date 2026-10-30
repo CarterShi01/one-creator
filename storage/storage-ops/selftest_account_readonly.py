@@ -62,7 +62,7 @@ class ReadonlyTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         self.store=account_store(self.root/'oc.db')
-        self.store.adapter(users).ensure_owner('owner-a',plain='temporary readonly password')
+        self.store.adapter(users).ensure_owner('owner-a')
         # A normal writer owns its own connection; reader never initializes WAL.
         self.writer=self.store.factory.connect()
         self.addCleanup(self.writer.close)

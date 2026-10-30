@@ -777,21 +777,13 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:260a13c2efb5d830f63e680ad65c304069fe67e8ad433af227689c87892000f6",
+  "content_digest": "sha256:99b48defd4850eab92e342e26da9f976f49cd6cee9ec73d55501a30107e46609",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/account/account-session-epoch",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "account/authenticate-account",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/account/authenticate-account",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -812,18 +804,10 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "account/invite-account",
+      "contexture_ref": "account/invite-identity-account",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/account/invite-account",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "account/issue-password-reset",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/account/issue-password-reset",
+      "ref": "oc-app://tool/account/invite-identity-account",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -840,14 +824,6 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/account/my-projects",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "account/pending-password-resets",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/account/pending-password-resets",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -3761,5 +3737,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:40f165d3ffe4520d09cdc6915996fe6f430808201a16e31717f19c2dbbe5e289"
+  "source_revision": "sha256:e11830b9e005fd2e3e22eca87f271911dae27cd52102bdbb8b105de408810c38"
 }

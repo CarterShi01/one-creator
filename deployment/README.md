@@ -45,10 +45,11 @@ python3 deployment/contextoctopus.py restore \
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
-python3 deployment/contextoctopus.py owner-link \
+python3 deployment/contextoctopus.py owner-identity \
   --target existing-server --instance-root /srv/contextoctopus \
-  --endpoint https://octopus.example.com
-# owner-link is plan-only unless --apply is explicit.
+  --endpoint https://octopus.example.com \
+  --owner-id founder --owner-email founder@example.com --owner-name Founder
+# owner-identity is plan-only unless --apply is explicit.
 python3 deployment/contextoctopus.py diagnostics \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
@@ -124,15 +125,14 @@ instances require HTTPS. Its receipt says Deployment is complete and
 Distribution is still the next owner, so connecting an Agent cannot be
 misreported as part of the server install.
 
-`owner-link` reuses Account's existing first-owner protocol; Deployment does
-not create another user store or identity type. The dry run proves that the
-installed instance is ready and that the browser origin is loopback for a local
-instance or HTTPS for a remote instance. `--apply` runs one fixed command in
-the signed `oc-app` image, against the owned Account database, and returns a
-15-minute one-time `/app#bootstrap=...` URL. The plaintext link is displayed
-once and is never written to a Deployment receipt, config file or diagnostic.
-Account accepts it only while the authority has no users, stores only its hash,
-and permanently closes the bootstrap path when the first Owner is created.
+`owner-identity` reuses Account's existing first-owner identity protocol;
+Deployment does not create another user store or identity type. The dry run
+proves that the instance is ready and that the browser origin is loopback for a
+local instance or HTTPS for a remote instance. `--apply` runs one fixed command
+in the signed `oc-app` image, preauthorizes the Owner email, and returns the
+same WorkOS login entry used by every human. No local password or bootstrap
+secret is created. Account accepts the operation only while the authority has
+no users and permanently closes it after the first Owner is established.
 
 `diagnostics` produces a bounded support artifact from owned state. It includes
 release pointers, redacted Compose/probe status, disk headroom, configuration

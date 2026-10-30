@@ -26,7 +26,6 @@ from oc_app.tests.account_sql_fixture import account_store, EmptyProjects
 from storage.relational import SqlStorageError
 from storage.runtime import StorageRuntime
 
-PASSWORD='isolated-correct-horse-battery-staple'
 VERIFIER='a'*43
 SECRET='isolated-session-secret-more-than-32-bytes'
 
@@ -35,7 +34,10 @@ def worker(path, action, value, output):
     try:
         store=account_store(path,initialize=False)
         with bind(store):
-            if action=='invite': result=users.activate(value,PASSWORD)['ok']
+            if action=='identity':
+                subject=f"race-{multiprocessing.current_process().pid}"
+                result=users.authenticate_identity(
+                    'https://identity.example.test',subject,value,'Member A')['ok']
             elif action=='device':
                 result=devices.exchange(value,VERIFIER,lambda row: credentials.issue(
                     'device-race',owner=row['approved_by'],engine='client',kind='client')).get('ok',False)
@@ -56,7 +58,7 @@ class P3aTests(unittest.TestCase):
         self.users=self.store.adapter(users)
         self.credentials=self.store.adapter(credentials)
         self.devices=self.store.adapter(devices)
-        self.users.ensure_owner('owner-a',plain=PASSWORD)
+        self.users.ensure_owner('owner-a')
 
     def race(self,action,value):
         ctx=multiprocessing.get_context('spawn'); queue=ctx.Queue()
@@ -72,16 +74,18 @@ class P3aTests(unittest.TestCase):
         return result
 
     def source(self):
-        invitation=self.users.invite('member-a')
+        self.users.invite_identity('member-a','member-a@example.test')
         self.credentials.issue('source',owner='owner-a')
         grant=self.devices.start(agent='pi',machine_ref='machine://test',machine_label='test',
                                  code_challenge=devices._challenge(VERIFIER))
         self.devices.approve(grant['user_code'],owner='owner-a')
-        rows={t:self.store.rows(t) for t in ('oc_account_user','oc_account_invite','oc_account_credential','oc_account_device')}
+        rows={t:self.store.rows(t) for t in ('oc_account_user','oc_account_credential','oc_account_device')}
         # Reconstruct the actual v1 file shape without projected SQL-only nulls.
         for row in rows['oc_account_user']:
             if row.get('preferences') is None: row.pop('preferences',None)
-        documents={'users':{'schema_version':2,'users':rows['oc_account_user'],'invites':rows['oc_account_invite']},
+        # The offline converter still accepts the frozen historical envelope,
+        # but account.v4 deliberately ignores its obsolete invite collection.
+        documents={'users':{'schema_version':2,'users':rows['oc_account_user'],'invites':[]},
                    'credentials':{'schema':'oc.account-credentials/1','credentials':rows['oc_account_credential']},
                    'devices':{'schema':devices.SCHEMA,'authorizations':rows['oc_account_device']}}
         sources={}
@@ -105,7 +109,7 @@ class P3aTests(unittest.TestCase):
         # Account v1 is followed by Team consolidation, the existing owners,
         # Assistant/Authorization bindings, Project Tree, Team consolidation,
         # and the append-only Resident report ledger.
-        self.assertEqual(current.upgrade()['registered'],12)
+        self.assertEqual(current.upgrade()['registered'],14)
         with current.relational.read() as c:
             after=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)
@@ -114,7 +118,7 @@ class P3aTests(unittest.TestCase):
 
     def test_authority_missing_and_cold_multi_instance(self):
         factory=self.target(); other=AccountStore(factory=factory,project_api=EmptyProjects())
-        with self.assertRaises(SqlStorageError):other.adapter(users).ensure_owner('other',plain=PASSWORD)
+        with self.assertRaises(SqlStorageError):other.adapter(users).ensure_owner('other')
         with self.assertRaises(SqlStorageError):SqlScheduleOwnership(factory=factory).owner_of('job')
         with patch.dict(os.environ,{'OC_PLATFORM_ROOT':str(self.root),'OC_ACCOUNT_CREDENTIAL_LEDGER':'/not/a/source'}):
             with self.assertRaises(SqlStorageError):users.list_users()
@@ -143,7 +147,7 @@ class P3aTests(unittest.TestCase):
         imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
         imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
         self.assertEqual(target.adapter(users).get('owner-a'),self.users.get('owner-a'))
-        self.assertIsNotNone(target.adapter(users).authenticate('owner-a',PASSWORD))
+        self.assertFalse(hasattr(target.adapter(users),'authenticate'))
         for path in sources.values():self.assertTrue(Path(path).is_file())
         target.adapter(users).revoke_sessions('owner-a')
         with self.assertRaises(ValueError):imp.apply(p,factory=factory,approved_plan_digest=p.digest)
@@ -164,7 +168,7 @@ class P3aTests(unittest.TestCase):
         Path(sources['credentials']).write_text(json.dumps(documents['credentials']))
         imp.initialize_empty(dataset='account',factory=factory)
         target=AccountStore(factory=factory,project_api=EmptyProjects())
-        target.adapter(users).ensure_owner('different',plain=PASSWORD)
+        target.adapter(users).ensure_owner('different')
         with self.assertRaises(ValueError):imp.plan(dataset='account',sources=sources,factory=factory)
 
     def test_nonempty_exact_match_and_v1_permissions(self):
@@ -182,8 +186,9 @@ class P3aTests(unittest.TestCase):
         imp.apply(p,factory=factory,approved_plan_digest=p.digest)
         imp.verify(p,factory=factory)
 
-    def test_multiprocess_invite_permission_and_device_once(self):
-        invite=self.users.invite('member-a')['code'];self.race('invite',invite)
+    def test_multiprocess_identity_permission_and_device_once(self):
+        self.users.invite_identity('member-a','member-a@example.test')
+        self.race('identity','member-a@example.test')
         self.race('permission','')
         request=self.devices.start(agent='pi',machine_ref='machine://race',machine_label='race',
                                    code_challenge=devices._challenge(VERIFIER))
@@ -262,7 +267,7 @@ class P3aTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main([operation,*common,*flags]),0)
         self.assertEqual(factory.path.stat().st_mode & 0o777,0o600)
-        self.assertTrue(AccountStore(factory=factory).adapter(users).authenticate('owner-a',PASSWORD))
+        self.assertIsNotNone(AccountStore(factory=factory).adapter(users).get('owner-a'))
 
     def test_readonly_plan_source_and_schedule_rejections(self):
         source=self.root/'own.json';source.write_text('{"schema_version":1,"own":{"cron:a":"alice"}}')

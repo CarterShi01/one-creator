@@ -239,9 +239,6 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
     if (mode === "contract") {
       expectedTransport.push(expect.objectContaining({ method: "POST", path: `/api/projects/${project}/tasks`, status: 201 }));
     }
-    if (!process.env.OC_E2E_SESSION_TOKEN) {
-      expectedTransport.push(expect.objectContaining({ method: "POST", path: "/api/login", status: 200 }));
-    }
     expect(transport).toEqual(expect.arrayContaining(expectedTransport));
   } finally {
     await closeContext(recoveryContext);

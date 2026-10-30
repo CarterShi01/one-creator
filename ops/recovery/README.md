@@ -54,7 +54,7 @@ Ops 源丢失恢复 304 checks（Project/Goal owner 路由、binary、trash、�
 SSH **13 PASS / 46.132s** 使用 netns loopback 和临时 AsyncSSH 依赖，不是生产远端验证。
 其余回归及完整边界见[执行计划](../../docs/briefs/openviking-content-backup-parity-execution-plan.md)。
 B0/B1/B2/C1/C2 local-tested；generator、registry覆盖、SQL旧基线兼容已修复并验证。
-原full的Account匿名密码重置路由401阻塞仍保留，后续8组已独立通过，不声明全量PASS；
+2026-10-30 统一身份切换后，原 Account 匿名密码重置路由已退役；旧 full 记录不得继续作为当前门禁结论；
 最新分层结果见[本轮证据](../../docs/evidence/openviking-content-backup-parity-2026-09-18.md)。
 9/10、9/17 与早期 9/18 证据保留；未配置生产/keys、迁移、部署、删除真实数据或 commit/push。
 

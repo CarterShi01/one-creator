@@ -237,13 +237,13 @@ prompt/transcript 正文或未经裁剪的响应。截图如可能包含敏感�
 
 - 全部服务绑定 `127.0.0.1`，端口冲突直接失败；
 - 每次运行使用 `mkdtemp` 创建 `OC_STORAGE_ROOT`、`OC_PLATFORM_ROOT` 和临时 home；
-- 使用代码内明确标记的 synthetic user/password/session secret；不读取仓库 `.env`；
+- 使用代码内明确标记的 synthetic WorkOS assertion/Account session secret；不读取仓库 `.env`；
 - 子进程环境删除真实 Provider credential，并把已支持的 Provider endpoint 指向测试 wire；
 - stdout/stderr、timeline 与错误信息经过 secret-key/header 过滤；
 - 正常结束和信号中断都终止子进程并删除临时数据；失败 trace 位于 gitignored `output/`；
 - pre-commit/CI 扫描 E2E 改动，禁止疑似 bearer、cookie、API key 和本机真实 origin 进入版本库。
 
-`full` 只从进程环境或外部 secret store 取得凭据，优先使用短期 `OC_E2E_SESSION_TOKEN`，命令行和版本库配置
+`full` 只从进程环境或外部 secret store 取得短期 `OC_E2E_SESSION_TOKEN`；不接受用户名/密码回退，命令行和版本库配置
 不接受明文值。真实拓扑由显式 Host ID、Agent ID、Workspace、Project 和 Runner 注入，测试首先通过 Cockpit
 只读投影核对这些绑定。清理使用本次 run 唯一 label/ref，只处理由本次 Journey 创建的 Provider 资源；清理
 失败使测试失败并列出资源 ref，但不输出凭据。

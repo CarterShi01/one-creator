@@ -25,7 +25,7 @@ def main() -> None:
         account_store(Path(directory) / 'oc.db')
     ) as store:
         ledger = store.factory.path
-        users.ensure_owner('owner-a', plain='correct horse battery staple')
+        users.ensure_owner('owner-a')
         now = datetime(2026, 9, 5, tzinfo=timezone.utc)
         created = grants.start(
             agent="pi",

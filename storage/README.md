@@ -72,7 +72,7 @@ Desk metadata/trash 的导出前后 union。上游 tasks 漏项是在备份阶�
 最新已完成 **208 combined PASS / 126.344s**、真实 **4 unittest PASS / 241.453s**，
 其余 Ops/Storage/架构回归详见[执行计划](../docs/briefs/openviking-content-backup-parity-execution-plan.md)。
 B0/B1/B2/C1/C2 local-tested；generator/check、registry32与SQL旧基线兼容修复已验证，
-原full仍因Account匿名密码重置路由401失败；独立E2E/frontend旧门未重新通过，不声明全量PASS。
+2026-10-30 统一身份切换后，原 Account 匿名密码重置路由已退役；该旧 full 失败不再代表当前产品门禁。
 模型仅 loopback、无付费 tokens 或质量声明；无生产配置/keys、迁移、部署、真实数据删除或 commit/push。
 9/10、9/17 及早期 9/18 历史记录保留，本增量不将旧测试重标为本轮通过。
 

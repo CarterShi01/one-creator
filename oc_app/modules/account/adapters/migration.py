@@ -39,7 +39,7 @@ def convert(documents):
 							 (device,devices.SCHEMA,'authorizations')):
 		if not isinstance(doc, dict) or doc.get('schema') != schema or set(doc) != {'schema',key}:
 			fail()
-	result = {'oc_account_user': account['users'], 'oc_account_invite': account['invites'],
+	result = {'oc_account_user': account['users'],
 			  'oc_account_credential': credential['credentials'], 'oc_account_device': device['authorizations']}
 	for rows in result.values():
 		if not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows):
@@ -63,34 +63,9 @@ def convert(documents):
 			fail()
 		for key in ('created_at','activated_at','last_login_at'):
 			timestamp(row.get(key), optional=key!='created_at')
-		pw = row.get('password')
-		if pw is not None:
-			if not isinstance(pw,dict) or pw.get('algo') != 'scrypt':
-				fail()
-			if set(pw) != {'algo','salt','hash','n','r','p','dklen'}:
-				fail()
-			if any(type(pw.get(k)) is not int or pw[k]<=0 for k in ('n','r','p','dklen')):
-				fail()
-			try:
-				if not bytes.fromhex(pw['salt']) or len(bytes.fromhex(pw['hash'])) != pw['dklen']:
-					fail()
-			except (TypeError, ValueError):
-				fail()
-		if row.get('status') == 'active' and pw is None:
-			fail()
-	seen_invites, seen_hashes = set(), set()
-	for row in result['oc_account_invite']:
-		if set(row) != {'user_id','code_hash','issued_at','expires_at','used_at'}:
-			fail()
-		if row['user_id'] not in ids or row['user_id'] in seen_invites:
-			fail()
-		seen_invites.add(row['user_id'])
-		digest(row['code_hash'])
-		if row['code_hash'] in seen_hashes:
-			fail()
-		seen_hashes.add(row['code_hash'])
-		for key in ('issued_at','expires_at','used_at'):
-			timestamp(row[key], optional=key=='used_at')
+		# Historical imports may contain a password record, but account.v4 has no
+		# local authentication surface and never carries the record forward.
+		row.pop('password', None)
 	hashes, live = set(), set()
 	for row in result['oc_account_credential']:
 		allowed={'hash','label','owner','engine','kind','issued_at','expires_at','revoked','projects','last_seen','migrated'}

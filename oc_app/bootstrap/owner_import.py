@@ -43,7 +43,7 @@ def strict_json(data):
 def owner_contract(dataset):
     if dataset == 'account':
         from oc_app.modules.account.adapters.migration import convert
-        tables=('oc_account_user','oc_account_invite','oc_account_credential','oc_account_device')
+        tables=('oc_account_user','oc_account_credential','oc_account_device')
     elif dataset == 'schedule':
         from oc_app.modules.schedule.adapters.migration import convert
         tables=('oc_schedule_ownership',)

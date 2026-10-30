@@ -29,20 +29,18 @@ class Accounts:
         value = self.users.get(user_id)
         return None if value is None else dict(value)
 
-    def invite_account(self, user_id, display_name="", role="member", ttl_days=7):
+    def invite_identity_account(self, user_id, email, display_name="", role="member", ttl_days=7):
         user = {
             "id": user_id, "display_name": display_name, "role": role,
             "status": "invited", "permission_profile": "full-collaborator",
             "permission_overrides": {}, "permission_revision": 1,
         }
         self.users[user_id] = user
-        return {"ok": True, "code": "invite-bob", "user": dict(user)}
+        return {"ok": True, "email": email, "user": dict(user)}
 
-    def activate_account(self, code, password):
-        if code != "invite-bob":
-            return {"ok": False, "error": "invalid_invite"}
-        self.users["bob"]["status"] = "active"
-        return {"ok": True, "user": dict(self.users["bob"])}
+    def activate_identity(self, user_id):
+        self.users[user_id]["status"] = "active"
+        return {"ok": True, "user": dict(self.users[user_id])}
 
     def set_account_status(self, user_id, status):
         self.users[user_id]["status"] = status
@@ -83,12 +81,14 @@ def check() -> None:
             caller=lambda: manager, clock=lambda: NOW,
         )
 
-        invited = admin.invite_account("bob", "Bob")
-        assert invited["ok"] and invited["authorization"]["tenant_membership"]["status"] == "pending"
-        json.dumps(invited)
-        activated = admin.activate_account("invite-bob", "correct horse battery staple")
-        assert activated["ok"]
-        json.dumps(activated)
+        invited = accounts.invite_identity_account("bob", "bob@example.test", "Bob")
+        invited_projection = admin.reconcile_account(invited["user"])
+        assert invited_projection["tenant_membership"]["status"] == "pending"
+        json.dumps(invited_projection)
+        activated = accounts.activate_identity("bob")
+        activated_projection = admin.reconcile_account(activated["user"])
+        assert activated_projection["tenant_membership"]["status"] == "active"
+        json.dumps(activated_projection)
         membership = repository.membership("acme", "tenant://acme", "bob")
         assert membership.status == "active"
 
@@ -128,7 +128,7 @@ def check() -> None:
             caller=lambda: Caller("bob"), clock=lambda: NOW,
         )
         try:
-            denied.invite_account("carol")
+            denied.set_account_status("bob", "active")
         except PermissionError:
             pass
         else:
@@ -137,7 +137,7 @@ def check() -> None:
 
 def main() -> int:
     check()
-    print("OC tenant access administration: invite, activate, capabilities, suspend, and deny pass")
+    print("OC tenant access administration: identity invite, activation, capabilities, suspend, and deny pass")
     return 0
 
 

@@ -35,7 +35,7 @@ from deployment.ingress import existing_ingress_plan
 from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
-from deployment.owner import OwnerBootstrapError, execute_owner_link, owner_link_plan
+from deployment.owner import OwnerBootstrapError, execute_owner_identity, owner_identity_plan
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "command", choices=(
             "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
-            "owner-link", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
+            "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -111,6 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recovery-config", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
+    parser.add_argument("--owner-id")
+    parser.add_argument("--owner-email")
+    parser.add_argument("--owner-name", default="")
     parser.add_argument("--hostname")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
@@ -398,26 +401,33 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
-    if args.command == "owner-link":
-        if not args.endpoint:
-            parser.error("owner-link requires --endpoint")
+    if args.command == "owner-identity":
+        if not args.endpoint or not args.owner_id or not args.owner_email:
+            parser.error("owner-identity requires --endpoint, --owner-id and --owner-email")
         status = instance_status(instance_root)
         try:
-            document = owner_link_plan(instance_root, args.endpoint, status)
+            document = owner_identity_plan(
+                instance_root, args.endpoint, status,
+                user_id=args.owner_id, email=args.owner_email,
+                display_name=args.owner_name,
+            )
             if args.apply:
                 docker_name = shutil.which("docker")
                 if docker_name is None:
                     raise OwnerBootstrapError("docker-unavailable")
-                document = execute_owner_link(
+                document = execute_owner_identity(
                     instance_root,
                     args.endpoint,
                     status,
+                    user_id=args.owner_id,
+                    email=args.owner_email,
+                    display_name=args.owner_name,
                     docker=Path(docker_name),
                     apply=True,
                 )
         except (OwnerBootstrapError, RuntimeError, ValueError) as error:
             document = {
-                "schema": "contextoctopus.owner-link-result/1",
+                "schema": "contextoctopus.owner-identity-result/1",
                 "ok": False,
                 "reason": str(error),
             }

@@ -41,8 +41,8 @@ PowerShell 只承担宿主 adapter。
 
 - `curl -fsSL https://mcp.enjoyapier.cloud/oc | bash` 继续安装同一个 `oc`，随后进入浏览器授权。
 - `oc bootstrap --agent <name> --runtime <url>` 可用于已经安装的机器。
-- `OC_ACCOUNT_TOKEN` 或 `OC_USER` + `OC_PASSWORD` 的非交互入口保留给既有自动化和测试，不作为普通
-  用户说明，也不再要求人在 Agent 对话中输入密码。
+- `OC_ACCOUNT_TOKEN` 仅作为受控 operator/test 覆盖；普通用户始终走浏览器设备授权，不在 Agent
+  对话或环境变量中输入人类登录凭据。
 - `oc sync`、`oc doctor`、`oc connect`、`oc agent` 和旧的内部兼容入口不变。
 
 ## 架构归属

@@ -25,6 +25,7 @@ def registered_schemas():
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions
     from oc_app.modules.account.adapters.sql_store import identity_schema_contributions
+    from oc_app.modules.account.adapters.sql_store import passwordless_schema_contributions
     from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
     from oc_app.modules.message.adapters import schema_contributions as message_schemas
     # The registry order is an append-only production contract.  New owners
@@ -35,7 +36,8 @@ def registered_schemas():
             *account_schemas(), *schedule_schemas(), team[0], *usage_schemas(),
             *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
             *authorization_schemas(), *assistant_schemas(), project_tree_schema_contribution(),
-            *team[1:], *resident_schemas(), *identity_schema_contributions())
+            *team[1:], *resident_schemas(), *identity_schema_contributions(),
+            *passwordless_schema_contributions())
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

@@ -82,7 +82,7 @@
 | ID | Handbook 目标 | 当前事实 | 判断 | 修改方向 |
 | --- | --- | --- | --- | --- |
 | H01 | 首次登录后有连续 setup journey | 已有 Account → Machine → Project → Workspace 的 authority 投影与单一下一步 | candidate | Founder 验证首次与重登恢复 |
-| H02 | 首个 Owner 可安全从部署引导建立 | 已有 hash-only 安装授权、fragment 链接、Web 首建和永久关闭门 | candidate | Founder 在空库演练一次，确认 secret 不进日志/截图 |
+| H02 | 首个 Owner 可安全从部署引导建立 | 已有邮箱预授权、WorkOS 身份绑定和空库永久关闭门 | candidate | Founder 在空库演练一次，确认不创建本地密码 |
 | H03 | 机器接入后继续到 Project/Workspace | readiness 成功后可直接继续到 Project | candidate | 用真实新机器验证返回路径 |
 | H04 | Project 首页是一站式开始工作 | 已有 Start/Continue/Automate action rail，并单独投影“我的现场环境”与团队自动路线 | candidate | Founder 判断主次及两类 Workspace 是否清楚 |
 | H05 | 一次选择问清楚/现场做/自动做 | 已有统一 Start Work composer，共用一份意图输入 | candidate | 同一句意图复做三条线路 |
@@ -90,7 +90,7 @@
 | H07 | “今天”是行动入口 | 已重组为决定 / 继续 / 主线，resume 为有界只读投影 | candidate | 用真实 Session 检查排序与返回 |
 | H08 | Task → 开始工作自动带入完整 Context | Task 详情已有单一开始/继续动作并继承 Project 路线 | candidate | 退出重登后恢复同一 Session |
 | H09 | 自动配置是 Project 内三步向导 | Project 内已有 Workspace → 默认 Agent → 启用向导 | candidate | 验证每步预览、revision 与刷新 |
-| H10 | 密码重置和设备丢失有用户闭环 | 已有中性申请、Owner 预览签发、一次性 grant、改密撤销全部旧会话 | candidate | 两个浏览器验证旧 session 真正失效 |
+| H10 | 身份恢复和设备丢失有用户闭环 | WorkOS 负责登录恢复/MFA；Owner 保留会话、机器与程序凭据撤销 | candidate | 两个浏览器验证实例 session 真正失效 |
 | H11 | 材料落点由用途选择并完成一次单写入 | Task 结果已有六种用途选择器；仅 Notebook 能携带来源进入可提交表单，其余目标目前只导航到 owner 读页面 | partial / deferred | 本产品阶段不补其他 owner workflow；保留为后续阶段显式缺口，不用导航冒充完成 |
 | H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏只有一个“使用手册”，按 28 个 Surface 深链到同源 `/handbook/*.html`；18 份页面由本目录随同一 immutable release 生成，旧材料和 GitHub 不再承担产品入口，缺失章节返回 `404` | candidate | 在 Today、Project、Start Work、连接与运行中心抽查章节映射、章末下一步与返回 Cockpit |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
@@ -261,34 +261,24 @@ Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision �
 
 Founder 已裁决 H15 与 H11（Notebook 之外）不进入当前产品阶段。它们继续保留在理想 handbook 和覆盖表中，避免未来把缺口遗忘或误报为完成；但不再阻断本轮 H16 Review、实现提交或 system E2E 升级。
 
-### 当前 P3-H02/H10 候选体验（已发布到线上 Review revision）
+### 当前 P3-H02/H10 候选体验（统一身份终态）
 
-这两条不是登录页上的装饰入口，而是 Account authority 新增的完整安全协议。`account.v2` 只追加三张授权/申请表，不改写历史 20 条 migration；bootstrap 与 reset 明文只在签发响应出现一次，数据库持久化只保留 SHA-256 hash。
+Account 不再承担人类密码认证。WorkOS 负责 Google、邮箱验证码、MFA 与身份恢复；私有 Account 仍独立拥有成员、状态、角色、权限、会话 epoch、设备和程序凭据。`account.v4` 以追加迁移删除本地密码、邀请码和密码恢复表，历史 migration 校验和保持不变。
 
-- **H10 申请**：登录页“无法登录”只收账号 ID；已存在、未知、停用和格式错误均返回同一句中性结果。真实活动账号会在“系统 → 接入与权限 → 成员与权限”显示“请求恢复”。
-- **H10 签发**：Owner 先看到后果预览，再确认签发 30 分钟链接；新签发会立即作废同账号旧链接，但不提前踢掉当前会话。链接只保存在页面内存，关闭后无法回读。
-- **H10 完成**：重置 secret 放在 URL fragment，Cockpit 读取后立即清除；新密码成功落库时提升 session epoch、作废所有未完成 reset grant 和 request，并签发新浏览器会话。当前 Panel 同步清除本实例中该账号的身份缓存；其他实例最多遵循既有 60 秒撤销 SLA，Account authority 的下一次 token 校验则立即拒绝旧会话。停用账号不能靠改密恢复。
-- **H02 首建**：空 Account authority 由本机 operator 签发 15 分钟 install-session 链接；Web 收集账号 ID、显示名和密码，成功后建立唯一 Owner、写安全 receipt，并因账号数不再为零而永久关闭。失效、已用和已关闭统一显示不可用。
+- **H02 首建**：空 Account authority 由部署者运行 `owner-identity`，预授权首个 Owner 的账号 ID 与邮箱；浏览器从统一 `/api/auth/start` 登录，验证后的 issuer/subject 绑定到 Owner。首个账号存在后 bootstrap 永久关闭。
+- **成员邀请**：Owner 在“成员与权限”填写账号 ID、显示名和登录邮箱。系统只创建有时效的邮箱 claim，不生成邀请码或密码；成员首次通过 WorkOS 登录时完成绑定。
+- **H10 恢复**：登录恢复和 MFA 全部回到 WorkOS；实例 Owner 不接触身份密码，也没有第二套重置链接。
+- **H10 撤销**：Owner 继续保留停用账号、撤销全部实例会话、撤销机器和程序凭据的能力。身份提供商恢复不能绕过本地 suspended 状态、权限或 Project 范围。
 
-空库演练先完成显式 SQL 初始化/升级与 Account authority 激活，再在私有主机运行：
+Founder Review：
 
-```bash
-uv run python -m oc_app.modules.account.adapters.users \
-  --database /absolute/path/to/object.db \
-  bootstrap-link --cockpit-url http://127.0.0.1:4173/app
-```
-
-命令只把明文链接输出到当前终端，不写 `.env`。远程部署可以把 `--cockpit-url` 指向已审核的 HTTPS Cockpit；该 URL 的 fragment 不会随首次页面请求发送给 Web Server。
-
-Founder Review 分两段，且不要截取含 secret 的页面：
-
-1. 在空测试 authority 签发 bootstrap link；打开后确认地址栏 fragment 立即消失，建立首个 Owner 后刷新原链接显示关闭，并确认普通登录可用；
-2. 再次运行 `bootstrap-link`，确认返回 `bootstrap_closed`，不能建立第二个 Owner；
-3. 用 Partner 浏览器从一个 Project 深链打开“无法登录”，提交真实 ID；再提交一个不存在 ID，确认两次文案完全一致；
-4. 在 Owner 浏览器打开成员与权限，确认只有真实账号出现“请求恢复”；点“签发重置”，在确认前检查没有网络写入；
-5. 确认签发并通过独立渠道打开链接，设置新密码；确认仍回到原 Project 深链；
-6. 刷新同一 Panel 实例上的 Partner 旧浏览器，确认立即被要求重新登录；多 Panel 部署再确认其他实例不超过 60 秒撤销 SLA。旧密码、同一 reset link 和此前另签的一条 reset link 均不能再使用；
-7. 停用该 Partner 后重复签发/消费，确认密码恢复不会绕过停用状态。
+1. 在空测试 authority dry-run/apply `owner-identity`，确认结果只有预授权邮箱与统一登录地址，不含本地 secret；
+2. 用预授权邮箱登录，确认返回原深链并建立唯一 Owner；再次 bootstrap 必须返回 `bootstrap_closed`；
+3. Owner 邀请 Partner 邮箱，确认页面、响应、日志和 URL 均不出现邀请码或密码；
+4. Partner 用 Google 或邮箱验证码首次登录，确认状态由“等待首次登录”变为“使用中”，既有权限收窄保持不变；
+5. Owner 撤销 Partner 全部会话，确认旧浏览器立即失效，而其他成员不受影响；
+6. 停用 Partner 后重新完成 WorkOS 验证，确认仍被实例拒绝；恢复成员状态后才可进入；
+7. 验证 Cockpit → Omnigent OIDC handoff 复用同一已认证主体，不出现第二个登录页。
 
 ## 自动验证映射
 

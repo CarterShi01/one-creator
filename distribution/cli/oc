@@ -771,7 +771,7 @@ _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
 }
 
 cmd_bootstrap() {
-  local base user password account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
+  local base account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
   local selected_agent="" runtime_url="" defer_hand_adapter=0 machine_ref machine_label project_hint device_flow=1
   local connect_url saved_runtime runtime_config preserve_existing=0
   local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
@@ -811,7 +811,7 @@ cmd_bootstrap() {
     || { echo "✗ 等待中的连接包含无效机器身份；请重新执行 oc bootstrap" >&2; return 1; }
   machine_slug="${machine_ref#machine://}"
   account_token="${OC_ACCOUNT_TOKEN:-}"
-  if [ -z "$authorization_code" ] && { [ -n "$account_token" ] || [ -n "${OC_USER:-}" ] || [ -n "${OC_PASSWORD:-}" ]; }; then
+  if [ -z "$authorization_code" ] && [ -n "$account_token" ]; then
     device_flow=0
   fi
   if [ "$device_flow" = 1 ]; then
@@ -849,18 +849,6 @@ cmd_bootstrap() {
     [ -n "$principal_id" ] && [ -n "$client_token" ] && [ -n "$client_label" ] \
       || { echo "✗ OC 没有返回完整的本机身份" >&2; return 1; }
     account_token="$client_token"
-  elif [ -z "$account_token" ]; then
-    user="${OC_USER:-}"; password="${OC_PASSWORD:-}"
-    [ -n "$user" ] && [ -n "$password" ] || {
-      echo "✗ 非交互账号登录必须同时设置 OC_USER 和 OC_PASSWORD" >&2; return 64; }
-    OC_BOOT_USER="$user" OC_BOOT_PASSWORD="$password" python3 -c \
-      'import json,os;print(json.dumps({"user_id":os.environ["OC_BOOT_USER"],"password":os.environ["OC_BOOT_PASSWORD"]}))' \
-      > "$tmp/login.json"
-    curl -fsS -H 'Content-Type: application/json' -d @"$tmp/login.json" \
-      "$base/v1/account/authenticate" -o "$tmp/login-response.json" \
-      || { echo "✗ OC 登录失败"; return 1; }
-    account_token="$(_json_value session_token < "$tmp/login-response.json")"
-    [ -n "$account_token" ] || { echo "✗ OC 登录未返回 session"; return 1; }
   fi
   OC_TOKEN="$account_token"; export OC_TOKEN
   if [ "$device_flow" = 0 ]; then
@@ -957,7 +945,6 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
 path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-credentials/1",
     "credentials":rows},indent=2,sort_keys=True)+"\n");os.chmod(path,0o600)
 PY
-  unset password OC_PASSWORD
   if [ -n "$runtime_url" ]; then
     connect_url="$runtime_url"
     runtime_config="${OC_OMNIGENT_HOST_CONFIG:-$HOME/.oc/client/components/omnigent-host/config.json}"

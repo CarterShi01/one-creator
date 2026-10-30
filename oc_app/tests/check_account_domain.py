@@ -23,7 +23,7 @@ async def check() -> None:
         prior = os.environ.get("OC_PLATFORM_ROOT")
         os.environ["OC_PLATFORM_ROOT"] = directory
         try:
-            assert users.ensure_owner("carter", plain="correct horse battery staple")["ok"]
+            assert users.ensure_owner("carter")["ok"]
             channels = OneCreatorChannels(
                 principal="carter", founder=True,
                 goal_db_path=Path(directory) / "object.db",
@@ -37,11 +37,13 @@ async def check() -> None:
             catalog = await api.invoke_read_only("account/permission-catalog")
             assert catalog["catalog"]["version"] == 2
             assert len(catalog["catalog"]["permissions"]) == 9
-            auth = await api.invoke_read_only("account/authenticate-account", {"user_id": "carter", "password": "correct horse battery staple"})
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
-            assert auth["ok"] and auth["account"]["id"] == "carter" and epoch["epoch"] == 1
-            invited = await api.invoke("account/invite-account", {"user_id": "li-hua", "display_name": "Li Hua"})
-            assert invited["ok"] and invited.get("code") and invited["user"]["status"] == "invited"
+            assert epoch["epoch"] == 1
+            invited = await api.invoke("account/invite-identity-account", {
+                "user_id": "li-hua", "email": "li-hua@example.test", "display_name": "Li Hua",
+            })
+            assert invited["ok"] and invited["email"] == "li-hua@example.test"
+            assert invited["user"]["status"] == "invited"
             assert "account.manage" not in invited["user"]["effective_permissions"]
             permissions = await api.invoke_read_only(
                 "account/get-account-permissions", {"user_id": "li-hua"}

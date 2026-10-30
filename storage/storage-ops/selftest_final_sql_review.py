@@ -129,7 +129,7 @@ class ReviewTests(unittest.TestCase):
                 imp.activate(p, factory=factory, approved_plan_digest=p.digest, writers_frozen=True)
         with factory.read() as c: self.assertEqual(c.execute('SELECT state FROM oc_account_authority').fetchone()[0], 'verified')
         imp.activate(p, factory=factory, approved_plan_digest=p.digest, writers_frozen=True)
-        AccountStore(factory=factory).adapter(users).ensure_owner('owner-a', plain='temporary password')
+        AccountStore(factory=factory).adapter(users).ensure_owner('owner-a')
         with self.assertRaises(ValueError): imp.activate(p, factory=factory, approved_plan_digest=p.digest, writers_frozen=True)
 
     def test_lifecycle_unsupported_fails_before_creation(self):

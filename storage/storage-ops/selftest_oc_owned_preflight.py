@@ -72,18 +72,20 @@ class PreflightTests(unittest.TestCase):
         tables.update(team_created - team_dropped)
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", usage_sql))
         self.assertEqual(declared, tables)
-        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 8
+        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 6
         # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
         # cutover marker; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 46)
-        self.assertEqual(len(declared), 46)
+        self.assertEqual(len(tables), 44)
+        self.assertEqual(len(declared), 44)
 
-    def test_account_recovery_keeps_original_rows_in_shared_sqlite_backup(self):
+    def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")
-        self.assertTrue({"oc_account_bootstrap_grant", "oc_account_password_reset_grant",
-                         "oc_account_password_reset_request"} <= set(account["schema_or_format"]))
+        self.assertEqual(set(account["schema_or_format"]), {
+            "oc_account_authority", "oc_account_user", "oc_account_identity",
+            "oc_account_identity_claim", "oc_account_credential", "oc_account_device",
+        })
         self.assertEqual(account["owner"], "account")
-        self.assertEqual(account["sensitivity"], "credential-digests")
+        self.assertEqual(account["sensitivity"], "identity-metadata-and-credential-digests")
         self.assertEqual(account["backup_recipe"], "sqlite")
         self.assertEqual(account["resource_ids"], ["store:oc.object-db"])
         for access in ("readers", "writers"):

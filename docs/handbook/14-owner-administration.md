@@ -4,31 +4,37 @@
 
 ## 建立第一个 Owner
 
-理想部署首次启动时，如果 Account authority 中没有用户，安装者得到一个短期、单次使用的本机 bootstrap URL：
+部署首次启动时，如果 Account authority 中没有用户，安装者在私有主机预授权首个 Owner 的已验证邮箱：
 
-1. URL 只绑定 loopback 或明确的安装会话，并在短时间后失效；
-2. 创建第一个 Owner 的账号 ID、显示名和密码，并原子建立默认 Tenant、Owner 成员关系与个人 ResourceScope；
-3. 成功后 bootstrap 面永久关闭；
-4. 生成 audit receipt，不记录密码或明文 bootstrap secret。
+1. 创建第一个 Owner 的账号 ID、显示名、邮箱预授权，并原子建立默认 Tenant、Owner 成员关系与个人 ResourceScope；
+2. 安装者打开实例的统一登录入口，用该邮箱的 Google 账号或邮箱验证码验证；
+3. 首次验证把 WorkOS subject 绑定到本地 Owner；建成首个账号后 bootstrap 永久关闭；
+4. 全程不创建本地密码，也不生成可复制的登录 secret。
 
-完成显式 SQL 初始化/升级与 Account authority 激活后，只在私有主机签发安装链接：
+使用统一部署工具时，先 dry-run，再显式应用：
 
 ```bash
-uv run python -m oc_app.modules.account.adapters.users \
-  --database /absolute/path/to/object.db \
-  bootstrap-link --cockpit-url http://127.0.0.1:4173/app
+python -m deployment.contextoctopus owner-identity \
+  --instance-root /absolute/path/to/instance \
+  --endpoint http://127.0.0.1:8787 \
+  --owner-id founder --owner-email founder@example.com --owner-name Founder
+
+python -m deployment.contextoctopus owner-identity \
+  --instance-root /absolute/path/to/instance \
+  --endpoint http://127.0.0.1:8787 \
+  --owner-id founder --owner-email founder@example.com --owner-name Founder --apply
 ```
 
-打开链接后，地址栏中的 bootstrap fragment 会立即被清除；在 Cockpit 输入首个 Owner 的账号 ID、显示名和密码。命令输出和浏览器中的链接都视为一次性 secret，不截图、不写 `.env`。远程部署只能改用已审核的 HTTPS Cockpit URL。首个账号建立后，再签发会明确返回 `bootstrap_closed`。
+应用结果给出 `/api/auth/start` 登录地址。远程部署只能使用已审核的 HTTPS Cockpit origin。首个账号建立后，再次 bootstrap 会明确返回 `bootstrap_closed`。
 
 ## 邀请成员
 
 1. 打开“系统 → 接入与权限 → 成员与权限”。
-2. 输入稳定账号 ID 和显示名称。
-3. 选择“生成一次性邀请码”。
+2. 输入稳定账号 ID、显示名称和该成员用于 WorkOS 的登录邮箱。
+3. 选择“授权邮箱”。
 4. 选择 Tenant 角色与能力 profile；只有职责明确不需要某项高风险能力时，才在同一屏关闭对应权限。
-5. 通过独立安全渠道发送邀请链接；不要放入群聊、Issue、仓库或日志。
-6. 关闭邀请码后无法再次读取。未激活或已过期时重新签发会使旧码失效。
+5. 通知成员从官网或实例的统一登录入口继续；不需要发送邀请码或密码。
+6. 未登录或预授权已过期时，重新授权同一邮箱会替换旧 claim。
 
 新成员激活后只有自己的个人数据和 Tenant 角色允许的组织能力，不会自动看到任何 Project。拥有目标 Project `owner` 角色的成员必须在同一页面显式授予 Project 角色；Tenant Owner 也不会仅凭组织角色越过 Project 边界。未授权 Project 不会出现在列表、搜索、深链或执行上下文中。
 
@@ -50,8 +56,7 @@ uv run python -m oc_app.modules.account.adapters.users \
 
 - **停用**：阻止账号登录和调用，并使现有 session epoch 失效；不删除成果与审计。
 - **恢复**：重新允许登录，不自动恢复已经撤销的机器/程序凭据。
-- **撤销全部会话**：用于密码泄露或设备丢失，不影响其他用户。
-- **密码重置**：签发一次性重置链接；设置新密码时同时撤销旧会话。当前 Panel 会立即清除本实例中该账号的身份缓存；其他 Panel 实例最多在既有 60 秒撤销窗口后退出，但旧 token 对 Account authority 的下一次校验会立即失败。
+- **撤销全部会话**：用于身份泄露或设备丢失，不影响其他用户。旧 token 对 Account authority 的下一次校验会立即失败；WorkOS 侧的账号恢复和 MFA 仍由身份提供商负责。
 
 离职标准顺序：停用账号 → 撤销全部会话 → 撤销该账号机器/程序凭据 → 检查并移交其 Project owner 职责与未完成 Task → 保留审计。停用会立即使所有 ResourceScope 访问失效；Project 成员记录可在交接确认后移除，不作为停用生效的前提。
 
@@ -75,13 +80,13 @@ uv run python -m oc_app.modules.account.adapters.users \
 
 ## 完成标准
 
-- 邀请、激活、停用、恢复、改权和撤销都可从 Cockpit 完成并有 receipt。
-- 一次性秘密关闭后无法回读，存储中只保留 hash/ledger。
+- 邮箱邀请、首次身份绑定、停用、恢复、改权和撤销形成闭环并有 receipt。
+- Account 存储 WorkOS issuer/subject 映射，不存储本地密码。
 - 一个成员的撤销不会使其他成员退出。
 - 账号认证、Tenant/能力授权、Project 数据范围和个人数据边界清楚。
 
 ## 下一步
 
-- **推荐**：新成员收到邀请后从[账号激活](01-account.md)开始，再[接入自己的机器](02-connect-machine.md)；Owner 不代替成员完成这两步。
+- **推荐**：新成员收到通知后从[首次登录](01-account.md)开始，再[接入自己的机器](02-connect-machine.md)；Owner 不代替成员完成这两步。
 - 完成管理动作后回到[“今天”](06-daily-loop.md)，账号台账不应成为日常工作首页。
 - 若本次动作源于泄露或离职，按[诊断、恢复与安全退出](13-recovery.md)复核机器、程序凭据和未完成交接。

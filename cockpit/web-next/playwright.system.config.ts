@@ -23,9 +23,8 @@ if (browserName !== "chromium" && browserName !== "firefox") {
 if (mode === "full" && !process.env.OC_E2E_COCKPIT_ORIGIN) {
   throw new Error("full mode requires OC_E2E_COCKPIT_ORIGIN");
 }
-if (mode === "full" && !process.env.OC_E2E_SESSION_TOKEN
-    && (!process.env.OC_E2E_USER || !process.env.OC_E2E_PASSWORD)) {
-  throw new Error("full mode requires OC_E2E_SESSION_TOKEN or OC_E2E_USER plus OC_E2E_PASSWORD");
+if (mode === "full" && !process.env.OC_E2E_SESSION_TOKEN) {
+  throw new Error("full mode requires a pre-issued WorkOS-backed OC_E2E_SESSION_TOKEN");
 }
 if (mode === "full" && !process.env.OC_E2E_PROJECT) {
   throw new Error("full mode requires OC_E2E_PROJECT");

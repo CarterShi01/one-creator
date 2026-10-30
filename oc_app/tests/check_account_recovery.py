@@ -1,69 +1,93 @@
-"""Account recovery and first-Owner grants are single-use, hash-only authorities."""
+"""The Account authority is identity-only while invitation remains intact."""
 
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
 
+from oc_app.bootstrap.owner_import import initialize_empty
+from oc_app.bootstrap.storage import registered_schemas, storage_runtime
 from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters.sql_store import AccountStore
 from oc_app.tests.account_sql_fixture import account_store, bind
+from storage.api import StorageRuntime
 
 
-PASSWORD = "correct horse battery staple"
-NEW_PASSWORD = "new correct horse battery staple"
+RETIRED_OPERATIONS = (
+    "activate",
+    "authenticate",
+    "issue_owner_bootstrap",
+    "owner_bootstrap_status",
+    "activate_owner_bootstrap",
+    "request_password_reset",
+    "pending_password_resets",
+    "issue_password_reset",
+    "reset_password",
+)
 
 
 def check() -> None:
-    assert users._bootstrap_link(
-        "https://octopus.example/app/", "oc_bootstrap_fixture",
-    ) == "https://octopus.example/app#bootstrap=oc_bootstrap_fixture"
-    with tempfile.TemporaryDirectory(prefix="oc-account-recovery-") as directory:
+    assert all(not hasattr(users, name) for name in RETIRED_OPERATIONS)
+    with tempfile.TemporaryDirectory(prefix="oc-account-identity-only-") as directory:
         store = account_store(Path(directory) / "object.db")
         with bind(store):
-            bootstrap = users.issue_owner_bootstrap(15)
-            assert bootstrap["ok"] and bootstrap["code"].startswith("oc_bootstrap_")
-            assert users.owner_bootstrap_status(bootstrap["code"])["state"] == "available"
-            created = users.activate_owner_bootstrap(
-                bootstrap["code"], "owner-a", "Owner A", PASSWORD,
+            owner = users.bootstrap_identity_owner(
+                "owner-a", "owner@example.test", "Owner A",
             )
-            assert created["ok"] and created["user"]["role"] == "owner"
-            assert users.owner_bootstrap_status(bootstrap["code"])["state"] == "closed"
-            assert users.issue_owner_bootstrap()["error"] == "bootstrap_closed"
-
-            invited = users.invite("member-a")
-            assert users.activate(invited["code"], PASSWORD)["ok"]
-            unknown = users.request_password_reset("missing-user")
-            known = users.request_password_reset("member-a")
-            assert unknown == known == {"ok": True, "accepted": True}
-            pending = users.pending_password_resets()["requests"]
-            assert [row["user_id"] for row in pending] == ["member-a"]
-
-            first = users.issue_password_reset("member-a", issued_by="owner-a")
-            second = users.issue_password_reset("member-a", issued_by="owner-a")
-            assert first["ok"] and second["ok"] and first["code"] != second["code"]
-            assert users.reset_password(first["code"], NEW_PASSWORD)["error"] == "invalid_reset"
-            before_epoch = users.session_epoch("member-a")
-            changed = users.reset_password(second["code"], NEW_PASSWORD)
-            assert changed["ok"] and changed["user"]["session_epoch"] == before_epoch + 1
-            assert users.authenticate("member-a", PASSWORD) is None
-            assert users.authenticate("member-a", NEW_PASSWORD)["id"] == "member-a"
-            assert users.reset_password(second["code"], NEW_PASSWORD)["error"] == "invalid_reset"
-            assert users.pending_password_resets()["requests"] == []
+            assert owner["ok"] and owner["user"]["role"] == "owner"
+            invited = users.invite_identity(
+                "member-a", "member@example.test", "Member A",
+            )
+            assert invited["ok"] and invited["user"]["status"] == "invited"
+            admitted = users.authenticate_identity(
+                "https://api.workos.com", "workos-member-a",
+                "member@example.test", "Member A",
+            )
+            assert admitted["ok"] and admitted["account"]["status"] == "active"
 
         with store.factory.read() as connection:
-            payload = "\n".join(
-                str(tuple(row)) for table in (
-                    "oc_account_bootstrap_grant",
-                    "oc_account_password_reset_grant",
-                ) for row in connection.execute(f"SELECT * FROM {table}")
-            )
-            assert bootstrap["code"] not in payload
-            assert first["code"] not in payload and second["code"] not in payload
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_schema WHERE type='table'"
+                )
+            }
+            assert not tables.intersection({
+                "oc_account_invite",
+                "oc_account_password_reset_request",
+                "oc_account_password_reset_grant",
+                "oc_account_bootstrap_grant",
+            })
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(oc_account_user)")
+            }
+            assert not any(column.startswith("password_") for column in columns)
+
+
+def check_upgrade_revokes_pre_cutover_sessions() -> None:
+    with tempfile.TemporaryDirectory(prefix="oc-account-v4-upgrade-") as directory:
+        path = Path(directory) / "object.db"
+        legacy = StorageRuntime(path=path, migrations=registered_schemas()[:-1])
+        legacy.initialize()
+        initialize_empty(dataset="account", factory=legacy.relational)
+        with bind(AccountStore(factory=legacy.relational)):
+            assert users.ensure_owner("owner-a")["user"]["session_epoch"] == 1
+
+        storage_runtime(path).upgrade()
+        with storage_runtime(path).relational.read() as connection:
+            epoch = connection.execute(
+                "SELECT session_epoch FROM oc_account_user WHERE id='owner-a'"
+            ).fetchone()[0]
+            assert epoch == 2
+            applied = connection.execute(
+                "SELECT result FROM oc_storage_migration WHERE migration_id='account.v4'"
+            ).fetchone()[0]
+            assert applied == "applied"
 
 
 def main() -> int:
     check()
-    print("oc_app Account recovery: bootstrap/reset hash-only lifecycle passes")
+    check_upgrade_revokes_pre_cutover_sessions()
+    print("oc_app Account: identity-only authentication and email invitation pass")
     return 0
 
 

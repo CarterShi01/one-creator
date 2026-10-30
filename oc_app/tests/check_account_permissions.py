@@ -81,15 +81,17 @@ def check_store_boundaries() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-permission-store-") as directory:
         store = account_store(Path(directory) / 'oc.db')
         with bind(store):
-            users.ensure_owner("owner-a", plain="correct horse battery staple")
+            users.ensure_owner("owner-a")
             try:
-                users.invite("owner-b", role="owner")
+                users.invite_identity(
+                    "owner-b", "owner-b@example.test", role="owner",
+                )
             except users.UserStoreError as error:
                 assert str(error) == "owner_role_is_not_delegable"
             else:
                 raise AssertionError("normal invitation delegated account.manage")
 
-            users.invite("member-a")
+            users.invite_identity("member-a", "member-a@example.test")
             try:
                 users.set_permissions(
                     "member-a", FULL_COLLABORATOR, {"assistant.use": False}, None,

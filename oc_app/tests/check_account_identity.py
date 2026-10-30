@@ -65,7 +65,7 @@ def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-account-identity-") as directory:
         store = account_store(Path(directory) / "object.db")
         with bind(store):
-            users.ensure_owner("owner-a", plain="correct horse battery staple")
+            users.ensure_owner("owner-a")
             unlinked = users.authenticate_identity(
                 "https://api.workos.com/", "user_01M66TESTSUBJECT",
                 "owner@example.com", "Owner Example",
@@ -141,7 +141,7 @@ def check() -> None:
         )
         initialize_empty(dataset="account", factory=runtime.relational)
         with bind_store(AccountStore(factory=runtime.relational)):
-            users.ensure_owner("owner-cli", plain="correct horse battery staple")
+            users.ensure_owner("owner-cli")
         with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(root)}):
             assert users._main([
                 "--database", str(runtime.relational.path),

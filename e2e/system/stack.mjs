@@ -1266,9 +1266,6 @@ try {
       OC_PANEL_HOST: "127.0.0.1",
       OC_PANEL_PORT: String(ports.panel),
       OC_COOKIE_SECURE: "0",
-      OC_LOGIN_USER: "",
-      OC_LOGIN_PASSWORD: "",
-      OC_PARTNER_USERS: "[]",
       OC_ACCESS_TOKENS: "",
     }),
   });

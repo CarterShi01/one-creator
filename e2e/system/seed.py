@@ -37,7 +37,6 @@ from hands.control.domain import RuntimeHostLink
 
 
 FIXTURE_USER = "e2e-owner"
-FIXTURE_PASSWORD = "local-system-fixture-password"
 FIXTURE_PROJECT = "system-e2e"
 FIXTURE_TENANT = "oc"
 
@@ -74,7 +73,6 @@ def seed(root: Path) -> None:
     result = account_store.adapter(users).ensure_owner(
         FIXTURE_USER,
         display_name="System E2E Owner",
-        plain=FIXTURE_PASSWORD,
     )
     if result.get("ok") is not True:
         raise RuntimeError("could not seed isolated owner")

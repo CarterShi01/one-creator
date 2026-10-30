@@ -1,12 +1,12 @@
 {
-  "content_digest": "sha256:10a5a33d6fa7380b4269bd67e58aac37f5c37212816b09613b6094db313be24e",
+  "content_digest": "sha256:6992295b3d956795494d30f471fb0c98af71a423747634a9f967b8dc188511bf",
   "schema": "oc.mcp-role-map/1",
   "surfaces": [
     {
       "counts": {
         "role": 82,
         "skill": 63,
-        "tool": 368
+        "tool": 365
       },
       "endpoint": ":8932 /mcp",
       "execution": "runtime",
@@ -13226,29 +13226,6 @@
               "uses": []
             },
             {
-              "description": "Verify one platform account password and return its public account fact.",
-              "input_schema": {
-                "properties": {
-                  "password": {
-                    "type": "string"
-                  },
-                  "user_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "user_id",
-                  "password"
-                ],
-                "type": "object"
-              },
-              "kind": "tool",
-              "name": "authenticate-account",
-              "read_only": true,
-              "ref": "account/authenticate-account",
-              "uses": []
-            },
-            {
               "description": "Read a platform account session epoch; unknown or inactive accounts return epoch zero.",
               "input_schema": {
                 "properties": {
@@ -13292,11 +13269,14 @@
               "uses": []
             },
             {
-              "description": "Create or resend a one-time platform account invite.",
+              "description": "Invite a member by pre-authorizing their verified WorkOS email.",
               "input_schema": {
                 "properties": {
                   "display_name": {
                     "default": "",
+                    "type": "string"
+                  },
+                  "email": {
                     "type": "string"
                   },
                   "role": {
@@ -13312,14 +13292,15 @@
                   }
                 },
                 "required": [
-                  "user_id"
+                  "user_id",
+                  "email"
                 ],
                 "type": "object"
               },
               "kind": "tool",
-              "name": "invite-account",
+              "name": "invite-identity-account",
               "read_only": false,
-              "ref": "account/invite-account",
+              "ref": "account/invite-identity-account",
               "uses": []
             },
             {
@@ -13362,41 +13343,6 @@
               "name": "revoke-account-sessions",
               "read_only": false,
               "ref": "account/revoke-account-sessions",
-              "uses": []
-            },
-            {
-              "description": "List unexpired password-reset requests for account administration.",
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "kind": "tool",
-              "name": "pending-password-resets",
-              "read_only": true,
-              "ref": "account/pending-password-resets",
-              "uses": []
-            },
-            {
-              "description": "Issue a one-time password-reset grant for an active account.",
-              "input_schema": {
-                "properties": {
-                  "ttl_minutes": {
-                    "default": 30,
-                    "type": "integer"
-                  },
-                  "user_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "user_id"
-                ],
-                "type": "object"
-              },
-              "kind": "tool",
-              "name": "issue-password-reset",
-              "read_only": false,
-              "ref": "account/issue-password-reset",
               "uses": []
             },
             {

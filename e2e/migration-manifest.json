@@ -27,7 +27,7 @@
       "id": "J01",
       "state": "covered",
       "spec": "cockpit/web-next/e2e-system/journeys/account/admission-lifecycle.spec.ts",
-      "invariants": ["wrong password fails closed", "successful login restores the requested deep link", "logout survives reload", "the Persona can reauthenticate"],
+      "invariants": ["uninvited identity fails closed", "WorkOS-backed login restores the requested deep link", "logout survives reload", "the Persona can reauthenticate through the universal identity entry"],
       "pending": ["connection-loss recovery", "Workbench OIDC"],
       "absorbs": ["legacy:partner-account", "legacy:system-navigation", "legacy:workbench-sso"]
     }

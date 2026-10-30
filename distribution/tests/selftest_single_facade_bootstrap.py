@@ -17,11 +17,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters.session_tokens import issue as issue_account_session
 
 
 ROOT = Path(__file__).resolve().parents[2]
 SECRET = "single-facade-bootstrap-secret-with-more-than-32-bytes"
-PASSWORD = "correct horse battery staple"
 
 
 def port() -> int:
@@ -66,7 +66,8 @@ def main() -> int:
         isolated_path = os.pathsep.join((str(binary), str(Path(curl).parent), "/usr/bin", "/bin"))
 
         with bind(store):
-            users.ensure_owner("owner-bootstrap", plain=PASSWORD)
+            owner = users.ensure_owner("owner-bootstrap")["user"]
+        account_token = issue_account_session(owner, secret=SECRET, ttl_seconds=3600)
         from oc_app.bootstrap.authorization_cutover import execute_authorization_cutover
         cutover = execute_authorization_cutover(
             "plan", database=str(database), tenant_id="oc",
@@ -119,10 +120,12 @@ def main() -> int:
                 "HOME": str(home),
                 "PATH": isolated_path,
                 "CODEX_HOME": str(home / ".codex"),
-                "OC_USER": "owner-bootstrap", "OC_PASSWORD": PASSWORD,
+                # Operator-provided identity session exercises the non-browser
+                # bootstrap override. Normal users take the device flow below.
+                "OC_ACCOUNT_TOKEN": account_token,
                 "OC_HAND": "cc", "CLAUDE_CONFIG_DIR": str(home / ".claude"),
             }
-            for name in ("OC_TOKEN", "OC_ACCOUNT_TOKEN", "OC_APP_BASE_URL", "OC_CLIENT_HOME"):
+            for name in ("OC_TOKEN", "OC_APP_BASE_URL", "OC_CLIENT_HOME"):
                 client_env.pop(name, None)
             bootstrap = subprocess.run(
                 ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash"],
@@ -170,7 +173,7 @@ def main() -> int:
             }
             for name in (
                 "OC_TOKEN", "OC_ACCOUNT_TOKEN", "OC_APP_BASE_URL", "OC_CLIENT_HOME",
-                "OC_USER", "OC_PASSWORD", "OC_HAND",
+                "OC_HAND",
             ):
                 agent_env.pop(name, None)
             messages = [
@@ -393,7 +396,7 @@ def main() -> int:
                 "HOME": str(device_home),
                 "OC_HAND": "",
             }
-            for name in ("OC_USER", "OC_PASSWORD", "OC_ACCOUNT_TOKEN", "OC_TOKEN"):
+            for name in ("OC_ACCOUNT_TOKEN", "OC_TOKEN"):
                 device_env.pop(name, None)
             device_start = subprocess.run(
                 ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi --runtime https://runtime.example.test"],
@@ -413,16 +416,6 @@ def main() -> int:
                     break
                 time.sleep(0.1)
             assert pending is not None, "native Agent did not start a device authorization"
-            login_request = urllib.request.Request(
-                base + "/v1/account/authenticate",
-                data=json.dumps({
-                    "user_id": "owner-bootstrap", "password": PASSWORD,
-                }).encode(),
-                headers={"Content-Type": "application/json"},
-            )
-            account_token = json.loads(
-                urllib.request.urlopen(login_request, timeout=5).read()
-            )["session_token"]
             approve_request = urllib.request.Request(
                 base + "/v1/account/device-authorizations/" + pending["user_code"],
                 method="POST", data=b"{}",

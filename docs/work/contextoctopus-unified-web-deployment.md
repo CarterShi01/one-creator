@@ -94,7 +94,8 @@ them.
 | `/contextoctopus/...` | Website | Compatibility document and isolated assets |
 | `/app` | Cockpit | Admission or resumed application |
 | `/?v=...` | Cockpit | Historical desktop deep links preserved |
-| `/#reset=...` | Website then Cockpit | Client migrates to `/app`; recovery form preserves the token |
+| `/api/auth/start?return_to=...` | Panel / WorkOS | Validated same-origin deep link enters the sole human login flow |
+| `/api/auth/callback` | Panel / WorkOS | Verified identity becomes an Account session; no local password route |
 | `/m` and `/m/...` | Cockpit | Existing mobile/PWA surface |
 | `/setup` | Cockpit edge | Existing connection setup |
 | `/handbook/...` | Cockpit | Existing handbook |

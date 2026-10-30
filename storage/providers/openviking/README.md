@@ -287,7 +287,7 @@ create-only 续传、hash 冲突、unknown 默认不清除、越界/隐藏/trash
    （含 Project/Goal owner 路由、binary、trash、保留名称 raw），七来源迁移，原 content 14 scenarios + HTTP 5。
 - 模型仅 loopback、无付费 tokens，不证明语义质量或生产 ACL。既有 Ops/SSH/Storage 回归明细见
    [计划增量结果](../../../docs/briefs/openviking-content-backup-parity-execution-plan.md#8-实施进度)。
-- B0/B1/B2/C1/C2 local-tested；generator/check与registry32已通过。原full受Account匿名密码重置路由401阻塞，
+- B0/B1/B2/C1/C2 local-tested；generator/check与registry32已通过。2026-10-30 后 Account 匿名密码重置路由已退役，
    后续8组独立通过，不合称full通过；详见[本轮证据](../../../docs/evidence/openviking-content-backup-parity-2026-09-18.md)。
    SQL baseline/registry已修复验证；独立E2E/frontend旧门未重新通过，不声明全量PASS。
    下方早期 9/18 与 9/17 结果原样保留，不重标为本批结果。

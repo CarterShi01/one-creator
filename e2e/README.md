@@ -37,8 +37,8 @@ bash e2e/run.sh review
 ```
 
 这些是验收环境的一次性维护绑定，不是日常命令参数。`release` 和 `review` 必须使用将亲自体验结果的同一
-Founder browser Session；runner 会请求 `/api/me` 并拒绝非 `founder` principal。`OC_E2E_USER` +
-`OC_E2E_PASSWORD` 只保留给迁移期维护者执行旧 `full`，不能替代公开线上动作。J11/J12 还要求仅在进程环境注入：
+Founder browser Session；runner 会请求 `/api/me` 并拒绝非 `founder` principal。系统 E2E 不接受账号密码或
+本地登录回退；`OC_E2E_SESSION_TOKEN` 必须来自已经完成 WorkOS 登录的短期 Account Session。J11/J12 还要求仅在进程环境注入：
 `OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
 `OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
 北京 Pi、新加坡 Pi Session 和两条真实自动 Task；任一落点不符、模型回执不符或 token 为零都会失败。

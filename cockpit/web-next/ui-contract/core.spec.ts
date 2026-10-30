@@ -18,15 +18,12 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
-import { APP_HOME_PATH, PRODUCT_NAME, admissionHref } from "../src/platform/product-entry";
+import { APP_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
 
 test("the product entry keeps public root and Cockpit home distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
   expect(APP_HOME_PATH).toBe("/app");
   expect(canonicalizeRoute(APP_HOME_PATH).href).toBe(APP_HOME_PATH);
-  expect(admissionHref("reset", "secret value", "https://oc.example.test")).toBe(
-    "https://oc.example.test/app#reset=secret+value",
-  );
 });
 
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
@@ -227,10 +224,6 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
     login_required: true, authed, user: authed ? "founder" : null,
     principal: authed ? { kind: "founder", id: "founder" } : null,
   } }));
-  await page.route("**/api/login", async (route) => {
-    authed = true;
-    await route.fulfill({ json: { ok: true, user: "founder", principal: { kind: "founder", id: "founder" } } });
-  });
   await page.route("**/api/device-authorizations/ABCD-EFGH", async (route) => {
     const base = { ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2", machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending" };
     await route.fulfill({ json: route.request().method() === "POST"
@@ -242,9 +235,12 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByRole("heading", { name: "登录并继续" })).toBeVisible();
   await expect(page.getByText("Cockpit Next")).toHaveCount(0);
   await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
-  await page.getByLabel("账号 ID").fill("founder");
-  await page.getByLabel("密码").fill("secret-password");
-  await page.getByRole("button", { name: "登录并继续" }).click();
+  await expect(page.getByText("Google 账号或邮箱验证码")).toBeVisible();
+  await expect(page.getByRole("link", { name: "登录并继续" })).toHaveAttribute(
+    "href", "/api/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
+  );
+  authed = true;
+  await page.goto("/link?request=ABCD-EFGH");
   await expect(page.getByRole("heading", { name: "允许连接这台机器？" })).toBeVisible();
   await expect(page.getByText("Singapore 2")).toBeVisible();
   await expect(page.getByText("Pi", { exact: true })).toBeVisible();

@@ -64,13 +64,28 @@ def _request(
         return None, {}
 
 
+def _identity_assertion(subject: str, email: str, nonce: str) -> dict:
+    identity = {
+        "issuer": "https://api.workos.com",
+        "subject": subject,
+        "email": email,
+        "display_name": subject,
+        "issued_at": int(time.time()),
+        "nonce": nonce,
+    }
+    identity["signature"] = hmac.new(
+        IDENTITY_SECRET.encode(), canonical_identity_assertion(identity), hashlib.sha256,
+    ).hexdigest()
+    return identity
+
+
 def _token_contract(directory: str) -> None:
     class EmptyProjects:
         def list_projects(self) -> dict:
             return {"count": 0, "projects": []}
 
     with bind(account_store(Path(directory) / 'token.db', project_api=EmptyProjects())):
-        account = users.ensure_owner("owner-a", plain="correct horse battery staple")["user"]
+        account = users.ensure_owner("owner-a")["user"]
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
         principal = verify(token, secret=SECRET, now=1_001)
         assert principal is not None and principal.subject == "owner-a"
@@ -95,9 +110,9 @@ def _http_contract(directory: str) -> None:
     writer = store.factory.connect()
     writer.close()  # no keeper: HTTP starts after the last managed writer closes
     with bind(store):
-        users.ensure_owner("owner-b", plain="correct horse battery staple")
+        users.ensure_owner("owner-b")
         users.authorize_identity("owner-b", "owner-b@example.com")
-        invite = users.invite("member-b")["code"]
+        assert users.invite_identity("member-b", "member-b@example.com")["ok"]
 
     port = _port()
     base = f"http://127.0.0.1:{port}"
@@ -144,36 +159,16 @@ def _http_contract(directory: str) -> None:
         else:
             raise AssertionError("OC App did not become live")
 
-        status, body = _request(
-            base + "/v1/account/authenticate", method="POST",
-            body={"user_id": "owner-b", "password": "wrong-password"},
+        identity = _identity_assertion(
+            "user_http_fixture", "owner-b@example.com",
+            "identity-http-fixture-nonce-000001",
         )
-        assert status == 401 and body["error"] == "bad_credentials"
-
-        status, body = _request(
-            base + "/v1/account/authenticate", method="POST",
-            body={"user_id": "owner-b", "password": "correct horse battery staple"},
-        )
-        assert status == 200 and body["account"]["id"] == "owner-b"
-        token = body["session_token"]
-        assert token.startswith("oc1.") and body["expires_in"] == 3600
-
-        identity = {
-            "issuer": "https://api.workos.com",
-            "subject": "user_http_fixture",
-            "email": "owner-b@example.com",
-            "display_name": "Owner B",
-            "issued_at": int(time.time()),
-            "nonce": "identity-http-fixture-nonce-000001",
-        }
-        identity["signature"] = hmac.new(
-            IDENTITY_SECRET.encode(), canonical_identity_assertion(identity), hashlib.sha256,
-        ).hexdigest()
         status, body = _request(
             base + "/v1/account/identity-session", method="POST", body=identity,
         )
         assert status == 200 and body["account"]["id"] == "owner-b"
-        assert body["session_token"].startswith("oc1.")
+        token = body["session_token"]
+        assert token.startswith("oc1.") and body["expires_in"] == 3600
         status, replayed = _request(
             base + "/v1/account/identity-session", method="POST", body=identity,
         )
@@ -233,8 +228,11 @@ def _http_contract(directory: str) -> None:
         status, body = _request(base + "/v1/account/accounts", token=token)
         assert status == 200 and {row["id"] for row in body["users"]} == {"owner-b", "member-b"}
         status, body = _request(
-            base + "/v1/account/accounts/invite", method="POST", token=token,
-            body={"user_id": "owner-c", "display_name": "Owner C", "role": "owner"},
+            base + "/v1/account/accounts/identity-invite", method="POST", token=token,
+            body={
+                "user_id": "owner-c", "email": "owner-c@example.com",
+                "display_name": "Owner C", "role": "owner",
+            },
         )
         assert status == 422 and body["error"] == "owner_role_is_not_delegable"
         status, body = _request(
@@ -305,8 +303,11 @@ def _http_contract(directory: str) -> None:
         assert status == 401
 
         status, body = _request(
-            base + "/v1/account/activate", method="POST",
-            body={"code": invite, "password": "member secure password"},
+            base + "/v1/account/identity-session", method="POST",
+            body=_identity_assertion(
+                "member_http_fixture", "member-b@example.com",
+                "identity-http-fixture-member-00001",
+            ),
         )
         assert status == 200 and body["account"]["id"] == "member-b"
         member_token = body["session_token"]
@@ -375,41 +376,20 @@ def _http_contract(directory: str) -> None:
 
         status, body = _request(base + "/v1/projects", token=token)
         assert status == 200 and isinstance(body.get("projects"), list)
-
-        status, unknown_request = _request(
-            base + "/v1/account/password-reset-requests", method="POST",
-            body={"user_id": "missing-user"},
-        )
-        assert status == 202
-        status, known_request = _request(
-            base + "/v1/account/password-reset-requests", method="POST",
-            body={"user_id": "member-b"},
-        )
-        assert status == 202 and known_request == unknown_request == {"ok": True, "accepted": True}
-        status, accounts = _request(base + "/v1/account/accounts", token=token)
-        assert status == 200 and [
-            row["user_id"] for row in accounts["password_reset_requests"]
-        ] == ["member-b"]
-        status, issued_reset = _request(
-            base + "/v1/account/accounts/password-reset", method="POST", token=token,
-            body={"user_id": "member-b", "ttl_minutes": 30},
-        )
-        assert status == 201 and issued_reset["code"].startswith("oc_reset_")
-        status, reset = _request(
-            base + "/v1/account/password-reset", method="POST",
-            body={"code": issued_reset["code"], "password": "member replacement password"},
-        )
-        assert status == 200 and reset["account"]["id"] == "member-b"
-        replacement_token = reset["session_token"]
-        status, body = _request(base + "/v1/account/self", token=member_token)
-        assert status == 401 and body["error"] == "unauthorized"
-        status, body = _request(base + "/v1/account/self", token=replacement_token)
-        assert status == 200 and body["account"]["id"] == "member-b"
-        status, closed = _request(
-            base + "/v1/account/owner-bootstrap/status", method="POST",
-            body={"code": "oc_bootstrap_unknown"},
-        )
-        assert status == 200 and closed["state"] == "closed"
+        for retired_path in (
+            "/v1/account/authenticate",
+            "/v1/account/activate",
+            "/v1/account/password-reset-requests",
+            "/v1/account/password-reset",
+            "/v1/account/owner-bootstrap/status",
+            "/v1/account/owner-bootstrap",
+            "/v1/account/accounts/password-reset",
+            "/v1/account/accounts/invite",
+        ):
+            retired_status, retired = _request(
+                base + retired_path, method="POST", token=token, body={},
+            )
+            assert retired_status == 404 and retired["error"] == "not_found", retired_path
 
         with bind(store):
             users.revoke_sessions("owner-b")
@@ -417,97 +397,6 @@ def _http_contract(directory: str) -> None:
         assert status == 401 and body["error"] == "unauthorized"
     finally:
         writer.close()
-        process.terminate()
-        try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=10)
-        if process.stderr is not None:
-            process.stderr.close()
-
-
-def _bootstrap_http_contract(directory: str) -> None:
-    from storage.api import StorageCatalog
-    from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
-
-    store = account_store(StorageCatalog(storage_root=directory).location("oc.object-db").path)
-    catalog, runtime = configure_storage(storage_root=directory)
-    activate_sql_storage(
-        catalog=catalog, runtime=runtime, mode="fresh",
-        source_digest="account-bootstrap-http-fixture",
-    )
-    with bind(store):
-        bootstrap = users.issue_owner_bootstrap(15)
-    port = _port()
-    base = f"http://127.0.0.1:{port}"
-    environment = dict(os.environ)
-    environment.update({
-        "PYTHONPATH": os.pathsep.join((
-            str(REPO),
-            environment.get("PYTHONPATH", ""),
-        )),
-        "OC_APP_HOST": "127.0.0.1",
-        "OC_APP_PORT": str(port),
-        "OC_APP_AUTH_ISSUER": "https://issuer.test",
-        "OC_APP_AUTH_RESOURCE": base + "/mcp",
-        "OC_ACCOUNT_SESSION_SECRET": SECRET,
-        "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
-        "OC_PLATFORM_ROOT": directory,
-        "OC_STORAGE_ROOT": directory,
-        "OC_CONTENT_PROVIDER": "openviking",
-        "OC_OPENVIKING_URL": "http://127.0.0.1:1",
-        "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
-        "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
-        "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking-coordination"),
-        "OC_AUTHORIZATION_ENFORCED": "0",
-    })
-    environment.pop("OC_APP_TOKEN_VERIFIER", None)
-    process = subprocess.Popen(
-        [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-    )
-    try:
-        deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "20"))
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                raise AssertionError(f"OC App exited: {process.stderr.read()}")
-            status, _ = _request(base + "/health/live")
-            if status == 200:
-                break
-            time.sleep(0.05)
-        else:
-            raise AssertionError("OC App did not become live")
-
-        status, available = _request(
-            base + "/v1/account/owner-bootstrap/status", method="POST",
-            body={"code": bootstrap["code"]},
-        )
-        assert status == 200 and available["state"] == "available"
-        status, created = _request(
-            base + "/v1/account/owner-bootstrap", method="POST",
-            body={
-                "code": bootstrap["code"], "user_id": "first-owner",
-                "display_name": "First Owner", "password": "correct horse battery staple",
-            },
-        )
-        assert status == 200 and created["account"]["role"] == "owner"
-        assert created["session_token"].startswith("oc1.")
-        assert created.get("lifecycle_receipt", {}).get("ok") is True
-        status, closed = _request(
-            base + "/v1/account/owner-bootstrap/status", method="POST",
-            body={"code": bootstrap["code"]},
-        )
-        assert status == 200 and closed["state"] == "closed"
-        status, repeated = _request(
-            base + "/v1/account/owner-bootstrap", method="POST",
-            body={
-                "code": bootstrap["code"], "user_id": "second-owner",
-                "display_name": "Second Owner", "password": "correct horse battery staple",
-            },
-        )
-        assert status == 400 and repeated["error"] == "invalid_bootstrap"
-    finally:
         process.terminate()
         try:
             process.wait(timeout=10)
@@ -538,15 +427,11 @@ def check() -> None:
           content_fixture(directory) as content,
           patch.dict(os.environ, content.environment)):
         _http_contract(directory)
-    with (tempfile.TemporaryDirectory(prefix="oc-account-bootstrap-http-") as directory,
-          content_fixture(directory) as content,
-          patch.dict(os.environ, content.environment)):
-        _bootstrap_http_contract(directory)
 
 
 def main() -> int:
     check()
-    print("oc_app Account HTTP: session, recovery and first-Owner contracts pass")
+    print("oc_app Account HTTP: WorkOS session, invitation, device and retired-password contracts pass")
     return 0
 
 

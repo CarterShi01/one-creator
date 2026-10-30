@@ -237,15 +237,13 @@ route parser already preserves arbitrary pathnames, so the default surface can
 use `/app` without changing the domain model. Every internal link representing
 the default Today surface must use `/app`.
 
-### 6.3 Admission fragments
+### 6.3 Unified identity admission
 
-New invite, password-reset, and bootstrap links use `/app#invite=...`,
-`/app#reset=...`, and `/app#bootstrap=...`. A tiny public-root compatibility
-redirect forwards legacy recognized fragments from `/#...` to `/app#...` in
-the browser because URL fragments are never sent to Nginx.
-
-No fragment value is logged, copied into a query string, or sent to the website
-bundle beyond the local same-origin redirect.
+Every human entry uses `/api/auth/start` with a validated same-origin
+`return_to`. WorkOS owns Google/email authentication and recovery; Account owns
+the admitted member, status, role and permissions. Invitations and first-owner
+setup preauthorize an email and never place a password, invite code, reset code
+or bootstrap secret in a URL fragment.
 
 ### 6.4 Provider return
 

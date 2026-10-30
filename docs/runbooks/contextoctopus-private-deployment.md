@@ -37,8 +37,8 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
 并完成 MCP initialize/tools/list/只读调用”。两者各写自己的收据。服务端安装成功不会冒充 Agent 已接通，Agent
 接入失败也不会回滚或重装服务端。
 
-官网账号是可选的产品配对身份，只负责 release、许可证、支持和用户主动配对的实例元数据。私有实例 owner
-始终是工作数据与授权 authority；官网不可用、未登录或配对撤销后，实例仍可登录、运行、更新、备份和恢复。
+官方 WorkOS 身份只证明“是谁”；私有实例 Account 始终是成员关系、权限与工作数据 authority。未来官方控制面
+只保存 release、许可证、支持和用户主动配对的实例元数据，不托管 Project、Work、Experts 或私有凭据。
 
 ## 路径 A：本机
 
@@ -49,9 +49,9 @@ Deployment 的成功标准是“私有实例 ready”；Distribution 的成功�
    doctor，明确区分 not-supplied、release-invalid、signature-invalid 与 trusted，而不是把所有失败都写成“未发布”。
 3. `acquire-release` 先 dry-run，再从无凭据 HTTPS URL 或离线包进入同一签名 gate；校验固定 CI 身份后才原子
    落到私有 cache。用户 review 后 `install ... --apply`。所有端口只绑定 loopback，所有持久数据只进入显式实例根。
-4. 实例 ready 后先 dry-run `owner-link --endpoint http://127.0.0.1:8787`，再显式 `--apply`。终端只显示一次
-   15 分钟 `/app#bootstrap=...` 链接；Deployment 不保存它。浏览器消费后建立私有 Owner，Account 永久关闭
-   空库入口。其他随机 secret 只写 `config/` 的 0600 文件。
+4. 实例 ready 后先 dry-run `owner-identity --endpoint http://127.0.0.1:8787 --owner-id <id>
+   --owner-email <email>`，再显式 `--apply`。Deployment 在私有 Account 中预授权邮箱并返回统一登录地址，
+   不创建本地密码。浏览器完成 WorkOS 验证后建立私有 Owner，Account 永久关闭空库入口。
 5. ready 后生成不含 token 的 handoff argv；Distribution 在本机完成 `oc connect --server <origin>` 和目标 Agent
    配置。用户从此在 Cockpit System 页面维护实例，不需要理解 Compose project 或内部端口。
 
@@ -78,7 +78,7 @@ Marketplace 审核前，短小 cloud-init bridge 只负责准备可信输入：�
    privileged、host namespace、device、external network、未固定镜像、非 owned bind 和全局 prune。
 4. `ingress-plan --target existing-server --hostname ...` 只生成 loopback upstream 的 Nginx/Caddy 片段。用户 review、
    用 edge 原生命令校验并显式 reload；安装器不编辑 edge、不开放防火墙。
-5. HTTPS ready 后，用公网 origin dry-run/apply 同一 `owner-link`；只有 HTTPS 可通过远程校验。随后再走
+5. HTTPS ready 后，用公网 origin dry-run/apply 同一 `owner-identity`；只有 HTTPS 可通过远程校验。随后再走
    Distribution handoff。
 
 ## 基础运维闭环

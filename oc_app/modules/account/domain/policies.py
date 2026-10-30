@@ -15,7 +15,6 @@ RESERVED_USER_IDS = frozenset(
 )
 ACCOUNT_ROLES = frozenset({"owner", "member"})
 ACCOUNT_STATUSES = frozenset({"invited", "active", "suspended"})
-MIN_PASSWORD_CHARS = 8
 MAX_USERS = 200
 
 
@@ -32,13 +31,6 @@ def validate_user_id(value: object) -> str:
     if user_id in RESERVED_USER_IDS:
         raise AccountPolicyError(f"user id 是保留字:{user_id}")
     return user_id
-
-
-def validate_password(value: object) -> str:
-    password = str(value or "")
-    if len(password) < MIN_PASSWORD_CHARS:
-        raise AccountPolicyError(f"密码至少 {MIN_PASSWORD_CHARS} 位")
-    return password
 
 
 def validate_role(value: object) -> str:
@@ -72,7 +64,7 @@ def status_change_error(
 
 __all__ = [
     "ACCOUNT_ROLES", "ACCOUNT_STATUSES", "AccountPolicyError", "MAX_USERS",
-    "MIN_PASSWORD_CHARS", "RESERVED_USER_IDS", "USER_ID_PATTERN",
-    "status_change_error", "validate_password", "validate_role",
+    "RESERVED_USER_IDS", "USER_ID_PATTERN",
+    "status_change_error", "validate_role",
     "validate_status", "validate_user_id",
 ]

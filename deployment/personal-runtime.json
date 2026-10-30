@@ -61,7 +61,7 @@
     },
     {
       "id": "first-run-owner",
-      "reason": "Account and Deployment now provide the one-time owner-link flow, but the unpublished Personal image still needs to initialize and activate its empty owned-storage authority"
+      "reason": "Account and Deployment now provide the WorkOS-backed owner-identity flow, but the unpublished Personal image still needs to initialize and activate its empty owned-storage authority"
     },
     {
       "id": "personal-ingress",

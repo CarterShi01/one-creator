@@ -84,6 +84,21 @@ CREATE TABLE oc_account_identity_claim (
 CREATE INDEX oc_account_identity_user ON oc_account_identity(user_id);
 """
 
+PASSWORDLESS_SQL = """
+UPDATE oc_account_user SET session_epoch=session_epoch+1;
+DROP TABLE oc_account_password_reset_request;
+DROP TABLE oc_account_password_reset_grant;
+DROP TABLE oc_account_bootstrap_grant;
+DROP TABLE oc_account_invite;
+ALTER TABLE oc_account_user DROP COLUMN password_algo;
+ALTER TABLE oc_account_user DROP COLUMN password_salt;
+ALTER TABLE oc_account_user DROP COLUMN password_hash;
+ALTER TABLE oc_account_user DROP COLUMN password_n;
+ALTER TABLE oc_account_user DROP COLUMN password_r;
+ALTER TABLE oc_account_user DROP COLUMN password_p;
+ALTER TABLE oc_account_user DROP COLUMN password_dklen;
+"""
+
 
 def schema_contributions():
     return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
@@ -97,6 +112,11 @@ def recovery_schema_contributions():
 def identity_schema_contributions():
     """Append after every existing owner: registry order is a production ABI."""
     return (Migration('account.v3', 'account', 3, IDENTITY_SQL, ('resident.v1',)),)
+
+
+def passwordless_schema_contributions():
+    """Irreversibly remove every local human-password storage surface."""
+    return (Migration('account.v4', 'account', 4, PASSWORDLESS_SQL, ('account.v3',)),)
 
 
 _current: ContextVar[AccountStore | None] = ContextVar('oc_account_binding', default=None)
@@ -222,12 +242,11 @@ class AccountStore(SQLiteRepository):
                                    + f' WHERE {key}=?', (*[row[k] for k in columns], row[key]))
 
 
-TABLES = {'oc_account_user': 'id', 'oc_account_invite': 'user_id',
-          'oc_account_credential': 'hash', 'oc_account_device': 'user_code'}
+TABLES = {'oc_account_user': 'id', 'oc_account_credential': 'hash',
+          'oc_account_device': 'user_code'}
 USER_FIELDS = ('id','display_name','role','status','session_epoch','permission_profile',
                'permission_overrides','permission_revision','created_at','activated_at',
                'last_login_at','preferences')
-PASSWORD_FIELDS = ('algo','salt','hash','n','r','p','dklen')
 CREDENTIAL_FIELDS = ('hash','label','owner','engine','kind','issued_at','expires_at',
                      'revoked','projects','last_seen','migrated')
 
@@ -235,14 +254,15 @@ CREDENTIAL_FIELDS = ('hash','label','owner','engine','kind','issued_at','expires
 def encode(table, original):
     row = dict(original)
     if table == 'oc_account_user':
+        if any(row.get(key) is not None for key in row
+               if key == 'password' or key.startswith('password_')):
+            raise ValueError('local_password_storage_retired')
         from .users import _normalize_permission_fields
         _normalize_permission_fields(row)
         result = {k: row.get(k) for k in USER_FIELDS}
         for k in ('permission_overrides', 'preferences'):
             result[k] = _json(result[k]) if result[k] is not None else None
-        pw = row.get('password') or {}
-        result.update({'password_'+k: pw.get(k) for k in PASSWORD_FIELDS})
-        result['extra'] = _json({k:v for k,v in row.items() if k not in (*USER_FIELDS,'password')})
+        result['extra'] = _json({k:v for k,v in row.items() if k not in USER_FIELDS})
         return result
     if table == 'oc_account_credential':
         result = {k: row.get(k) for k in CREDENTIAL_FIELDS}
@@ -255,8 +275,6 @@ def encode(table, original):
 
 def decode(table, row):
     if table == 'oc_account_user':
-        pw = {k:row.pop('password_'+k) for k in PASSWORD_FIELDS}
-        row['password'] = pw if pw['algo'] is not None else None
         for k in ('permission_overrides','preferences'):
             if row[k] is not None:
                 row[k] = json.loads(row[k])
@@ -272,11 +290,10 @@ def decode(table, row):
     return row
 
 
-WRITES = frozenset({'invite','activate','touch_login','set_permissions',
-                   'set_status','revoke_sessions','ensure_owner','issue','register_digest',
+WRITES = frozenset({'set_permissions', 'set_status','revoke_sessions','ensure_owner',
+                   'issue','register_digest',
                    'register_provisioned','revoke','start','approve','exchange',
-                   'request_password_reset','issue_password_reset','reset_password',
-                   'issue_owner_bootstrap','activate_owner_bootstrap','invite_identity',
+                   'invite_identity',
                    'bootstrap_identity_owner',
                    'authorize_identity','authenticate_identity','unlink_identity'})
 

@@ -1,4 +1,4 @@
-"""Expose the existing Account first-owner protocol after a ready install."""
+"""Provision the first WorkOS-backed Owner after a private instance is ready."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from deployment.compose import command_prefix
 from deployment.docker_environment import local_docker_environment
@@ -16,18 +17,18 @@ from deployment.instance import inspect_instance, maintenance_lock
 from deployment.release import load_release
 from deployment.status import STATUS_SCHEMA
 
-OWNER_LINK_PLAN_SCHEMA = "contextoctopus.owner-link-plan/1"
-OWNER_LINK_RESULT_SCHEMA = "contextoctopus.owner-link-result/1"
+OWNER_IDENTITY_PLAN_SCHEMA = "contextoctopus.owner-identity-plan/1"
+OWNER_IDENTITY_RESULT_SCHEMA = "contextoctopus.owner-identity-result/1"
 ACCOUNT_DATABASE = "/var/lib/one-creator/storage/state/oc.db"
 ACCOUNT_SERVICE = "oc-app"
-BOOTSTRAP_TTL_MINUTES = 15
-_BOOTSTRAP_CODE = re.compile(r"oc_bootstrap_[A-Za-z0-9_-]{20,128}")
+IDENTITY_CLAIM_TTL_DAYS = 7
+_USER_ID = re.compile(r"[a-z0-9][a-z0-9-]{1,31}")
 
 Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 
 
 class OwnerBootstrapError(RuntimeError):
-    """The first-owner link cannot be issued safely."""
+    """The first WorkOS-backed Owner cannot be provisioned safely."""
 
 
 def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -37,12 +38,35 @@ def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def owner_link_plan(
+def _identity(user_id: str, email: str, display_name: str) -> tuple[str, str, str]:
+    selected_id = str(user_id or "").strip()
+    selected_email = str(email or "").strip().lower()
+    selected_name = str(display_name or "").strip()
+    if not _USER_ID.fullmatch(selected_id):
+        raise OwnerBootstrapError("owner id is invalid")
+    if (
+        len(selected_email) > 254
+        or selected_email.count("@") != 1
+        or selected_email.startswith("@")
+        or selected_email.endswith("@")
+        or any(character.isspace() for character in selected_email)
+    ):
+        raise OwnerBootstrapError("owner email is invalid")
+    if len(selected_name) > 80 or any(ord(character) < 32 for character in selected_name):
+        raise OwnerBootstrapError("owner display name is invalid")
+    return selected_id, selected_email, selected_name
+
+
+def owner_identity_plan(
     instance_root: Path,
     endpoint: str,
     status: dict[str, Any],
+    *,
+    user_id: str,
+    email: str,
+    display_name: str = "",
 ) -> dict[str, Any]:
-    """Plan one existing Account bootstrap session without issuing its secret."""
+    """Plan first-owner membership without creating any authentication secret."""
     instance = inspect_instance(instance_root)
     if not (
         status.get("schema") == STATUS_SCHEMA
@@ -53,42 +77,53 @@ def owner_link_plan(
         and status.get("release_id") == instance["current_release_id"]
     ):
         raise OwnerBootstrapError("instance must be ready before first-owner setup")
+    selected_id, selected_email, selected_name = _identity(user_id, email, display_name)
     origin = validated_endpoint(endpoint, instance["target"])
+    login_url = origin + "/api/auth/start?" + urlencode({"return_to": "/app"})
     return {
-        "schema": OWNER_LINK_PLAN_SCHEMA,
+        "schema": OWNER_IDENTITY_PLAN_SCHEMA,
         "allowed": True,
         "instance_id": instance["instance_id"],
         "release_id": instance["current_release_id"],
         "target": instance["target"],
-        "cockpit_url": origin + "/app",
-        "ttl_seconds": BOOTSTRAP_TTL_MINUTES * 60,
-        "one_time_secret": True,
-        "secret_persisted_by_deployment": False,
+        "owner_id": selected_id,
+        "owner_email": selected_email,
+        "owner_display_name": selected_name,
+        "login_url": login_url,
+        "claim_ttl_days": IDENTITY_CLAIM_TTL_DAYS,
+        "authentication_authority": "workos",
+        "local_password_created": False,
         "account_authority": "private-instance",
         "flow": [
-            "issue-short-lived-owner-link",
-            "open-link-in-trusted-browser",
-            "create-first-owner",
-            "bootstrap-closes-permanently",
+            "preauthorize-owner-email",
+            "open-login-in-trusted-browser",
+            "authenticate-with-workos",
+            "bind-verified-identity",
         ],
     }
 
 
-def execute_owner_link(
+def execute_owner_identity(
     instance_root: Path,
     endpoint: str,
     status: dict[str, Any],
     *,
+    user_id: str,
+    email: str,
+    display_name: str = "",
     docker: Path,
     runner: Runner = _run,
     apply: bool = False,
 ) -> dict[str, Any]:
-    """Issue a link through fixed Account code; never store it in Deployment."""
+    """Pre-authorize one verified email through the fixed Account CLI."""
     if apply is not True:
-        raise OwnerBootstrapError("owner link issuance requires apply")
+        raise OwnerBootstrapError("owner identity provisioning requires apply")
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
         raise OwnerBootstrapError("docker path must be an absolute executable file")
-    plan = owner_link_plan(instance_root, endpoint, status)
+    plan = owner_identity_plan(
+        instance_root, endpoint, status,
+        user_id=user_id, email=email, display_name=display_name,
+    )
     with maintenance_lock(instance_root):
         instance = inspect_instance(instance_root)
         release_id = instance.get("current_release_id")
@@ -97,7 +132,7 @@ def execute_owner_link(
             or instance.get("instance_id") != plan["instance_id"]
             or release_id != plan["release_id"]
         ):
-            raise OwnerBootstrapError("instance changed after owner-link planning")
+            raise OwnerBootstrapError("instance changed after owner-identity planning")
         release = load_release(instance_root / "releases" / release_id)
         prefix = command_prefix(docker, instance_root, release)
         command = (
@@ -105,39 +140,29 @@ def execute_owner_link(
             "exec", "--no-TTY", ACCOUNT_SERVICE,
             "python", "-m", "oc_app.modules.account.adapters.users",
             "--database", ACCOUNT_DATABASE,
-            "bootstrap-link",
-            "--ttl-minutes", str(BOOTSTRAP_TTL_MINUTES),
-            "--cockpit-url", plan["cockpit_url"],
+            "bootstrap-identity", plan["owner_id"],
+            "--email", plan["owner_email"],
+            "--name", plan["owner_display_name"],
+            "--ttl-days", str(IDENTITY_CLAIM_TTL_DAYS),
         )
         try:
             result = runner(command, release.root)
         except (OSError, subprocess.SubprocessError) as error:
-            raise OwnerBootstrapError("owner bootstrap command failed") from error
+            raise OwnerBootstrapError("owner identity command failed") from error
     if result.returncode != 0:
         raise OwnerBootstrapError("owner bootstrap is closed or unavailable")
-    if len(result.stdout.encode("utf-8")) > 8192:
-        raise OwnerBootstrapError("owner bootstrap output is invalid")
-    expected_prefix = plan["cockpit_url"] + "#bootstrap="
-    links = [
-        word.strip()
-        for line in result.stdout.splitlines()
-        for word in line.split()
-        if word.strip().startswith(expected_prefix)
-    ]
-    if len(links) != 1:
-        raise OwnerBootstrapError("owner bootstrap output is invalid")
-    link = links[0]
-    code = link.removeprefix(expected_prefix)
-    if not _BOOTSTRAP_CODE.fullmatch(code):
-        raise OwnerBootstrapError("owner bootstrap output is invalid")
+    if len(result.stdout.encode("utf-8")) > 8192 or not result.stdout.lstrip().startswith("✓"):
+        raise OwnerBootstrapError("owner identity output is invalid")
     return {
-        "schema": OWNER_LINK_RESULT_SCHEMA,
+        "schema": OWNER_IDENTITY_RESULT_SCHEMA,
         "ok": True,
         "instance_id": plan["instance_id"],
         "release_id": plan["release_id"],
-        "url": link,
-        "ttl_seconds": plan["ttl_seconds"],
-        "contains_one_time_secret": True,
-        "persisted_by_deployment": False,
-        "next_step": "open-in-trusted-browser-now",
+        "owner_id": plan["owner_id"],
+        "owner_email": plan["owner_email"],
+        "login_url": plan["login_url"],
+        "claim_ttl_days": plan["claim_ttl_days"],
+        "authentication_authority": "workos",
+        "local_password_created": False,
+        "next_step": "open-login-url-now",
     }

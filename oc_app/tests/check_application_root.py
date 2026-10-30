@@ -20,7 +20,7 @@ async def check() -> None:
         "account", "resident", "schedule", "information", "message", "oc",
     }
     expected_tools = {
-        "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/pause-project",
+        "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/types/resolve", "project/pause-project",
         "project/resume-project", "project/archive-project",
         "project/issue-project-binding",
         "project/list-project-workspaces", "project/select-project-workspace",
@@ -90,10 +90,9 @@ async def check() -> None:
         "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
         "notebook/create", "notebook/edit", "notebook/move", "notebook/delete",
         "audit/append",
-        "account/get-my-account", "account/authenticate-account", "account/account-session-epoch", "account/my-projects",
+        "account/get-my-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
-        "account/list-accounts", "account/invite-account",
-        "account/issue-password-reset", "account/pending-password-resets",
+        "account/list-accounts", "account/invite-identity-account",
         "account/set-account-status", "account/revoke-account-sessions",
         "schedule/list-schedule", "schedule/get-schedule", "schedule/schedule-runs", "schedule/schedule-run-output",
         "schedule/create-schedule", "schedule/update-schedule", "schedule/delete-schedule", "schedule/pause-schedule",

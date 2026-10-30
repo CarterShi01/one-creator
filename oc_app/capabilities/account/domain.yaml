@@ -1,7 +1,7 @@
 schema_version: 1
 domain: account
 title: "Account"
-summary: Platform account truth, password hashes, invite lifecycle, and session-epoch revocation.
+summary: Platform membership, WorkOS identity claims, and session-epoch revocation.
 truth:
   kind: platform-user-table
   owner: account
@@ -13,7 +13,7 @@ resources:
   - {name: permission-catalog, uriTemplate: 'account://permissions/catalog', visibility: authenticated, status: implemented}
   - {name: account-permissions, uriTemplate: 'account://{user_id}/permissions', visibility: founder, status: implemented}
 mutations:
-- {name: account_invite, kind: invite, writes: [storage://platform.users], approval: founder-private-surface, exposure: tool, implemented_by: oc_app/modules/account/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_account_domain'], status: implemented}
+- {name: account_identity_invite, kind: identity-invite, writes: [storage://platform.users], approval: account-manage, exposure: tool, implemented_by: oc_app/modules/account/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_account_identity'], status: implemented}
 - {name: account_status, kind: status-transition, writes: [storage://platform.users], approval: founder-private-surface, exposure: tool, implemented_by: oc_app/modules/account/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_account_domain'], status: implemented}
 - {name: account_session_revoke, kind: session-epoch-bump, writes: [storage://platform.users], approval: founder-private-surface, exposure: tool, implemented_by: oc_app/modules/account/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_account_domain'], status: implemented}
 - {name: account_permissions, kind: capability-policy-update, writes: [storage://platform.users], approval: account-manage, exposure: tool, implemented_by: oc_app/modules/account/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_account_domain'], status: implemented}

@@ -1264,21 +1264,21 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
     contentType: "application/json",
     body: JSON.stringify({ login_required: true, authed: false, user: null, principal: null }),
   }));
+  await page.route("**/api/auth/start?*", async (route) => {
+    const target = new URL(route.request().url());
+    expect(target.searchParams.get("return_to")).toBe("/?v=map&kind=projects");
+    await route.fulfill({
+      status: 302,
+      headers: { location: "/?v=map&kind=projects&auth_error=cancelled" },
+    });
+  });
   await page.goto("/?v=map&kind=projects");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "进入 Cockpit" })).toBeVisible();
-  await expect(page.getByLabel("账号 ID")).toBeFocused();
-
-  await page.route("**/api/login", (route) => route.fulfill({
-    status: 401,
-    contentType: "application/json",
-    body: JSON.stringify({ detail: "服务端内部认证说明不应直接暴露" }),
-  }));
-  await page.getByLabel("账号 ID").fill("persona");
-  await page.getByLabel("密码").fill("wrong-password");
-  await page.getByRole("button", { name: "进入 Cockpit" }).click();
-  await expect(page.getByRole("alert")).toHaveText("账号 ID 或密码不正确。");
-  await expect(page.getByLabel("密码")).toHaveValue("");
+  await expect(page.getByRole("alert")).toHaveText("登录没有完成，请重新尝试。");
+  await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
+    "href", "/api/auth/start?return_to=%2F%3Fv%3Dmap%26kind%3Dprojects",
+  );
+  await expect(page.getByLabel("账号 ID")).toHaveCount(0);
+  await expect(page.getByLabel("密码")).toHaveCount(0);
 
   await page.unroute("**/api/me");
   await page.route("**/api/me", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
