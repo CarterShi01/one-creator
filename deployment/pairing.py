@@ -499,6 +499,28 @@ def _binding_result(instance_root: Path) -> dict[str, Any] | None:
     }
 
 
+def pairing_review(instance_root: Path) -> dict[str, Any]:
+    """Return a restart-safe, secret-free view of the current claim step."""
+    instance = inspect_instance(instance_root)
+    existing_binding = _binding_result(instance_root)
+    if existing_binding is not None:
+        if existing_binding["instance_id"] != instance["instance_id"]:
+            raise PairingError("local binding belongs to another Instance")
+        return existing_binding
+    claim = _load_claim(instance_root)
+    if claim["instance_id"] != instance["instance_id"]:
+        raise PairingError("local claim belongs to another Instance")
+    return {
+        "schema": PAIRING_SCHEMA,
+        "state": "waiting_for_owner",
+        "instance_id": claim["instance_id"],
+        "human_code": claim["human_code"],
+        "claim_url": claim["official_home"] + claim["claim_path"],
+        "expires_at": claim["expires_at"],
+        "next_step": "open-claim-url-in-browser",
+    }
+
+
 def claim_status(
     instance_root: Path,
     *,

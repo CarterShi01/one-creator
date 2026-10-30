@@ -51,8 +51,9 @@ Experts 和 MCP 的完整单人闭环，再按需连接外部 Agent runtime、�
    Assistant、Team collaborator 和自动化探针都返回 provider-neutral unavailable；公开镜像仍须用独立依赖锁
    构建并证明制品中不存在这些可选 SDK，故 release gate 继续保持 blocked。
 3. 构建同实例 Cockpit edge：本机只监听 loopback；远程只暴露 443；内部 OC App/MCP 端口不公开。
-4. 把现有 Account owner identity bootstrap 随 Personal 镜像发布：初始化并激活空 owned-storage authority；
-   Deployment 已提供 dry-first `owner-identity`，预授权首个 Owner 邮箱后进入统一 WorkOS 登录，不创建本地密码。
+4. **已完成**：把 Account owner identity bootstrap 串入首次启动。交互式安装会打开 Home 认领、等待接受、刷新
+   activation、预授权首个私有 Owner 并进入统一 WorkOS 登录；中断或无浏览器服务器用同一 `finish-setup` 恢复，
+   不创建本地密码。
 5. 固定 Kanboard 镜像摘要并收拢所有持久目录到实例 `data/`。
 6. 实现 Personal writer-maintenance adapter，真实停止并 drain 四个 release owner 的 writer。
 7. 为隔离恢复增加 Project/Work/Experts/账号最小业务探针和显式 cutover；不得只检查文件或容器存活。

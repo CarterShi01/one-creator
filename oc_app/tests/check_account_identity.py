@@ -115,11 +115,19 @@ def check() -> None:
                 "owner-b", "owner-b@example.com", "Owner B",
             )
             assert created["ok"] and "password" not in created["user"]
+            repeated = users.bootstrap_identity_owner(
+                "owner-b", "owner-b@example.com", "Owner B",
+            )
+            assert repeated["ok"] and repeated["user"]["id"] == "owner-b"
             admitted = users.authenticate_identity(
                 "https://api.workos.com", "user_01M66OWNERBSUBJECT",
                 "owner-b@example.com", "Owner B",
             )
             assert admitted["ok"] and admitted["account"]["role"] == "owner"
+            linked_repeat = users.bootstrap_identity_owner(
+                "owner-b", "owner-b@example.com", "Owner B",
+            )
+            assert linked_repeat["ok"] and linked_repeat["expires_at"] is None
             assert "password" not in admitted["account"]
             assert users.bootstrap_identity_owner(
                 "owner-c", "owner-c@example.com",

@@ -33,9 +33,11 @@ not a claim that the blocked Personal runtime is published:
 - Slice C protocol: local Ed25519 key, proof-of-possession challenge, digest-only
   short claim, Account acceptance, replay-resistant exchange, Deployment
   `pair`/`claim-status`, and fragment-based Home review. A successful applied
-  install now invokes pairing automatically and returns the one-time Home
-  review URL; opening that URL and polling completion remain responsibilities
-  of the unpublished first-boot wrapper in Slice F;
+  install invokes pairing automatically. Interactive install now opens the
+  review, waits with Home's bounded retry interval, refreshes activation,
+  provisions the verified private Owner and opens the one WorkOS login. The
+  restart-safe `finish-setup` command provides the same flow after a detached
+  install or on a headless server without creating a local password;
 - Slice C identity handoff: WorkOS now terminates only at official Home for a
   distributed Personal topology. Home issues a 90-second Ed25519 assertion
   bound to Account, Instance key thumbprint, registered callback origin and
@@ -234,7 +236,9 @@ Deliver:
 - local Ed25519 Instance key generation and restrictive storage;
 - proof-of-possession registration, hashed short claim, expiry, rate limits,
   atomic Owner binding, idempotent Instance exchange, and audit receipt;
-- Deployment CLI `pair`/`claim-status` operations and a first-run browser URL;
+- Deployment CLI `pair`/`claim-status` primitives plus one restart-safe
+  `finish-setup` flow that opens or prints the review URL, waits for acceptance,
+  activates the Instance, provisions the private Owner and opens login;
 - private Account first-Owner authorization only against an empty authority;
 - Home claim review and completion screens.
 

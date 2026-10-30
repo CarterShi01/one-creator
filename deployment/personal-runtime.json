@@ -48,10 +48,6 @@
   ],
   "blockers": [
     {
-      "id": "first-run-owner",
-      "reason": "empty owned storage is initialized and the installer automatically registers a proof-of-possession claim, but the unpublished first-boot wrapper still needs to open the returned review URL, wait for acceptance and provision the private Owner identity"
-    },
-    {
       "id": "personal-ingress",
       "reason": "the same-instance loopback edge is live-verified, but an approved remote HTTPS edge profile is not yet published"
     },

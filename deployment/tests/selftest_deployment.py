@@ -60,6 +60,13 @@ from deployment.executor import (
     execute_install,
     validate_compose_model,
 )
+from deployment.first_boot import (
+    FIRST_BOOT_PLAN_SCHEMA,
+    FIRST_BOOT_RESULT_SCHEMA,
+    FirstBootError,
+    complete_first_boot,
+    first_boot_plan,
+)
 from deployment.handoff import HANDOFF_SCHEMA, HandoffError, connection_handoff
 from deployment.ingress import INGRESS_PLAN_SCHEMA, existing_ingress_plan
 from deployment.instance import (
@@ -107,6 +114,7 @@ from deployment.pairing import (
     claim_status,
     ensure_instance_identity,
     pair_instance,
+    pairing_review,
     refresh_activation,
 )
 from deployment.personal_first_run import (
@@ -956,6 +964,104 @@ def main() -> int:
         assert "claim1.private-secret" in (
             instance_root / "config" / CLAIM_FILE
         ).read_text(encoding="utf-8")
+        claim_review = pairing_review(instance_root)
+        assert claim_review["claim_url"] == "https://oc.example.com/app#claim=ABCD-EFGH"
+        assert "claim_secret" not in claim_review
+        setup_plan = first_boot_plan(instance_root)
+        assert setup_plan["schema"] == FIRST_BOOT_PLAN_SCHEMA
+        assert setup_plan["local_password_created"] is False
+        setup_claims = iter((
+            {
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "waiting_for_owner",
+                "instance_id": "a" * 32,
+                "retry_after_seconds": 2,
+            },
+            {
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "claimed",
+                "instance_id": "a" * 32,
+                "plan_id": "free",
+                "owner": {
+                    "id": "owner-123456789abc",
+                    "email": "owner@example.com",
+                    "display_name": "Private Owner",
+                },
+            },
+        ))
+        opened_urls: list[str] = []
+        waited: list[float] = []
+        owner_arguments: list[dict] = []
+        setup_notifications: list[dict] = []
+        setup_docker = root / "setup-docker"
+        setup_docker.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        setup_docker.chmod(0o700)
+
+        def setup_owner_executor(root_path, endpoint, status, **kwargs):
+            assert root_path == instance_root
+            assert endpoint == "http://127.0.0.1:8787"
+            assert status == pairing_status
+            owner_arguments.append(kwargs)
+            return {
+                "login_url": "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp",
+            }
+
+        setup_result = complete_first_boot(
+            instance_root,
+            "http://127.0.0.1:8787",
+            pairing_status,
+            docker=setup_docker,
+            timeout_seconds=30,
+            open_browser=lambda url: not opened_urls.append(url),
+            clock=lambda: 0.0,
+            sleep=waited.append,
+            claim_reader=lambda root_path: next(setup_claims),
+            activation_reader=lambda root_path: {
+                "state": "free", "plan_id": "free",
+            },
+            owner_executor=setup_owner_executor,
+            review_notifier=setup_notifications.append,
+            apply=True,
+        )
+        assert setup_result["schema"] == FIRST_BOOT_RESULT_SCHEMA
+        assert setup_result["state"] == "ready_for_login"
+        assert setup_result["local_password_created"] is False
+        assert waited == [2.0]
+        assert opened_urls == [
+            "https://oc.example.com/app#claim=ABCD-EFGH",
+            "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp",
+        ]
+        assert owner_arguments[0]["user_id"] == "owner-123456789abc"
+        assert setup_notifications[0]["claim_url"] == (
+            "https://oc.example.com/app#claim=ABCD-EFGH"
+        )
+        setup_clock = iter((0.0, 1.0))
+        try:
+            complete_first_boot(
+                instance_root,
+                "http://127.0.0.1:8787",
+                pairing_status,
+                docker=setup_docker,
+                timeout_seconds=1,
+                open_browser=lambda url: False,
+                clock=lambda: next(setup_clock),
+                sleep=lambda seconds: None,
+                claim_reader=lambda root_path: {
+                    "state": "waiting_for_owner",
+                    "retry_after_seconds": 2,
+                },
+                activation_reader=lambda root_path: (_ for _ in ()).throw(
+                    AssertionError("activation ran before claim acceptance"),
+                ),
+                owner_executor=lambda *args, **kwargs: (_ for _ in ()).throw(
+                    AssertionError("Owner ran before claim acceptance"),
+                ),
+                apply=True,
+            )
+        except FirstBootError as error:
+            assert str(error) == "Instance claim was not accepted before the timeout"
+        else:
+            raise AssertionError("first boot waited without a bounded claim timeout")
         pending_pair = claim_status(
             instance_root,
             post=pairing_post,
@@ -2840,6 +2946,46 @@ def main() -> int:
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["schema"] == PLAN_SCHEMA
                 assert emitted["instance_root"] == str(root / ".contextoctopus" / "instance")
+            with mock.patch(
+                "deployment.contextoctopus.first_boot_plan",
+                return_value={
+                    "schema": FIRST_BOOT_PLAN_SCHEMA,
+                    "allowed": True,
+                    "state": "waiting_for_owner",
+                },
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch(
+                "deployment.contextoctopus.instance_status", return_value=pairing_status,
+            ), mock.patch(
+                "deployment.contextoctopus.complete_first_boot",
+                return_value={
+                    "schema": FIRST_BOOT_RESULT_SCHEMA,
+                    "ok": True,
+                    "state": "ready_for_login",
+                },
+            ) as finish_setup, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "finish-setup",
+                    "--instance-root", str(instance_root),
+                    "--endpoint", "http://127.0.0.1:8787",
+                    "--claim-timeout", "30",
+                    "--no-open-browser",
+                    "--apply",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == FIRST_BOOT_RESULT_SCHEMA
+                assert finish_setup.call_args.args[:3] == (
+                    instance_root,
+                    "http://127.0.0.1:8787",
+                    pairing_status,
+                )
+                assert finish_setup.call_args.kwargs["timeout_seconds"] == 30
+                assert finish_setup.call_args.kwargs["open_browser"]("ignored") is False
+                assert finish_setup.call_args.kwargs["review_notifier"] is (
+                    contextoctopus._notify_first_boot
+                )
             with mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
                     "inspect-release", "--release-dir", str(release_v1.root),

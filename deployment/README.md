@@ -58,15 +58,12 @@ python3 deployment/contextoctopus.py pair \
   --cockpit-url https://octopus.example.com/cockpit \
   --instance-name "My private brain" --apply
 # Open the returned /app#claim=... URL, sign in, and select Claim as Owner.
-python3 deployment/contextoctopus.py claim-status \
-  --instance-root /srv/contextoctopus \
-  --endpoint https://octopus.example.com --apply
-# Once claimed, this also preauthorizes the first private Owner and returns the
-# normal WorkOS login URL. Without --endpoint it stops at the reviewed binding.
-python3 deployment/contextoctopus.py activation-refresh \
+python3 deployment/contextoctopus.py finish-setup \
   --instance-root /srv/contextoctopus --apply
-# Refreshes the signed Plan lease into owner-only local config. It never uploads
-# private work data and Free produces no lease token.
+# This one command opens (or prints) the claim review, waits for acceptance,
+# refreshes activation, provisions the private Owner, and opens the normal
+# WorkOS login. Use --no-open-browser on a headless server and open the printed
+# URL on your own device. Interactive install runs this same step automatically.
 python3 deployment/contextoctopus.py diagnostics \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
@@ -166,6 +163,16 @@ inputs. The signed registration also binds the public Cockpit URL, so official
 Home cannot later hand an identity to a substituted origin. Remote Cockpits
 must use credential-free HTTPS; only loopback may use HTTP. These
 commands do not copy Project, Work, Expert, or Agent data into official Home.
+
+`finish-setup` is the normal user path after an interrupted or non-interactive
+install. Its dry run returns only the restart-safe claim review. `--apply`
+opens the fragment URL when a local browser is available, otherwise leaves the
+same URL visible for another device; it then uses Home's bounded retry interval
+until acceptance, refreshes the signed activation, invokes the existing
+first-Owner Account protocol, and opens the single WorkOS login URL. The
+lower-level `claim-status`, `activation-refresh`, and `owner-identity` commands
+remain operator diagnostics, not extra user decisions. Timeout is bounded and
+re-running resumes from the persisted non-secret Instance binding.
 
 `activation-refresh` proves possession again with a fresh signed nonce, checks
 the official response and activation signature locally, then atomically writes

@@ -596,8 +596,57 @@ def bootstrap_identity_owner(
         raise UserStoreError("invalid_identity_claim_ttl")
     with file_lock(_lock_path()):
         doc = _load()
+        connection = current().connection
+        assert connection is not None
         if doc["users"]:
-            return {"ok": False, "error": "bootstrap_closed"}
+            existing = _find(doc, uid)
+            if (
+                len(doc["users"]) != 1
+                or existing is None
+                or existing.get("role") != "owner"
+                or existing.get("status") != "active"
+            ):
+                return {"ok": False, "error": "bootstrap_closed"}
+            claim = connection.execute(
+                "SELECT email FROM oc_account_identity_claim WHERE user_id=?",
+                (uid,),
+            ).fetchone()
+            identity = connection.execute(
+                "SELECT email FROM oc_account_identity WHERE user_id=?",
+                (uid,),
+            ).fetchone()
+            known_emails = {
+                str(row["email"]).strip().lower()
+                for row in (claim, identity)
+                if row is not None
+            }
+            if known_emails != {normalized}:
+                return {"ok": False, "error": "bootstrap_closed"}
+            if identity is not None:
+                return {
+                    "ok": True,
+                    "user": _public(existing),
+                    "email": normalized,
+                    "expires_at": None,
+                }
+            now = _now()
+            observed = _iso(now)
+            expires_at = _iso(now + timedelta(days=days))
+            connection.execute(
+                "DELETE FROM oc_account_identity_claim WHERE user_id=? OR email=?",
+                (uid, normalized),
+            )
+            connection.execute(
+                "INSERT INTO oc_account_identity_claim "
+                "(email,user_id,issued_at,expires_at,used_at) VALUES (?,?,?,?,NULL)",
+                (normalized, uid, observed, expires_at),
+            )
+            return {
+                "ok": True,
+                "user": _public(existing),
+                "email": normalized,
+                "expires_at": expires_at,
+            }
         now = _now()
         observed = _iso(now)
         user = {
@@ -616,8 +665,6 @@ def bootstrap_identity_owner(
         doc["users"].append(user)
         _save(doc)
         expires_at = _iso(now + timedelta(days=days))
-        connection = current().connection
-        assert connection is not None
         connection.execute(
             "INSERT INTO oc_account_identity_claim "
             "(email,user_id,issued_at,expires_at,used_at) VALUES (?,?,?,?,NULL)",

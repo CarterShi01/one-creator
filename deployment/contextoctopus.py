@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import webbrowser
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -38,6 +39,11 @@ from deployment.config import (
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.executor import InstallError, execute_install
+from deployment.first_boot import (
+    FirstBootError,
+    complete_first_boot,
+    first_boot_plan,
+)
 from deployment.handoff import HandoffError, connection_handoff
 from deployment.ingress import existing_ingress_plan
 from deployment.instance import inspect_instance
@@ -119,6 +125,12 @@ def _human_status(document: dict) -> str:
     ))
 
 
+def _notify_first_boot(document: dict) -> None:
+    claim_url = document.get("claim_url")
+    if isinstance(claim_url, str) and claim_url:
+        print(f"Review this Instance in your browser:\n{claim_url}", file=sys.stderr, flush=True)
+
+
 @contextmanager
 def _install_configuration(
     *,
@@ -193,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         "command", choices=(
             "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
-            "pair", "claim-status", "activation-refresh",
+            "pair", "claim-status", "activation-refresh", "finish-setup",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -224,6 +236,17 @@ def main(argv: list[str] | None = None) -> int:
         help="claimed Cockpit URL (HTTPS remotely, loopback HTTP locally)",
     )
     parser.add_argument("--hostname")
+    parser.add_argument(
+        "--claim-timeout",
+        type=int,
+        default=900,
+        help="seconds to wait for the signed Instance claim (1-3600)",
+    )
+    parser.add_argument(
+        "--no-open-browser",
+        action="store_true",
+        help="print claim and login URLs without trying to open a local browser",
+    )
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
     args = parser.parse_args(argv)
@@ -321,6 +344,54 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "finish-setup":
+        try:
+            document = first_boot_plan(instance_root)
+            if args.apply:
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise FirstBootError("docker-unavailable")
+                endpoint = args.endpoint
+                if not endpoint:
+                    instance = inspect_instance(instance_root)
+                    release_id = instance.get("current_release_id")
+                    if not isinstance(release_id, str):
+                        raise FirstBootError("current-release-unavailable")
+                    release = load_release(instance_root / "releases" / release_id)
+                    environment = load_config(instance_root / "config" / "instance.json", release)
+                    endpoint = environment.get("OC_PRIVATE_PUBLIC_ORIGIN")
+                    if not endpoint:
+                        raise FirstBootError("private Cockpit origin is unavailable")
+                opener = (lambda url: False) if args.no_open_browser else webbrowser.open
+                document = complete_first_boot(
+                    instance_root,
+                    endpoint,
+                    instance_status(instance_root),
+                    docker=Path(docker_name),
+                    timeout_seconds=args.claim_timeout,
+                    open_browser=opener,
+                    review_notifier=_notify_first_boot,
+                    apply=True,
+                )
+        except (
+            ConfigError,
+            FirstBootError,
+            OwnerBootstrapError,
+            PairingError,
+            ReleaseError,
+            RuntimeError,
+            ValueError,
+        ) as error:
+            document = {
+                "schema": "contextoctopus.first-boot-result/2",
+                "ok": False,
+                "state": "failed",
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
     if args.command == "pair":
         if not args.official_home:
             parser.error("pair requires --official-home")
@@ -780,6 +851,45 @@ def main(argv: list[str] | None = None) -> int:
                     },
                 }, ensure_ascii=False, indent=2, sort_keys=True))
                 return 2
+            if sys.stdin.isatty():
+                try:
+                    opener = (lambda url: False) if args.no_open_browser else webbrowser.open
+                    completed = complete_first_boot(
+                        instance_root,
+                        user_environment["OC_PRIVATE_PUBLIC_ORIGIN"],
+                        instance_status(instance_root),
+                        docker=Path(docker_name),
+                        timeout_seconds=args.claim_timeout,
+                        open_browser=opener,
+                        review_notifier=_notify_first_boot,
+                        apply=True,
+                    )
+                except (
+                    FirstBootError,
+                    OwnerBootstrapError,
+                    PairingError,
+                    RuntimeError,
+                    ValueError,
+                ) as error:
+                    print(json.dumps({
+                        "schema": "contextoctopus.first-boot-result/2",
+                        "ok": False,
+                        "installed": True,
+                        "release_id": receipt["release_id"],
+                        "pairing": pairing,
+                        "reason": str(error),
+                        "retry": {
+                            "action": "finish-setup",
+                            "instance_root": str(instance_root),
+                        },
+                    }, ensure_ascii=False, indent=2, sort_keys=True))
+                    return 2
+                print(json.dumps({
+                    **completed,
+                    "installed": True,
+                    "release_id": receipt["release_id"],
+                }, ensure_ascii=False, indent=2, sort_keys=True))
+                return 0
             print(json.dumps({
                 "schema": "contextoctopus.first-boot-result/1",
                 "ok": True,

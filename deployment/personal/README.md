@@ -28,6 +28,12 @@ It is a product release boundary, not an operator checkout:
   Instance-bound OpenViking account and retains only its user key for OC App.
   The installer then runs fixed SQL and content-provider initialization
   commands from the verified OC App image before starting the full stack;
+- `deployment/first_boot.py` closes the restart-safe human handoff after that
+  stack is ready: it opens or prints the fragment-based Home claim, waits for
+  Account acceptance, refreshes the signed Plan activation, preauthorizes the
+  verified identity as the private Owner, and returns the one WorkOS login URL.
+  It creates no local password and never sends private work or model secrets to
+  Home;
 - `deployment/personal_maintenance.py` stops that exact five-service set for a
   backup, accepts only clean exit-code-zero observations, and resumes it through
   Compose health before the backup operation can report success;
