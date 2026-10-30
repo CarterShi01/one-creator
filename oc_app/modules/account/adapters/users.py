@@ -737,8 +737,9 @@ def _main(argv=None):
 
     args = ap.parse_args(argv)
     from oc_app.bootstrap.storage import configure_storage
+    from storage.api import root
     from .sql_store import AccountStore, bind
-    storage_root = args.storage_root or os.environ.get("OC_STORAGE_ROOT")
+    storage_root = args.storage_root or root(required=True)
     _, runtime = configure_storage(path=args.database, storage_root=storage_root)
     runtime.check()
     store = AccountStore(factory=runtime.relational)
