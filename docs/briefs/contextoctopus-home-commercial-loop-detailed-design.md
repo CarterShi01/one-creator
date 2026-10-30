@@ -284,6 +284,12 @@ placeholder into an installation claim. All three routes end at the same
 Instance-key claim review; placement neither selects a Plan nor changes
 Components.
 
+The installer accepts exactly one reviewed local release directory or the
+offer's trusted release URL. URL acquisition is size-bounded, verified against
+the fixed release workflow identity inside an owner-private ephemeral root,
+and removed after the release is staged into the Instance. A release URL is
+never treated as authority merely because it came from an authenticated page.
+
 ### 5.5 Deployment versus Distribution
 
 Deployment owns the ContextOctopus Instance: release acquisition, install,
@@ -332,6 +338,17 @@ embedding endpoint. Public HTTP, credential-bearing URLs, placeholders and
 control characters fail before Compose; local HTTP is allowed only for an
 explicit loopback/private endpoint. This is setup, not a new Component or Plan.
 
+The headless equivalent is one owner-only `model-provider.json`, not API-key
+flags in shell history. It contains only provider type, endpoint, API key,
+embedding model and dimension. Local onboarding fetches the active public
+identity-handoff key from the exact official Home HTTPS origin with redirects
+and ambient proxies disabled, verifies its Ed25519 fingerprint, and derives
+the other configuration fields from placement. For a remote machine, the same
+local interaction asks for its public Cockpit HTTPS origin; unattended runs
+must supply that value explicitly. Its review result includes the
+model endpoint/name/dimension but never either key. The browser form and CLI
+must call this same algorithm rather than reimplement origin or key policy.
+
 After image pull, the installer runs five fixed argv operations from reviewed
 images: initialize SQL, record the explicit fresh SQL activation, start the
 content provider, provision one account bound to the Instance, and establish
@@ -340,7 +357,11 @@ authority; OC App receives only the resulting Instance user key. A retry
 rotates that user key from the stable private seed and atomically replaces the
 runtime environment, so an unknown create result cannot strand the install.
 Only then does the installer start all five services and run release probes.
-No shell or release hook executes. A failure brings the Compose project down
+Once those probes pass, it registers the Instance identity with Home and
+returns the one-time claim review URL. A registration outage does not undo a
+healthy private install: the result distinguishes `installed` from `paired`
+and supplies one structured retry action without a reusable secret. No shell
+or release hook executes. A runtime failure brings the Compose project down
 without deleting owned data. Update and rollback re-derive signed image inputs
 while retaining the provisioned Instance state.
 

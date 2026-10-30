@@ -38,6 +38,15 @@ also local Instance inputs and never cross into official Home.
 - secret absence from receipts and canonical user input;
 - failed content binding followed by a successful retry.
 
+The follow-on local onboarding oracle also passed for a mode-0600 model input,
+public Home key discovery without model material, Ed25519 key-ID verification,
+automatic local origin/host/cookie derivation, rejection of remote HTTP and
+non-private files, a redacted review result, and the derived-config CLI install
+plan. The official request is a bodyless GET and contains no model key. The
+applied-install oracle also proves automatic post-health claim registration,
+the returned first-boot result, and the absence of a second manual pairing
+step in the happy path.
+
 `deployment/tests/live_personal_compose.py` then ran on the isolated
 `beijing-idea-factory` Docker host using a unique project, temporary Instance,
 the exact pinned Kanboard/OpenViking artifacts already present, release-shaped
@@ -59,7 +68,8 @@ only its labeled Compose project, model fixture and temporary Instance.
 
 This was a source-overlay acceptance of the final Dockerfile/Compose behavior;
 a registry-published multi-architecture image with SBOM, provenance and
-Sigstore evidence is still required. The local model-provider form, public
-first-boot wrapper, remote HTTPS profile, writer drain, restore business probes
-and three-placement lifecycle drills remain blockers in
+Sigstore evidence is still required. The browser model-provider form, packaged
+first-boot wrapper that opens and completes the registered claim, remote HTTPS
+profile, writer drain, restore business probes and three-placement lifecycle
+drills remain blockers in
 `deployment/personal-runtime.json`.

@@ -16,6 +16,10 @@ It is a product release boundary, not an operator checkout:
 - `config.schema.json` keeps user input to placement-derived public settings
   and one OpenAI-compatible embedding provider. Instance service credentials
   are generated locally and cannot be supplied by the user;
+- `deployment/onboarding.py` reduces that schema to one owner-only local model
+  file plus placement. It fetches only Home's public Ed25519 handoff key and
+  derives public origins, allowed hosts and cookie policy without sending the
+  model key to Home or placing it on argv;
 - the tracked Contexture source lock and patch are materialized before the
   image build; the Dockerfile accepts only that content-addressed path;
 - `deployment/personal_first_run.py` creates the closed bind-source layout,

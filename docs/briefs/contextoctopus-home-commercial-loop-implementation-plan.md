@@ -32,8 +32,10 @@ not a claim that the blocked Personal runtime is published:
   custody boundary, responsive and accessibility evidence;
 - Slice C protocol: local Ed25519 key, proof-of-possession challenge, digest-only
   short claim, Account acceptance, replay-resistant exchange, Deployment
-  `pair`/`claim-status`, and fragment-based Home review. Automatic invocation
-  from a public Personal installer remains blocked with Slice F;
+  `pair`/`claim-status`, and fragment-based Home review. A successful applied
+  install now invokes pairing automatically and returns the one-time Home
+  review URL; opening that URL and polling completion remain responsibilities
+  of the unpublished first-boot wrapper in Slice F;
 - Slice C identity handoff: WorkOS now terminates only at official Home for a
   distributed Personal topology. Home issues a 90-second Ed25519 assertion
   bound to Account, Instance key thumbprint, registered callback origin and
@@ -64,7 +66,7 @@ not a claim that the blocked Personal runtime is published:
   state emits neither a command nor an outbound URL. Published state requires
   a server-owned immutable installer URL plus SHA-256, one release
   URL/version, official origin, and provider Marketplace URL; local and
-  existing-server share the verified command, cloud remains provider-hosted,
+  existing-server share the verified apply command, cloud remains provider-hosted,
   and every path ends at the existing proof-of-possession claim. Desktop,
   mobile, and accessibility journeys cover the interaction. The offer remains
   unavailable until the remaining Personal-runtime gates below are complete.
@@ -106,8 +108,21 @@ not a claim that the blocked Personal runtime is published:
   all five services healthy, returned 200 from health and Cockpit, returned 303
   from the official-Home redirect, used an offline model fixture with zero paid
   tokens, and cleaned its owned project. The remaining onboarding gap is the
-  local user-facing model-provider form and public first-boot wrapper, not the
-  backend first-run algorithm.
+  local browser model-provider form and public first-boot artifact, not the
+  backend first-run algorithm. The local onboarding slice reads a mode-0600 model
+  file, discovers and fingerprints only Home's public Ed25519 handoff key,
+  derives origins/hosts/cookie policy locally, and creates the full ephemeral
+  install config without putting a model key on argv or returning it in review
+  evidence. `install --model-config --official-home` consumes that path; the
+  browser first-boot form remains a thin UI over this implemented boundary.
+  The install command also accepts the Home offer's trusted `--release-url`,
+  acquires and verifies it in an owner-private ephemeral directory, installs
+  from that immutable result, and removes the acquisition copy afterward. The
+  reviewed `--release-dir` path remains mutually exclusive and intact. Once
+  the runtime is healthy, the same command registers its proof-of-possession
+  identity with Home and returns the claim URL. A Home outage leaves the
+  private installation intact and returns one structured, secret-free retry
+  action instead of rolling the Instance back.
 
 ## 2. Current-state inventory
 
@@ -256,8 +271,9 @@ Deliver in the existing Deployment order, without weakening its current gates:
 4. empty owned-storage activation and first Owner claim integration;
 5. digest-pinned Kanboard and private OpenViking configuration — runtime
    preparation, least-privilege account provisioning, fixed first-run
-   operations and isolated live provider drill complete; local onboarding UI
-   remains;
+   operations, isolated live provider drill, and local onboarding/config
+   derivation and automatic claim registration complete; browser form plus the
+   packaged wrapper that opens and finishes the claim remain;
 6. writer maintenance adapter and restore business probes/cutover;
 7. multi-architecture release, SBOM, provenance, fixed-workflow Sigstore bundle;
 8. public bounded installer and first-boot service;

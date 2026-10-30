@@ -51,7 +51,7 @@ function installerCommand(
     `curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 -o ${file} ${installerUrl}`,
     `printf '%s  %s\\n' ${publication.installerSha256} ${file} | sha256sum --check -`,
     `chmod 700 ${file}`,
-    `./${file} install --target ${target} --release-url ${releaseUrl} --official-home ${officialHome}`,
+    `./${file} install --target ${target} --release-url ${releaseUrl} --official-home ${officialHome} --apply`,
   ].join(" && ");
 }
 

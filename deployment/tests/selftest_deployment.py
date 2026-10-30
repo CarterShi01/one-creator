@@ -67,6 +67,18 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.onboarding import (
+    HANDOFF_KEYS_SCHEMA,
+    MODEL_PROVIDER_SCHEMA,
+    ONBOARDING_SCHEMA,
+    OnboardingError,
+    build_personal_user_environment,
+    discover_handoff_public_key,
+    load_model_provider,
+    onboarding_summary,
+    prompt_model_provider,
+    prompt_private_public_origin,
+)
 from deployment.openviking_bootstrap import (
     OPENVIKING_CLIENT_FILE,
     OpenVikingBootstrapError,
@@ -460,6 +472,136 @@ def main() -> int:
                 pass
             else:
                 raise AssertionError("unsafe embedding endpoint was accepted")
+
+        model_path = root / "model-provider.json"
+        model_key = "fixture-model-key-never-sent-home"
+        model_path.write_text(json.dumps({
+            "schema": MODEL_PROVIDER_SCHEMA,
+            "provider": "openai-compatible",
+            "endpoint": "https://models.example.com/v1",
+            "api_key": model_key,
+            "model": "fixture-embedding-model",
+            "dimension": 1024,
+        }), encoding="utf-8")
+        model_path.chmod(0o600)
+        model_provider = load_model_provider(model_path)
+        prompts = iter((
+            "https://models.example.com/v1",
+            "fixture-embedding-model",
+            "1024",
+        ))
+        prompted_provider = prompt_model_provider(
+            input_fn=lambda label: next(prompts),
+            secret_fn=lambda label: model_key,
+        )
+        assert prompted_provider == model_provider
+        assert prompt_private_public_origin("local", input_fn=lambda label: "unused") is None
+        assert prompt_private_public_origin(
+            "existing-server",
+            input_fn=lambda label: "  https://brain.example.com  ",
+        ) == "https://brain.example.com"
+        onboarding_private = Ed25519PrivateKey.generate()
+        onboarding_public_pem = onboarding_private.public_key().public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode("ascii")
+        onboarding_public_der = onboarding_private.public_key().public_bytes(
+            serialization.Encoding.DER,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        onboarding_key_id = hashlib.sha256(onboarding_public_der).hexdigest()[:24]
+        discovery_body = json.dumps({
+            "schema": HANDOFF_KEYS_SCHEMA,
+            "issuer": "https://contextoctopus.example",
+            "keys": [{
+                "key_id": onboarding_key_id,
+                "public_key_pem": onboarding_public_pem,
+            }],
+        }).encode()
+
+        class DiscoveryResponse:
+            status = 200
+
+            def __init__(self):
+                self.closed = False
+
+            def read(self, size=-1):
+                return discovery_body[:size]
+
+            def close(self):
+                self.closed = True
+
+            def geturl(self):
+                return "https://contextoctopus.example/api/home/identity-handoff/keys"
+
+        discovery_requests = []
+
+        def onboarding_open(request, *, timeout):
+            discovery_requests.append((request, timeout))
+            return DiscoveryResponse()
+
+        discovered_key = discover_handoff_public_key(
+            "https://contextoctopus.example/",
+            opener=onboarding_open,
+        )
+        assert discovery_requests[0][0].method == "GET"
+        assert discovery_requests[0][0].data is None
+        assert model_key not in str(discovery_requests[0][0].headers)
+        onboarding_environment = build_personal_user_environment(
+            target="local",
+            official_home="https://contextoctopus.example",
+            private_public_origin=None,
+            model_provider=model_provider,
+            handoff_public_key_base64=discovered_key,
+        )
+        assert onboarding_environment["OC_PRIVATE_PUBLIC_ORIGIN"] == "http://127.0.0.1:8787"
+        assert onboarding_environment["OC_COOKIE_SECURE"] == "0"
+        assert onboarding_environment["OC_EMBEDDING_API_KEY"] == model_key
+        remote_environment = build_personal_user_environment(
+            target="existing-server",
+            official_home="https://contextoctopus.example",
+            private_public_origin="https://brain.example.com",
+            model_provider=model_provider,
+            handoff_public_key_base64=discovered_key,
+        )
+        assert remote_environment["OC_COOKIE_SECURE"] == "1"
+        assert remote_environment["OC_APP_ALLOWED_HOSTS"] == "brain.example.com"
+        onboarding_evidence = onboarding_summary(
+            target="local",
+            environment=onboarding_environment,
+        )
+        assert onboarding_evidence["schema"] == ONBOARDING_SCHEMA
+        assert onboarding_evidence["model_key_disclosed"] is False
+        assert model_key not in json.dumps(onboarding_evidence)
+        try:
+            build_personal_user_environment(
+                target="existing-server",
+                official_home="https://contextoctopus.example",
+                private_public_origin="http://brain.example.com",
+                model_provider=model_provider,
+                handoff_public_key_base64=discovered_key,
+            )
+        except OnboardingError:
+            pass
+        else:
+            raise AssertionError("remote HTTP Cockpit origin was accepted")
+        try:
+            discover_handoff_public_key(
+                "https://127.0.0.1",
+                opener=onboarding_open,
+            )
+        except OnboardingError:
+            pass
+        else:
+            raise AssertionError("numeric official Home origin was accepted")
+        model_path.chmod(0o644)
+        try:
+            load_model_provider(model_path)
+        except OnboardingError:
+            pass
+        else:
+            raise AssertionError("non-private model provider file was accepted")
+        model_path.chmod(0o600)
         assert validate_utc_timestamp(
             "2026-10-29T10:00:00.123456Z", "test_time",
         ).endswith("Z")
@@ -2573,6 +2715,12 @@ def main() -> int:
                 "target": "local",
                 "instance_root": str(planned_root),
             }
+            remote_onboarding_root = root / "existing-onboarding"
+            remote_install_doctor = {
+                **healthy,
+                "target": "existing-server",
+                "instance_root": str(remote_onboarding_root),
+            }
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",
                 return_value=verified_signature,
@@ -2610,6 +2758,221 @@ def main() -> int:
                 assert emitted["action"] == "install"
                 assert emitted["allowed"] is True
                 assert not planned_root.exists()
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch(
+                "deployment.contextoctopus.execute_install",
+                return_value={"release_id": "fixture-release", "ok": True},
+            ), mock.patch(
+                "deployment.contextoctopus.instance_status",
+                return_value={"schema": STATUS_SCHEMA, "ready": True},
+            ), mock.patch(
+                "deployment.contextoctopus.pair_instance",
+                return_value={
+                    "schema": "contextoctopus.instance-pairing/1",
+                    "state": "waiting_for_owner",
+                    "claim_url": "https://contextoctopus.example/app#claim=ABCD-EFGH",
+                },
+            ) as pair_after_install, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--official-home", "https://contextoctopus.example",
+                    "--apply",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == "contextoctopus.first-boot-result/1"
+                assert emitted["installed"] is True
+                assert emitted["pairing"]["state"] == "waiting_for_owner"
+                assert pair_after_install.call_args.kwargs["cockpit_url"] == "/cockpit"
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ) as discover_key, mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--model-config", str(model_path),
+                    "--official-home", "https://contextoctopus.example",
+                    "--json",
+                ]) == 0
+                emitted_text = output.call_args.args[0]
+                emitted = json.loads(emitted_text)
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                assert model_key not in emitted_text
+                discover_key.assert_called_once_with("https://contextoctopus.example")
+                assert not planned_root.exists()
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch(
+                "deployment.contextoctopus.execute_install",
+                return_value={"release_id": "derived-release", "ok": True},
+            ), mock.patch(
+                "deployment.contextoctopus.instance_status",
+                return_value={"schema": STATUS_SCHEMA, "ready": True},
+            ), mock.patch(
+                "deployment.contextoctopus.pair_instance",
+                return_value={
+                    "schema": "contextoctopus.instance-pairing/1",
+                    "state": "waiting_for_owner",
+                    "claim_url": "https://contextoctopus.example/app#claim=JKLM-NPQR",
+                },
+            ) as derived_pair, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--model-config", str(model_path),
+                    "--official-home", "https://contextoctopus.example",
+                    "--apply",
+                    "--json",
+                ]) == 0
+                emitted_text = output.call_args.args[0]
+                emitted = json.loads(emitted_text)
+                assert emitted["schema"] == "contextoctopus.first-boot-result/1"
+                assert emitted["release_id"] == "derived-release"
+                assert model_key not in emitted_text
+                assert derived_pair.call_args.kwargs["cockpit_url"] == (
+                    "http://127.0.0.1:8787/cockpit"
+                )
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch(
+                "deployment.contextoctopus.execute_install",
+                return_value={"release_id": "installed-release", "ok": True},
+            ), mock.patch(
+                "deployment.contextoctopus.instance_status",
+                return_value={"schema": STATUS_SCHEMA, "ready": True},
+            ), mock.patch(
+                "deployment.contextoctopus.pair_instance",
+                side_effect=PairingError("official Home is temporarily unavailable"),
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--official-home", "https://contextoctopus.example",
+                    "--apply",
+                    "--json",
+                ]) == 2
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["installed"] is True
+                assert emitted["pairing"]["state"] == "failed"
+                assert emitted["pairing"]["retry"] == {
+                    "action": "pair",
+                    "instance_root": str(planned_root),
+                    "official_home": "https://contextoctopus.example",
+                }
+            with mock.patch(
+                "deployment.contextoctopus.acquire_release_url",
+                return_value=(release_v1, verified_signature),
+            ) as acquire_for_install, mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-url", "https://releases.contextoctopus.com/personal.tar",
+                    "--config", str(private_config),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                assert acquire_for_install.call_args.args[0] == (
+                    "https://releases.contextoctopus.com/personal.tar"
+                )
+                assert acquire_for_install.call_args.kwargs["apply"] is True
+                assert not acquire_for_install.call_args.args[1].exists()
+            with mock.patch(
+                "deployment.contextoctopus.acquire_release_url",
+                return_value=(release_v1, verified_signature),
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch(
+                "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
+            ), mock.patch(
+                "deployment.contextoctopus.prompt_model_provider",
+                return_value=model_provider,
+            ) as prompt_provider, mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-url", "https://releases.contextoctopus.com/personal.tar",
+                    "--official-home", "https://contextoctopus.example",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                prompt_provider.assert_called_once_with()
+            with mock.patch(
+                "deployment.contextoctopus.acquire_release_url",
+                return_value=(release_v1, verified_signature),
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch(
+                "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
+            ), mock.patch(
+                "deployment.contextoctopus.prompt_model_provider",
+                return_value=model_provider,
+            ), mock.patch(
+                "deployment.contextoctopus.prompt_private_public_origin",
+                return_value="https://brain.example.com",
+            ) as prompt_origin, mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=remote_install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "existing-server",
+                    "--release-url", "https://releases.contextoctopus.com/personal.tar",
+                    "--official-home", "https://contextoctopus.example",
+                    "--instance-root", str(remote_onboarding_root),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                prompt_origin.assert_called_once_with("existing-server")
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",
                 return_value=next_signature,

@@ -56,6 +56,7 @@ test("a new Account chooses placement once and gets one trusted installation pat
   await page.getByRole("button", { name: /Choose/ }).first().click();
   const local = page.getByRole("dialog", { name: "Install on this computer." });
   await expect(local).toContainText("checksum-bound command");
+  await expect(local).toContainText("The key never passes through ContextOctopus Home.");
   await expect(local.getByText("contextoctopus-installer install --target local")).toBeVisible();
 });
 

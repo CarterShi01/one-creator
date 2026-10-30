@@ -341,8 +341,20 @@ provisioning and content binding commands from the pinned OC App image before
 the complete stack starts. Users never provide internal service secrets, and
 OC App never uses the provider root key as its data credential. The isolated
 five-service live drill is executable and green; the remaining provider blocker
-is the minimal local **Connect model provider** UX and public first-boot wrapper,
-not the backend initialization or an implicit startup migration.
+is the minimal browser **Connect model provider** form and packaged first-boot
+artifact, not the backend initialization or an implicit startup migration.
+The shared local algorithm accepts a mode-0600 model file, discovers only the
+official public handoff key, derives placement fields, and is available through
+`install --model-config --official-home`; model keys never belong on argv or in
+official Home. `install --release-url` now consumes the same trusted URL emitted
+by Home, verifies it in an ephemeral owner-private acquisition root, and
+remains mutually exclusive with `--release-dir`. An applied install registers
+the healthy Instance with Home automatically and returns its one-time claim
+URL. If registration is temporarily unavailable, the installed private data
+and services are retained and the result contains one structured retry action.
+For `existing-server`, the same local prompt asks for that machine's public
+Cockpit HTTPS origin; unattended runs provide `--private-public-origin`
+explicitly. This placement value also remains local and is not a model secret.
 
 The install engine and its dry-first CLI are implemented, but no public
 installer or release is advertised until an immutable, signed Personal release

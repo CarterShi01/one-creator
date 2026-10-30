@@ -49,7 +49,7 @@
   "blockers": [
     {
       "id": "first-run-owner",
-      "reason": "empty owned storage is initialized and activated before startup, but the unpublished first-boot wrapper still needs to open and complete the existing proof-of-possession Owner claim automatically"
+      "reason": "empty owned storage is initialized and the installer automatically registers a proof-of-possession claim, but the unpublished first-boot wrapper still needs to open the returned review URL, wait for acceptance and provision the private Owner identity"
     },
     {
       "id": "personal-ingress",
@@ -57,7 +57,7 @@
     },
     {
       "id": "content-provider-onboarding",
-      "reason": "private OpenViking configuration, Instance account provisioning and fresh binding are live-verified, but the local first-boot UI does not yet collect and validate the user's model provider settings"
+      "reason": "private OpenViking setup and the shared owner-only model-config algorithm are verified, but the packaged first-boot browser form does not yet collect those local settings"
     },
     {
       "id": "writer-maintenance-adapter",

@@ -149,6 +149,11 @@ def _model_endpoint(value: Any) -> str:
     return endpoint
 
 
+def validate_model_endpoint(value: Any) -> str:
+    """Validate one local onboarding model endpoint without retaining credentials."""
+    return _model_endpoint(value)
+
+
 def _origin(value: Any, label: str, *, allow_local_http: bool) -> str:
     origin = _safe_text(value, label, maximum=2048)
     try:

@@ -234,8 +234,9 @@ function InstallationSheet({ option, onClose }: {
       </div> : <>
         <ol className="co-installation-steps">
           <li><span>1</span><div><strong>{option.delivery === "provider_marketplace" ? "Open your cloud provider" : "Start the verified installer"}</strong><p>{option.delivery === "provider_marketplace" ? "Sign in there, choose a region, and pay the provider directly." : "Run one checksum-bound command on the machine you chose."}</p></div></li>
-          <li><span>2</span><div><strong>Let the checks finish</strong><p>Docker, storage, signed release, health, backup, restore, and rollback are verified before Ready.</p></div></li>
-          <li><span>3</span><div><strong>Claim the Instance</strong><p>The installer opens one secure review page here. Confirm it once, then open Cockpit.</p></div></li>
+          <li><span>2</span><div><strong>Connect your model provider</strong><p>Enter the embedding endpoint and key on your own machine. The key never passes through ContextOctopus Home.</p></div></li>
+          <li><span>3</span><div><strong>Let the checks finish</strong><p>Docker, storage, signed release, health, backup, restore, and rollback are verified before Ready.</p></div></li>
+          <li><span>4</span><div><strong>Claim the Instance</strong><p>The installer gives you one secure review page here. Confirm it once, then open Cockpit.</p></div></li>
         </ol>
         {option.command ? <pre className="co-installation-command"><code>{option.command}</code></pre> : null}
         {copyState === "failed" ? <p className="co-upgrade-error" role="alert">Copy was blocked by this browser. Select the command above and copy it manually.</p> : null}

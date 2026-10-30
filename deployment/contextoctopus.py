@@ -11,7 +11,9 @@ import secrets
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+import tempfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +28,7 @@ from deployment.acquire import (
     plan_release_acquisition,
 )
 from deployment.backup import BackupError, backup_plan
-from deployment.config import ConfigError, load_config
+from deployment.config import ConfigError, load_config, write_private_config
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.executor import InstallError, execute_install
@@ -35,11 +37,28 @@ from deployment.ingress import existing_ingress_plan
 from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
-from deployment.owner import OwnerBootstrapError, execute_owner_identity, owner_identity_plan
-from deployment.pairing import PairingError, claim_status, pair_instance, refresh_activation
+from deployment.onboarding import (
+    OnboardingError,
+    build_personal_user_environment,
+    discover_handoff_public_key,
+    load_model_provider,
+    prompt_model_provider,
+    prompt_private_public_origin,
+)
+from deployment.owner import (
+    OwnerBootstrapError,
+    execute_owner_identity,
+    owner_identity_plan,
+)
+from deployment.pairing import (
+    PairingError,
+    claim_status,
+    pair_instance,
+    refresh_activation,
+)
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
-from deployment.release import ReleaseError, load_release, rejected_inspection
+from deployment.release import Release, ReleaseError, load_release, rejected_inspection
 from deployment.restore import RestoreError, execute_restore, restore_plan
 from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
@@ -93,6 +112,74 @@ def _human_status(document: dict) -> str:
     ))
 
 
+@contextmanager
+def _install_configuration(
+    *,
+    provided: Path | None,
+    model_file: Path | None,
+    target: str,
+    official_home: str | None,
+    private_public_origin: str | None,
+) -> Iterator[Path]:
+    """Materialize derived onboarding input only in an owner-private temp dir."""
+    if provided is not None:
+        yield provided
+        return
+    if official_home is None:
+        raise OnboardingError("official Home is required for local onboarding")
+    model = (
+        load_model_provider(model_file)
+        if model_file is not None
+        else prompt_model_provider()
+    )
+    if private_public_origin is None and target != "local" and sys.stdin.isatty():
+        private_public_origin = prompt_private_public_origin(target)
+    handoff_key = discover_handoff_public_key(official_home)
+    environment = build_personal_user_environment(
+        target=target,
+        official_home=official_home,
+        private_public_origin=private_public_origin,
+        model_provider=model,
+        handoff_public_key_base64=handoff_key,
+    )
+    with tempfile.TemporaryDirectory(prefix="contextoctopus-onboarding-") as raw:
+        directory = Path(raw)
+        os.chmod(directory, 0o700)
+        path = directory / "instance-config.json"
+        write_private_config(path, environment, apply=True)
+        yield path
+
+
+@contextmanager
+def _install_release(
+    *,
+    provided: Path | None,
+    release_url: str | None,
+) -> Iterator[tuple[Release, dict]]:
+    """Use a supplied release or acquire one into a bounded ephemeral root."""
+    if provided is not None:
+        release = load_release(provided)
+        yield release, verify_release_signature(release)
+        return
+    if release_url is None:
+        raise AcquisitionError("signed Personal release is required")
+    cosign_name = shutil.which("cosign")
+    if cosign_name is None:
+        raise AcquisitionError("trusted verifier is unavailable")
+    cosign = Path(cosign_name)
+    with tempfile.TemporaryDirectory(prefix="contextoctopus-release-") as raw:
+        directory = Path(raw)
+        os.chmod(directory, 0o700)
+        release, signature = acquire_release_url(
+            release_url,
+            directory / "release",
+            cosign=cosign,
+            signature_runner=_run_cosign,
+            apply=True,
+        )
+        yield release, signature
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -109,6 +196,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-archive", type=Path)
     parser.add_argument("--release-destination", type=Path)
     parser.add_argument("--config", type=Path)
+    parser.add_argument(
+        "--model-config",
+        type=Path,
+        help="owner-only local model provider file; its key is never sent to Home",
+    )
+    parser.add_argument("--private-public-origin")
     parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument("--recovery-config", type=Path)
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
@@ -548,64 +641,123 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "install":
-        if args.release_dir is None or args.config is None:
-            parser.error("install requires --release-dir and --config")
+        if (args.release_dir is None) == (args.release_url is None):
+            parser.error("install requires exactly one of --release-dir or --release-url")
+        if args.config is not None and args.model_config is not None:
+            parser.error("install accepts only one of --config or --model-config")
+        if args.config is None and not args.official_home:
+            parser.error("derived install configuration requires --official-home")
+        if args.config is None and args.model_config is None and not sys.stdin.isatty():
+            parser.error("non-interactive install requires --model-config")
         try:
-            release = load_release(args.release_dir)
-            signature = verify_release_signature(release)
-            load_config(args.config, release)
-        except ReleaseError as error:
-            print(json.dumps(rejected_inspection(error), ensure_ascii=False, indent=2, sort_keys=True))
-            return 1
-        except ConfigError as error:
-            print(json.dumps({
-                "schema": "contextoctopus.install-result/1",
-                "ok": False,
-                "reason": str(error),
-            }, indent=2, sort_keys=True))
-            return 1
-        doctor = run_doctor(
-            plan,
-            release_available=signature.get("verified") is True,
-            release_reason=str(signature.get("reason") or "signature-not-verified"),
-        )
-        action = plan_install(
-            plan,
-            doctor,
-            release,
-            signature_verified=signature.get("verified") is True,
-        )
-        if not args.apply:
-            print(json.dumps(action, ensure_ascii=False, indent=2, sort_keys=True))
-            return 0 if action["allowed"] else 1
-        docker_name = shutil.which("docker")
-        if docker_name is None:
-            print(json.dumps({
-                "schema": "contextoctopus.install-result/1",
-                "ok": False,
-                "reason": "docker-unavailable",
-            }, indent=2, sort_keys=True))
-            return 1
-        installed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
-        try:
-            receipt = execute_install(
-                plan,
-                doctor,
-                release,
-                signature,
-                private_config=args.config,
-                instance_id=secrets.token_hex(16),
-                installed_at=installed_at,
-                docker=Path(docker_name),
-                apply=True,
+            selected_release = _install_release(
+                provided=args.release_dir,
+                release_url=args.release_url,
             )
-        except (InstallError, RuntimeError, ValueError) as error:
+            configuration = _install_configuration(
+                provided=args.config,
+                model_file=args.model_config,
+                target=args.target,
+                official_home=args.official_home,
+                private_public_origin=args.private_public_origin,
+            )
+        except (AcquisitionError, ConfigError, OnboardingError, ReleaseError) as error:
             print(json.dumps({
                 "schema": "contextoctopus.install-result/1",
                 "ok": False,
                 "reason": str(error),
             }, indent=2, sort_keys=True))
             return 1
+        try:
+            with selected_release as (release, signature), configuration as private_config:
+                user_environment = load_config(private_config, release)
+                doctor = run_doctor(
+                    plan,
+                    release_available=signature.get("verified") is True,
+                    release_reason=str(signature.get("reason") or "signature-not-verified"),
+                )
+                action = plan_install(
+                    plan,
+                    doctor,
+                    release,
+                    signature_verified=signature.get("verified") is True,
+                )
+                if not args.apply:
+                    print(json.dumps(action, ensure_ascii=False, indent=2, sort_keys=True))
+                    return 0 if action["allowed"] else 1
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    print(json.dumps({
+                        "schema": "contextoctopus.install-result/1",
+                        "ok": False,
+                        "reason": "docker-unavailable",
+                    }, indent=2, sort_keys=True))
+                    return 1
+                installed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+                receipt = execute_install(
+                    plan,
+                    doctor,
+                    release,
+                    signature,
+                    private_config=private_config,
+                    instance_id=secrets.token_hex(16),
+                    installed_at=installed_at,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (
+            AcquisitionError,
+            ConfigError,
+            InstallError,
+            OnboardingError,
+            ReleaseError,
+            RuntimeError,
+            ValueError,
+        ) as error:
+            print(json.dumps({
+                "schema": "contextoctopus.install-result/1",
+                "ok": False,
+                "reason": str(error),
+            }, indent=2, sort_keys=True))
+            return 1
+        if args.official_home:
+            cockpit_url = args.cockpit_url
+            private_origin = user_environment.get("OC_PRIVATE_PUBLIC_ORIGIN")
+            if cockpit_url == "/cockpit" and private_origin:
+                cockpit_url = private_origin + "/cockpit"
+            try:
+                pairing = pair_instance(
+                    instance_root,
+                    args.official_home,
+                    instance_status(instance_root),
+                    instance_name=args.instance_name,
+                    cockpit_url=cockpit_url,
+                )
+            except (PairingError, RuntimeError, ValueError) as error:
+                print(json.dumps({
+                    "schema": "contextoctopus.first-boot-result/1",
+                    "ok": False,
+                    "installed": True,
+                    "release_id": receipt["release_id"],
+                    "pairing": {
+                        "state": "failed",
+                        "reason": str(error),
+                        "retry": {
+                            "action": "pair",
+                            "instance_root": str(instance_root),
+                            "official_home": args.official_home,
+                        },
+                    },
+                }, ensure_ascii=False, indent=2, sort_keys=True))
+                return 2
+            print(json.dumps({
+                "schema": "contextoctopus.first-boot-result/1",
+                "ok": True,
+                "installed": True,
+                "release_id": receipt["release_id"],
+                "pairing": pairing,
+            }, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0
         print(json.dumps(receipt, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
 

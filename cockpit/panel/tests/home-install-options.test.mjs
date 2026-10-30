@@ -28,9 +28,11 @@ test("published installation binds every placement to one immutable release", ()
   assert.match(local.command, /sha256sum --check/);
   assert.match(local.command, /--target local/);
   assert.match(local.command, /--official-home https:\/\/contextoctopus\.example/);
+  assert.match(local.command, /--official-home https:\/\/contextoctopus\.example --apply$/);
   assert.equal(cloud.action_url, publication.marketplaceUrl);
   assert.equal(cloud.command, null);
   assert.match(existing.command, /--target existing-server/);
+  assert.match(existing.command, /--apply$/);
   assert.ok(result.options.every((option) => option.release_version === "1.2.3"));
 });
 
