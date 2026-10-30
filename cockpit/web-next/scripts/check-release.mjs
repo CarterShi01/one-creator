@@ -34,6 +34,9 @@ const nginx = await read("../operations/oc-cockpit-next-app.conf");
 for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "frame-src https://studio.enjoyapier.cloud", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
   if (!nginx.includes(directive)) failures.push(`nginx security policy is missing: ${directive}`);
 }
+if ((nginx.match(/add_header Strict-Transport-Security "max-age=31536000" always;/g) ?? []).length !== 7) {
+  failures.push("every Cockpit document and asset policy must retain HSTS when add_header inheritance resets");
+}
 for (const policy of ["location = /sw.js", "Service-Worker-Allowed", "location = /manifest.webmanifest"]) {
   if (!nginx.includes(policy)) failures.push(`PWA delivery policy is missing: ${policy}`);
 }
