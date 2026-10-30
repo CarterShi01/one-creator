@@ -28,9 +28,13 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: "cockpit/web-next/package-lock.json"
+          cache-dependency-path: |
+            cockpit/panel/package-lock.json
+            cockpit/web-next/package-lock.json
       - name: Install locked Cockpit E2E dependencies
-        run: npm ci --prefix cockpit/web-next
+        run: |
+          npm ci --prefix cockpit/panel
+          npm ci --prefix cockpit/web-next
       - name: Install Playwright Chromium
         working-directory: cockpit/web-next
         run: npx playwright install --with-deps chromium
