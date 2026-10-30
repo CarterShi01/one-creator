@@ -1,6 +1,7 @@
 import { HOME_INSTALL_OPTIONS_SCHEMA, type HomeInstallOptionsView } from "../../../contract/home.js";
 
 const SHA256 = /^[0-9a-f]{64}$/;
+const TRUSTED_RELEASE_HOST = "releases.contextoctopus.com";
 
 export interface HomeInstallerPublication {
   readonly officialHome: string;
@@ -36,12 +37,20 @@ function shellQuote(value: string): string {
   return value;
 }
 
+function trustedReleaseUrl(value: string): string {
+  const normalized = publicHttpsUrl(value, "release URL");
+  if (new URL(normalized).hostname.toLowerCase() !== TRUSTED_RELEASE_HOST) {
+    throw new Error(`release URL must use the trusted release host ${TRUSTED_RELEASE_HOST}`);
+  }
+  return normalized;
+}
+
 function installerCommand(
   target: "local" | "existing-server",
   publication: HomeInstallerPublication,
 ): string {
   const installerUrl = shellQuote(publicHttpsUrl(publication.installerUrl, "installer URL"));
-  const releaseUrl = shellQuote(publicHttpsUrl(publication.releaseUrl, "release URL"));
+  const releaseUrl = shellQuote(trustedReleaseUrl(publication.releaseUrl));
   const officialHome = shellQuote(publicHttpsUrl(publication.officialHome, "official Home"));
   if (!SHA256.test(publication.installerSha256)) {
     throw new Error("installer SHA-256 must be 64 lowercase hexadecimal characters");

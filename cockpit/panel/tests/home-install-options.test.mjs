@@ -7,7 +7,7 @@ const publication = {
   officialHome: "https://contextoctopus.example",
   installerUrl: "https://releases.contextoctopus.example/installer/v1.2.3/contextoctopus-installer",
   installerSha256: "a".repeat(64),
-  releaseUrl: "https://releases.contextoctopus.example/personal/v1.2.3/release.tar.gz",
+  releaseUrl: "https://releases.contextoctopus.com/personal/v1.2.3/release.tar.gz",
   releaseVersion: "1.2.3",
   marketplaceUrl: "https://marketplace.digitalocean.com/apps/contextoctopus",
 };
@@ -38,6 +38,7 @@ test("published installation binds every placement to one immutable release", ()
 
 test("installation publication rejects unsafe and partial trust material", () => {
   assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "http://releases.example/installer" }), /public HTTPS/);
+  assert.throws(() => homeInstallOptions({ ...publication, releaseUrl: "https://mirror.example/release.tar.gz" }), /trusted release host/);
   assert.throws(() => homeInstallOptions({ ...publication, installerSha256: "ABC" }), /SHA-256/);
   assert.throws(() => homeInstallOptions({ ...publication, marketplaceUrl: "https://user:secret@example.com/app" }), /credential-free/);
 });
