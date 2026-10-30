@@ -26,6 +26,9 @@ python3 deployment/contextoctopus.py doctor --target local \
 python3 deployment/contextoctopus.py install --target local \
   --release-dir /absolute/path/to/release --config /absolute/path/to/private-config.json
 # The command above is plan-only. Add --apply only after reviewing it.
+# Without --config/--model-config, an interactive local install opens one
+# loopback-only Connect model page. Use --terminal-setup to keep it in the
+# terminal; unattended installs use an owner-only --model-config file.
 python3 deployment/contextoctopus.py update \
   --instance-root /srv/contextoctopus \
   --release-dir /absolute/path/to/release \
@@ -353,13 +356,14 @@ then executes reviewed SQL activation, Instance-scoped OpenViking account
 provisioning and content binding commands from the pinned OC App image before
 the complete stack starts. Users never provide internal service secrets, and
 OC App never uses the provider root key as its data credential. The isolated
-five-service live drill is executable and green; the remaining provider blocker
-is the minimal browser **Connect model provider** form and packaged first-boot
-artifact, not the backend initialization or an implicit startup migration.
-The shared local algorithm accepts a mode-0600 model file, discovers only the
-official public handoff key, derives placement fields, and is available through
-`install --model-config --official-home`; model keys never belong on argv or in
-official Home. `install --release-url` now consumes the same trusted URL emitted
+five-service live drill is executable and green. Interactive local install now
+opens a one-shot, loopback-only **Connect model provider** page over the same
+validation algorithm. It uses a random path, same-origin cookie and CSRF token,
+strict CSP, bounded request body, no request logging, no secret echo and no
+cache; it closes after one valid submission. If no browser opens, setup falls
+back to the hidden terminal prompt. The headless mode-0600 model file remains
+available through `install --model-config --official-home`; model keys never
+belong on argv or in official Home. `install --release-url` now consumes the same trusted URL emitted
 by Home, verifies it in an ephemeral owner-private acquisition root, and
 remains mutually exclusive with `--release-dir`. An applied install registers
 the healthy Instance with Home automatically and returns its one-time claim

@@ -670,7 +670,7 @@ def main() -> int:
         assert "personal-dependency-lock" not in runtime_release_gate["blockers"]
         assert "oc-app-immutable-image" not in runtime_release_gate["blockers"]
         assert "same-instance-cockpit" not in runtime_release_gate["blockers"]
-        assert "content-provider-onboarding" in runtime_release_gate["blockers"]
+        assert "content-provider-onboarding" not in runtime_release_gate["blockers"]
         assert runtime_selection["required"][0]["source"] == (
             "deployment/personal/oc-app.Dockerfile"
         )
@@ -3220,12 +3220,74 @@ def main() -> int:
                     "--target", "local",
                     "--release-url", "https://releases.contextoctopus.com/personal.tar",
                     "--official-home", "https://contextoctopus.example",
+                    "--terminal-setup",
                     "--json",
                 ]) == 0
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["action"] == "install"
                 assert emitted["allowed"] is True
                 prompt_provider.assert_called_once_with()
+            with mock.patch(
+                "deployment.contextoctopus.acquire_release_url",
+                return_value=(release_v1, verified_signature),
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch(
+                "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
+            ), mock.patch(
+                "deployment.contextoctopus.collect_model_provider_in_browser",
+                return_value=model_provider,
+            ) as browser_provider, mock.patch(
+                "deployment.contextoctopus.prompt_model_provider",
+                side_effect=AssertionError("browser setup unexpectedly used the terminal"),
+            ), mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-url", "https://releases.contextoctopus.com/personal.tar",
+                    "--official-home", "https://contextoctopus.example",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["action"] == "install"
+                assert emitted["allowed"] is True
+                browser_provider.assert_called_once_with()
+            with mock.patch(
+                "deployment.contextoctopus.acquire_release_url",
+                return_value=(release_v1, verified_signature),
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
+            ), mock.patch(
+                "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
+            ), mock.patch(
+                "deployment.contextoctopus.collect_model_provider_in_browser",
+                side_effect=contextoctopus.BrowserOnboardingUnavailable(
+                    "local browser is unavailable",
+                ),
+            ), mock.patch(
+                "deployment.contextoctopus.prompt_model_provider",
+                return_value=model_provider,
+            ) as fallback_prompt, mock.patch(
+                "deployment.contextoctopus.discover_handoff_public_key",
+                return_value=discovered_key,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=install_doctor,
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "local",
+                    "--release-url", "https://releases.contextoctopus.com/personal.tar",
+                    "--official-home", "https://contextoctopus.example",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["allowed"] is True
+                fallback_prompt.assert_called_once_with()
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),

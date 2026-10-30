@@ -115,8 +115,12 @@ not a claim that the blocked Personal runtime is published:
   file, discovers and fingerprints only Home's public Ed25519 handoff key,
   derives origins/hosts/cookie policy locally, and creates the full ephemeral
   install config without putting a model key on argv or returning it in review
-  evidence. `install --model-config --official-home` consumes that path; the
-  browser first-boot form remains a thin UI over this implemented boundary.
+  evidence. `install --model-config --official-home` consumes that path. Local
+  interactive setup now adds the thin browser UI over the same validator: a
+  random loopback path, same-origin cookie and CSRF, strict CSP, bounded body,
+  no request logging/cache/secret echo, and terminal fallback. A real HTTP test
+  proves invalid-input redaction, valid one-shot completion and missing-browser
+  fallback.
   The install command also accepts the Home offer's trusted `--release-url`,
   acquires and verifies it in an owner-private ephemeral directory, installs
   from that immutable result, and removes the acquisition copy afterward. The
@@ -299,8 +303,8 @@ Deliver in the existing Deployment order, without weakening its current gates:
 5. digest-pinned Kanboard and private OpenViking configuration — runtime
    preparation, least-privilege account provisioning, fixed first-run
    operations, isolated live provider drill, and local onboarding/config
-   derivation and automatic claim registration complete; browser form plus the
-   packaged wrapper that opens and finishes the claim remain;
+   derivation, loopback browser form, automatic claim registration and the
+   restart-safe wrapper that opens and finishes the claim complete;
 6. writer maintenance adapter complete; restore business probes/cutover remain;
 7. multi-architecture release workflow, manifest and signing contract complete;
    first green run and official publication remain;

@@ -52,10 +52,6 @@
       "reason": "the same-instance loopback edge is live-verified, but an approved remote HTTPS edge profile is not yet published"
     },
     {
-      "id": "content-provider-onboarding",
-      "reason": "private OpenViking setup and the shared owner-only model-config algorithm are verified, but the packaged first-boot browser form does not yet collect those local settings"
-    },
-    {
       "id": "restore-business-probes",
       "reason": "owner restore is isolated and verified, but runtime-specific business probes and cutover are not implemented"
     },

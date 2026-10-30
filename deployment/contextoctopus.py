@@ -30,6 +30,10 @@ from deployment.acquire import (
     plan_release_acquisition,
 )
 from deployment.backup import BackupError, backup_plan, execute_backup
+from deployment.browser_onboarding import (
+    BrowserOnboardingUnavailable,
+    collect_model_provider_in_browser,
+)
 from deployment.config import (
     ConfigError,
     is_full_personal_release,
@@ -139,6 +143,7 @@ def _install_configuration(
     target: str,
     official_home: str | None,
     private_public_origin: str | None,
+    browser_setup: bool,
 ) -> Iterator[Path]:
     """Materialize derived onboarding input only in an owner-private temp dir."""
     if provided is not None:
@@ -146,11 +151,15 @@ def _install_configuration(
         return
     if official_home is None:
         raise OnboardingError("official Home is required for local onboarding")
-    model = (
-        load_model_provider(model_file)
-        if model_file is not None
-        else prompt_model_provider()
-    )
+    if model_file is not None:
+        model = load_model_provider(model_file)
+    elif browser_setup:
+        try:
+            model = collect_model_provider_in_browser()
+        except BrowserOnboardingUnavailable:
+            model = prompt_model_provider()
+    else:
+        model = prompt_model_provider()
     if private_public_origin is None and target != "local" and sys.stdin.isatty():
         private_public_origin = prompt_private_public_origin(target)
     handoff_key = discover_handoff_public_key(official_home)
@@ -246,6 +255,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-open-browser",
         action="store_true",
         help="print claim and login URLs without trying to open a local browser",
+    )
+    parser.add_argument(
+        "--terminal-setup",
+        action="store_true",
+        help="collect local model settings in the terminal instead of a loopback page",
     )
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
@@ -761,6 +775,11 @@ def main(argv: list[str] | None = None) -> int:
                 target=args.target,
                 official_home=args.official_home,
                 private_public_origin=args.private_public_origin,
+                browser_setup=(
+                    args.target == "local"
+                    and sys.stdin.isatty()
+                    and not args.terminal_setup
+                ),
             )
         except (AcquisitionError, ConfigError, OnboardingError, ReleaseError) as error:
             print(json.dumps({

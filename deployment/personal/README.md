@@ -20,6 +20,11 @@ It is a product release boundary, not an operator checkout:
   file plus placement. It fetches only Home's public Ed25519 handoff key and
   derives public origins, allowed hosts and cookie policy without sending the
   model key to Home or placing it on argv;
+- `deployment/browser_onboarding.py` gives interactive local installs one
+  responsive **Connect model provider** page on a random loopback path. Its
+  cookie/CSRF/CSP/body/redaction gates feed the exact same validator, close
+  after one valid submission, and fall back to the hidden terminal prompt when
+  a local browser is unavailable;
 - the tracked Contexture source lock and patch are materialized before the
   image build; the Dockerfile accepts only that content-addressed path;
 - `deployment/personal_first_run.py` creates the closed bind-source layout,
