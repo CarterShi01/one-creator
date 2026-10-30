@@ -109,7 +109,7 @@ printf '%s\n' "$me" | grep -q '"bypass":false' || die "panel login bypass is act
 printf '✓ panel login gate -> required, anonymous, no bypass\n'
 expect_code 401 "http://127.0.0.1:8790/mcp" POST
 homepage="$(curl -fsS https://oc.enjoyapier.cloud/)"
-printf '%s' "$homepage" | grep -q 'Keep the work\.' || die "public root is not the ContextOctopus website"
+[[ "$homepage" == *"Keep the work."* ]] || die "public root is not the ContextOctopus website"
 printf '✓ public root -> ContextOctopus website\n'
 expect_compressed_asset
 handbook="$(curl -fsS https://oc.enjoyapier.cloud/handbook/)"
