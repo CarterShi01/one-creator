@@ -27,6 +27,14 @@ import {
 } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
+import { homeCatalog } from "./home/catalog.js";
+import { FileHomeRepository } from "./home/file-store.js";
+import { HomeService } from "./home/service.js";
+import {
+  HOME_SESSION_COOKIE,
+  clearedHomeSessionCookie,
+  homeSessionCookie,
+} from "./home/session.js";
 import { boundedText, resourcePath, MAX_RESOURCE_WRITE_BYTES,
   projectIntentReadRequest, projectResourceReadRequest } from "./authority.js";
 import {
@@ -120,6 +128,7 @@ const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
 const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
+const HOME = config.home ? new HomeService(new FileHomeRepository(config.home.stateDir)) : null;
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
   permission_revision: number; access_revision: number;
@@ -334,7 +343,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, {
       ok: true,
       facade: config.appBaseUrl,
+      home: HOME ? "ready" : "disabled",
     });
+  }
+
+  if (req.method === "GET" && path === "/api/home/catalog") {
+    return send(res, 200, homeCatalog());
   }
 
   if (OIDC && req.method === "GET"
@@ -374,14 +388,39 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         },
       );
       returnTo = completed.returnTo;
-      const admitted = await accountRequest(
-        "/v1/account/identity-session", "POST", ACCOUNT_API,
-        IDENTITY.assertion(completed.identity), null,
-      );
-      if (typeof admitted.session_token !== "string") {
-        throw new Error("account_session_missing");
+      const official = HOME?.signIn({
+        issuer: completed.identity.issuer,
+        subject: completed.identity.subject,
+        email: completed.identity.email,
+        displayName: completed.identity.display_name,
+      }, config.login.ttlSec) ?? null;
+      const cookies: string[] = [];
+      if (official) {
+        cookies.push(homeSessionCookie(
+          official.token,
+          config.login.ttlSec,
+          config.login.cookieSecure,
+        ));
       }
-      const cookies = [sessionCookie(admitted.session_token, config.login)];
+
+      try {
+        const admitted = await accountRequest(
+          "/v1/account/identity-session", "POST", ACCOUNT_API,
+          IDENTITY.assertion(completed.identity), null,
+        );
+        if (typeof admitted.session_token !== "string") {
+          throw new Error("account_session_missing");
+        }
+        cookies.push(sessionCookie(admitted.session_token, config.login));
+        if (official && config.home?.bootstrapInstance) {
+          HOME?.ensureConfiguredInstance(official.account.id, config.home.bootstrapInstance);
+        }
+      } catch (error) {
+        // Official Home is the product entry point. A user who is not yet a
+        // member of this particular private Instance must still be able to
+        // choose a placement and install or claim their own Instance.
+        if (!official) throw error;
+      }
       if (completed.identity.sessionId) {
         cookies.push(IDENTITY.identitySessionCookie(
           completed.identity.sessionId,
@@ -413,10 +452,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/auth/logout") {
+    const homeToken = cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE);
+    HOME?.revoke(homeToken);
     const identityCookie = cookieFrom(req.headers.cookie, IDENTITY_SESSION_COOKIE);
     const logout = IDENTITY?.logoutUrl(identityCookie) ?? config.identity?.logoutReturnUri ?? "/";
     const cookies = [
       clearedCookie(config.login),
+      clearedHomeSessionCookie(config.login.cookieSecure),
       ...(IDENTITY ? [IDENTITY.clearedIdentitySessionCookie(config.login.cookieSecure)] : []),
     ];
     res.writeHead(303, {
@@ -426,6 +468,18 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     });
     res.end();
     return;
+  }
+
+  if (req.method === "GET" && path === "/api/home") {
+    if (!HOME || !config.home) return send(res, 404, { error: "home_not_enabled" });
+    const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
+    if (!account) {
+      return send(res, 401, {
+        error: "official_session_required",
+        login_url: IDENTITY ? "/api/auth/start?return_to=%2Fapp" : null,
+      });
+    }
+    return send(res, 200, HOME.home(account.id, config.home.billingMode));
   }
 
   const wantsLogin = true;

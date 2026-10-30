@@ -273,6 +273,7 @@ rsync -az --delete \
   --exclude 'docker-compose.override.yml' \
   --exclude 'tailscale-state/' \
   --exclude 'tailscale-panel-state/' \
+  --exclude 'home-state/' \
   --exclude 'web-next-dist/' \
   --exclude 'web-dist/' \
   --exclude 'web/' \

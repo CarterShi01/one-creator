@@ -2,6 +2,7 @@
 
 import type { LoginConfig } from "./session.js";
 import type { WorkosIdentityConfig } from "./identity-client.js";
+import type { HomePlacement } from "../../contract/home.js";
 
 export function envStr(name: string, dflt: string): string {
   const value = process.env[name];
@@ -21,6 +22,14 @@ function required(name: string, feature = "OC_OIDC_PROVIDER_ENABLED=1"): string 
   return value;
 }
 
+function placement(name: string, dflt: HomePlacement): HomePlacement {
+  const value = envStr(name, dflt);
+  if (value !== "local" && value !== "recommended_cloud" && value !== "existing_server") {
+    throw new Error(`${name} must be local, recommended_cloud, or existing_server`);
+  }
+  return value;
+}
+
 const login: LoginConfig = {
   ttlSec: envNum("OC_SESSION_TTL_SEC", 7 * 24 * 3600),
   cookieSecure: process.env.OC_COOKIE_SECURE !== "0",
@@ -30,6 +39,7 @@ const loginBypass = process.env.OC_LOGIN_BYPASS === "1" && Boolean(bypassCredent
   && ["127.0.0.1", "localhost", "::1"].includes(envStr("OC_PANEL_HOST", "127.0.0.1"));
 const oidcEnabled = process.env.OC_OIDC_PROVIDER_ENABLED === "1";
 const identityEnabled = process.env.OC_IDENTITY_PROVIDER === "workos";
+const homeEnabled = process.env.OC_HOME_ENABLED === "1";
 
 const identity: WorkosIdentityConfig | null = identityEnabled ? {
   clientId: required("WORKOS_CLIENT_ID", "OC_IDENTITY_PROVIDER=workos"),
@@ -65,6 +75,18 @@ const workbenchAuth = oidcEnabled ? {
   completionPath: "/auth/oc-complete",
 } : null;
 
+const home = homeEnabled ? {
+  stateDir: required("OC_HOME_STATE_DIR", "OC_HOME_ENABLED=1"),
+  billingMode: process.env.OC_BILLING_PROVIDER === "preview" ? "preview" as const : "disabled" as const,
+  bootstrapInstance: envStr("OC_HOME_BOOTSTRAP_INSTANCE_ID", "") ? {
+    id: envStr("OC_HOME_BOOTSTRAP_INSTANCE_ID", ""),
+    name: envStr("OC_HOME_BOOTSTRAP_INSTANCE_NAME", "Private Instance"),
+    placement: placement("OC_HOME_BOOTSTRAP_INSTANCE_PLACEMENT", "existing_server"),
+    cockpitPath: envStr("OC_HOME_BOOTSTRAP_COCKPIT_PATH", "/cockpit"),
+    version: envStr("OC_HOME_BOOTSTRAP_INSTANCE_VERSION", "") || null,
+  } : null,
+} : null;
+
 export const config = {
   host: envStr("OC_PANEL_HOST", "127.0.0.1"),
   port: envNum("OC_PANEL_PORT", 8787),
@@ -73,6 +95,7 @@ export const config = {
   loginBypass,
   bypassCredential: loginBypass ? bypassCredential : "",
   identity,
+  home,
   oidc,
   workbenchAuth,
   input: { maxInputChars: envNum("OC_PANEL_MAX_INPUT_CHARS", 4000) },

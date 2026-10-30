@@ -60,6 +60,15 @@ cd "$APP_DIR"
 [ -f .env ] || die "missing $APP_DIR/.env"
 [ -x deploy-web-next.sh ] || die "missing executable deploy-web-next.sh"
 
+# Home is official control-plane state, not a build artifact. Keep it private,
+# durable across rsync releases, and writable only by the matching unprivileged
+# host/container uid. Refuse a surprising owner instead of weakening modes.
+if [ ! -d home-state ]; then
+  install -d -m 0700 home-state
+fi
+[ "$(stat -c '%u' home-state)" = "$(id -u)" ] || die "home-state must be owned by the deploy user"
+chmod 0700 home-state
+
 log "preflight"
 mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(tailscale|tailscale-panel|gateway|panel)$' || true)
 [ "${#RUNTIME_SERVICES[@]}" -gt 0 ] || die "no runtime services resolved from compose config"
