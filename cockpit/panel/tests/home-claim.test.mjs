@@ -48,25 +48,32 @@ function fixture() {
 
 function register(context, keys, overrides = {}) {
   const challenge = context.claims.challenge("private-claim-01", keys.publicPem);
+  const input = {
+    challengeId: challenge.challenge_id,
+    nonce: challenge.nonce,
+    instanceId: challenge.instance_id,
+    instanceName: "My claimed brain",
+    placement: "existing_server",
+    version: "0.2.0",
+    cockpitPath: "/cockpit",
+    ...overrides,
+  };
   const message = registrationProofMessage({
     challengeId: challenge.challenge_id,
     nonce: challenge.nonce,
     instanceId: challenge.instance_id,
     publicKeyThumbprint: challenge.public_key_thumbprint,
     expiresAt: challenge.expires_at,
+    instanceName: input.instanceName,
+    placement: input.placement,
+    version: input.version,
+    cockpitLocation: input.cockpitPath,
   });
   return {
     challenge,
     claim: context.claims.register({
-      challengeId: challenge.challenge_id,
-      nonce: challenge.nonce,
-      instanceId: challenge.instance_id,
-      instanceName: "My claimed brain",
-      placement: "existing_server",
-      version: "0.2.0",
-      cockpitPath: "/cockpit",
+      ...input,
       proof: sign(null, Buffer.from(message), keys.privateKey).toString("base64url"),
-      ...overrides,
     }),
   };
 }
@@ -152,6 +159,28 @@ test("claim rejects wrong proof, wrong Account, replay, and expiry without leaki
       version: null,
       cockpitPath: "/cockpit",
       proof: sign(null, Buffer.from("wrong"), wrongKeys.privateKey).toString("base64url"),
+    }), (error) => error.code === "proof_invalid");
+
+    const boundMessage = registrationProofMessage({
+      challengeId: challenge.challenge_id,
+      nonce: challenge.nonce,
+      instanceId: challenge.instance_id,
+      publicKeyThumbprint: challenge.public_key_thumbprint,
+      expiresAt: challenge.expires_at,
+      instanceName: "Bound metadata",
+      placement: "local",
+      version: null,
+      cockpitLocation: "http://127.0.0.1:8787/cockpit",
+    });
+    assert.throws(() => context.claims.register({
+      challengeId: challenge.challenge_id,
+      nonce: challenge.nonce,
+      instanceId: challenge.instance_id,
+      instanceName: "Bound metadata",
+      placement: "local",
+      version: null,
+      cockpitPath: "https://attacker.example/cockpit",
+      proof: sign(null, Buffer.from(boundMessage), keys.privateKey).toString("base64url"),
     }), (error) => error.code === "proof_invalid");
 
     const registered = register(context, keys, { instanceId: "private-claim-01" });

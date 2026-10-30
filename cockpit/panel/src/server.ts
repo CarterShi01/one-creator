@@ -27,6 +27,7 @@ import {
 } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
 import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
+import { HomeHandoffIdentityClient } from "./home-handoff-client.js";
 import { homeCatalog } from "./home/catalog.js";
 import { ActivationSigner, InstanceActivationExchange } from "./home/activation.js";
 import { PreviewBillingService } from "./home/billing.js";
@@ -35,6 +36,10 @@ import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
 import { HomeService } from "./home/service.js";
+import {
+  IdentityHandoffSigner,
+  OfficialIdentityHandoffService,
+} from "./home/handoff.js";
 import { homeInstallOptions } from "./home/install-options.js";
 import {
   HOME_SESSION_COOKIE,
@@ -134,6 +139,8 @@ const TUNNEL = tunnelOptions();
 const ACCOUNT_API = accountApiOptions();
 const OIDC = createOidcProvider(config.oidc);
 const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
+const PRIVATE_IDENTITY = config.handoffIdentity
+  ? new HomeHandoffIdentityClient(config.handoffIdentity) : null;
 const HOME_REPOSITORY = config.home ? new FileHomeRepository(config.home.stateDir) : null;
 const HOME = HOME_REPOSITORY ? new HomeService(HOME_REPOSITORY) : null;
 const HOME_CLAIMS = HOME_REPOSITORY && config.home
@@ -149,6 +156,20 @@ const HOME_BILLING = HOME_REPOSITORY && HOME_ACTIVATION
 const HOME_MACHINE_ACTIVATION = HOME_REPOSITORY && HOME_ACTIVATION
   ? new InstanceActivationExchange(HOME_REPOSITORY, HOME_ACTIVATION)
   : null;
+const HOME_IDENTITY_HANDOFF = HOME_REPOSITORY && config.home ? new OfficialIdentityHandoffService(
+  HOME_REPOSITORY,
+  new IdentityHandoffSigner(
+    config.home.handoff.signingPrivateKeyBase64,
+    config.home.handoff.issuer,
+  ),
+) : null;
+
+function identityLoginUrl(returnTo?: string): string | null {
+  if (!IDENTITY && !PRIVATE_IDENTITY) return null;
+  return returnTo
+    ? `/api/auth/start?return_to=${encodeURIComponent(returnTo)}`
+    : "/api/auth/start";
+}
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
   permission_revision: number; access_revision: number;
@@ -417,14 +438,53 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/auth/start") {
-    if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
-    const target = IDENTITY.begin(url.searchParams.get("return_to"));
+    const target = IDENTITY?.begin(url.searchParams.get("return_to"))
+      ?? PRIVATE_IDENTITY?.begin(url.searchParams.get("return_to"));
+    if (!target) return send(res, 503, { error: "identity_provider_not_configured" });
     res.writeHead(302, { location: target, "cache-control": "no-store" });
     res.end();
     return;
   }
 
   if (req.method === "GET" && path === "/api/auth/callback") {
+    if (PRIVATE_IDENTITY) {
+      let returnTo = "/cockpit";
+      try {
+        if (url.searchParams.has("error")) throw new Error("identity_handoff_failed");
+        const completed = PRIVATE_IDENTITY.complete(
+          url.searchParams.get("handoff") ?? "",
+          url.searchParams.get("state") ?? "",
+        );
+        returnTo = completed.returnTo;
+        const admitted = await accountRequest(
+          "/v1/account/identity-session", "POST", ACCOUNT_API,
+          PRIVATE_IDENTITY.assertion(completed.identity), null,
+        );
+        if (typeof admitted.session_token !== "string") {
+          throw new Error("account_session_missing");
+        }
+        res.writeHead(303, {
+          location: returnTo,
+          "cache-control": "no-store",
+          "set-cookie": [sessionCookie(admitted.session_token, config.login)],
+        });
+        res.end();
+        return;
+      } catch (error) {
+        const target = new URL(returnTo, "https://panel.invalid");
+        target.searchParams.set(
+          "auth_error",
+          error instanceof AccountApiError && error.code === "identity_not_linked"
+            ? "identity_not_linked" : "sign_in_failed",
+        );
+        res.writeHead(303, {
+          location: `${target.pathname}${target.search}`,
+          "cache-control": "no-store",
+        });
+        res.end();
+        return;
+      }
+    }
     if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
     let returnTo = "/app";
     try {
@@ -505,7 +565,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const homeToken = cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE);
     HOME?.revoke(homeToken);
     const identityCookie = cookieFrom(req.headers.cookie, IDENTITY_SESSION_COOKIE);
-    const logout = IDENTITY?.logoutUrl(identityCookie) ?? config.identity?.logoutReturnUri ?? "/";
+    const logout = IDENTITY?.logoutUrl(identityCookie)
+      ?? PRIVATE_IDENTITY?.logoutUrl()
+      ?? config.identity?.logoutReturnUri ?? "/";
     const cookies = [
       clearedCookie(config.login),
       clearedHomeSessionCookie(config.login.cookieSecure),
@@ -526,10 +588,53 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!account) {
       return send(res, 401, {
         error: "official_session_required",
-        login_url: IDENTITY ? "/api/auth/start?return_to=%2Fapp" : null,
+        login_url: IDENTITY ? identityLoginUrl("/app") : null,
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
+  }
+
+  if (req.method === "GET" && path === "/api/home/identity-handoff/keys") {
+    if (!HOME_IDENTITY_HANDOFF) return send(res, 404, { error: "home_not_enabled" });
+    return send(res, 200, {
+      schema: "contextoctopus.identity-handoff-keys/1",
+      issuer: HOME_IDENTITY_HANDOFF.signer.issuer,
+      keys: [{
+        key_id: HOME_IDENTITY_HANDOFF.signer.keyId,
+        public_key_pem: HOME_IDENTITY_HANDOFF.signer.publicKeyPem,
+      }],
+    });
+  }
+
+  if (req.method === "GET" && path === "/api/home/identity-handoff") {
+    if (!HOME_IDENTITY_HANDOFF || !HOME) return send(res, 404, { error: "home_not_enabled" });
+    const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
+    if (!account) {
+      if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
+      const target = IDENTITY.begin(`${url.pathname}${url.search}`);
+      res.writeHead(302, { location: target, "cache-control": "no-store" });
+      res.end();
+      return;
+    }
+    const instanceId = url.searchParams.get("instance_id") ?? "";
+    const state = url.searchParams.get("state") ?? "";
+    const nonce = url.searchParams.get("nonce") ?? "";
+    if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{2,95}$/.test(instanceId)
+        || !/^[A-Za-z0-9_-]{32,128}$/.test(state)
+        || !/^[A-Za-z0-9_-]{32,128}$/.test(nonce)) {
+      return send(res, 400, { error: "invalid_identity_handoff" });
+    }
+    try {
+      const issued = HOME_IDENTITY_HANDOFF.issue(account.id, instanceId, nonce);
+      const target = new URL(issued.callbackUrl);
+      target.searchParams.set("handoff", issued.token);
+      target.searchParams.set("state", state);
+      res.writeHead(303, { location: target.toString(), "cache-control": "no-store" });
+      res.end();
+      return;
+    } catch (error) {
+      return sendHomeError(res, error);
+    }
   }
 
   if (req.method === "GET" && path === "/api/home/install-options") {
@@ -804,7 +909,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         ? publicPrincipal(principal)
         : null,
       bypass: config.loginBypass,
-      login_url: IDENTITY ? "/api/auth/start" : null,
+      login_url: identityLoginUrl(),
     });
   }
 

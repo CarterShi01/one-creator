@@ -503,13 +503,16 @@ def main() -> int:
                 }
             if url.endswith("/api/instances/claims"):
                 message = "\n".join((
-                    "contextoctopus.instance-registration/1",
+                    "contextoctopus.instance-registration/2",
                     body["challenge_id"], body["nonce"], body["instance_id"],
                     identity["public_key_thumbprint"],
                     "2026-10-29T10:05:00.000Z",
+                    body["instance_name"], body["placement"], body["version"],
+                    body["cockpit_path"],
                 )).encode()
                 public_key.verify(decode_urlsafe(body["proof"]), message)
                 assert body["placement"] == "local"
+                assert body["cockpit_path"] == "https://brain.example.com/cockpit"
                 return {
                     "claim_id": "clm_official_01",
                     "claim_secret": "claim1.private-secret",
@@ -576,6 +579,7 @@ def main() -> int:
             "https://oc.example.com",
             pairing_status,
             instance_name="My private brain",
+            cockpit_url="https://brain.example.com/cockpit",
             post=pairing_post,
         )
         assert paired["state"] == "waiting_for_owner"

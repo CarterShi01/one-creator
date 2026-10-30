@@ -34,6 +34,14 @@ not a claim that the blocked Personal runtime is published:
   short claim, Account acceptance, replay-resistant exchange, Deployment
   `pair`/`claim-status`, and fragment-based Home review. Automatic invocation
   from a public Personal installer remains blocked with Slice F;
+- Slice C identity handoff: WorkOS now terminates only at official Home for a
+  distributed Personal topology. Home issues a 90-second Ed25519 assertion
+  bound to Account, Instance key thumbprint, registered callback origin and
+  nonce; the private Cockpit keeps only the public verification key and a
+  per-Instance local Account assertion secret. The claim signature covers the
+  Cockpit URL, and cross-Account, cross-Instance, wrong-origin, tampered-key and
+  replay tests fail closed. Invitation, private Account authority and the
+  Cockpit-to-Omnigent OIDC bridge remain unchanged;
 - Slice D official half: versioned catalog, preview checkout, provider-neutral
   event, Instance-bound signed lease, failure/delay/cancel simulation, and Home
   Purchased → Activating → Ready feedback. The private half now includes proof-of-possession

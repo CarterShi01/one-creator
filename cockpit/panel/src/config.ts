@@ -2,6 +2,7 @@
 
 import type { LoginConfig } from "./session.js";
 import type { WorkosIdentityConfig } from "./identity-client.js";
+import type { HomeHandoffIdentityConfig } from "./home-handoff-client.js";
 import type { HomePlacement } from "../../contract/home.js";
 import { publicKeyThumbprint } from "./home/activation.js";
 
@@ -39,7 +40,12 @@ const bypassCredential = envStr("OC_LOGIN_BYPASS_PRINCIPAL_TOKEN", "");
 const loginBypass = process.env.OC_LOGIN_BYPASS === "1" && Boolean(bypassCredential)
   && ["127.0.0.1", "localhost", "::1"].includes(envStr("OC_PANEL_HOST", "127.0.0.1"));
 const oidcEnabled = process.env.OC_OIDC_PROVIDER_ENABLED === "1";
-const identityEnabled = process.env.OC_IDENTITY_PROVIDER === "workos";
+const identityProvider = envStr("OC_IDENTITY_PROVIDER", "");
+if (!new Set(["", "workos", "home_handoff"]).has(identityProvider)) {
+  throw new Error("OC_IDENTITY_PROVIDER must be workos or home_handoff");
+}
+const identityEnabled = identityProvider === "workos";
+const handoffIdentityEnabled = identityProvider === "home_handoff";
 const homeEnabled = process.env.OC_HOME_ENABLED === "1";
 const billingMode = process.env.OC_BILLING_PROVIDER === "preview" ? "preview" as const : "disabled" as const;
 const bootstrapPublicKeyBase64 = envStr("OC_HOME_BOOTSTRAP_INSTANCE_PUBLIC_KEY_B64", "");
@@ -47,18 +53,20 @@ const bootstrapPublicKeyPem = bootstrapPublicKeyBase64
   ? Buffer.from(bootstrapPublicKeyBase64, "base64").toString("utf8")
   : null;
 
-const installerValues = homeEnabled ? {
-  officialHome: envStr("OC_HOME_PUBLIC_ORIGIN", ""),
+const homePublicOrigin = homeEnabled
+  ? required("OC_HOME_PUBLIC_ORIGIN", "OC_HOME_ENABLED=1").replace(/\/+$/, "") : "";
+const installerDeliveryValues = homeEnabled ? {
   installerUrl: envStr("OC_HOME_INSTALLER_URL", ""),
   installerSha256: envStr("OC_HOME_INSTALLER_SHA256", ""),
   releaseUrl: envStr("OC_HOME_PERSONAL_RELEASE_URL", ""),
   releaseVersion: envStr("OC_HOME_PERSONAL_RELEASE_VERSION", ""),
   marketplaceUrl: envStr("OC_HOME_MARKETPLACE_URL", ""),
 } : null;
-const installerPublication = installerValues && Object.values(installerValues).every(Boolean)
-  ? installerValues : null;
-if (installerValues && Object.values(installerValues).some(Boolean) && !installerPublication) {
-  throw new Error("Personal release publication requires all OC_HOME_PUBLIC_ORIGIN, OC_HOME_INSTALLER_*, OC_HOME_PERSONAL_RELEASE_*, and OC_HOME_MARKETPLACE_URL values");
+const installerPublication = installerDeliveryValues
+  && Object.values(installerDeliveryValues).every(Boolean)
+  ? { officialHome: homePublicOrigin, ...installerDeliveryValues } : null;
+if (installerDeliveryValues && Object.values(installerDeliveryValues).some(Boolean) && !installerPublication) {
+  throw new Error("Personal release publication requires all OC_HOME_INSTALLER_*, OC_HOME_PERSONAL_RELEASE_*, and OC_HOME_MARKETPLACE_URL values");
 }
 
 const identity: WorkosIdentityConfig | null = identityEnabled ? {
@@ -77,6 +85,19 @@ const identity: WorkosIdentityConfig | null = identityEnabled ? {
     "WORKOS_LOGOUT_ENDPOINT", "https://api.workos.com/user_management/sessions/logout",
   ),
   logoutReturnUri: required("WORKOS_LOGOUT_RETURN_URI", "OC_IDENTITY_PROVIDER=workos"),
+} : null;
+
+const handoffIdentity: HomeHandoffIdentityConfig | null = handoffIdentityEnabled ? {
+  officialOrigin: required("OC_OFFICIAL_HOME_ORIGIN", "OC_IDENTITY_PROVIDER=home_handoff"),
+  publicOrigin: required("OC_PRIVATE_PUBLIC_ORIGIN", "OC_IDENTITY_PROVIDER=home_handoff"),
+  instanceId: required("CONTEXTOCTOPUS_INSTANCE_ID", "OC_IDENTITY_PROVIDER=home_handoff"),
+  instancePublicKeyThumbprint: required(
+    "CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT", "OC_IDENTITY_PROVIDER=home_handoff",
+  ),
+  verificationPublicKeyBase64: required(
+    "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64", "OC_IDENTITY_PROVIDER=home_handoff",
+  ),
+  assertionSecret: required("OC_IDENTITY_ASSERTION_SECRET", "OC_IDENTITY_PROVIDER=home_handoff"),
 } : null;
 
 const oidc = oidcEnabled ? {
@@ -100,6 +121,12 @@ const home = homeEnabled ? {
   claimHashSecretBase64: required("OC_HOME_CLAIM_HASH_SECRET_B64", "OC_HOME_ENABLED=1"),
   billingMode,
   installerPublication,
+  handoff: {
+    issuer: homePublicOrigin,
+    signingPrivateKeyBase64: required(
+      "OC_HOME_HANDOFF_SIGNING_PRIVATE_KEY_B64", "OC_HOME_ENABLED=1",
+    ),
+  },
   activation: billingMode === "preview" ? {
     signingPrivateKeyBase64: required(
       "OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64", "OC_BILLING_PROVIDER=preview",
@@ -125,6 +152,7 @@ export const config = {
   loginBypass,
   bypassCredential: loginBypass ? bypassCredential : "",
   identity,
+  handoffIdentity,
   home,
   oidc,
   workbenchAuth,

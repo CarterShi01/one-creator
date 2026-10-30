@@ -28,6 +28,30 @@ export interface VerifiedIdentity {
   readonly sessionId: string | null;
 }
 
+export function signedIdentityAssertion(
+  identity: VerifiedIdentity,
+  assertionSecret: string,
+  clock: () => number = Date.now,
+  random: (size: number) => Buffer = randomBytes,
+): Record<string, unknown> {
+  const value = {
+    issuer: identity.issuer,
+    subject: identity.subject,
+    email: identity.email,
+    display_name: identity.display_name,
+    issued_at: Math.floor(clock() / 1_000),
+    nonce: base64url(random(32)),
+  };
+  const canonical = [
+    "v1", value.issuer, value.subject, value.email.toLowerCase(),
+    value.display_name, String(value.issued_at), value.nonce,
+  ].join("\n");
+  return {
+    ...value,
+    signature: createHmac("sha256", assertionSecret).update(canonical).digest("hex"),
+  };
+}
+
 const FLOW_TTL_MS = 10 * 60 * 1_000;
 const MAX_FLOWS = 1_024;
 const IDENTITY_SESSION_COOKIE = "oc_identity_session";
@@ -156,23 +180,7 @@ export class WorkosIdentityClient {
   }
 
   assertion(identity: VerifiedIdentity): Record<string, unknown> {
-    const value = {
-      issuer: identity.issuer,
-      subject: identity.subject,
-      email: identity.email,
-      display_name: identity.display_name,
-      issued_at: Math.floor(this.clock() / 1_000),
-      nonce: base64url(randomBytes(32)),
-    };
-    const canonical = [
-      "v1", value.issuer, value.subject, value.email.toLowerCase(),
-      value.display_name, String(value.issued_at), value.nonce,
-    ].join("\n");
-    return {
-      ...value,
-      signature: createHmac("sha256", this.config.assertionSecret)
-        .update(canonical).digest("hex"),
-    };
+    return signedIdentityAssertion(identity, this.config.assertionSecret, this.clock);
   }
 
   identitySessionCookie(sessionId: string, secure: boolean, maxAge: number): string {

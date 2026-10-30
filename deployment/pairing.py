@@ -189,14 +189,18 @@ def _post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-def _registration_message(challenge: dict[str, Any]) -> bytes:
+def _registration_message(challenge: dict[str, Any], metadata: dict[str, Any]) -> bytes:
     return "\n".join((
-        "contextoctopus.instance-registration/1",
+        "contextoctopus.instance-registration/2",
         challenge["challenge_id"],
         challenge["nonce"],
         challenge["instance_id"],
         challenge["public_key_thumbprint"],
         challenge["expires_at"],
+        metadata["instance_name"],
+        metadata["placement"],
+        metadata["version"] or "",
+        metadata["cockpit_path"],
     )).encode()
 
 
@@ -347,6 +351,7 @@ def pair_instance(
     status: dict[str, Any],
     *,
     instance_name: str,
+    cockpit_url: str = "/cockpit",
     post: Post = _post_json,
 ) -> dict[str, Any]:
     """Register a ready Instance and persist the one-time secret owner-only."""
@@ -383,16 +388,19 @@ def pair_instance(
             or challenge.get("public_key_thumbprint") != identity["public_key_thumbprint"] \
             or len(challenge["nonce"]) < 16 or len(challenge["nonce"]) > 128:
         raise PairingError("official Home challenge does not match this Instance")
+    metadata = {
+        "instance_name": name,
+        "placement": str(instance["target"]).replace("-", "_"),
+        "version": status.get("version"),
+        "cockpit_path": str(cockpit_url),
+    }
     key = _key(instance_root)
-    proof = _base64url(key.sign(_registration_message(challenge)))
+    proof = _base64url(key.sign(_registration_message(challenge, metadata)))
     registered = post(urljoin(origin, "/api/instances/claims"), {
         "challenge_id": challenge["challenge_id"],
         "nonce": challenge["nonce"],
         "instance_id": identity["instance_id"],
-        "instance_name": name,
-        "placement": str(instance["target"]).replace("-", "_"),
-        "version": status.get("version"),
-        "cockpit_path": "/cockpit",
+        **metadata,
         "proof": proof,
     })
     required_claim = {"claim_id", "claim_secret", "human_code", "claim_path", "expires_at"}

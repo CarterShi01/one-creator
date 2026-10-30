@@ -113,6 +113,23 @@ The WorkOS callback must:
 6. never turn `identity_not_linked` on one Instance into failure to sign in to
    Home.
 
+WorkOS terminates only at official Home. A Personal Instance never receives a
+WorkOS client secret or API key. When the user opens a remote Cockpit, that
+Cockpit creates a random state and nonce, then sends the browser to official
+Home for the selected Instance. Home verifies the official session and Account
+ownership, then signs a 90-second Ed25519 handoff bound to the Account identity,
+Instance ID, Instance public-key thumbprint, registered callback origin and
+nonce. The private Cockpit holds only the official public key, verifies and
+consumes the flow once, and exchanges the identity through its own per-Instance
+Panel-to-Account HMAC secret for a local session.
+
+The Cockpit URL is registered through the Instance proof-of-possession claim
+and is itself covered by the registration signature. Remote origins require
+credential-free HTTPS; loopback may use HTTP. This prevents a valid claim or
+handoff from being redirected to a substituted host. Key discovery publishes
+public verification material only. Logout clears the private session and
+continues through official Home to revoke the official and WorkOS sessions.
+
 Logout revokes the official session, clears every product cookie owned by the
 public edge, and redirects through the WorkOS session logout endpoint. Local
 Instance session revocation remains available to the Instance Owner.

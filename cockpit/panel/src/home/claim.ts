@@ -10,6 +10,7 @@ import type { HomeClaimPreview, HomePlacement } from "../../../contract/home.js"
 import { DEFAULT_COMPONENTS } from "./catalog.js";
 import { publicKeyThumbprint } from "./activation.js";
 import { HomeDomainError } from "./errors.js";
+import { normalizeCockpitLocation } from "./handoff.js";
 import type { HomeRepository, OfficialClaimRecord } from "./repository.js";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1_000;
@@ -61,14 +62,22 @@ export function registrationProofMessage(input: {
   readonly instanceId: string;
   readonly publicKeyThumbprint: string;
   readonly expiresAt: string;
+  readonly instanceName: string;
+  readonly placement: HomePlacement;
+  readonly version: string | null;
+  readonly cockpitLocation: string;
 }): string {
   return [
-    "contextoctopus.instance-registration/1",
+    "contextoctopus.instance-registration/2",
     input.challengeId,
     input.nonce,
     input.instanceId,
     input.publicKeyThumbprint,
     input.expiresAt,
+    input.instanceName,
+    input.placement,
+    input.version ?? "",
+    input.cockpitLocation,
   ].join("\n");
 }
 
@@ -199,11 +208,16 @@ export class InstanceClaimService {
     readonly proof: string;
   }): RegisteredClaimView {
     const name = input.instanceName.trim();
+    let cockpitLocation: string;
+    try {
+      cockpitLocation = normalizeCockpitLocation(input.cockpitPath);
+    } catch {
+      throw new HomeDomainError(400, "invalid_instance_metadata", "Instance metadata is invalid.");
+    }
     if (!validInstanceId(input.instanceId) || !name || name.length > 80
         || !new Set<HomePlacement>(["local", "recommended_cloud", "existing_server"]).has(input.placement)
         || (input.version !== null && (!input.version || input.version.length > 64))
-        || !input.cockpitPath.startsWith("/") || input.cockpitPath.startsWith("//")
-        || input.cockpitPath.length > 512) {
+        || cockpitLocation.length > 512) {
       throw new HomeDomainError(400, "invalid_instance_metadata", "Instance metadata is invalid.");
     }
     const now = this.clock();
@@ -223,6 +237,10 @@ export class InstanceClaimService {
         instanceId: challenge.instanceId,
         publicKeyThumbprint: challenge.publicKeyThumbprint,
         expiresAt: challenge.expiresAt,
+        instanceName: name,
+        placement: input.placement,
+        version: input.version,
+        cockpitLocation,
       });
       let validProof = false;
       try {
@@ -252,7 +270,7 @@ export class InstanceClaimService {
         instanceName: name,
         placement: input.placement,
         version: input.version,
-        cockpitPath: input.cockpitPath,
+        cockpitPath: cockpitLocation,
         publicKeyPem: challenge.publicKeyPem,
         publicKeyThumbprint: challenge.publicKeyThumbprint,
         humanCodeDigest: this.codeDigest(normalizeHumanCode(code)),

@@ -10,6 +10,7 @@ import {
 import { CATALOG_VERSION, COMPONENT_IDS, DEFAULT_COMPONENTS } from "./catalog.js";
 import { publicKeyThumbprint } from "./activation.js";
 import { HomeDomainError } from "./errors.js";
+import { normalizeCockpitLocation } from "./handoff.js";
 import type {
   HomeRepository,
   OfficialAccountRecord,
@@ -160,9 +161,15 @@ export class HomeService {
   }
 
   ensureConfiguredInstance(accountId: string, configured: ConfiguredInstance): void {
+    let cockpitLocation: string;
+    try {
+      cockpitLocation = normalizeCockpitLocation(configured.cockpitPath);
+    } catch {
+      throw new Error("invalid configured Instance");
+    }
     if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{2,95}$/.test(configured.id)
         || !configured.name.trim() || configured.name.length > 80
-        || !configured.cockpitPath.startsWith("/") || configured.cockpitPath.startsWith("//")) {
+        || cockpitLocation.length > 512) {
       throw new Error("invalid configured Instance");
     }
     const publicKeyPem = configured.publicKeyPem ?? null;
@@ -181,7 +188,7 @@ export class HomeService {
           ...instance,
           name: configured.name,
           placement: configured.placement,
-          cockpitPath: configured.cockpitPath,
+          cockpitPath: cockpitLocation,
           version: configured.version,
           publicKeyPem: publicKeyPem ?? existing.publicKeyPem,
           publicKeyThumbprint: thumbprint ?? existing.publicKeyThumbprint,
@@ -202,7 +209,7 @@ export class HomeService {
         placement: configured.placement,
         status: "ready",
         statusReason: "healthy",
-        cockpitPath: configured.cockpitPath,
+        cockpitPath: cockpitLocation,
         version: configured.version,
         lastSeenAt: now,
         planId: "free",

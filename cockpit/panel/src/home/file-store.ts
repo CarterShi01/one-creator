@@ -24,6 +24,7 @@ import {
   type HomePlanId,
 } from "../../../contract/home.js";
 import { COMPONENT_IDS, PLAN_IDS } from "./catalog.js";
+import { normalizeCockpitLocation } from "./handoff.js";
 import type {
   HomeRepository,
   MutableOfficialHomeState,
@@ -338,7 +339,10 @@ function validate(document: unknown): OfficialHomeState {
         || !new Set(["local", "recommended_cloud", "existing_server"]).has(instance.placement)
         || !new Set(["preparing", "waiting_for_claim", "ready", "offline", "needs_attention"]).has(instance.status)
         || !new Set(["free", "activating", "ready", "needs_attention"]).has(instance.activationStatus)
-        || !instance.cockpitPath.startsWith("/") || instance.cockpitPath.startsWith("//")
+        || (() => {
+          try { return normalizeCockpitLocation(String(instance.cockpitPath)) !== instance.cockpitPath; }
+          catch { return true; }
+        })()
         || !PLAN_IDS.has(instance.planId as HomePlanId)
         || !Array.isArray(components)
         || !components.every((item) => typeof item === "string" && COMPONENT_IDS.has(item as HomeComponentId))
@@ -443,7 +447,10 @@ function validate(document: unknown): OfficialHomeState {
     if (claimIds.has(claim.id) || humanCodeDigests.has(claim.humanCodeDigest)
         || !challengeIds.has(claim.challengeId)
         || !new Set(["local", "recommended_cloud", "existing_server"]).has(claim.placement)
-        || !claim.cockpitPath.startsWith("/") || claim.cockpitPath.startsWith("//")
+        || (() => {
+          try { return normalizeCockpitLocation(String(claim.cockpitPath)) !== claim.cockpitPath; }
+          catch { return true; }
+        })()
         || !claim.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----")
         || !/^[a-f0-9]{64}$/.test(claim.publicKeyThumbprint)
         || !/^[a-f0-9]{64}$/.test(claim.humanCodeDigest)

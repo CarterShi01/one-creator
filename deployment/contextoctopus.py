@@ -118,6 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--owner-name", default="")
     parser.add_argument("--official-home")
     parser.add_argument("--instance-name", default="My private brain")
+    parser.add_argument(
+        "--cockpit-url",
+        default="/cockpit",
+        help="claimed Cockpit URL (HTTPS remotely, loopback HTTP locally)",
+    )
     parser.add_argument("--hostname")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
@@ -233,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.official_home,
                 instance_status(instance_root),
                 instance_name=args.instance_name,
+                cockpit_url=args.cockpit_url,
             )
         except (PairingError, RuntimeError, ValueError) as error:
             document = {

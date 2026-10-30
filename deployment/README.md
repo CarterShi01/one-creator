@@ -53,6 +53,7 @@ python3 deployment/contextoctopus.py owner-identity \
 python3 deployment/contextoctopus.py pair \
   --instance-root /srv/contextoctopus \
   --official-home https://oc.example.com \
+  --cockpit-url https://octopus.example.com/cockpit \
   --instance-name "My private brain" --apply
 # Open the returned /app#claim=... URL, sign in, and select Claim as Owner.
 python3 deployment/contextoctopus.py claim-status \
@@ -157,7 +158,9 @@ nonce, and claim secret. `claim-status` uses a new signed nonce on every poll;
 replay, another key, a second Account, expiry, or an already linked Instance
 fails closed. Once accepted it durably writes the non-secret binding before
 removing the local claim secret and returns the existing `owner-identity`
-inputs. These
+inputs. The signed registration also binds the public Cockpit URL, so official
+Home cannot later hand an identity to a substituted origin. Remote Cockpits
+must use credential-free HTTPS; only loopback may use HTTP. These
 commands do not copy Project, Work, Expert, or Agent data into official Home.
 
 `activation-refresh` proves possession again with a fresh signed nonce, checks
