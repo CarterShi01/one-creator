@@ -32,7 +32,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
 }
 
-EXPECTED_COUNTS = {"role": 77, "skill": 62, "tool": 367}
+EXPECTED_COUNTS = {"role": 82, "skill": 63, "tool": 368}
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"

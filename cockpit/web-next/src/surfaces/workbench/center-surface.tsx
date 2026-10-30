@@ -37,6 +37,8 @@ function runnerReceipt(page: RuntimeCenterPage, value: Record<string, unknown>):
     name: String(source.name ?? previous?.name ?? runnerRef),
     machine_ref: String(source.machine_ref ?? previous?.machine_ref ?? ""),
     hand: String(source.hand ?? previous?.hand ?? ""),
+    profile: typeof source.profile === "string"
+      ? source.profile : source.profile === null ? null : previous?.profile ?? null,
     agent_ref: agentRef,
     status,
     availability: availability === "ready" || availability === "unavailable"
@@ -92,17 +94,17 @@ function reconcileRuntimeReceipt(current: InfiniteData<RuntimeCenterPage, string
 function resourcesOf(page: RuntimeCenterPage): RuntimeResource[] {
   return [
     ...page.projects.map((row) => ({ kind: "project" as const, ref: `project:${row.project}`, title: row.project, state: row.enabled ? "automation enabled" : "automation disabled", relation: row.workspace ? `${row.workspace.machine_ref} · ${row.workspace.verification} · ${row.workspace.lifecycle_state}` : "workspace not configured", facts: { concurrency: row.max_concurrency, revision: row.revision, workspace: row.workspace?.workspace ?? null }, source: row })),
-    ...page.runners.map((row) => ({ kind: "runner" as const, ref: row.runner_ref, title: row.name, state: `${row.status} · ${row.availability}`, relation: `${row.machine_ref} → ${row.resolved_agent_harness ?? "harness unknown"} → ${row.agent_ref}`, facts: { agent: row.agent_ref, active: row.active_count, capacity: row.max_concurrency, host: row.resolved_host_ref, revision: row.revision }, source: row })),
+    ...page.runners.map((row) => ({ kind: "runner" as const, ref: row.runner_ref, title: row.name, state: `${row.status} · ${row.availability}`, relation: `${row.machine_ref} → ${row.profile ?? row.hand} → ${row.resolved_agent_harness ?? "harness unknown"} → ${row.agent_ref}`, facts: { profile: row.profile, agent: row.agent_ref, active: row.active_count, capacity: row.max_concurrency, host: row.resolved_host_ref, revision: row.revision }, source: row })),
     ...page.resources.agents.map((row) => ({ kind: "agent" as const, ref: row.ref, title: row.name ?? row.ref, state: row.active ? "active" : row.routable ? "routable" : "registered", relation: row.harness ?? "harness unknown", facts: { registered: row.registered, routable: row.routable, active: row.active }, source: row })),
     ...page.resources.hosts.map((row) => ({ kind: "host" as const, ref: row.ref, title: row.name ?? row.ref, state: row.online === true ? "online" : row.online === false ? "offline" : "unknown", relation: `${row.active_sessions} active · ${row.waiting_human} waiting`, facts: { status: row.status, active: row.active_sessions, waiting: row.waiting_human }, source: row })),
   ];
 }
 
 function CreateRunner({ busy, onQueue }: { readonly busy: boolean; readonly onQueue: (action: PendingAction) => void }) {
-  const [draft, setDraft] = useState({ runner_ref: "", name: "", machine_ref: "", hand: "", agent_ref: "" });
-  const fields = [["runner_ref", "执行位 ID"], ["name", "显示名称"], ["machine_ref", "机器引用"], ["agent_ref", "Agent 引用"], ["hand", "兼容执行模板（高级）"]] as const;
+  const [draft, setDraft] = useState({ runner_ref: "", name: "", machine_ref: "", hand: "", profile: "", agent_ref: "" });
+  const fields = [["runner_ref", "执行位 ID"], ["name", "显示名称"], ["machine_ref", "机器引用"], ["agent_ref", "Agent 引用"], ["hand", "兼容执行模板（高级）"], ["profile", "专属执行身份（可选）"]] as const;
   return <details className="oc-m9-create"><summary>＋ 新建自动执行位（高级）</summary><form onSubmit={(event) => { event.preventDefault(); event.currentTarget.closest("details")?.removeAttribute("open"); onQueue({ label: `创建自动执行位 ${draft.runner_ref}`, run: () => runtimeApi.runner({ action: "create", ...draft, max_concurrency: 1, status: "disabled" }) }); }}>
-    {fields.map(([key, label]) => <label key={key}>{label}<input required value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value.trimStart() })} /></label>)}
+    {fields.map(([key, label]) => <label key={key}>{label}<input required={key !== "profile"} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value.trimStart() })} /></label>)}
     <p>这是底层运行配置。新执行位先保持停用，核实机器与 Agent 后再启用。</p><button disabled={busy}>预览写入</button>
   </form></details>;
 }
@@ -126,9 +128,9 @@ function ProjectControls({ policy, page, busy, onQueue }: { readonly policy: Pro
   useEffect(() => { setRunnerRef(policy.default_runner_ref ?? ""); }, [policy.project, policy.default_runner_ref]);
   const revision = policy.revision > 0 ? { expected_revision: policy.revision } : {};
   const readyToEnable = policy.workspace?.verification === "confirmed" && policy.workspace.lifecycle_state === "active" && Boolean(policy.default_runner_ref);
-  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={Boolean(policy.default_runner_ref)}>选择默认 Agent</li><li data-done={policy.enabled}>开启自动执行</li></ol>
+  return <section className="oc-m9-resource-actions"><h3>项目自动执行</h3><ol className="oc-m9-setup-steps"><li data-done={Boolean(policy.default_runner_ref)}>选择默认执行身份</li><li data-done={policy.enabled}>开启自动执行</li></ol>
     {policy.workspace ? <p>固定目录：<code>{policy.workspace.workspace}</code> · {policy.workspace.machine_ref.replace(/^machine:\/\//, "")}</p> : <p>这个旧 Project 尚无固定目录，请在 Agent 中完成绑定。</p>}
-    <form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `设置 ${policy.project} 默认 Agent`, run: () => runtimeApi.automation(policy.project, { enabled: policy.enabled, max_concurrency: policy.max_concurrency, default_runner_ref: runnerRef, ...revision }) }); }}><label>默认 Agent<select required value={runnerRef} onChange={(event) => setRunnerRef(event.target.value)}><option value="">选择这个项目自动使用的 Agent</option>{candidates.map((runner) => <option key={runner.runner_ref} value={runner.runner_ref}>{runner.resolved_agent_harness ?? runner.name} · {runner.name}{runner.availability === "ready" ? " · 可用" : " · 当前不可用"}</option>)}</select></label><button disabled={busy || !runnerRef || runnerRef === policy.default_runner_ref}>预览设置默认 Agent</button></form>
+    <form onSubmit={(event) => { event.preventDefault(); onQueue({ label: `设置 ${policy.project} 默认执行身份`, run: () => runtimeApi.automation(policy.project, { enabled: policy.enabled, max_concurrency: policy.max_concurrency, default_runner_ref: runnerRef, ...revision }) }); }}><label>默认执行身份<select required value={runnerRef} onChange={(event) => setRunnerRef(event.target.value)}><option value="">选择这个项目自动使用的执行身份</option>{candidates.map((runner) => <option key={runner.runner_ref} value={runner.runner_ref}>{runner.name}{runner.profile ? ` · ${runner.profile}` : " · 通用"}{runner.availability === "ready" ? " · 可用" : " · 当前不可用"}</option>)}</select></label><button disabled={busy || !runnerRef || runnerRef === policy.default_runner_ref}>预览设置默认执行身份</button></form>
     <button type="button" aria-label={policy.enabled ? "停用自动化" : "开启自动化"} disabled={busy || (!policy.enabled && !readyToEnable)} onClick={() => onQueue({ label: `${policy.enabled ? "停用" : "开启"} ${policy.project} 自动化`, run: () => runtimeApi.automation(policy.project, { enabled: !policy.enabled, max_concurrency: policy.max_concurrency, ...revision }) })}>{policy.enabled ? "停用自动执行" : "开启自动执行"}</button>
   </section>;
 }

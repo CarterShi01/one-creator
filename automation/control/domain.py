@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from oc_app.modules.project.domain import ProjectWorkspace
 
-
 _ID = r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$"
 _PROJECT = r"^[A-Za-z0-9._~-]{1,128}$"
 _AGENT = r"^agent://[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$"
@@ -17,7 +16,13 @@ _MACHINE = r"^machine://[a-z0-9][a-z0-9._-]{0,127}$"
 
 
 class AutomationRunner(BaseModel):
-    """One admitted Hand capability on one stable OC Machine."""
+    """One admitted Hand capability on one stable OC Machine.
+
+    ``profile`` is an optional logical execution identity, not physical Task
+    placement.  It lets one Machine expose multiple Agents for the same Hand
+    without putting an Agent or Runner ref on the Task.  A Profile-specific
+    slot wins over the legacy generic Hand slot for that Profile.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -26,6 +31,7 @@ class AutomationRunner(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     machine_ref: str = Field(pattern=_MACHINE)
     hand: str = Field(pattern=_ID)
+    profile: str | None = Field(default=None, pattern=_ID)
     agent_ref: str = Field(pattern=_AGENT)
     status: Literal["enabled", "draining", "disabled"] = "disabled"
     max_concurrency: int = Field(default=1, ge=1, le=128)

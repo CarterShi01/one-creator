@@ -9,7 +9,8 @@
 从 Project 首页选择“配置自动执行”，按顺序完成：
 
 1. **核实固定目录**：只读显示创建 Project 时确认的 Workspace 与机器；
-2. **选择默认 Agent**：只列出目标机器上可用且与 Project policy 匹配的 Runner/Agent；
+2. **选择默认执行身份**：只列出目标机器上可用的团队身份，例如“后台 Copilot”或
+   “Windows 工作区 Copilot”；系统再解析它唯一对应的 Runner/Agent；
 3. **开启自动执行**：展示最终路线 `Project → Workspace → Machine → Agent` 和并发上限；
 4. **运行 readiness 检查**：Workspace confirmed、Host online、Agent harness usable、中心 worker ready 全部成立后才能标为可用。
 
@@ -25,7 +26,9 @@ Runner 默认 disabled。设置默认 Agent 和开启自动执行都是独立可
 - 已解决的能力分配；
 - Project 默认运行路线可用。
 
-Task 不保存机器路径或 Host claim。物理路线来自 Project Workspace、默认 Runner 和 Machine/Host 关联，派发时再次实时检查。
+Task 不保存机器路径、Runner、Agent 或 Host claim。物理路线来自 Project Workspace、Task 的 Team Profile/Hand
+和 Machine/Host 关联，派发时再次实时检查。同一个 Hand 有多个通道时精确 Profile 绑定优先；不存在精确绑定时
+才使用兼容的通用执行位，绝不按名称或在线状态偷偷换 Agent。
 
 配置尚未就绪时允许创建 Task，但必须显示“等待运行配置”和缺失项；不能显示成已经在运行。
 

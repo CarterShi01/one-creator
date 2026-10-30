@@ -2,8 +2,8 @@
 doc: runbook
 title: "Omnigent Task Automation"
 status: current
-summary: "运行和验证 Project Workspace → Hand Runner → Prefect → Omnigent 链路。"
-last_reconciled: "2026-08-31"
+summary: "运行和验证 Project Workspace → Profile/Hand Runner → Prefect → Omnigent 链路。"
+last_reconciled: "2026-10-30"
 ---
 
 # Omnigent Task Automation
@@ -12,7 +12,7 @@ last_reconciled: "2026-08-31"
 
 - Kanboard：Task、状态、评论、dependency DAG；automatic Task 只保存 Team Profile 与 Hand 快照。
 - Project：唯一当前 `ProjectWorkspace(Project → Machine + absolute workspace)` 及 Binding 验证。
-- Automation：Project 扫描准入与 `Runner(Machine + Hand → registered Agent)`。
+- Automation：Project 扫描准入与 `Runner(Machine + Hand + optional Profile → registered Agent)`。
 - Prefect：dispatcher、execute flow、retry、timeout、suspend/resume；唯一中心 consumer。
 - Omnigent：Agent、Host、Harness、Session、transcript、usage 和 Workbench。
 - Hands：`RuntimeHostLink(Machine → Omnigent Host)` 与 Task↔Session 引用。
@@ -70,9 +70,11 @@ python -m automation.migrate_bindings --apply
 1. 在目标 Machine 的真实项目根执行 Project Binding，并把应用成功的 receipt 回传 OC App。
 2. 在运行中心设置 Project Workspace；只有同 Project、Machine、root fingerprint 的已应用 receipt 才能确认。
 3. 为 Machine 创建 HostLink，并确认 Omnigent Server 实时看到 Host online。
-4. 创建 disabled Runner，指定 Machine、Hand、registered Agent；live probe 必须 ready。
-5. 启用 Runner；控制面会再次读取 registered Agent 并校验其 harness 与 Hand 合同，同一 Machine + Hand
-   最多一个 enabled Runner。Provider 不可读、Agent 不存在或 harness 不兼容都会保持 disabled。
+4. 创建 disabled Runner，指定 Machine、Hand、registered Agent；同一 Hand 需要多个执行通道时再绑定专属
+   Team Profile；live probe 必须 ready。
+5. 启用 Runner；控制面会再次读取 registered Agent 并校验其 harness 与 Hand 合同。同一
+   Machine + Hand + Profile 最多一个 enabled Runner；无 Profile 的通用 Hand 槽也最多一个。
+   Provider 不可读、Profile/Hand 不一致、Agent 不存在或 harness 不兼容都会保持 disabled。
 6. 最后启用 Project policy。此前 ready Task 保留在 Kanboard，不创建 Prefect run。
 
 ## 启动
@@ -89,7 +91,8 @@ docker compose ps oc-kanboard oc-prefect oc-work-automation
 ## 回归
 
 1. 创建并完成 dependency Task。
-2. 创建 automatic Task，只选择 Team Profile；检查 Task 仅含 `mode + hand`。
+2. 创建 automatic Task，只选择 Team Profile；检查 Task 仅含 `mode + hand`。若存在同 Hand 多通道，验证
+   精确 Profile Runner 优先，且没有精确绑定时才使用通用 Hand Runner。
 3. 等待 ready → running → done。
 4. 核对 Prefect Completed、Omnigent Session idle、真实输出、非零 token/费用。
 5. 核对 Attempt 快照包含 Runner revision、ProjectWorkspace revision、Machine、Agent、Host 和 workspace digest。

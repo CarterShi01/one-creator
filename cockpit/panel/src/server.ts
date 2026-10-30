@@ -889,8 +889,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const row = body != null && typeof body === "object" && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
     const allowed = new Set(req.method === "POST"
-      ? ["action", "runner_ref", "name", "machine_ref", "hand", "agent_ref", "max_concurrency", "status"]
-      : ["action", "runner_ref", "expected_revision", "name", "machine_ref", "hand", "agent_ref", "max_concurrency", "status"]);
+      ? ["action", "runner_ref", "name", "machine_ref", "hand", "profile", "agent_ref", "max_concurrency", "status"]
+      : ["action", "runner_ref", "expected_revision", "name", "machine_ref", "hand", "profile", "agent_ref", "max_concurrency", "status"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) {
       return send(res, 400, { error: "invalid_runner_mutation", detail: "unknown field" });
     }

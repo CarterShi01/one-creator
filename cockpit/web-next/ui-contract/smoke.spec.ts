@@ -973,7 +973,7 @@ test("M9 Runtime Center exposes a confirmed Runner without waiting for a federat
   await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, json: {
     created: true,
     runner: {
-      runner_ref: "runner-confirmed", name: "Confirmed Runner", machine_ref: "machine://core",
+      runner_ref: "runner-confirmed", name: "Confirmed Runner", machine_ref: "machine://core", profile: null,
       hand: "claude-code", agent_ref: "agent://founder", status: "disabled",
       max_concurrency: 1, revision: 1,
     },

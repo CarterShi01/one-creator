@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from oc_app.platform.invocation.permissions import require_permission
 
@@ -13,7 +13,10 @@ from .repository import AutomationControlRepository
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+_UNSET = object()
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,15 +58,19 @@ class AutomationControlApplication:
         return self._runner(row)
 
     def create_runner(self, *, runner_ref: str, name: str, machine_ref: str,
-                      hand: str, agent_ref: str, max_concurrency: int = 1,
+                      hand: str, agent_ref: str, profile: str | None = None,
+                      max_concurrency: int = 1,
                       status: str = "disabled") -> dict:
         actor = self._automation_manager()
         self._require_machine(machine_ref)
         self._require_hand(hand)
+        selected_profile = str(profile or "").strip() or None
+        if selected_profile is not None:
+            self._require_profile(selected_profile, hand)
         stamp = self.clock()
         row = AutomationRunner(
             runner_ref=runner_ref, name=name, machine_ref=machine_ref,
-            hand=hand, agent_ref=agent_ref, status=status,
+            hand=hand, profile=selected_profile, agent_ref=agent_ref, status=status,
             max_concurrency=max_concurrency,
             created_by=actor.principal_id, updated_by=actor.principal_id,
             created_at=stamp, updated_at=stamp,
@@ -77,6 +84,7 @@ class AutomationControlApplication:
     def update_runner(self, runner_ref: str, expected_revision: int, *,
                       name: str | None = None, machine_ref: str | None = None,
                       hand: str | None = None, agent_ref: str | None = None,
+                      profile: str | None | object = _UNSET,
                       max_concurrency: int | None = None,
                       status: str | None = None) -> dict:
         actor = self._automation_manager()
@@ -87,6 +95,14 @@ class AutomationControlApplication:
             self._require_machine(machine_ref)
         if hand is not None:
             self._require_hand(hand)
+        target_hand = str(hand or current.hand)
+        profile_provided = profile is not _UNSET
+        target_profile = (
+            str(profile or "").strip() or None
+            if profile_provided else current.profile
+        )
+        if target_profile is not None:
+            self._require_profile(target_profile, target_hand)
         changes = {
             "revision": current.revision + 1,
             "updated_by": actor.principal_id,
@@ -94,11 +110,17 @@ class AutomationControlApplication:
         }
         for key, value in {
             "name": name, "machine_ref": machine_ref, "hand": hand,
-            "agent_ref": agent_ref, "max_concurrency": max_concurrency,
+            "agent_ref": agent_ref,
+            "max_concurrency": max_concurrency,
             "status": status,
         }.items():
             if value is not None:
                 changes[key] = value
+        # Omission preserves the current binding; explicit null/empty clears
+        # it. This keeps both HTTP PATCH semantics and direct Python callers
+        # unambiguous.
+        if profile_provided:
+            changes["profile"] = target_profile
         row = AutomationRunner.model_validate(
             current.model_copy(update=changes).model_dump(mode="json")
         )
@@ -106,6 +128,7 @@ class AutomationControlApplication:
         if row.status == "enabled" and (
             current.status != "enabled" or status is not None
             or agent_ref is not None or hand is not None or machine_ref is not None
+            or profile_provided
         ):
             self._validate_enabled_agent(row)
         self.repository.put_runner(row, expected_revision=current.revision)
@@ -205,6 +228,14 @@ class AutomationControlApplication:
                 or row.runner_ref == policy.default_runner_ref
             )
         ]
+        if profile is not None:
+            profile_name = str(profile.get("name") or assignee or "")
+            exact = [row for row in candidates if row.profile == profile_name]
+            generic = [row for row in candidates if row.profile is None]
+            # An explicit Profile binding is authoritative.  Legacy generic
+            # Hand slots remain the migration-safe fallback only when no
+            # exact slot exists.
+            candidates = exact or generic
         if not candidates:
             expected = (
                 f"enabled {task_hand!r} execution slot on {workspace.machine_ref}"
@@ -253,16 +284,35 @@ class AutomationControlApplication:
         conflicts = [row.runner_ref for row in self.repository.runners()
                      if row.runner_ref != ignore_ref and row.status == "enabled"
                      and row.machine_ref == candidate.machine_ref
-                     and row.hand == candidate.hand]
+                     and row.hand == candidate.hand
+                     and row.profile == candidate.profile]
         if conflicts:
+            slot = (f" Profile {candidate.profile!r}" if candidate.profile
+                    else f" {candidate.hand!r} generic")
             raise ValueError(
-                f"Machine {candidate.machine_ref} already has an enabled "
-                f"{candidate.hand!r} Runner: {conflicts[0]}"
+                f"Machine {candidate.machine_ref} already has an enabled{slot} "
+                f"Runner: {conflicts[0]}"
             )
 
     def _require_hand(self, hand: str) -> None:
         if not any(str(row.name) == str(hand) for row in self.team.hand_descriptors()):
             raise KeyError(hand)
+
+    def _require_profile(self, profile: str, hand: str) -> None:
+        getter = getattr(self.team, "get_role", None)
+        if callable(getter):
+            selected = getter(profile)
+        else:
+            rows = (self.team.list_roster().get("roles", [])
+                    if callable(getattr(self.team, "list_roster", None)) else [])
+            selected = next((row for row in rows if row.get("name") == profile), None)
+        if not isinstance(selected, dict):
+            raise KeyError(profile)
+        if str(selected.get("hand") or "") != hand:
+            raise ValueError(
+                f"Automation Runner Profile {profile!r} uses Hand "
+                f"{str(selected.get('hand') or 'unknown')!r}, not {hand!r}"
+            )
 
     def _validate_enabled_agent(self, candidate: AutomationRunner) -> None:
         if candidate.status != "enabled":

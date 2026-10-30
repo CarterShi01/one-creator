@@ -16,7 +16,6 @@ from oc_app.capabilities.team.hands import BY_NAME, COPILOT
 from oc_app.capabilities.team.profiles import placements
 from oc_app.modules.team.application import TeamActor, TeamApplication
 
-
 HOST = {
     "online": True,
     "configured_harnesses": ("claude", "claude-native", "copilot"),
@@ -62,6 +61,8 @@ def main() -> int:
     # A Profile names it, so an automatic Task can freeze hand=copilot. The
     # runtimes that were already declared must keep their own Hand.
     assert placements()["copilot-operator"] == ("copilot", ())
+    assert placements()["copilot-vscode-operator"] == ("copilot", ())
+    assert placements()["claude-vscode-operator"] == ("claude-code", ())
     assert placements()["automation-operator"][0] == "pi"
     assert placements()["qa"][0] == "claude-code"
 
@@ -83,6 +84,12 @@ def main() -> int:
     resolved = team.resolve_assignment("one-creator", "copilot-operator")
     assert resolved["profile"]["hand"] == "copilot"
     assert resolved["profile"]["compatible_harnesses"] == ["copilot"]
+    vscode = team.resolve_assignment("one-creator", "copilot-vscode-operator")
+    assert vscode["profile"]["hand"] == "copilot"
+    claude_vscode = team.resolve_assignment(
+        "one-creator", "claude-vscode-operator",
+    )
+    assert claude_vscode["profile"]["hand"] == "claude-code"
 
     # The dispatch gate accepts a Copilot Runner Agent on a Copilot-capable Host.
     decision = dispatch_decision(resource=RESOURCE, host_ref="host-1",

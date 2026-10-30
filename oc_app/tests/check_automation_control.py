@@ -1,15 +1,33 @@
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 from automation.control import (
-    AutomationControlActor, AutomationControlApplication, AutomationControlRepository,
+    AutomationControlActor,
+    AutomationControlApplication,
+    AutomationControlRepository,
 )
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.domain import Project, ProjectWorkspace
 
 
 class Team:
+    profiles: ClassVar[dict[str, dict[str, object]]] = {
+        "pi-operator": {
+            "name": "pi-operator", "hand": "pi",
+            "compatible_harnesses": ["pi"],
+        },
+        "pi-vscode-operator": {
+            "name": "pi-vscode-operator", "hand": "pi",
+            "compatible_harnesses": ["pi"],
+        },
+        "codex-operator": {
+            "name": "codex-operator", "hand": "codex",
+            "compatible_harnesses": ["codex"],
+        },
+    }
+
     @staticmethod
     def hand_descriptors():
         return (
@@ -19,15 +37,15 @@ class Team:
 
     @staticmethod
     def resolve_assignment(project, assignee):
-        profiles = {
-            "pi-operator": {"hand": "pi", "compatible_harnesses": ["pi"]},
-            "codex-operator": {
-                "hand": "codex", "compatible_harnesses": ["codex"],
-            },
-        }
-        if project != "demo" or assignee not in profiles:
+        if project != "demo" or assignee not in Team.profiles:
             raise ValueError("unknown Team assignment")
-        return {"profile": {"name": assignee, **profiles[assignee]}}
+        return {"profile": Team.profiles[assignee]}
+
+    @staticmethod
+    def get_role(name):
+        if name not in Team.profiles:
+            raise KeyError(name)
+        return Team.profiles[name]
 
 
 class Workspaces:
@@ -91,6 +109,34 @@ def main() -> int:
             assert "already has an enabled" in str(error)
         else:
             raise AssertionError("duplicate Machine+Hand Runner was enabled")
+        vscode = app.create_runner(
+            runner_ref="beijing-pi-vscode", name="Beijing Pi VS Code",
+            machine_ref="machine://beijing", hand="pi",
+            profile="pi-vscode-operator", agent_ref="agent://pi-other",
+            status="enabled",
+        )["runner"]
+        assert vscode["profile"] == "pi-vscode-operator"
+        try:
+            app.create_runner(
+                runner_ref="beijing-pi-vscode-2", name="Duplicate VS Code",
+                machine_ref="machine://beijing", hand="pi",
+                profile="pi-vscode-operator", agent_ref="agent://pi-hy3",
+                status="enabled",
+            )
+        except ValueError as error:
+            assert "Profile 'pi-vscode-operator'" in str(error)
+        else:
+            raise AssertionError("duplicate Machine+Hand+Profile Runner was enabled")
+        try:
+            app.create_runner(
+                runner_ref="wrong-profile-hand", name="Wrong Profile Hand",
+                machine_ref="machine://beijing", hand="pi",
+                profile="codex-operator", agent_ref="agent://pi-hy3",
+            )
+        except ValueError as error:
+            assert "uses Hand 'codex', not 'pi'" in str(error)
+        else:
+            raise AssertionError("Profile bound to a different Hand was accepted")
         incompatible = app.create_runner(
             runner_ref="singapore-pi", name="Singapore Pi",
             machine_ref="machine://singapore", hand="pi",
@@ -139,6 +185,11 @@ def main() -> int:
         resolved = app.resolve_task_runner("demo", "pi-operator", "pi")
         assert resolved.runner_ref == "beijing-pi"
         assert resolved.workspace.machine_ref == "machine://beijing"
+        vscode_resolved = app.resolve_task_runner(
+            "demo", "pi-vscode-operator", "pi",
+        )
+        assert vscode_resolved.runner_ref == "beijing-pi-vscode"
+        assert vscode_resolved.runner.agent_ref == "agent://pi-other"
         # An explicit Task Hand selects that Hand's unique Runner even when the
         # Project default points at another Hand. The default is only the route
         # for Tasks without an explicit Hand.

@@ -125,3 +125,7 @@
 | [0141](0141-cockpit-chat-automation-top-level-and-unified-memory-navigation.md) | Cockpit 将聊天与自动化提升为一级入口，并统一记忆导航 | ✅ accepted | 2026-09-21 | founder |  |
 | [0142](0142-principal-message-domain-and-session-pull-only-processing.md) | Message 成为 principal 收件域；所有 Agent 在当前 Session 中按需拉取处理 | ✅ accepted | 2026-09-21 | founder, architect | 取代 ['0134'] |
 | [0143](0143-tenant-access-v2-separates-authentication-authorization-and-resource-scope.md) | Tenant Access v2 分离认证、授权与资源作用域 | ✅ accepted | 2026-10-15 | founder, architect | 取代 0091 |
+| [0144](0144-project-tree-is-the-single-content-model.md) | Project Tree 成为唯一内容模型 | ✅ accepted | 2026-10-20 | founder, architect |  |
+| [0145](0145-space-is-three-trees-and-two-lenses.md) | 空间由三棵真实树与两个工作视图组成 | ✅ accepted | 2026-10-21 | founder, architect |  |
+| [0146](0146-project-types-require-team-roles.md) | Project Type 是由 Team Role 强制执行的行为契约 | ✅ accepted | 2026-10-29 | founder, architect |  |
+| [0147](0147-profile-scoped-automation-runners.md) | Automation Runner 可按 Team Profile 区分同 Hand 的执行通道 | ✅ accepted | 2026-10-30 | founder, architect |  |

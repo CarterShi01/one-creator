@@ -11,14 +11,16 @@ from __future__ import annotations
 
 from functools import cache
 
-from .area import Area
 from .ambient_officer import AmbientOfficer
-from .automation_operator import AutomationOperator
 from .architect import Architect
+from .area import Area
+from .automation_operator import AutomationOperator
+from .claude_vscode_operator import ClaudeVscodeOperator
 from .code_reviewer import CodeReviewer
 from .code_reviewer_codex import CodeReviewerCodex
 from .content_writer import ContentWriter
 from .copilot_operator import CopilotOperator
+from .copilot_vscode_operator import CopilotVscodeOperator
 from .cto import Cto
 from .data import Data
 from .designer import Designer
@@ -27,8 +29,8 @@ from .dev_codex import DevCodex
 from .devops import Devops
 from .finance import Finance
 from .frontend import Frontend
-from .growth import Growth
 from .goal import Goal
+from .growth import Growth
 from .human_agent_co_intent import HumanAgentCoIntent
 from .info_interaction_officer import InfoInteractionOfficer
 from .marketing_lead import MarketingLead
@@ -60,8 +62,10 @@ ROSTER: tuple[type, ...] = (
     Architect,
     CodeReviewer,
     CodeReviewerCodex,
+    ClaudeVscodeOperator,
     ContentWriter,
     CopilotOperator,
+    CopilotVscodeOperator,
     Cto,
     Data,
     Designer,

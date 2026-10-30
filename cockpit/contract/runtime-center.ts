@@ -76,6 +76,7 @@ export interface AutomationRunnerView {
   name: string;
   machine_ref: string;
   hand: string;
+  profile: string | null;
   agent_ref: string;
   status: "enabled" | "draining" | "disabled";
   availability: "ready" | "unavailable" | "draining" | "disabled";
@@ -197,8 +198,9 @@ export interface RuntimeCenterPage {
 
 export type RuntimeRunnerMutation =
   | { action: "create"; runner_ref: string; name: string; machine_ref: string;
-      hand: string; agent_ref: string; max_concurrency: number;
+      hand: string; profile?: string | null; agent_ref: string; max_concurrency: number;
       status?: "enabled" | "disabled" }
   | { action: "update"; runner_ref: string; expected_revision: number;
       status?: "enabled" | "draining" | "disabled"; max_concurrency?: number;
-      machine_ref?: string; hand?: string; agent_ref?: string; name?: string };
+      machine_ref?: string; hand?: string; profile?: string | null;
+      agent_ref?: string; name?: string };
