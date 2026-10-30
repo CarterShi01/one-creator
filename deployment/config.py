@@ -24,14 +24,18 @@ RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_INSTANCE_ID",
     "CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT",
     "CONTEXTOCTOPUS_INSTANCE_ROOT",
+    "CONTEXTOCTOPUS_KANBOARD_IMAGE",
     "CONTEXTOCTOPUS_OC_APP_IMAGE",
+    "CONTEXTOCTOPUS_OPENVIKING_IMAGE",
     "CONTEXTOCTOPUS_PANEL_IMAGE",
     "CONTEXTOCTOPUS_RUNTIME_GID",
     "CONTEXTOCTOPUS_RUNTIME_UID",
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
+    "OC_OPENVIKING_ACCOUNT_SEED",
     "OC_OPENVIKING_API_KEY",
+    "OC_OPENVIKING_ROOT_API_KEY",
     "OC_PLAN_ENFORCED",
     "OC_PLAN_AUTO_REFRESH",
 })
@@ -119,7 +123,9 @@ def release_owned_environment(release: Release) -> dict[str, str]:
     """Derive immutable image inputs from the verified release, never user input."""
     names = {
         "edge": "CONTEXTOCTOPUS_EDGE_IMAGE",
+        "kanboard": "CONTEXTOCTOPUS_KANBOARD_IMAGE",
         "oc-app": "CONTEXTOCTOPUS_OC_APP_IMAGE",
+        "openviking": "CONTEXTOCTOPUS_OPENVIKING_IMAGE",
         "panel": "CONTEXTOCTOPUS_PANEL_IMAGE",
     }
     return {

@@ -33,9 +33,12 @@ from deployment.instance import (
 )
 from deployment.lifecycle import plan_install
 from deployment.model import DeploymentPlan
-from deployment.platforms import current_architecture
 from deployment.pairing import ensure_instance_identity
-from deployment.personal_first_run import load_personal_secrets, prepare_personal_runtime
+from deployment.personal_first_run import (
+    load_personal_runtime_environment,
+    prepare_personal_runtime,
+)
+from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -111,7 +114,7 @@ def validate_compose_model(
     published_ports: set[tuple[str, int]] = set()
     data_root = placement.instance_root / "data"
     config_root = placement.instance_root / "config"
-    for spec in services.values():
+    for service_name, spec in services.items():
         if not isinstance(spec, dict):
             raise InstallError("compose-service-invalid")
         image = spec.get("image")
@@ -128,8 +131,31 @@ def validate_compose_model(
         if spec.get("network_mode") == "host" or spec.get("pid") == "host" or spec.get("ipc") == "host":
             raise InstallError("compose-service-host-namespace")
         for volume in spec.get("volumes") or []:
-            if not isinstance(volume, dict) or volume.get("type") != "bind":
-                raise InstallError("compose-volume-must-be-owned-bind")
+            if not isinstance(volume, dict):
+                raise InstallError("compose-volume-invalid")
+            if volume.get("type") == "tmpfs":
+                options = volume.get("tmpfs")
+                allowed_tmpfs = {
+                    "edge": {
+                        "/etc/nginx/conf.d",
+                        "/tmp",
+                        "/var/cache/nginx",
+                        "/var/run",
+                    },
+                    "panel": {"/tmp"},
+                }
+                if (
+                    volume.get("source") is not None
+                    or volume.get("target") not in allowed_tmpfs.get(service_name, set())
+                    or not isinstance(options, dict)
+                    or type(options.get("size")) is not int
+                    or not 1 <= options["size"] <= 64 * 1024 * 1024
+                    or options.get("mode") not in {0o777, 0o1777}
+                ):
+                    raise InstallError("compose-tmpfs-outside-closed-runtime-set")
+                continue
+            if volume.get("type") != "bind":
+                raise InstallError("compose-volume-must-be-owned-bind-or-bounded-tmpfs")
             source = volume.get("source")
             if not isinstance(source, str) or not _within(source, (data_root, config_root)):
                 raise InstallError("compose-bind-escapes-instance")
@@ -275,6 +301,11 @@ def _install_owned(
                     (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180", "openviking"),
                 ),
                 (
+                    "content-account",
+                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
+                     "-m", "deployment.openviking_bootstrap"),
+                ),
+                (
                     "content-binding",
                     (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
                      "-m", "storage.providers.openviking.operations", "migrate",
@@ -291,6 +322,14 @@ def _install_owned(
                 if result.returncode != 0:
                     raise InstallError(f"personal-{phase}-failed")
                 initialization["phases"].append({"id": phase, "ok": True})
+                if phase == "content-account":
+                    environment.update(load_personal_runtime_environment(placement.instance_root))
+                    write_environment(
+                        environment_file,
+                        environment,
+                        replace=True,
+                        apply=True,
+                    )
         up = _invoke(
             runner,
             (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
@@ -410,7 +449,10 @@ def execute_install(
                 environment,
                 apply=True,
             )
-            environment.update(load_personal_secrets(placement.instance_root))
+            environment.update(load_personal_runtime_environment(
+                placement.instance_root,
+                allow_unprovisioned=True,
+            ))
         return _install_owned(
             placement,
             release,

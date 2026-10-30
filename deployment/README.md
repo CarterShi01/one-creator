@@ -336,11 +336,13 @@ publishable while the remaining machine-readable gates are present.
 
 The same boundary now includes the five-service Compose and closed user config
 schema. First-run creates all private bind sources and service credentials,
-then executes reviewed SQL activation and OpenViking binding commands from the
-pinned OC App image before the complete stack starts. Users never provide
-internal service secrets. The remaining provider blocker is the minimal
-**Connect model provider** onboarding and its live acceptance drill, not an
-implicit startup migration.
+then executes reviewed SQL activation, Instance-scoped OpenViking account
+provisioning and content binding commands from the pinned OC App image before
+the complete stack starts. Users never provide internal service secrets, and
+OC App never uses the provider root key as its data credential. The isolated
+five-service live drill is executable and green; the remaining provider blocker
+is the minimal local **Connect model provider** UX and public first-boot wrapper,
+not the backend initialization or an implicit startup migration.
 
 The install engine and its dry-first CLI are implemented, but no public
 installer or release is advertised until an immutable, signed Personal release

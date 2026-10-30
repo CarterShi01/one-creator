@@ -67,6 +67,12 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_update
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
+from deployment.openviking_bootstrap import (
+    OPENVIKING_CLIENT_FILE,
+    OpenVikingBootstrapError,
+    load_openviking_client,
+    provision_openviking,
+)
 from deployment.owner import (
     OWNER_IDENTITY_PLAN_SCHEMA,
     OWNER_IDENTITY_RESULT_SCHEMA,
@@ -85,14 +91,15 @@ from deployment.pairing import (
     pair_instance,
     refresh_activation,
 )
-from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
 from deployment.personal_first_run import (
     OPENVIKING_CONFIG_FILE,
     PERSONAL_SECRET_FILE,
     PersonalPreparationError,
+    load_personal_runtime_environment,
     load_personal_secrets,
     prepare_personal_runtime,
 )
+from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
     RuntimeSelectionError,
@@ -360,20 +367,88 @@ def main() -> int:
             "OC_ACCOUNT_SESSION_SECRET",
             "OC_IDENTITY_ASSERTION_SECRET",
             "OC_KANBOARD_API_TOKEN",
-            "OC_OPENVIKING_API_KEY",
+            "OC_OPENVIKING_ACCOUNT_SEED",
+            "OC_OPENVIKING_ROOT_API_KEY",
         }
         assert all(len(value) >= 48 for value in generated.values())
         assert (prepared_root / "config" / PERSONAL_SECRET_FILE).stat().st_mode & 0o777 == 0o600
         openviking = json.loads(
             (prepared_root / "config" / OPENVIKING_CONFIG_FILE).read_text(encoding="utf-8"),
         )
-        assert openviking["server"]["root_api_key"] == generated["OC_OPENVIKING_API_KEY"]
+        assert openviking["server"]["root_api_key"] == generated["OC_OPENVIKING_ROOT_API_KEY"]
         assert openviking["embedding"]["dense"]["dimension"] == 1024
         assert "vlm" not in openviking
         repeated = prepare_personal_runtime(prepared_root, personal_input, apply=True)
         assert repeated["secrets_created"] is False
         assert repeated["openviking_config_created"] is False
         assert load_personal_secrets(prepared_root) == generated
+        pending_runtime = load_personal_runtime_environment(
+            prepared_root,
+            allow_unprovisioned=True,
+        )
+        assert pending_runtime["OC_OPENVIKING_API_KEY"] == "bootstrap-pending"
+        assert not set(pending_runtime) & {
+            "OC_OPENVIKING_ACCOUNT_SEED",
+            "OC_OPENVIKING_ROOT_API_KEY",
+        }
+        client_state = prepared_root / "config" / OPENVIKING_CLIENT_FILE
+        client_state.write_text("{}\n", encoding="utf-8")
+        client_state.chmod(0o600)
+        try:
+            load_personal_runtime_environment(
+                prepared_root,
+                allow_unprovisioned=True,
+            )
+        except PersonalPreparationError:
+            pass
+        else:
+            raise AssertionError("invalid existing OpenViking client state was ignored")
+        client_state.unlink()
+        user_key = "u" * 64
+        with mock.patch(
+            "deployment.openviking_bootstrap._post",
+            return_value=(200, {"status": "ok", "result": {"user_key": user_key}}),
+        ) as create_account:
+            account = provision_openviking(
+                prepared_root,
+                "http://172.30.0.3:1933",
+                apply=True,
+            )
+        assert account["operation"] == "created"
+        assert account["credential_disclosed"] is False
+        assert user_key not in json.dumps(account)
+        assert load_openviking_client(prepared_root) == user_key
+        assert load_personal_runtime_environment(prepared_root)["OC_OPENVIKING_API_KEY"] == user_key
+        assert (prepared_root / "config" / OPENVIKING_CLIENT_FILE).stat().st_mode & 0o777 == 0o600
+        assert create_account.call_args.args[1] == "/api/v1/admin/accounts"
+        rotated_key = "r" * 64
+        with mock.patch(
+            "deployment.openviking_bootstrap._post",
+            side_effect=(
+                (409, {"status": "error"}),
+                (200, {"status": "ok", "result": {"user_key": rotated_key}}),
+            ),
+        ) as rotate_account:
+            rotated = provision_openviking(
+                prepared_root,
+                "http://172.30.0.3:1933/",
+                apply=True,
+            )
+        assert rotated["operation"] == "rotated"
+        assert load_openviking_client(prepared_root) == rotated_key
+        assert rotate_account.call_args_list[1].args[1].endswith(
+            "/users/contextoctopus/key",
+        )
+        try:
+            provision_openviking(
+                prepared_root,
+                "https://172.30.0.3:1933",
+                apply=True,
+            )
+        except OpenVikingBootstrapError:
+            pass
+        else:
+            raise AssertionError("unsafe OpenViking bootstrap endpoint was accepted")
         for unsafe_endpoint in (
             "http://models.example.com/v1",
             "https://credential@models.example.com/v1",
@@ -1531,12 +1606,46 @@ def main() -> int:
                 },
                 "networks": {"private": {"external": False}},
             }
+            personal_model["services"]["edge"]["volumes"] = [{
+                "type": "tmpfs",
+                "target": "/tmp",
+                "tmpfs": {"size": 16 * 1024 * 1024, "mode": 0o1777},
+            }]
+            personal_model["services"]["panel"]["volumes"] = [{
+                "type": "tmpfs",
+                "target": "/tmp",
+                "tmpfs": {"size": 16 * 1024 * 1024, "mode": 0o1777},
+            }]
+            unsafe_tmpfs = json.loads(json.dumps(personal_model))
+            unsafe_tmpfs["services"]["edge"]["volumes"][0]["target"] = "/etc"
+            try:
+                validate_compose_model(unsafe_tmpfs, personal_release, personal_placement)
+            except InstallError as error:
+                assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
+            else:
+                raise AssertionError("unbounded Compose tmpfs target was accepted")
             personal_calls = []
+
+            def provision_fixture_account(instance_root: Path, marker: str) -> None:
+                with mock.patch(
+                    "deployment.openviking_bootstrap._post",
+                    return_value=(
+                        200,
+                        {"status": "ok", "result": {"user_key": marker * 64}},
+                    ),
+                ):
+                    provision_openviking(
+                        instance_root,
+                        "http://172.30.0.3:1933",
+                        apply=True,
+                    )
 
             def personal_runner(command, cwd):
                 personal_calls.append((tuple(command), cwd))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(personal_model))
+                if "deployment.openviking_bootstrap" in command:
+                    provision_fixture_account(personal_placement.instance_root, "p")
                 return _done(command)
 
             personal_receipt = execute_install(
@@ -1558,6 +1667,7 @@ def main() -> int:
                     {"id": "sql-schema", "ok": True},
                     {"id": "sql-activation", "ok": True},
                     {"id": "content-provider", "ok": True},
+                    {"id": "content-account", "ok": True},
                     {"id": "content-binding", "ok": True},
                 ],
             }
@@ -1579,11 +1689,15 @@ def main() -> int:
                 index for index, command in enumerate(personal_commands)
                 if command[-1:] == ("openviking",) and "up" in command
             )
+            account_index = next(
+                index for index, command in enumerate(personal_commands)
+                if "deployment.openviking_bootstrap" in command
+            )
             binding_index = next(
                 index for index, command in enumerate(personal_commands)
                 if "storage.providers.openviking.operations" in command
             )
-            assert schema_index < activation_index < provider_index < binding_index
+            assert schema_index < activation_index < provider_index < account_index < binding_index
             personal_runtime = (
                 personal_placement.instance_root / "config/runtime.env"
             ).read_text(encoding="utf-8")
@@ -1610,6 +1724,8 @@ def main() -> int:
                 retry_calls.append((tuple(command), cwd))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(personal_model))
+                if "deployment.openviking_bootstrap" in command:
+                    provision_fixture_account(retry_placement.instance_root, "q")
                 if "storage.providers.openviking.operations" in command and fail_binding[0]:
                     fail_binding[0] = False
                     return _done(command, returncode=2)

@@ -14,10 +14,19 @@ services:
       panel: {condition: service_healthy}
       oc-app: {condition: service_healthy}
     read_only: true
-    tmpfs:
-      - /tmp:size=16m,mode=1777
-      - /var/cache/nginx:size=16m,uid=101,gid=101,mode=0700
-      - /var/run:size=1m,uid=101,gid=101,mode=0700
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs: {size: 16777216, mode: 1023}
+      - type: tmpfs
+        target: /var/cache/nginx
+        tmpfs: {size: 16777216, mode: 511}
+      - type: tmpfs
+        target: /var/run
+        tmpfs: {size: 1048576, mode: 511}
+      - type: tmpfs
+        target: /etc/nginx/conf.d
+        tmpfs: {size: 1048576, mode: 511}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
@@ -42,7 +51,10 @@ services:
       OC_HOME_ENABLED: "0"
       OC_OIDC_PROVIDER_ENABLED: "0"
     read_only: true
-    tmpfs: [/tmp:size=16m,mode=1777]
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs: {size: 16777216, mode: 1023}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
@@ -79,7 +91,7 @@ services:
       OC_APP_PORT: "8932"
       OC_APP_AUTH_ISSUER: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
       OC_APP_AUTH_RESOURCE: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/mcp
-      OC_APP_ALLOWED_HOSTS: ${OC_APP_ALLOWED_HOSTS:?explicit internal and public hosts required}
+      OC_APP_ALLOWED_HOSTS: 127.0.0.1:8932,oc-app:8932,${OC_APP_ALLOWED_HOSTS:?explicit public hosts required}
       OC_APP_ALLOWED_ORIGINS: ${OC_APP_ALLOWED_ORIGINS:-}
       OC_DEVICE_VERIFICATION_URL: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}/link
       CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
@@ -112,7 +124,7 @@ services:
         ipv4_address: 172.30.0.4
 
   kanboard:
-    image: kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29
+    image: ${CONTEXTOCTOPUS_KANBOARD_IMAGE:?digest-pinned Kanboard image required}
     environment:
       API_AUTHENTICATION_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
     volumes:
@@ -131,7 +143,7 @@ services:
     networks: [private]
 
   openviking:
-    image: ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b
+    image: ${CONTEXTOCTOPUS_OPENVIKING_IMAGE:?digest-pinned OpenViking image required}
     command: [--without-bot]
     user: ${CONTEXTOCTOPUS_RUNTIME_UID:?runtime UID required}:${CONTEXTOCTOPUS_RUNTIME_GID:?runtime GID required}
     environment:

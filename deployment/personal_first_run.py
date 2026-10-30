@@ -23,7 +23,8 @@ _GENERATED_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
-    "OC_OPENVIKING_API_KEY",
+    "OC_OPENVIKING_ACCOUNT_SEED",
+    "OC_OPENVIKING_ROOT_API_KEY",
 )
 _INPUT_NAMES = (
     "OC_EMBEDDING_API_BASE",
@@ -198,7 +199,7 @@ def _load_generated(path: Path) -> dict[str, str]:
     environment = document.get("environment")
     if not isinstance(environment, dict) or set(environment) != set(_GENERATED_NAMES):
         raise PersonalPreparationError("Personal generated secret set is invalid")
-    for name, value in environment.items():
+    for value in environment.values():
         if not isinstance(value, str) or len(value) < 48 or not value.isascii():
             raise PersonalPreparationError("Personal generated secret value is invalid")
     return dict(environment)
@@ -207,6 +208,37 @@ def _load_generated(path: Path) -> dict[str, str]:
 def load_personal_secrets(instance_root: Path) -> dict[str, str]:
     """Load already-generated Instance secrets for update and rollback."""
     return _load_generated(instance_root / "config" / PERSONAL_SECRET_FILE)
+
+
+def load_personal_runtime_environment(
+    instance_root: Path,
+    *,
+    allow_unprovisioned: bool = False,
+) -> dict[str, str]:
+    """Return only credentials required by long-running Personal services."""
+    generated = load_personal_secrets(instance_root)
+    environment = {
+        name: generated[name]
+        for name in (
+            "OC_ACCOUNT_SESSION_SECRET",
+            "OC_IDENTITY_ASSERTION_SECRET",
+            "OC_KANBOARD_API_TOKEN",
+        )
+    }
+    from deployment.openviking_bootstrap import (
+        OPENVIKING_CLIENT_FILE,
+        load_openviking_client,
+    )
+
+    client_path = instance_root / "config" / OPENVIKING_CLIENT_FILE
+    if allow_unprovisioned and not client_path.exists() and not client_path.is_symlink():
+        environment["OC_OPENVIKING_API_KEY"] = "bootstrap-pending"
+        return environment
+    try:
+        environment["OC_OPENVIKING_API_KEY"] = load_openviking_client(instance_root)
+    except (OSError, RuntimeError, ValueError):
+        raise PersonalPreparationError("OpenViking Instance account is not provisioned") from None
+    return environment
 
 
 def _ensure_generated(instance_root: Path) -> tuple[dict[str, str], bool]:
@@ -231,7 +263,7 @@ def _openviking_document(environment: dict[str, str], generated: dict[str, str])
             "host": "0.0.0.0",
             "port": 1933,
             "auth_mode": "api_key",
-            "root_api_key": generated["OC_OPENVIKING_API_KEY"],
+            "root_api_key": generated["OC_OPENVIKING_ROOT_API_KEY"],
         },
         "storage": {
             "workspace": "/var/lib/openviking/workspace",

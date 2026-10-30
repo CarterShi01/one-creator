@@ -39,9 +39,9 @@ from deployment.instance import (
 )
 from deployment.lifecycle import STATE_SCHEMA, plan_update
 from deployment.model import build_plan
-from deployment.platforms import current_architecture
 from deployment.pairing import ensure_instance_identity
-from deployment.personal_first_run import load_personal_secrets
+from deployment.personal_first_run import load_personal_runtime_environment
+from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -212,7 +212,7 @@ def execute_update(
                 **user_environment,
                 **release_owned_environment(target),
                 **(
-                    load_personal_secrets(instance_root)
+                    load_personal_runtime_environment(instance_root)
                     if is_full_personal_release(target)
                     else {}
                 ),

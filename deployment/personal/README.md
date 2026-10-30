@@ -20,6 +20,8 @@ It is a product release boundary, not an operator checkout:
   image build; the Dockerfile accepts only that content-addressed path;
 - `deployment/personal_first_run.py` creates the closed bind-source layout,
   stable mode-0600 Instance credentials and rendered OpenViking configuration.
+  `deployment/openviking_bootstrap.py` creates or safely rotates one
+  Instance-bound OpenViking account and retains only its user key for OC App.
   The installer then runs fixed SQL and content-provider initialization
   commands from the verified OC App image before starting the full stack;
 - the signed multi-architecture release manifest and public installer remain
@@ -38,3 +40,14 @@ docker build -f deployment/personal/oc-app.Dockerfile \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
   -t contextoctopus-personal-oc-app:verify .
 ```
+
+On an isolated Docker host with the five exact images already present, the
+opt-in end-to-end oracle is:
+
+```sh
+OC_PERSONAL_COMPOSE_LIVE=1 python3 deployment/tests/live_personal_compose.py
+```
+
+It uses a unique Compose project and temporary Instance, an offline
+OpenAI-compatible model fixture, one selectable loopback test port, and removes
+only its own containers and data. It does not pull images or spend model tokens.

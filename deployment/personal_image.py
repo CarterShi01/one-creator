@@ -101,6 +101,8 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "--require-hashes", "--only-binary=:all:",
         "ARG PIP_INDEX_URL=https://pypi.org/simple",
         "OC_RUNTIME_PROFILE=personal", "USER 10001:10001",
+        "-m 0755 /var/lib/contextoctopus",
+        "-m 0700 \\\n      /var/lib/contextoctopus/config",
         'ENTRYPOINT ["python", "-m", "oc_app.hosts.service.main"]',
     ):
         if required not in source:
@@ -184,9 +186,12 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         raise PersonalImageContractError("Personal Compose is unreadable") from error
     if set(services) != {"edge", "panel", "oc-app", "kanboard", "openviking"}:
         raise PersonalImageContractError("Personal Compose service selection is not minimal")
-    if services["kanboard"].get("image") != _KANBOARD_IMAGE \
-            or services["openviking"].get("image") != _OPENVIKING_IMAGE:
-        raise PersonalImageContractError("Personal provider image is not digest-pinned")
+    if services["kanboard"].get("image") != (
+        "${CONTEXTOCTOPUS_KANBOARD_IMAGE:?digest-pinned Kanboard image required}"
+    ) or services["openviking"].get("image") != (
+        "${CONTEXTOCTOPUS_OPENVIKING_IMAGE:?digest-pinned OpenViking image required}"
+    ):
+        raise PersonalImageContractError("Personal provider image is not release-owned")
     compose_text = compose_file.read_text(encoding="utf-8").lower()
     if any(name in compose_text for name in (
         "hermes", "prefect", "omnigent", "skillopt", "network_mode: host", "privileged: true",
@@ -215,6 +220,10 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "optional_provider_packages": contaminated,
         "runtime_profile": "personal",
         "runtime_services": sorted(services),
+        "provider_images": {
+            "kanboard": _KANBOARD_IMAGE,
+            "openviking": _OPENVIKING_IMAGE,
+        },
         "user_setup_field_count": len(required_input),
         "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},
         "user": "10001:10001",

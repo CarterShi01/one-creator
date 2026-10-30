@@ -315,28 +315,34 @@ contracts, not merely Compose omissions.
 
 The installer, not Compose startup and not a release-provided shell hook, owns
 first-run. Before any container starts it creates the exact private bind
-directories, the Instance identity, and four stable service credentials for
-Account sessions, identity assertions, Kanboard and OpenViking. These values
-are mode `0600`, absent from user input, receipts, diagnostics and Home.
+directories, the Instance identity, three stable long-running service
+credentials for Account sessions, identity assertions and Kanboard, plus a
+private OpenViking root credential and deterministic account seed. These
+values are mode `0600`, absent from user input, receipts, diagnostics and Home.
 Verified release image references, runtime UID/GID, Instance ID and key
 thumbprint are also installer-owned interpolation values.
 
-The only variable product setup is one **Connect model provider** step. Home or
-the local installer obtains endpoint, model, key and dimension; placement
-derives official/private origins, allowed hosts, cookie policy and the official
-handoff public key. The resulting private file configures an OpenAI-compatible
+The only variable product setup is one **Connect model provider** step. Home
+explains that step, but the local installer alone obtains and stores endpoint,
+model, key and dimension. The official service never receives the model key.
+Placement derives official/private origins, public allowed hosts, cookie
+policy and the official handoff public key; container-internal hosts remain
+release-owned. The resulting private file configures an OpenAI-compatible
 embedding endpoint. Public HTTP, credential-bearing URLs, placeholders and
 control characters fail before Compose; local HTTP is allowed only for an
 explicit loopback/private endpoint. This is setup, not a new Component or Plan.
 
-After image pull, the installer runs four fixed argv operations from reviewed
+After image pull, the installer runs five fixed argv operations from reviewed
 images: initialize SQL, record the explicit fresh SQL activation, start the
-content provider, and establish its fresh binding. Only then does it start all
-five services and run release probes. No shell or release hook executes. A
-failure brings the Compose project down without deleting owned data; retry
-reconciles the same credentials, identity, activation and provider binding.
-Update and rollback re-derive signed image inputs while retaining that Instance
-state.
+content provider, provision one account bound to the Instance, and establish
+its fresh content binding. The OpenViking root credential remains bootstrap
+authority; OC App receives only the resulting Instance user key. A retry
+rotates that user key from the stable private seed and atomically replaces the
+runtime environment, so an unknown create result cannot strand the install.
+Only then does the installer start all five services and run release probes.
+No shell or release hook executes. A failure brings the Compose project down
+without deleting owned data. Update and rollback re-derive signed image inputs
+while retaining the provisioned Instance state.
 
 ## 6. Instance claim protocol
 

@@ -54,8 +54,8 @@ COPY ${CONTEXTURE_SOURCE}/contexture ./contexture
 
 RUN addgroup --gid 10001 contextoctopus \
  && adduser --uid 10001 --gid 10001 --disabled-password --gecos "" contextoctopus \
+ && install -d -o 10001 -g 10001 -m 0755 /var/lib/contextoctopus \
  && install -d -o 10001 -g 10001 -m 0700 \
-      /var/lib/contextoctopus \
       /var/lib/contextoctopus/config \
       /var/lib/contextoctopus/storage
 

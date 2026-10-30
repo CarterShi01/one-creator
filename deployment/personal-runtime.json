@@ -49,15 +49,15 @@
   "blockers": [
     {
       "id": "first-run-owner",
-      "reason": "Account and Deployment provide the owner-identity flow, but the Personal lifecycle still needs to initialize and activate its empty owned-storage authority before the services start"
+      "reason": "empty owned storage is initialized and activated before startup, but the unpublished first-boot wrapper still needs to open and complete the existing proof-of-possession Owner claim automatically"
     },
     {
       "id": "personal-ingress",
-      "reason": "one local loopback edge and one remote HTTPS edge have not yet replaced environment-specific routes"
+      "reason": "the same-instance loopback edge is live-verified, but an approved remote HTTPS edge profile is not yet published"
     },
     {
       "id": "content-provider-onboarding",
-      "reason": "OpenViking is selected and digest-pinned, but first run does not yet generate its private server/model configuration, service credential and fresh content binding from one local onboarding step"
+      "reason": "private OpenViking configuration, Instance account provisioning and fresh binding are live-verified, but the local first-boot UI does not yet collect and validate the user's model provider settings"
     },
     {
       "id": "writer-maintenance-adapter",
