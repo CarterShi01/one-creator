@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from .capabilities import effective_capabilities, normalize_overrides, normalize_profile
 from .errors import AuthorizationError
 from .roles import ACTIONS, role_is_valid
 
-
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
+_TENANT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Principal identifiers are supplied by the Account authority and by trusted
 # machine/service identity providers.  They are opaque identifiers, not tenant
 # or project slugs; grandfathered Account subjects may therefore contain the
@@ -29,6 +29,14 @@ def _identifier(value: object, name: str) -> str:
     normalized = str(value or "").strip().lower()
     if not _ID.fullmatch(normalized):
         raise AuthorizationError(f"invalid_{name}")
+    return normalized
+
+
+def _tenant_identifier(value: object) -> str:
+    """Accept opaque Instance IDs as well as human-readable tenant slugs."""
+    normalized = str(value or "").strip().lower()
+    if not _TENANT_ID.fullmatch(normalized):
+        raise AuthorizationError("invalid_tenant_id")
     return normalized
 
 
@@ -61,7 +69,7 @@ class Tenant:
     updated_at: str = ""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+        object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
         if self.status not in TENANT_STATUSES:
             raise AuthorizationError("invalid_tenant_status")
         _positive_revision(self.revision)
@@ -89,11 +97,13 @@ class ResourceScope:
                 raise AuthorizationError("system_scope_cannot_have_tenant")
             _identifier(suffix, "system_scope_ref")
         else:
-            object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+            object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
             if self.kind == "principal":
                 _principal_identifier(suffix)
             elif self.kind == "project":
                 _project_identifier(suffix)
+            elif self.kind == "tenant":
+                _tenant_identifier(suffix)
             else:
                 _identifier(suffix, "scope_ref")
             if self.kind == "tenant" and suffix != self.tenant_id:
@@ -103,17 +113,17 @@ class ResourceScope:
         _positive_revision(self.revision)
 
     @classmethod
-    def tenant(cls, tenant_id: str, *, now: str = "") -> "ResourceScope":
-        tenant_id = _identifier(tenant_id, "tenant_id")
+    def tenant(cls, tenant_id: str, *, now: str = "") -> ResourceScope:
+        tenant_id = _tenant_identifier(tenant_id)
         return cls("tenant", f"tenant://{tenant_id}", tenant_id, created_at=now, updated_at=now)
 
     @classmethod
-    def principal(cls, tenant_id: str, principal_id: str, *, now: str = "") -> "ResourceScope":
+    def principal(cls, tenant_id: str, principal_id: str, *, now: str = "") -> ResourceScope:
         principal_id = _principal_identifier(principal_id)
         return cls("principal", f"principal://{principal_id}", tenant_id, created_at=now, updated_at=now)
 
     @classmethod
-    def project(cls, tenant_id: str, project_id: str, *, now: str = "") -> "ResourceScope":
+    def project(cls, tenant_id: str, project_id: str, *, now: str = "") -> ResourceScope:
         project_id = _project_identifier(project_id)
         return cls("project", f"project://{project_id}", tenant_id, created_at=now, updated_at=now)
 
@@ -134,7 +144,7 @@ class ScopeMembership:
     def __post_init__(self) -> None:
         if not _MEMBERSHIP_ID.fullmatch(self.membership_id):
             raise AuthorizationError("invalid_membership_id")
-        object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+        object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
         object.__setattr__(self, "principal_id", _principal_identifier(self.principal_id))
         ResourceScope(self.scope_kind, self.scope_ref, self.tenant_id)
         if not role_is_valid(self.scope_kind, self.role):
@@ -155,7 +165,7 @@ class CapabilityAssignment:
     updated_at: str = ""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+        object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
         object.__setattr__(self, "principal_id", _principal_identifier(self.principal_id))
         object.__setattr__(self, "profile_id", normalize_profile(self.profile_id))
         object.__setattr__(self, "overrides", normalize_overrides(dict(self.overrides)))
@@ -198,7 +208,7 @@ class AccessContext:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "principal_id", _principal_identifier(self.principal_id))
-        object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+        object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
         if self.tenant_status not in TENANT_STATUSES:
             raise AuthorizationError("invalid_tenant_status")
         if self.tenant_role is not None and not role_is_valid("tenant", self.tenant_role):
@@ -262,7 +272,7 @@ class ScopeConstraint:
     revision: int
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "tenant_id", _identifier(self.tenant_id, "tenant_id"))
+        object.__setattr__(self, "tenant_id", _tenant_identifier(self.tenant_id))
         object.__setattr__(self, "principal_id", _principal_identifier(self.principal_id))
         if not self.allowed_scope_refs:
             raise AuthorizationError("scope_constraint_cannot_be_empty")
@@ -273,15 +283,15 @@ class ScopeConstraint:
 
 
 __all__ = [
+    "MEMBERSHIP_STATUSES",
+    "SCOPE_KINDS",
     "AccessContext",
     "AccessDecision",
     "AccessRequest",
     "CapabilityAssignment",
-    "MEMBERSHIP_STATUSES",
     "ResourceScope",
-    "SCOPE_KINDS",
-    "ScopeGrant",
     "ScopeConstraint",
+    "ScopeGrant",
     "ScopeMembership",
     "Tenant",
 ]

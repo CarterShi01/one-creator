@@ -16,6 +16,8 @@ from oc_app.modules.authorization.domain.policies import authorize
 
 def check() -> None:
     tenant = ResourceScope.tenant("acme")
+    instance_tenant = ResourceScope.tenant("1" * 32)
+    assert instance_tenant.scope_ref == "tenant://" + "1" * 32
     own = ResourceScope.principal("acme", "alice")
     project = ResourceScope.project("acme", "apollo")
     assert ResourceScope.project("acme", "algorithm_practice").scope_ref == \
