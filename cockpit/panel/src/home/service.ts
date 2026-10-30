@@ -16,6 +16,8 @@ import type {
   OfficialInstanceRecord,
 } from "./repository.js";
 
+const INSTANCE_OFFLINE_AFTER_MS = 5 * 60 * 1_000;
+
 export interface OfficialIdentity {
   readonly issuer: string;
   readonly subject: string;
@@ -54,13 +56,18 @@ function accountView(account: OfficialAccountRecord): HomeAccountView {
   };
 }
 
-function instanceView(instance: OfficialInstanceRecord): HomeInstanceView {
+function instanceView(instance: OfficialInstanceRecord, observedAt?: number): HomeInstanceView {
+  const signalExpired = observedAt !== undefined
+    && instance.status === "ready"
+    && instance.publicKeyThumbprint !== null
+    && instance.lastSeenAt !== null
+    && observedAt - Date.parse(instance.lastSeenAt) > INSTANCE_OFFLINE_AFTER_MS;
   return {
     id: instance.id,
     name: instance.name,
     placement: instance.placement,
-    status: instance.status,
-    status_reason: instance.statusReason,
+    status: signalExpired ? "offline" : instance.status,
+    status_reason: signalExpired ? "instance_signal_timeout" : instance.statusReason,
     cockpit_path: instance.cockpitPath,
     version: instance.version,
     last_seen_at: instance.lastSeenAt,
@@ -262,7 +269,7 @@ export class HomeService {
       .filter((instance) => instance.ownerAccountId === accountId)
       .sort((left, right) => Number(right.primary) - Number(left.primary)
         || Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
-      .map(instanceView);
+      .map((instance) => instanceView(instance, this.clock()));
     const primary = instances.find((instance) => instance.primary) ?? instances[0] ?? null;
     const nextAction: HomeView["next_action"] = instances.length === 0
       ? "choose_placement"

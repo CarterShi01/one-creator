@@ -37,7 +37,7 @@ class PlanLeaseRefresher:
         *,
         refresh: Refresh = _deployment_refresh,
         free_interval_seconds: float = 60.0,
-        paid_interval_seconds: float = 6 * 60 * 60.0,
+        paid_interval_seconds: float = 5 * 60.0,
         retry_interval_seconds: float = 30.0,
     ) -> None:
         if min(free_interval_seconds, paid_interval_seconds, retry_interval_seconds) <= 0:

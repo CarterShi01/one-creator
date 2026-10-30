@@ -40,7 +40,9 @@ not a claim that the blocked Personal runtime is published:
   lease refresh, a mode-0600 verified cache, active/offline-grace/Free fallback,
   a local Plan projection, and a real `work.scheduling` Application-service
   gate. Installer-owned automatic background refresh and post-checkout readiness
-  polling are implemented; release publication remains governed by Slice F;
+  polling are implemented. A signed five-minute machine heartbeat now drives
+  honest Ready/Offline state and reuses leases until their renewal window;
+  release publication remains governed by Slice F;
 - Slice E: per-Instance Component projection with optimistic revision, Core
   immutable-on, Home management sheet, filtered desktop/mobile Cockpit
   navigation, and recoverable deep-link explanation. Component visibility is

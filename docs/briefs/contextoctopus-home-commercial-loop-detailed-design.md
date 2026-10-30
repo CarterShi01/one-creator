@@ -383,7 +383,11 @@ recovery.
 The private runtime invokes that Deployment operation from a bounded background
 lease loop. It checks a Free Instance at most once per minute so a purchase
 becomes usable without a manual command; after a paid lease arrives it renews
-every six hours, with bounded retry on network failure. The loop starts only in
+the signed heartbeat every five minutes, with bounded retry on network failure.
+Home marks a paired Instance offline when no valid machine signal arrives for
+five minutes. The official service reuses a valid lease during heartbeats and
+issues a replacement only inside its final 24-hour renewal window or after a
+signing-key/catalog/Plan change. The loop starts only in
 an installer-owned runtime (`OC_PLAN_AUTO_REFRESH=1`) and never handles browser
 traffic. Home polls only its own coarse Instance projection while the purchase
 sheet is open and renders **Ready** only after the Instance has proved possession,

@@ -163,10 +163,41 @@ test("paired Instance refreshes a signed lease while Free remains tokenless", ()
     }, context.now());
     assert(verified.payload.capabilities.includes("work.scheduling"));
     assert.equal(context.repository.read().activations.at(-1).leaseId, verified.payload.lease_id);
+    assert.equal(context.repository.read().activations.length, 1);
     assert.equal(
       context.home.home(context.signedIn.account.id, "preview").instances[0].activation_status,
       "ready",
     );
+  } finally {
+    context.close();
+  }
+});
+
+test("signed Instance heartbeat drives honest health and renews only near lease expiry", () => {
+  const context = fixture();
+  try {
+    const accountId = context.signedIn.account.id;
+    context.advance(5 * 60_000 + 1);
+    assert.equal(context.home.home(accountId, "preview").instances[0].status, "offline");
+
+    context.activationExchange.refresh(activationRequest(context));
+    const healthy = context.home.home(accountId, "preview").instances[0];
+    assert.equal(healthy.status, "ready");
+    assert.equal(healthy.status_reason, "healthy");
+
+    const checkout = context.billing.create(accountId, checkoutRequest());
+    context.billing.complete(accountId, checkout.id);
+    const first = context.activationExchange.refresh(activationRequest(context, {
+      requestNonce: "nonce_0123456789_paid_health",
+    }));
+    assert.equal(context.repository.read().activations.length, 1);
+
+    context.advance(6 * 24 * 60 * 60_000);
+    const renewed = context.activationExchange.refresh(activationRequest(context, {
+      requestNonce: "nonce_0123456789_paid_renew",
+    }));
+    assert.notEqual(renewed.activation_token, first.activation_token);
+    assert.equal(context.repository.read().activations.length, 2);
   } finally {
     context.close();
   }

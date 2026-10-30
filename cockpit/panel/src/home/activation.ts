@@ -10,12 +10,13 @@ import {
 import type { HomeMachineActivationView, HomePlanId } from "../../../contract/home.js";
 import { CATALOG_VERSION, capabilitiesFor } from "./catalog.js";
 import { HomeDomainError } from "./errors.js";
-import type { HomeRepository, OfficialActivationRecord } from "./repository.js";
+import type { HomeRepository } from "./repository.js";
 
 const ACTIVATION_SCHEMA = "contextoctopus.activation/1";
 const ACTIVATION_AUDIENCE = "contextoctopus.instance.activation";
 const LEASE_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 const OFFLINE_GRACE_MS = 14 * 24 * 60 * 60 * 1_000;
+const LEASE_RENEWAL_WINDOW_MS = 24 * 60 * 60 * 1_000;
 const ACTIVATION_REQUEST_CLOCK_SKEW_MS = 5 * 60 * 1_000;
 
 export interface ActivationPayload {
@@ -263,47 +264,61 @@ export class InstanceActivationExchange {
       state.instances[instanceIndex] = {
         ...instance,
         activationRequestDigests: [...instance.activationRequestDigests.slice(-15), nonceDigest],
+        status: "ready",
+        statusReason: "healthy",
         lastSeenAt: refreshedAt,
         updatedAt: refreshedAt,
       };
       let activationToken: string | null = null;
       if (instance.planId !== "free") {
-        const issued = this.signer.issue({
-          accountId: instance.ownerAccountId,
-          instanceId: instance.id,
-          publicKeyThumbprint: instance.publicKeyThumbprint,
-          planId: instance.planId,
-          catalogVersion: CATALOG_VERSION,
-          capabilities: capabilitiesFor(instance.planId),
-        });
-        const activation: OfficialActivationRecord = {
-          leaseId: issued.payload.lease_id,
-          accountId: instance.ownerAccountId,
-          instanceId: instance.id,
-          planId: instance.planId,
-          catalogVersion: CATALOG_VERSION,
-          keyId: issued.payload.key_id,
-          publicKeyThumbprint: instance.publicKeyThumbprint,
-          token: issued.token,
-          issuedAt: issued.payload.issued_at,
-          notBefore: issued.payload.not_before,
-          expiresAt: issued.payload.expires_at,
-          offlineGraceUntil: issued.payload.offline_grace_until,
-        };
-        const referencedLeases = new Set(state.checkouts
-          .map((checkout) => checkout.activationLeaseId)
-          .filter((leaseId): leaseId is string => leaseId !== null));
-        state.activations = [
-          ...state.activations.filter((candidate) => (
-            candidate.instanceId !== instance.id || referencedLeases.has(candidate.leaseId)
-          )),
-          activation,
-        ];
+        let activation = [...state.activations]
+          .filter((candidate) => candidate.instanceId === instance.id
+            && candidate.accountId === instance.ownerAccountId
+            && candidate.planId === instance.planId
+            && candidate.catalogVersion === CATALOG_VERSION
+            && candidate.keyId === this.signer.keyId
+            && candidate.publicKeyThumbprint === instance.publicKeyThumbprint
+            && Date.parse(candidate.notBefore) <= this.clock()
+            && Date.parse(candidate.expiresAt) > this.clock() + LEASE_RENEWAL_WINDOW_MS)
+          .sort((left, right) => Date.parse(right.issuedAt) - Date.parse(left.issuedAt))[0];
+        if (!activation) {
+          const issued = this.signer.issue({
+            accountId: instance.ownerAccountId,
+            instanceId: instance.id,
+            publicKeyThumbprint: instance.publicKeyThumbprint,
+            planId: instance.planId,
+            catalogVersion: CATALOG_VERSION,
+            capabilities: capabilitiesFor(instance.planId),
+          });
+          activation = {
+            leaseId: issued.payload.lease_id,
+            accountId: instance.ownerAccountId,
+            instanceId: instance.id,
+            planId: instance.planId,
+            catalogVersion: CATALOG_VERSION,
+            keyId: issued.payload.key_id,
+            publicKeyThumbprint: instance.publicKeyThumbprint,
+            token: issued.token,
+            issuedAt: issued.payload.issued_at,
+            notBefore: issued.payload.not_before,
+            expiresAt: issued.payload.expires_at,
+            offlineGraceUntil: issued.payload.offline_grace_until,
+          };
+          const referencedLeases = new Set(state.checkouts
+            .map((checkout) => checkout.activationLeaseId)
+            .filter((leaseId): leaseId is string => leaseId !== null));
+          state.activations = [
+            ...state.activations.filter((candidate) => (
+              candidate.instanceId !== instance.id || referencedLeases.has(candidate.leaseId)
+            )),
+            activation,
+          ];
+        }
         state.instances[instanceIndex] = {
           ...state.instances[instanceIndex]!,
           activationStatus: "ready",
         };
-        activationToken = issued.token;
+        activationToken = activation.token;
       }
       return {
         schema: "contextoctopus.instance-activation/1",
