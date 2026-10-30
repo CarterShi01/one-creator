@@ -11,21 +11,16 @@ from urllib.parse import parse_qs
 
 from contexture.core.principal import bound
 
-from hermes.instances.conversation.client import (
-    AssistantConflict,
-    AssistantInvalid,
-    AssistantNotConfigured,
-    AssistantNotFound,
-    AssistantRateLimited,
-    AssistantUnauthorized,
-    AssistantUnreachable,
-)
 from oc_app.modules.assistant.api import AssistantAPI
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 
 _ID = r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}"
 _MAX_BODY_BYTES = 64 * 1024
+
+
+class AssistantRequestInvalid(ValueError):
+    code = "assistant-invalid"
 
 
 async def _json_body(receive: Any) -> dict[str, Any]:
@@ -150,7 +145,7 @@ class AssistantHttpApplication:
                     allowed = {"message", "session_id", "context_ref"}
                     unknown = sorted(set(body) - allowed)
                     if unknown:
-                        raise AssistantInvalid(
+                        raise AssistantRequestInvalid(
                             "unsupported assistant fields: " + ", ".join(unknown)
                         )
                     value = await self.api.start_turn(
@@ -188,25 +183,27 @@ class AssistantHttpApplication:
             await send_json(send, 413, {"error": str(error)})
         except PermissionError as error:
             await send_json(send, 403, {"error": "forbidden", "detail": str(error)})
-        except AssistantNotFound:
-            await send_json(send, 404, {"error": "assistant_not_found"})
-        except AssistantConflict:
-            await send_json(send, 409, {"error": "assistant_conflict"})
-        except AssistantRateLimited:
-            await send_json(send, 429, {"error": "assistant_rate_limited"})
-        except (AssistantInvalid, TypeError, ValueError) as error:
+        except (TypeError, ValueError) as error:
             await send_json(send, 422, {
                 "error": getattr(error, "code", "assistant_invalid"),
                 "detail": str(error),
             })
-        except (AssistantNotConfigured, AssistantUnauthorized, AssistantUnreachable) as error:
-            await send_json(send, 503, {
-                "error": getattr(error, "code", "assistant_unavailable"),
-                "detail": f"{self.display_name} is unavailable",
-            })
         except Exception as error:
-            if getattr(error, "code", None) == "assistant-conflict":
+            code = getattr(error, "code", None)
+            if code == "assistant-not-found":
+                await send_json(send, 404, {"error": "assistant_not_found"})
+            elif code == "assistant-conflict":
                 await send_json(send, 409, {"error": "assistant_conflict"})
+            elif code == "assistant-rate-limited":
+                await send_json(send, 429, {"error": "assistant_rate_limited"})
+            elif code in {
+                "assistant-not-configured", "assistant-provider-unauthorized",
+                "assistant-unreachable", "optional-provider-unavailable",
+            }:
+                await send_json(send, 503, {
+                    "error": code,
+                    "detail": f"{self.display_name} is unavailable",
+                })
             else:
                 await send_json(send, 503, {
                     "error": "assistant_unavailable", "detail": type(error).__name__,

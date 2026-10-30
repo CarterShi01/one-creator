@@ -21,9 +21,12 @@ def main() -> int:
         "OC_TENANT_ID": "personal-test",
     }
     with patch.dict(os.environ, environment, clear=False):
+        from oc_app.bootstrap import service as service_module
         from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
         from oc_app.bootstrap.runtime_profile import selected_runtime_profile
         from oc_app.bootstrap.services import ApplicationServices
+
+        assert callable(service_module.build_service_host)
 
         assert selected_runtime_profile({}) == "operator"
         assert selected_runtime_profile({"OC_RUNTIME_PROFILE": "personal"}) == "personal"
