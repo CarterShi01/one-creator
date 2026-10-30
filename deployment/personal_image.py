@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 _REPOSITORY = Path(__file__).resolve().parents[1]
 if str(_REPOSITORY) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY))
@@ -16,6 +18,22 @@ IMAGE_CONTRACT_SCHEMA = "contextoctopus.personal-image-contract/1"
 _BASE = (
     "python:3.12.12-slim-bookworm@"
     "sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c"
+)
+_NODE_BASE = (
+    "node:24-alpine@"
+    "sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85"
+)
+_EDGE_BASE = (
+    "nginxinc/nginx-unprivileged:1.29.4-alpine@"
+    "sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e"
+)
+_KANBOARD_IMAGE = (
+    "kanboard/kanboard@"
+    "sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29"
+)
+_OPENVIKING_IMAGE = (
+    "ghcr.io/volcengine/openviking@"
+    "sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b"
 )
 _DIRECT = {
     "anyio": "4.14.2",
@@ -68,6 +86,9 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
 
     root = repository_root.resolve()
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
+    panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
+    edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
+    compose_file = root / "deployment" / "personal" / "compose.yaml"
     lockfile = root / "deployment" / "personal" / "requirements.lock"
     source = dockerfile.read_text(encoding="utf-8")
     if f"ARG PYTHON_IMAGE={_BASE}" not in source:
@@ -108,6 +129,49 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     expected_source = f".gen/build-sources/contexture-{contexture.materialization_key[:16]}"
     if f"ARG CONTEXTURE_SOURCE={expected_source}" not in source:
         raise PersonalImageContractError("Personal Contexture source is not lock-bound")
+
+    panel_source = panel_dockerfile.read_text(encoding="utf-8")
+    edge_source = edge_dockerfile.read_text(encoding="utf-8")
+    if f"ARG NODE_IMAGE={_NODE_BASE}" not in panel_source \
+            or panel_source.count("FROM ${NODE_IMAGE}") != 2 \
+            or 'USER node' not in panel_source \
+            or 'ENTRYPOINT ["node", "dist/panel/src/server.js"]' not in panel_source:
+        raise PersonalImageContractError("Personal Panel image contract is incomplete")
+    if f"ARG NODE_IMAGE={_NODE_BASE}" not in edge_source \
+            or f"ARG EDGE_IMAGE={_EDGE_BASE}" not in edge_source \
+            or "FROM ${NODE_IMAGE} AS build" not in edge_source \
+            or "FROM ${EDGE_IMAGE} AS runtime" not in edge_source \
+            or "VITE_OMNIGENT_SSO_ENABLED=0" not in edge_source \
+            or "USER 101:101" not in edge_source:
+        raise PersonalImageContractError("Personal edge image contract is incomplete")
+
+    try:
+        compose = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+        services = compose["services"]
+    except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError) as error:
+        raise PersonalImageContractError("Personal Compose is unreadable") from error
+    if set(services) != {"edge", "panel", "oc-app", "kanboard", "openviking"}:
+        raise PersonalImageContractError("Personal Compose service selection is not minimal")
+    if services["kanboard"].get("image") != _KANBOARD_IMAGE \
+            or services["openviking"].get("image") != _OPENVIKING_IMAGE:
+        raise PersonalImageContractError("Personal provider image is not digest-pinned")
+    compose_text = compose_file.read_text(encoding="utf-8").lower()
+    if any(name in compose_text for name in (
+        "hermes", "prefect", "omnigent", "skillopt", "network_mode: host", "privileged: true",
+    )):
+        raise PersonalImageContractError("Personal Compose contains a forbidden provider")
+    ports = [
+        port
+        for service in services.values()
+        for port in service.get("ports", [])
+    ]
+    if ports != [{
+        "target": 8080,
+        "published": "8787",
+        "host_ip": "127.0.0.1",
+        "protocol": "tcp",
+    }]:
+        raise PersonalImageContractError("Personal Compose must expose one loopback edge")
     return {
         "schema": IMAGE_CONTRACT_SCHEMA,
         "ok": True,
@@ -118,6 +182,8 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "contexture_materialization_key": contexture.materialization_key,
         "optional_provider_packages": contaminated,
         "runtime_profile": "personal",
+        "runtime_services": sorted(services),
+        "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},
         "user": "10001:10001",
     }
 

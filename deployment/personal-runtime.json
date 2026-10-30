@@ -13,7 +13,7 @@
     {
       "id": "cockpit",
       "purpose": "same-instance first-run, daily UI and System lifecycle surface",
-      "source": "cockpit/docker-compose.yml",
+      "source": "deployment/personal/compose.yaml",
       "release_shape": "panel-plus-static-web-behind-one-edge"
     },
     {
@@ -48,10 +48,6 @@
   ],
   "blockers": [
     {
-      "id": "same-instance-cockpit",
-      "reason": "the current Cockpit compose is a two-machine Tailscale topology with host nginx"
-    },
-    {
       "id": "first-run-owner",
       "reason": "Account and Deployment provide the owner-identity flow, but the Personal lifecycle still needs to initialize and activate its empty owned-storage authority before the services start"
     },
@@ -60,8 +56,8 @@
       "reason": "one local loopback edge and one remote HTTPS edge have not yet replaced environment-specific routes"
     },
     {
-      "id": "kanboard-image-digest",
-      "reason": "the selected Kanboard image is still tag-only in the operator stack"
+      "id": "content-provider-onboarding",
+      "reason": "OpenViking is selected and digest-pinned, but first run does not yet generate its private server/model configuration, service credential and fresh content binding from one local onboarding step"
     },
     {
       "id": "writer-maintenance-adapter",

@@ -5,6 +5,12 @@ It is a product release boundary, not an operator checkout:
 
 - `oc-app.Dockerfile` builds one non-root OC App image without repository bind
   mounts or optional Agent/orchestrator SDKs;
+- `panel.Dockerfile` builds the private API and official-handoff verifier with
+  no runtime npm dependency, while `edge.Dockerfile` bundles the Cockpit web
+  release and a non-root product edge;
+- `compose.yaml` is the product-neutral, same-machine five-service selection:
+  edge, Panel, OC App, Kanboard and OpenViking. It exposes only loopback 8787;
+  approved remote HTTPS ingress remains a separate release gate;
 - `requirements.in` lists exact direct Python dependencies and
   `requirements.lock` closes their transitive hashes;
 - the tracked Contexture source lock and patch are materialized before the

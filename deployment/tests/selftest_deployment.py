@@ -242,6 +242,9 @@ def main() -> int:
     assert image_contract["schema"] == IMAGE_CONTRACT_SCHEMA
     assert image_contract["ok"] is True
     assert image_contract["runtime_profile"] == "personal"
+    assert image_contract["runtime_services"] == [
+        "edge", "kanboard", "oc-app", "openviking", "panel",
+    ]
     assert image_contract["optional_provider_packages"] == []
     assert image_contract["dependency_count"] >= len(
         image_contract["direct_dependencies"],
@@ -296,7 +299,8 @@ def main() -> int:
         assert runtime_release_gate["release_allowed"] is False
         assert "personal-dependency-lock" not in runtime_release_gate["blockers"]
         assert "oc-app-immutable-image" not in runtime_release_gate["blockers"]
-        assert "same-instance-cockpit" in runtime_release_gate["blockers"]
+        assert "same-instance-cockpit" not in runtime_release_gate["blockers"]
+        assert "content-provider-onboarding" in runtime_release_gate["blockers"]
         assert runtime_selection["required"][0]["source"] == (
             "deployment/personal/oc-app.Dockerfile"
         )

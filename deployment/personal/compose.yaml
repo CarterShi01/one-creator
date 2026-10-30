@@ -1,0 +1,168 @@
+name: contextoctopus
+
+services:
+  edge:
+    image: ${CONTEXTOCTOPUS_EDGE_IMAGE:?digest-pinned Personal edge image required}
+    environment:
+      OC_OFFICIAL_HOME_ORIGIN: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+    ports:
+      - target: 8080
+        published: "8787"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      panel: {condition: service_healthy}
+      oc-app: {condition: service_healthy}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /var/cache/nginx:size=16m,uid=101,gid=101,mode=0700
+      - /var/run:size=1m,uid=101,gid=101,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    networks: [private]
+
+  panel:
+    image: ${CONTEXTOCTOPUS_PANEL_IMAGE:?digest-pinned Personal Panel image required}
+    environment:
+      OC_APP_BASE_URL: http://oc-app:8932
+      OC_PANEL_HOST: 0.0.0.0
+      OC_PANEL_PORT: "8787"
+      OC_SESSION_TTL_SEC: "43200"
+      OC_COOKIE_SECURE: ${OC_COOKIE_SECURE:?explicit private cookie policy required}
+      OC_IDENTITY_PROVIDER: home_handoff
+      OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
+      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
+      OC_OFFICIAL_HOME_ORIGIN: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+      OC_PRIVATE_PUBLIC_ORIGIN: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
+      CONTEXTOCTOPUS_INSTANCE_ID: ${CONTEXTOCTOPUS_INSTANCE_ID:?Instance ID required}
+      CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT: ${CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT:?Instance key thumbprint required}
+      OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64: ${OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64:?official handoff public key required}
+      OC_HOME_ENABLED: "0"
+      OC_OIDC_PROVIDER_ENABLED: "0"
+    read_only: true
+    tmpfs: [/tmp:size=16m,mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    depends_on:
+      oc-app: {condition: service_healthy}
+    networks: [private]
+
+  oc-app:
+    image: ${CONTEXTOCTOPUS_OC_APP_IMAGE:?digest-pinned Personal OC App image required}
+    user: ${CONTEXTOCTOPUS_RUNTIME_UID:?runtime UID required}:${CONTEXTOCTOPUS_RUNTIME_GID:?runtime GID required}
+    environment:
+      OC_RUNTIME_PROFILE: personal
+      OC_STORAGE_ROOT: /var/lib/contextoctopus/storage
+      OC_TENANT_ID: ${CONTEXTOCTOPUS_INSTANCE_ID:?Instance ID required}
+      OC_CONTENT_PROVIDER: openviking
+      OC_OPENVIKING_URL: http://172.30.0.3:1933
+      OC_OPENVIKING_API_KEY: ${OC_OPENVIKING_API_KEY:?OpenViking service key required}
+      OC_OPENVIKING_ROOT_URI: viking://resources/oc-content
+      OC_OPENVIKING_COORDINATION_DIR: /var/lib/contextoctopus/storage/providers/openviking/coordination
+      OC_MESSAGE_RECIPIENT_REF: ${OC_MESSAGE_RECIPIENT_REF:-principal://owner}
+      KANBOARD_URL: http://kanboard/jsonrpc.php
+      KANBOARD_API_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
+      OC_ACCOUNT_SESSION_SECRET: ${OC_ACCOUNT_SESSION_SECRET:?Account session secret required}
+      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
+      OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
+      OC_ACCOUNT_SESSION_TTL_SECONDS: "43200"
+      OC_APP_HOST: 0.0.0.0
+      OC_APP_PORT: "8932"
+      OC_APP_AUTH_ISSUER: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+      OC_APP_AUTH_RESOURCE: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/mcp
+      OC_APP_ALLOWED_HOSTS: ${OC_APP_ALLOWED_HOSTS:?explicit internal and public hosts required}
+      OC_APP_ALLOWED_ORIGINS: ${OC_APP_ALLOWED_ORIGINS:-}
+      OC_DEVICE_VERIFICATION_URL: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}/link
+      CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
+      CONTEXTOCTOPUS_CONFIG_ROOT: /var/lib/contextoctopus/config
+      OC_PLAN_ENFORCED: "1"
+      OC_PLAN_AUTO_REFRESH: "1"
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/oc
+        target: /var/lib/contextoctopus/storage
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${CONTEXTOCTOPUS_CONFIG_ROOT:?owned config root required}
+        target: /var/lib/contextoctopus/config
+        bind: {create_host_path: false}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8932/health/live', timeout=3).read()"]
+      interval: 10s
+      timeout: 4s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+    depends_on:
+      kanboard: {condition: service_healthy}
+      openviking: {condition: service_healthy}
+    networks:
+      private:
+        ipv4_address: 172.30.0.4
+
+  kanboard:
+    image: kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29
+    environment:
+      API_AUTHENTICATION_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/kanboard
+        target: /var/www/app/data
+        bind: {create_host_path: false}
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/jsonrpc.php]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+    networks: [private]
+
+  openviking:
+    image: ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b
+    command: [--without-bot]
+    user: ${CONTEXTOCTOPUS_RUNTIME_UID:?runtime UID required}:${CONTEXTOCTOPUS_RUNTIME_GID:?runtime GID required}
+    environment:
+      HOME: /var/lib/openviking
+      OPENVIKING_CONFIG_FILE: /etc/openviking/ov.conf
+      OPENVIKING_SERVER_HOST: 0.0.0.0
+      OPENVIKING_WITH_BOT: "0"
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/openviking
+        target: /var/lib/openviking
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${CONTEXTOCTOPUS_CONFIG_ROOT:?owned config root required}/openviking.json
+        target: /etc/openviking/ov.conf
+        read_only: true
+        bind: {create_host_path: false}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',1933,timeout=3); c.request('GET','/ready'); s=c.getresponse().status; c.close(); raise SystemExit(0 if s == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      private:
+        ipv4_address: 172.30.0.3
+
+networks:
+  private:
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]

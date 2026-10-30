@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1.7
+
+ARG NODE_IMAGE=node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85
+ARG EDGE_IMAGE=nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /src/web-next
+COPY cockpit/web-next/package.json cockpit/web-next/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY cockpit/frontend-core /src/frontend-core
+COPY cockpit/contract /src/contract
+COPY cockpit/web-next ./
+COPY docs/handbook /src/handbook
+ARG SOURCE_REVISION=unknown
+ENV VITE_APP_CHANNEL=personal \
+    VITE_APP_ORIGIN= \
+    VITE_APP_VERSION=personal \
+    VITE_API_BASE=/api \
+    VITE_BUILD_REVISION=${SOURCE_REVISION} \
+    VITE_OMNIGENT_WORKBENCH_URL= \
+    VITE_OMNIGENT_SSO_ENABLED=0 \
+    OC_HANDBOOK_SOURCE_DIR=/src/handbook
+RUN npm run build
+
+FROM ${EDGE_IMAGE} AS runtime
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
+      org.opencontainers.image.description="One private Cockpit web and API entry" \
+      org.opencontainers.image.source="https://github.com/CarterShi01/one-creator" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}"
+ENV NGINX_ENVSUBST_FILTER=^OC_OFFICIAL_HOME_ORIGIN$
+COPY --from=build /src/web-next/dist /usr/share/nginx/html
+COPY deployment/personal/nginx.conf.template /etc/nginx/templates/default.conf.template
+USER 101:101
+EXPOSE 8080
+HEALTHCHECK --interval=20s --timeout=4s --start-period=10s --retries=5 \
+  CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8080/healthz || exit 1

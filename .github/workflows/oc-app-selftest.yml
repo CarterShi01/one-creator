@@ -51,6 +51,29 @@ jobs:
             -e OC_RUNTIME_PROFILE=personal \
             contextoctopus-personal-oc-app:ci -c \
             "import importlib.util,sys; import oc_app.bootstrap.service; assert importlib.util.find_spec('prefect') is None; assert importlib.util.find_spec('omnigent') is None; assert importlib.util.find_spec('skillopt_sleep') is None; assert 'hermes' not in sys.modules; assert 'prefect' not in sys.modules"
+      - name: Build the same-instance Personal Cockpit images
+        run: |
+          docker build \
+            --file deployment/personal/panel.Dockerfile \
+            --build-arg SOURCE_REVISION="$GITHUB_SHA" \
+            --tag contextoctopus-personal-panel:ci \
+            .
+          docker build \
+            --file deployment/personal/edge.Dockerfile \
+            --build-arg SOURCE_REVISION="$GITHUB_SHA" \
+            --tag contextoctopus-personal-edge:ci \
+            .
+          docker run --detach --rm --name contextoctopus-edge-ci \
+            --publish 127.0.0.1:18080:8080 \
+            --env OC_OFFICIAL_HOME_ORIGIN=https://oc.example.com \
+            contextoctopus-personal-edge:ci
+          trap 'docker rm --force contextoctopus-edge-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in 1 2 3 4 5; do
+            curl --fail --silent http://127.0.0.1:18080/healthz && break
+            sleep 1
+          done
+          test "$(curl --silent --output /dev/null --write-out '%{redirect_url}' http://127.0.0.1:18080/app)" = \
+            "https://oc.example.com/app"
       - name: Storage custody boundary and selftests
         run: |
           uv run python storage/storage-ops/check_path_boundary.py

@@ -82,6 +82,15 @@ not a claim that the blocked Personal runtime is published:
   and runtime import probe verified a 60.6 MB image with no Hermes, Prefect,
   Omnigent, SkillOpt or Web Push package; the existing operator profile and
   focused domain regressions remain the compatibility gate.
+- Slice F same-instance Cockpit artifact: separate digest-based Panel and edge
+  Dockerfiles now build the private API and canonical web release from reviewed
+  source. A five-service Personal Compose contains only edge, Panel, OC App,
+  Kanboard and OpenViking, exposes one loopback product port, redirects `/app`
+  to official Home, and routes `/cockpit`, `/api` and the Distribution-owned
+  `/mcp` surface through one non-root edge. Clean remote builds produced a
+  62.8 MB Panel and 24.9 MB edge; static UI, custody redirect, CSP and edge
+  health passed a real container smoke. Provider onboarding, first-run storage
+  and remote HTTPS remain independent blockers.
 
 ## 2. Current-state inventory
 
