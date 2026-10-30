@@ -54,6 +54,14 @@ export async function mockHomeApi(page: Page) {
       { id: "expert_teams", name: "Expert Teams", promise: "Reusable expertise", required: false, default_enabled: true },
     ],
   } }));
+  await page.route("**/api/home/install-options", (route) => route.fulfill({ json: {
+    schema: "contextoctopus.install-options/1",
+    options: [
+      { placement: "local", status: "available", delivery: "verified_installer", action_label: "Copy verified install command", action_url: null, command: "contextoctopus-installer install --target local", release_version: "0.2.0", reason: null },
+      { placement: "recommended_cloud", status: "available", delivery: "provider_marketplace", action_label: "Continue to cloud provider", action_url: "https://marketplace.digitalocean.com/apps/contextoctopus", command: null, release_version: "0.2.0", reason: null },
+      { placement: "existing_server", status: "available", delivery: "verified_installer", action_label: "Copy verified install command", action_url: null, command: "contextoctopus-installer install --target existing-server", release_version: "0.2.0", reason: null },
+    ],
+  } }));
   await page.route("**/api/home/checkouts", async (route) => {
     await assertHomeMutation(route.request());
     checkoutStatus = "pending";
@@ -95,6 +103,16 @@ export async function mockHomeApi(page: Page) {
       enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
     } });
   });
+}
+
+export async function mockEmptyHome(page: Page) {
+  await page.unroute("**/api/home");
+  await page.route("**/api/home", (route) => route.fulfill({ json: {
+    schema: "contextoctopus.home/1",
+    account: { id: "acct_new", email: "new@example.com", display_name: "New Builder" },
+    instances: [], primary_instance_id: null, next_action: "choose_placement",
+    catalog_version: 1, billing_mode: "preview",
+  } }));
 }
 
 async function assertHomeMutation(request: { method(): string; headerValue(name: string): Promise<string | null> }) {

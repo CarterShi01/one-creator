@@ -47,6 +47,20 @@ const bootstrapPublicKeyPem = bootstrapPublicKeyBase64
   ? Buffer.from(bootstrapPublicKeyBase64, "base64").toString("utf8")
   : null;
 
+const installerValues = homeEnabled ? {
+  officialHome: envStr("OC_HOME_PUBLIC_ORIGIN", ""),
+  installerUrl: envStr("OC_HOME_INSTALLER_URL", ""),
+  installerSha256: envStr("OC_HOME_INSTALLER_SHA256", ""),
+  releaseUrl: envStr("OC_HOME_PERSONAL_RELEASE_URL", ""),
+  releaseVersion: envStr("OC_HOME_PERSONAL_RELEASE_VERSION", ""),
+  marketplaceUrl: envStr("OC_HOME_MARKETPLACE_URL", ""),
+} : null;
+const installerPublication = installerValues && Object.values(installerValues).every(Boolean)
+  ? installerValues : null;
+if (installerValues && Object.values(installerValues).some(Boolean) && !installerPublication) {
+  throw new Error("Personal release publication requires all OC_HOME_PUBLIC_ORIGIN, OC_HOME_INSTALLER_*, OC_HOME_PERSONAL_RELEASE_*, and OC_HOME_MARKETPLACE_URL values");
+}
+
 const identity: WorkosIdentityConfig | null = identityEnabled ? {
   clientId: required("WORKOS_CLIENT_ID", "OC_IDENTITY_PROVIDER=workos"),
   apiKey: required("WORKOS_API_KEY", "OC_IDENTITY_PROVIDER=workos"),
@@ -85,6 +99,7 @@ const home = homeEnabled ? {
   stateDir: required("OC_HOME_STATE_DIR", "OC_HOME_ENABLED=1"),
   claimHashSecretBase64: required("OC_HOME_CLAIM_HASH_SECRET_B64", "OC_HOME_ENABLED=1"),
   billingMode,
+  installerPublication,
   activation: billingMode === "preview" ? {
     signingPrivateKeyBase64: required(
       "OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64", "OC_BILLING_PROVIDER=preview",

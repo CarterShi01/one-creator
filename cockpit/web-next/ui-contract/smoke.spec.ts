@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9RuntimeCenterFixture, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -36,6 +36,27 @@ test("official Home gives one clear continuation into a private Instance", async
   await expect(page.getByLabel("Data custody boundary")).toContainText("We do not host your working data.");
   await expect(page.getByText("My private brain")).toBeVisible();
   await expect(page).toHaveTitle("Home · ContextOctopus");
+});
+
+test("a new Account chooses placement once and gets one trusted installation path", async ({ page }) => {
+  await mockEmptyHome(page);
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Where should your private work system live?" })).toBeVisible();
+  await expect(page.getByText("Placement does not decide what you can use or what you pay.")).toBeVisible();
+
+  await page.getByRole("button", { name: /Choose/ }).nth(1).click();
+  const cloud = page.getByRole("dialog", { name: "Install on a new private cloud." });
+  await expect(cloud).toContainText("You own the cloud account and bill");
+  await expect(cloud.getByRole("link", { name: /Continue to cloud provider/ })).toHaveAttribute(
+    "href", "https://marketplace.digitalocean.com/apps/contextoctopus",
+  );
+  await expect(cloud).toContainText("ContextOctopus never receives your cloud password");
+  await cloud.getByRole("button", { name: "Not now" }).click();
+
+  await page.getByRole("button", { name: /Choose/ }).first().click();
+  const local = page.getByRole("dialog", { name: "Install on this computer." });
+  await expect(local).toContainText("checksum-bound command");
+  await expect(local.getByText("contextoctopus-installer install --target local")).toBeVisible();
 });
 
 test("preview upgrade confirms one Instance and reaches signed activation without a charge", async ({ page }) => {

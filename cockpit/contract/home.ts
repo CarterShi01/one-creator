@@ -5,6 +5,7 @@ export const HOME_STATE_SCHEMA_V4 = "contextoctopus.home-state/4";
 export const HOME_STATE_SCHEMA = "contextoctopus.home-state/5";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
+export const HOME_INSTALL_OPTIONS_SCHEMA = "contextoctopus.install-options/1";
 
 export type HomePlanId = "free" | "personal_pro" | "enterprise";
 export type HomeComponentId = "core" | "projects" | "work" | "expert_teams";
@@ -18,6 +19,7 @@ export type HomeInstanceStatus = (
 );
 export type HomeActivationStatus = "free" | "activating" | "ready" | "needs_attention";
 export type HomeCheckoutStatus = "pending" | "completed" | "cancelled" | "failed";
+export type HomeInstallOptionStatus = "available" | "unavailable";
 
 export interface HomeAccountView {
   readonly id: string;
@@ -93,6 +95,22 @@ export interface HomeActivationView {
   readonly issued_at: string | null;
   readonly expires_at: string | null;
   readonly offline_grace_until: string | null;
+}
+
+export interface HomeInstallOptionView {
+  readonly placement: HomePlacement;
+  readonly status: HomeInstallOptionStatus;
+  readonly delivery: "verified_installer" | "provider_marketplace";
+  readonly action_label: string;
+  readonly action_url: string | null;
+  readonly command: string | null;
+  readonly release_version: string | null;
+  readonly reason: string | null;
+}
+
+export interface HomeInstallOptionsView {
+  readonly schema: typeof HOME_INSTALL_OPTIONS_SCHEMA;
+  readonly options: readonly HomeInstallOptionView[];
 }
 
 export interface HomeMachineActivationView {

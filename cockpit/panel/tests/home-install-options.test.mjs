@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { homeInstallOptions } from "../dist/panel/src/home/install-options.js";
+
+const publication = {
+  officialHome: "https://contextoctopus.example",
+  installerUrl: "https://releases.contextoctopus.example/installer/v1.2.3/contextoctopus-installer",
+  installerSha256: "a".repeat(64),
+  releaseUrl: "https://releases.contextoctopus.example/personal/v1.2.3/release.tar.gz",
+  releaseVersion: "1.2.3",
+  marketplaceUrl: "https://marketplace.digitalocean.com/apps/contextoctopus",
+};
+
+test("unpublished installation never emits a command or outbound URL", () => {
+  const result = homeInstallOptions(null);
+  assert.equal(result.schema, "contextoctopus.install-options/1");
+  assert.deepEqual(result.options.map((option) => option.status), [
+    "unavailable", "unavailable", "unavailable",
+  ]);
+  assert.ok(result.options.every((option) => option.command === null && option.action_url === null));
+});
+
+test("published installation binds every placement to one immutable release", () => {
+  const result = homeInstallOptions(publication);
+  const [local, cloud, existing] = result.options;
+  assert.equal(local.status, "available");
+  assert.match(local.command, /sha256sum --check/);
+  assert.match(local.command, /--target local/);
+  assert.match(local.command, /--official-home https:\/\/contextoctopus\.example/);
+  assert.equal(cloud.action_url, publication.marketplaceUrl);
+  assert.equal(cloud.command, null);
+  assert.match(existing.command, /--target existing-server/);
+  assert.ok(result.options.every((option) => option.release_version === "1.2.3"));
+});
+
+test("installation publication rejects unsafe and partial trust material", () => {
+  assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "http://releases.example/installer" }), /public HTTPS/);
+  assert.throws(() => homeInstallOptions({ ...publication, installerSha256: "ABC" }), /SHA-256/);
+  assert.throws(() => homeInstallOptions({ ...publication, marketplaceUrl: "https://user:secret@example.com/app" }), /credential-free/);
+});

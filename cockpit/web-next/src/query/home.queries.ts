@@ -15,4 +15,10 @@ export const homeQueries = {
     retry: 1,
     staleTime: 5 * 60_000,
   }),
+  installOptions: () => queryOptions({
+    queryKey: queryKeys.home.installOptions(),
+    queryFn: ({ signal }) => homeApi.installOptions(signal),
+    retry: 1,
+    staleTime: 5 * 60_000,
+  }),
 };

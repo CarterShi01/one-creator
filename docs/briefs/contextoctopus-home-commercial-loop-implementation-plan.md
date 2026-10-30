@@ -51,6 +51,15 @@ not a claim that the blocked Personal runtime is published:
   mode-0600 backup format, offline verification, session-revoking export, and
   restore only into a new empty state directory. Production rollout still
   requires a real pre-change backup/restore drill and retained rollback copy.
+- Slice F entry contract: the empty Home now keeps all three placements in one
+  selectable flow and reads one authenticated install-offer API. Unpublished
+  state emits neither a command nor an outbound URL. Published state requires
+  a server-owned immutable installer URL plus SHA-256, one release
+  URL/version, official origin, and provider Marketplace URL; local and
+  existing-server share the verified command, cloud remains provider-hosted,
+  and every path ends at the existing proof-of-possession claim. Desktop,
+  mobile, and accessibility journeys cover the interaction. The offer remains
+  unavailable until the nine Personal-runtime gates below are complete.
 
 ## 2. Current-state inventory
 
@@ -68,7 +77,10 @@ not a claim that the blocked Personal runtime is published:
 - Distribution as a separate external-Agent connection lifecycle;
 - React/PatternFly Cockpit shell and real Playwright release gates.
 
-### Structural gaps
+### Planning-baseline gaps (retained for traceability)
+
+These were the gaps at approval time. The implemented-evidence list above is
+the current status and supersedes resolved entries here.
 
 - WorkOS sign-in is coupled to admission on the one configured private
   Instance; arbitrary verified users cannot obtain an official Account;

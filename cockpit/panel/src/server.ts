@@ -35,6 +35,7 @@ import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
 import { HomeService } from "./home/service.js";
+import { homeInstallOptions } from "./home/install-options.js";
 import {
   HOME_SESSION_COOKIE,
   clearedHomeSessionCookie,
@@ -529,6 +530,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
+  }
+
+  if (req.method === "GET" && path === "/api/home/install-options") {
+    if (!HOME || !config.home) return send(res, 404, { error: "home_not_enabled" });
+    const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
+    if (!account) return send(res, 401, { error: "official_session_required" });
+    return send(res, 200, homeInstallOptions(config.home.installerPublication));
   }
 
   if (req.method === "POST" && path === "/api/instances/registration-challenges") {

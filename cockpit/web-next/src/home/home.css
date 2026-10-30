@@ -83,7 +83,7 @@
 .co-placement-list h2 { margin: 0; font: 620 25px/1.1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.025em; }
 .co-placement-list p { margin: 9px 0 5px; color: var(--co-graphite); font-size: 13px; line-height: 1.5; }
 .co-placement-list small { color: var(--co-depth); font: 600 10px/1.4 "Red Hat Mono", monospace; }
-.co-placement-list button { min-height: 44px; min-width: 106px; border: 1px solid var(--co-rule); color: var(--co-graphite); background: transparent; }
+.co-placement-list button { min-height: 44px; min-width: 106px; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; cursor: pointer; font-weight: 700; }
 .co-placement-list button:disabled { cursor: not-allowed; opacity: .72; }
 .co-home-decision__gate { grid-column: 2; margin: 24px 0 0; padding-left: 68px; color: var(--co-graphite); font-size: 12px; line-height: 1.6; }
 .co-home-decision__gate strong { color: var(--co-ink); }
@@ -176,6 +176,17 @@
 .co-component-options em { color: var(--co-depth); font: 700 9px/1 "Red Hat Mono", monospace; font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
 .co-component-boundary { margin: 24px 0 0; color: var(--co-graphite); font-size: 12px; line-height: 1.6; }
 .co-component-boundary strong { color: var(--co-ink); }
+.co-installation-steps { margin: 0; padding: 0; border-top: 1px solid var(--co-rule); list-style: none; }
+.co-installation-host-note { display: inline-block; margin-top: 14px; color: var(--co-depth); font: 650 10px/1.4 "Red Hat Mono", monospace; }
+.co-installation-steps li { display: grid; min-height: 86px; grid-template-columns: 34px minmax(0, 1fr); align-content: center; gap: 14px; border-bottom: 1px solid var(--co-rule); }
+.co-installation-steps li > span { color: var(--co-signal); font: 750 11px/1 "Red Hat Mono", monospace; }
+.co-installation-steps strong { font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-installation-steps p { margin: 6px 0 0; color: var(--co-graphite); font-size: 11px; line-height: 1.5; }
+.co-installation-command { max-height: 130px; margin: 24px 0 0; padding: 16px; overflow: auto; border: 1px solid var(--co-rule); color: var(--co-ink); background: #eef2f5; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 10px/1.6 "Red Hat Mono", monospace; }
+.co-installation-unavailable { margin-top: 12px; padding: 28px; border-left: 3px solid var(--co-signal); background: #eef4f5; }
+.co-installation-unavailable strong { font: 650 22px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-installation-unavailable p { color: var(--co-graphite); font-size: 13px; line-height: 1.6; }
+.co-installation-primary { display: inline-flex; min-height: 48px; align-items: center; gap: 24px; padding: 0 18px; color: #fff; background: var(--co-ink); font-weight: 700; text-decoration: none; }
 
 .co-home-admission,
 .co-home-recovery { display: grid; min-height: 100dvh; place-items: center; padding: 32px; color: #0b1117; background: #f4f7fa; font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; }

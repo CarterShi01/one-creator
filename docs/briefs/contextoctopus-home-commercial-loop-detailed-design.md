@@ -251,7 +251,23 @@ Compose project collisions, ports, and existing workloads without mutation.
 ContextOctopus never prunes or restarts unrelated containers and does not take
 over an existing reverse proxy without an explicit reviewed step.
 
-### 5.4 Deployment versus Distribution
+### 5.4 One trusted installation offer
+
+Home exposes the three choices through one authenticated, read-only offer
+contract. Local and existing-server actions are generated only from
+server-owned publication metadata: an immutable installer URL, its lowercase
+SHA-256 digest, one Personal release URL/version, and the canonical official
+Home origin. The browser never supplies or rewrites these values. New-cloud
+uses a configured provider Marketplace URL and never asks for a provider token.
+
+Publication is all-or-nothing. If any trust field is absent or unsafe, every
+route remains selectable for explanation but returns `unavailable`, no command
+and no outbound URL. This keeps the single user flow visible without turning a
+placeholder into an installation claim. All three routes end at the same
+Instance-key claim review; placement neither selects a Plan nor changes
+Components.
+
+### 5.5 Deployment versus Distribution
 
 Deployment owns the ContextOctopus Instance: release acquisition, install,
 first Owner, status, update, rollback, backup, restore, and diagnostics.
@@ -407,11 +423,14 @@ The first official surface is intentionally narrow:
 ```text
 GET    /api/home
 GET    /api/home/catalog
-POST   /api/home/installations
-GET    /api/home/installations/:id
-POST   /api/home/claims/:code/accept
+GET    /api/home/install-options
+POST   /api/home/claims/preview
+POST   /api/home/claims/accept
 GET    /api/home/instances/:id
 POST   /api/home/instances/:id/components
+POST   /api/instances/registration-challenges # Instance proof, no browser cookie
+POST   /api/instances/claims                   # Instance proof, no browser cookie
+POST   /api/instances/claims/:id/exchange      # Instance proof, no browser cookie
 POST   /api/instances/:id/activation       # Instance-key proof, no browser cookie
 POST   /api/home/checkouts
 GET    /api/home/checkouts/:id

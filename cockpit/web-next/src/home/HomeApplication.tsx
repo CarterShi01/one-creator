@@ -4,6 +4,7 @@ import type {
   HomeCatalogView,
   HomeCheckoutView,
   HomeComponentId,
+  HomeInstallOptionView,
   HomeInstanceView,
   HomePlacement,
   HomeView,
@@ -165,6 +166,9 @@ function pendingClaimCode(): string | null {
 }
 
 function PlacementDecision() {
+  const offers = useQuery(homeQueries.installOptions());
+  const [selected, setSelected] = useState<HomePlacement | null>(null);
+  const option = offers.data?.options.find((candidate) => candidate.placement === selected) ?? null;
   return <section className="co-home-decision" aria-labelledby="placement-title">
     <div className="co-home-decision__intro">
       <span>ONE DECISION</span>
@@ -177,14 +181,73 @@ function PlacementDecision() {
         return <li key={placement}>
           <span>{copy.ordinal}</span>
           <div><h2>{copy.title}</h2><p>{copy.description}</p><small>{copy.note}</small></div>
-          <button type="button" disabled title="Installer publication gate is still in progress">
-            Select <span aria-hidden="true">→</span>
+          <button type="button" onClick={() => setSelected(placement)} disabled={offers.isPending}>
+            {offers.isPending ? "Checking…" : "Choose"} <span aria-hidden="true">→</span>
           </button>
         </li>;
       })}
     </ol>
-    <p className="co-home-decision__gate" role="status"><strong>Installer gate in progress.</strong> Placement is visible now; install is enabled only after signed release, backup, restore, and rollback checks pass.</p>
+    <p className="co-home-decision__gate" role="status">One private product, wherever it runs. The selected route uses the same signed release, recovery checks, and Account claim.</p>
+    {offers.isError ? <p className="co-upgrade-error" role="alert">Installation status could not be reached. Try again before continuing.</p> : null}
+    {selected && option ? <InstallationSheet option={option} onClose={() => setSelected(null)} /> : null}
   </section>;
+}
+
+function InstallationSheet({ option, onClose }: {
+  readonly option: HomeInstallOptionView;
+  readonly onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = placementCopy[option.placement];
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  const copyCommand = async () => {
+    if (!option.command) return;
+    try {
+      await navigator.clipboard.writeText(option.command);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+  };
+  return <dialog ref={dialogRef} className="co-upgrade-backdrop" aria-labelledby="installation-title"
+    onCancel={onClose} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="co-upgrade-sheet co-installation-sheet">
+      <header>
+        <span>PRIVATE INSTANCE / {copy.ordinal}</span>
+        <button autoFocus type="button" onClick={onClose} aria-label="Close installation guide">×</button>
+      </header>
+      <div className="co-upgrade-copy">
+        <span>{option.status === "available" ? `RELEASE ${option.release_version}` : "PUBLICATION GATE"}</span>
+        <h2 id="installation-title">Install on {copy.title.toLowerCase()}.</h2>
+        <p>{copy.description} Your working data remains on that machine.</p>
+        <small className="co-installation-host-note">{copy.note}</small>
+      </div>
+      {option.status === "unavailable" ? <div className="co-installation-unavailable" role="status">
+        <strong>Installation is not open yet.</strong>
+        <p>{option.reason}</p>
+        <p>No placeholder command, cloud credential, or unverified image will be offered while these checks are incomplete.</p>
+      </div> : <>
+        <ol className="co-installation-steps">
+          <li><span>1</span><div><strong>{option.delivery === "provider_marketplace" ? "Open your cloud provider" : "Start the verified installer"}</strong><p>{option.delivery === "provider_marketplace" ? "Sign in there, choose a region, and pay the provider directly." : "Run one checksum-bound command on the machine you chose."}</p></div></li>
+          <li><span>2</span><div><strong>Let the checks finish</strong><p>Docker, storage, signed release, health, backup, restore, and rollback are verified before Ready.</p></div></li>
+          <li><span>3</span><div><strong>Claim the Instance</strong><p>The installer opens one secure review page here. Confirm it once, then open Cockpit.</p></div></li>
+        </ol>
+        {option.command ? <pre className="co-installation-command"><code>{option.command}</code></pre> : null}
+        {copyState === "failed" ? <p className="co-upgrade-error" role="alert">Copy was blocked by this browser. Select the command above and copy it manually.</p> : null}
+      </>}
+      <footer>
+        <button type="button" onClick={onClose}>{option.status === "available" ? "Not now" : "Back"}</button>
+        {option.status === "available" && option.command ? <button className="co-upgrade-primary" type="button" onClick={() => void copyCommand()}>{copyState === "copied" ? "Command copied" : option.action_label}</button> : null}
+        {option.status === "available" && option.action_url ? <a className="co-installation-primary" href={option.action_url} rel="noreferrer">{option.action_label} <span aria-hidden="true">→</span></a> : null}
+      </footer>
+      {option.status === "available" ? <small className="co-upgrade-disclaimer">ContextOctopus never receives your cloud password, provider token, or private working data.</small> : null}
+    </section>
+  </dialog>;
 }
 
 function planName(catalog: HomeCatalogView | undefined, id: HomeInstanceView["plan_id"]): string {
