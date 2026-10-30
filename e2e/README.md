@@ -24,6 +24,10 @@ MCP/Contexture publication，不直写 OC 存储。内部 live phase 复用同�
 语义，连接显式指定的真实部署。isolated 只作为快速协议预检；凡是 Agent/Hand 语义、模型输出或跨机路由，
 必须由 `evidence: real-agent` 的 Full Journey 裁决，不能用确定性角色或 mock 宣称通过。
 
+isolated 不访问 WorkOS 网络，也不恢复本地密码。runner 使用 Account 的正式签名器签发一个只能被本次临时
+Storage 和合成 secret 验证的短期 Owner Session，从“WorkOS 已完成、Account 已签发会话”的边界开始测试；
+会话仍逐请求经过 Account 状态、session epoch 和 Authorization 校验。真实 WorkOS 登录只由 Full/Review 裁决。
+
 默认 isolated E2E 在结束时删除 fixture。`OC_E2E_RETAIN_FIXTURE=1` 与
 `node e2e/system/cleanup-retained.mjs` 仅是维护者诊断工具：它保留本地文件但服务仍会停止，不能替代线上
 `review` 的人工验收生命周期。

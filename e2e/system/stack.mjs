@@ -23,6 +23,10 @@ const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURREN
 const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
 const reuseVerifiedBuild = process.env.OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD === "1";
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
+const contractSessionSecret = process.env.OC_SYSTEM_E2E_ACCOUNT_SESSION_SECRET ?? "";
+if (contractSessionSecret !== "synthetic-system-e2e-session-material-32-bytes") {
+  throw new Error("isolated system E2E requires its exact synthetic Account session secret");
+}
 const retentionRecord = join(repo, "output/playwright/system/retained-fixture.json");
 let retainedRoot = "";
 try {
@@ -1139,8 +1143,8 @@ try {
     OC_PLATFORM_ROOT: fixtureRoot,
     OC_STORAGE_ROOT: fixtureRoot,
     OC_TENANT_ID: "oc",
-    OC_ACCOUNT_SESSION_SECRET: "synthetic-system-e2e-session-material-32-bytes",
-    OC_ACCOUNT_SESSION_TTL_SECONDS: "3600",
+    OC_ACCOUNT_SESSION_SECRET: contractSessionSecret,
+    OC_ACCOUNT_SESSION_TTL_SECONDS: "7200",
     OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner",
     PREFECT_API_URL: prefectApi,
   };

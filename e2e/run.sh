@@ -72,11 +72,23 @@ bind_founder_context() {
   export OC_E2E_REQUIRE_FOUNDER=1
 }
 
+bind_contract_session() {
+  local mode="$1"
+  [[ "$mode" != "contract" ]] && return 0
+  # Contract E2E starts after the WorkOS boundary with one disposable Account
+  # session. Always replace inherited values so a real browser credential can
+  # never be sent to the isolated localhost stack.
+  export OC_SYSTEM_E2E_ACCOUNT_SESSION_SECRET="synthetic-system-e2e-session-material-32-bytes"
+  OC_E2E_SESSION_TOKEN="$("$REPO/.venv/bin/python" -B "$HERE/system/contract_session.py")"
+  export OC_E2E_SESSION_TOKEN
+}
+
 run_phase() {
   local target="$1" grep="$2"
   if [[ "$target" == "full" ]]; then validate_full_environment; fi
   cd "$WEB_NEXT"
   export OC_E2E_MODE="$target" OC_E2E_GREP="$grep"
+  bind_contract_session "$target"
   npm run test:system
 }
 
@@ -156,6 +168,7 @@ legacy() {
   cd "$WEB_NEXT"
   export OC_E2E_MODE="$mode" OC_E2E_GREP="$selector"
   if [[ "$mode" == "full" ]]; then validate_full_environment; fi
+  bind_contract_session "$mode"
   set +e
   npm run test:system -- "$@"
   local result=$?

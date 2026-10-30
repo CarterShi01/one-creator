@@ -24,15 +24,17 @@ async function assertFounderSession(page: Page): Promise<void> {
 
 async function installSession(page: Page): Promise<void> {
   const token = process.env.OC_E2E_SESSION_TOKEN;
-  const origin = process.env.OC_E2E_COCKPIT_ORIGIN;
-  if (mode !== "full" || !token || !origin) return;
+  const origin = mode === "full"
+    ? process.env.OC_E2E_COCKPIT_ORIGIN
+    : `http://127.0.0.1:${process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394"}`;
+  if (!token || !origin) return;
   await page.context().addCookies([{
     name: "oc_session",
     value: token,
     url: new URL(origin).origin,
     httpOnly: true,
     secure: new URL(origin).protocol === "https:",
-    sameSite: "Lax",
+    sameSite: mode === "full" ? "Lax" : "Strict",
   }]);
 }
 
