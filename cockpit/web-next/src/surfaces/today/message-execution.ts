@@ -13,5 +13,5 @@ export function messageExecutionHref(message: Message): string | null {
   if (!sessionId || !project || !taskId) return null;
   const params = new URLSearchParams({ v: "workbench", workbench: "execution",
     session: sessionId, project, task: taskId, entry: "today" });
-  return `/?${params}`;
+  return `/cockpit?${params}`;
 }

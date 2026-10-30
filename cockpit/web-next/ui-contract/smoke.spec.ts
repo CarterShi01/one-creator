@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9RuntimeCenterFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9RuntimeCenterFixture, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
+  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
@@ -28,8 +29,17 @@ test("M1 probe verifies bundle, API, principal and canonical release", async ({ 
   expect(consoleErrors).toEqual([]);
 });
 
-test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
+test("official Home gives one clear continuation into a private Instance", async ({ page }) => {
   await page.goto("/app");
+  await expect(page.getByRole("heading", { level: 1, name: "Continue where your Agents left off." })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Cockpit/ })).toHaveAttribute("href", "/cockpit");
+  await expect(page.getByLabel("Data custody boundary")).toContainText("We do not host your working data.");
+  await expect(page.getByText("My private brain")).toBeVisible();
+  await expect(page).toHaveTitle("Home · ContextOctopus");
+});
+
+test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
+  await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });
   for (const label of ["消息", "聊天", "自动化", "工作台", "空间", "系统"]) {
     await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
@@ -42,7 +52,7 @@ test("M6 shell exposes six primary destinations and keeps Notebook inside Space"
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
   await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
   await page.goBack();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/cockpit$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
@@ -113,7 +123,7 @@ test("Workbench starts a Project Session without creating a Task", async ({ page
         workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
     }) });
   });
-  await page.goto("/?v=workbench");
+  await page.goto("/cockpit?v=workbench");
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
   await dialog.getByLabel("Project").selectOption("algorithm_practice");
@@ -152,7 +162,7 @@ test("Workbench keeps every Project visible and explains unavailable Workspace b
       }] : [],
     }) });
   });
-  await page.goto("/?v=workbench");
+  await page.goto("/cockpit?v=workbench");
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
   await expect(dialog.getByLabel("Project").locator('option[value="one-creator"]')).toHaveCount(1);
@@ -174,7 +184,7 @@ test("Workbench explains an unavailable Agent source instead of looking empty or
   unavailable.resources.hosts = [];
   unavailable.sessions = [];
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
-  await page.goto("/?v=workbench");
+  await page.goto("/cockpit?v=workbench");
   await expect(page.getByText("运行凭证不可用，Agent 与历史现场暂时无法读取。", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "开始新工作" }).click();
   const dialog = page.getByRole("dialog", { name: "开始新工作" });
@@ -184,7 +194,7 @@ test("Workbench explains an unavailable Agent source instead of looking empty or
 });
 
 test("Project Work shows one Root per affair and keeps DAG execution in the same Project", async ({ page }) => {
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
   await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
   await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
@@ -206,7 +216,7 @@ test("Project Work shows one Root per affair and keeps DAG execution in the same
 
 test("Project workspace keeps one three-page model and a keyboard-safe mobile directory", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice");
   const pages = page.getByRole("navigation", { name: "项目页面" });
   await expect(pages.getByRole("link")).toHaveText(["概况", "内容", "工作"]);
   await expect(page.getByRole("navigation", { name: "概况视图" }).getByRole("link")).toHaveText(["状态", "意图"]);
@@ -245,7 +255,7 @@ test("Project Task creation reads focused automation readiness instead of Runtim
     } });
   });
 
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
   await page.getByRole("button", { name: "＋ 新建任务" }).click();
   await page.getByLabel("推进方式").selectOption("automatic");
   await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
@@ -278,11 +288,11 @@ test("legacy Project Resources and Notebook retrieve original bodies on demand",
   // both Project and Notebook trees; keep its assertions strict while giving
   // the complete multi-surface path a matching lifecycle budget.
   test.setTimeout(60_000);
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page).toHaveURL(/doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await page.goto("/?v=notebook&notebook=source");
+  await page.goto("/cockpit?v=notebook&notebook=source");
   await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
   await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
@@ -300,7 +310,7 @@ test("legacy Project Resources and Notebook retrieve original bodies on demand",
 });
 
 test("Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
-  await page.goto("/?v=notebook");
+  await page.goto("/cockpit?v=notebook");
   await expect.poll(() => new URL(page.url()).searchParams.get("notebook")).toBe("source");
   await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
@@ -311,7 +321,7 @@ test("Notebook canonicalizes an incomplete route to the explicit source view", a
 
 test("M6 System issues one-time admission and distinguishes health states", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/?v=onboarding");
+  await page.goto("/cockpit?v=onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "机器与 Agent" })).toBeVisible();
   const machines = page.getByRole("table", { name: "机器与 Agent 状态" });
   await expect(machines.getByText("Singapore 2", { exact: true })).toBeVisible();
@@ -333,7 +343,7 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByText("runner-02 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
-  await page.goto("/?v=onboarding&system=health");
+  await page.goto("/cockpit?v=onboarding&system=health");
   await expect(page.getByText("runner authority unreachable").first()).toBeVisible();
   await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
@@ -346,20 +356,20 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
 
 test("Notebook and Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=notebook&notebook=source");
+  await page.goto("/cockpit?v=notebook&notebook=source");
   await page.getByRole("treeitem", { name: /inbox.*1/ }).click();
   await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
   await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
   await page.getByRole("button", { name: "← 返回索引" }).click();
   await expect(page.getByLabel("查找人的笔记")).toBeVisible();
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md");
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
   expect(layout.width, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.client);
 });
 
 test("M7 Chat restores a Session deep link and completes one cursor-bound SSE turn", async ({ page }) => {
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   await expect(page.getByText("已有回答保留在原生 Session。")).toBeVisible();
   await expect(page.getByText("INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
   await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
@@ -457,7 +467,7 @@ test("M7 mobile speech fills an editable draft without bypassing Hermes and play
     if (request.url().endsWith("/api/assistant/turns")) hermesTurns += 1;
     if (request.url().endsWith("/api/speech/synthesis")) synthesis += 1;
   });
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   await page.getByLabel("语音识别与播报语言").selectOption("zh");
   await page.getByRole("button", { name: "● 语音" }).click();
   await expect(page.getByText(/录音 0:00/)).toBeVisible();
@@ -546,7 +556,7 @@ test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its
   ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
   await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:2" }) }));
 
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await composer.fill("这些项目都运行在哪些机器上");
   await composer.press("Enter");
@@ -555,7 +565,7 @@ test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its
 });
 
 test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
-  await page.goto("/?v=automation");
+  await page.goto("/cockpit?v=automation");
   await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=resident-automation/);
   await page.getByText("任务意图", { exact: true }).click();
@@ -569,7 +579,7 @@ test("M7 Automation reads bodies on demand and returns an action receipt", async
 });
 
 test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
-  await page.goto("/?v=onboarding&system=integrations");
+  await page.goto("/cockpit?v=onboarding&system=integrations");
   await expect(page).toHaveURL(/v=onboarding&system=integrations/);
   for (const group of ["Provider 能力", "入站连接", "应用与工具连接", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
@@ -585,7 +595,7 @@ test("M6 Information catalog shows the full inbound, agent, processing and outbo
 
 test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await expect(composer).toBeVisible();
   await composer.fill("移动端问题");
@@ -597,7 +607,7 @@ test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {
 
 test("M7 mobile Chat creates a new Session and restores its canonical deep link", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=chat");
+  await page.goto("/cockpit?v=chat");
   await page.getByRole("button", { name: "＋ 新会话" }).click();
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await expect(composer).toBeVisible();
@@ -611,7 +621,7 @@ test("M7 mobile Chat creates a new Session and restores its canonical deep link"
 test("M7 interrupted SSE remains running/unknown and offers cursor reconnect", async ({ page }) => {
   await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: "" }));
   await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }));
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
   await composer.fill("制造一次断流"); await composer.press("Enter");
   await expect(page.getByRole("alert").getByText("运行状态没有被伪装为完成")).toBeVisible();
@@ -629,7 +639,7 @@ test("M7 approval, clarification and steer responses return to the owned active 
   await page.route("**/api/assistant/runs/run-m7/approval", async (route) => { approval = route.request().postDataJSON().choice; return route.fulfill({ contentType: "application/json", body: "{}" }); });
   await page.route("**/api/assistant/runs/run-m7/clarification", async (route) => { clarification = route.request().postDataJSON().response; return route.fulfill({ contentType: "application/json", body: "{}" }); });
   await page.route("**/api/assistant/runs/run-m7/messages", async (route) => { const body = route.request().postDataJSON(); steer = `${body.mode}:${body.message}`; return route.fulfill({ contentType: "application/json", body: "{}" }); });
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" }); await composer.fill("需要交互"); await composer.press("Enter");
   await page.getByRole("button", { name: "仅这次" }).click();
   await page.getByRole("button", { name: "本周" }).click();
@@ -640,7 +650,7 @@ test("M7 approval, clarification and steer responses return to the owned active 
 test("M7 long Session progressively reveals a bounded 200-message window", async ({ page }) => {
   const messages = Array.from({ length: 1000 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", content: `历史消息 ${index + 1}` }));
   await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { session: { id: "session-m7", messages } } }) }));
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(200);
   const started = Date.now();
   await page.getByRole("button", { name: "显示更早的 200 条" }).click();
@@ -651,7 +661,7 @@ test("M7 long Session progressively reveals a bounded 200-message window", async
 });
 
 test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
-  await page.goto("/?v=automation");
+  await page.goto("/cockpit?v=automation");
   await page.getByRole("button", { name: "＋ 安排任务" }).click();
   const create = page.locator(".oc-m7-automation-form");
   await create.getByLabel("任务名称 *").fill("周复盘");
@@ -664,17 +674,23 @@ test("M7 Automation create validates required fields and exposes its audit recei
 
 test("M7 API authentication failure refreshes the principal instead of preserving a false session", async ({ page }) => {
   let probes = 0;
+  let loginReturn = "";
   await page.unroute("**/api/me");
   await page.route("**/api/me", (route) => { probes += 1; return route.fulfill({ contentType: "application/json", body: JSON.stringify(probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null }) }); });
   await page.unroute("**/api/assistant/sessions");
   await page.route("**/api/assistant/sessions", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }) }));
-  await page.goto("/?v=chat");
-  await expect(page.getByRole("button", { name: "进入 Cockpit" })).toBeVisible();
+  await page.route("**/api/auth/start?*", (route) => {
+    loginReturn = new URL(route.request().url()).searchParams.get("return_to") ?? "";
+    return route.fulfill({ contentType: "text/html", body: "<h1>Identity provider</h1>" });
+  });
+  await page.goto("/cockpit?v=chat");
+  await expect(page.getByRole("heading", { name: "Identity provider" })).toBeVisible();
+  await expect.poll(() => loginReturn).toBe("/cockpit?v=chat");
   expect(probes).toBeGreaterThanOrEqual(2);
 });
 
 test("M8 Team directory keeps Role scope and capability sections in one workspace", async ({ page }) => {
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Team Role 分区/ })).toHaveCount(0);
@@ -693,13 +709,13 @@ test("M8 Team directory keeps Role scope and capability sections in one workspac
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
 
-  await page.goto("/?v=map&kind=team&team_view=tools");
+  await page.goto("/cockpit?v=map&kind=team&team_view=tools");
   await expect(page).toHaveURL(/\?v=map&kind=team$/);
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
 });
 
 test("M8 Team deep-links Skill procedures and Tool contracts from their Role", async ({ page }) => {
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
   await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
   await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Tools/ }).click();
@@ -717,7 +733,7 @@ test("M8 Team deep-links Skill procedures and Tool contracts from their Role", a
   await expect(page.getByRole("heading", { level: 3, name: "brain-mcp" })).toBeVisible();
   await expect(page.getByText("这是 Role 使用的 MCP server/connection")).toBeVisible();
 
-  await page.goto("/?v=map&kind=team&obj=skill%3Asource-grounding");
+  await page.goto("/cockpit?v=map&kind=team&obj=skill%3Asource-grounding");
   await expect(page).toHaveURL(/team_view=skills&team_item=skill%3Asource-grounding/);
   await expect(page.getByRole("heading", { level: 3, name: "source-grounding" })).toBeVisible();
   await expect(page.locator(".oc-m8-capability-detail > p").filter({ hasText: "绑定来源。" })).toBeVisible();
@@ -728,7 +744,7 @@ test("M8 Team deep-links Skill procedures and Tool contracts from their Role", a
 });
 
 test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
-  await page.goto("/?v=map&kind=architecture&role_surface=runtime&role_ref=team%2Farchitect");
+  await page.goto("/cockpit?v=map&kind=architecture&role_surface=runtime&role_ref=team%2Farchitect");
   await expect(page.getByText("约束系统边界。", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /source-grounding.*绑定来源/ }).click();
   await expect(page).toHaveURL(/role_ref=team%2Farchitect%2Fskills%2Fsource-grounding/);
@@ -741,7 +757,7 @@ test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions
 });
 
 test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
-  await page.goto("/?v=map&kind=team&lens=build");
+  await page.goto("/cockpit?v=map&kind=team&lens=build");
   await page.getByText("已有能力优化 · SkillOpt", { exact: true }).click();
   await page.getByLabel("目标 Skill").selectOption("source-grounding");
   await page.getByLabel("已审核 Taskset").selectOption("taskset-m8");
@@ -756,7 +772,7 @@ test("M8 Team Build records reviewed evidence and starts only a bounded dry-run"
 test("M8 Team Review confirms one governance write and exposes its receipt", async ({ page }) => {
   let writes = 0;
   await page.route("**/api/team/drafts/draft-m8/decision", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, decision: "approved", audit: { receipt_id: "review-once" } }) }); });
-  await page.goto("/?v=map&kind=team&lens=review");
+  await page.goto("/cockpit?v=map&kind=team&lens=review");
   await page.getByRole("button", { name: "批准晋级" }).click();
   await expect(page.getByRole("alertdialog", { name: "确认团队治理动作" })).toBeVisible();
   await page.getByRole("button", { name: "确认写入" }).click();
@@ -771,7 +787,7 @@ test("M8 Team Review sends an accepted provider candidate to Draft review withou
   Reflect.set(run, "draft_id", null);
   await page.unroute("**/api/space");
   await page.route("**/api/space", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(withCandidate) }));
-  await page.goto("/?v=map&kind=team&lens=review");
+  await page.goto("/cockpit?v=map&kind=team&lens=review");
   await page.getByRole("button", { name: "送入审核" }).click();
   const dialog = page.getByRole("alertdialog", { name: "确认团队治理动作" });
   await expect(dialog).toContainText("只会把候选转换成待审 Team Draft");
@@ -779,7 +795,7 @@ test("M8 Team Review sends an accepted provider candidate to Draft review withou
 });
 
 test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
-  await page.goto("/?v=map&kind=team&lens=run");
+  await page.goto("/cockpit?v=map&kind=team&lens=run");
   await page.getByText("固定已审证据优化 · SkillOpt", { exact: true }).click();
   await expect(page.getByText(/proposal-only/).first()).toBeVisible();
   await page.getByRole("button", { name: "立即运行" }).click();
@@ -801,7 +817,7 @@ test("M8 Team learning connects scheduled Session evidence, recommendation triag
   await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: {
     task_id: "ta_aaaaaaaaaaaaaaaaaaaaaaaa", title: "补充资料来源核验 Skill", brief: "比较并适配现有资料核验能力", goal: "improve", target_role: "researcher", status: "active", stage: "inspect", pending_action: "检查当前 Team 能力", updated_at: "2026-09-05T00:00:00Z", candidate_count: 0, candidates: [], draft_ids: [], searches: [], events: [],
   } }) }));
-  await page.goto("/?v=map&kind=team&lens=run");
+  await page.goto("/cockpit?v=map&kind=team&lens=run");
   await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toBeVisible();
   await expect(page.getByText("独立 Team Hermes · 定时已就绪")).toBeVisible();
   await expect(page.getByText("每周研究返工学习")).toBeVisible();
@@ -837,7 +853,7 @@ test("M8 Team capability construction starts from one goal and restores its Team
   await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "system", content: "INTERNAL_TEAM_SYSTEM_PROMPT" }, { role: "user", content: task.brief }, { role: "tool", content: "INTERNAL_TEAM_TOOL_RESULT" }, { role: "assistant", content: "" }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
   await page.route("**/api/team/ops/assistant/run?**", (route) => { runPolled = true; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }); });
 
-  await page.goto("/?v=map&kind=team&lens=build");
+  await page.goto("/cockpit?v=map&kind=team&lens=build");
   await expect(page.getByRole("heading", { name: "告诉团队，你希望它接下来会什么" })).toBeVisible();
   await expect(page.getByLabel("标题")).toHaveCount(0);
   await expect(page.getByLabel("建设类型")).toHaveCount(0);
@@ -882,7 +898,7 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
   await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", resource_kind: "team", lifecycle: "persistent", api_only: true, resident: false, mode: "capability-collaboration" } }) }));
   await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: null }) }));
 
-  await page.goto("/?v=map&kind=team&lens=build&team_task=ta_cccccccccccccccccccccccc");
+  await page.goto("/cockpit?v=map&kind=team&lens=build&team_task=ta_cccccccccccccccccccccccc");
   await expect(page.getByText("包含 10 个 Skill")).toBeVisible();
   await page.getByRole("textbox", { name: "查找包内 Skill" }).fill("tdd");
   await expect(page.getByText("tdd", { exact: true })).toBeVisible();
@@ -893,7 +909,7 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
 
 test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 640 });
-  await page.goto("/?v=onboarding&system=infra");
+  await page.goto("/cockpit?v=onboarding&system=infra");
   await expect(page.getByRole("heading", { name: "基础设施承重图" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Assistant Stream/ }).first()).toBeVisible();
   await page.getByRole("link", { name: /能力承载/ }).click();
@@ -905,7 +921,7 @@ test("M8 Infra preserves four axes, ranked exceptions and selected object detail
 });
 
 test("M8 Architecture restores Role deep links and retains ancestors when a member matches search", async ({ page }) => {
-  await page.goto("/?v=map&kind=architecture&role_ref=system%2Faccount");
+  await page.goto("/cockpit?v=map&kind=architecture&role_ref=system%2Faccount");
   await expect(page.getByRole("heading", { name: "Account Authority" })).toBeVisible();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("session-epoch");
   await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
@@ -920,7 +936,7 @@ test("M8 keeps graph engines out of the ordinary Team directory", async ({ page 
   test.setTimeout(60_000);
   await page.goto("/");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
 });
@@ -929,7 +945,7 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
   const roles = Array.from({ length: 520 }, (_, index) => ({ ref: `team/role-${index}`, name: `Role ${index}`, description: `Capability owner ${index}`, instructions: "bounded", uses: [], sources: [], roles: [], skills: [{ ref: `team/role-${index}/skills/skill-${index}`, name: `Skill ${index}`, kind: "skill", description: "stress capability", uses: [] }], tools: [] }));
   const stressed = structuredClone(m8TeamTreeFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
   await page.route("**/api/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   const started = Date.now();
   await expect(page.getByRole("toolbar", { name: "Hierarchy browser 工具栏" }))
     .toContainText("520 / 520 Roles", { timeout: 10_000 });
@@ -941,7 +957,7 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   const roles = Array.from({ length: 1100 }, (_, index) => ({ ref: `system/role-${index}`, name: `Role ${index}`, description: `Declared role ${index}`, instructions: "read boundary", uses: [], sources: [], roles: [], skills: [], tools: [] }));
   const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[1].roots[0].roles = roles; stressed.surfaces[1].counts = { role: 1101, skill: 0, tool: 0 };
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
-  await page.goto("/?v=map&kind=architecture");
+  await page.goto("/cockpit?v=map&kind=architecture");
   const started = Date.now();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
   await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
@@ -952,9 +968,9 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
 test("M9 Runtime Center locates a typed resource and confirms exactly one Authority write", async ({ page }) => {
   let writes = 0;
   await page.route("**/api/runtime/runners/runner-main", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "runner-drain-once" } }) }); });
-  await page.goto("/?v=workbench&runtime_resource=runner-main");
+  await page.goto("/cockpit?v=workbench&runtime_resource=runner-main");
   await expect(page.getByRole("heading", { name: "Primary Runner" })).toBeVisible();
-  await expect(page.getByText("machine://core → claude-code → agent://founder").last()).toBeVisible();
+  await expect(page.getByText("machine://core → claude-code → claude-code → agent://founder").last()).toBeVisible();
   await page.getByRole("button", { name: "排空" }).click();
   await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toBeVisible();
   await page.getByRole("button", { name: "确认执行" }).click();
@@ -979,7 +995,7 @@ test("M9 Runtime Center exposes a confirmed Runner without waiting for a federat
     },
   } }));
 
-  await page.goto("/?v=workbench&runtime_view=resources");
+  await page.goto("/cockpit?v=workbench&runtime_view=resources");
   await expect(page.getByRole("heading", { name: "运行配置" })).toBeVisible();
   const readsBeforeCreate = centerReads;
   const create = page.locator("details").filter({ hasText: "新建自动执行位" });
@@ -998,7 +1014,7 @@ test("M9 Runtime Center exposes a confirmed Runner without waiting for a federat
 });
 
 test("M9 Project runtime keeps its fixed workspace read-only and confirms automation", async ({ page }) => {
-  await page.goto("/?v=workbench&runtime_view=schedules");
+  await page.goto("/cockpit?v=workbench&runtime_view=schedules");
   await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
   const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
   await expect(actions).toContainText("固定目录：");
@@ -1013,7 +1029,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
   const stressed = structuredClone(m9RuntimeCenterFixture);
   stressed.resources.agents = Array.from({ length: 1000 }, (_, index) => ({ ref: `agent://stress-${index}`, name: `Stress Agent ${index}`, harness: "codex", registered: true as const, routable: true, active: index === 999 }));
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
-  await page.goto("/?v=workbench&runtime_view=resources");
+  await page.goto("/cockpit?v=workbench&runtime_view=resources");
   await expect(page.locator(".oc-m9-table-scroll tbody tr")).toHaveCount(250);
   await page.getByRole("searchbox", { name: "搜索运行配置" }).fill("Stress Agent 999");
   await expect(page.getByRole("button", { name: /Stress Agent 999.*agent:\/\/stress-999/i })).toBeVisible();
@@ -1021,7 +1037,7 @@ test("M9 Runtime Center keeps a 1000-resource fixture bounded and searchable", a
 });
 
 test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
-  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
+  await page.goto("/cockpit?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
   const frame = page.getByTitle("OC Agent 执行现场");
   await expect(frame).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
   await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
@@ -1036,17 +1052,17 @@ test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task
 });
 
 test("M9 HITL execution returns to Today while retaining its related Task", async ({ page }) => {
-  await page.goto("/?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=automation&entry=today");
+  await page.goto("/cockpit?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305&origin=automation&entry=today");
   await expect(page).toHaveURL(/entry=today/);
-  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/app");
+  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/cockpit");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await page.getByRole("link", { name: "返回待我处理" }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/cockpit$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
 test("M9 completes Project Task to Provider and Back without losing context", async ({ page }) => {
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
   await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
   await page.getByRole("button", { name: "打开 Session 现场" }).click();
   await expect(page).toHaveURL(/v=workbench.*session=session-m9.*project=algorithm_practice.*task=305/);
@@ -1063,7 +1079,7 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   const pageData = structuredClone(m9RuntimeCenterFixture);
   pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "可继续现场", status: "idle", category: "resumable", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
-  await page.goto("/?v=workbench");
+  await page.goto("/cockpit?v=workbench");
   await expect(page.getByRole("heading", { name: "正在协作" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "可以继续" })).toBeVisible();
   await expect(page.getByRole("link", { name: "查看 Task #305 →" })).toHaveAttribute("href", /task=305/);
@@ -1076,7 +1092,7 @@ test("M9 Runtime Center keeps Session return provenance separate from its relate
   const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "进入现场" });
   await enter.click();
   await expect(page).toHaveURL(/entry=runtime.live/);
-  await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/?v=workbench");
+  await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/cockpit?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   const providerFrameBox = await page.locator('iframe[title="OC Agent 执行现场"]').boundingBox();
   expect(providerFrameBox?.height).toBeGreaterThan(590);
@@ -1108,7 +1124,7 @@ test("M9 Automation keeps Session and Task destinations during assignment, execu
     ],
   };
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(pageData) }));
-  await page.goto("/?v=workbench&runtime_view=schedules");
+  await page.goto("/cockpit?v=workbench&runtime_view=schedules");
 
   const assigning = page.locator(".oc-m9-live article").filter({ hasText: "Task #401" });
   await expect(assigning.getByRole("button", { name: "现场建立中" })).toBeDisabled();
@@ -1123,7 +1139,7 @@ test("M9 Automation keeps Session and Task destinations during assignment, execu
 
   await running.getByRole("button", { name: "进入现场" }).click();
   await expect(page).toHaveURL(/entry=runtime.automation/);
-  await expect(page.getByRole("link", { name: "返回自动化现场" })).toHaveAttribute("href", "/?v=workbench&runtime_view=schedules");
+  await expect(page.getByRole("link", { name: "返回自动化现场" })).toHaveAttribute("href", "/cockpit?v=workbench&runtime_view=schedules");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await page.getByRole("link", { name: "返回自动化现场" }).click();
   await expect(page).toHaveURL(/runtime_view=schedules/);
@@ -1133,7 +1149,7 @@ test("M9 Automation keeps Session and Task destinations during assignment, execu
 test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
-  await page.goto("/?v=workbench&workbench=execution&session=session-m9");
+  await page.goto("/cockpit?v=workbench&workbench=execution&session=session-m9");
   await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
   await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
 });
@@ -1145,7 +1161,7 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
   test.setTimeout(120_000);
   await page.goto("/");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("workbench")))).toBe(false);
-  await page.goto("/?v=workbench&runtime_resource=agent%3A%2F%2Ffounder");
+  await page.goto("/cockpit?v=workbench&runtime_resource=agent%3A%2F%2Ffounder");
   await expect(page.getByRole("heading", { name: "Founder Agent" })).toBeVisible();
   await page.reload(); await expect(page.getByRole("heading", { name: "Founder Agent" })).toBeVisible();
   await page.getByRole("button", { name: /Core Host.*host:\/\/core/i }).click();
@@ -1154,16 +1170,16 @@ test("M9 Workbench chunk is lazy and runtime selection survives refresh and Back
 });
 
 test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
-  await page.goto("/?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
+  await page.goto("/cockpit?v=workbench&workbench=execution&session=s-1&project=algorithm_practice&task=305#detail");
   await expect(page.getByRole("region", { name: "OC Agent 执行现场" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/?v=workbench");
+  await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/cockpit?v=workbench");
   await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
   await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
 });
 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
   test.slow();
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   await page.locator('button[data-restoration-key="project:learning"]').locator("..").locator(".oc-accessible-tree__toggle").click();
   await page.getByRole("treeitem", { name: /algorithm_practice/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
@@ -1201,7 +1217,7 @@ test("M5 intent index keeps a 1000-node authority graph responsive", async ({ pa
   await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({
     contentType: "application/json", body: JSON.stringify({ ...large, messages: [] }),
   }));
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent");
   const started = Date.now();
   await expect(page.locator(".oc-m5-intent-graph > button")).toHaveCount(200);
   await expect(page.getByText("已载入 200 / 1000 节点")).toBeVisible();
@@ -1211,7 +1227,7 @@ test("M5 intent index keeps a 1000-node authority graph responsive", async ({ pa
 
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const dialog = page.getByRole("dialog", { name: "业务导航" });
@@ -1266,16 +1282,16 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
   }));
   await page.route("**/api/auth/start?*", async (route) => {
     const target = new URL(route.request().url());
-    expect(target.searchParams.get("return_to")).toBe("/?v=map&kind=projects");
+    expect(target.searchParams.get("return_to")).toBe("/cockpit?v=map&kind=projects");
     await route.fulfill({
       status: 302,
-      headers: { location: "/?v=map&kind=projects&auth_error=cancelled" },
+      headers: { location: "/cockpit?v=map&kind=projects&auth_error=cancelled" },
     });
   });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   await expect(page.getByRole("alert")).toHaveText("登录没有完成，请重新尝试。");
   await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
-    "href", "/api/auth/start?return_to=%2F%3Fv%3Dmap%26kind%3Dprojects",
+    "href", "/api/auth/start?return_to=%2Fcockpit%3Fv%3Dmap%26kind%3Dprojects",
   );
   await expect(page.getByLabel("账号 ID")).toHaveCount(0);
   await expect(page.getByLabel("密码")).toHaveCount(0);

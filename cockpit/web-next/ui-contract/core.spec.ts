@@ -18,12 +18,14 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
-import { APP_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
+import { APP_HOME_PATH, COCKPIT_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
 
 test("the product entry keeps public root and Cockpit home distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
   expect(APP_HOME_PATH).toBe("/app");
+  expect(COCKPIT_HOME_PATH).toBe("/cockpit");
   expect(canonicalizeRoute(APP_HOME_PATH).href).toBe(APP_HOME_PATH);
+  expect(canonicalizeRoute(COCKPIT_HOME_PATH).href).toBe(COCKPIT_HOME_PATH);
 });
 
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {

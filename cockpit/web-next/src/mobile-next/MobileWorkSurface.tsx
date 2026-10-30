@@ -6,7 +6,7 @@ import { prepareCompatibilityReturn } from "./mobile-compat";
 import { MobileSessionLauncher } from "./MobileSessionLauncher";
 
 function projectWorkHref(row: MobileNextWorkItem): string {
-  return `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${row.project}`)}&ptab=work&task=${encodeURIComponent(row.root_task_id)}`;
+  return `/cockpit?v=map&kind=projects&obj=${encodeURIComponent(`project:${row.project}`)}&ptab=work&task=${encodeURIComponent(row.root_task_id)}`;
 }
 
 export function MobileWorkSurface({ onChat }: { readonly onChat: () => void }) {

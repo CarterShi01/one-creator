@@ -28,7 +28,7 @@ async function capture(page: Page, name: string) {
 
 test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=chat");
+  await page.goto("/cockpit?v=chat");
   await expect(page.getByRole("heading", { name: "Resident Hermes" })).toBeVisible();
 
   const topbar = page.locator(".oc-system-top-bar");
@@ -51,7 +51,7 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
 
 test("Team cross-role work unfolds in recursive A0 and the selected Role owns one A2 row", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
   await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
@@ -80,7 +80,7 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
 test("Space keeps Project, Team, Notebook and Architecture while Work lives inside Project", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
   await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
   await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
@@ -101,14 +101,14 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   await expect(page).toHaveURL(/work_view=dag&task=305/);
   await page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
-  await page.goto("/?v=notebook&notebook=source");
+  await page.goto("/cockpit?v=notebook&notebook=source");
   await expect(navigation.getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
-  await page.goto("/?v=map&kind=architecture");
+  await page.goto("/cockpit?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
-  await page.goto("/?v=onboarding&system=infra");
+  await page.goto("/cockpit?v=onboarding&system=infra");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
@@ -116,7 +116,7 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
 
 test("Project overview uses the workspace width and keeps directory facts in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice");
   const overview = page.locator(".oc-m5-project-overview");
   const summary = overview.locator(".oc-project-summary");
   const facts = overview.locator("aside.oc-m5-object-facts");
@@ -143,7 +143,7 @@ test("Project overview uses the workspace width and keeps directory facts in the
 
 test("Project navigation keeps the directory and page chrome while only the content canvas reloads", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
 
   let releaseEntry!: () => void;
@@ -243,7 +243,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
 
 test("a failed Project route refresh keeps its directory and page chrome retryable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice");
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
   await page.route("**/api/space/project/algorithm_practice?scope=identity", async (route) => {
     await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) });
@@ -261,7 +261,7 @@ test("a failed Project route refresh keeps its directory and page chrome retryab
 });
 
 test("Project Work exposes its local automation definition and readiness", async ({ page }) => {
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation");
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation");
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
   await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "自动化" })).toHaveAttribute("aria-current", "page");
@@ -277,7 +277,7 @@ test("a direct DAG renders its selected Task without a separate project-index re
     return route.abort();
   });
 
-  await page.goto("/?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305&sel=305");
+  await page.goto("/cockpit?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305&sel=305");
   await expect(page.getByRole("heading", { level: 2, name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
   expect(indexReads).toBe(0);
@@ -285,7 +285,7 @@ test("a direct DAG renders its selected Task without a separate project-index re
 
 test("mobile Team keeps the selected Role page in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=map&kind=team&team_node=role%3Ateam%252Foperator");
+  await page.goto("/cockpit?v=map&kind=team&team_node=role%3Ateam%252Foperator");
   const detail = page.getByRole("article", { name: "operator Role 概况" });
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("heading", { level: 2, name: "operator" })).toBeVisible();
@@ -296,7 +296,7 @@ test("mobile Team keeps the selected Role page in the reading flow", async ({ pa
 
 test("Chat has no false level-three navigation and keeps its session index in content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=chat&assistant_session=session-m7");
+  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /聊天/ })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
   const index = page.locator(".oc-m7-session-index");
@@ -312,7 +312,7 @@ test("Chat has no false level-three navigation and keeps its session index in co
 
 test("compact shell opens the same business tree as a modal sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const sheet = page.getByRole("dialog", { name: "业务导航" });
   await expect(sheet).toBeVisible();
@@ -325,12 +325,12 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
 test("Project hierarchy and tags replace Goal and Area navigation", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/cockpit?v=map&kind=projects");
   const learning = page.locator('button[data-restoration-key="project:learning"]');
   await expect(learning).toBeVisible();
   await learning.locator("..").locator(".oc-accessible-tree__toggle").click();
   await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
-  await page.goto("/?v=map&kind=projects&tag=knowledge");
+  await page.goto("/cockpit?v=map&kind=projects&tag=knowledge");
   await expect(page.getByText("#knowledge")).toBeVisible();
   await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
   await expect(page.locator('button[data-restoration-key="project:learning"]')).toHaveCount(0);
@@ -340,16 +340,16 @@ test("Project hierarchy and tags replace Goal and Area navigation", async ({ pag
 test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=projects&tag=knowledge&q=algorithm");
+  await page.goto("/cockpit?v=map&kind=projects&tag=knowledge&q=algorithm");
   await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
   const project = page.getByRole("treeitem", { name: /algorithm_practice/ });
   await project.click();
 
   const back = page.getByRole("link", { name: "返回项目" });
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=knowledge&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/cockpit?v=map&kind=projects&tag=knowledge&q=algorithm");
   await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
   await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-  await expect(back).toHaveAttribute("href", "/?v=map&kind=projects&tag=knowledge&q=algorithm");
+  await expect(back).toHaveAttribute("href", "/cockpit?v=map&kind=projects&tag=knowledge&q=algorithm");
   await capture(page, "project-object-semantic-back");
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "project-object-semantic-back-mobile");
@@ -361,7 +361,7 @@ test("object headers return to their semantic parent and preserve index context"
 
 test("Runtime Center and Infra expose stable level-three work modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=workbench");
+  await page.goto("/cockpit?v=workbench");
   const runtime = page.getByRole("navigation", { name: "运行中心工作视角" });
   await expect(runtime.getByRole("link")).toHaveText(["全部现场", "自动化现场", "运行配置"]);
   await expect(runtime.locator("small")).toHaveCount(0);
@@ -381,7 +381,7 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await runtime.getByRole("link", { name: /运行配置/ }).click();
   await expect(page.locator(".oc-m9-table-scroll")).toBeVisible();
 
-  await page.goto("/?v=onboarding&system=infra&axis=layer");
+  await page.goto("/cockpit?v=onboarding&system=infra&axis=layer");
   const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
   await expect(infra.getByRole("link")).toHaveText(["能力库存", "拓扑分层", "风险缺口", "能力承载"]);
   await expect(infra.locator("small")).toHaveCount(0);
@@ -392,11 +392,11 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
 test("System Connections separates operational status, onboarding, program access and diagnosis", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=onboarding");
+  await page.goto("/cockpit?v=onboarding");
   const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
   await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具", "成员与权限"]);
   await expect(connections.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
-    "href", "/?v=onboarding&connection_view=members",
+    "href", "/cockpit?v=onboarding&connection_view=members",
   );
   await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
@@ -406,25 +406,25 @@ test("System Connections separates operational status, onboarding, program acces
   await expect(page.getByText("其他安装方式", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?v=onboarding&connection_view=programs");
+  await page.goto("/cockpit?v=onboarding&connection_view=programs");
   await expect(page.getByRole("table", { name: "程序访问凭据" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const ledger = page.locator(".oc-m6-ledger-table");
   expect(await ledger.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 
-  await page.goto("/?v=onboarding&connection_view=external-tools");
+  await page.goto("/cockpit?v=onboarding&connection_view=external-tools");
   await expect(page.getByRole("table", { name: "外部工具状态" })).toBeVisible();
   await expect(page.getByText("合同漂移", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-  await page.goto("/?v=onboarding&system=health&health_view=connections");
+  await page.goto("/cockpit?v=onboarding&system=health&health_view=connections");
   await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储", "连接诊断"]);
   await expect(page.getByRole("heading", { level: 1, name: "连接诊断" })).toBeVisible();
 });
 
 test("optional receipt detail opens as a dismissible drawer without reserving workspace width", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=onboarding&system=health&health_view=storage");
+  await page.goto("/cockpit?v=onboarding&system=health&health_view=storage");
 
   const main = page.locator(".oc-floorplan__main");
   const detail = page.getByRole("complementary", { name: "详情" });
@@ -449,14 +449,14 @@ test("optional receipt detail opens as a dismissible drawer without reserving wo
 
 test("Team uses a Role page while Architecture retains persistent split inspection", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   await expect(page.locator(".oc-floorplan")).toHaveAttribute("data-has-secondary", "true");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Team Role 分区" })).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
 
-  await page.goto("/?v=map&kind=architecture");
+  await page.goto("/cockpit?v=map&kind=architecture");
   const floorplan = page.locator(".oc-floorplan");
   await expect(floorplan).toHaveAttribute("data-detail-open", "true");
   await expect(floorplan).toHaveAttribute("data-detail-presentation", "split");
@@ -466,7 +466,7 @@ test("Team uses a Role page while Architecture retains persistent split inspecti
 
 test("desktop business tree scrolls independently while the OC version stays fixed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 560 });
-  await page.goto("/?v=map&kind=team");
+  await page.goto("/cockpit?v=map&kind=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   for (const label of ["工作台", "系统"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();

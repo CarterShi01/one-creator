@@ -16,7 +16,7 @@ function systemHref(kind: "connections" | "health", parameter?: { key: string; v
   const params = new URLSearchParams({ v: "onboarding" });
   if (kind !== "connections") params.set("system", kind);
   if (parameter?.value) params.set(parameter.key, parameter.value);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 
@@ -24,7 +24,7 @@ function healthHref(view: "sources" | "storage" | "connections", source?: string
   const params = new URLSearchParams({ v: "onboarding", system: "health" });
   if (view !== "sources") params.set("health_view", view);
   if (source) params.set("source", source);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }

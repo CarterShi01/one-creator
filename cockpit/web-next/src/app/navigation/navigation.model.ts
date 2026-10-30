@@ -1,6 +1,6 @@
 import { resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
-import { APP_HOME_PATH } from "@/platform/product-entry";
+import { COCKPIT_HOME_PATH } from "@/platform/product-entry";
 
 export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "system";
 
@@ -18,29 +18,29 @@ export interface NavigationBranch extends NavigationNode {
 }
 
 export const navigationBranches: readonly NavigationBranch[] = [
-  { id: "today", label: "消息", href: APP_HOME_PATH, icon: "today", children: [] },
-  { id: "chat", label: "聊天", href: "/?v=chat", icon: "chat", children: [] },
-  { id: "automation", label: "自动化", href: "/?v=automation", icon: "automation", children: [] },
-  { id: "workbench", label: "工作台", href: "/?v=workbench", icon: "workbench", children: [
-    { id: "center", label: "运行中心", href: "/?v=workbench" },
-    { id: "execution", label: "执行现场", href: "/?v=workbench&workbench=execution" },
+  { id: "today", label: "消息", href: COCKPIT_HOME_PATH, icon: "today", children: [] },
+  { id: "chat", label: "聊天", href: "/cockpit?v=chat", icon: "chat", children: [] },
+  { id: "automation", label: "自动化", href: "/cockpit?v=automation", icon: "automation", children: [] },
+  { id: "workbench", label: "工作台", href: "/cockpit?v=workbench", icon: "workbench", children: [
+    { id: "center", label: "运行中心", href: "/cockpit?v=workbench" },
+    { id: "execution", label: "执行现场", href: "/cockpit?v=workbench&workbench=execution" },
   ] },
-  { id: "space", label: "空间", href: "/?v=map&kind=projects", icon: "space", children: [
-    { id: "projects", label: "项目", href: "/?v=map&kind=projects" },
-    { id: "team", label: "团队", href: "/?v=map&kind=team", children: [
-      { id: "team-roles", label: "角色与能力", href: "/?v=map&kind=team" },
-      { id: "team-build", label: "能力建设", href: "/?v=map&kind=team&team_area=build" },
-      { id: "team-governance", label: "治理", href: "/?v=map&kind=team&team_area=governance" },
-      { id: "team-learning", label: "学习任务", href: "/?v=map&kind=team&team_area=learning" },
+  { id: "space", label: "空间", href: "/cockpit?v=map&kind=projects", icon: "space", children: [
+    { id: "projects", label: "项目", href: "/cockpit?v=map&kind=projects" },
+    { id: "team", label: "团队", href: "/cockpit?v=map&kind=team", children: [
+      { id: "team-roles", label: "角色与能力", href: "/cockpit?v=map&kind=team" },
+      { id: "team-build", label: "能力建设", href: "/cockpit?v=map&kind=team&team_area=build" },
+      { id: "team-governance", label: "治理", href: "/cockpit?v=map&kind=team&team_area=governance" },
+      { id: "team-learning", label: "学习任务", href: "/cockpit?v=map&kind=team&team_area=learning" },
     ] },
-    { id: "notebook", label: "笔记", href: "/?v=notebook&notebook=source" },
-    { id: "architecture", label: "架构", href: "/?v=map&kind=architecture" },
+    { id: "notebook", label: "笔记", href: "/cockpit?v=notebook&notebook=source" },
+    { id: "architecture", label: "架构", href: "/cockpit?v=map&kind=architecture" },
   ] },
-  { id: "system", label: "系统", href: "/?v=onboarding", icon: "system", children: [
-    { id: "connections", label: "接入与权限", href: "/?v=onboarding" },
-    { id: "integrations", label: "信息集成", href: "/?v=onboarding&system=integrations" },
-    { id: "health", label: "健康", href: "/?v=onboarding&system=health" },
-    { id: "infrastructure", label: "基础设施", href: "/?v=onboarding&system=infra" },
+  { id: "system", label: "系统", href: "/cockpit?v=onboarding", icon: "system", children: [
+    { id: "connections", label: "接入与权限", href: "/cockpit?v=onboarding" },
+    { id: "integrations", label: "信息集成", href: "/cockpit?v=onboarding&system=integrations" },
+    { id: "health", label: "健康", href: "/cockpit?v=onboarding&system=health" },
+    { id: "infrastructure", label: "基础设施", href: "/cockpit?v=onboarding&system=infra" },
   ] },
 ] as const;
 

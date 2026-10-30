@@ -5,6 +5,7 @@ import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
 import { MobileNextApplication } from "@/mobile-next";
 import { APP_HOME_PATH } from "@/platform/product-entry";
+import { HomeApplication } from "@/home/HomeApplication";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -23,6 +24,7 @@ function lineFromQuery(
 export function App() {
   if (window.location.pathname === "/setup" || window.location.pathname === "/link"
       || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
+  if (window.location.pathname === APP_HOME_PATH) return <HomeApplication />;
   if (window.location.pathname === "/milestones/m1") return <DeploymentProbe />;
   if (window.location.pathname === "/m" || window.location.pathname.startsWith("/m/")) return <MobileNextApplication />;
   return <CockpitNextApplication />;

@@ -57,7 +57,7 @@ function projectHref(slug: string, tab?: "content" | "work", detail?: Record<str
   }
   if (tab) params.set("ptab", tab);
   for (const [key, value] of Object.entries(detail ?? {})) if (value) params.set(key, value);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function projectIntentHref(slug: string, detail?: Record<string, string>, context?: RouteSnapshot): string {
@@ -65,7 +65,7 @@ function projectIntentHref(slug: string, detail?: Record<string, string>, contex
 }
 
 function workbenchHref(session: string, project: string, task: string, origin: string): string {
-  return `/?${new URLSearchParams({ v: "workbench", workbench: "execution", session, project, task, origin, entry: "project.task" }).toString()}`;
+  return `/cockpit?${new URLSearchParams({ v: "workbench", workbench: "execution", session, project, task, origin, entry: "project.task" }).toString()}`;
 }
 
 function projectIndexHref(context?: RouteSnapshot): string {
@@ -74,7 +74,7 @@ function projectIndexHref(context?: RouteSnapshot): string {
     const value = context?.params[key];
     if (value) params.set(key, value);
   }
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function projectParent(route: RouteSnapshot, slug: string) {
@@ -84,7 +84,7 @@ function projectParent(route: RouteSnapshot, slug: string) {
 function projectTagHref(tag: string, context?: RouteSnapshot): string {
   const params = new URLSearchParams({ v: "map", kind: "projects", tag });
   if (context?.params.q) params.set("q", context.params.q);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function allProjects(page: Pick<SpacePage, "projects">): ProjectCard[] {
@@ -173,7 +173,7 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
       <section className="oc-project-summary"><span>PROJECT PROFILE</span><h2>{project.description ?? "尚未填写项目说明"}</h2><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></section>
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
       {project.instances?.length ? <section className="oc-m5-instance-list"><span>RUNNING MATERIAL</span>{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.kind} · {instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
-      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>工作目录</dt><dd>{project.slug}/_work（派生）</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/?v=map&kind=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
+      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>工作目录</dt><dd>{project.slug}/_work（派生）</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=map&kind=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
     </article>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
 }
@@ -568,7 +568,7 @@ function ProjectAutomationMaterial({ page, project, route, onNavigate }: { reado
         {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}
       </article>
     </section>}
-    detail={<aside className="oc-project-automation__policy"><span>运行策略</span>{readiness.isPending ? <p>正在读取自动化就绪度…</p> : readiness.isError || !policy ? <p role="alert">自动化运行配置暂不可达。</p> : <><strong>{readiness.data.ready ? "可以自动派发" : "尚未就绪"}</strong><dl><div><dt>项目开关</dt><dd>{policy.enabled ? "已开启" : "已关闭"}</dd></div><div><dt>最大并发</dt><dd>{policy.max_concurrency}</dd></div><div><dt>默认 Runner</dt><dd>{readiness.data.runner?.name ?? policy.default_runner_ref ?? "未选择"}</dd></div><div><dt>工作区</dt><dd>{policy.workspace?.workspace ?? "未绑定"}</dd></div></dl><button type="button" disabled={savePolicy.isPending} onClick={() => savePolicy.mutate(!policy.enabled)}>{policy.enabled ? "暂停项目自动执行" : "开启项目自动执行"}</button></>}{savePolicy.isError ? <p role="alert">{savePolicy.error instanceof Error ? savePolicy.error.message : "自动化策略保存失败"}</p> : null}<button type="button" onClick={() => onNavigate("/?v=workbench&runtime_view=schedules")}>打开全局运行配置 →</button></aside>}
+    detail={<aside className="oc-project-automation__policy"><span>运行策略</span>{readiness.isPending ? <p>正在读取自动化就绪度…</p> : readiness.isError || !policy ? <p role="alert">自动化运行配置暂不可达。</p> : <><strong>{readiness.data.ready ? "可以自动派发" : "尚未就绪"}</strong><dl><div><dt>项目开关</dt><dd>{policy.enabled ? "已开启" : "已关闭"}</dd></div><div><dt>最大并发</dt><dd>{policy.max_concurrency}</dd></div><div><dt>默认 Runner</dt><dd>{readiness.data.runner?.name ?? policy.default_runner_ref ?? "未选择"}</dd></div><div><dt>工作区</dt><dd>{policy.workspace?.workspace ?? "未绑定"}</dd></div></dl><button type="button" disabled={savePolicy.isPending} onClick={() => savePolicy.mutate(!policy.enabled)}>{policy.enabled ? "暂停项目自动执行" : "开启项目自动执行"}</button></>}{savePolicy.isError ? <p role="alert">{savePolicy.error instanceof Error ? savePolicy.error.message : "自动化策略保存失败"}</p> : null}<button type="button" onClick={() => onNavigate("/cockpit?v=workbench&runtime_view=schedules")}>打开全局运行配置 →</button></aside>}
     evidence={<EvidenceFooter observedAt={readiness.data?.observed_at ?? page.observed_at} items={[{ label: "Definition", value: definitionRef }, { label: "Runtime", value: "existing project automation policy" }, { label: "Ready", value: readiness.data?.ready ? "yes" : "no" }]} />} />;
 }
 
@@ -580,7 +580,7 @@ function ProjectWorkMaterial(props: { readonly page: ResourcePage; readonly proj
 
 function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page: ResourcePage; readonly route: RouteSnapshot; readonly surfaceId: string; readonly onNavigate: (href: string) => void }) {
   const slug = objectId(route, "project"); const project = findProject(page, slug);
-  if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/?v=map&kind=projects")} />;
+  if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/cockpit?v=map&kind=projects")} />;
   if (surfaceId === "space.project.intent-extension") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.content") return route.params.content_view === "review" ? <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} /> : <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "space.project.work") return <ProjectWorkMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;

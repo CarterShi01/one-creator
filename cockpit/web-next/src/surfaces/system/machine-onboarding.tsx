@@ -71,7 +71,7 @@ function AgentStates({ host, detailed = false }: { host: RuntimeOnboarding["host
 function connectionDiagnosisHref(hostRef?: string): string {
   const params = new URLSearchParams({ v: "onboarding", system: "health", health_view: "connections" });
   if (hostRef) params.set("source", hostRef);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 export function MachineConnections({ onNavigate, navigation }: { onNavigate: (href: string) => void; navigation: ReactNode }) {
@@ -84,14 +84,14 @@ export function MachineConnections({ onNavigate, navigation }: { onNavigate: (hr
   const providerDegraded = Boolean(query.data && (query.data.availability !== "available" || query.data.error));
   const resident = (machines ?? []).filter((machine) => machine.resident_state === "enabled").length;
   const selected = (machines ?? []).find((machine) => machine.machine_ref === enabling);
-  return <F10SettingsAdmission label="机器与 Agent" route={{ canonicalHref: "/?v=onboarding", restorationKey: "machine-connections-title" }}
+  return <F10SettingsAdmission label="机器与 Agent" route={{ canonicalHref: "/cockpit?v=onboarding", restorationKey: "machine-connections-title" }}
     identity={<IdentityBand eyebrow="System · Connections" title="机器与 Agent" meta={<span>{machines ? `${machines.length} 台已接入 · ${resident} 台已启用常驻执行` : "机器状态未读取"}</span>} />}
     tertiaryNavigation={navigation}
     primary={<section className="oc-machine-overview" id="machine-connections-title" tabIndex={-1}>
-      <div className="oc-machine-overview-toolbar"><p>这里确认机器接入、常驻执行和 Agent 可用性。Session、Project 和 Task 统一在工作台查看。</p><div><button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在检查…" : "重新检查"}</button><button type="button" onClick={() => onNavigate("/?v=workbench")}>前往运行中心</button></div></div>
+      <div className="oc-machine-overview-toolbar"><p>这里确认机器接入、常驻执行和 Agent 可用性。Session、Project 和 Task 统一在工作台查看。</p><div><button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在检查…" : "重新检查"}</button><button type="button" onClick={() => onNavigate("/cockpit?v=workbench")}>前往运行中心</button></div></div>
       {query.isPending ? <p role="status" className="oc-machine-empty">正在读取机器状态…</p>
         : unread ? <div className="oc-machine-warning" role="alert"><strong>暂时无法读取机器状态</strong><p>已有连接不会因此被删除，这也不表示没有机器。请重新检查，或前往系统健康查看诊断。</p></div>
-        : !machines?.length ? <div className="oc-machine-empty"><h2>还没有接入机器</h2><p>使用当前 OC 账号接入第一台开发机。</p><button type="button" onClick={() => onNavigate("/?v=onboarding&connection_view=add")}>接入新机器</button></div>
+        : !machines?.length ? <div className="oc-machine-empty"><h2>还没有接入机器</h2><p>使用当前 OC 账号接入第一台开发机。</p><button type="button" onClick={() => onNavigate("/cockpit?v=onboarding&connection_view=add")}>接入新机器</button></div>
         : <>
           {providerDegraded ? <div className="oc-machine-warning" role="alert"><strong>暂时无法读取常驻执行状态</strong><p>下面的机器接入来自你的 OC 账号，不受影响。常驻执行一列显示为“未能读取”，不代表尚未启用。</p></div> : null}
           <div className="oc-machine-matrix" role="table" aria-label="机器与 Agent 状态">
@@ -125,14 +125,14 @@ export function MachineConnections({ onNavigate, navigation }: { onNavigate: (hr
 export function MachineOnboarding({ onNavigate, navigation }: { onNavigate: (href: string) => void; navigation: ReactNode }) {
   const query = useQuery(systemQueries.connectionSetup());
   const data = query.isError ? undefined : query.data;
-  return <F10SettingsAdmission label="接入新机器" route={{ canonicalHref: "/?v=onboarding&connection_view=add", restorationKey: "machine-onboarding-title" }}
+  return <F10SettingsAdmission label="接入新机器" route={{ canonicalHref: "/cockpit?v=onboarding&connection_view=add", restorationKey: "machine-onboarding-title" }}
     identity={<IdentityBand eyebrow="System · Connections" title="接入新机器" meta={<span>使用同一个 OC 账号完成安装、确认和 Agent 检查</span>} />}
     tertiaryNavigation={navigation}
     primary={<main className="oc-machine-onboarding" id="machine-onboarding-title" tabIndex={-1}>
       <ol className="oc-machine-steps" aria-label="接入新机器步骤">
         <li><span>1</span><section><h2>给 Agent 发一句话</h2><p>在已经安装并登录的 Pi、Codex 或 Claude 中发送下面这句话。macOS Codex 桌面应用和 Windows Claude VS Code 扩展都支持；Agent 会自行选择本机 adapter，你不需要打开终端或复制安装命令。</p><CopyText value={NATIVE_AGENT_PROMPT} label="复制给 Agent" /></section></li>
         <li><span>2</span><section><h2>使用 OC 账号确认</h2><p>Agent 会显示一个 OC 地址。打开地址，继续使用当前 OC 账号并点击“允许接入”，再把页面显示的一次性验证码发回同一段对话。验证码十分钟后失效，并且只能使用一次。</p></section></li>
-        <li><span>3</span><section><h2>新建对话开始使用</h2><p>接入完成后，在 Codex 或 Claude 的新对话用 <code>/mcp</code> 确认 <code>oc-app</code> 已连接。macOS、Linux 与 Windows 使用同一套 OC Client 和能力。接入只给出 Session 与能力；要让 OC 在这台机器上自动执行 Task，再到“机器与 Agent”对准它选择“启用常驻执行”。</p><button type="button" onClick={() => onNavigate("/?v=onboarding")}>查看机器与 Agent</button></section></li>
+        <li><span>3</span><section><h2>新建对话开始使用</h2><p>接入完成后，在 Codex 或 Claude 的新对话用 <code>/mcp</code> 确认 <code>oc-app</code> 已连接。macOS、Linux 与 Windows 使用同一套 OC Client 和能力。接入只给出 Session 与能力；要让 OC 在这台机器上自动执行 Task，再到“机器与 Agent”对准它选择“启用常驻执行”。</p><button type="button" onClick={() => onNavigate("/cockpit?v=onboarding")}>查看机器与 Agent</button></section></li>
       </ol>
       <section aria-label="常驻 Agent 适配">
         <h2>同一 Host，多个独立 Agent 会话</h2>

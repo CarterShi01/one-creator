@@ -11,13 +11,13 @@ import "./knowledge-surface.css";
 function notebookHref(view: "agent" | "source", selected?: string): string {
   const params = new URLSearchParams({ v: "notebook", notebook: view });
   if (selected) params.set(view === "agent" ? "notebook_session" : "note", selected);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function notebookAssistantHref(selected?: string): string {
   const params = new URLSearchParams({ v: "notebook", notebook: "agent" });
   if (selected) params.set("assistant_target", `notebook://${selected}`);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 function titleOf(path: string): string { return path.split("/").at(-1) || path; }

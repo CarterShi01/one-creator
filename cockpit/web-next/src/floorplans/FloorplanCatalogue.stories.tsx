@@ -10,9 +10,9 @@ import {
 } from "./floorplans";
 import { AccessibleIndex, ContextTrace, EvidenceFooter, IdentityBand } from "@/ui/patterns";
 
-const route = { canonicalHref: "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "project-title" };
+const route = { canonicalHref: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "project-title" };
 const trace = <ContextTrace segments={[
-  { id: "space", label: "Context", value: "空间", href: "/?v=map&kind=projects" },
+  { id: "space", label: "Context", value: "空间", href: "/cockpit?v=map&kind=projects" },
   { id: "project", label: "Object", value: "algorithm_practice", current: true },
   { id: "material", label: "Material", value: "概览" },
 ]} />;
@@ -71,7 +71,7 @@ const manyItems = Array.from({ length: 1000 }, (_, index) => ({
 export const ThousandItemIndex: Story = {
   render: () => <div style={{ height: "100vh", overflow: "hidden" }}><F3IndexReader
     label="千条知识索引"
-    route={{ canonicalHref: "/?v=notebook&notebook=source", restorationKey: "note-0" }}
+    route={{ canonicalHref: "/cockpit?v=notebook&notebook=source", restorationKey: "note-0" }}
     toolbar={<><label htmlFor="note-search">搜索</label><input id="note-search" /></>}
     secondary={<div style={{ height: "100%", overflow: "auto" }}><AccessibleIndex items={manyItems} selectedId="note-0" /></div>}
     primary={<article style={{ maxWidth: "var(--oc-reader-measure)", padding: "var(--oc-page-gutter)" }}><h1>笔记 0001</h1><p>读者宽度保持稳定，长文本不会把索引和详情挤出工作面。</p></article>}
@@ -82,7 +82,7 @@ export const DenseOperationsDark: Story = {
   render: () => <div data-oc-theme="dark" style={{ minHeight: "100vh" }}><F5DenseOperations
     label="基础设施健康"
     state="partial"
-    route={{ canonicalHref: "/?v=onboarding&system=health", restorationKey: "health-table" }}
+    route={{ canonicalHref: "/cockpit?v=onboarding&system=health", restorationKey: "health-table" }}
     identity={<IdentityBand eyebrow="System · health" title="运行健康" />}
     toolbar={<><button type="button">全部来源</button><button type="button">只看异常</button></>}
     primary={<table id="health-table" tabIndex={-1} style={{ width: "100%" }}><thead><tr><th>来源</th><th>状态</th><th>新鲜度</th></tr></thead><tbody><tr><td>Object DB</td><td>正常</td><td>2 分钟</td></tr><tr><td>北京生成器</td><td>陈旧</td><td>78 天</td></tr></tbody></table>}
@@ -115,7 +115,7 @@ export const F0ThroughF10BusinessFixtures: Story = {
           key={id}
           floorplan={id as keyof typeof floorplanDefinitions}
           label={`${id} ${definition.name}`}
-          route={{ canonicalHref: `/?fixture=${id}`, restorationKey: `${id}-title` }}
+          route={{ canonicalHref: `/cockpit?fixture=${id}`, restorationKey: `${id}-title` }}
           identity={<IdentityBand eyebrow={id} title={title} />}
           toolbar={<button type="button">当前范围</button>}
           primary={<article id={`${id}-title`} tabIndex={-1} style={{ minHeight: 160, padding: 24 }}><h2>{title}</h2><p>{description}</p><small>Slots · {definition.slots.join(" / ")}</small></article>}

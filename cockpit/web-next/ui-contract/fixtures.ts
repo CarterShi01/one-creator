@@ -16,6 +16,31 @@ export async function mockProbeApi(page: Page) {
   }));
 }
 
+export async function mockHomeApi(page: Page) {
+  await page.route("**/api/home", (route) => route.fulfill({ json: {
+    schema: "contextoctopus.home/1",
+    account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
+    instances: [{
+      id: "private-beijing-01", name: "My private brain", placement: "existing_server",
+      status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: "free",
+      enabled_components: ["core", "projects", "work", "expert_teams"], primary: true,
+    }],
+    primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
+    catalog_version: 1, billing_mode: "preview",
+  } }));
+  await page.route("**/api/home/catalog", (route) => route.fulfill({ json: {
+    schema: "contextoctopus.catalog/1", version: 1,
+    plans: [{ id: "free", name: "Free", audience: "Personal", capabilities: ["lifecycle.full"], self_serve: true }],
+    components: [
+      { id: "core", name: "Core", promise: "Private system", required: true, default_enabled: true },
+      { id: "projects", name: "Projects", promise: "Durable context", required: false, default_enabled: true },
+      { id: "work", name: "Work", promise: "Execution", required: false, default_enabled: true },
+      { id: "expert_teams", name: "Expert Teams", promise: "Reusable expertise", required: false, default_enabled: true },
+    ],
+  } }));
+}
+
 export const m5ProjectFixture = {
   slug: "algorithm_practice", title: "algorithm_practice", status: "active", parent: "learning",
   types: ["goal"], tags: ["knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",

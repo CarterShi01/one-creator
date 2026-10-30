@@ -6,7 +6,7 @@ import { IdentityBand } from "@/ui";
 import { probeQueries, runtimeQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
-import { APP_HOME_PATH } from "@/platform/product-entry";
+import { COCKPIT_HOME_PATH } from "@/platform/product-entry";
 
 type FrameState = "loading" | "entered" | "slow" | "offline";
 type ExecutionEntry = "runtime.live" | "runtime.automation" | "project.task" | "system.connections" | "today";
@@ -42,16 +42,16 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
     : undefined;
   const project = session?.context.project ?? route.params.project;
   const task = session?.context.task_id ?? route.params.task;
-  const taskHref = project && task ? `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work&task=${encodeURIComponent(task)}` : null;
-  const parent = { href: "/?v=workbench", label: "返回运行中心", restorationKey: "runtime-center-title" } as const;
+  const taskHref = project && task ? `/cockpit?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work&task=${encodeURIComponent(task)}` : null;
+  const parent = { href: "/cockpit?v=workbench", label: "返回运行中心", restorationKey: "runtime-center-title" } as const;
   const returnTo = entry === "system.connections"
-    ? { href: "/?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
+    ? { href: "/cockpit?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
     : entry === "today"
-    ? { href: APP_HOME_PATH, label: "返回待我处理", restorationKey: "today-title" }
+    ? { href: COCKPIT_HOME_PATH, label: "返回待我处理", restorationKey: "today-title" }
     : entry === "project.task" && taskHref
     ? { href: taskHref, label: `返回 Task #${task}`, restorationKey: `task:${task}` }
     : entry === "runtime.automation"
-      ? { href: "/?v=workbench&runtime_view=schedules", label: "返回自动化现场", restorationKey: sessionId ? `session:${sessionId}` : "runtime-center-title" }
+      ? { href: "/cockpit?v=workbench&runtime_view=schedules", label: "返回自动化现场", restorationKey: sessionId ? `session:${sessionId}` : "runtime-center-title" }
     : entry === "runtime.live"
       ? { href: parent.href, label: "返回全部现场", restorationKey: sessionId ? `session:${sessionId}` : parent.restorationKey }
       : undefined;
@@ -68,7 +68,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const rawAgent = session?.agent_name ?? session?.agent_ref?.replace(/^agent:\/\//, "") ?? "Agent 待确认";
   const agent = rawAgent.toLowerCase().includes("claude") ? "Claude" : rawAgent.toLowerCase().includes("codex") ? "Codex" : rawAgent.toLowerCase().includes("pi") ? "Pi" : rawAgent;
   const context = project && task ? `${project} · Task #${task}` : project ? project : "临时现场";
-  return <F9EmbeddedWorkbench label="OC Agent 执行现场" state="normal" route={{ canonicalHref: "/?v=workbench&workbench=execution", detailParam: "session", restorationKey: "provider-boundary-title", parent, ...(returnTo ? { returnTo } : {}) }} onNavigate={onNavigate}
+  return <F9EmbeddedWorkbench label="OC Agent 执行现场" state="normal" route={{ canonicalHref: "/cockpit?v=workbench&workbench=execution", detailParam: "session", restorationKey: "provider-boundary-title", parent, ...(returnTo ? { returnTo } : {}) }} onNavigate={onNavigate}
     identity={<IdentityBand eyebrow="Workbench · Execution" title="执行现场" meta={<span>{sessionId ? `现场 ${sessionId.slice(-8)}` : "新建或选择现场"} · {machine} · {agent}</span>} />}
 primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>当前现场</span><strong>{context}</strong><small>{machine} · {agent}{sessionId ? ` · Session ${sessionId.slice(-8)}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{task} →</a> : null}</div><nav aria-label="执行现场操作"><button type="button" onClick={reload}>重新载入</button>{providerSsoEnabled() ? <button type="button" onClick={reconnect}>重新连接</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">在新窗口打开 ↗</a></nav></header>
       {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>可以重新载入或在新窗口打开，当前 OC 位置不会丢失。</p></aside> : null}

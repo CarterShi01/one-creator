@@ -147,9 +147,9 @@ function ResourceDetail({ resource, page, busy, onQueue }: { readonly resource: 
 
 function RuntimeTabs({ current, onNavigate }: { readonly current: string; readonly onNavigate: (href: string) => void }) {
   return <PageTabs label="运行中心工作视角" current={current} onNavigate={onNavigate} items={[
-    { id: "live", label: "全部现场", href: "/?v=workbench" },
-    { id: "schedules", label: "自动化现场", href: "/?v=workbench&runtime_view=schedules" },
-    { id: "resources", label: "运行配置", href: "/?v=workbench&runtime_view=resources" },
+    { id: "live", label: "全部现场", href: "/cockpit?v=workbench" },
+    { id: "schedules", label: "自动化现场", href: "/cockpit?v=workbench&runtime_view=schedules" },
+    { id: "resources", label: "运行配置", href: "/cockpit?v=workbench&runtime_view=resources" },
   ]} />;
 }
 
@@ -244,7 +244,7 @@ function updatedIsoLabel(value: string): string {
 }
 
 function taskRoute(project: string, task: string): string {
-  return `/?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task }).toString()}`;
+  return `/cockpit?${new URLSearchParams({ v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", task }).toString()}`;
 }
 
 function taskHref(session: RuntimeSession): string | null {
@@ -349,7 +349,7 @@ function StartWorkDialog({ open, page, onClose, onNavigate }: { readonly open: b
     }),
     onSuccess: async (value) => {
       onClose();
-      onNavigate(`/?${new URLSearchParams({
+      onNavigate(`/cockpit?${new URLSearchParams({
         v: "workbench", workbench: "execution", session: value.session.ref,
         project: value.context.project, entry: "runtime.live",
       }).toString()}`);
@@ -464,7 +464,7 @@ export function RuntimeCenterSurface({ route, onNavigate }: { readonly route: Ro
   const notices = <>{sourceFailures.length ? <p className="oc-m9-source-warning" role="status">{sourceFailures.map(([name, source]) => `${sourceLabel(name)}：${sourceProblem(source) ?? source.availability}`).join(" · ")} 未读取到的部分不会显示为正常。</p> : null}{pending ? <section className="oc-m9-confirm" role="alertdialog" aria-label="确认运行操作"><strong>{pending.label}</strong><p>确认后会执行该操作；如果现场状态已经变化，本次操作会安全停止。</p><button type="button" onClick={() => setPending(null)}>取消</button><button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认执行</button></section> : null}{mutation.isError ? <p role="alert">{mutation.error instanceof Error ? mutation.error.message : "操作失败"}</p> : null}{lastReceipt ? <p className="oc-m9-receipt" role="status">操作完成 · {lastReceipt}</p> : null}</>;
   const resourceRows = filtered;
   const configuredView = view === "schedules" ? <><RuntimeSummary page={page} /><AutomatedWork page={page} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "schedules", runtime_resource: row.ref }))} onNavigate={onNavigate} hasMore={Boolean(center.hasNextPage)} loadingMore={center.isFetchingNextPage} onMore={() => void center.fetchNextPage()} /></> : <><RuntimeSummary page={page} /><RuntimeTable rows={resourceRows} limit={limit} selected={selected} onSelect={(row) => onNavigate(currentPatch({ runtime_view: "resources", runtime_resource: row.ref }))} onMore={() => setLimit((value) => value + 250)} /></>;
-  return <F5DenseOperations label="Workbench Runtime Center" state={page.partial ? "partial" : "normal"} route={{ canonicalHref: "/?v=workbench", detailParam: "runtime_resource", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "runtime-center-title" }}
+  return <F5DenseOperations label="Workbench Runtime Center" state={page.partial ? "partial" : "normal"} route={{ canonicalHref: "/cockpit?v=workbench", detailParam: "runtime_resource", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "runtime-center-title" }}
     identity={<IdentityBand eyebrow="Workbench · Runtime Center" title={viewLabel} meta={<span>{page.sessions.length} 个现场 · {page.summary.online_hosts} 台机器在线</span>} />}
     tertiaryNavigation={<RuntimeTabs current={view} onNavigate={onNavigate} />}
     toolbar={view === "live" ? <div className="oc-m9-tools"><span>{page.summary.waiting_human + page.summary.failed} 个现场需要处理</span><button type="button" onClick={() => void center.refetch()}>刷新现场</button><button type="button" className="oc-m9-start-work" onClick={() => setStartOpen(true)}>＋ 开始新工作</button></div> : view === "schedules" ? <div className="oc-m9-tools"><span>{page.sessions.filter((session) => session.context.origin === "automation").length} 个自动化现场 · {page.projects.filter((item) => item.enabled).length} 个项目已开启</span><button type="button" onClick={() => void center.refetch()}>刷新自动化</button></div> : <div className="oc-m9-tools"><label>搜索运行配置<input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(250); }} placeholder="Project、自动执行位、Agent、机器…" /></label><label>类型<select value={kind} onChange={(event) => { setKind(event.target.value as typeof kind); setLimit(250); }}><option value="all">全部类型</option>{(Object.keys(kindLabel) as ResourceKind[]).map((item) => <option value={item} key={item}>{kindLabel[item]}</option>)}</select></label><span>{resourceRows.length} / {resources.length}</span><CreateRunner busy={mutation.isPending} onQueue={setPending} /></div>}

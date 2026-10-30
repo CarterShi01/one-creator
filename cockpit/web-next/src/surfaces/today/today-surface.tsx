@@ -23,7 +23,7 @@ function todayHref(route: RouteSnapshot, patch: Record<string, string>): string 
     else params.delete(key);
   }
   const query = params.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `/cockpit?${query}` : "/";
 }
 
 function Loading() { return <section className="oc-m6-today-state" aria-busy="true"><span>MESSAGES</span><h1>正在恢复消息</h1><p>先读取内部事项、外部消息和分诊状态。</p></section>; }
@@ -70,7 +70,7 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
   const acceptedRun = selected && process.data?.event_id === selected.event_id
     ? String(process.data.run.run_id ?? "") : "";
   const ready = information.data.source.ok && information.data.processor.status === "configured";
-  return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/?today_view=external", detailParam: "msg", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "information-title" }}
+  return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/cockpit?today_view=external", detailParam: "msg", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "information-title" }}
     identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>Information Hermes · InfoInteractionOfficer</span>} />}
     tertiaryNavigation={tabs}
     primary={<article className="oc-m6-information" id="information-title" tabIndex={-1}>

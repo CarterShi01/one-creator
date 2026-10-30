@@ -58,7 +58,7 @@ export function LearningRecommendations({ onNavigate }: { readonly onNavigate: (
   const [reason, setReason] = useState("");
   const mutation = useMutation({
     mutationFn: () => selection ? acquisitionApi.decideLearningRecommendation(selection.item.recommendation_id, selection.action, reason) : Promise.reject(new Error("没有选择推荐")),
-    onSuccess: async (result) => { await client.invalidateQueries({ queryKey: acquisitionKeys.learning }); setSelection(null); setReason(""); if (result.recommendation.construction_id) onNavigate(`/?v=map&kind=team&team_area=build&team_task=${encodeURIComponent(result.recommendation.construction_id)}`); },
+    onSuccess: async (result) => { await client.invalidateQueries({ queryKey: acquisitionKeys.learning }); setSelection(null); setReason(""); if (result.recommendation.construction_id) onNavigate(`/cockpit?v=map&kind=team&team_area=build&team_task=${encodeURIComponent(result.recommendation.construction_id)}`); },
   });
   if (query.isPending) return <section className="oc-learning-review" aria-busy="true">正在读取 Session 学习推荐…</section>;
   if (query.isError) return <section className="oc-learning-review" role="alert">{errorText(query.error)}</section>;

@@ -7,7 +7,7 @@ export interface ProviderHandoff {
 }
 export const HANDOFF_TTL_MS = 5 * 60_000;
 export const READY_TTL_MS = 30 * 60_000;
-export const EXECUTION_FALLBACK = "/?v=workbench&workbench=execution";
+export const EXECUTION_FALLBACK = "/cockpit?v=workbench&workbench=execution";
 
 export function safeExecutionReturn(raw: string, origin: string): string {
   try {

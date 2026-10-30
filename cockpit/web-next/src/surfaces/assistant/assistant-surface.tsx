@@ -7,7 +7,7 @@ export function assistantHref(kind: "chat" | "automation", detail?: { key: strin
   const params = new URLSearchParams({ v: kind });
   if (detail?.value) params.set(detail.key, detail.value);
   if (target) params.set("assistant_target", target);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 export function M7AssistantSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "automation.schedules") return <AutomationSurface route={route} onNavigate={onNavigate} />;

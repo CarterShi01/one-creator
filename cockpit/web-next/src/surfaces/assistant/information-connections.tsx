@@ -56,7 +56,7 @@ function goodState(state: CatalogState): boolean { return state === "connected" 
 function capabilityHref(capability = ""): string {
   const params = new URLSearchParams({ v: "onboarding", system: "integrations" });
   if (capability) params.set("capability", capability);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 export function InformationConnections({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

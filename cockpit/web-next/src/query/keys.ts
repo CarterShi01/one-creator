@@ -1,4 +1,9 @@
 export const queryKeys = {
+  home: {
+    all: ["home"] as const,
+    current: () => ["home", "current"] as const,
+    catalog: () => ["home", "catalog"] as const,
+  },
   probe: {
     all: ["deployment-probe"] as const,
     health: () => ["deployment-probe", "health"] as const,

@@ -104,7 +104,7 @@ function selectedHref(slug: string, route: RouteSnapshot): string {
     if (value) params.set(key, value);
   }
   if (route.params.ptab === "content" || route.params.ptab === "work") params.set("ptab", route.params.ptab);
-  return `/?${params.toString()}`;
+  return `/cockpit?${params.toString()}`;
 }
 
 export function ProjectWorkspace({ projects, selected, route, onNavigate, children }: {
@@ -148,7 +148,7 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
     };
     document.addEventListener("keydown", keyboard); return () => document.removeEventListener("keydown", keyboard);
   }, [open]);
-  const onSelect = (slug: string) => { onNavigate(slug ? selectedHref(slug, route) : "/?v=map&kind=projects"); setOpen(false); };
+  const onSelect = (slug: string) => { onNavigate(slug ? selectedHref(slug, route) : "/cockpit?v=map&kind=projects"); setOpen(false); };
   return <div ref={workspace} className="oc-project-workspace">
     <button ref={trigger} type="button" className="oc-project-directory-trigger" aria-expanded={open} aria-controls="project-directory-panel" onClick={() => setOpen((value) => !value)}>项目目录</button>
     {open ? <button type="button" className="oc-project-directory-scrim" aria-label="关闭项目目录" onClick={() => setOpen(false)} /> : null}
