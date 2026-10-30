@@ -4,7 +4,7 @@ title: "ContextOctopus 实例部署"
 status: current
 summary: "三种入口共用同一套私有实例生命周期；Deployment 安装服务端，Distribution 只连接 Agent，版本与付费不改变基础运维能力。"
 canon_ref: delivery
-last_reconciled: "2026-10-29"
+last_reconciled: "2026-10-31"
 owns: [instance-deployment]
 acceptance_questions:
   - "本机、推荐云与已有服务器三条路径为什么不会形成三套产品？"
@@ -68,11 +68,13 @@ Distribution 认领。
 2. 安装入口先执行只读 `doctor`，明确显示 CPU、内存、磁盘、Docker、端口、架构和网络入口是否满足。
 3. 用户确认安装位置和数据目录。安装器生成随机实例密钥，拉取固定摘要的镜像，启动 Compose，并等待
    ready probe。任何密钥都不回传官网。
-4. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
+4. ready 后，Deployment 用实例 Ed25519 公钥向 Home 申请一次性 claim。浏览器 URL 只把短码放在 fragment；
+   Home 校验持钥证明，用户核对实例名、placement、版本和指纹后只点一次 **Claim as Owner**。
+5. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
    独立裁决成员关系、权限和工作数据。
-5. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
+6. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
    为每个 Agent workload 签发独立 credential。
-6. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
+7. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
    Compose project、容器名或内部端口。
 
 实例 ready 后，首次建 Owner 复用 Account 的空库身份 bootstrap。Deployment 的 `owner-identity`
@@ -96,6 +98,9 @@ Distribution 连接 Agent 之前。
   Enterprise 才启用多人策略。
 - 官方账号只保存最少的产品关系：账号、许可证、用户主动配对的实例 ID、公有版本状态和支持事件。
 - 配对使用可撤销的一次性 code。官方服务不持有实例 owner 密码、Agent token、模型密钥或工作正文。
+- 短码、注册 nonce 和 exchange secret 在官方状态中只保存 keyed hash/digest；原始 exchange secret 只短暂
+  存在于实例的 0600 config；成功后先持久化无密钥 binding，再删除 claim secret。每次轮询都要用新 nonce
+  和实例私钥签名。
 - 实例在未配对或离线时仍能登录、运行、备份、恢复和安装离线更新包。
 - “ContextOctopus 不托管工作数据”只描述本产品边界；用户选择的模型或集成服务仍可能收到其主动发送的内容。
 

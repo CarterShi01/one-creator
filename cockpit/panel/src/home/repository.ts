@@ -93,8 +93,41 @@ export interface OfficialActivationRecord {
   readonly offlineGraceUntil: string;
 }
 
+export interface OfficialClaimChallengeRecord {
+  readonly id: string;
+  readonly instanceId: string;
+  readonly publicKeyPem: string;
+  readonly publicKeyThumbprint: string;
+  readonly nonceDigest: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly consumedAt: string | null;
+}
+
+export interface OfficialClaimRecord {
+  readonly id: string;
+  readonly challengeId: string;
+  readonly instanceId: string;
+  readonly instanceName: string;
+  readonly placement: HomePlacement;
+  readonly version: string | null;
+  readonly cockpitPath: string;
+  readonly publicKeyPem: string;
+  readonly publicKeyThumbprint: string;
+  readonly humanCodeDigest: string;
+  readonly secretDigest: string;
+  readonly state: "pending" | "accepted" | "expired";
+  readonly ownerAccountId: string | null;
+  readonly attempts: number;
+  readonly exchangeNonceDigests: readonly string[];
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly acceptedAt: string | null;
+  readonly exchangedAt: string | null;
+}
+
 export interface OfficialHomeState {
-  readonly schema: "contextoctopus.home-state/2";
+  readonly schema: "contextoctopus.home-state/3";
   readonly revision: number;
   readonly accounts: readonly OfficialAccountRecord[];
   readonly sessions: readonly OfficialSessionRecord[];
@@ -102,6 +135,8 @@ export interface OfficialHomeState {
   readonly checkouts: readonly OfficialCheckoutRecord[];
   readonly billingEvents: readonly OfficialBillingEventRecord[];
   readonly activations: readonly OfficialActivationRecord[];
+  readonly claimChallenges: readonly OfficialClaimChallengeRecord[];
+  readonly claims: readonly OfficialClaimRecord[];
   readonly checksum: string;
 }
 

@@ -30,6 +30,7 @@ import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client
 import { homeCatalog } from "./home/catalog.js";
 import { ActivationSigner } from "./home/activation.js";
 import { HomeDomainError, PreviewBillingService } from "./home/billing.js";
+import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
 import { HomeService } from "./home/service.js";
@@ -133,6 +134,9 @@ const OIDC = createOidcProvider(config.oidc);
 const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
 const HOME_REPOSITORY = config.home ? new FileHomeRepository(config.home.stateDir) : null;
 const HOME = HOME_REPOSITORY ? new HomeService(HOME_REPOSITORY) : null;
+const HOME_CLAIMS = HOME_REPOSITORY && config.home
+  ? new InstanceClaimService(HOME_REPOSITORY, config.home.claimHashSecretBase64)
+  : null;
 const HOME_ACTIVATION = config.home?.activation ? new ActivationSigner(
   config.home.activation.signingPrivateKeyBase64,
   config.home.activation.issuer,
@@ -299,6 +303,15 @@ function acceptHomeMutation(req: IncomingMessage, res: ServerResponse): boolean 
   const rejection = homeMutationRejection(req.headers);
   if (rejection) {
     send(res, rejection.status, { error: rejection.error, detail: rejection.detail });
+    return false;
+  }
+  return true;
+}
+
+function acceptMachineJson(req: IncomingMessage, res: ServerResponse): boolean {
+  const contentType = String(req.headers["content-type"] ?? "").split(";", 1)[0]?.trim().toLowerCase();
+  if (contentType !== "application/json") {
+    send(res, 415, { error: "json_required", detail: "Instance registration requires application/json." });
     return false;
   }
   return true;
@@ -514,10 +527,103 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
   }
 
-  if (path.startsWith("/api/home/checkouts") || path.startsWith("/api/home/instances/")) {
+  if (req.method === "POST" && path === "/api/instances/registration-challenges") {
+    if (!HOME_CLAIMS) return send(res, 404, { error: "home_not_enabled" });
+    if (!acceptMachineJson(req, res)) return;
+    try {
+      const body = await readBody(req, 8 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)) {
+        return send(res, 400, { error: "invalid_registration_challenge" });
+      }
+      const row = body as Record<string, unknown>;
+      if (typeof row.instance_id !== "string" || typeof row.public_key_pem !== "string") {
+        return send(res, 400, { error: "invalid_registration_challenge" });
+      }
+      return send(res, 201, HOME_CLAIMS.challenge(row.instance_id, row.public_key_pem));
+    } catch (error) {
+      return sendHomeError(res, error);
+    }
+  }
+
+  if (req.method === "POST" && path === "/api/instances/claims") {
+    if (!HOME_CLAIMS) return send(res, 404, { error: "home_not_enabled" });
+    if (!acceptMachineJson(req, res)) return;
+    try {
+      const body = await readBody(req, 12 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)) {
+        return send(res, 400, { error: "invalid_instance_registration" });
+      }
+      const row = body as Record<string, unknown>;
+      if (typeof row.challenge_id !== "string" || typeof row.nonce !== "string"
+          || typeof row.instance_id !== "string" || typeof row.instance_name !== "string"
+          || typeof row.placement !== "string" || typeof row.cockpit_path !== "string"
+          || (row.version !== null && typeof row.version !== "string") || typeof row.proof !== "string") {
+        return send(res, 400, { error: "invalid_instance_registration" });
+      }
+      return send(res, 201, HOME_CLAIMS.register({
+        challengeId: row.challenge_id,
+        nonce: row.nonce,
+        instanceId: row.instance_id,
+        instanceName: row.instance_name,
+        placement: row.placement as "local" | "recommended_cloud" | "existing_server",
+        version: row.version,
+        cockpitPath: row.cockpit_path,
+        proof: row.proof,
+      }));
+    } catch (error) {
+      return sendHomeError(res, error);
+    }
+  }
+
+  const instanceClaimExchange = path.match(/^\/api\/instances\/claims\/([A-Za-z0-9_-]+)\/exchange$/);
+  if (req.method === "POST" && instanceClaimExchange) {
+    if (!HOME_CLAIMS) return send(res, 404, { error: "home_not_enabled" });
+    if (!acceptMachineJson(req, res)) return;
+    try {
+      const body = await readBody(req, 8 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)) {
+        return send(res, 400, { error: "invalid_claim_exchange" });
+      }
+      const row = body as Record<string, unknown>;
+      if (typeof row.claim_secret !== "string" || typeof row.request_nonce !== "string"
+          || typeof row.requested_at !== "string" || typeof row.proof !== "string") {
+        return send(res, 400, { error: "invalid_claim_exchange" });
+      }
+      return send(res, 200, HOME_CLAIMS.exchange({
+        claimId: instanceClaimExchange[1],
+        claimSecret: row.claim_secret,
+        requestNonce: row.request_nonce,
+        requestedAt: row.requested_at,
+        proof: row.proof,
+      }));
+    } catch (error) {
+      return sendHomeError(res, error);
+    }
+  }
+
+  if (path.startsWith("/api/home/checkouts") || path.startsWith("/api/home/instances/")
+      || path.startsWith("/api/home/claims/")) {
     if (!HOME || !config.home) return send(res, 404, { error: "home_not_enabled" });
     const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
     if (!account) return send(res, 401, { error: "official_session_required" });
+
+    if (req.method === "POST" && (path === "/api/home/claims/preview" || path === "/api/home/claims/accept")) {
+      if (!HOME_CLAIMS) return send(res, 404, { error: "home_not_enabled" });
+      if (!acceptHomeMutation(req, res)) return;
+      try {
+        const body = await readBody(req, 1_024);
+        if (body == null || typeof body !== "object" || Array.isArray(body)
+            || typeof (body as Record<string, unknown>).code !== "string") {
+          return send(res, 400, { error: "invalid_claim_code" });
+        }
+        const code = (body as Record<string, unknown>).code as string;
+        return send(res, 200, path.endsWith("/accept")
+          ? HOME_CLAIMS.accept(account.id, code)
+          : HOME_CLAIMS.preview(code));
+      } catch (error) {
+        return sendHomeError(res, error);
+      }
+    }
 
     if (req.method === "POST" && path === "/api/home/checkouts") {
       if (!HOME_BILLING) return send(res, 404, { error: "preview_billing_not_enabled" });

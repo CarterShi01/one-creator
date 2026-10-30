@@ -273,10 +273,42 @@ test("v1 official state migrates only after its original checksum verifies", () 
     };
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/2");
+    assert.equal(migrated.schema, "contextoctopus.home-state/3");
     assert.equal(migrated.revision, unsigned.revision + 1);
     assert.equal(migrated.instances[0].activationStatus, "free");
     assert.deepEqual(migrated.activations, []);
+    assert.deepEqual(migrated.claims, []);
+  } finally {
+    context.close();
+  }
+});
+
+test("v2 billing state migrates without changing checkout or activation facts", () => {
+  const context = fixture();
+  try {
+    const accountId = context.signedIn.account.id;
+    const checkout = context.billing.create(accountId, checkoutRequest());
+    context.billing.complete(accountId, checkout.id);
+    const current = context.repository.read();
+    const unsigned = {
+      schema: "contextoctopus.home-state/2",
+      revision: current.revision,
+      accounts: current.accounts,
+      sessions: current.sessions,
+      instances: current.instances,
+      checkouts: current.checkouts,
+      billingEvents: current.billingEvents,
+      activations: current.activations,
+    };
+    const path = join(context.directory, "home-state.json");
+    writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
+    const migrated = new FileHomeRepository(context.directory).read();
+    assert.equal(migrated.schema, "contextoctopus.home-state/3");
+    assert.equal(migrated.revision, current.revision + 1);
+    assert.equal(migrated.checkouts[0].status, "completed");
+    assert.equal(migrated.activations.length, 1);
+    assert.deepEqual(migrated.claimChallenges, []);
+    assert.deepEqual(migrated.claims, []);
   } finally {
     context.close();
   }

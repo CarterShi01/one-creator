@@ -72,6 +72,7 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
     const current = new URL(window.location.href);
     const error = current.searchParams.get("auth_error");
     current.searchParams.delete("auth_error");
+    current.hash = "";
     return {
       error,
       loginUrl: serverLoginUrl
@@ -91,6 +92,75 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
       <a href={entry.loginUrl}>Continue to sign in</a>
     </section>
   </main>;
+}
+
+function ClaimReview({ home, code, onFinished }: {
+  readonly home: HomeView;
+  readonly code: string;
+  readonly onFinished: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const preview = useQuery({
+    queryKey: ["home", "claim-preview", code],
+    queryFn: () => homeApi.previewClaim(code),
+    retry: false,
+  });
+  const accept = useMutation({
+    mutationFn: () => homeApi.acceptClaim(code),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
+      onFinished();
+    },
+  });
+  const placement = preview.data ? placementCopy[preview.data.placement] : null;
+  return <div className="co-home-frame">
+    <ProductHeader home={home} />
+    <main className="co-claim-main">
+      <section className="co-claim-review" aria-labelledby="claim-title">
+        <div className="co-claim-review__copy">
+          <span>PRIVATE INSTANCE / OWNERSHIP</span>
+          <h1 id="claim-title">Link this Instance to your Account.</h1>
+          <p>Confirm the machine you just installed. This links identity, Plan, and health only—your working data stays on the Instance.</p>
+        </div>
+        {preview.isPending ? <div className="co-claim-status" role="status"><strong>Checking proof of possession…</strong><p>Verifying the one-time code and Instance key.</p></div>
+          : preview.isError ? <div className="co-claim-status" role="alert"><strong>This claim is not available.</strong><p>{preview.error.message}</p><button type="button" onClick={onFinished}>Return to Home</button></div>
+            : <div className="co-claim-confirm">
+              <span>REVIEW BEFORE LINKING</span>
+              <dl>
+                <div><dt>Instance</dt><dd>{preview.data.instance_name}<small>{preview.data.instance_id}</small></dd></div>
+                <div><dt>Placement</dt><dd>{placement?.title}<small>{placement?.note}</small></dd></div>
+                <div><dt>Version</dt><dd>{preview.data.version ?? "Not reported"}<small>Private runtime release</small></dd></div>
+                <div><dt>Key fingerprint</dt><dd className="co-claim-fingerprint">{preview.data.key_fingerprint.slice(0, 16)}…<small>Compare with the installer if prompted</small></dd></div>
+              </dl>
+              {accept.error ? <p className="co-upgrade-error" role="alert">{accept.error.message}</p> : null}
+              <footer>
+                <button type="button" onClick={onFinished}>Not this Instance</button>
+                <button className="co-home-primary-action" type="button" onClick={() => accept.mutate()} disabled={accept.isPending}>
+                  {accept.isPending ? "Linking…" : "Claim as Owner"} <span aria-hidden="true">→</span>
+                </button>
+              </footer>
+              <p className="co-claim-expiry">One-time claim · expires {new Date(preview.data.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+            </div>}
+      </section>
+      <CustodyStrip />
+    </main>
+  </div>;
+}
+
+function pendingClaimCode(): string | null {
+  const parameters = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const fromHash = parameters.get("claim");
+  try {
+    if (fromHash) {
+      sessionStorage.setItem("contextoctopus.pendingClaim", fromHash);
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+      return fromHash;
+    }
+    return sessionStorage.getItem("contextoctopus.pendingClaim");
+  } catch {
+    if (fromHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    return fromHash;
+  }
 }
 
 function PlacementDecision() {
@@ -278,6 +348,7 @@ function HomeBody({ home, catalog }: {
 }
 
 export function HomeApplication() {
+  const [pendingClaim, setPendingClaim] = useState(pendingClaimCode);
   const session = useQuery(homeQueries.current());
   const catalog = useQuery(homeQueries.catalog());
   useEffect(() => { document.title = `Home · ${PRODUCT_NAME}`; }, []);
@@ -285,5 +356,9 @@ export function HomeApplication() {
   if (session.isPending) return <main className="co-home-recovery" aria-busy="true"><span>CONTEXTOCTOPUS / HOME</span><h1>Finding your private work system.</h1><p>Checking the official account and Instance link.</p></main>;
   if (session.isError) return <main className="co-home-recovery"><span>HOME / CONNECTION</span><h1>Home could not be reached.</h1><p>{session.error.message}</p><button type="button" onClick={() => void session.refetch()}>Try again</button></main>;
   if (session.data.kind === "anonymous") return <OfficialAdmission serverLoginUrl={session.data.loginUrl} />;
+  if (pendingClaim) return <ClaimReview home={session.data.home} code={pendingClaim} onFinished={() => {
+    try { sessionStorage.removeItem("contextoctopus.pendingClaim"); } catch { /* storage is optional */ }
+    setPendingClaim(null);
+  }} />;
   return <HomeBody home={session.data.home} catalog={catalog.data} />;
 }

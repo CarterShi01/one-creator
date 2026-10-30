@@ -60,6 +60,14 @@ export async function mockHomeApi(page: Page) {
     checkoutStatus = "cancelled";
     await route.fulfill({ json: checkout(checkoutStatus) });
   });
+  await page.route("**/api/home/claims/preview", async (route) => {
+    await assertHomeMutation(route.request());
+    await route.fulfill({ json: claim("pending") });
+  });
+  await page.route("**/api/home/claims/accept", async (route) => {
+    await assertHomeMutation(route.request());
+    await route.fulfill({ json: claim("claimed") });
+  });
 }
 
 async function assertHomeMutation(request: { method(): string; headerValue(name: string): Promise<string | null> }) {
@@ -74,6 +82,14 @@ function checkout(status: string) {
     target_plan_id: "personal_pro", catalog_version: 1, currency: "usd", amount_minor: 1900,
     interval: "month", status, status_reason: status === "completed" ? "preview_purchase_completed" : status,
     preview: true, created_at: "2026-10-30T08:00:00Z", updated_at: "2026-10-30T08:00:01Z",
+  };
+}
+
+function claim(state: string) {
+  return {
+    claim_id: "clm_preview_01", instance_id: "private-new-01", instance_name: "New private brain",
+    placement: "existing_server", version: "0.2.0", key_fingerprint: "ab".repeat(32),
+    expires_at: "2030-10-30T08:15:00Z", state,
   };
 }
 

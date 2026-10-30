@@ -11,10 +11,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import base64
+import datetime
 from pathlib import Path
 from unittest import mock
 
 from jsonschema import ValidationError, validate, validators
+from cryptography.hazmat.primitives import serialization
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -68,6 +71,15 @@ from deployment.owner import (
     OwnerBootstrapError,
     execute_owner_identity,
     owner_identity_plan,
+)
+from deployment.pairing import (
+    BINDING_FILE,
+    CLAIM_FILE,
+    KEY_FILE,
+    PairingError,
+    claim_status,
+    ensure_instance_identity,
+    pair_instance,
 )
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
@@ -437,6 +449,130 @@ def main() -> int:
         assert (releases / "previous").readlink() == Path(release_id_v2)
         assert not list(releases.glob(".*-previous-*"))
         assert not list(releases.glob(".current-*"))
+
+        pairing_calls = []
+        exchange_count = 0
+
+        def decode_urlsafe(value):
+            return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+        def pairing_post(url, body):
+            nonlocal exchange_count
+            pairing_calls.append((url, body))
+            identity = ensure_instance_identity(instance_root)
+            public_key = serialization.load_pem_public_key(
+                identity["public_key_pem"].encode(),
+            )
+            if url.endswith("/api/instances/registration-challenges"):
+                assert body == {
+                    "instance_id": "a" * 32,
+                    "public_key_pem": identity["public_key_pem"],
+                }
+                return {
+                    "challenge_id": "chl_official_01",
+                    "nonce": "challenge-nonce-01",
+                    "instance_id": "a" * 32,
+                    "public_key_thumbprint": identity["public_key_thumbprint"],
+                    "expires_at": "2026-10-29T10:05:00.000Z",
+                }
+            if url.endswith("/api/instances/claims"):
+                message = "\n".join((
+                    "contextoctopus.instance-registration/1",
+                    body["challenge_id"], body["nonce"], body["instance_id"],
+                    identity["public_key_thumbprint"],
+                    "2026-10-29T10:05:00.000Z",
+                )).encode()
+                public_key.verify(decode_urlsafe(body["proof"]), message)
+                assert body["placement"] == "local"
+                return {
+                    "claim_id": "clm_official_01",
+                    "claim_secret": "claim1.private-secret",
+                    "human_code": "ABCD-EFGH",
+                    "claim_path": "/app#claim=ABCD-EFGH",
+                    "expires_at": "2026-10-29T10:15:00.000Z",
+                }
+            assert url.endswith("/api/instances/claims/clm_official_01/exchange")
+            secret_digest = hashlib.sha256(body["claim_secret"].encode()).hexdigest()
+            message = "\n".join((
+                "contextoctopus.instance-claim-exchange/1",
+                "clm_official_01", secret_digest,
+                body["request_nonce"], body["requested_at"],
+            )).encode()
+            public_key.verify(decode_urlsafe(body["proof"]), message)
+            exchange_count += 1
+            if exchange_count == 1:
+                return {"state": "pending", "retry_after_seconds": 2}
+            return {
+                "state": "claimed",
+                "instance_id": "a" * 32,
+                "plan_id": "free",
+                "account": {
+                    "owner_id": "owner-123456789abc",
+                    "email": "owner@example.com",
+                    "display_name": "Private Owner",
+                    "issuer": "https://api.workos.com",
+                    "subject": "user_owner",
+                },
+            }
+
+        pairing_status = {
+            "schema": STATUS_SCHEMA,
+            "installed": True,
+            "live": True,
+            "ready": True,
+            "instance_id": "a" * 32,
+            "release_id": release_id_v1,
+            "version": "1.1.0",
+        }
+        paired = pair_instance(
+            instance_root,
+            "https://oc.example.com",
+            pairing_status,
+            instance_name="My private brain",
+            post=pairing_post,
+        )
+        assert paired["state"] == "waiting_for_owner"
+        assert paired["claim_url"] == "https://oc.example.com/app#claim=ABCD-EFGH"
+        assert "claim_secret" not in paired
+        assert (instance_root / "config" / KEY_FILE).stat().st_mode & 0o777 == 0o600
+        assert (instance_root / "config" / CLAIM_FILE).stat().st_mode & 0o777 == 0o600
+        assert "claim1.private-secret" in (
+            instance_root / "config" / CLAIM_FILE
+        ).read_text(encoding="utf-8")
+        pending_pair = claim_status(
+            instance_root,
+            post=pairing_post,
+            now=lambda: datetime.datetime(2026, 10, 29, 10, 3, tzinfo=datetime.UTC),
+        )
+        assert pending_pair["state"] == "waiting_for_owner"
+        claimed_pair = claim_status(
+            instance_root,
+            post=pairing_post,
+            now=lambda: datetime.datetime(2026, 10, 29, 10, 4, tzinfo=datetime.UTC),
+        )
+        assert claimed_pair["state"] == "claimed"
+        assert claimed_pair["owner"]["email"] == "owner@example.com"
+        assert not (instance_root / "config" / CLAIM_FILE).exists()
+        binding_path = instance_root / "config" / BINDING_FILE
+        assert binding_path.stat().st_mode & 0o777 == 0o600
+        binding_text = binding_path.read_text(encoding="utf-8")
+        assert "claim1.private-secret" not in binding_text
+        calls_before_restart = len(pairing_calls)
+        restarted_pair = claim_status(instance_root, post=pairing_post)
+        assert restarted_pair["state"] == "claimed"
+        assert len(pairing_calls) == calls_before_restart
+        try:
+            pair_instance(
+                instance_root,
+                "https://oc.example.com",
+                pairing_status,
+                instance_name="My private brain",
+                post=pairing_post,
+            )
+        except PairingError as error:
+            assert str(error) == "Instance is already paired"
+        else:
+            raise AssertionError("paired Instance started a second claim")
 
         foreign_root = instance_parent / "foreign"
         foreign_root.mkdir(mode=0o700)

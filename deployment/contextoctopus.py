@@ -36,6 +36,7 @@ from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
 from deployment.model import TARGETS, build_plan, default_instance_root
 from deployment.owner import OwnerBootstrapError, execute_owner_identity, owner_identity_plan
+from deployment.pairing import PairingError, claim_status, pair_instance
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import ReleaseError, load_release, rejected_inspection
@@ -98,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         "command", choices=(
             "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
+            "pair", "claim-status",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -114,6 +116,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--owner-id")
     parser.add_argument("--owner-email")
     parser.add_argument("--owner-name", default="")
+    parser.add_argument("--official-home")
+    parser.add_argument("--instance-name", default="My private brain")
     parser.add_argument("--hostname")
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
@@ -212,6 +216,77 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "pair":
+        if not args.official_home:
+            parser.error("pair requires --official-home")
+        if not args.apply:
+            print(json.dumps({
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "not_started",
+                "allowed": False,
+                "reason": "pairing-requires-apply",
+            }, indent=2, sort_keys=True))
+            return 1
+        try:
+            document = pair_instance(
+                instance_root,
+                args.official_home,
+                instance_status(instance_root),
+                instance_name=args.instance_name,
+            )
+        except (PairingError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "failed",
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+    if args.command == "claim-status":
+        if not args.apply:
+            print(json.dumps({
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "not_checked",
+                "allowed": False,
+                "reason": "claim-status-requires-apply",
+            }, indent=2, sort_keys=True))
+            return 1
+        try:
+            document = claim_status(instance_root)
+            if document["state"] == "claimed" and args.endpoint:
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise OwnerBootstrapError("docker-unavailable")
+                owner = document["owner"]
+                owner_result = execute_owner_identity(
+                    instance_root,
+                    args.endpoint,
+                    instance_status(instance_root),
+                    user_id=owner["id"],
+                    email=owner["email"],
+                    display_name=owner["display_name"],
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+                document = {
+                    "schema": "contextoctopus.paired-owner-result/1",
+                    "state": "ready_for_login",
+                    "instance_id": document["instance_id"],
+                    "plan_id": document["plan_id"],
+                    "owner": owner_result,
+                }
+        except (OwnerBootstrapError, PairingError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.instance-pairing/1",
+                "state": "failed",
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document["state"] in {"claimed", "ready_for_login"} else 2
     if args.command == "backup":
         if args.recovery_config is None:
             parser.error("backup requires --recovery-config")

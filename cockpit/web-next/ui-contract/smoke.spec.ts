@@ -54,6 +54,20 @@ test("preview upgrade confirms one Instance and reaches signed activation withou
   await expect(page.getByRole("button", { name: "Explore Personal Pro" })).toHaveCount(0);
 });
 
+test("one-time Instance claim stays out of request URLs and needs one ownership confirmation", async ({ page }) => {
+  const requestedUrls: string[] = [];
+  page.on("request", (request) => requestedUrls.push(request.url()));
+  await page.goto("/app#claim=ABCD-EFGH");
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { name: "Link this Instance to your Account." })).toBeVisible();
+  await expect(page.getByText("New private brain").first()).toBeVisible();
+  await expect(page.getByText("abababababababab…").first()).toBeVisible();
+  expect(requestedUrls.some((url) => url.includes("ABCD-EFGH"))).toBe(false);
+  await page.getByRole("button", { name: /Claim as Owner/ }).click();
+  await expect(page.getByRole("heading", { name: "Continue where your Agents left off." })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("contextoctopus.pendingClaim"))).toBe(null);
+});
+
 test("M6 shell exposes six primary destinations and keeps Notebook inside Space", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });

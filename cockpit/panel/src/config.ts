@@ -83,6 +83,7 @@ const workbenchAuth = oidcEnabled ? {
 
 const home = homeEnabled ? {
   stateDir: required("OC_HOME_STATE_DIR", "OC_HOME_ENABLED=1"),
+  claimHashSecretBase64: required("OC_HOME_CLAIM_HASH_SECRET_B64", "OC_HOME_ENABLED=1"),
   billingMode,
   activation: billingMode === "preview" ? {
     signingPrivateKeyBase64: required(

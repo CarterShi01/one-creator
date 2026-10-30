@@ -17,6 +17,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import {
   HOME_STATE_SCHEMA,
   HOME_STATE_SCHEMA_V1,
+  HOME_STATE_SCHEMA_V2,
   type HomeComponentId,
   type HomePlanId,
 } from "../../../contract/home.js";
@@ -57,6 +58,8 @@ function initialState(): OfficialHomeState {
     checkouts: [],
     billingEvents: [],
     activations: [],
+    claimChallenges: [],
+    claims: [],
   });
 }
 
@@ -117,7 +120,45 @@ function migrateV1(document: Record<string, unknown>): OfficialHomeState {
     checkouts: [],
     billingEvents: [],
     activations: [],
+    claimChallenges: [],
+    claims: [],
   });
+}
+
+function migrateV2(document: Record<string, unknown>): OfficialHomeState {
+  const expected = [
+    "accounts", "activations", "billingEvents", "checkouts", "checksum",
+    "instances", "revision", "schema", "sessions",
+  ];
+  if (JSON.stringify(Object.keys(document).sort()) !== JSON.stringify(expected)
+      || document.schema !== HOME_STATE_SCHEMA_V2
+      || !Number.isSafeInteger(document.revision)
+      || !Array.isArray(document.accounts) || !Array.isArray(document.sessions)
+      || !Array.isArray(document.instances) || !Array.isArray(document.checkouts)
+      || !Array.isArray(document.billingEvents) || !Array.isArray(document.activations)) {
+    throw new Error("invalid Home v2 state fields");
+  }
+  requireString(document.checksum, "v2 checksum", 64);
+  const unsigned = {
+    schema: document.schema,
+    revision: document.revision,
+    accounts: document.accounts,
+    sessions: document.sessions,
+    instances: document.instances,
+    checkouts: document.checkouts,
+    billingEvents: document.billingEvents,
+    activations: document.activations,
+  };
+  if (!/^[a-f0-9]{64}$/.test(document.checksum) || checksumValue(unsigned) !== document.checksum) {
+    throw new Error("Home state checksum mismatch");
+  }
+  return withChecksum({
+    ...unsigned,
+    schema: HOME_STATE_SCHEMA,
+    revision: Number(document.revision) + 1,
+    claimChallenges: [],
+    claims: [],
+  } as unknown as Omit<OfficialHomeState, "checksum">);
 }
 
 function validate(document: unknown): OfficialHomeState {
@@ -127,14 +168,15 @@ function validate(document: unknown): OfficialHomeState {
   const row = document as Record<string, unknown>;
   const expected = [
     "accounts", "activations", "billingEvents", "checkouts", "checksum",
-    "instances", "revision", "schema", "sessions",
+    "claimChallenges", "claims", "instances", "revision", "schema", "sessions",
   ];
   if (JSON.stringify(Object.keys(row).sort()) !== JSON.stringify(expected)
       || row.schema !== HOME_STATE_SCHEMA
       || !Number.isSafeInteger(row.revision) || Number(row.revision) < 0
       || !Array.isArray(row.accounts) || !Array.isArray(row.sessions)
       || !Array.isArray(row.instances) || !Array.isArray(row.checkouts)
-      || !Array.isArray(row.billingEvents) || !Array.isArray(row.activations)) {
+      || !Array.isArray(row.billingEvents) || !Array.isArray(row.activations)
+      || !Array.isArray(row.claimChallenges) || !Array.isArray(row.claims)) {
     throw new Error("invalid Home state fields");
   }
 
@@ -252,6 +294,80 @@ function validate(document: unknown): OfficialHomeState {
     idempotencyDigests.add(checkout.idempotencyDigest);
   }
 
+  const challengeIds = new Set<string>();
+  for (const challenge of row.claimChallenges as Record<string, unknown>[]) {
+    requireString(challenge.id, "claim challenge id", 96);
+    requireString(challenge.instanceId, "claim challenge instance", 96);
+    requireString(challenge.publicKeyPem, "claim challenge public key", 2_048);
+    requireString(challenge.publicKeyThumbprint, "claim challenge thumbprint", 64);
+    requireString(challenge.nonceDigest, "claim challenge nonce digest", 64);
+    requireTimestamp(challenge.createdAt, "claim challenge createdAt");
+    requireTimestamp(challenge.expiresAt, "claim challenge expiresAt");
+    requireNullableTimestamp(challenge.consumedAt, "claim challenge consumedAt");
+    if (challengeIds.has(challenge.id)
+        || !/^[A-Za-z0-9][A-Za-z0-9._~-]{2,95}$/.test(challenge.instanceId)
+        || !challenge.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----")
+        || !/^[a-f0-9]{64}$/.test(challenge.publicKeyThumbprint)
+        || !/^[a-f0-9]{64}$/.test(challenge.nonceDigest)
+        || Date.parse(challenge.createdAt) >= Date.parse(challenge.expiresAt)) {
+      throw new Error("invalid Home claim challenge relation");
+    }
+    challengeIds.add(challenge.id);
+  }
+
+  const claimIds = new Set<string>();
+  const humanCodeDigests = new Set<string>();
+  for (const claim of row.claims as Record<string, unknown>[]) {
+    requireString(claim.id, "claim id", 96);
+    requireString(claim.challengeId, "claim challenge", 96);
+    requireString(claim.instanceId, "claim instance", 96);
+    requireString(claim.instanceName, "claim instance name", 80);
+    requireString(claim.placement, "claim placement", 32);
+    requireString(claim.cockpitPath, "claim cockpit path", 512);
+    requireString(claim.publicKeyPem, "claim public key", 2_048);
+    requireString(claim.publicKeyThumbprint, "claim thumbprint", 64);
+    requireString(claim.humanCodeDigest, "claim human code digest", 64);
+    requireString(claim.secretDigest, "claim secret digest", 64);
+    requireString(claim.state, "claim state", 16);
+    requireNullableString(claim.ownerAccountId, "claim owner account", 96);
+    requireTimestamp(claim.createdAt, "claim createdAt");
+    requireTimestamp(claim.expiresAt, "claim expiresAt");
+    requireNullableTimestamp(claim.acceptedAt, "claim acceptedAt");
+    requireNullableTimestamp(claim.exchangedAt, "claim exchangedAt");
+    if (claim.version !== null && (typeof claim.version !== "string" || claim.version.length > 64)) {
+      throw new Error("invalid Home claim version");
+    }
+    const nonceDigests = claim.exchangeNonceDigests as unknown[];
+    const accepted = claim.state === "accepted";
+    const relatedInstance = row.instances.find((item) => (
+      (item as Record<string, unknown>).id === claim.instanceId
+    )) as Record<string, unknown> | undefined;
+    if (claimIds.has(claim.id) || humanCodeDigests.has(claim.humanCodeDigest)
+        || !challengeIds.has(claim.challengeId)
+        || !new Set(["local", "recommended_cloud", "existing_server"]).has(claim.placement)
+        || !claim.cockpitPath.startsWith("/") || claim.cockpitPath.startsWith("//")
+        || !claim.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----")
+        || !/^[a-f0-9]{64}$/.test(claim.publicKeyThumbprint)
+        || !/^[a-f0-9]{64}$/.test(claim.humanCodeDigest)
+        || !/^[a-f0-9]{64}$/.test(claim.secretDigest)
+        || !new Set(["pending", "accepted", "expired"]).has(claim.state)
+        || !Number.isSafeInteger(claim.attempts) || Number(claim.attempts) < 0 || Number(claim.attempts) > 20
+        || !Array.isArray(nonceDigests) || nonceDigests.length > 16
+        || !nonceDigests.every((item) => typeof item === "string" && /^[a-f0-9]{64}$/.test(item))
+        || new Set(nonceDigests).size !== nonceDigests.length
+        || Date.parse(claim.createdAt) >= Date.parse(claim.expiresAt)
+        || (accepted !== (typeof claim.ownerAccountId === "string"))
+        || (accepted !== (typeof claim.acceptedAt === "string"))
+        || (accepted && (!relatedInstance
+          || relatedInstance.ownerAccountId !== claim.ownerAccountId
+          || relatedInstance.publicKeyThumbprint !== claim.publicKeyThumbprint))
+        || (!accepted && relatedInstance !== undefined)) {
+      throw new Error("invalid Home claim relation");
+    }
+    claimIds.add(claim.id);
+    humanCodeDigests.add(claim.humanCodeDigest);
+  }
+
   const eventIds = new Set<string>();
   const providerEventIds = new Set<string>();
   for (const event of row.billingEvents as Record<string, unknown>[]) {
@@ -319,6 +435,8 @@ function validate(document: unknown): OfficialHomeState {
     checkouts: row.checkouts,
     billingEvents: row.billingEvents,
     activations: row.activations,
+    claimChallenges: row.claimChallenges,
+    claims: row.claims,
   } as unknown as Omit<OfficialHomeState, "checksum">;
   if (!/^[a-f0-9]{64}$/.test(row.checksum) || checksumOf(unsigned) !== row.checksum) {
     throw new Error("Home state checksum mismatch");
@@ -330,6 +448,10 @@ function loadState(document: unknown): { readonly state: OfficialHomeState; read
   if (document && typeof document === "object" && !Array.isArray(document)
       && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V1) {
     return { state: validate(migrateV1(document as Record<string, unknown>)), migrated: true };
+  }
+  if (document && typeof document === "object" && !Array.isArray(document)
+      && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V2) {
+    return { state: validate(migrateV2(document as Record<string, unknown>)), migrated: true };
   }
   return { state: validate(document), migrated: false };
 }

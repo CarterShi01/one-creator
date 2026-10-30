@@ -99,6 +99,30 @@
 .co-home-footer span { margin-right: auto; font-weight: 700; }
 .co-home-footer a { color: inherit; }
 
+.co-claim-main { width: min(1240px, calc(100% - 48px)) !important; }
+.co-claim-review { display: grid; min-height: 570px; grid-template-columns: minmax(0, 1.05fr) minmax(420px, .95fr); border-bottom: 1px solid var(--co-rule); }
+.co-claim-review__copy { align-self: center; padding: 72px 72px 72px 0; }
+.co-claim-review__copy > span,
+.co-claim-confirm > span { color: var(--co-signal); font: 700 11px/1 "Red Hat Mono", monospace; letter-spacing: .13em; }
+.co-claim-review h1 { max-width: 700px; margin: 18px 0 24px; font: 520 clamp(50px, 5.5vw, 78px)/.97 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.05em; }
+.co-claim-review__copy > p { max-width: 590px; margin: 0; color: var(--co-graphite); font-size: 16px; line-height: 1.7; }
+.co-claim-confirm,
+.co-claim-status { align-self: stretch; padding: 70px 0 48px 48px; border-left: 1px solid var(--co-rule); background: rgb(255 255 255 / 44%); }
+.co-claim-confirm dl { margin: 28px 0 0; border-top: 1px solid var(--co-rule); }
+.co-claim-confirm dl > div { display: grid; min-height: 82px; grid-template-columns: 126px minmax(0, 1fr); align-content: center; border-bottom: 1px solid var(--co-rule); }
+.co-claim-confirm dt { color: var(--co-graphite); font: 700 10px/1.2 "Red Hat Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.co-claim-confirm dd { display: grid; gap: 5px; margin: 0; font: 630 18px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-claim-confirm dd small { color: var(--co-graphite); font: 400 11px/1.4 "Red Hat Text", system-ui, sans-serif; }
+.co-claim-confirm .co-claim-fingerprint { font-family: "Red Hat Mono", monospace; font-size: 14px; letter-spacing: .04em; }
+.co-claim-confirm footer { display: flex; align-items: center; justify-content: flex-end; gap: 20px; margin-top: 34px; }
+.co-claim-confirm footer > button:first-child { min-height: 44px; border: 0; color: var(--co-graphite); background: transparent; font-weight: 650; cursor: pointer; }
+.co-claim-confirm footer .co-home-primary-action { margin: 0; border: 0; cursor: pointer; }
+.co-claim-expiry { margin: 18px 0 0; color: var(--co-graphite); font: 500 10px/1.4 "Red Hat Mono", monospace; text-align: right; }
+.co-claim-status { display: grid; align-content: center; justify-items: start; }
+.co-claim-status strong { font: 600 30px/1.1 "Red Hat Display", system-ui, sans-serif; }
+.co-claim-status p { color: var(--co-graphite); line-height: 1.6; }
+.co-claim-status button { min-height: 44px; margin-top: 18px; padding: 0 16px; border: 1px solid var(--co-rule); background: transparent; font-weight: 650; }
+
 .co-upgrade-backdrop {
   width: 100%;
   max-width: none;
@@ -170,6 +194,11 @@
   .co-home-decision__intro { padding: 0 0 48px; }
   .co-home-decision__gate { grid-column: 1; padding-left: 0; }
   .co-home-footer { width: calc(100% - 32px); }
+  .co-claim-main { width: calc(100% - 32px) !important; }
+  .co-claim-review { min-height: 0; grid-template-columns: 1fr; }
+  .co-claim-review__copy { padding: 64px 0 48px; }
+  .co-claim-confirm,
+  .co-claim-status { padding: 44px 0; border-top: 1px solid var(--co-rule); border-left: 0; background: transparent; }
 }
 
 @media (max-width: 560px) {
@@ -181,6 +210,10 @@
   .co-placement-list li > span { padding-top: 5px; }
   .co-placement-list button { grid-column: 2; justify-self: start; }
   .co-home-admission section { min-height: calc(100dvh - 32px); align-content: center; padding: 32px 24px; }
+  .co-claim-review h1 { font-size: 44px; }
+  .co-claim-confirm dl > div { grid-template-columns: 105px minmax(0, 1fr); }
+  .co-claim-confirm footer { flex-direction: column-reverse; align-items: stretch; }
+  .co-claim-confirm footer button { justify-content: center; }
   .co-upgrade-sheet { padding: 28px 22px 24px; }
   .co-upgrade-copy { padding-top: 34px; }
   .co-upgrade-copy h2,

@@ -50,6 +50,16 @@ python3 deployment/contextoctopus.py owner-identity \
   --endpoint https://octopus.example.com \
   --owner-id founder --owner-email founder@example.com --owner-name Founder
 # owner-identity is plan-only unless --apply is explicit.
+python3 deployment/contextoctopus.py pair \
+  --instance-root /srv/contextoctopus \
+  --official-home https://oc.example.com \
+  --instance-name "My private brain" --apply
+# Open the returned /app#claim=... URL, sign in, and select Claim as Owner.
+python3 deployment/contextoctopus.py claim-status \
+  --instance-root /srv/contextoctopus \
+  --endpoint https://octopus.example.com --apply
+# Once claimed, this also preauthorizes the first private Owner and returns the
+# normal WorkOS login URL. Without --endpoint it stops at the reviewed binding.
 python3 deployment/contextoctopus.py diagnostics \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py handoff \
@@ -133,6 +143,18 @@ in the signed `oc-app` image, preauthorizes the Owner email, and returns the
 same WorkOS login entry used by every human. No local password or bootstrap
 secret is created. Account accepts the operation only while the authority has
 no users and permanently closes it after the first Owner is established.
+
+`pair` starts only after the Instance is ready. It creates an owner-only local
+Ed25519 identity, proves possession to official Home, and stores the one-time
+exchange secret only in mode-0600 Instance config. The returned browser URL
+puts the human code in a URL fragment, so it is not sent in the HTTP request or
+WorkOS return route. Home stores only keyed/digested forms of the short code,
+nonce, and claim secret. `claim-status` uses a new signed nonce on every poll;
+replay, another key, a second Account, expiry, or an already linked Instance
+fails closed. Once accepted it durably writes the non-secret binding before
+removing the local claim secret and returns the existing `owner-identity`
+inputs. These
+commands do not copy Project, Work, Expert, or Agent data into official Home.
 
 `diagnostics` produces a bounded support artifact from owned state. It includes
 release pointers, redacted Compose/probe status, disk headroom, configuration

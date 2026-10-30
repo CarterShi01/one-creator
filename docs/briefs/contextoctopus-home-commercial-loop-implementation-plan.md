@@ -2,7 +2,7 @@
 
 Status: active
 
-Date: 2026-10-30
+Date: 2026-10-31
 
 Language: English is authoritative
 
@@ -20,6 +20,24 @@ No slice may label the Personal installer public while
 `deployment/personal-runtime.json` remains blocked. The Home may expose an
 honest preview or the existing paired Instance, but it must not render an
 unavailable installation as Ready.
+
+## 1.1 Implemented evidence
+
+The following boundaries are implemented behind `OC_HOME_ENABLED=0` and are
+not a claim that the blocked Personal runtime is published:
+
+- Slice A: separate official/private sessions, durable schema-migrated Home
+  state, Account/Instance catalog projection, and preserved private SSO;
+- Slice B: `/app` Home, `/cockpit` private shell, existing Instance bridge,
+  custody boundary, responsive and accessibility evidence;
+- Slice C protocol: local Ed25519 key, proof-of-possession challenge, digest-only
+  short claim, Account acceptance, replay-resistant exchange, Deployment
+  `pair`/`claim-status`, and fragment-based Home review. Automatic invocation
+  from a public Personal installer remains blocked with Slice F;
+- Slice D official half: versioned catalog, preview checkout, provider-neutral
+  event, Instance-bound signed lease, failure/delay/cancel simulation, and Home
+  Purchased → Ready feedback. Private lease cache and paid Application-service
+  enforcement remain open.
 
 ## 2. Current-state inventory
 

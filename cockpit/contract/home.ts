@@ -1,5 +1,6 @@
 export const HOME_STATE_SCHEMA_V1 = "contextoctopus.home-state/1";
-export const HOME_STATE_SCHEMA = "contextoctopus.home-state/2";
+export const HOME_STATE_SCHEMA_V2 = "contextoctopus.home-state/2";
+export const HOME_STATE_SCHEMA = "contextoctopus.home-state/3";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
 
@@ -89,6 +90,17 @@ export interface HomeActivationView {
   readonly issued_at: string | null;
   readonly expires_at: string | null;
   readonly offline_grace_until: string | null;
+}
+
+export interface HomeClaimPreview {
+  readonly claim_id: string;
+  readonly instance_id: string;
+  readonly instance_name: string;
+  readonly placement: HomePlacement;
+  readonly version: string | null;
+  readonly key_fingerprint: string;
+  readonly expires_at: string;
+  readonly state: "pending" | "claimed";
 }
 
 export interface HomeView {

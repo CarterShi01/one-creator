@@ -1,4 +1,4 @@
-import type { HomeCatalogView, HomeCheckoutView, HomePlanId, HomeView } from "@oc/contract/home";
+import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomePlanId, HomeView } from "@oc/contract/home";
 
 export type HomeSessionView =
   | { readonly kind: "ready"; readonly home: HomeView }
@@ -14,6 +14,14 @@ async function checkoutJson(response: Response): Promise<HomeCheckoutView> {
     throw new Error(typeof body.detail === "string" ? body.detail : `Checkout returned HTTP ${response.status}.`);
   }
   return body as unknown as HomeCheckoutView;
+}
+
+async function claimJson(response: Response): Promise<HomeClaimPreview> {
+  const body = await json(response);
+  if (!response.ok) {
+    throw new Error(typeof body.detail === "string" ? body.detail : "This Instance claim is no longer available.");
+  }
+  return body as unknown as HomeClaimPreview;
 }
 
 export const homeApi = {
@@ -86,6 +94,24 @@ export const homeApi = {
       credentials: "same-origin",
       headers: { accept: "application/json", "content-type": "application/json" },
       body: "{}",
+    }));
+  },
+
+  async previewClaim(code: string): Promise<HomeClaimPreview> {
+    return claimJson(await fetch("/api/home/claims/preview", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ code }),
+    }));
+  },
+
+  async acceptClaim(code: string): Promise<HomeClaimPreview> {
+    return claimJson(await fetch("/api/home/claims/accept", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ code }),
     }));
   },
 };
