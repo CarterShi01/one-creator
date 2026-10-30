@@ -1,0 +1,449 @@
+# ContextOctopus Home and commercial loop — detailed design
+
+Status: accepted implementation target; current-state facts remain in `docs/design/`
+
+Date: 2026-10-30
+
+Language: English is authoritative
+
+Related baselines:
+
+- [Commercial packaging and private-instance activation](contextoctopus-commercial-packaging-and-entitlements.md)
+- [Unified entry and identity experience](contextoctopus-unified-entry-auth-experience.md)
+- [Private deployment execution plan](contextoctopus-private-deployment-execution-plan.md)
+- [Current instance deployment](../design/50-delivery/instance-deployment.md)
+
+## 1. Product decision
+
+ContextOctopus exposes only four durable product nouns:
+
+1. **Account** — the human identity restored through WorkOS;
+2. **Instance** — one privately operated ContextOctopus installation;
+3. **Plan** — Free, Personal Pro, or Enterprise;
+4. **Component** — Core, Projects, Work, or Expert Teams.
+
+Placement is not a fifth commercial noun. “This computer”, “New cloud server”,
+and “Existing server” are three ways to place the same Instance release. The
+user never chooses a special local, cloud, Free, or Enterprise binary.
+
+The first public SKU decision is deliberately small:
+
+```text
+Start Free
+   |
+   +-- need deeper personal automation or more personal Instances -> Personal Pro
+   |
+   +-- need people, policy, fleet, or governance -----------------> Enterprise
+```
+
+Components are selectable areas, not separate purchases in the first
+commercial release. Core is always present; Projects, Work, and Expert Teams
+start enabled and may be hidden later. Plan capabilities change the depth of a
+component without making the user's existing data disappear.
+
+## 2. One journey, two authorities
+
+The website, Home, and Cockpit are one perceived product journey but not one
+data authority:
+
+```text
+Public website
+      |
+      | one WorkOS sign-in
+      v
+Official Home ---------------- Account / Instance registry / Plan / billing
+      |
+      | short, audience-bound handoff
+      v
+Private Cockpit -------------- members / permissions / Projects / Work / Experts
+      |
+      | existing local OIDC bridge
+      v
+Omnigent --------------------- sessions / terminals / files / runtime ACL
+```
+
+The official service stores verified identity, Instance registration, coarse
+health, selected placement, Plan projection, and billing references. It must
+not store Project content, Work items, Expert definitions, Agent conversations,
+model keys, local roles, Project grants, device credentials, backups, or
+recovery material.
+
+The private Instance remains authoritative for member status, local role,
+Project access, browser-session revocation, device authorization, program
+credentials, and all work data. WorkOS proves identity; the Instance decides
+private access. WorkOS organization roles may administer an Enterprise Account
+later, but never replace local Project authorization.
+
+The two deployments never share a production database. The initial official
+Home may live in the existing public Panel process, behind an explicit
+repository interface and a dedicated persistent store. That is a deployment
+choice, not permission to read the private OC database.
+
+## 3. Identity and session model
+
+### 3.1 Current defect
+
+The current callback exchanges a WorkOS authorization code and immediately
+asks the one configured private OC App to issue an Account session. An identity
+that is not already admitted to that Instance is therefore rejected before it
+can have an official Account or install its own Instance. `/app` is consequently
+an admission gate for one deployment rather than a multi-user product Home.
+
+### 3.2 Target session chain
+
+One authentication event creates two independently bounded sessions when both
+are applicable:
+
+- an **official session**, available to every verified ContextOctopus Account;
+- a **private Instance session**, issued only after that Instance admits the
+  immutable WorkOS issuer/subject.
+
+They are not two account systems. The official Account is the stable product
+identity. A private account row is the local membership and authorization
+projection for that Account on one Instance.
+
+The WorkOS callback must:
+
+1. validate state, PKCE, redirect URI, verified email, and provider response;
+2. upsert the official Account by `(issuer, subject)` and normalized email;
+3. issue a random opaque official session; store only its digest server-side;
+4. optionally exchange the verified identity for a private session when a
+   target Instance was requested and admitted;
+5. return to a validated same-origin route;
+6. never turn `identity_not_linked` on one Instance into failure to sign in to
+   Home.
+
+Logout revokes the official session, clears every product cookie owned by the
+public edge, and redirects through the WorkOS session logout endpoint. Local
+Instance session revocation remains available to the Instance Owner.
+
+### 3.3 Invitations and Omnigent
+
+Invitation is retained as identity preauthorization, not as a local password
+or reusable invite-code login. An invite records the intended Enterprise
+Account, Instance, and local membership. The recipient authenticates through
+the same universal entry, reviews the destination, and accepts once.
+
+After private admission, the existing Cockpit OIDC provider continues to derive
+an Omnigent session from the local Account principal. Home must never mint an
+Omnigent identity directly and must not introduce a second Omnigent login.
+
+## 4. Official Home
+
+### 4.1 Route behavior
+
+`/app` becomes the official Home resolver:
+
+| Account state | Primary result |
+| --- | --- |
+| anonymous | redirect to universal sign-in, preserving the safe return route |
+| no Instance | one setup task with **Choose where to install** |
+| one Ready Instance | one dominant **Open Cockpit** action |
+| one incomplete Instance | resume the exact installation or claim step |
+| several Instances | compact recent-first switcher; no workspace ceremony |
+| outstanding invitation | review destination and accept or decline |
+
+The public homepage remains public after sign-in. It uses explicit **Sign in**
+or **Open app** actions and never surprises a returning user with an automatic
+redirect.
+
+`/cockpit` is the private operational shell for the currently selected
+Instance. In the present single-tunnel deployment it resolves to the one
+configured Instance; the API contract must already carry `instance_id` so
+another tunnel adapter can be added without changing Home.
+
+### 4.2 Home information hierarchy
+
+The default Home shows, in order:
+
+1. the single action that moves the Account forward;
+2. the primary Instance and its honest state;
+3. the current Plan and only the next relevant paid capability;
+4. secondary links for installation, components, billing, and account.
+
+Home does not show Project counts, task data, Agent transcripts, deployment
+logs, raw claims, license strings, scopes, or provider internals.
+
+### 4.3 Frontend design direction
+
+**Subject:** the private address book and launch surface for a durable work
+brain. **Audience:** an individual Agent user first; an enterprise operator
+later. **Single job:** continue to a healthy private Instance or finish the one
+step preventing that.
+
+Token direction:
+
+| Role | Token |
+| --- | --- |
+| canvas | `#f4f7fa` — quiet operational daylight |
+| ink | `#0b1117` — primary copy and action |
+| graphite | `#5c6974` — explanatory text |
+| rule | `#d7dee5` — structural separation |
+| signal | `#007b83` — ready, linked, private custody |
+| depth | `#4f46a5` — paid depth, used only in Plan context |
+
+Use Red Hat Display for the restrained page thesis, Red Hat Text for product
+copy, and Red Hat Mono for version, placement, and status evidence. These are
+already shipped by Cockpit and avoid a second font payload.
+
+The layout is an asymmetric custody sheet rather than a generic dashboard card
+grid:
+
+```text
++------------------------------------------------------------------+
+| ContextOctopus                         Account                 (?) |
++----------------------+-------------------------------------------+
+| HOME                 | Continue your private work                 |
+|                      |                                             |
+| Instance switcher    | +-----------------------------------------+ |
+| Plan & billing       | | PRIMARY INSTANCE                        | |
+| Account              | | name / placement / status               | |
+|                      | | [ Open Cockpit ]                        | |
+|                      | +-----------------------------------------+ |
+|                      | Official account  ·  Private work stays ↗  |
+|                      | Plan / one contextual next capability      |
++----------------------+-------------------------------------------+
+```
+
+The signature element is the **custody strip** below the primary Instance. It
+states which facts stay official and which work remains private, and points to
+the actual Instance address. It is structural information, not an octopus
+illustration or decorative telemetry.
+
+Motion is limited to one state transition: Installing → Claim → Ready. Reduced
+motion removes it. Keyboard focus, screen-reader status, 320 px width, error
+recovery, and high-contrast states are release requirements.
+
+Self-critique: a tile dashboard, dark developer console, gradient pricing
+hero, or octopus-arm visualization would be visually familiar but wrong. They
+would make the Home feel like infrastructure software and force equal visual
+weight onto actions that are not equally important. The custody sheet keeps
+the product's distinctive private-data promise while preserving one primary
+action.
+
+## 5. Placement and installation
+
+The anonymous placement page may explain all three choices. Authentication is
+required only when installation, claim, purchase, invite acceptance, or a
+paired Instance is involved.
+
+### 5.1 This computer
+
+Home produces one signed installer action appropriate for the detected OS. The
+installer runs doctor first, installs the immutable Personal release into an
+owned private root, generates the Instance key locally, and opens the claim URL.
+Windows uses the supported WSL2 route until a native lifecycle implementation
+meets the same ownership and recovery contract.
+
+### 5.2 New cloud server
+
+The first public path uses provider-hosted checkout. The user signs in to the
+provider, chooses region and the recommended size, and pays the provider
+directly. ContextOctopus receives no reusable cloud API token. The Marketplace
+image or cloud-init bridge prepares the same signed release and ends at the same
+claim protocol as the other placements.
+
+### 5.3 Existing server
+
+Home gives a copyable command and a review of required ports and storage. The
+doctor detects Docker/Compose versions, CPU, memory, disk, root ownership,
+Compose project collisions, ports, and existing workloads without mutation.
+ContextOctopus never prunes or restarts unrelated containers and does not take
+over an existing reverse proxy without an explicit reviewed step.
+
+### 5.4 Deployment versus Distribution
+
+Deployment owns the ContextOctopus Instance: release acquisition, install,
+first Owner, status, update, rollback, backup, restore, and diagnostics.
+
+Distribution starts only after `Instance Ready`. It connects an external Agent
+or MCP host to the already running Instance, manages only its owned bootstrap
+files and device credential, and cannot deploy OC App, Cockpit, Storage,
+Prefect, Omnigent Server, or a resident Agent.
+
+## 6. Instance claim protocol
+
+Every Instance generates an Ed25519 key pair locally. The private key is mode
+`0600`, never leaves the Instance, and is not part of backups unless the owner
+recovery contract explicitly includes it. The public key fingerprint is the
+stable installation identity.
+
+The protocol is:
+
+1. the installer submits Instance ID, public key, placement, product version,
+   and a proof-of-possession signature over a server nonce;
+2. Home creates a short-lived, single-use claim and returns a human code plus
+   same-origin claim URL;
+3. the signed-in user reviews Instance name, placement, version, and key
+   fingerprint, then selects **Claim as Owner**;
+4. Home binds the Account and Instance atomically and consumes the claim;
+5. the Instance exchanges its claim secret and a fresh signature for the
+   binding result and its Free activation lease;
+6. the private Account module authorizes that WorkOS issuer/subject as the
+   first Owner only while the private account authority is empty;
+7. retries return the same binding result; another Account cannot steal or
+   replace a consumed claim.
+
+The claim URL contains no reusable product session. Codes are hashed at rest,
+rate-limited, audience-bound, expire quickly, and are never logged. Unknown or
+expired claims do not reveal whether an Instance ID exists.
+
+## 7. Plan, Component, and activation
+
+### 7.1 Versioned catalog
+
+The server owns one versioned catalog. UI copy, API checks, tests, and future
+Stripe mapping consume that catalog rather than copying plan facts.
+
+Initial plans:
+
+- `free`: complete personal loop, one primary Instance, single-Agent baseline;
+- `personal_pro`: deeper automation, evaluation, scheduling, and published
+  limits for personal Instances/machines/Agents;
+- `enterprise`: members, fleet, policy, approvals, audit, SSO/SCIM, HA, and
+  contracted capacity.
+
+Initial components:
+
+- `core` — required;
+- `projects` — on;
+- `work` — on;
+- `expert_teams` — on.
+
+### 7.2 Mock billing
+
+Mock billing is a replaceable adapter, not a special product path. It is
+enabled only by explicit server configuration and is visibly labelled
+**Preview billing — no charge**.
+
+The interaction deliberately mirrors hosted checkout:
+
+1. the user requests a paid capability on a named Instance;
+2. Home creates an idempotent pending checkout bound to Account, Instance,
+   target Plan, catalog version, currency, and displayed amount;
+3. a separate confirmation screen shows exactly what will change;
+4. **Complete preview purchase** emits a provider-neutral `checkout.completed`
+   event;
+5. the billing projection consumes the event once, updates Plan state, and
+   issues a new activation lease;
+6. Home shows Purchased → Activating → Ready and returns to the original action.
+
+The browser never declares payment successful. Duplicate completion, replay,
+wrong Account, wrong Instance, stale catalog, and cancelled checkout all fail
+closed. A failure simulator covers payment failure, delayed completion,
+cancellation, renewal, expiration, and downgrade before Stripe is introduced.
+
+The future Stripe adapter creates Checkout/Portal sessions and translates
+verified webhook events into the same provider-neutral event contract. No
+private Instance code imports a Stripe SDK.
+
+### 7.3 Activation lease
+
+The official service signs a short-lived lease bound to the Instance public key:
+
+```text
+schema_version / issuer / lease_id / key_id
+account_or_organization_id / instance_id / public_key_thumbprint
+plan_id / catalog_version / capability_grants
+issued_at / not_before / expires_at / offline_grace_until
+```
+
+The Instance validates signature, issuer, audience, schema, time window, key
+binding, and catalog compatibility locally. The last valid lease is cached in
+private storage. Free is compiled into the product and requires no lease.
+
+Paid checks exist in Application services as well as the UI. Loss or expiry of
+a lease never removes data or disables read, export, backup, restore,
+diagnostics, update, or Free operations. Paid-only mutations become unavailable
+with a precise reason; existing results remain visible. Contracted air-gapped
+Enterprise uses the same signed lease in an offline delivery form.
+
+## 8. API surface
+
+The first official surface is intentionally narrow:
+
+```text
+GET    /api/home
+GET    /api/home/catalog
+POST   /api/home/installations
+GET    /api/home/installations/:id
+POST   /api/home/claims/:code/accept
+GET    /api/home/instances/:id
+PATCH  /api/home/instances/:id/components
+POST   /api/home/checkouts
+GET    /api/home/checkouts/:id
+POST   /api/home/checkouts/:id/complete-preview
+POST   /api/home/checkouts/:id/cancel
+GET    /api/home/instances/:id/activation
+```
+
+Installer and Instance exchange endpoints are separate from browser endpoints,
+accept Instance proof rather than browser cookies, and use narrower rate and
+body limits. Mutation responses carry stable idempotency receipts.
+
+Home APIs never proxy arbitrary URLs from the registry. The initial adapter
+supports the configured private Instance only; future adapters resolve a
+reviewed connection descriptor and must prevent SSRF, credential-bearing URLs,
+private-address confusion, and cross-tenant tunnel reuse.
+
+## 9. State and failure semantics
+
+Home exposes installation state independently from activation and health:
+
+```text
+installation: not_started -> preparing -> waiting_for_claim -> ready
+                                      \-> needs_attention
+health:       ready <-> offline; ready -> updating -> ready
+activation:   free -> purchased -> activating -> ready
+                                      \-> needs_attention
+```
+
+A healthy Free Instance is **Ready**, never “unlicensed”. Health cannot be
+green because payment succeeded, and payment cannot be green because a
+container started.
+
+Every error gives one next action. A refresh resumes from persisted state.
+Unknown completion never creates a second checkout or claim. Official-service
+outage does not stop an already activated private Instance during its bounded
+offline window.
+
+## 10. Security and privacy invariants
+
+- verified WorkOS issuer/subject is the Account identity key; email is a
+  verified contact and matching aid, not a mutable authorization key;
+- official and private session cookies have different names and audiences;
+- all return URLs are same-origin allow-listed;
+- session, claim, checkout, and pairing tokens are random and stored as digests;
+- mutations are CSRF-resistant through SameSite cookies plus same-origin and
+  explicit JSON request checks;
+- Instance private keys and activation signing keys never share storage;
+- activation signing supports key rotation through `key_id` and overlapping
+  public verification keys;
+- logs and diagnostics contain IDs and state, never raw tokens, private work,
+  email message bodies, or model credentials;
+- mock billing cannot be enabled accidentally and cannot call a live payment
+  provider;
+- Free behavior is embedded and cannot be remotely killed;
+- the official store has backup, migration, integrity, and restore tests before
+  it becomes the source of commercial truth.
+
+## 11. Acceptance journeys
+
+Release claims require executable evidence for all of the following:
+
+1. a new verified Account signs in without prior admission to the founder's
+   Instance and reaches Home;
+2. the same Account resumes an interrupted placement flow;
+3. a claim cannot be stolen, replayed, or accepted after expiry;
+4. the claimed Owner enters Cockpit without creating another password;
+5. an invited member enters the same Instance but retains local permissions;
+6. Cockpit enters Omnigent without another login;
+7. preview checkout success activates the selected Instance and retries the
+   original paid action;
+8. failed/cancelled/delayed/replayed checkout does not activate anything;
+9. lease expiry retains Free, read, export, backup, restore, diagnostics, and
+   update behavior;
+10. all three placements produce the same release identity and claim contract;
+11. Distribution connects one external Agent only after Instance Ready;
+12. official storage inspection proves it contains no private work payload.
+

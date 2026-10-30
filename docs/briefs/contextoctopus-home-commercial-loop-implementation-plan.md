@@ -1,0 +1,262 @@
+# ContextOctopus Home and commercial loop — implementation plan
+
+Status: active
+
+Date: 2026-10-30
+
+Language: English is authoritative
+
+Target design:
+[ContextOctopus Home and commercial loop](contextoctopus-home-commercial-loop-detailed-design.md)
+
+## 1. Delivery rule
+
+The work is delivered as reviewable vertical slices. A green unit test or a
+static mock is not a stopping condition. Each slice must preserve the current
+invitation, private authorization, program/device credentials, session
+revocation, and Cockpit-to-Omnigent OIDC behavior.
+
+No slice may label the Personal installer public while
+`deployment/personal-runtime.json` remains blocked. The Home may expose an
+honest preview or the existing paired Instance, but it must not render an
+unavailable installation as Ready.
+
+## 2. Current-state inventory
+
+### Reusable
+
+- professional public website and an explicit `/app` entry;
+- WorkOS AuthKit authorization-code + PKCE integration;
+- private Account identity assertion and passwordless local session;
+- email invitation/preauthorization, member lifecycle, Project permissions,
+  session revocation, device authorization, and program credentials;
+- Cockpit OIDC provider for Omnigent;
+- three placement plans, doctor, immutable release model, bounded acquisition,
+  install/update/rollback, backup/restore contracts, diagnostics, and Agent
+  handoff in `deployment/`;
+- Distribution as a separate external-Agent connection lifecycle;
+- React/PatternFly Cockpit shell and real Playwright release gates.
+
+### Structural gaps
+
+- WorkOS sign-in is coupled to admission on the one configured private
+  Instance; arbitrary verified users cannot obtain an official Account;
+- `/app` is the private Cockpit, not Home or an Instance resolver;
+- no official Account/Instance store, claim protocol, or Instance switcher;
+- no versioned Plan/Component catalog or backend capability projection;
+- no checkout, billing event, activation signer, lease verifier, or safe
+  downgrade behavior;
+- placement is a static explanatory page and the Personal release remains
+  blocked by the machine-readable runtime gate;
+- the public Panel has no dedicated persistent official state volume;
+- component selection has several internal meanings and no small product API.
+
+## 3. Slice plan
+
+### Slice A — contracts, storage, and official session
+
+Deliver:
+
+- provider-neutral Account, Instance, Plan, Component, Installation, Claim,
+  Checkout, and Activation TypeScript contracts;
+- a dedicated official repository interface and durable adapter with atomic
+  writes, restrictive permissions, schema validation, migration version, and
+  deterministic backup/restore fixture;
+- opaque official sessions stored as digests and a separate cookie audience;
+- WorkOS callback that always creates/restores the official Account, while
+  private Instance admission is optional and independently reported;
+- `/api/home`, catalog, logout revocation, body/origin/return-route guards;
+- no private business fields in the official schema.
+
+Gates:
+
+- new identity without local admission reaches Home;
+- admitted identity still obtains a private session;
+- invitation and Omnigent session tests remain green;
+- duplicate email/subject, logout, expiry, restart, corrupt state, concurrent
+  mutations, and fail-closed persistence tests pass.
+
+### Slice B — Home experience and existing Instance bridge
+
+Deliver:
+
+- `/app` Home application and `/cockpit` private operational shell;
+- no-Instance, one-Instance, multiple-Instance, offline, incomplete, and
+  invitation states;
+- custody strip, primary Instance action, compact switcher, Plan summary, and
+  account menu;
+- configured existing Instance can be claimed/bootstrap-bound without exposing
+  its backend URL or token;
+- safe return to the requested Cockpit route after private admission;
+- responsive, keyboard, reduced-motion, loading, empty, and error states.
+
+Gates:
+
+- component, query, and route unit tests;
+- Playwright desktop/mobile/a11y journeys;
+- browser screenshots reviewed at anonymous, empty Home, Ready Home, offline,
+  and Cockpit handoff states;
+- direct private API remains inaccessible without the local session.
+
+### Slice C — Instance key and claim
+
+Deliver:
+
+- local Ed25519 Instance key generation and restrictive storage;
+- proof-of-possession registration, hashed short claim, expiry, rate limits,
+  atomic Owner binding, idempotent Instance exchange, and audit receipt;
+- Deployment CLI `pair`/`claim-status` operations and a first-run browser URL;
+- private Account first-Owner authorization only against an empty authority;
+- Home claim review and completion screens.
+
+Gates:
+
+- happy path plus wrong key, wrong code, replay, expired, already claimed,
+  second owner, interrupted exchange, rotated session, and concurrent accept;
+- raw claim secret absent from state, diagnostics, receipts, and logs;
+- local/existing/cloud fixture plans resolve to the same protocol.
+
+### Slice D — catalog, mock checkout, and activation
+
+Deliver:
+
+- one versioned Plan/Component/capability catalog;
+- visible preview-billing adapter, pending checkout, idempotent complete/cancel,
+  provider-neutral billing events, and deterministic failure simulation;
+- Ed25519 activation signing with key IDs and public-key rotation;
+- Instance-bound lease verifier, private cache, offline grace, Free fallback,
+  and redacted activation status;
+- contextual upgrade dialog and Purchased → Activating → Ready feedback;
+- at least one real paid Application-service operation is gated server-side and
+  retried after preview activation.
+
+Gates:
+
+- success, failure, cancellation, duplicate event, stale catalog, wrong
+  Account/Instance, lease tamper, key mismatch, clock boundaries, offline
+  grace, expiry, and downgrade;
+- browser cannot mutate Plan state directly;
+- expiry never blocks Free/read/export/backup/restore/doctor/update;
+- Stripe replacement contract documented and tested with recorded neutral
+  fixtures, without importing Stripe into private code.
+
+### Slice E — component preference without SKU explosion
+
+Deliver:
+
+- Core immutable-on and Projects/Work/Expert Teams visible-on defaults;
+- Account-per-Instance component preferences in official metadata;
+- Home and Cockpit navigation consume the same projection;
+- disabled component is hidden, not deleted; deep links explain how to re-enable;
+- plan capability depth is independent from component visibility.
+
+Gates:
+
+- unknown component, Core disable, stale revision, concurrent update, deep link,
+  and downgrade retain data and fail honestly.
+
+### Slice F — self-service Free placement closure
+
+Deliver in the existing Deployment order, without weakening its current gates:
+
+1. repo-less immutable OC App image and locked Contexture dependency;
+2. optional unavailable adapters for Prefect/Omnigent/provider depth;
+3. same-instance Cockpit edge with local loopback and remote HTTPS profiles;
+4. empty owned-storage activation and first Owner claim integration;
+5. digest-pinned Kanboard and private OpenViking configuration;
+6. writer maintenance adapter and restore business probes/cutover;
+7. multi-architecture release, SBOM, provenance, fixed-workflow Sigstore bundle;
+8. public bounded installer and first-boot service;
+9. identical three-placement install/claim/connect/restart/backup/restore/update
+   drills.
+
+Until all nine gates pass, Home displays the exact blocker and a safe action; it
+does not claim a new user can finish installation.
+
+### Slice G — deployment and release acceptance
+
+Deliver:
+
+- migration and backup of official Home state before deployment;
+- public edge state volume, health, diagnostics, and rollback runbook;
+- staging WorkOS + preview billing E2E, then production WorkOS configuration;
+- production deploy with database/official-state backups and container health;
+- real browser review from website through Home, preview checkout, activation,
+  Cockpit, and Omnigent SSO;
+- remote `master` commits at every independently green boundary.
+
+## 4. Proposed code ownership
+
+```text
+cockpit/contract/home.ts                 neutral browser/server contracts
+cockpit/panel/src/home/catalog.ts        versioned Plan/Component facts
+cockpit/panel/src/home/domain.ts         state transitions and invariants
+cockpit/panel/src/home/repository.ts     official-state port
+cockpit/panel/src/home/file-store.ts     first durable adapter
+cockpit/panel/src/home/session.ts        official opaque sessions
+cockpit/panel/src/home/http.ts           narrow Home routes
+cockpit/panel/src/home/activation.ts     signing adapter boundary
+cockpit/web-next/src/home/               Home route, state, and views
+deployment/pairing.py                    Instance key and claim client
+oc_app/modules/commercial/               private catalog/lease/gates
+```
+
+The first store adapter is acceptable only behind the repository port, with a
+single-process writer lock, atomic replacement, fsync, mode checks, checksum,
+schema migration, backup, and corruption tests. Before horizontally scaling
+the official service, replace it with a transactional database adapter without
+changing domain or HTTP contracts.
+
+## 5. Verification matrix
+
+| Layer | Required evidence |
+| --- | --- |
+| domain | pure transition tests and catalog golden fixture |
+| store | migration, restart, corruption, atomic failure, mode, backup/restore |
+| HTTP | authentication, authorization, CSRF/origin, body bounds, idempotency |
+| identity | new Account, admitted Account, invite, logout, revocation |
+| activation | signature, key binding, time, grace, downgrade, key rotation |
+| frontend | unit, route, mobile, keyboard, axe, loading/error/empty |
+| deployment | three target plans plus clean-host and coexistence drills |
+| system | website → login → Home → claim → checkout → Cockpit → Omnigent |
+| production | backup, migration, health, smoke, browser review, rollback proof |
+
+No test may be weakened or a fixture rewritten merely to turn a gate green.
+Failures from unrelated existing surfaces are recorded separately, while every
+new contract must have a focused executable oracle.
+
+## 6. Rollout and rollback
+
+1. ship the official store and dual-session callback behind
+   `OC_HOME_ENABLED=0`;
+2. migrate the existing founder identity and configured Instance into a
+   reviewed bootstrap binding;
+3. enable Home for internal Accounts; keep `/cockpit` directly available;
+4. enable preview billing only with `OC_BILLING_PROVIDER=preview` and a visible
+   non-charge banner;
+5. validate production state backup and restore;
+6. make `/app` canonical after browser and invitation acceptance gates pass;
+7. retain one release rollback while keeping additive official-state schema
+   backward readable;
+8. remove the feature flag only after the Free self-service release gate is
+   executable.
+
+Rollback restores the previous public application release and official state
+backup. It never rolls back or deletes private Instance data. A Plan projection
+failure falls back to the embedded Free baseline rather than denying private
+work.
+
+## 7. Completion definition
+
+This Goal is complete only when:
+
+- the natural-user Free loop is executable without operator intervention;
+- preview payment visibly and securely activates one real paid capability;
+- invitations, private authorization, device/program credentials, session
+  revocation, and Omnigent SSO still pass;
+- all three placements install the same signed Personal release or a single
+  irreducible external publication blocker is proven after every independent
+  software slice is complete;
+- public production is deployed, inspected in a real browser, recoverable from
+  backup, and the exact green commits are on remote `master`.
+
