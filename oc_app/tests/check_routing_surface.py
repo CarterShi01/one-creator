@@ -32,7 +32,13 @@ ROUTING_DESCRIPTIONS = {
     "resident": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
 }
 
-EXPECTED_COUNTS = {"role": 82, "skill": 63, "tool": 368}
+EXPECTED_COUNTS = {"role": 82, "skill": 63, "tool": 365}
+RETIRED_PASSWORD_TOOLS = frozenset({
+    "account/authenticate-account",
+    "account/invite-account",
+    "account/issue-password-reset",
+    "account/pending-password-resets",
+})
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 REPO = Path(__file__).resolve().parents[2]
 HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"
@@ -82,6 +88,13 @@ async def check() -> None:
                 for kind in EXPECTED_COUNTS
             }
             assert counts == EXPECTED_COUNTS
+            visible_tools = {
+                ref
+                for ref, node in compiled.index.walk()
+                if node.kind == "tool" and compiled.disclosure.model_can_see(ref)
+            }
+            assert "account/invite-identity-account" in visible_tools
+            assert visible_tools.isdisjoint(RETIRED_PASSWORD_TOOLS)
 
             instructions = compiled.server().build().instructions
             assert len(instructions) <= INSTRUCTIONS_LIMIT
