@@ -37,11 +37,13 @@ python3 deployment/contextoctopus.py rollback \
 python3 deployment/contextoctopus.py backup \
   --instance-root /srv/contextoctopus \
   --recovery-config /absolute/path/to/recovery-config.json
+# Backup is plan-only unless --apply is explicit. Personal apply stops and
+# proves all five services clean before capture, then resumes them afterward.
 python3 deployment/contextoctopus.py restore \
   --instance-root /srv/contextoctopus \
   --recovery-config /absolute/path/to/recovery-config.json \
   --backup-evidence /srv/contextoctopus/state/receipts/backup-<operation>.json
-# Restore is plan-only unless --apply is explicit. Backup apply remains gated.
+# Restore is plan-only unless --apply is explicit.
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
@@ -123,11 +125,13 @@ before swapping pointers. If it fails, it restarts and probes the current
 release and leaves pointers unchanged. It never claims to restore data; a
 data-format change must use verified isolated restore instead.
 
-`backup` now exposes the current release's exact owner plan and validates the
-owner-only recovery config plus the fixed recovery recipes. Its apply gate is
-deliberately closed until the Personal runtime supplies a compiled adapter that
-can prove every writer is paused and drained; the CLI does not turn a checkbox
-into source-stopped evidence. `restore` accepts only the resulting
+`backup` exposes the current release's exact owner plan and validates the
+owner-only recovery config plus the fixed recovery recipes. For the closed
+five-service Personal release, `--apply` invokes the compiled Compose adapter:
+it verifies the exact service set, requires every stopped container to report
+ExitCode 0 before capture, and restores all services through `up --wait` even
+after a failed capture. Other runtime shapes remain gated; the CLI never turns
+a checkbox into source-stopped evidence. `restore` accepts only the resulting
 instance-and-release-bound evidence. It is dry-first and `--apply` can restore
 each owner into a new private isolated directory through fixed trusted argv.
 Even a green restore does not overwrite live data, start services or permit
@@ -236,8 +240,10 @@ adapter to return exact pause-and-drain evidence, invokes only fixed
 `ops/recovery` argv, performs a separate decrypted owner verification for every
 release owner, explicitly resumes writers, and only then persists product
 evidence. A failed owner check or failed resume never writes the green receipt.
-The public backup action stays gated until the Personal runtime implements that
-writer adapter; a UI checkbox cannot substitute for actual drain evidence.
+`deployment/personal_maintenance.py` is that adapter for the exact Personal
+service set; an unknown service, duplicate/missing container, non-zero exit,
+unhealthy resume, or untrusted Docker path fails closed. A UI checkbox cannot
+substitute for this observed drain evidence.
 Failed capture, owner verification, pause or resume writes a redacted
 `backup-attempt` receipt with `update_evidence: false`; this both prevents a
 blind operation-ID replay and keeps failure evidence from unlocking update.

@@ -60,6 +60,7 @@ from deployment.ingress import INGRESS_PLAN_SCHEMA, existing_ingress_plan
 from deployment.instance import (
     InstanceError,
     initialize_instance,
+    inspect_instance,
     maintenance_lock,
     rollback_release,
     switch_release,
@@ -112,6 +113,11 @@ from deployment.personal_first_run import (
     prepare_personal_runtime,
 )
 from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
+from deployment.personal_maintenance import (
+    PERSONAL_SERVICES,
+    PersonalMaintenanceError,
+    personal_writer_maintenance,
+)
 from deployment.personal_runtime import (
     RUNTIME_SELECTION_SCHEMA,
     RuntimeSelectionError,
@@ -1909,6 +1915,103 @@ def main() -> int:
             )
             assert retried["ok"] is True
             assert load_personal_secrets(retry_placement.instance_root) == retry_secrets
+            maintenance_instance = inspect_instance(personal_placement.instance_root)
+            maintenance_calls = []
+            maintenance_phase = ["running"]
+
+            def maintenance_runner(command, cwd):
+                maintenance_calls.append((tuple(command), cwd))
+                if command[-2:] == ("config", "--services"):
+                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                if "stop" in command:
+                    maintenance_phase[0] = "stopped"
+                    return _done(command)
+                if "up" in command:
+                    maintenance_phase[0] = "running"
+                    return _done(command)
+                if command[-4:] == ("ps", "--all", "--format", "json"):
+                    if maintenance_phase[0] == "stopped":
+                        rows = [
+                            {"Service": service, "State": "exited", "ExitCode": 0}
+                            for service in PERSONAL_SERVICES
+                        ]
+                    else:
+                        rows = [
+                            {"Service": service, "State": "running", "Health": (
+                                "" if service == "edge" else "healthy"
+                            )}
+                            for service in PERSONAL_SERVICES
+                        ]
+                    return _done(
+                        command,
+                        stdout="\n".join(json.dumps(row) for row in rows),
+                    )
+                raise AssertionError(command)
+
+            paused = personal_writer_maintenance(
+                "enter",
+                maintenance_instance,
+                personal_release,
+                "b" * 32,
+                instance_root=personal_placement.instance_root,
+                docker=docker,
+                runner=maintenance_runner,
+            )
+            assert paused["schema"] == WRITER_MAINTENANCE_SCHEMA
+            assert paused["state"] == "paused-and-drained"
+            assert paused["owners"] == list(personal_release.recovery_owners)
+            resumed = personal_writer_maintenance(
+                "exit",
+                maintenance_instance,
+                personal_release,
+                "b" * 32,
+                instance_root=personal_placement.instance_root,
+                docker=docker,
+                runner=maintenance_runner,
+            )
+            assert resumed["state"] == "resumed"
+            assert any(
+                command[-8:] == (
+                    "stop", "--timeout", "60", "edge", "panel", "oc-app", "kanboard",
+                    "openviking",
+                )
+                for command, _ in maintenance_calls
+            )
+            assert any(
+                command[-5:] == ("up", "--detach", "--wait", "--wait-timeout", "180")
+                for command, _ in maintenance_calls
+            )
+
+            def unclean_stop_runner(command, cwd):
+                if command[-2:] == ("config", "--services"):
+                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                if "stop" in command:
+                    return _done(command)
+                if command[-4:] == ("ps", "--all", "--format", "json"):
+                    return _done(command, stdout=json.dumps([
+                        {
+                            "Service": service,
+                            "State": "exited",
+                            "ExitCode": 137 if service == "openviking" else 0,
+                        }
+                        for service in PERSONAL_SERVICES
+                    ]))
+                raise AssertionError(command)
+
+            try:
+                personal_writer_maintenance(
+                    "enter",
+                    maintenance_instance,
+                    personal_release,
+                    "c" * 32,
+                    instance_root=personal_placement.instance_root,
+                    docker=docker,
+                    runner=unclean_stop_runner,
+                )
+            except PersonalMaintenanceError as error:
+                assert str(error) == "writers-not-paused-and-drained"
+            else:
+                raise AssertionError("unclean writer exit was reported drained")
             status = instance_status(
                 local.instance_root,
                 docker=docker,
@@ -3015,6 +3118,28 @@ def main() -> int:
                 assert emitted["blockers"] == [
                     "trusted-writer-maintenance-unavailable",
                 ]
+            with mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch(
+                "deployment.contextoctopus.execute_backup",
+                return_value={
+                    "schema": BACKUP_EVIDENCE_SCHEMA,
+                    "ok": True,
+                    "operation_id": "d" * 32,
+                },
+            ) as cli_backup, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "backup",
+                    "--instance-root", str(personal_placement.instance_root),
+                    "--recovery-config", str(recovery_config),
+                    "--apply",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == BACKUP_EVIDENCE_SCHEMA
+                assert emitted["ok"] is True
+                assert cli_backup.call_args.kwargs["apply"] is True
+                assert callable(cli_backup.call_args.kwargs["maintenance"])
             with mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
                     "restore",

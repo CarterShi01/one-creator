@@ -365,6 +365,24 @@ or release hook executes. A runtime failure brings the Compose project down
 without deleting owned data. Update and rollback re-derive signed image inputs
 while retaining the provisioned Instance state.
 
+### 5.8 Personal backup maintenance boundary
+
+Backup is a Deployment lifecycle operation, not a Home capability and not a
+Distribution concern. For the closed Personal runtime, Deployment verifies the
+effective Compose service set is exactly edge, Panel, OC App, Kanboard and
+OpenViking. It then stops all five under the Instance maintenance lock and
+requires one `exited`/ExitCode-0 observation per service before any recovery
+recipe runs. This is the pause-and-drain proof; a UI flag is not evidence.
+
+Capture and decrypted verification continue while the services are stopped.
+Every completion path attempts the exact-stack resume through `up --wait`; the
+operation is green only after all five are running and healthy. Unknown,
+additional or duplicate services, a forced/non-zero exit, malformed Compose
+output and an unhealthy resume all fail closed. A failed backup can retain a
+redacted attempt receipt, but can never unlock update. Restored bytes remain in
+an isolated target until separate business probes and explicit cutover are
+implemented.
+
 ## 6. Instance claim protocol
 
 Every Instance generates an Ed25519 key pair locally. The private key is mode

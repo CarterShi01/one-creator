@@ -1,0 +1,187 @@
+"""Pause and resume every writer in the closed Personal Compose runtime."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from deployment.backup import WRITER_MAINTENANCE_SCHEMA
+from deployment.compose import command_prefix
+from deployment.docker_environment import local_docker_environment
+from deployment.release import Release
+
+PERSONAL_SERVICES = ("edge", "panel", "oc-app", "kanboard", "openviking")
+PERSONAL_IMAGE_NAMES = frozenset(PERSONAL_SERVICES)
+_OPERATION_ID = re.compile(r"[0-9a-f]{32}")
+_MAX_OUTPUT_BYTES = 64 * 1024
+
+Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
+
+
+class PersonalMaintenanceError(RuntimeError):
+    """The runtime cannot prove a closed, clean writer maintenance window."""
+
+
+def _run(command: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        list(command),
+        cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        env=local_docker_environment(),
+    )
+
+
+def _invoke(
+    runner: Runner,
+    command: Sequence[str],
+    cwd: Path,
+    failure: str,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        result = runner(command, cwd)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise PersonalMaintenanceError(failure) from error
+    if (
+        result.returncode != 0
+        or len(result.stdout.encode(errors="replace")) > _MAX_OUTPUT_BYTES
+        or len(result.stderr.encode(errors="replace")) > _MAX_OUTPUT_BYTES
+    ):
+        raise PersonalMaintenanceError(failure)
+    return result
+
+
+def _rows(value: str) -> list[dict[str, Any]]:
+    try:
+        document = json.loads(value)
+        rows = document if isinstance(document, list) else [document]
+    except json.JSONDecodeError:
+        try:
+            rows = [json.loads(line) for line in value.splitlines() if line.strip()]
+        except json.JSONDecodeError as error:
+            raise PersonalMaintenanceError("compose-status-invalid") from error
+    if not rows or not all(isinstance(row, dict) for row in rows):
+        raise PersonalMaintenanceError("compose-status-invalid")
+    return rows
+
+
+def _service(row: dict[str, Any]) -> str:
+    return str(row.get("Service") or row.get("service") or "")
+
+
+def _validate_services(
+    prefix: tuple[str, ...],
+    release: Release,
+    runner: Runner,
+) -> None:
+    result = _invoke(
+        runner,
+        (*prefix, "config", "--services"),
+        release.root,
+        "compose-service-contract-unavailable",
+    )
+    services = tuple(line.strip() for line in result.stdout.splitlines() if line.strip())
+    if len(services) != len(set(services)) or set(services) != set(PERSONAL_SERVICES):
+        raise PersonalMaintenanceError("compose-service-contract-mismatch")
+
+
+def _stopped_cleanly(rows: list[dict[str, Any]]) -> bool:
+    services = [_service(row) for row in rows]
+    if len(services) != len(PERSONAL_SERVICES) or set(services) != set(PERSONAL_SERVICES):
+        return False
+    for row in rows:
+        state = str(row.get("State") or row.get("state") or "").lower()
+        exit_code = row.get("ExitCode", row.get("exit_code"))
+        if state != "exited" or type(exit_code) is not int or exit_code != 0:
+            return False
+    return True
+
+
+def _running_ready(rows: list[dict[str, Any]]) -> bool:
+    services = [_service(row) for row in rows]
+    if len(services) != len(PERSONAL_SERVICES) or set(services) != set(PERSONAL_SERVICES):
+        return False
+    for row in rows:
+        state = str(row.get("State") or row.get("state") or "").lower()
+        health = str(row.get("Health") or row.get("health") or "").lower()
+        if state != "running" or health not in {"", "healthy"}:
+            return False
+    return True
+
+
+def personal_writer_maintenance(
+    action: str,
+    instance: dict[str, Any],
+    release: Release,
+    operation_id: str,
+    *,
+    instance_root: Path,
+    docker: Path,
+    runner: Runner = _run,
+) -> dict[str, Any]:
+    """Stop every Personal process cleanly, or resume the exact closed stack."""
+    if action not in {"enter", "exit"}:
+        raise PersonalMaintenanceError("writer-maintenance-action-invalid")
+    if not _OPERATION_ID.fullmatch(operation_id):
+        raise PersonalMaintenanceError("writer-maintenance-operation-invalid")
+    if not (
+        instance_root.is_absolute()
+        and docker.is_absolute()
+        and docker.is_file()
+        and os.access(docker, os.X_OK)
+        and {image.get("name") for image in release.images} == PERSONAL_IMAGE_NAMES
+        and instance.get("current_release_id") == release.release_id
+        and isinstance(instance.get("instance_id"), str)
+    ):
+        raise PersonalMaintenanceError("writer-maintenance-boundary-invalid")
+
+    prefix = command_prefix(docker, instance_root, release)
+    _validate_services(prefix, release, runner)
+    if action == "enter":
+        _invoke(
+            runner,
+            (*prefix, "stop", "--timeout", "60", *PERSONAL_SERVICES),
+            release.root,
+            "writers-stop-failed",
+        )
+        status = _invoke(
+            runner,
+            (*prefix, "ps", "--all", "--format", "json"),
+            release.root,
+            "writers-stop-observation-failed",
+        )
+        if not _stopped_cleanly(_rows(status.stdout)):
+            raise PersonalMaintenanceError("writers-not-paused-and-drained")
+        state = "paused-and-drained"
+    else:
+        _invoke(
+            runner,
+            (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
+            release.root,
+            "writers-resume-failed",
+        )
+        status = _invoke(
+            runner,
+            (*prefix, "ps", "--all", "--format", "json"),
+            release.root,
+            "writers-resume-observation-failed",
+        )
+        if not _running_ready(_rows(status.stdout)):
+            raise PersonalMaintenanceError("writers-not-resumed")
+        state = "resumed"
+
+    return {
+        "schema": WRITER_MAINTENANCE_SCHEMA,
+        "instance_id": instance["instance_id"],
+        "release_id": release.release_id,
+        "operation_id": operation_id,
+        "state": state,
+        "owners": list(release.recovery_owners),
+    }

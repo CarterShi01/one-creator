@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import json
 import os
 import secrets
@@ -27,8 +28,13 @@ from deployment.acquire import (
     acquire_release_url,
     plan_release_acquisition,
 )
-from deployment.backup import BackupError, backup_plan
-from deployment.config import ConfigError, load_config, write_private_config
+from deployment.backup import BackupError, backup_plan, execute_backup
+from deployment.config import (
+    ConfigError,
+    is_full_personal_release,
+    load_config,
+    write_private_config,
+)
 from deployment.diagnostics import diagnostics_report
 from deployment.doctor import run_doctor
 from deployment.executor import InstallError, execute_install
@@ -56,6 +62,7 @@ from deployment.pairing import (
     pair_instance,
     refresh_activation,
 )
+from deployment.personal_maintenance import personal_writer_maintenance
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import Release, ReleaseError, load_release, rejected_inspection
@@ -411,7 +418,40 @@ def main(argv: list[str] | None = None) -> int:
         if args.recovery_config is None:
             parser.error("backup requires --recovery-config")
         try:
-            document = backup_plan(instance_root, args.recovery_config, ROOT)
+            instance = inspect_instance(instance_root)
+            current_id = instance.get("current_release_id")
+            if not isinstance(current_id, str):
+                raise BackupError("current-release-unavailable")
+            current_release = load_release(instance_root / "releases" / current_id)
+            docker_name = shutil.which("docker")
+            writer_maintenance_available = (
+                docker_name is not None and is_full_personal_release(current_release)
+            )
+            document = backup_plan(
+                instance_root,
+                args.recovery_config,
+                ROOT,
+                writer_maintenance_available=writer_maintenance_available,
+            )
+            if args.apply and document["allowed"]:
+                if docker_name is None:
+                    raise BackupError("docker-unavailable")
+                verified_at = datetime.datetime.now(datetime.UTC).isoformat().replace(
+                    "+00:00", "Z",
+                )
+                document = execute_backup(
+                    instance_root,
+                    args.recovery_config,
+                    ROOT,
+                    operation_id=secrets.token_hex(16),
+                    verified_at=verified_at,
+                    maintenance=functools.partial(
+                        personal_writer_maintenance,
+                        instance_root=instance_root,
+                        docker=Path(docker_name),
+                    ),
+                    apply=True,
+                )
         except (BackupError, ReleaseError, RuntimeError, ValueError) as error:
             document = {
                 "schema": "contextoctopus.recovery-plan/1",
@@ -419,18 +459,8 @@ def main(argv: list[str] | None = None) -> int:
                 "allowed": False,
                 "blockers": [str(error)],
             }
-        if args.apply:
-            document = {
-                **document,
-                "allowed": False,
-                "apply_available": False,
-                "blockers": list(dict.fromkeys([
-                    *document.get("blockers", []),
-                    "trusted-writer-maintenance-unavailable",
-                ])),
-            }
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
-        return 0 if document.get("allowed") is True else 1
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
     if args.command == "rollback":
         try:
             instance = inspect_instance(instance_root)

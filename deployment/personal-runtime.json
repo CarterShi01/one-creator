@@ -60,10 +60,6 @@
       "reason": "private OpenViking setup and the shared owner-only model-config algorithm are verified, but the packaged first-boot browser form does not yet collect those local settings"
     },
     {
-      "id": "writer-maintenance-adapter",
-      "reason": "the runtime cannot yet prove all release owners are paused and drained for backup"
-    },
-    {
       "id": "restore-business-probes",
       "reason": "owner restore is isolated and verified, but runtime-specific business probes and cutover are not implemented"
     },

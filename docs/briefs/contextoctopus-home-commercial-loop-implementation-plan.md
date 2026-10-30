@@ -123,6 +123,13 @@ not a claim that the blocked Personal runtime is published:
   identity with Home and returns the claim URL. A Home outage leaves the
   private installation intact and returns one structured, secret-free retry
   action instead of rolling the Instance back.
+- Slice F writer maintenance: Personal backup now validates the exact five
+  Compose services, stops all processes, accepts only one exit-code-zero
+  observation per service, holds the existing maintenance lock throughout
+  capture and decrypted owner verification, and resumes with `up --wait` before
+  returning. Failure evidence cannot unlock update. A real Docker 29.6.1 /
+  Compose 5.2.0 isolated drill proved paused-and-drained → resumed and cleaned
+  its fixed project afterward.
 
 ## 2. Current-state inventory
 
@@ -274,7 +281,7 @@ Deliver in the existing Deployment order, without weakening its current gates:
    operations, isolated live provider drill, and local onboarding/config
    derivation and automatic claim registration complete; browser form plus the
    packaged wrapper that opens and finishes the claim remain;
-6. writer maintenance adapter and restore business probes/cutover;
+6. writer maintenance adapter complete; restore business probes/cutover remain;
 7. multi-architecture release, SBOM, provenance, fixed-workflow Sigstore bundle;
 8. public bounded installer and first-boot service;
 9. identical three-placement install/claim/connect/restart/backup/restore/update

@@ -28,6 +28,9 @@ It is a product release boundary, not an operator checkout:
   Instance-bound OpenViking account and retains only its user key for OC App.
   The installer then runs fixed SQL and content-provider initialization
   commands from the verified OC App image before starting the full stack;
+- `deployment/personal_maintenance.py` stops that exact five-service set for a
+  backup, accepts only clean exit-code-zero observations, and resumes it through
+  Compose health before the backup operation can report success;
 - the signed multi-architecture release manifest and public installer remain
   the next release artifacts assembled from these inputs.
 
