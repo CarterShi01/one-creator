@@ -60,6 +60,9 @@ export const systemApi = {
   updateMemberStatus: (userId: string, status: "active" | "suspended") => apiClient.request<{ ok: true; user: AccountMember }>("/members/status", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId, status }),
   }),
+  revokeMemberSessions: (userId: string) => apiClient.request<{ ok: true; user: AccountMember }>("/members/revoke-sessions", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ user_id: userId }),
+  }),
   updateProjectMembership: (projectId: string, principalId: string, role: ProjectRole, expectedRevision?: number) => apiClient.request<{ ok: true }>(`/project-access/${encodeURIComponent(projectId)}/members`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ principal_id: principalId, role, ...(expectedRevision == null ? {} : { expected_revision: expectedRevision }) }),
   }),

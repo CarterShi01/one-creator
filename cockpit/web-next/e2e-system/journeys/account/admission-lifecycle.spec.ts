@@ -63,10 +63,15 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
     });
 
     await test.step("C004 会话撤销能力仍保留", async () => {
-      const revoked = await page.request.post("/api/members/revoke-sessions", {
-        data: { user_id: "e2e-partner" },
-      });
-      expect(revoked.status()).toBe(200);
+      const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
+      await partnerRow.getByRole("button", { name: "撤销 System E2E Partner 的所有会话" }).click();
+      const confirmation = page.getByRole("alertdialog", { name: "确认撤销成员会话" });
+      await expect(confirmation).toContainText("需要重新使用 Google 或邮箱验证码登录");
+      const revoked = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/api/members/revoke-sessions");
+      await confirmation.getByRole("button", { name: "确认撤销" }).click();
+      expect((await revoked).status()).toBe(200);
+      await expect(page.getByText("System E2E Partner 的现有会话已撤销，需要重新登录。", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C004", step: "member-sessions-revoked",
         visible: "切换认证体系后仍可独立撤销成员的实例会话",
