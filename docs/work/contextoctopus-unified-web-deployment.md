@@ -265,6 +265,11 @@ Reviewed screenshots and browser traces remain under ignored
 
 ## Canonical-domain status
 
+The 2026-10-31 read-only follow-up, including real-browser identity routing,
+mobile review, origin Host-header proof, and the current ICP/TLS blockers, is
+recorded in
+[`contextoctopus-public-entry-review-2026-10-31.md`](../evidence/contextoctopus-public-entry-review-2026-10-31.md).
+
 `contextoctopus.com` and `www.contextoctopus.com` resolve to
 `211.159.154.240`, the same public edge. At this deployment, HTTPS connections
 to the canonical name were still reset by the cloud filing gate. The valid

@@ -138,6 +138,14 @@ not a claim that the blocked Personal runtime is published:
   keylessly, attests the archive and retains it for official-host publication.
   No publication claim is made until that workflow completes and an installer
   plus immutable URLs are served from the configured official release host.
+- Slice G public-entry observation: a real Chromium review proved the fallback
+  website, desktop/mobile `Start free`, historical `/login`, and direct
+  `/cockpit` all converge on the sole hosted WorkOS identity flow without a
+  local password surface. The canonical host resolves to the intended origin,
+  while Tencent's ICP block intercepts its public path and the origin has no
+  canonical certificate yet. Production remained untouched and healthy. The
+  exact observations and operator actions are recorded in
+  [`contextoctopus-public-entry-review-2026-10-31.md`](../evidence/contextoctopus-public-entry-review-2026-10-31.md).
 
 ## 2. Current-state inventory
 
