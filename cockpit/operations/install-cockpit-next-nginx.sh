@@ -10,6 +10,8 @@ SITE="/etc/nginx/sites-available/oc-cockpit"
 ENABLED="/etc/nginx/sites-enabled/oc-cockpit"
 SERVER_NAME="oc.enjoyapier.cloud"
 STATIC_ROOT="/var/www/oc-cockpit-next/current"
+PUBLIC_ENTRY="/etc/nginx/snippets/contextoctopus-unified.conf"
+PUBLIC_ROOT="/var/www/contextoctopus/current/index.html"
 ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 
 [ -f "$SITE_SOURCE" ] || { echo "missing $SITE_SOURCE" >&2; exit 1; }
@@ -30,10 +32,19 @@ install_config() {
     -v "$APP_SOURCE:/app-snippet:ro" \
     -v "$SETUP_SOURCE:/setup-snippet:ro" \
     -v /etc/nginx:/etc/nginx \
+    -v /var/www:/var/www:ro \
+    -e PUBLIC_ENTRY="$PUBLIC_ENTRY" -e PUBLIC_ROOT="$PUBLIC_ROOT" \
     "$ALPINE_IMAGE" sh -ec '
       install -D -m 0644 /wrapper /etc/nginx/sites-available/oc-cockpit
       install -D -m 0644 /app-snippet /etc/nginx/snippets/oc-cockpit-next-app.conf
       install -D -m 0644 /setup-snippet /etc/nginx/snippets/oc-device-setup.conf
+      if test -f "$PUBLIC_ENTRY" && test -f "$PUBLIC_ROOT"; then
+        anchor="include /etc/nginx/snippets/oc-cockpit-next-app.conf;"
+        include="include $PUBLIC_ENTRY;"
+        grep -Fq "$anchor" /etc/nginx/sites-available/oc-cockpit
+        sed -i "\#$anchor#a\\    $include" /etc/nginx/sites-available/oc-cockpit
+        test "$(grep -Fc "$include" /etc/nginx/sites-available/oc-cockpit)" -eq 1
+      fi
       ln -sfn /etc/nginx/sites-available/oc-cockpit /etc/nginx/sites-enabled/oc-cockpit
     '
 }

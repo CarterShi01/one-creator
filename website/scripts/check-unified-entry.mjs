@@ -6,7 +6,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, assetNames] = await Promise.all([
+const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, cockpitInstaller, cockpitReleaser, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/start.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
@@ -19,6 +19,8 @@ const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, ed
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
+  readFile(new URL("../cockpit/operations/install-cockpit-next-nginx.sh", root), "utf8"),
+  readFile(new URL("../cockpit/release-remote.sh", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
 ]);
 
@@ -85,5 +87,9 @@ assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer h
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
 assert(deployer.includes("test -f dist/start.html"), "website deployer does not require the get-started artifact");
+assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
+assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");
+assert(cockpitReleaser.includes("public root is not the ContextOctopus website"), "Cockpit release does not smoke the public website");
+assert(cockpitReleaser.includes("curl -fsS https://oc.enjoyapier.cloud/app"), "Cockpit asset smoke is not scoped to /app");
 
 process.stdout.write("✓ ContextOctopus unified entry contract passed\n");
