@@ -4,7 +4,7 @@ Date: 2026-10-31
 
 Language: English is authoritative
 
-Reviewed source: `b976734f5d803bb9d310753c1fa93d1f09ef840d`
+Reviewed source: `a4959213fa21bfdedf7b5f6f5ed7ea536d5ad89d`
 
 Scope: read-only production and public-network inspection. This receipt does
 not claim that the unpublished Personal release or official Home is live.
@@ -80,6 +80,22 @@ public route smoke checks.
 Production Nginx was active. `oc-panel` and `oc-gateway` were both running and
 healthy. The fallback website, application document, and identity redirect
 were therefore left unchanged.
+
+A final response-header audit found that Cockpit locations with their own
+`add_header` directives did not inherit the parent HSTS policy. Commit
+`a4959213` makes HSTS explicit for the application document, immutable assets,
+service worker, manifest, offline document, handbook, and fallback location,
+and adds a release-gate assertion for all seven policies. The reviewed snippet
+was deployed independently after a successful `nginx -t` and reload. The prior
+snippet is recoverable at
+`/home/deploy/oc-cockpit-backups/hsts-a4959213/oc-cockpit-next-app.conf`.
+
+Public probes then returned `Strict-Transport-Security: max-age=31536000` with
+HTTP 200 for `/app`, an immutable JavaScript asset, `/sw.js`,
+`/manifest.webmanifest`, `/offline.html`, and `/handbook/`. `/api/health`
+remained healthy, `/api/auth/start` remained an HTTP 302 to WorkOS, and a new
+Chromium session through `/app` reached the same hosted sign-in page. Both
+application containers remained healthy after reload.
 
 The commercial Home implementation is on `master`, but it is intentionally
 not advertised as production-ready yet:
