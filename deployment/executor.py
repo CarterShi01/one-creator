@@ -297,6 +297,11 @@ def _install_owned(
                      "--source-digest", staged_release.manifest_sha256, "--approved"),
                 ),
                 (
+                    "sql-owners",
+                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
+                     "-m", "deployment.personal_owner_bootstrap"),
+                ),
+                (
                     "content-provider",
                     (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180", "openviking"),
                 ),
