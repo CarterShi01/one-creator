@@ -48,6 +48,7 @@ def main() -> int:
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
         "API_SERVER_KEY", "OC_TS_IP", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
+        "OC_IDENTITY_ASSERTION_SECRET",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
@@ -600,6 +601,9 @@ def main() -> int:
     assert any(volume.startswith("./.gen/build-sources/contexture-") and volume.endswith(":/opt/contexture:ro")
                for volume in stack["services"]["information-delivery-worker"]["volumes"])
     assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
+    oc_app_environment = stack["services"]["oc-app"]["environment"]
+    assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
+    assert "OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}" in oc_app_environment
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]
     assert stack["services"]["hermes-webui"]["depends_on"]["hermes-agent-source-preparer"]["condition"] == "service_healthy"
@@ -615,6 +619,7 @@ def main() -> int:
     assert "fastapi==0.139.0" in application_dockerfile
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
+    assert '"OC_IDENTITY_ASSERTION_SECRET"' in secret_refs
     with tempfile.TemporaryDirectory(prefix="oc-expand-", dir="/tmp") as raw:
         expansion_env = Path(raw) / ".env"
         expansion_env.write_text("OC_TEST_HOST=127.0.0.1\nOC_TEST_EMPTY=\n", encoding="utf-8")
