@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from oc_app.http_api.identity_assertion import (
     IdentityAssertionVerifier,
     canonical_identity_assertion,
 )
+from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
+from oc_app.bootstrap.owner_import import initialize_empty
+from oc_app.modules.account.adapters.sql_store import AccountStore, bind as bind_store
 from oc_app.modules.account.adapters import users
 from oc_app.tests.account_sql_fixture import account_store, bind
 
@@ -119,6 +124,36 @@ def check() -> None:
             assert users.bootstrap_identity_owner(
                 "owner-c", "owner-c@example.com",
             )["error"] == "bootstrap_closed"
+
+    # The production CLI must resolve activation at the instance root, not at
+    # the database's ``state/`` parent. This is the same layout used by the
+    # container deployment and prevents an operator-only identity command from
+    # failing after a valid storage cutover.
+    with tempfile.TemporaryDirectory(prefix="oc-account-identity-cli-") as directory:
+        root = Path(directory)
+        catalog, runtime = configure_storage(storage_root=root)
+        runtime.initialize()
+        activate_sql_storage(
+            catalog=catalog,
+            runtime=runtime,
+            mode="fresh",
+            source_digest="account-identity-cli-fixture",
+        )
+        initialize_empty(dataset="account", factory=runtime.relational)
+        with bind_store(AccountStore(factory=runtime.relational)):
+            users.ensure_owner("owner-cli", plain="correct horse battery staple")
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(root)}):
+            assert users._main([
+                "--database", str(runtime.relational.path),
+                "identity-authorize", "owner-cli",
+                "--email", "owner-cli@example.com",
+            ]) == 0
+        with runtime.relational.read() as connection:
+            row = connection.execute(
+                "SELECT user_id FROM oc_account_identity_claim WHERE email = ?",
+                ("owner-cli@example.com",),
+            ).fetchone()
+        assert row is not None and row[0] == "owner-cli"
 
 
 def main() -> int:

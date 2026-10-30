@@ -1057,6 +1057,10 @@ def _main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="OC 平台用户表(owner 私域面)")
     ap.add_argument('--database', required=True, help='显式已初始化并激活的 OC SQL 数据库')
+    ap.add_argument(
+        '--storage-root',
+        help='已激活的 OC 实例存储根；默认使用 OC_STORAGE_ROOT',
+    )
     sub = ap.add_subparsers(dest="cmd")
 
     b = sub.add_parser("bootstrap", help="建第一个 owner(没人能给自己发邀请)")
@@ -1110,7 +1114,8 @@ def _main(argv=None):
     args = ap.parse_args(argv)
     from oc_app.bootstrap.storage import configure_storage
     from .sql_store import AccountStore, bind
-    _, runtime = configure_storage(path=args.database)
+    storage_root = args.storage_root or os.environ.get("OC_STORAGE_ROOT")
+    _, runtime = configure_storage(path=args.database, storage_root=storage_root)
     runtime.check()
     store = AccountStore(factory=runtime.relational)
     with bind(store):
