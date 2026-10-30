@@ -45,6 +45,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(page.getByText("goal Type Project 已经由 team/goal 完成 Founder 批准并写入 Authority；现在可以在项目资源页复核。", { exact: true }).last()).toBeVisible();
 
       await enter(page, "/?v=map&kind=projects", "项目");
+      await page.getByRole("searchbox", { name: "查找项目" }).fill("Founder 批准的 Goal");
       const goal = page.getByRole("treeitem", { name: /Founder 批准的 Goal/ });
       await expect(goal).toBeVisible();
       await goal.click();
