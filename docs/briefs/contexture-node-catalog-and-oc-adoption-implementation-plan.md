@@ -887,29 +887,33 @@ validator 拒绝非法调用，避免“Catalog 展示一份 schema、运行时�
 | v1/v2 迁移语义对照 | pass，540 个节点逐节点投影差异为 0 |
 | Panel build/unit | pass，最新 `master` 80 tests |
 | Cockpit lint + production build | pass |
-| Cockpit real-browser UI contract | pass，85 tests（含 500/1100 Role 压力场景） |
+| Cockpit real-browser UI contract + a11y | pass，最新 `master` 为 98/98 UI contract、62/62 axe audit（含 500/1100 Role 压力场景） |
 | Contexture Debug UI real-browser smoke | pass；完整 metadata 搜索与 Tool schema detail，无 console error |
 | OC system E2E | pass，13/13；完整套件连续运行两次均通过 |
 | Runtime/Architecture Hand release freshness | pass，3 个 provider target 各自重建并校验 |
 | Contexture source lock/materialization | pass；框架已推送 upstream `master`，OC 直接固定 commit `27f20868fe74ed4ebe7807c2f5f65572301c8745`，不再维护重复 patch |
-| OC aggregate 中本任务相关阶段 | pass；contracts、catalog、routing、runtime、source locks、releases、E2E、hygiene 全部通过 |
-| repository diff/schema/generated-artifact final audit | pass；见 14.4 对受保护既有差异的独立说明 |
+| OC unified offline aggregate | pass，72/72 steps；contracts、catalog、routing、runtime、source locks、releases、deployment、E2E、hygiene 全部通过 |
+| repository diff/schema/generated-artifact final audit | pass；见 14.4 的 clean integration 与原工作区保护说明 |
 
-### 14.4 整仓 receipt 与受保护的既有工作区差异
+### 14.4 整仓 receipt 与受保护工作区的收口
 
-`agent_interface_gate.py offline` 已实际推进到完整 E2E 和末尾 hygiene，并通过所有本任务相关阶段。它不能在
-当前混合工作区产生一张“全部步骤绿色”的整仓 receipt，原因仅是以下任务开始前就存在的用户修改：
+最初实施发生在带有用户既有修改的工作区。为避免覆盖 `distribution/.gen/releases/`、`ops/compose/stack.yml`
+和 `.gen/ops/core/` 中不属于本任务的内容，集成阶段改在从最新远端 `master` 创建的独立 clean worktree 中完成；
+原工作区及其未提交内容始终保持不动。
 
-| aggregate step | 既有差异 | 本次裁决 |
-| --- | --- | --- |
-| `client-release-freshness` | `distribution/.gen/releases/client.manifest.json` 与 `client.tar.gz` 指向用户已有的另一组 digest；Client source 本身无变化，生成器期望值与 Git 基线完全一致 | 不运行 Client 重建覆盖用户 artifact |
-| `deployment-plan-selftest` | `ops/compose/stack.yml` 已有用户修改 | 保持不动 |
-| `generated-runtime` | `.gen/ops/core/deployed-units.json`、`manifest.json`、`secret-refs.json` 已有用户修改 | 保持不动 |
+clean worktree 中先把 Contexture 上游提交固定到
+`27f20868fe74ed4ebe7807c2f5f65572301c8745`，再用官方生成器同步 source lock、release 与 runtime artifact，最终执行：
 
-这 6 个文件不属于 Node Catalog/OC 适配变更，且其失败可以由 clean baseline 与当前文件的精确 diff 独立复现。
-除上述受保护输入外，aggregate 的其余阶段均执行并通过；两次完整 system E2E 均为 13/13。该边界不是 skipped
-test：它是对混合工作区已有所有权的显式保护。若未来要获得整仓全绿 receipt，应由这些文件的所有者先决定
-保留还是重建，再单独运行 aggregate；不应把该决定夹带进本框架升级。
+```text
+uv run python tools/verification/agent_interface_gate.py offline \
+  --report-dir .oc/verification/20261105-node-catalog-final-offline
+```
+
+最终 receipt 为 `pass`：72/72 steps，累计 1320.0 秒；完整 system E2E 为 13/13、16.5 分钟，结束后
+`resources: 0`。此前在同一集成序列上的另一轮完整 system E2E 也为 13/13，因此 J04 的布局修复与 J07 的
+后台刷新竞争修复都获得了重复的真实浏览器证据。receipt 还覆盖 34/34 owner-module contracts、Node Catalog
+实时编译/生成物一致性、三类 release freshness、5 个 source locks、deployment plan、6 个 generated runtime
+artifacts、final architecture 与 repository hygiene；没有 skipped step，也没有用手工修改 artifact 代替生成器。
 
 ### 14.5 最终架构裁决
 
