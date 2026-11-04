@@ -18,10 +18,10 @@ design_refs: [modules, portfolio, governance, knowledge, mcp, agent-adapters, in
 实施完成后，用户只在 Agent → 知识同步或当前 Agent 对话中执行“更新到 OC”；后端只有
 Reconciliation owner，Project、Team 和 Schedule 继续拥有结果。
 
-发布前基线已二次 fetch 到 2026-11-05 的 `origin/master@7ca0afb9`；它相对原实施基线只增加
-Contexture 动态 Node Graph 研究文档。Agent Center 基线已经实现一级 Agent、运行中心、Agent 与连接、
-自动化及 `oc.agent-center/1` 聚合，但尚未提交且仍缺知识同步。实施先把这组 Agent Center 改动形成可回滚基线，
-再增加 Reconciliation；不回滚最新 master 的 ContextOctopus 顶栏、视觉合同或 Node Catalog 收口。
+发布前最终基线已 fetch 到 2026-11-05 的 `origin/master@e90a5ed8`；它在 Contexture 动态 Node Graph 研究之外，
+还完成 Console / Workspace 身份壳层统一和匿名账户探测静默修复。Agent Center 基线已经实现一级 Agent、运行中心、
+Agent 与连接、自动化及 `oc.agent-center/1` 聚合，但仍缺知识同步。实施先把这组 Agent Center 改动形成可回滚基线，
+再增加 Reconciliation；集成时保留最新 master 的 Workspace 产品词汇、身份壳层、视觉合同和 Node Catalog 收口。
 
 最新代码审计同时确认：Omnigent 已提供有界 Session item delta；Project Adoption 已有可复用的 digest、CAS、
 receipt 与两阶段 checkpoint；Team Learning 仍维护独立 task/batch/cursor/schedule。因此第一条生产链优先复用

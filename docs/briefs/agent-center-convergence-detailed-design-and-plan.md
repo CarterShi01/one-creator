@@ -10,9 +10,10 @@ design_refs: [cockpit, runtime, hands, automation, account, navigation]
 
 # Agent Center 收敛详细设计与实施计划
 
-> 2026-11-05 复核：本设计已基于 `origin/master@7ca0afb9` 与 Agent Center 基线实现重审。最新 master
-> 只新增 Contexture 动态 Node Graph 研究文档，未改变本页的信息架构裁决；当前实现已补齐“知识同步”及其独立
-> `oc.agent-knowledge/1` 合同，Agent Center 现由四个二级 Tab 组成。
+> 2026-11-05 复核：本设计已基于 `origin/master@e90a5ed8` 与 Agent Center 基线实现重审。最新 master
+> 同时包含 Contexture 动态 Node Graph 研究、Console / Workspace 身份壳层统一和匿名账户探测静默修复；这些
+> 变更不改变本页的信息架构裁决。当前实现已补齐“知识同步”及其独立 `oc.agent-knowledge/1` 合同，Agent Center
+> 现由四个二级 Tab 组成，并继承最新 Workspace 产品词汇。
 
 ## 1. 目标与裁决
 

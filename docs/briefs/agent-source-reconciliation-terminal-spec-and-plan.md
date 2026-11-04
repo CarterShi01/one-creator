@@ -26,8 +26,8 @@ Application 内部只执行 `reconcile`。冷启动、全量、增量、手动�
 
 ### 0.1 2026-11-05 最新代码审计
 
-本设计已按 `origin/master@7ca0afb9` 和当前 Agent Center 实现重新核对；最新 master
-相对原实施基线只增加 Contexture 动态 Node Graph 研究文档，不改变以下代码审计结论：
+本设计已按 `origin/master@e90a5ed8` 和当前 Agent Center 实现重新核对；最新 master 还包含 Console /
+Workspace 身份壳层统一和匿名账户探测静默修复，不改变以下代码审计结论：
 
 | 已有能力 | 保留或改造 | 结论 |
 |---|---|---|
@@ -35,7 +35,7 @@ Application 内部只执行 `reconcile`。冷启动、全量、增量、手动�
 | Project Adoption 的 frozen plan、digest、CAS、operation receipt 与 checkpoint | 泛化后迁入 Reconciliation | 内核正确；“恰好一个 Project、强制 bind、本地目录”约束必须删除 |
 | Team Learning 的 task/batch/recommendation 与独立 provider schedule | 迁移到 Binding/Run/Team draft 后退役 | 它重复拥有来源读取、去重、批次与触发语义，且 batch 会暂存 evidence excerpt |
 | Agent Center 的 `oc.agent-center/1`、Panel 聚合与三个 Tab | 保留运行/连接/自动化，新增按需加载的知识同步 Tab | 不把 Reconciliation 塞进 Agent Center 基础读模型 |
-| 最新 master 的 ContextOctopus 顶栏与视觉合同 | 原样继承 | 知识同步继续使用既有工业控制台 token，只新增数据驱动的 Context Strip |
+| 最新 master 的 ContextOctopus 顶栏、Workspace 身份壳层与视觉合同 | 原样继承 | 知识同步继续使用既有工业控制台 token，只新增数据驱动的 Context Strip |
 
 第一批可运行链路以 Omnigent Session 为真源，覆盖当前 Session、指定 Agent 与全部已授权 Agent。上传包使用
 独立、短期保留的 Source Adapter；本地 Claude/Codex 文件 probe 作为后续 transport 扩展，不阻断统一领域模型。
