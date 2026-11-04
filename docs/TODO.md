@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-10-28
+最近更新:2026-11-04
 
 ---
 
@@ -103,6 +103,33 @@
   失败或无改善也形成明确回执，不以合同 mock 冒充质量结论。
 - **引用**:`docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 7、阶段 12 ·
   `cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts`
+
+---
+
+## 统一 Session 沉淀与 Project / Team 整理入口
+
+- **状态**:☐ 产品方向已确认，等待详细设计与实施 ·
+  **归属**:product / project-knowledge / team-learning / cockpit
+- **当前决定**:把“沉淀”作为面向当前或最近 Session 的统一用户动作；系统从已授权工作中提取长期价值，
+  与现有 Project 文档和 Team 声明对账后，形成 Project knowledge promotion、Team construction 或
+  no-action。“挖掘”降为内部分析与条件式外部发现，“整理项目 / 整理团队”是存量维护入口，“升级”是应用并
+  验证后的结果。不得为此创建第二份 Project 文档树、Team Blueprint、中央审批真相或通用工作流引擎。
+- **当前基础**:`/learn` 已能从当前 Session 分流 Project Resource 与 Team draft；Root Task 已能把精选
+  findings 提升为六文种 Project 长期文档；TeamLearning/TeamAcquisition 已有 Session 推荐、候选建设、
+  目标验证、Draft 和 receipt。缺少跨域 Curation 运行/证据合同、普通 Project Session 的受控提升来源、
+  Project 文档整理器、Team 结构整理器，以及不暴露 Provider/taskset/routine 的统一产品面。
+- **下一步**:先完成 research §12 W0：在最新代码上定义 `WorkCurationApplication` owner、
+  Curation/Evidence/Proposal schema、增量 cursor、retention、权限、owner dispatch、approve/apply/verify
+  状态和恢复合同；再按 W1→W5 实施统一 Session Curation、Project 文档沉淀/整理、Team 沉淀/整理、极简
+  Cockpit 与真实闭环。不能只改导航和文案形成假入口。
+- **验收**:真实完成“Project Session → 长期文档”“Root Task → Project Git receipt”“近期 Session →
+  Team Skill → 应用 → 新 Session 行为变化”“整理 Project/Team 产生可审 diff”四类 journey；无价值内容
+  返回 no-action；刷新、中断和并发不重复应用；普通用户不需要选择落点、文种、Provider 或 Team change kind。
+- **引用**:[`Session 沉淀、Project 文档与 Team 演进的统一产品抽象`](research/session-curation-project-team-simplification-2026-11-04.md) ·
+  `oc_app/capabilities/commands/bodies/learn.md` ·
+  `oc_app/modules/project/application/knowledge_promotion.py` ·
+  `oc_app/modules/team/application/learning.py` ·
+  `oc_app/modules/team/application/acquisition.py`
 
 ---
 
