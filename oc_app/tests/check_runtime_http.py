@@ -162,6 +162,7 @@ def check() -> None:
             # This fixture verifies the generic environment-token transport
             # and its legacy surface-ceiling claims, not Account/AuthZ cutover.
             "OC_AUTHORIZATION_ENFORCED": "0",
+            "OC_MCP_LOCALE": "zh-CN",
         })
         process = subprocess.Popen([sys.executable, "-m", "oc_app.hosts.service.main"], cwd=REPO, env=environment,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -183,7 +184,8 @@ def check() -> None:
             assert member["principal"] == "member" and not member["ok"]
             assert founder["principal"] == "founder" and not founder["ok"]
             instructions, roots, refused = asyncio.run(_selected_roots(url))
-            assert "\n- team:" in instructions and "\n- project:" not in instructions
+            assert "\n- 团队 (team):" in instructions
+            assert "(project):" not in instructions
             assert '"name": "team"' in roots and '"name": "project"' not in roots
             assert refused
             notebook, editor, sibling_refused = asyncio.run(_notebook_ceiling(url))
