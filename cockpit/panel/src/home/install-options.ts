@@ -11,7 +11,7 @@ export interface HomeInstallerPublication {
   readonly installerSha256: string;
   readonly releaseUrl: string;
   readonly releaseVersion: string;
-  readonly marketplaceUrl: string;
+  readonly marketplaceUrl: string | null;
 }
 
 function publicHttpsUrl(value: string, label: string): string {
@@ -80,19 +80,21 @@ export function homeInstallOptions(
 ): HomeInstallOptionsView {
   const unavailable = (placement: "local" | "recommended_cloud" | "existing_server",
     delivery: "verified_installer" | "provider_marketplace",
-    actionLabel: string) => ({
+    actionLabel: string,
+    reason: string) => ({
       placement, status: "unavailable" as const, delivery,
       action_label: actionLabel, action_url: null, command: null,
       release_version: null,
-      reason: "The signed Personal release is completing its backup, restore, and rollback publication gate.",
+      reason,
     });
   if (!publication) {
+    const reason = "The signed Personal release is completing its backup, restore, and rollback publication gate.";
     return {
       schema: HOME_INSTALL_OPTIONS_SCHEMA,
       options: [
-        unavailable("local", "verified_installer", "Copy verified install command"),
-        unavailable("recommended_cloud", "provider_marketplace", "Continue to cloud provider"),
-        unavailable("existing_server", "verified_installer", "Copy verified install command"),
+        unavailable("local", "verified_installer", "Copy verified install command", reason),
+        unavailable("recommended_cloud", "provider_marketplace", "Continue to cloud provider", reason),
+        unavailable("existing_server", "verified_installer", "Copy verified install command", reason),
       ],
     };
   }
@@ -100,7 +102,23 @@ export function homeInstallOptions(
   if (!releaseVersion || releaseVersion.length > 80) throw new Error("release version is invalid");
   const localCommand = installerCommand("local", publication);
   const serverCommand = installerCommand("existing-server", publication);
-  const marketplace = publicHttpsUrl(publication.marketplaceUrl, "marketplace URL");
+  const marketplace = publication.marketplaceUrl
+    ? publicHttpsUrl(publication.marketplaceUrl, "marketplace URL") : null;
+  const cloud = marketplace ? {
+    placement: "recommended_cloud" as const,
+    status: "available" as const,
+    delivery: "provider_marketplace" as const,
+    action_label: "Continue to cloud provider",
+    action_url: marketplace,
+    command: null,
+    release_version: releaseVersion,
+    reason: null,
+  } : unavailable(
+    "recommended_cloud",
+    "provider_marketplace",
+    "Continue to cloud provider",
+    "The recommended-cloud image is completing provider review. You can install on this computer or an existing server now.",
+  );
   return {
     schema: HOME_INSTALL_OPTIONS_SCHEMA,
     options: [
@@ -109,11 +127,7 @@ export function homeInstallOptions(
         action_label: "Copy verified install command", action_url: null,
         command: localCommand, release_version: releaseVersion, reason: null,
       },
-      {
-        placement: "recommended_cloud", status: "available", delivery: "provider_marketplace",
-        action_label: "Continue to cloud provider", action_url: marketplace,
-        command: null, release_version: releaseVersion, reason: null,
-      },
+      cloud,
       {
         placement: "existing_server", status: "available", delivery: "verified_installer",
         action_label: "Copy verified install command", action_url: null,

@@ -55,18 +55,22 @@ const bootstrapPublicKeyPem = bootstrapPublicKeyBase64
 
 const homePublicOrigin = homeEnabled
   ? required("OC_HOME_PUBLIC_ORIGIN", "OC_HOME_ENABLED=1").replace(/\/+$/, "") : "";
-const installerDeliveryValues = homeEnabled ? {
+const personalReleaseValues = homeEnabled ? {
   installerUrl: envStr("OC_HOME_INSTALLER_URL", ""),
   installerSha256: envStr("OC_HOME_INSTALLER_SHA256", ""),
   releaseUrl: envStr("OC_HOME_PERSONAL_RELEASE_URL", ""),
   releaseVersion: envStr("OC_HOME_PERSONAL_RELEASE_VERSION", ""),
-  marketplaceUrl: envStr("OC_HOME_MARKETPLACE_URL", ""),
 } : null;
-const installerPublication = installerDeliveryValues
-  && Object.values(installerDeliveryValues).every(Boolean)
-  ? { officialHome: homePublicOrigin, ...installerDeliveryValues } : null;
-if (installerDeliveryValues && Object.values(installerDeliveryValues).some(Boolean) && !installerPublication) {
-  throw new Error("Personal release publication requires all OC_HOME_INSTALLER_*, OC_HOME_PERSONAL_RELEASE_*, and OC_HOME_MARKETPLACE_URL values");
+const marketplaceUrl = homeEnabled ? envStr("OC_HOME_MARKETPLACE_URL", "") : "";
+const installerPublication = personalReleaseValues
+  && Object.values(personalReleaseValues).every(Boolean)
+  ? { officialHome: homePublicOrigin, ...personalReleaseValues, marketplaceUrl: marketplaceUrl || null }
+  : null;
+if (personalReleaseValues && Object.values(personalReleaseValues).some(Boolean) && !installerPublication) {
+  throw new Error("Personal release publication requires all OC_HOME_INSTALLER_* and OC_HOME_PERSONAL_RELEASE_* values");
+}
+if (marketplaceUrl && !installerPublication) {
+  throw new Error("Marketplace publication requires a complete Personal release publication");
 }
 
 const identity: WorkosIdentityConfig | null = identityEnabled ? {

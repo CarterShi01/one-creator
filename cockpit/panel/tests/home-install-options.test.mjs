@@ -36,6 +36,20 @@ test("published installation binds every placement to one immutable release", ()
   assert.ok(result.options.every((option) => option.release_version === "1.2.3"));
 });
 
+test("verified local and existing-server installation do not wait for Marketplace review", () => {
+  const result = homeInstallOptions({ ...publication, marketplaceUrl: null });
+  const [local, cloud, existing] = result.options;
+  assert.equal(local.status, "available");
+  assert.equal(existing.status, "available");
+  assert.equal(cloud.status, "unavailable");
+  assert.equal(cloud.action_url, null);
+  assert.equal(cloud.command, null);
+  assert.equal(cloud.release_version, null);
+  assert.match(cloud.reason, /provider review/);
+  assert.match(local.command, /--target local/);
+  assert.match(existing.command, /--target existing-server/);
+});
+
 test("installation publication rejects unsafe and partial trust material", () => {
   assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "http://releases.example/installer" }), /public HTTPS/);
   assert.throws(() => homeInstallOptions({ ...publication, releaseUrl: "https://mirror.example/release.tar.gz" }), /dedicated host/);
