@@ -7,10 +7,13 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import os
 import ssl
+import stat
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Protocol
 
 from cryptography import x509
@@ -27,6 +30,8 @@ INGRESS_READY_SCHEMA = "contextoctopus.managed-ingress-ready/1"
 _MAX_METADATA_BYTES = 64
 _MAX_CERTIFICATE_BYTES = 64 * 1024
 _MAX_PROBE_BYTES = 4 * 1024
+_MAX_RECEIPT_BYTES = 64 * 1024
+_HASH_LENGTH = 64
 
 
 class DigitalOceanIngressError(RuntimeError):
@@ -133,7 +138,8 @@ def managed_ingress_plan(public_ipv4: str) -> dict[str, Any]:
             "argv": [
                 "certbot", "certonly", "--non-interactive", "--agree-tos",
                 "--register-unsafely-without-email", "--preferred-profile",
-                "shortlived", "--standalone", "--ip-address", address,
+                "shortlived", "--standalone", "--http-01-port", "80",
+                "--ip-address", address,
             ],
         },
         "caddy_config": render_caddy_config(address),
@@ -216,7 +222,7 @@ def prepared_ingress_receipt(
     if renewal_timer_active is not True:
         raise DigitalOceanIngressError("managed ingress certificate renewal is inactive")
     certificate = _certificate_observation(certificate_pem, address, now=now)
-    return {
+    document = {
         "schema": INGRESS_PREPARED_SCHEMA,
         "provider": "digitalocean",
         "target": "recommended-cloud",
@@ -229,6 +235,157 @@ def prepared_ingress_receipt(
         "renewal_timer_active": True,
         "observed_at": observed_at,
     }
+    return validate_prepared_ingress_receipt(document, now=now)
+
+
+def _utc(value: Any, label: str) -> datetime.datetime:
+    try:
+        validated = validate_utc_timestamp(value, label)
+        return datetime.datetime.fromisoformat(validated.removesuffix("Z") + "+00:00")
+    except ValueError as error:
+        raise DigitalOceanIngressError(f"managed ingress {label} is invalid") from error
+
+
+def validate_prepared_ingress_receipt(
+    document: Any,
+    *,
+    now: datetime.datetime | None = None,
+    require_fresh: bool = True,
+) -> dict[str, Any]:
+    """Validate one secret-free prepared receipt at a process boundary."""
+    required = {
+        "schema", "provider", "target", "phase", "public_ipv4", "public_origin",
+        "upstream", "certificate", "caddy_config_sha256", "renewal_timer_active",
+        "observed_at",
+    }
+    if not isinstance(document, dict) or set(document) != required:
+        raise DigitalOceanIngressError("managed ingress prepared receipt is invalid")
+    address = _public_ipv4(document.get("public_ipv4"))
+    certificate = document.get("certificate")
+    if (
+        document.get("schema") != INGRESS_PREPARED_SCHEMA
+        or document.get("provider") != "digitalocean"
+        or document.get("target") != "recommended-cloud"
+        or document.get("phase") != "prepared"
+        or document.get("public_origin") != f"https://{address}"
+        or document.get("upstream") != "http://127.0.0.1:8787"
+        or document.get("renewal_timer_active") is not True
+        or not isinstance(document.get("caddy_config_sha256"), str)
+        or len(document["caddy_config_sha256"]) != _HASH_LENGTH
+        or any(character not in "0123456789abcdef" for character in document["caddy_config_sha256"])
+        or not isinstance(certificate, dict)
+        or set(certificate) != {"sha256", "not_before", "not_after"}
+        or not isinstance(certificate.get("sha256"), str)
+        or len(certificate["sha256"]) != _HASH_LENGTH
+        or any(character not in "0123456789abcdef" for character in certificate["sha256"])
+    ):
+        raise DigitalOceanIngressError("managed ingress prepared receipt is invalid")
+    observed = _utc(document.get("observed_at"), "observed_at")
+    not_before = _utc(certificate.get("not_before"), "certificate not_before")
+    not_after = _utc(certificate.get("not_after"), "certificate not_after")
+    reference = now or datetime.datetime.now(datetime.UTC)
+    if reference.tzinfo is None or reference.utcoffset() is None:
+        raise DigitalOceanIngressError("managed ingress validation time must be timezone-aware")
+    reference = reference.astimezone(datetime.UTC)
+    if (
+        not_before > observed
+        or observed > not_after
+        or not_after - observed > datetime.timedelta(days=8)
+        or (require_fresh and (
+            observed > reference + datetime.timedelta(minutes=1)
+            or reference - observed > datetime.timedelta(minutes=30)
+            or not_after - reference <= datetime.timedelta(hours=24)
+        ))
+    ):
+        raise DigitalOceanIngressError("managed ingress prepared receipt is stale")
+    return dict(document)
+
+
+def prepared_receipt_digest(document: Any) -> str:
+    """Return the canonical receipt digest used to bind doctor to install."""
+    validated = validate_prepared_ingress_receipt(document, require_fresh=False)
+    payload = json.dumps(validated, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def write_prepared_ingress_receipt(
+    path: Path,
+    document: Any,
+    *,
+    now: datetime.datetime | None = None,
+) -> None:
+    """Write one owner-private prepared receipt without overwrite or symlink use."""
+    destination = path
+    validated = validate_prepared_ingress_receipt(document, now=now)
+    if not destination.is_absolute() or destination == Path("/"):
+        raise DigitalOceanIngressError("managed ingress receipt path must be absolute")
+    try:
+        parent = destination.parent.lstat()
+    except OSError as error:
+        raise DigitalOceanIngressError("managed ingress receipt parent is unavailable") from error
+    if (
+        not stat.S_ISDIR(parent.st_mode)
+        or parent.st_uid != os.geteuid()
+        or stat.S_IMODE(parent.st_mode) != 0o700
+        or destination.exists()
+        or destination.is_symlink()
+    ):
+        raise DigitalOceanIngressError("managed ingress receipt destination is unsafe")
+    payload = (json.dumps(validated, sort_keys=True, indent=2) + "\n").encode()
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(destination, flags, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(destination, 0o600, follow_symlinks=False)
+        parent_descriptor = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent_descriptor)
+        finally:
+            os.close(parent_descriptor)
+    except OSError as error:
+        raise DigitalOceanIngressError("managed ingress receipt cannot be written") from error
+
+
+def load_prepared_ingress_receipt(
+    path: Path,
+    *,
+    now: datetime.datetime | None = None,
+) -> dict[str, Any]:
+    """Load one fresh owner-private receipt supplied to doctor and installer."""
+    source = path
+    if not source.is_absolute():
+        raise DigitalOceanIngressError("managed ingress receipt path must be absolute")
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(source, flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not (
+                stat.S_ISREG(info.st_mode)
+                and info.st_uid == os.geteuid()
+                and info.st_nlink == 1
+                and stat.S_IMODE(info.st_mode) == 0o600
+                and info.st_size <= _MAX_RECEIPT_BYTES
+            ):
+                raise DigitalOceanIngressError(
+                    "managed ingress receipt must be owner-only",
+                )
+            payload = stream.read(_MAX_RECEIPT_BYTES + 1)
+            if len(payload) > _MAX_RECEIPT_BYTES:
+                raise DigitalOceanIngressError(
+                    "managed ingress receipt must be owner-only",
+                )
+            document = json.loads(payload)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise DigitalOceanIngressError("managed ingress receipt is unreadable") from error
+    return validate_prepared_ingress_receipt(document, now=now)
 
 
 def _ready_ingress_receipt(
@@ -240,26 +397,8 @@ def _ready_ingress_receipt(
     probed_at: str,
 ) -> dict[str, Any]:
     """Bind a public trusted HTTPS observation to the prepared ingress bytes."""
-    required = {
-        "schema", "provider", "target", "phase", "public_ipv4", "public_origin",
-        "upstream", "certificate", "caddy_config_sha256", "renewal_timer_active",
-        "observed_at",
-    }
-    if (
-        not isinstance(prepared, dict)
-        or set(prepared) != required
-        or prepared.get("schema") != INGRESS_PREPARED_SCHEMA
-        or prepared.get("provider") != "digitalocean"
-        or prepared.get("target") != "recommended-cloud"
-        or prepared.get("phase") != "prepared"
-        or prepared.get("renewal_timer_active") is not True
-        or not isinstance(prepared.get("certificate"), dict)
-    ):
-        raise DigitalOceanIngressError("managed ingress prepared receipt is invalid")
-    try:
-        validate_utc_timestamp(probed_at, "probed_at")
-    except ValueError as error:
-        raise DigitalOceanIngressError("managed ingress probe time is invalid") from error
+    probe_time = _utc(probed_at, "probed_at")
+    prepared = validate_prepared_ingress_receipt(prepared, now=probe_time)
     expected_url = prepared["public_origin"] + "/healthz"
     fingerprint = prepared["certificate"].get("sha256")
     if (

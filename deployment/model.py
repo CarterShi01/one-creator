@@ -140,10 +140,10 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
         return DeploymentPlan(
             target=target,
             placement="new-user-owned-cloud-host",
-            ingress="https-or-approved-private-network",
+            ingress="managed-host-https-to-loopback-edge",
             agent_connection="remote-distribution",
             operating_systems=("linux",),
-            required_ports=(("0.0.0.0", 443),),
+            required_ports=(("0.0.0.0", 80), ("0.0.0.0", 443)),
             # The signed release probes the same loopback edge on every
             # placement. Only 443 is remotely reachable on this target.
             observed_ports=(("127.0.0.1", 8787),),

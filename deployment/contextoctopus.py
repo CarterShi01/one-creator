@@ -74,6 +74,10 @@ from deployment.pairing import (
 )
 from deployment.personal_maintenance import personal_writer_maintenance
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
+from deployment.providers.digitalocean_ingress import (
+    DigitalOceanIngressError,
+    load_prepared_ingress_receipt,
+)
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import Release, ReleaseError, load_release, rejected_inspection
 from deployment.restore import RestoreError, execute_restore, restore_plan
@@ -237,6 +241,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--private-public-origin")
     parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument("--recovery-config", type=Path)
+    parser.add_argument(
+        "--managed-ingress-receipt",
+        type=Path,
+        help="owner-only prepared ingress evidence for recommended-cloud install",
+    )
     parser.add_argument("--restore-operation")
     parser.add_argument("--confirm-operation")
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
@@ -271,6 +280,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
     args = parser.parse_args(argv)
+
+    if args.managed_ingress_receipt is not None and (
+        args.target != "recommended-cloud" or args.command not in {"doctor", "install"}
+    ):
+        parser.error(
+            "--managed-ingress-receipt is only valid for recommended-cloud doctor/install",
+        )
+    managed_ingress = None
+    managed_ingress_error = None
+    if args.managed_ingress_receipt is not None:
+        try:
+            managed_ingress = load_prepared_ingress_receipt(args.managed_ingress_receipt)
+        except DigitalOceanIngressError as error:
+            managed_ingress_error = str(error)
 
     if args.command == "cloud-plan":
         document = digitalocean_launch_plan()
@@ -807,6 +830,13 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("derived install configuration requires --official-home")
         if args.config is None and args.model_config is None and not sys.stdin.isatty():
             parser.error("non-interactive install requires --model-config")
+        if args.target == "recommended-cloud" and managed_ingress is None:
+            print(json.dumps({
+                "schema": "contextoctopus.install-result/1",
+                "ok": False,
+                "reason": managed_ingress_error or "managed-ingress-receipt-required",
+            }, indent=2, sort_keys=True))
+            return 1
         try:
             selected_release = _install_release(
                 provided=args.release_dir,
@@ -838,6 +868,7 @@ def main(argv: list[str] | None = None) -> int:
                     plan,
                     release_available=signature.get("verified") is True,
                     release_reason=str(signature.get("reason") or "signature-not-verified"),
+                    managed_ingress=managed_ingress,
                 )
                 action = plan_install(
                     plan,
@@ -866,6 +897,7 @@ def main(argv: list[str] | None = None) -> int:
                     instance_id=secrets.token_hex(16),
                     installed_at=installed_at,
                     docker=Path(docker_name),
+                    managed_ingress=managed_ingress,
                     apply=True,
                 )
         except (
@@ -979,6 +1011,7 @@ def main(argv: list[str] | None = None) -> int:
         plan,
         release_available=release_available,
         release_reason=release_reason,
+        managed_ingress=managed_ingress,
     )
     print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_doctor(document))
     return 0 if document["install_ready"] else 1

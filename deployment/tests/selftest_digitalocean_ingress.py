@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import ipaddress
 import sys
+import tempfile
 from pathlib import Path
 
 from cryptography import x509
@@ -24,10 +25,13 @@ from deployment.providers.digitalocean_ingress import (
     METADATA_IPV4_URL,
     DigitalOceanIngressError,
     discover_public_ipv4,
+    load_prepared_ingress_receipt,
     managed_ingress_plan,
     observe_ready_ingress,
     prepared_ingress_receipt,
     render_caddy_config,
+    validate_prepared_ingress_receipt,
+    write_prepared_ingress_receipt,
 )
 
 
@@ -164,6 +168,7 @@ def main() -> int:
     assert plan["schema"] == INGRESS_PLAN_SCHEMA
     assert plan["actions_applied"] is False
     assert plan["upstream"] == "http://127.0.0.1:8787"
+    assert plan["certificate"]["argv"][-4:-2] == ["--http-01-port", "80"]
     assert plan["certificate"]["argv"][-2:] == ["--ip-address", address]
     caddy = render_caddy_config(address)
     assert caddy == plan["caddy_config"]
@@ -182,6 +187,44 @@ def main() -> int:
     assert prepared["schema"] == INGRESS_PREPARED_SCHEMA
     assert prepared["phase"] == "prepared"
     assert prepared["certificate"]["not_after"] == "2026-11-10T08:00:00Z"
+    assert validate_prepared_ingress_receipt(prepared, now=now) == prepared
+    assert "stale" in _raises(
+        validate_prepared_ingress_receipt,
+        prepared,
+        now=now + datetime.timedelta(minutes=31),
+    )
+    with tempfile.TemporaryDirectory() as raw:
+        receipt_root = Path(raw)
+        receipt_root.chmod(0o700)
+        receipt_path = receipt_root / "managed-ingress.json"
+        write_prepared_ingress_receipt(receipt_path, prepared, now=now)
+        assert receipt_path.stat().st_mode & 0o777 == 0o600
+        assert load_prepared_ingress_receipt(receipt_path, now=now) == prepared
+        assert "unsafe" in _raises(
+            write_prepared_ingress_receipt,
+            receipt_path,
+            prepared,
+            now=now,
+        )
+        receipt_link = receipt_root / "managed-ingress-link.json"
+        receipt_link.symlink_to(receipt_path)
+        assert "unsafe" in _raises(
+            write_prepared_ingress_receipt,
+            receipt_link,
+            prepared,
+            now=now,
+        )
+        assert "unreadable" in _raises(
+            load_prepared_ingress_receipt,
+            receipt_link,
+            now=now,
+        )
+        receipt_path.chmod(0o644)
+        assert "owner-only" in _raises(
+            load_prepared_ingress_receipt,
+            receipt_path,
+            now=now,
+        )
     assert "not reviewed" in _raises(
         prepared_ingress_receipt,
         public_ipv4=address,

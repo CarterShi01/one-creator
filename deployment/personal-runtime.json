@@ -49,7 +49,7 @@
   "blockers": [
     {
       "id": "personal-ingress",
-      "reason": "the same-instance loopback edge is live-verified, but an approved remote HTTPS edge profile is not yet published"
+      "reason": "the loopback-only portable runtime and receipt-bound DigitalOcean ingress contract are implemented, but the restart-safe first-login service, pinned Marketplace image and real certificate issuance/renewal drill are not yet published"
     },
     {
       "id": "release-ci",

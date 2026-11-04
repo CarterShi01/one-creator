@@ -39,6 +39,11 @@ from deployment.personal_first_run import (
     prepare_personal_runtime,
 )
 from deployment.platforms import current_architecture
+from deployment.providers.digitalocean_ingress import (
+    DigitalOceanIngressError,
+    prepared_receipt_digest,
+    validate_prepared_ingress_receipt,
+)
 from deployment.release import Release, load_release
 from deployment.signature import (
     CERTIFICATE_IDENTITY,
@@ -169,13 +174,7 @@ def validate_compose_model(
                 raise InstallError("compose-port-invalid") from error
             if port.get("protocol", "tcp") != "tcp":
                 raise InstallError("compose-product-edge-must-use-tcp")
-            loopback = host_ip in {"127.0.0.1", "::1"}
-            managed_cloud_edge = (
-                placement.target == "recommended-cloud"
-                and host_ip in {"0.0.0.0", "::"}
-                and published == 443
-            )
-            if not loopback and not managed_cloud_edge:
+            if host_ip not in {"127.0.0.1", "::1"}:
                 raise InstallError("compose-port-exposure-violates-target")
             published_ports.add((host_ip, published))
     if actual_images != expected_images:
@@ -185,30 +184,12 @@ def validate_compose_model(
             raise InstallError("compose-network-must-be-instance-owned")
     if document.get("volumes") or document.get("configs") or document.get("secrets"):
         raise InstallError("compose-top-level-storage-must-use-instance-binds")
-    if placement.target in {"local", "existing-server"}:
-        if not (
-            len(published_ports) == 1
-            and next(iter(published_ports))[0] in {"127.0.0.1", "::1"}
-            and next(iter(published_ports))[1] == 8787
-        ):
-            raise InstallError("compose-must-expose-one-loopback-product-edge")
-    else:
-        loopback_edges = {
-            (host, port)
-            for host, port in published_ports
-            if host in {"127.0.0.1", "::1"}
-        }
-        public_edges = published_ports - loopback_edges
-        if not (
-            len(loopback_edges) == 1
-            and next(iter(loopback_edges))[1] == 8787
-            and len(public_edges) == 1
-            and next(iter(public_edges))[0] in {"0.0.0.0", "::"}
-            and next(iter(public_edges))[1] == 443
-        ):
-            raise InstallError(
-                "compose-cloud-must-expose-loopback-readiness-and-one-https-edge",
-            )
+    if not (
+        len(published_ports) == 1
+        and next(iter(published_ports))[0] in {"127.0.0.1", "::1"}
+        and next(iter(published_ports))[1] == 8787
+    ):
+        raise InstallError("compose-must-expose-one-loopback-product-edge")
     return {
         "service_count": len(services),
         "image_count": len(actual_images),
@@ -229,6 +210,7 @@ def _install_owned(
     docker: Path,
     runner: Runner,
     probe: Probe,
+    managed_ingress: dict[str, Any] | None,
 ) -> dict[str, Any]:
     require_receipt_absent(
         placement.instance_root,
@@ -380,6 +362,8 @@ def _install_owned(
         },
         "agent_connection": "not-started",
     }
+    if managed_ingress is not None:
+        receipt["managed_ingress"] = managed_ingress
     write_receipt(
         placement.instance_root,
         f"install-{staged_release.release_id}.json",
@@ -401,6 +385,7 @@ def execute_install(
     docker: Path,
     runner: Runner = _run,
     probe: Probe = _probe,
+    managed_ingress: dict[str, Any] | None = None,
     apply: bool = False,
 ) -> dict[str, Any]:
     """Install with fixed Compose actions; no shell, hook or global Docker prune."""
@@ -419,6 +404,30 @@ def execute_install(
         and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
     ):
         raise InstallError("release-signature-not-verified")
+    if placement.target == "recommended-cloud":
+        try:
+            ingress = validate_prepared_ingress_receipt(managed_ingress)
+            ingress_digest = prepared_receipt_digest(ingress)
+        except DigitalOceanIngressError as error:
+            raise InstallError("managed-ingress-receipt-invalid") from error
+        ingress_check = next(
+            (
+                check for check in doctor.get("checks", [])
+                if isinstance(check, dict) and check.get("id") == "managed-ingress"
+            ),
+            None,
+        )
+        if not (
+            isinstance(ingress_check, dict)
+            and ingress_check.get("status") == "pass"
+            and isinstance(ingress_check.get("observed"), dict)
+            and ingress_check["observed"].get("receipt_sha256") == ingress_digest
+        ):
+            raise InstallError("doctor-managed-ingress-mismatch")
+    elif managed_ingress is not None:
+        raise InstallError("managed-ingress-not-allowed-for-target")
+    else:
+        ingress = None
     action = plan_install(
         placement, doctor, release, signature_verified=signature["verified"],
     )
@@ -468,4 +477,5 @@ def execute_install(
             docker=docker,
             runner=runner,
             probe=probe,
+            managed_ingress=ingress,
         )

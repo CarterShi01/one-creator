@@ -41,13 +41,21 @@ Focused Ruff and Pyright checks, the full Deployment selftest and the Personal
 image contract also passed. The fixed master release workflow now runs this
 provider contract test before building release images.
 
+The portable-runtime integration subsequently added the owner-only receipt
+file boundary and a 30-minute freshness window. Recommended-cloud doctor emits
+the canonical receipt digest; executor requires the same digest and persists
+the evidence in the install receipt. Doctor requires both standalone
+certificate-validation port 80 and Caddy HTTPS port 443 free before runtime
+install. A real executor test installs the same loopback-only release under the
+cloud target, while public Compose 443, occupied certificate-validation port,
+a missing receipt, stale input, wrong placement and changed peer evidence fail.
+
 ## Remaining gate
 
 `personal-ingress` remains correctly blocked. The next implementation slices
-must keep the portable Personal Compose loopback-only, connect doctor/executor
-to prepared ingress evidence, package the restart-safe SSH first-login wrapper
-and pinned Caddy/Certbot image inputs, then perform certificate issuance,
-renewal/reload, reboot and end-to-end claim testing on a disposable Droplet.
+must package the restart-safe SSH first-login wrapper and pinned Caddy/Certbot
+image inputs, then perform certificate issuance, renewal/reload, reboot and
+end-to-end claim testing on a disposable Droplet.
 
 The product decision and primary sources are recorded in
 [`contextoctopus-digitalocean-first-boot-2026-11-04.md`](../research/contextoctopus-digitalocean-first-boot-2026-11-04.md).

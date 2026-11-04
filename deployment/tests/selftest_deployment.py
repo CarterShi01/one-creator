@@ -150,6 +150,10 @@ from deployment.providers.digitalocean import (
 from deployment.providers.digitalocean import (
     launch_plan as digitalocean_launch_plan,
 )
+from deployment.providers.digitalocean_ingress import (
+    INGRESS_PREPARED_SCHEMA,
+    write_prepared_ingress_receipt,
+)
 from deployment.recovery import (
     BACKUP_EVIDENCE_SCHEMA,
     RECOVERY_PLAN_SCHEMA,
@@ -196,6 +200,31 @@ def _done(command, returncode=0, stdout=""):
 
 def _digest(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def _prepared_ingress() -> dict:
+    now = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+
+    def timestamp(value: datetime.datetime) -> str:
+        return value.isoformat().replace("+00:00", "Z")
+
+    return {
+        "schema": INGRESS_PREPARED_SCHEMA,
+        "provider": "digitalocean",
+        "target": "recommended-cloud",
+        "phase": "prepared",
+        "public_ipv4": "8.8.8.8",
+        "public_origin": "https://8.8.8.8",
+        "upstream": "http://127.0.0.1:8787",
+        "certificate": {
+            "sha256": "1" * 64,
+            "not_before": timestamp(now - datetime.timedelta(minutes=5)),
+            "not_after": timestamp(now + datetime.timedelta(days=6)),
+        },
+        "caddy_config_sha256": "2" * 64,
+        "renewal_timer_active": True,
+        "observed_at": timestamp(now),
+    }
 
 
 def _release(
@@ -1637,7 +1666,7 @@ def main() -> int:
         assert local.to_dict()["schema"] == PLAN_SCHEMA
         assert {local.to_dict()["profile"], cloud.to_dict()["profile"], existing.to_dict()["profile"]} == {"personal"}
         assert local.ingress == "loopback-only"
-        assert cloud.required_ports == (("0.0.0.0", 443),)
+        assert cloud.required_ports == (("0.0.0.0", 80), ("0.0.0.0", 443))
         assert cloud.observed_ports == (("127.0.0.1", 8787),)
         assert existing.required_ports == ()
         assert existing.agent_connection == "remote-distribution"
@@ -1698,14 +1727,47 @@ def main() -> int:
                 "contextoctopus_present": False,
             }
             cloud_ports = []
+            cloud_ingress = _prepared_ingress()
+            cloud_doctor_plan = build_plan(
+                "recommended-cloud", root / "cloud-doctor-instance",
+            )
             cloud_doctor = run_doctor(
-                cloud,
+                cloud_doctor_plan,
                 runner=runner,
                 port_checker=lambda host, port: cloud_ports.append((host, port)) or True,
                 release_available=True,
+                managed_ingress=cloud_ingress,
             )
             assert cloud_doctor["target"] == "recommended-cloud"
-            assert cloud_ports == [("127.0.0.1", 8787), ("0.0.0.0", 443)]
+            assert cloud_doctor["install_ready"] is True
+            assert cloud_ports == [
+                ("127.0.0.1", 8787),
+                ("0.0.0.0", 80),
+                ("0.0.0.0", 443),
+            ]
+            managed_ingress_check = next(
+                check for check in cloud_doctor["checks"]
+                if check["id"] == "managed-ingress"
+            )
+            assert managed_ingress_check["status"] == "pass"
+            assert managed_ingress_check["observed"]["public_origin"] == "https://8.8.8.8"
+            cloud_without_ingress = run_doctor(
+                cloud_doctor_plan,
+                runner=runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+            )
+            assert cloud_without_ingress["install_ready"] is False
+            assert "managed-ingress" in cloud_without_ingress["failures"]
+            cloud_with_busy_validation_port = run_doctor(
+                cloud_doctor_plan,
+                runner=runner,
+                port_checker=lambda host, port: port != 80,
+                release_available=True,
+                managed_ingress=cloud_ingress,
+            )
+            assert cloud_with_busy_validation_port["install_ready"] is False
+            assert "ingress-port-80" in cloud_with_busy_validation_port["failures"]
             unsigned_doctor = run_doctor(
                 local,
                 runner=runner,
@@ -1909,6 +1971,7 @@ def main() -> int:
             assert "unset DOCKER_HOST DOCKER_CONTEXT" in installer_source
             assert "--security-opt no-new-privileges" in installer_source
             assert "--cap-drop ALL" in installer_source
+            assert "--managed-ingress-receipt" in installer_source
             assert "eval " not in installer_source
             assert subprocess.run(
                 ["bash", "-n", str(installer_path)],
@@ -2838,32 +2901,135 @@ def main() -> int:
                 assert str(error) == "compose-must-expose-one-loopback-product-edge"
             else:
                 raise AssertionError("second host product port was accepted")
-            cloud_model = json.loads(json.dumps(compose_model))
-            cloud_model["services"]["app"]["ports"].append({
+            cloud_evidence = validate_compose_model(compose_model, release_v1, cloud)
+            assert cloud_evidence["published_edge_count"] == 1
+            cloud_public_edge = json.loads(json.dumps(compose_model))
+            cloud_public_edge["services"]["app"]["ports"].append({
                 "host_ip": "0.0.0.0", "published": "443", "target": 8787,
             })
-            cloud_evidence = validate_compose_model(cloud_model, release_v1, cloud)
-            assert cloud_evidence["published_edge_count"] == 2
-            cloud_extra_edge = json.loads(json.dumps(cloud_model))
+            try:
+                validate_compose_model(cloud_public_edge, release_v1, cloud)
+            except InstallError as error:
+                assert str(error) == "compose-port-exposure-violates-target"
+            else:
+                raise AssertionError("portable cloud Compose published host TLS directly")
+            cloud_extra_edge = json.loads(json.dumps(compose_model))
             cloud_extra_edge["services"]["app"]["ports"].append({
                 "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
             })
             try:
                 validate_compose_model(cloud_extra_edge, release_v1, cloud)
             except InstallError as error:
-                assert str(error) == (
-                    "compose-cloud-must-expose-loopback-readiness-and-one-https-edge"
-                )
+                assert str(error) == "compose-must-expose-one-loopback-product-edge"
             else:
                 raise AssertionError("cloud release published an internal MCP port")
-            cloud_udp_edge = json.loads(json.dumps(cloud_model))
-            cloud_udp_edge["services"]["app"]["ports"][1]["protocol"] = "udp"
+            cloud_udp_edge = json.loads(json.dumps(compose_model))
+            cloud_udp_edge["services"]["app"]["ports"][0]["protocol"] = "udp"
             try:
                 validate_compose_model(cloud_udp_edge, release_v1, cloud)
             except InstallError as error:
                 assert str(error) == "compose-product-edge-must-use-tcp"
             else:
                 raise AssertionError("cloud product edge accepted UDP")
+
+            cloud_install_plan = build_plan(
+                "recommended-cloud", root / "cloud-instance",
+            )
+            cloud_install_doctor = run_doctor(
+                cloud_install_plan,
+                runner=runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+                managed_ingress=cloud_ingress,
+            )
+
+            def cloud_install_runner(command, cwd):
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(compose_model))
+                return _done(command)
+
+            cloud_receipt = execute_install(
+                cloud_install_plan,
+                cloud_install_doctor,
+                release_v1,
+                verified_signature,
+                private_config=private_config,
+                instance_id="9" * 32,
+                installed_at=datetime.datetime.now(datetime.UTC).isoformat().replace(
+                    "+00:00", "Z",
+                ),
+                docker=docker,
+                runner=cloud_install_runner,
+                probe=lambda item: True,
+                managed_ingress=cloud_ingress,
+                apply=True,
+            )
+            assert cloud_receipt["target"] == "recommended-cloud"
+            assert cloud_receipt["compose"]["published_edge_count"] == 1
+            assert cloud_receipt["managed_ingress"]["schema"] == INGRESS_PREPARED_SCHEMA
+            mismatched_plan = build_plan(
+                "recommended-cloud", root / "cloud-ingress-mismatch",
+            )
+            mismatched_doctor = run_doctor(
+                mismatched_plan,
+                runner=runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+                managed_ingress=cloud_ingress,
+            )
+            mismatched_check = next(
+                check for check in mismatched_doctor["checks"]
+                if check["id"] == "managed-ingress"
+            )
+            mismatched_check["observed"]["receipt_sha256"] = "0" * 64
+            try:
+                execute_install(
+                    mismatched_plan,
+                    mismatched_doctor,
+                    release_v1,
+                    verified_signature,
+                    private_config=private_config,
+                    instance_id="8" * 32,
+                    installed_at=datetime.datetime.now(datetime.UTC).isoformat().replace(
+                        "+00:00", "Z",
+                    ),
+                    docker=docker,
+                    runner=cloud_install_runner,
+                    probe=lambda item: True,
+                    managed_ingress=cloud_ingress,
+                    apply=True,
+                )
+            except InstallError as error:
+                assert str(error) == "doctor-managed-ingress-mismatch"
+            else:
+                raise AssertionError("changed managed ingress doctor evidence was accepted")
+            assert not mismatched_plan.instance_root.exists()
+            wrong_target_plan = build_plan("local", root / "wrong-ingress-target")
+            try:
+                execute_install(
+                    wrong_target_plan,
+                    {
+                        **healthy,
+                        "instance_root": str(wrong_target_plan.instance_root),
+                    },
+                    release_v1,
+                    verified_signature,
+                    private_config=private_config,
+                    instance_id="7" * 32,
+                    installed_at=datetime.datetime.now(datetime.UTC).isoformat().replace(
+                        "+00:00", "Z",
+                    ),
+                    docker=docker,
+                    runner=cloud_install_runner,
+                    probe=lambda item: True,
+                    managed_ingress=cloud_ingress,
+                    apply=True,
+                )
+            except InstallError as error:
+                assert str(error) == "managed-ingress-not-allowed-for-target"
+            else:
+                raise AssertionError("managed cloud ingress was accepted by local install")
+            assert not wrong_target_plan.instance_root.exists()
 
             failing_plan = build_plan("local", root / "failing-instance")
             failing_doctor = {
@@ -3113,7 +3279,49 @@ def main() -> int:
                 assert doctor_call.call_args.kwargs == {
                     "release_available": True,
                     "release_reason": "verified",
+                    "managed_ingress": None,
                 }
+            with mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "recommended-cloud",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--json",
+                ]) == 1
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["reason"] == "managed-ingress-receipt-required"
+            private_config.chmod(0o600)
+            cloud_cli_ingress = _prepared_ingress()
+            cloud_cli_ingress_path = root / "cloud-cli-ingress.json"
+            write_prepared_ingress_receipt(
+                cloud_cli_ingress_path,
+                cloud_cli_ingress,
+            )
+            cloud_cli_doctor = {
+                **healthy,
+                "target": "recommended-cloud",
+                "instance_root": "/opt/contextoctopus",
+            }
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=cloud_cli_doctor,
+            ) as cloud_doctor_call, mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "recommended-cloud",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--managed-ingress-receipt", str(cloud_cli_ingress_path),
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["allowed"] is True
+                assert cloud_doctor_call.call_args.kwargs["managed_ingress"] == (
+                    cloud_cli_ingress
+                )
             private_config.chmod(0o600)
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",

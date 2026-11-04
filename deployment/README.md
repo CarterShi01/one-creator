@@ -319,12 +319,15 @@ directory, but a doctor run against this host cannot silently turn into an
 install, rollback or owner command against a remote daemon selected by an
 environment variable.
 
-The rendered model must expose exactly one user-reachable product edge.
-Local/existing-server placements publish only loopback `8787`. The
-recommended-cloud placement publishes managed public `443` and retains the
-same loopback `8787` used by signed release probes; no second remote edge is
-allowed. OC App/MCP remains internal to the Compose network, and publishing its
-`8932` port is rejected on every placement.
+The portable rendered model must expose exactly one loopback product edge on
+`8787` for every placement. OC App/MCP remains internal to the Compose network,
+and any Compose-published public port or internal `8932` port is rejected. On
+recommended-cloud, the Marketplace host's separately verified ingress uses
+public 80 for standalone certificate validation while Caddy owns public 443
+and proxies only to the loopback edge. Doctor requires both ports free before
+preparation and install. Doctor and installer then require the same fresh,
+owner-private managed-ingress receipt; occupied ports or a caller-supplied
+boolean are never treated as ingress evidence.
 
 `deployment/update.py` uses the same closed Compose policy under a single
 instance maintenance lock. It stops the current release only after target

@@ -16,6 +16,11 @@ from deployment.compose import COMPOSE_PROJECT
 from deployment.docker_environment import local_docker_environment
 from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 from deployment.platforms import normalize_architecture
+from deployment.providers.digitalocean_ingress import (
+    DigitalOceanIngressError,
+    prepared_receipt_digest,
+    validate_prepared_ingress_receipt,
+)
 
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 GIB = 1024 ** 3
@@ -164,6 +169,7 @@ def run_doctor(
     port_checker: Callable[[str, int], bool] = _port_is_free,
     release_available: bool = False,
     release_reason: str | None = None,
+    managed_ingress: dict | None = None,
 ) -> dict:
     """Return a redacted report. No check mutates host or instance state."""
     checks: list[Check] = []
@@ -327,6 +333,43 @@ def run_doctor(
             "available" if available else "in-use",
             f"{host}:{port} available",
             None if available else "Resolve the conflict before the recommended-cloud installer manages ingress.",
+        ))
+    if plan.target == "recommended-cloud":
+        try:
+            ingress = validate_prepared_ingress_receipt(managed_ingress)
+            ingress_observation = {
+                "schema": ingress["schema"],
+                "public_origin": ingress["public_origin"],
+                "receipt_sha256": prepared_receipt_digest(ingress),
+            }
+            ingress_error = None
+        except DigitalOceanIngressError as error:
+            ingress_observation = "missing-or-invalid"
+            ingress_error = str(error)
+        checks.append(Check(
+            "managed-ingress",
+            "pass" if ingress_error is None else "fail",
+            (
+                "The DigitalOcean managed ingress is prepared and fresh."
+                if ingress_error is None
+                else "The DigitalOcean managed ingress is not prepared."
+            ),
+            ingress_observation,
+            "fresh owner-private contextoctopus.managed-ingress-prepared/1 receipt",
+            (
+                None
+                if ingress_error is None
+                else "Run the Marketplace first-login ingress preparation, then retry."
+            ),
+        ))
+    elif managed_ingress is not None:
+        checks.append(Check(
+            "managed-ingress",
+            "fail",
+            "Managed cloud ingress cannot be applied to this placement.",
+            "unexpected",
+            "absent outside recommended-cloud",
+            "Remove the managed ingress receipt for this placement.",
         ))
     if plan.target == "existing-server":
         occupied = [port for port in (80, 443) if not port_checker("0.0.0.0", port)]

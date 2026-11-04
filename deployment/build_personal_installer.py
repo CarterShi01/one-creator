@@ -97,11 +97,11 @@ for ((index = 0; index < ${#original[@]}; index++)); do
       instance_root="${argument#*=}"
       instance_root_supplied=1
       ;;
-    --config|--model-config|--backup-evidence|--recovery-config|--release-archive|--release-dir)
+    --config|--model-config|--backup-evidence|--recovery-config|--release-archive|--release-dir|--managed-ingress-receipt)
       ((++index < ${#original[@]})) || die "$argument requires a value"
       readonly_paths+=("${original[$index]}")
       ;;
-    --config=*|--model-config=*|--backup-evidence=*|--recovery-config=*|--release-archive=*|--release-dir=*)
+    --config=*|--model-config=*|--backup-evidence=*|--recovery-config=*|--release-archive=*|--release-dir=*|--managed-ingress-receipt=*)
       readonly_paths+=("${argument#*=}")
       ;;
     --release-destination)

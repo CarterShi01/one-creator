@@ -79,25 +79,25 @@ placements.
 ## One public edge, not a sixth product service
 
 The signed Personal Compose remains the same five services and exposes only
-`127.0.0.1:8787`. The Marketplace image owns a host-level Caddy ingress on
-public ports 80/443 and proxies to that loopback edge. This preserves one
-public entry and avoids making DigitalOcean, Certbot or Caddy part of the
-portable Product runtime.
+`127.0.0.1:8787`. The Marketplace host reserves public 80 for Certbot's
+standalone certificate validation; Caddy owns public 443 and proxies to that
+loopback edge. This preserves one public product entry and avoids making
+DigitalOcean, Certbot or Caddy part of the portable Product runtime.
 
-The current executor expectation that `recommended-cloud` must publish 443
-from Compose is therefore a planning artifact and must be replaced. A raw
-occupied port is not evidence that the correct ingress exists. Installation is
-allowed only when a mode-0600 managed-ingress receipt proves all of the
-following:
+The earlier executor expectation that `recommended-cloud` must publish 443
+from Compose has now been removed. A raw occupied port is not evidence that the
+correct ingress exists. Installation is allowed only when a mode-0600
+managed-ingress receipt proves all of the following:
 
 - provider and target are DigitalOcean/recommended-cloud;
 - the global public IPv4 came from the exact link-local metadata endpoint with
   redirects and proxies disabled;
-- the certificate covers that exact IP and chains to a public trust anchor;
+- the prepared leaf covers that exact IP, is not self-signed and has the
+  required short validity window;
 - Caddy's reviewed configuration digest proxies only to
   `127.0.0.1:8787`;
-- HTTPS probing reaches the expected bootstrap response before pairing and the
-  private Cockpit health response after installation; and
+- after runtime start, a direct system-CA/hostname-verified HTTPS probe reaches
+  the expected health response and binds the live peer to the prepared leaf;
 - a renewal timer plus reload hook is enabled and has a successful dry-run or
   staging observation.
 
@@ -110,10 +110,10 @@ The wrapper is restart-safe and records only these states:
 
 1. `prepared`: Docker, launcher, release and fixed TLS tools match the image
    contract.
-2. `tls_ready`: the IP certificate, Caddy config, renewal timer and external
-   HTTPS bootstrap probe are valid.
-3. `runtime_ready`: the signed Personal release is healthy on loopback and
-   through the managed ingress.
+2. `ingress_prepared`: the IP certificate, Caddy config and renewal timer are
+   valid while public 80/443 remain free for the controlled start sequence.
+3. `runtime_ready`: the signed Personal release is healthy on loopback; Caddy
+   is started and the CA-verified public probe produces the ready receipt.
 4. `claim_pending`: the Instance is registered and the secret-free Home claim
    URL is shown.
 5. `ready`: Home claim, signed activation and private Owner provisioning have
@@ -126,13 +126,15 @@ claim secret, activation lease, Account assertion or generated service keys.
 
 ## Implementation slices and acceptance
 
-1. **Managed ingress contract.** Add strict metadata retrieval, certificate and
+1. **Managed ingress contract — implemented.** Strict metadata retrieval, certificate and
    Caddy configuration validation, the owner-only receipt, and offline tests
    for redirect, proxy, private/reserved IP, wrong certificate, wrong upstream,
    stale renewal and symlink failures.
-2. **Portable runtime correction.** Keep the Personal Compose loopback-only on
-   every placement. Change doctor/executor so recommended-cloud requires a
-   valid managed-ingress observation rather than a Compose-published 443.
+2. **Portable runtime correction — implemented.** Personal Compose is
+   loopback-only on every placement. Cloud doctor requires a fresh owner-private
+   receipt and executor binds its canonical digest before installing; a public
+   Compose port, stale receipt, changed doctor observation or receipt on another
+   placement fails closed.
 3. **First-login wrapper.** Reuse the existing onboarding validator, installer,
    pairing and `finish-setup`; do not copy their logic into shell. Add explicit
    phase receipts and interruption/retry tests. Model input remains a hidden

@@ -158,12 +158,12 @@ deployment/
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
 | P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行；Personal 组合根不导入/构造 Hermes、Prefect 或 Omnigent Server | repo-less images、Personal 独立依赖锁/制品证明、同实例 Cockpit、release CI |
 | P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、writer maintenance、备份、隔离 restore、业务探针、显式 cutover 与自动原栈回滚已实现 | data migration adapter |
-| P3 推荐云 | DigitalOcean Marketplace 决策和无 token、prepare-only cloud-init 计划已实现 | 签名 installer acquisition interface、first-run service 与 Marketplace image 未发布，入口保持 blocked |
+| P3 推荐云 | DigitalOcean Marketplace 无 token 决策、prepare-only cloud-init、签名 installer、IP-TLS ingress contract、fresh receipt doctor/executor binding 已实现 | restart-safe first-login service、Marketplace image 与真实 Droplet 续期/重启演练未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 
-所有 placement 现在只允许一个用户可达的产品 edge：local/existing-server 为 loopback `8787`；
-recommended-cloud 的远程入口为受管 `443`，并保留同一签名 release 探针所需的 loopback `8787`，不增加第二个
-远程入口。OC App/MCP `8932` 保留在实例网络。首次 Owner 复用 Account 的短期单次空库协议，Agent 连接仍由
+所有 placement 的便携 Compose 只允许一个 loopback `8787`；recommended-cloud 的 Marketplace 主机层
+用公网 `80` 完成独立证书验证，由 Caddy 独占公网 `443` 并只反代该 loopback edge。doctor 与 executor
+绑定同一份新鲜 ingress receipt，不能用端口占用冒充受管入口。OC App/MCP `8932` 保留在实例网络。首次 Owner 复用 Account 的短期单次空库协议，Agent 连接仍由
 Distribution 在 ready 后认领，没有增加新的身份或 Agent 安装概念。
 
 ## 风险与决策门
