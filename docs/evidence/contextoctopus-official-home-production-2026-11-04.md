@@ -159,6 +159,11 @@ mode-0600 deployment environment. The protected receipt and rollback material
 are retained at
 `/home/deploy/oc-cockpit-backups/preview-billing-20261104T085522Z/`.
 
+The two follow-up clean-runner Cockpit workflows also completed successfully:
+run `41803079707` verified the guarded cutover at `331efc4d`, and run
+`41803222851` verified the absent-issuer compatibility fix at `2463488a`.
+Both traversed the Cockpit Next system E2E step.
+
 At cutover time Home still held no Account or paired Instance, so no production
 checkout or activation was created. The complete preview success, failure,
 delay, cancellation, idempotency, signature, key-binding and Free-fallback

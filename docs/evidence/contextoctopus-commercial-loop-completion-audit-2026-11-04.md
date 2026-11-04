@@ -55,9 +55,12 @@ On the reviewed source boundary:
 
 The prior code boundary `bdbd9d34` also completed the clean-runner infra,
 Cockpit system E2E and complete offline architecture workflows. The two
-Preview Billing cutover commits change only the guarded operations script; its
-syntax and explicit mutation guard passed locally, and its production run
-completed with a protected receipt.
+Preview Billing cutover commits change only the guarded operations script. In
+addition to the successful guarded production run and protected receipt, both
+resulting Cockpit clean-runner workflows completed successfully: run
+`41803079707` for `331efc4d` and run `41803222851` for `2463488a`. Each passed
+the UI contracts and Cockpit Next system E2E boundary rather than relying only
+on local shell syntax or the production mutation result.
 
 ## Remaining acceptance sequence
 
