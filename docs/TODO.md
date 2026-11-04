@@ -108,23 +108,27 @@
 
 ## 统一 Session 沉淀与 Project / Team 整理入口
 
-- **状态**:☐ 产品方向已确认，等待详细设计与实施 ·
+- **状态**:⏸ 产品方向已确认；Founder 决定 2026-11-04 只记录，今天不实施 ·
   **归属**:product / project-knowledge / team-learning / cockpit
 - **当前决定**:把“沉淀”作为面向当前或最近 Session 的统一用户动作；系统从已授权工作中提取长期价值，
   与现有 Project 文档和 Team 声明对账后，形成 Project knowledge promotion、Team construction 或
   no-action。“挖掘”降为内部分析与条件式外部发现，“整理项目 / 整理团队”是存量维护入口，“升级”是应用并
-  验证后的结果。不得为此创建第二份 Project 文档树、Team Blueprint、中央审批真相或通用工作流引擎。
+  验证后的结果。运行中心默认首页未来收敛为跨机器、跨 Agent、跨 Provider 的统一“工作记录”目录，作为
+  Project/Team 沉淀的 Session 原材料池；Project 和 Team 各自把“沉淀”上移为一级产品入口。不得为此创建第二份
+  Session 存储、Project 文档树、Team Blueprint、中央审批真相或通用工作流引擎。
 - **当前基础**:`/learn` 已能从当前 Session 分流 Project Resource 与 Team draft；Root Task 已能把精选
   findings 提升为六文种 Project 长期文档；TeamLearning/TeamAcquisition 已有 Session 推荐、候选建设、
-  目标验证、Draft 和 receipt。缺少跨域 Curation 运行/证据合同、普通 Project Session 的受控提升来源、
-  Project 文档整理器、Team 结构整理器，以及不暴露 Provider/taskset/routine 的统一产品面。
-- **下一步**:先完成 research §12 W0：在最新代码上定义 `WorkCurationApplication` owner、
-  Curation/Evidence/Proposal schema、增量 cursor、retention、权限、owner dispatch、approve/apply/verify
-  状态和恢复合同；再按 W1→W5 实施统一 Session Curation、Project 文档沉淀/整理、Team 沉淀/整理、极简
-  Cockpit 与真实闭环。不能只改导航和文案形成假入口。
-- **验收**:真实完成“Project Session → 长期文档”“Root Task → Project Git receipt”“近期 Session →
-  Team Skill → 应用 → 新 Session 行为变化”“整理 Project/Team 产生可审 diff”四类 journey；无价值内容
-  返回 no-action；刷新、中断和并发不重复应用；普通用户不需要选择落点、文种、Provider 或 Team change kind。
+  目标验证、Draft 和 receipt。Runtime Center 的“全部现场”已经能分页汇总不同机器、Agent、Workspace、Project
+  和 Task，并支持筛选；缺口是它仍偏实时运维，Resident/Notebook 等 Session 索引分散，尚无统一工作记录语义、
+  受控 Project Session 提升来源、Project 文档整理器、Team 结构整理器和极简产品面。
+- **下一步**:现在不做。未来重新立项时先完成 research §12 W0：冻结 Runtime Center / Project / Team 的极简
+  IA，枚举用户可见 Session 来源，并为现有 Runtime Center、`/learn`、Project Knowledge、TeamLearning/
+  TeamAcquisition 建立复用/缺口矩阵。只有真实恢复、幂等或跨 owner 回执缺口被证明后，才决定是否增加
+  `WorkCurationApplication` 或 Curation record；再按 W1→W5 推进，不能先造新内核，也不能只改导航形成假入口。
+- **验收**:真实完成“跨机器/Agent/Provider Session → 统一工作记录”“Project Session → 长期文档”
+  “Root Task → Project Git receipt”“近期 Session → Team Skill → 应用 → 新 Session 行为变化”
+  “整理 Project/Team 产生可审 diff”五类 journey；无价值内容返回 no-action；刷新、中断和并发不重复应用；
+  普通用户不需要选择 Session 清单、落点、文种、Provider 或 Team change kind。
 - **引用**:[`Session 沉淀、Project 文档与 Team 演进的统一产品抽象`](research/session-curation-project-team-simplification-2026-11-04.md) ·
   `oc_app/capabilities/commands/bodies/learn.md` ·
   `oc_app/modules/project/application/knowledge_promotion.py` ·
