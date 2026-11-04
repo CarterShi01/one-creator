@@ -37,7 +37,7 @@ def tracked_descriptors(tracked: set[str]) -> set[str]:
     for path in tracked:
         name = Path(path).name
         if (
-            name.endswith(".service")
+            name.endswith((".service", ".timer"))
             or name == "compose.yaml"
             or ("docker-compose" in name and name.endswith((".yml", ".yaml")))
             or name.endswith((".compose.yml", ".compose.yaml"))
@@ -137,6 +137,20 @@ def main() -> int:
         "managed_by": "deployment/personal",
     }
     assert personal["path"] not in environment_paths()
+    marketplace_units = {
+        path: by_path[path]
+        for path in {
+            "deployment/marketplace/digitalocean/files/etc/systemd/system/contextoctopus-caddy.service",
+            "deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.service",
+            "deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.timer",
+        }
+    }
+    assert all(item["host_role"] == "personal-instance" for item in marketplace_units.values())
+    assert all(item["disposition"] == "managed-fragment" for item in marketplace_units.values())
+    assert all(
+        item["managed_by"] == "deployment/marketplace/digitalocean"
+        for item in marketplace_units.values()
+    )
     deployment = yaml.safe_load(ENVIRONMENT.read_text(encoding="utf-8"))["deployment"]
     assert "openviking" not in deployment.get("optional_features", {})
     assert any(project["id"] == "openviking" for project in deployment["required_projects"])

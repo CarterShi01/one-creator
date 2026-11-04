@@ -27,6 +27,9 @@ items:
 
   # Separately deployed machine roles. They are inventoried here, but core apply never starts them.
   - {id: contextoctopus-personal, path: deployment/personal/compose.yaml, kind: compose-project, host_role: personal-instance, disposition: managed-entry, managed_by: deployment/personal}
+  - {id: contextoctopus-marketplace-caddy, path: deployment/marketplace/digitalocean/files/etc/systemd/system/contextoctopus-caddy.service, kind: systemd-unit, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}
+  - {id: contextoctopus-marketplace-certbot, path: deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.service, kind: systemd-unit, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}
+  - {id: contextoctopus-marketplace-certbot-timer, path: deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.timer, kind: systemd-timer, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}
   - {id: cockpit-public-edge, path: cockpit/docker-compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
   - {id: omnigent-edge, path: hands/providers/omnigent/operations/omnigent-edge.compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
   - {id: dmz-proxy, path: oc_app/hosts/dmz_proxy/docker-compose.yml, kind: compose-project, host_role: l3, disposition: external-role, managed_by: owner-runbook}
