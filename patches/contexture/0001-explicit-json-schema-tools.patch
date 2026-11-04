@@ -1,5 +1,5 @@
 diff --git a/contexture/__init__.py b/contexture/__init__.py
-index cf95100..635eaf0 100644
+index 83b08bf..0511325 100644
 --- a/contexture/__init__.py
 +++ b/contexture/__init__.py
 @@ -32,6 +32,7 @@ from .core import (
@@ -7,22 +7,22 @@ index cf95100..635eaf0 100644
      DeclarationError,
      DuplicateNameError,
 +    ExplicitSchemaTool,
+     GatewayPresentation,
      ModelValidationError,
      NodeNotFoundError,
-     Principal,
-@@ -76,6 +77,7 @@ __all__ = [
+@@ -80,6 +81,7 @@ __all__ = [
      "ContextureError",
      "DeclarationError",
      "DuplicateNameError",
 +    "ExplicitSchemaTool",
+     "GatewayPresentation",
      "ModelValidationError",
      "NodeNotFoundError",
-     "Principal",
 diff --git a/contexture/core/__init__.py b/contexture/core/__init__.py
-index c48e895..b94800c 100644
+index bf0ccb6..c2a0c28 100644
 --- a/contexture/core/__init__.py
 +++ b/contexture/core/__init__.py
-@@ -51,6 +51,7 @@ _EXPORTS = {
+@@ -55,6 +55,7 @@ _EXPORTS = {
      "bound": ".principal",
      "current_principal": ".principal",
      "current_graph": ".model",
@@ -90,27 +90,27 @@ index 0000000..16aab34
 +
 +__all__ = ["ExplicitSchemaTool"]
 diff --git a/contexture/server/application.py b/contexture/server/application.py
-index 03cc35b..1fd5bcc 100644
+index 659cb65..5ed4caf 100644
 --- a/contexture/server/application.py
 +++ b/contexture/server/application.py
-@@ -19,7 +19,7 @@ from ..core.model.disclosure import Disclosure
- from ..core.model.index import Index
- from ..core.model.runtime import ApplicationRuntime
- from ..core.model.telemetry import InMemoryTelemetry, Telemetry
+@@ -24,7 +24,7 @@ from ..core.presentation import (
+     PresentationCatalog,
+     resolve_presentation,
+ )
 -from .binding import TypeHintBinding
 +from .binding import server_binding
  from .options import ContextureOptions
  from .root_selector import RootSelector, SurfaceSelector
  from .server import ContextureServer
-@@ -208,7 +208,7 @@ def compile_parts(
+@@ -246,7 +246,7 @@ def compile_parts(
      normal_resources = tuple(
          _published(entry, Resource, "resource") for entry in resources
      )
 -    index = Index.of(manager, bind=TypeHintBinding)
 +    index = Index.of(manager, bind=server_binding)
+     _validate_presentation(index, presentation)
      return CompiledApplication(
          name=name,
-         index=index,
 diff --git a/contexture/server/binding.py b/contexture/server/binding.py
 index 8797cc4..0237cbc 100644
 --- a/contexture/server/binding.py
@@ -233,7 +233,7 @@ index 0000000..b6cec57
 +invariant and depends on `jsonschema`; applications do not monkey-patch private
 +compiler state or maintain parallel validators.
 diff --git a/pyproject.toml b/pyproject.toml
-index 1452f12..1e7e37c 100644
+index 72f5d00..64cde74 100644
 --- a/pyproject.toml
 +++ b/pyproject.toml
 @@ -33,6 +33,7 @@ dependencies = [
@@ -303,7 +303,7 @@ index 0000000..997432e
 +    exposed["type"] = "array"
 +    assert tool.input_schema["type"] == "object"
 diff --git a/tests/test_public_api.py b/tests/test_public_api.py
-index ed9abaa..68e01d1 100644
+index 5c26992..5b5c6bb 100644
 --- a/tests/test_public_api.py
 +++ b/tests/test_public_api.py
 @@ -18,6 +18,7 @@ AUTHORING_API = {
@@ -311,14 +311,14 @@ index ed9abaa..68e01d1 100644
      "DeclarationError",
      "DuplicateNameError",
 +    "ExplicitSchemaTool",
+     "GatewayPresentation",
      "ModelValidationError",
      "NodeNotFoundError",
-     "Principal",
 diff --git a/uv.lock b/uv.lock
-index a88b4d2..7a043d8 100644
+index 0835acf..2e3f312 100644
 --- a/uv.lock
 +++ b/uv.lock
-@@ -348,6 +348,7 @@ version = "0.16.0"
+@@ -348,6 +348,7 @@ version = "1.1.0"
  source = { editable = "." }
  dependencies = [
      { name = "anyio" },
@@ -334,45 +334,3 @@ index a88b4d2..7a043d8 100644
      { name = "mcp", specifier = ">=2.1.1,<3" },
      { name = "mcp", extras = ["cli"], marker = "extra == 'dev'", specifier = ">=2.1.1,<3" },
      { name = "mcp-types", specifier = ">=2.1.1,<3" },
-@@ -468,8 +470,8 @@ name = "httpcore2"
- version = "2.12.0"
- source = { registry = "https://pypi.org/simple" }
- dependencies = [
--    { name = "h11" },
--    { name = "truststore" },
-+    { name = "h11", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
-+    { name = "truststore", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
- ]
- sdist = { url = "https://files.pythonhosted.org/packages/be/ad/f4f0e57345f1870f3e8cb624e058d7eca6e5a27d33bcc3311d9b618734cd/httpcore2-2.12.0.tar.gz", hash = "sha256:9293522bba0aa7c4c8e9e3f040c16575bd8868e155a77fa30c7a9085a5eae648", size = 67548, upload-time = "2026-08-18T13:22:08.211Z" }
- wheels = [
-@@ -528,7 +530,7 @@ name = "importlib-metadata"
- version = "9.0.1"
- source = { registry = "https://pypi.org/simple" }
- dependencies = [
--    { name = "zipp" },
-+    { name = "zipp", marker = "(python_full_version < '3.14' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')" },
- ]
- sdist = { url = "https://files.pythonhosted.org/packages/6f/7e/1e7e8dc30634b93ebb3d58a3dea569ad146e656218d3960ab04f62047b29/importlib_metadata-9.0.1.tar.gz", hash = "sha256:ab830580bc0ef3db61ce8fae716389e5462b67e033018bab6d8f80ef17172f99", size = 59124, upload-time = "2026-08-28T15:30:34.646Z" }
- wheels = [
-@@ -1260,8 +1262,8 @@ name = "secretstorage"
- version = "3.5.0"
- source = { registry = "https://pypi.org/simple" }
- dependencies = [
--    { name = "cryptography" },
--    { name = "jeepney" },
-+    { name = "cryptography", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
-+    { name = "jeepney", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
- ]
- sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
- wheels = [
-@@ -1391,8 +1393,8 @@ name = "uvicorn"
- version = "0.52.4"
- source = { registry = "https://pypi.org/simple" }
- dependencies = [
--    { name = "click" },
--    { name = "h11" },
-+    { name = "click", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
-+    { name = "h11", marker = "python_full_version < '3.12' or python_full_version >= '3.14' or sys_platform != 'emscripten'" },
- ]
- sdist = { url = "https://files.pythonhosted.org/packages/f2/0f/3f86e61397dd33bf2ccf28188c40db6a740658aeebbbf6e7dbc101a1f487/uvicorn-0.52.4.tar.gz", hash = "sha256:73acfee47a0b133c5de13d219492d62d8a31e935f4fe6e41a232451a15379f86", size = 100627, upload-time = "2026-08-19T06:27:41.821Z" }
- wheels = [

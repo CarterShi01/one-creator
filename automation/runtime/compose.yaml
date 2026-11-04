@@ -98,7 +98,7 @@ services:
     volumes:
       - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
       - ./hermes:/one-creator/hermes:ro
-      - ./.gen/build-sources/contexture-d5eae4cbc9975bc4:/opt/contexture:ro
+      - ./.gen/build-sources/contexture-34bd615ca967969a:/opt/contexture:ro
     depends_on:
       oc-prefect:
         condition: service_healthy

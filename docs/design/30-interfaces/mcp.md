@@ -58,7 +58,7 @@ Runtime 与 Architecture MCP 的默认展示语言是 `zh-CN`。Runtime 可通�
 切换。
 
 语言包只控制 Server 标题、固定网关标题，以及由稳定 ref 定位的业务 Module
-路由标题和描述。`contexture_*`、Module `name`、canonical `ref`、Tool Schema、
+路由标题和描述。`contexture_*`、Module `name`、稳定 `ref`、Tool Schema、
 读写分类与 instructions 都不随语言变化；所以切换语言不会破坏 Agent 调用、
 权限、遥测或已保存的 ref。普通 MCP 初始化没有可移植的 locale 协商字段，
 具体 Host 若提供 locale，可在创建 Server 前映射到同一个 Contexture 接口。
