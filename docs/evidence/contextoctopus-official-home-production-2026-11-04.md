@@ -66,7 +66,7 @@ backups and left no state in the live Home.
 
 ## Executed acceptance
 
-- the complete Panel suite passed: 72 tests, 0 failures;
+- the complete Panel suite passed: 73 tests, 0 failures;
 - Compose resolved the default image uid and the production deploy uid/gid
   override exactly;
 - the production Panel reported `running/healthy` after recreation;
@@ -80,9 +80,36 @@ backups and left no state in the live Home.
 - a fresh Playwright browser followed website `Start free` to the hosted
   `Sign in` page and observed all configured admission choices.
 
+The post-publication acceptance rerun also passed the 91-journey Chromium UI
+contract, all 62 desktop/mobile critical-or-serious axe checks, and the web
+bundle budget. The focused Personal image, DigitalOcean ingress and first-login,
+Marketplace candidate, Packer template, release-host and Deployment selftests
+all passed unchanged. The repository-wide bare `pytest` entry is not a valid
+project gate: it collects vendored Contexture and optional Hermes/OpenViking
+live suites outside their owned environments. The workflow-owned focused gates
+above remain the executable acceptance boundary.
+
 AuthKit emitted third-party report-only CSP diagnostics and a missing hosted
 favicon; the form and every configured sign-in action remained present. No
 product-origin console or network failure was observed in the admission path.
+
+## Production restore drill
+
+The enabled production Home was backed up, verified offline and restored into
+a separate empty state root. The restore advanced the isolated repository from
+revision 0 to revision 1, reproduced every durable record exactly, and proved
+that sessions are revoked by the export/restore boundary. It did not replace
+or mutate the live Home state.
+
+The retained protected evidence is
+`/home/deploy/oc-cockpit-backups/home-restore-drill-20261104T073303Z/` on the
+production host. Its `receipt.json`, backup, verification and restore receipts
+bind the same backup checksum
+`a273dd1119a266fffbaea28cbbf0b5c31037568e8d8ad50248b6cbaa8675570e`.
+The live state SHA-256 remained
+`2584b2035ebc8757a3920262d7728f3c875c88e6a37fe77d9d5f40a1858b3879`
+before and after the drill. The protected backup remains available for audit;
+the temporary restored state was removed after exact comparison.
 
 ## Deliberately still closed
 

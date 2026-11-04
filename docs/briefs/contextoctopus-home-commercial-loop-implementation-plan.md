@@ -23,8 +23,10 @@ unavailable installation as Ready.
 
 ## 1.1 Implemented evidence
 
-The following boundaries are implemented behind `OC_HOME_ENABLED=0` and are
-not a claim that the blocked Personal runtime is published:
+The following boundaries are implemented. Official Home is enabled in
+production at `https://oc.enjoyapier.cloud`; this is not yet a claim that a new
+user can install the Personal runtime while its four OCI packages remain
+private:
 
 - Slice A: separate official/private sessions, durable schema-migrated Home
   state, Account/Instance catalog projection, and preserved private SSO;
@@ -59,19 +61,22 @@ not a claim that the blocked Personal runtime is published:
   immutable-on, Home management sheet, filtered desktop/mobile Cockpit
   navigation, and recoverable deep-link explanation. Component visibility is
   independent from Plan and never mutates private data.
-- Slice G recovery prerequisite: official Home now has a checksum-bound,
+- Slice G recovery: official Home now has a checksum-bound,
   mode-0600 backup format, offline verification, session-revoking export, and
-  restore only into a new empty state directory. Production rollout still
-  requires a real pre-change backup/restore drill and retained rollback copy.
+  restore only into a new empty state directory. A production backup/verify/
+  isolated-restore drill reproduced the exact durable records, left the live
+  state checksum unchanged, removed the temporary restore, and retained the
+  protected backup plus receipts for audit.
 - Slice F entry contract: the empty Home now keeps all three placements in one
   selectable flow and reads one authenticated install-offer API. Unpublished
   state emits neither a command nor an outbound URL. Published state requires
   a server-owned immutable installer URL plus SHA-256, one release
-  URL/version, official origin, and provider Marketplace URL; local and
-  existing-server share the verified apply command, cloud remains provider-hosted,
-  and every path ends at the existing proof-of-possession claim. Desktop,
-  mobile, and accessibility journeys cover the interaction. The offer remains
-  unavailable until the remaining Personal-runtime gates below are complete.
+  URL/version and official origin. Local and existing-server share the verified
+  apply command and may become Ready independently; recommended cloud remains
+  unavailable until its provider Marketplace URL is published. Every path ends
+  at the existing proof-of-possession claim. Desktop, mobile, and accessibility
+  journeys cover the interaction. The offer remains unavailable until the four
+  Personal OCI packages are public and anonymously retrievable by exact digest.
 - Slice F OC App artifact: `OC_RUNTIME_PROFILE=personal` now
   selects provider-neutral unavailable adapters before optional modules are
   imported. The resulting OC App object graph contains no resident Agent,
@@ -146,9 +151,11 @@ not a claim that the blocked Personal runtime is published:
   only the workflow's digest-pinned installer package, ignores ambient remote
   Docker selection and gives its read-only container only the Docker socket and
   explicit paths. Real amd64 and emulated arm64 builds and CLI plans passed.
-  No publication claim is made until the workflow completes, the GHCR package
-  is public, and immutable launcher/release URLs are served by the configured
-  official release host.
+  Workflow run `41790926496` completed the build, image, SBOM, provenance,
+  keyless-bundle and candidate assembly stages. Its exact retained publication
+  package is served from the immutable official release-host URL and passed
+  public byte-identity verification. The four GHCR packages must still be made
+  public and anonymously verified before Home can advertise the offer.
 - Slice F official release-host contract: the workflow now also creates and
   attests one deterministic five-file publication package with portable
   checksum sidecars. A standard-library-only forced-command receiver validates
@@ -156,8 +163,10 @@ not a claim that the blocked Personal runtime is published:
   serializes concurrent writers, atomically creates one version directory,
   accepts an identical retry and refuses divergent overwrite. Its dedicated CI
   transport requires a pinned SSH host key and an explicit external-mutation
-  input. No production claim is made until real public HTTPS retrieval is
-  compared with the retained package and the first workflow evidence exists.
+  input. The first exact Actions artifact was published through the trusted
+  bounded transport at `0.1.0-rc.1`; real public HTTPS retrieval matched every
+  retained byte, redirect and immutable-header rule. Direct public SSH remains
+  intentionally closed and is not part of customer installation.
 - Slice F recommended-cloud ingress contract: the provider adapter now reads
   only DigitalOcean's exact link-local public-IPv4 metadata endpoint with
   redirects and proxies disabled, rejects non-global addresses, renders one
@@ -344,9 +353,9 @@ Deliver in the existing Deployment order, without weakening its current gates:
    restart-safe wrapper that opens and finishes the claim complete;
 6. writer maintenance、非空隔离恢复业务探针、显式 cutover 和自动原栈回滚均已完成；
 7. multi-architecture release workflow, manifest, installer runtime, bounded
-   launcher, signing/attestation and restricted official-host publication
-   contract complete; first green run, public package visibility and live
-   official-host publication remain;
+   launcher, signing/attestation, first candidate run and immutable official-
+   host publication complete; one-time public package visibility and anonymous
+   exact-digest image verification remain;
 8. provider Marketplace snapshot and interactive first-login service;
 9. identical three-placement install/claim/connect/restart/backup/restore/update
    drills.
