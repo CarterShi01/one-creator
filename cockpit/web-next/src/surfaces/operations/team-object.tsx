@@ -2,7 +2,14 @@ import type { RouteSnapshot } from "@cockpit/frontend-core";
 import type { ReactNode } from "react";
 import type { TeamResource, TeamRole } from "@oc/contract/cockpit";
 import type { SpacePage } from "@oc/contract/experience";
-import type { McpRoleMap, RoleMapMember, RoleMapRole } from "@oc/contract/role-map";
+import {
+  catalogByRef,
+  catalogChildren,
+  catalogInstructions,
+  type ContextureNodeCatalogV1,
+  type ContextureNodeDescriptorV1,
+  type McpRoleMap,
+} from "@oc/contract/role-map";
 import { F2ObjectWorkspace } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { DisclosurePath, ProcedureDocument, ToolInputContract } from "./capability-detail";
@@ -34,19 +41,20 @@ function ResourceObject({ page, resource, onNavigate }: { readonly page: SpacePa
 }
 
 interface CapabilityInstance {
-  readonly role: RoleMapRole;
-  readonly member: RoleMapMember;
+  readonly role: ContextureNodeDescriptorV1;
+  readonly member: ContextureNodeDescriptorV1;
 }
 
-function allRoles(roles: readonly RoleMapRole[]): RoleMapRole[] {
-  return roles.flatMap((role) => [role, ...allRoles(role.roles)]);
+function allRoles(catalog: ContextureNodeCatalogV1, roles: readonly ContextureNodeDescriptorV1[]): ContextureNodeDescriptorV1[] {
+  return roles.flatMap((role) => [role, ...allRoles(catalog, catalogChildren(catalog, role.ref, { kind: "role" }))]);
 }
 
 function capabilityInstances(roleMap: McpRoleMap, kind: "skill" | "tool", name: string): CapabilityInstance[] {
   const runtime = roleMap.surfaces.find((surface) => surface.id === "runtime");
-  const team = allRoles(runtime?.roots ?? []).find((role) => role.ref === "team");
-  if (!team) return [];
-  return allRoles(team.roles).flatMap((role) => (kind === "skill" ? role.skills : role.tools)
+  const catalog = runtime?.catalog;
+  const team = catalog ? catalogByRef(catalog).get("team") : undefined;
+  if (!catalog || !team) return [];
+  return allRoles(catalog, catalogChildren(catalog, team.ref, { kind: "role" })).flatMap((role) => catalogChildren(catalog, role.ref, { kind })
     .filter((member) => member.name === name)
     .map((member) => ({ role, member })));
 }
@@ -54,14 +62,14 @@ function capabilityInstances(roleMap: McpRoleMap, kind: "skill" | "tool", name: 
 function CapabilityObject({ kind, name, instances, page, onNavigate }: { readonly kind: "skill" | "tool"; readonly name: string; readonly instances: readonly CapabilityInstance[]; readonly page: SpacePage; readonly onNavigate: (href: string) => void }) {
   const members = instances.map((instance) => instance.member);
   const description = members.find((member) => member.description)?.description;
-  const instructions = members.find((member) => member.instructions)?.instructions ?? "";
-  const schema = members.find((member) => member.input_schema)?.input_schema;
+  const instructions = members.map(catalogInstructions).find(Boolean) ?? "";
+  const schema = members.find((member) => member.tool?.input_schema)?.tool?.input_schema;
   const uses = [...new Set(members.flatMap((member) => member.uses))];
   const refs = [...new Set(members.map((member) => member.ref))];
   const owners = [...new Map(instances.map((instance) => [instance.role.ref, instance.role])).values()];
   const resource = page.team.portal?.resources.find((item) => item.kind === kind && item.name === name);
   const health = page.team.portal?.health.filter((item) => item.name === name) ?? [];
-  const readOnly = kind === "tool" && members.every((member) => member.read_only === true);
+  const readOnly = kind === "tool" && members.every((member) => member.tool?.read_only === true);
   return <>
     <ObjectHeader type={`CONTEXTURE ${kind.toUpperCase()}`} title={name} id={`${kind}:${name}`} description={description} tags={[kind === "skill" ? "模型执行" : "框架执行", ...(kind === "tool" ? [readOnly ? "只读" : "可能写入"] : []), `${owners.length} Roles`, `${refs.length} instances`]} {...(health[0]?.detail ? { gap: health[0].detail } : {})} />
     <DisclosurePath kind={kind} />
@@ -78,7 +86,7 @@ function CapabilityProvenance({ kind, name, instances }: { readonly kind: "skill
   const members = instances.map((instance) => instance.member);
   const refs = new Set(members.map((member) => member.ref));
   const owners = new Set(instances.map((instance) => instance.role.ref));
-  return <aside className="oc-m8-node-detail oc-m8-capability-provenance"><span>CAPABILITY SEMANTICS</span><h2>{kind === "skill" ? "模型执行的方法" : "框架执行的工具"}</h2><p>{kind === "skill" ? "description 负责路由；instructions 是唯一、完整的执行流程。Skill 没有可调用函数。" : "description 负责路由；input_schema 定义可接受参数；read_only 告诉宿主这次调用是否会改变外部世界。"}</p><dl><div><dt>对象引用</dt><dd><code>{kind}:{name}</code></dd></div><div><dt>Role 数量</dt><dd>{owners.size}</dd></div><div><dt>编译实例</dt><dd>{refs.size}</dd></div><div><dt>执行者</dt><dd>{kind === "skill" ? "Model" : "Contexture"}</dd></div>{kind === "tool" ? <div><dt>副作用边界</dt><dd>{members.every((member) => member.read_only === true) ? "只读" : "可能写入"}</dd></div> : null}</dl></aside>;
+  return <aside className="oc-m8-node-detail oc-m8-capability-provenance"><span>CAPABILITY SEMANTICS</span><h2>{kind === "skill" ? "模型执行的方法" : "框架执行的工具"}</h2><p>{kind === "skill" ? "description 负责路由；instructions 是唯一、完整的执行流程。Skill 没有可调用函数。" : "description 负责路由；input_schema 定义可接受参数；read_only 告诉宿主这次调用是否会改变外部世界。"}</p><dl><div><dt>对象引用</dt><dd><code>{kind}:{name}</code></dd></div><div><dt>Role 数量</dt><dd>{owners.size}</dd></div><div><dt>编译实例</dt><dd>{refs.size}</dd></div><div><dt>执行者</dt><dd>{kind === "skill" ? "Model" : "Contexture"}</dd></div>{kind === "tool" ? <div><dt>副作用边界</dt><dd>{members.every((member) => member.tool?.read_only === true) ? "只读" : "可能写入"}</dd></div> : null}</dl></aside>;
 }
 
 export function TeamObject({ page, roleMap, route, onNavigate }: { readonly page: SpacePage; readonly roleMap?: McpRoleMap; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

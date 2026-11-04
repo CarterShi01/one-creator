@@ -4,12 +4,17 @@ import test from "node:test";
 import { buildTeamTreeSnapshot } from "../dist/panel/src/team-tree.js";
 
 const roleMap = {
-  schema: "oc.mcp-role-map/1",
+  schema: "oc.mcp-role-map/2",
   content_digest: "sha256:fixture",
   surfaces: [{
     id: "runtime", label: "Runtime", server_ref: "mcp://runtime", endpoint: "/mcp",
-    execution: "runtime", gateway_tools: [], prompts: [], counts: { role: 1, skill: 0, tool: 0 },
-    roots: [{ ref: "role:founder", name: "Founder", description: "", instructions: "", uses: [], sources: [], roles: [], skills: [], tools: [] }],
+    execution: "runtime", gateway_tools: [], prompts: [],
+    catalog: {
+      schema: "contexture.node-catalog/v1", content_digest: "sha256:catalog",
+      application: { name: "fixture", mode: "runtime", view: "model", detail: "definition", locale: null, execution_bound: true },
+      roots: ["team"], counts: { role: 1, skill: 0, tool: 0 },
+      nodes: [{ ref: "team", name: "team", kind: "role", description: "", presentation: null, plane: "model", parent_ref: null, ordinal: 0, members: [], uses: [], dependents: [], role: { authored_instructions: "", effective_instructions: "", pre_process_ref: null, post_process_ref: null }, skill: null, tool: null, extensions: {} }],
+    },
   }],
 };
 

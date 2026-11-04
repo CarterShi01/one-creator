@@ -319,13 +319,43 @@ export async function mockM5Api(page: Page) {
   await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
 }
 
-export const m8RoleMapFixture = {
-  schema: "oc.mcp-role-map/1",
+const m8RoleMapFixtureSource = {
   content_digest: "m8-role-map-digest",
   surfaces: [
     { id: "runtime", label: "运行面", server_ref: "resident://hermes", endpoint: "/mcp", execution: "runtime", gateway_tools: ["oc.invoke"], prompts: ["/team"], counts: { role: 3, skill: 3, tool: 2 }, roots: [{ ref: "team", name: "Team", description: "组织能力运行根。", instructions: "所有写入经 Authority。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "runtime", source: "oc_app/capabilities/team" }], roles: [{ ref: "team/architect", name: "architect", description: "约束系统边界。", instructions: "只基于声明事实。", uses: ["system"], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/architect.yaml" }], roles: [], skills: [{ ref: "team/architect/skills/architecture-review", name: "architecture-review", kind: "skill", description: "审阅架构证据。", instructions: "# 架构审阅\n\n## 流程\n\n1. 读取证据。\n2. 核对边界。", uses: [] }, { ref: "team/architect/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/architect/tools/records", name: "records.read", kind: "tool", description: "读取回执。", uses: [], read_only: true, input_schema: { type: "object", properties: { receipt_id: { type: "string", description: "要读取的回执 id。" }, include_evidence: { type: "boolean", default: false } }, required: ["receipt_id"] } }] }, { ref: "team/operator", name: "operator", description: "维护运行链路。", instructions: "遵循恢复声明。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/operator.yaml" }], roles: [], skills: [{ ref: "team/operator/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/operator/tools/health", name: "health.read", kind: "tool", description: "读取健康。", uses: [], read_only: true, input_schema: { type: "object", properties: {} } }] }], skills: [], tools: [] }] },
     { id: "architecture", label: "架构面", server_ref: "architecture://oc", endpoint: "/architecture/mcp", execution: "disclosure-only", gateway_tools: ["architecture.describe"], prompts: ["/architecture"], counts: { role: 2, skill: 1, tool: 1 }, roots: [{ ref: "system", name: "System", description: "产品系统结构根。", instructions: "只披露，不执行。", uses: [], sources: [{ key: "architecture", owner: "one-creator-system", classification: "declared", source: "oc_app/modules/operations" }], roles: [{ ref: "system/account", name: "Account Authority", description: "拥有身份与会话真相。", instructions: "密码只存 scrypt hash。", uses: [], sources: [{ key: "account", owner: "account", classification: "authority", source: "oc_app/modules/account" }], roles: [], skills: [{ ref: "system/account/skills/session", name: "session-policy", kind: "skill", description: "会话纪元策略。", instructions: "# 会话策略\n\n1. 先核对账户状态。\n2. 再核对会话纪元。", uses: [] }], tools: [{ ref: "system/account/tools/epoch", name: "session-epoch", kind: "tool", description: "读取会话纪元。", uses: [], read_only: true }] }], skills: [], tools: [] }] },
   ],
+};
+
+interface LegacyFixtureSource { key: string; owner: string; classification: string; source: string }
+interface LegacyFixtureMember { ref: string; name: string; kind: "skill" | "tool"; description: string; instructions?: string; uses: string[]; read_only?: boolean; input_schema?: Record<string, unknown>; sources?: LegacyFixtureSource[] }
+interface LegacyFixtureRole { ref: string; name: string; description: string; instructions: string; uses: string[]; sources: LegacyFixtureSource[]; roles: LegacyFixtureRole[]; skills: LegacyFixtureMember[]; tools: LegacyFixtureMember[] }
+
+function fixtureExtensions(sources: readonly LegacyFixtureSource[] = []) {
+  return sources.length ? { "one-creator/source": { items: sources } } : {};
+}
+
+function fixtureCatalog(surface: typeof m8RoleMapFixtureSource.surfaces[number]) {
+  const nodes: Record<string, unknown>[] = [];
+  const visit = (role: LegacyFixtureRole, parent: string | null, ordinal: number): void => {
+    const members = [
+      ...role.roles.map((node) => ({ ref: node.ref, kind: "role", slot: "child" })),
+      ...role.skills.map((node) => ({ ref: node.ref, kind: "skill", slot: "skill" })),
+      ...role.tools.map((node) => ({ ref: node.ref, kind: "tool", slot: "tool" })),
+    ];
+    nodes.push({ ref: role.ref, kind: "role", name: role.name, description: role.description, presentation: null, plane: "model", parent_ref: parent, ordinal, members, uses: role.uses, dependents: [], role: { authored_instructions: role.instructions, effective_instructions: role.instructions, pre_process_ref: null, post_process_ref: null }, skill: null, tool: null, extensions: fixtureExtensions(role.sources) });
+    role.roles.forEach((child, index) => visit(child, role.ref, index));
+    role.skills.forEach((member, index) => nodes.push({ ref: member.ref, kind: "skill", name: member.name, description: member.description, presentation: null, plane: "model", parent_ref: role.ref, ordinal: role.roles.length + index, members: [], uses: member.uses, dependents: [], role: null, skill: { authored_instructions: member.instructions ?? "", effective_instructions: member.instructions ?? "" }, tool: null, extensions: fixtureExtensions(member.sources) }));
+    role.tools.forEach((member, index) => nodes.push({ ref: member.ref, kind: "tool", name: member.name, description: member.description, presentation: null, plane: "model", parent_ref: role.ref, ordinal: role.roles.length + role.skills.length + index, members: [], uses: member.uses, dependents: [], role: null, skill: null, tool: surface.execution === "runtime" ? { execution_available: true, read_only: member.read_only ?? false, input_schema: member.input_schema ?? { type: "object", properties: {} } } : { execution_available: false }, extensions: fixtureExtensions(member.sources) }));
+  };
+  (surface.roots as unknown as LegacyFixtureRole[]).forEach((role, index) => visit(role, null, index));
+  return { schema: "contexture.node-catalog/v1" as const, content_digest: `catalog-${surface.id}`, application: { name: `fixture-${surface.id}`, mode: surface.execution, view: "model" as const, detail: "definition" as const, locale: null, execution_bound: surface.execution === "runtime" }, roots: (surface.roots as unknown as LegacyFixtureRole[]).map((role) => role.ref), counts: surface.counts, nodes };
+}
+
+export const m8RoleMapFixture = {
+  schema: "oc.mcp-role-map/2" as const,
+  content_digest: "m8-role-map-digest",
+  surfaces: m8RoleMapFixtureSource.surfaces.map(({ counts: _counts, roots: _roots, ...surface }) => ({ ...surface, catalog: fixtureCatalog({ ...surface, counts: _counts, roots: _roots }) })),
 };
 
 export const m8TeamTreeFixture = {

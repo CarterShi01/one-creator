@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
-import type { RoleMapMember } from "@oc/contract/role-map";
+import type { ContextureNodeKind } from "@oc/contract/role-map";
 
-type CapabilityKind = RoleMapMember["kind"];
+type CapabilityKind = Exclude<ContextureNodeKind, "role">;
 
 function inlineMarkdown(value: string): ReactNode[] {
   const parts = value.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);

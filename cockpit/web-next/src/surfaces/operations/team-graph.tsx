@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Core, ElementDefinition, LayoutOptions } from "cytoscape";
 import type { TeamPortal, TeamRole } from "@oc/contract/cockpit";
-import type { McpRoleMap, RoleMapMember, RoleMapRole } from "@oc/contract/role-map";
+import {
+  catalogByRef,
+  catalogChildren,
+  catalogInstructions,
+  catalogSources,
+  type ContextureNodeDescriptorV1,
+  type McpRoleMap,
+} from "@oc/contract/role-map";
 import type { TeamTreeProfile, TeamTreeSnapshot } from "@oc/contract/team-tree";
 
 export type TeamGraphKind = "team" | "role";
@@ -74,13 +81,10 @@ export interface TeamGraphProjection {
 }
 
 function roleId(ref: string): string { return `role:${encodeURIComponent(ref)}`; }
-function memberId(member: RoleMapMember): string { return `${member.kind}:${encodeURIComponent(member.name)}`; }
+function memberId(member: ContextureNodeDescriptorV1): string { return `${member.kind}:${encodeURIComponent(member.name)}`; }
 function unique(values: readonly string[]): string[] { return [...new Set(values.filter(Boolean))]; }
-function sourceLabels(value: { readonly sources?: readonly { readonly key: string; readonly owner: string; readonly source: string }[] }): string[] {
-  return (value.sources ?? []).map((source) => `${source.key} · ${source.owner} · ${source.source}`);
-}
-function allRoles(roles: readonly RoleMapRole[]): RoleMapRole[] {
-  return roles.flatMap((role) => [role, ...allRoles(role.roles)]);
+function sourceLabels(value: ContextureNodeDescriptorV1): string[] {
+  return catalogSources(value).map((source) => `${source.key} · ${source.owner} · ${source.source}`);
 }
 function searchable(node: Omit<TeamGraphNode, "searchText">, extra: readonly string[] = []): string {
   return [node.label, node.ref, node.description, node.instructions, ...node.uses, ...node.refs, ...node.sources, ...extra].join(" ").toLocaleLowerCase();
@@ -88,7 +92,9 @@ function searchable(node: Omit<TeamGraphNode, "searchText">, extra: readonly str
 
 export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: TeamPortal): TeamGraphModel | null {
   const runtime = value.surfaces.find((surface) => surface.id === "runtime");
-  const sourceRoot = allRoles(runtime?.roots ?? []).find((role) => role.ref === "team");
+  const catalog = runtime?.catalog;
+  if (!catalog) return null;
+  const sourceRoot = catalogByRef(catalog).get("team");
   if (!sourceRoot) return null;
 
   const rosterRows = value.schema === "oc.team-tree/1" ? value.roster : portal?.roster ?? [];
@@ -97,7 +103,7 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   const edges = new Map<string, TeamGraphEdge>();
   const rootBase: Omit<TeamGraphNode, "searchText"> = {
     id: "team-root", ref: sourceRoot.ref, label: sourceRoot.name || "Team", kind: "team",
-    description: sourceRoot.description || "组织能力根", instructions: sourceRoot.instructions,
+    description: sourceRoot.description || "组织能力根", instructions: catalogInstructions(sourceRoot),
     uses: sourceRoot.uses, refs: [sourceRoot.ref], sources: sourceLabels(sourceRoot), parentIds: [], childIds: [], members: [], instances: 1,
   };
   nodes.set(rootBase.id, { ...rootBase, searchText: searchable(rootBase) });
@@ -110,35 +116,38 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   let mcpInstances = 0;
   let bindings = 0;
 
-  const compileMembers = (role: RoleMapRole): TeamGraphMember[] => {
+  const compileMembers = (role: ContextureNodeDescriptorV1): TeamGraphMember[] => {
     const compiled = new Map<string, TeamGraphMember>();
-    for (const member of [...role.skills, ...role.tools]) {
+    for (const member of catalogChildren(catalog, role.ref).filter((node): node is ContextureNodeDescriptorV1 & { readonly kind: "skill" | "tool" } => node.kind === "skill" || node.kind === "tool")) {
       const id = memberId(member);
       const existing = compiled.get(id);
+      const instructions = catalogInstructions(member);
+      const inputSchema = member.tool?.input_schema;
+      const readOnly = member.tool?.read_only;
       bindings += 1;
       if (member.kind === "skill") { uniqueSkills.add(member.name); skillInstances += 1; }
       else { uniqueTools.add(member.name); toolInstances += 1; }
       compiled.set(id, existing ? {
         ...existing,
-        instructions: existing.instructions || member.instructions || "",
-        ...(existing.inputSchema || !member.input_schema ? {} : { inputSchema: member.input_schema }),
+        instructions: existing.instructions || instructions,
+        ...(existing.inputSchema || !inputSchema ? {} : { inputSchema }),
         uses: unique([...existing.uses, ...member.uses]),
         refs: unique([...existing.refs, member.ref]),
         sources: unique([...existing.sources, ...sourceLabels(member)]),
         instances: existing.instances + 1,
-        ...(member.kind === "tool" ? { readOnly: existing.readOnly !== false && member.read_only !== false } : {}),
+        ...(member.kind === "tool" ? { readOnly: existing.readOnly !== false && readOnly !== false } : {}),
       } : {
         id,
         kind: member.kind,
         name: member.name,
         description: member.description,
-        instructions: member.instructions ?? "",
+        instructions,
         uses: member.uses,
         refs: [member.ref],
         sources: sourceLabels(member),
         instances: 1,
-        ...(member.kind === "tool" && member.read_only !== undefined ? { readOnly: member.read_only } : {}),
-        ...(member.input_schema ? { inputSchema: member.input_schema } : {}),
+        ...(member.kind === "tool" && readOnly !== undefined ? { readOnly } : {}),
+        ...(inputSchema ? { inputSchema } : {}),
         objectRef: `${member.kind}:${member.name}`,
       });
     }
@@ -164,23 +173,24 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
     return [...compiled.values()];
   };
 
-  const visit = (role: RoleMapRole, parentId: string): void => {
+  const visit = (role: ContextureNodeDescriptorV1, parentId: string): void => {
     const id = roleId(role.ref);
     const portalRole = roster.get(role.name);
     const members = compileMembers(role);
+    const children = catalogChildren(catalog, role.ref, { kind: "role" });
     const base: Omit<TeamGraphNode, "searchText"> = {
       id, ref: role.ref, label: role.name, kind: "role", description: role.description,
-      instructions: role.instructions, uses: role.uses, refs: [role.ref], sources: sourceLabels(role),
-      parentIds: [parentId], childIds: role.roles.map((child) => roleId(child.ref)), members,
+      instructions: catalogInstructions(role), uses: role.uses, refs: [role.ref], sources: sourceLabels(role),
+      parentIds: [parentId], childIds: children.map((child) => roleId(child.ref)), members,
       instances: 1, ...(portalRole ? { portalRole, objectRef: `role:${role.name}` } : {}),
     };
     const memberSearch = members.flatMap((member) => [member.kind, member.name, member.description, member.instructions, ...member.uses, ...member.refs, ...member.sources]);
     nodes.set(id, { ...base, searchText: searchable(base, [...memberSearch, ...(portalRole ? [portalRole.division, portalRole.hand, portalRole.project ?? ""] : [])]) });
     edges.set(`${parentId}->${id}`, { id: `${parentId}->${id}`, source: parentId, target: id, kind: "role" });
-    for (const child of role.roles) visit(child, id);
+    for (const child of children) visit(child, id);
   };
 
-  for (const role of sourceRoot.roles) visit(role, rootBase.id);
+  for (const role of catalogChildren(catalog, sourceRoot.ref, { kind: "role" })) visit(role, rootBase.id);
   const root = nodes.get(rootBase.id)!;
   const rootChildren = [...edges.values()].filter((edge) => edge.source === root.id).map((edge) => edge.target);
   const aggregateMembers = new Map<string, TeamGraphMember>();

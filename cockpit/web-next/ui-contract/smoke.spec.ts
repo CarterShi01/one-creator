@@ -1139,6 +1139,10 @@ test("M8 Architecture restores Role deep links and retains ancestors when a memb
   await expect(page.getByRole("treeitem", { name: /Account Authority.*system\/account/ })).toBeVisible();
   await page.getByRole("link", { name: /运行命令面/ }).click();
   await expect(page).toHaveURL(/role_surface=runtime/);
+  await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("receipt_id");
+  await expect(page.getByRole("treeitem", { name: /Team.*team/ })).toBeVisible();
+  await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
+  await expect(page.getByRole("button", { name: /records\.read.*读取回执/ })).toBeVisible();
 });
 
 test("M8 keeps graph engines out of the ordinary Team directory", async ({ page }) => {
@@ -1153,8 +1157,20 @@ test("M8 keeps graph engines out of the ordinary Team directory", async ({ page 
 });
 
 test("M8 Team directory keeps a 500-Role fixture operable while capabilities remain Role members", async ({ page }) => {
-  const roles = Array.from({ length: 520 }, (_, index) => ({ ref: `team/role-${index}`, name: `Role ${index}`, description: `Capability owner ${index}`, instructions: "bounded", uses: [], sources: [], roles: [], skills: [{ ref: `team/role-${index}/skills/skill-${index}`, name: `Skill ${index}`, kind: "skill", description: "stress capability", uses: [] }], tools: [] }));
-  const stressed = structuredClone(m8TeamTreeFixture); stressed.surfaces[0].roots[0].roles = roles; stressed.surfaces[0].counts = { role: 521, skill: 520, tool: 0 };
+  const roleNodes: Record<string, unknown>[] = [];
+  const rootMembers: Record<string, unknown>[] = [];
+  for (let index = 0; index < 520; index += 1) {
+    const ref = `team/role-${index}`;
+    const skillRef = `${ref}/skill-${index}`;
+    rootMembers.push({ ref, kind: "role", slot: "child" });
+    roleNodes.push({ ref, name: `Role ${index}`, kind: "role", description: `Capability owner ${index}`, presentation: null, plane: "model", parent_ref: "team", ordinal: index, members: [{ ref: skillRef, kind: "skill", slot: "skill" }], uses: [], dependents: [], role: { authored_instructions: "bounded", effective_instructions: "bounded", pre_process_ref: null, post_process_ref: null }, skill: null, tool: null, extensions: {} });
+    roleNodes.push({ ref: skillRef, name: `Skill ${index}`, kind: "skill", description: "stress capability", presentation: null, plane: "model", parent_ref: ref, ordinal: 0, members: [], uses: [], dependents: [], role: null, skill: { authored_instructions: "", effective_instructions: "" }, tool: null, extensions: {} });
+  }
+  const stressed = structuredClone(m8TeamTreeFixture) as unknown as { surfaces: Array<{ catalog: { nodes: Record<string, unknown>[]; counts: { role: number; skill: number; tool: number } } }> };
+  const root = stressed.surfaces[0]!.catalog.nodes.find((node) => node.ref === "team")!;
+  root.members = rootMembers;
+  stressed.surfaces[0]!.catalog.nodes = [root, ...roleNodes];
+  stressed.surfaces[0]!.catalog.counts = { role: 521, skill: 520, tool: 0 };
   await page.route("**/api/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=map&kind=team");
   const started = Date.now();
@@ -1165,8 +1181,12 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
 });
 
 test("M8 Architecture searches a 1100-Role tree while preserving its root ancestor", async ({ page }) => {
-  const roles = Array.from({ length: 1100 }, (_, index) => ({ ref: `system/role-${index}`, name: `Role ${index}`, description: `Declared role ${index}`, instructions: "read boundary", uses: [], sources: [], roles: [], skills: [], tools: [] }));
-  const stressed = structuredClone(m8RoleMapFixture); stressed.surfaces[1].roots[0].roles = roles; stressed.surfaces[1].counts = { role: 1101, skill: 0, tool: 0 };
+  const roles = Array.from({ length: 1100 }, (_, index) => ({ ref: `system/role-${index}`, name: `Role ${index}`, kind: "role", description: `Declared role ${index}`, presentation: null, plane: "model", parent_ref: "system", ordinal: index, members: [], uses: [], dependents: [], role: { authored_instructions: "read boundary", effective_instructions: "read boundary", pre_process_ref: null, post_process_ref: null }, skill: null, tool: null, extensions: {} }));
+  const stressed = structuredClone(m8RoleMapFixture) as unknown as { surfaces: Array<{ catalog: { nodes: Record<string, unknown>[]; counts: { role: number; skill: number; tool: number } } }> };
+  const root = stressed.surfaces[1]!.catalog.nodes.find((node) => node.ref === "system")!;
+  root.members = roles.map((role) => ({ ref: role.ref, kind: "role", slot: "child" }));
+  stressed.surfaces[1]!.catalog.nodes = [root, ...roles];
+  stressed.surfaces[1]!.catalog.counts = { role: 1101, skill: 0, tool: 0 };
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=map&kind=architecture");
   const started = Date.now();

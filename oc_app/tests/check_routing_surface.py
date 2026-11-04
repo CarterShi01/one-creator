@@ -92,7 +92,10 @@ async def check() -> None:
                 )
                 for kind in EXPECTED_COUNTS
             }
-            assert counts == EXPECTED_COUNTS
+            assert counts == EXPECTED_COUNTS, {
+                "expected": EXPECTED_COUNTS,
+                "actual": counts,
+            }
             visible_tools = {
                 ref
                 for ref, node in compiled.index.walk()

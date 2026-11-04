@@ -1,7 +1,7 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-10-27
+as_of: 2026-11-04
 compiled_baseline:
-  git_sha: 11b3d68e
+  git_sha: d79f4213+working-tree
   command: uv run contexture inspect --all --json
   expected_tool_count: 365
 derivation:

@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def materialized_python_sources() -> list[str]:
-    """Resolve patched runtime sources from the same lock authority as deploy."""
+    """Resolve locked runtime sources from the same authority as deploy."""
     result = subprocess.run(
         [sys.executable, "ops/source_manager.py", "path", "--environment", "core", "--id", "contexture"],
         cwd=REPO,
@@ -27,8 +27,11 @@ def materialized_python_sources() -> list[str]:
             f"{result.stderr.strip()}"
         )
     source = Path(result.stdout.strip()).resolve()
-    if not (source / ".oc-source.json").is_file():
-        raise RuntimeError(f"Contexture source is not a managed materialization: {source}")
+    # A patched lock resolves to a managed materialization; a patch-free lock
+    # resolves to the exact clean Git checkout already validated by
+    # source_manager.  Both are authoritative deployment inputs.
+    if not (source / ".oc-source.json").is_file() and not (source / ".git").exists():
+        raise RuntimeError(f"Contexture source is not managed by its source lock: {source}")
     return [str(source)]
 
 
@@ -54,6 +57,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("architecture-service", [py, "-m", "oc_app.tests.check_architecture_service"], 180),
         ("architecture-auth", [py, "-m", "oc_app.tests.check_architecture_auth"], 180),
         ("mcp-role-map", [py, "tools/architecture/generate_mcp_role_map.py", "--check"], 180),
+        ("node-catalog-introspection", [py, "-m", "oc_app.tests.check_node_catalog_introspection"], 180),
         ("oc-app-root", [py, "-m", "oc_app.tests.check_application_root"], 180),
         ("oc-routing-surface", [py, "-m", "oc_app.tests.check_routing_surface"], 180),
         ("oc-routing-evaluator", [py, "tools/verification/evaluate_oc_routing.py", "--selftest"], 60),

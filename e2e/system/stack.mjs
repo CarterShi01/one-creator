@@ -141,8 +141,11 @@ function materializedSource(sourceId) {
     throw new Error(`could not materialize ${sourceId} source (${result.status}): ${detail}`);
   }
   const source = resolve(String(result.stdout ?? "").trim());
-  if (!existsSync(join(source, ".oc-source.json"))) {
-    throw new Error(`${sourceId} source is not a managed patched materialization: ${source}`);
+  // Patched locks resolve to a marked materialization; patch-free locks
+  // resolve to the exact clean Git checkout already validated by the source
+  // manager. Both are authoritative deployment inputs.
+  if (!existsSync(join(source, ".oc-source.json")) && !existsSync(join(source, ".git"))) {
+    throw new Error(`${sourceId} source is not managed by its source lock: ${source}`);
   }
   return source;
 }
