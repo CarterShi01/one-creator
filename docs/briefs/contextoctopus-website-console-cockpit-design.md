@@ -23,9 +23,12 @@ ContextOctopus is one product with three user-facing surfaces and one account:
 | Private Cockpit | Perform Projects, Work, Expert Team and Agent work | Yes, on the user's chosen machine |
 
 The surfaces are separate responsibilities, not separate products. Registration
-is not a fourth destination. `Get started` and `Sign in` both enter the same
-hosted identity flow and finish in the official Console. A returning user sees
-`Open Console` on the website. No user creates a machine-local password.
+is not a fourth destination. `Start free` and `Sign in` both use the same hosted
+identity flow; the first creates an Account when needed and preserves the exact
+Console intent. A returning user sees their Account identity on the Website. A
+ready Account can continue directly to Cockpit; Console remains the named place
+for Account, Plan, deployment and Cockpit management. No user creates a
+machine-local password.
 
 Every Personal Free user has an official Account and a Free entitlement before
 installing. “Self-hosted” describes where the Cockpit runs and where working
@@ -49,7 +52,7 @@ contract during migration. It is not a user-facing product noun.
 
 | Route | Owner | Behavior |
 | --- | --- | --- |
-| `/` | Website | Public product explanation; `Get started`, `Sign in`, or `Open Console` |
+| `/` | Website | Public product explanation; `Start free`, `Sign in`, Account, Console, or state-aware Cockpit continuation |
 | `/console` | Official Console | Universal authenticated entry and Cockpit management |
 | `/console?intent=create-cockpit` | Official Console | Resume identity, then show the three placement choices |
 | `/console#claim=…` | Official Console | Consume a one-time Cockpit ownership review without putting the code in an HTTP request |
@@ -65,19 +68,23 @@ identity handoff through the existing claim and local-admission contract.
 
 ### 3.1 Surface navigation contract
 
-The normal navigation is one bidirectional chain, not a three-way switcher:
+The normal navigation is a small named map, not an implicit logo-based chain:
 
 ```text
-public Website  <──>  official Console  <──>  private Cockpit
+public Website ───────> official Console <──────> private Cockpit
+       └───────────────────────────────────────> private Cockpit (ready only)
 ```
 
-- Website `Sign in`, `Get started`, and `Open Console` enter Console. It never
-  opens a private Cockpit directly, except for a Cockpit-specific invitation.
-- Console's ContextOctopus mark returns to Website. Its dominant contextual
-  action opens or resumes the selected private Cockpit in the same tab, so
-  browser Back returns naturally to Console.
-- Cockpit's ContextOctopus mark returns to Console. Cockpit does not add a
-  parallel Website link to the global work shell.
+- Website always exposes identity in the same header position. Signed out means
+  `Sign in` plus `Start free`; signed in means Account identity plus `Console`.
+  Its primary action is `Open Cockpit`, `Finish setup`, or `Set up Cockpit`
+  according to official state.
+- Console's ContextOctopus mark returns to Console home. `Website` and
+  `Cockpit` are explicit named links. Its dominant contextual action opens or
+  resumes the selected private Cockpit in the same tab.
+- Cockpit's ContextOctopus mark returns to Cockpit home. An explicit `Console`
+  link opens Account, Plan and Cockpit settings. The dense work shell does not
+  use its brand mark as a hidden cross-surface back button.
 - Website does not redirect an authenticated visitor away from public content.
   Console does not auto-open a ready Cockpit. Each data-boundary crossing is an
   explicit user action.
@@ -86,12 +93,12 @@ The action label communicates the Cockpit condition:
 
 | Account/Cockpit condition | Website action | Console action | Result |
 | --- | --- | --- | --- |
-| signed out | `Sign in` / `Get started` | hosted identity | return to the exact Console intent |
-| signed in, no Cockpit | `Open Console` / `Get started` | choose location | verified installation journey |
-| preparing or waiting for claim | `Open Console` | `Continue setup` | resume that Cockpit's current step |
-| ready | `Open Console` | `Open Cockpit` | enter the private work surface |
-| official health signal offline | `Open Console` | `Try Cockpit` | attempt the private origin; data-loss is not implied |
-| needs attention | `Open Console` | `Review Cockpit` | open the private recovery surface |
+| signed out | `Sign in` / `Start free` | hosted identity | return to the exact Console intent |
+| signed in, no Cockpit | Account + `Set up Cockpit` | choose location | verified installation journey |
+| preparing or waiting for claim | Account + `Finish setup` | `Continue setup` | resume that Cockpit's current step |
+| ready | Account + `Open Cockpit` | `Open Cockpit` | enter the private work surface |
+| official health signal offline | Account + `Finish setup` | `Try Cockpit` | attempt the private origin; data-loss is not implied |
+| needs attention | Account + `Finish setup` | `Review Cockpit` | open the private recovery surface |
 | invited member | Cockpit-specific invitation | official identity if needed | return to that Cockpit for membership authorization |
 
 Direct Cockpit bookmarks remain valid. With a valid local session they restore
@@ -104,7 +111,7 @@ Cockpit denial or invitation flow; Console does not invent project permission.
 ### 4.1 First personal user
 
 ```text
-Website -> Get started -> hosted sign-in -> Console -> choose Cockpit location
+Website -> Start free -> hosted Account flow -> Console -> choose Cockpit location
         -> verified install -> claim as Owner -> open private Cockpit
 ```
 
@@ -120,7 +127,8 @@ does not select a Plan or Component bundle.
 
 ### 4.2 Returning user
 
-`Sign in` ends at `/console`. With Cockpits, the first screen is `My Cockpits`,
+`Sign in` ends at `/console`. The Website also reflects the restored Account in
+place without duplicating profile settings. With Cockpits, Console first shows `Your Cockpit`,
 with one dominant `Open Cockpit` action for the most recent healthy Cockpit and
 a compact list of the rest. `Add Cockpit` reuses the same three-way placement
 decision. With no Cockpit, placement is the empty-state action.
@@ -160,12 +168,13 @@ for membership, roles and project permissions. No legacy password is retained.
 The initial Console is deliberately shallow:
 
 ```text
-+-------------------------------------------------------------------+
-| ContextOctopus / Console        Cockpits     Account     Sign out  |
-+-------------------------------------------------------------------+
++----------------------------------------------------------------------------+
+| ContextOctopus / Console · Keep the work. Change the agent.                |
+| Website   Cockpit                         Account                  Sign out  |
++----------------------------------------------------------------------------+
 | MY COCKPITS                                                       |
 |                                                                   |
-| Continue where your Agents left off.     Cockpit evidence sheet   |
+| Keep the work. Change the agent.          Cockpit evidence sheet   |
 | [ Open Cockpit -> ] [ Add Cockpit ]      status / place / plan    |
 |                                                                   |
 +-------------------------------------------------------------------+
@@ -232,11 +241,16 @@ an installed Cockpit useful through a temporary official-service outage.
 
 The selected shape combines the strongest parts of established flows:
 
-- Tailscale: website -> one identity -> device-oriented admin Console;
+- [Tailscale](https://tailscale.com/docs/reference/glossary): Website, central
+  Admin Console, and installed device clients have distinct jobs;
 - Twingate: Console-generated deployment into user-controlled infrastructure;
-- Docker: one official account recognized by a locally running product;
-- Cloudflare: separate marketing and management responsibilities under one brand;
-- Vercel and Supabase: registration is a transition into the product, not a destination.
+- [Docker](https://docs.docker.com/accounts/): one official individual Account
+  is recognized across Docker Home and locally running Docker Desktop;
+- [Cloudflare](https://developers.cloudflare.com/fundamentals/concepts/accounts-and-zones/):
+  identity is visible throughout Dashboard while profile and account settings
+  remain in named management areas;
+- [Vercel](https://vercel.com/docs/accounts): sign-up and sign-in lead into one
+  Account and dashboard; profile settings remain behind the dashboard avatar.
 
 The design explicitly avoids the split-account and manual-license ceremony
 seen in older self-managed commercial products. Official Account and local

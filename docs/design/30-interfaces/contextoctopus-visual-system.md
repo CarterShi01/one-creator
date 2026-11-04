@@ -118,6 +118,12 @@ The transition must feel like entering progressively deeper layers of the same
 product: public promise → official control plane → private work plane. It must
 not feel like three cloned pages, or three unrelated companies.
 
+The exact promise `Keep the work. Change the agent.` is a cross-surface brand
+contract. Website uses it as the public thesis; Console repeats it as the ready
+Cockpit thesis. Dense Cockpit chrome does not repeat marketing copy, but uses
+the same mark, color roles and named `Console` transition. A brand mark always
+returns to the current surface home; it never hides a cross-surface transition.
+
 ## 5. Code boundary
 
 ### Reuse
