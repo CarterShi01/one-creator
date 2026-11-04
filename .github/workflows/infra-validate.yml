@@ -8,9 +8,9 @@
 name: infra-validate
 on:
   pull_request:
-    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", "oc_app/modules/operations/**", "oc_app/tests/check_infra_*.py", "docs/generated/infra-system-view.md", "oc_app/runtime/contexture.source.lock.yaml", "patches/contexture/**", "pyproject.toml", "uv.lock", ".github/workflows/infra-validate.yml"]
   push:
-    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", ".github/workflows/infra-validate.yml"]
+    paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", "oc_app/modules/operations/**", "oc_app/tests/check_infra_*.py", "docs/generated/infra-system-view.md", "oc_app/runtime/contexture.source.lock.yaml", "patches/contexture/**", "pyproject.toml", "uv.lock", ".github/workflows/infra-validate.yml"]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -18,17 +18,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
-      - run: pip install pyyaml jsonschema
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.22"
+      - name: Materialize the pinned Contexture source and install OC
+        run: |
+          uv venv
+          uv pip install PyYAML
+          .venv/bin/python ops/source_manager.py prepare --id contexture
+          echo "PYTHONPATH=$(.venv/bin/python ops/source_manager.py path --id contexture):$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          uv sync --frozen
       - name: Machine/Hand/Component schemas + cross-reference contracts
         run: |
-          python3 tools/infra/validate.py
+          uv run --frozen python tools/infra/validate.py
       - name: 声明模型红绿例(边 · 断言 · 规程)
         run: |
-          python3 -m oc_app.tests.check_infra_edges
-          python3 -m oc_app.tests.check_infra_expectations
-          python3 -m oc_app.tests.check_infra_procedures
+          uv run --frozen python -m oc_app.tests.check_infra_edges
+          uv run --frozen python -m oc_app.tests.check_infra_expectations
+          uv run --frozen python -m oc_app.tests.check_infra_procedures
       - name: doctor selftest(check 分发红绿例,离线)
-        run: python3 ops/observe/doctor.py --selftest
+        run: uv run --frozen python ops/observe/doctor.py --selftest
       - name: Infra API 可解析 + 全景视图 in-sync(生成物应已提交)
         run: |
-          python3 tools/infra/gen_system_view.py --check
+          uv run --frozen python tools/infra/gen_system_view.py --check

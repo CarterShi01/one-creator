@@ -90,6 +90,9 @@ def main():
     chk("落不到对象的路由**要**被报成缺口(网关转给没人声明的主机 = 无期望态的服务)",
         all(any(name in line for line in DECLARATIONS.findings()) for name in unresolved),
         unresolved)
+    chk("`.cloud` 公网 SaaS 与其他公网域名一样不要求自有 infra 对象",
+        decl.resolve_backing("https://service.example.cloud/mcp", unit_names)[1]
+        == "external")
 
     print("── ④ 自环不是关系 ────────────────────────────────────────")
     chk("checked_via 没有自环",

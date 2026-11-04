@@ -66,7 +66,7 @@ _BRIDGE_BY_PORT = {
 }
 # Public SaaS endpoints correctly have no infra object — we do not own their
 # expected state — so they must not be reported as gaps.
-_EXTERNAL_HOST_SUFFIXES = (".com", ".io", ".dev", ".ai", ".net", ".org")
+_EXTERNAL_HOST_SUFFIXES = (".com", ".io", ".dev", ".ai", ".net", ".org", ".cloud")
 
 
 class OperationalDeclarationError(ValueError):

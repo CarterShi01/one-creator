@@ -16,9 +16,10 @@
 
 schema_version: 1
 known_gaps:
-  - finding: "deployed-unit://core/memory-space 是 critical 但没有任何断言看着它"
+  - finding: "deployed-unit://core/project-resource-space 是 critical 但没有任何断言看着它"
     why: >-
-      Memory 是纯 markdown,坏的形态不是「进程没了」而是「内容不对」,
-      现有七种探针都表达不了。「怎么算还好着」要先有答案,才谈得上加断言。
+      Project Resource Space 的权威内容位于 OpenViking；现有七种 infra 探针只能确认
+      文件、端口或进程存在，不能证明每个 Project 的内容树可读且可恢复。先显式登记此缺口，
+      等 provider 级内容读取与恢复验证成为可执行断言后再移除。
     owner: founder
-    ref: docs/briefs/infra-contexture-migration-spec-and-plan.md#7
+    ref: docs/briefs/openviking-content-backup-parity-execution-plan.md
