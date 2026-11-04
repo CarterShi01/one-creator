@@ -93,6 +93,10 @@ services:
       context: .
       dockerfile: panel/Dockerfile
     container_name: oc-panel
+    # The public Home persists mode-0700 state on the host. Run Panel as the
+    # owner selected by the release host instead of assuming the image's
+    # built-in uid also owns that bind mount.
+    user: "${OC_PANEL_RUNTIME_UID:-1000}:${OC_PANEL_RUNTIME_GID:-1000}"
     restart: unless-stopped
     depends_on: [tailscale-panel]
     network_mode: service:tailscale-panel

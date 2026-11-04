@@ -69,6 +69,11 @@ OC_OIDC_SIGNING_PRIVATE_KEY_B64=<server-only PKCS8 PEM base64>
 OC_OIDC_IDENTITY_DOMAIN=accounts.one-creator.local
 ```
 
+`release-remote.sh` 会把当前 deploy 用户的 UID/GID 原子写成
+`OC_PANEL_RUNTIME_UID/GID`，并要求 `home-state/` 仍由同一用户以 `0700`
+持有。Panel 以这组非 root 身份运行，因此开启官方 Home 后可以写入
+`home-state.json`，同时不需要放宽宿主目录权限。
+
 不要手工拼接密钥。使用 [`operations/bootstrap-omnigent-oidc.sh`](operations/bootstrap-omnigent-oidc.sh)
 一次生成权限为 `0700/0600` 的 Cockpit 与 Omnigent 两份 env fragment；两份 secret 必须通过受控秘密分发进入各自宿主，
 不能进入 Git、前端构建参数、URL 或日志。完整生产顺序、验证和回滚见

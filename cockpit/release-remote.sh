@@ -69,6 +69,58 @@ fi
 [ "$(stat -c '%u' home-state)" = "$(id -u)" ] || die "home-state must be owned by the deploy user"
 chmod 0700 home-state
 
+# Compose cannot infer the invoking host uid/gid. Record the exact runtime
+# identity atomically so Panel and its private bind mount always agree.
+python3 - .env "$(id -u)" "$(id -g)" <<'PY'
+import os
+import stat
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+updates = {
+    "OC_PANEL_RUNTIME_UID": sys.argv[2],
+    "OC_PANEL_RUNTIME_GID": sys.argv[3],
+}
+lines = path.read_text(encoding="utf-8").splitlines()
+seen: set[str] = set()
+rendered: list[str] = []
+changed = False
+for line in lines:
+    key = line.split("=", 1)[0] if "=" in line and not line.startswith("#") else ""
+    if key not in updates:
+        rendered.append(line)
+        continue
+    if key in seen:
+        raise SystemExit(f"duplicate runtime identity setting: {key}")
+    seen.add(key)
+    expected = f"{key}={updates[key]}"
+    if line != expected:
+        raise SystemExit(f"{key} must match the deploy user")
+    rendered.append(line)
+for key, value in updates.items():
+    if key not in seen:
+        rendered.append(f"{key}={value}")
+        changed = True
+if changed:
+    temporary = path.with_name(f".{path.name}.runtime-{os.getpid()}")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", closefd=False) as output:
+            output.write("\n".join(rendered) + "\n")
+            output.flush()
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    os.replace(temporary, path)
+    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+PY
+
 log "preflight"
 mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(tailscale|tailscale-panel|gateway|panel)$' || true)
 [ "${#RUNTIME_SERVICES[@]}" -gt 0 ] || die "no runtime services resolved from compose config"
