@@ -11,6 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BEIJING_HOST="${OC_COCKPIT_SSH_HOST:-beijing-idea-factory}"
 REMOTE_APP_DIR="${OC_COCKPIT_REMOTE_APP_DIR:-/home/deploy/oc-cockpit}"
 REMOTE_RELEASE_SCRIPT="${OC_COCKPIT_REMOTE_RELEASE_SCRIPT:-release-remote.sh}"
+REMOTE_RELEASE_DIR="${OC_COCKPIT_REMOTE_RELEASE_DIR:-$REMOTE_APP_DIR/.release-host}"
 
 log() {
   printf '\n== %s ==\n' "$*"
@@ -263,7 +264,7 @@ done
 printf '✓ OC App single facade active on :8932\n'
 
 log "sync cockpit payload to Beijing"
-ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR'"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "mkdir -p '$REMOTE_APP_DIR' '$REMOTE_RELEASE_DIR'"
 rsync -az --delete \
   -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
   --exclude '.git/' \
@@ -283,14 +284,21 @@ rsync -az --delete \
   --exclude 'test-results/' \
   --exclude 'output/' \
   --exclude '.handbook-source/' \
+  --exclude '.release-host/' \
   "$ROOT/cockpit/" "$BEIJING_HOST:$REMOTE_APP_DIR/"
 
 rsync -az --delete \
   -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
   "$ROOT/docs/handbook/" "$BEIJING_HOST:$REMOTE_APP_DIR/.handbook-source/"
 
+rsync -az \
+  -e "ssh -o BatchMode=yes -o ConnectTimeout=8" \
+  "$ROOT/deployment/release-host/oc.enjoyapier.cloud.nginx.conf" \
+  "$BEIJING_HOST:$REMOTE_RELEASE_DIR/oc.enjoyapier.cloud.nginx.conf"
+
 log "release Beijing gateway"
-ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" "cd '$REMOTE_APP_DIR' && bash '$REMOTE_RELEASE_SCRIPT'"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
+  "cd '$REMOTE_APP_DIR' && OC_RELEASE_NGINX_SOURCE='$REMOTE_RELEASE_DIR/oc.enjoyapier.cloud.nginx.conf' bash '$REMOTE_RELEASE_SCRIPT'"
 
 log "public smoke"
 expect_code 200 "https://oc.enjoyapier.cloud"

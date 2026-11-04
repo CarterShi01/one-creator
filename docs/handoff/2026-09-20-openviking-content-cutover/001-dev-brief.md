@@ -274,7 +274,7 @@ SYNC_EXCLUDES=(--exclude='.git/' --exclude='.env' --exclude='.env.local' --exclu
 --exclude='docker-compose.override.yml' --exclude='tailscale-state/' --exclude='tailscale-panel-state/'
 --exclude='web-next-dist/' --exclude='web-dist/' --exclude='web/' --exclude='node_modules/'
 --exclude='dist/' --exclude='storybook-static/' --exclude='test-results/' --exclude='output/'
---exclude='.handbook-source/')
+--exclude='.handbook-source/' --exclude='.release-host/')
 rsync -azn --delete "${SYNC_EXCLUDES[@]}" -e 'ssh -o BatchMode=yes -o ConnectTimeout=8' \
 "$REPO/cockpit/" "$BEIJING_HOST:$REMOTE_APP_DIR/"
 # 此处需人工复核dry-run仅为可再生源码payload，不影响.env、Tailnet身份、真实数据。
@@ -283,7 +283,13 @@ rsync -az --delete "${SYNC_EXCLUDES[@]}" -e 'ssh -o BatchMode=yes -o ConnectTime
 rsync -az --delete -e 'ssh -o BatchMode=yes -o ConnectTimeout=8' \
 "$REPO/docs/handbook/" "$BEIJING_HOST:$REMOTE_APP_DIR/.handbook-source/"
 ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
-"cd '$REMOTE_APP_DIR' && OC_NEXT_BUILD_REVISION='$REVISION' bash release-remote.sh"
+"mkdir -p '$REMOTE_APP_DIR/.release-host'"
+rsync -az -e 'ssh -o BatchMode=yes -o ConnectTimeout=8' \
+"$REPO/deployment/release-host/oc.enjoyapier.cloud.nginx.conf" \
+"$BEIJING_HOST:$REMOTE_APP_DIR/.release-host/oc.enjoyapier.cloud.nginx.conf"
+ssh -o BatchMode=yes -o ConnectTimeout=8 "$BEIJING_HOST" \
+"cd '$REMOTE_APP_DIR' && OC_NEXT_BUILD_REVISION='$REVISION' \
+OC_RELEASE_NGINX_SOURCE='$REMOTE_APP_DIR/.release-host/oc.enjoyapier.cloud.nginx.conf' bash release-remote.sh"
 ```
 
 core先阅读该**已提交版本**脚本与[cockpit部署说明](../../../cockpit/DEPLOY.md)，确认当前部署拓扑/权限/目标。

@@ -268,11 +268,16 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
 
 test("canonical artifacts publish atomically without a Legacy fallback", async () => {
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
+  const installer = await readFile(fileURLToPath(new URL("../../operations/install-cockpit-next-nginx.sh", import.meta.url)), "utf8");
+  const release = await readFile(fileURLToPath(new URL("../../../tools/release-cockpit.sh", import.meta.url)), "utf8");
   expect(deploy).toContain("OC_NEXT_ACTIVATE:-1");
   expect(deploy).toContain("https://oc.enjoyapier.cloud");
   expect(deploy).toContain('mv -Tf "$DST/current.next" "$DST/current"');
   expect(deploy).not.toContain("VITE_LEGACY_ORIGIN");
   expect(deploy).not.toContain("oc-legacy.enjoyapier.cloud");
+  expect(installer).toContain("OC_RELEASE_NGINX_SOURCE");
+  expect(release).toContain(".release-host");
+  expect(release).toContain("OC_RELEASE_NGINX_SOURCE=");
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {
