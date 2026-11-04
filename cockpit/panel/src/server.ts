@@ -413,7 +413,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (path === "/api/health") {
     return send(res, 200, {
       ok: true,
-      facade: config.appBaseUrl,
+      // This endpoint is public. Report readiness without disclosing the
+      // deployment-local OC App address (often a Tailnet or RFC1918 URL).
+      facade: config.appBaseUrl ? "configured" : "missing",
       home: HOME ? "ready" : "disabled",
     });
   }

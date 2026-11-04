@@ -148,6 +148,14 @@ def check() -> None:
             )
             _wait(panel_process, panel_base + "/api/health", "Panel")
 
+            status, body, _ = _request(panel_base + "/api/health")
+            assert status == 200 and body == {
+                "ok": True,
+                "facade": "configured",
+                "home": "disabled",
+            }, (status, body)
+            assert app_base not in json.dumps(body), body
+
             status, body, _ = _request(panel_base + "/api/me")
             assert status == 200 and body["login_required"] is True and body["authed"] is False
 
