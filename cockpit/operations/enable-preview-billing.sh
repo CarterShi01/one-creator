@@ -48,9 +48,11 @@ test -z "$(sed -n 's/^OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64=//p' <<<"$conta
 test -z "$(sed -n 's/^OC_HOME_ACTIVATION_ISSUER=//p' <<<"$container_env")"
 
 for key in OC_BILLING_PROVIDER OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64 \
-  OC_HOME_ACTIVATION_ISSUER OC_HOME_PUBLIC_ORIGIN; do
+  OC_HOME_PUBLIC_ORIGIN; do
   test "$(grep -Ec "^${key}=" "$env_file")" = 1
 done
+issuer_count="$(grep -Ec '^OC_HOME_ACTIVATION_ISSUER=' "$env_file" || true)"
+test "$issuer_count" = 0 || test "$issuer_count" = 1
 test "$(sed -n 's/^OC_BILLING_PROVIDER=//p' "$env_file")" = disabled
 test -z "$(sed -n 's/^OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64=//p' "$env_file")"
 test -z "$(sed -n 's/^OC_HOME_ACTIVATION_ISSUER=//p' "$env_file")"
@@ -121,8 +123,14 @@ for line in lines:
         raise SystemExit(f"duplicate preview billing setting: {key}")
     seen.add(key)
     rendered.append(f"{key}={updates[key]}")
-if seen != set(updates):
+required_existing = {
+    "OC_BILLING_PROVIDER",
+    "OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64",
+}
+if not required_existing.issubset(seen):
     raise SystemExit("preview billing settings are incomplete")
+if "OC_HOME_ACTIVATION_ISSUER" not in seen:
+    rendered.append(f"OC_HOME_ACTIVATION_ISSUER={updates['OC_HOME_ACTIVATION_ISSUER']}")
 temporary = path.with_name(f".{path.name}.preview-billing-{os.getpid()}")
 descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 try:
