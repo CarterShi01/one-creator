@@ -24,6 +24,14 @@ document.querySelector("[data-year]").textContent = new Date().getFullYear();
 
 async function reflectAccountState() {
   try {
+    const sessionResponse = await fetch("/api/me", {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    if (!sessionResponse.ok) return;
+    const session = await sessionResponse.json();
+    if (session.authed !== true) return;
+
     const response = await fetch("/api/home", {
       credentials: "same-origin",
       headers: { accept: "application/json" },

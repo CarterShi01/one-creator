@@ -56,7 +56,11 @@ assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains 
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
-assert(homeScript.includes("/api/home"), "homepage cannot reflect an existing official Account session");
+const publicSessionIndex = homeScript.indexOf("/api/me");
+const protectedHomeIndex = homeScript.indexOf("/api/home");
+assert(publicSessionIndex >= 0, "homepage does not check its public login-state projection first");
+assert(homeScript.includes("authed"), "homepage ignores the public authenticated-state projection");
+assert(protectedHomeIndex > publicSessionIndex, "homepage can query protected Account state before public login state");
 assert(index.includes("data-account-menu"), "homepage has no authenticated Account menu");
 assert(index.includes("data-console-account-link"), "homepage has no authenticated Console handoff");
 assert(homeScript.includes("account menu"), "homepage Account affordance has no accessible identity name");
