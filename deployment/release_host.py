@@ -19,6 +19,9 @@ import stat
 import sys
 import tarfile
 import tempfile
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -27,6 +30,7 @@ from urllib.parse import urlsplit
 
 PUBLICATION_SCHEMA = "contextoctopus.personal-release-publication/1"
 RECEIPT_SCHEMA = "contextoctopus.personal-release-publication-receipt/1"
+PUBLIC_VERIFICATION_SCHEMA = "contextoctopus.personal-release-public-verification/1"
 DEFAULT_PUBLIC_BASE_URL = "https://oc.enjoyapier.cloud/releases"
 DEFAULT_RELEASE_ROOT = Path("/var/www/contextoctopus-releases")
 
@@ -55,6 +59,11 @@ _RELEASE_MEMBERS = frozenset({
 
 class ReleaseHostError(RuntimeError):
     """Publication bytes or release-host state violate the closed contract."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -682,6 +691,90 @@ def verify_receipt(
     return receipt
 
 
+def _required_public_headers(headers: Any, label: str) -> None:
+    cache_control = str(headers.get("Cache-Control", "")).lower()
+    cache_tokens = {part.strip() for part in cache_control.split(",")}
+    if not {"public", "max-age=31536000", "immutable"} <= cache_tokens:
+        raise ReleaseHostError(f"{label} is missing the immutable public cache policy")
+    if str(headers.get("Strict-Transport-Security", "")).lower() != "max-age=31536000":
+        raise ReleaseHostError(f"{label} is missing the exact HSTS policy")
+    if str(headers.get("X-Content-Type-Options", "")).lower() != "nosniff":
+        raise ReleaseHostError(f"{label} is missing nosniff")
+
+
+def verify_publication(
+    receipt_path: Path,
+    package_path: Path,
+    *,
+    public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
+    opener: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Retrieve the five public files without redirects and prove byte identity."""
+    receipt = verify_receipt(
+        receipt_path,
+        package_path,
+        public_base_url=public_base_url,
+    )
+    with tempfile.TemporaryDirectory(prefix="contextoctopus-public-verification-") as raw:
+        staging = Path(raw) / "content"
+        _extract_package(package_path, staging)
+        document = load_publication(staging)
+        names = _artifact_names(document["version"])
+        expected = {
+            receipt["publication_url"]: staging / "publication.json",
+            receipt["installer_url"]: staging / names["installer"],
+            f"{receipt['installer_url']}.sha256": staging / f"{names['installer']}.sha256",
+            receipt["release_url"]: staging / names["release"],
+            f"{receipt['release_url']}.sha256": staging / f"{names['release']}.sha256",
+        }
+        network_open = opener or urllib.request.build_opener(_NoRedirect()).open
+        observations: list[dict[str, Any]] = []
+        for url, local_path in expected.items():
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "ContextOctopus-Publication-Verifier/1"},
+                method="GET",
+            )
+            try:
+                response = network_open(request, timeout=60)
+            except (OSError, urllib.error.URLError) as error:
+                raise ReleaseHostError(f"public artifact is unavailable: {local_path.name}") from error
+            try:
+                status_code = getattr(response, "status", None)
+                if status_code is None and hasattr(response, "getcode"):
+                    status_code = response.getcode()
+                final_url = response.geturl()
+                if status_code not in {None, 200} or final_url != url:
+                    raise ReleaseHostError(f"public artifact redirected or returned non-200: {local_path.name}")
+                _required_public_headers(response.headers, local_path.name)
+                expected_size = local_path.stat().st_size
+                content_length = response.headers.get("Content-Length")
+                if content_length is not None and content_length != str(expected_size):
+                    raise ReleaseHostError(f"public artifact length header differs: {local_path.name}")
+                remote_bytes = response.read(expected_size + 1)
+                if len(remote_bytes) != expected_size or remote_bytes != local_path.read_bytes():
+                    raise ReleaseHostError(f"public artifact bytes differ: {local_path.name}")
+            finally:
+                response.close()
+            observations.append({
+                "url": url,
+                "filename": local_path.name,
+                "size": expected_size,
+                "sha256": _sha256(local_path),
+                "redirected": False,
+                "immutable_cache": True,
+            })
+    return {
+        "schema": PUBLIC_VERIFICATION_SCHEMA,
+        "ok": True,
+        "version": receipt["version"],
+        "source_revision": receipt["source_revision"],
+        "public_base_url": _public_base_url(public_base_url),
+        "artifact_count": len(observations),
+        "artifacts": observations,
+    }
+
+
 def _result_error(error: ReleaseHostError) -> int:
     print(json.dumps({"schema": RECEIPT_SCHEMA, "ok": False, "reason": str(error)}, sort_keys=True))
     return 1
@@ -704,6 +797,13 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("--receipt", type=Path, required=True)
     verify.add_argument("--package", type=Path, required=True)
     verify.add_argument("--public-base-url", default=DEFAULT_PUBLIC_BASE_URL)
+    verify_public = subparsers.add_parser(
+        "verify-publication",
+        help="retrieve and compare every immutable public file",
+    )
+    verify_public.add_argument("--receipt", type=Path, required=True)
+    verify_public.add_argument("--package", type=Path, required=True)
+    verify_public.add_argument("--public-base-url", default=DEFAULT_PUBLIC_BASE_URL)
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
@@ -723,8 +823,14 @@ def main(argv: list[str] | None = None) -> int:
                 args.release_root.resolve(),
                 public_base_url=args.public_base_url,
             )
-        else:
+        elif args.command == "verify-receipt":
             result = verify_receipt(
+                args.receipt.resolve(),
+                args.package.resolve(),
+                public_base_url=args.public_base_url,
+            )
+        else:
+            result = verify_publication(
                 args.receipt.resolve(),
                 args.package.resolve(),
                 public_base_url=args.public_base_url,

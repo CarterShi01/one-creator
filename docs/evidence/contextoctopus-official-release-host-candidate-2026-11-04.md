@@ -79,7 +79,9 @@ does not claim that a provider image or the complete Home offer is ready.
   `already-published` result;
 - the receiver rejected a missing forced-command identity;
 - a fake pinned-SSH transport completed the package-to-receipt loop; and
-- the transport did nothing without its literal external-mutation guard.
+- the transport did nothing without its literal external-mutation guard; and
+- the public verifier proved five-file byte identity and rejected both a
+  redirect and a missing HSTS policy.
 
 Focused Ruff and Pyright completed with zero findings. Bash syntax, workflow
 YAML parsing, a real Nginx 1.24 configuration parse with an isolated test

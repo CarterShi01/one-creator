@@ -20,12 +20,14 @@ if str(ROOT) not in sys.path:
 
 from deployment.build_personal_installer import build_personal_installer
 from deployment.release_host import (
+    PUBLIC_VERIFICATION_SCHEMA,
     PUBLICATION_SCHEMA,
     RECEIPT_SCHEMA,
     ReleaseHostError,
     build_publication_package,
     load_publication,
     receive_publication,
+    verify_publication,
     verify_receipt,
 )
 
@@ -159,6 +161,70 @@ def main() -> int:
         expect_error(
             lambda: verify_receipt(receipt_path, first),
             "does not match",
+        )
+        receipt_path.write_text(json.dumps(receipt, sort_keys=True) + "\n", encoding="utf-8")
+
+        with tarfile.open(first, "r:gz") as archive:
+            package_bytes = {
+                member.name: archive.extractfile(member).read()  # type: ignore[union-attr]
+                for member in archive.getmembers()
+            }
+        url_bytes = {
+            receipt["publication_url"]: package_bytes["publication.json"],
+            receipt["installer_url"]: package_bytes[f"contextoctopus-installer-{VERSION}"],
+            f"{receipt['installer_url']}.sha256": package_bytes[
+                f"contextoctopus-installer-{VERSION}.sha256"
+            ],
+            receipt["release_url"]: package_bytes[f"contextoctopus-personal-{VERSION}.tar.gz"],
+            f"{receipt['release_url']}.sha256": package_bytes[
+                f"contextoctopus-personal-{VERSION}.tar.gz.sha256"
+            ],
+        }
+
+        class PublicResponse(io.BytesIO):
+            def __init__(self, content: bytes, url: str, *, secure_headers: bool = True):
+                super().__init__(content)
+                self.status = 200
+                self._url = url
+                self.headers = {
+                    "Content-Length": str(len(content)),
+                    "Cache-Control": "public, max-age=31536000, immutable",
+                    "Strict-Transport-Security": "max-age=31536000",
+                    "X-Content-Type-Options": "nosniff",
+                }
+                if not secure_headers:
+                    self.headers.pop("Strict-Transport-Security")
+
+            def geturl(self) -> str:
+                return self._url
+
+        def public_opener(request, timeout):
+            assert timeout == 60
+            return PublicResponse(url_bytes[request.full_url], request.full_url)
+
+        public_verification = verify_publication(
+            receipt_path,
+            first,
+            opener=public_opener,
+        )
+        assert public_verification["schema"] == PUBLIC_VERIFICATION_SCHEMA
+        assert public_verification["artifact_count"] == 5
+        assert all(not row["redirected"] for row in public_verification["artifacts"])
+
+        def redirecting_opener(request, timeout):
+            return PublicResponse(url_bytes[request.full_url], request.full_url + "?redirected")
+
+        expect_error(
+            lambda: verify_publication(receipt_path, first, opener=redirecting_opener),
+            "redirected",
+        )
+
+        def weak_headers_opener(request, timeout):
+            return PublicResponse(url_bytes[request.full_url], request.full_url, secure_headers=False)
+
+        expect_error(
+            lambda: verify_publication(receipt_path, first, opener=weak_headers_opener),
+            "HSTS",
         )
 
         divergent_source = candidate(base / "divergent", installer_suffix="\n# divergent\n")
@@ -320,6 +386,8 @@ def main() -> int:
             "traversal-refused",
             "forced-command-required",
             "receipt-bound-to-package",
+            "public-byte-identity",
+            "redirect-and-header-policy-enforced",
             "concurrent-publication-serialized",
             "extraction-budget-enforced",
             "pinned-ssh-transport",

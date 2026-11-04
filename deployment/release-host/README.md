@@ -83,6 +83,18 @@ attestations and the Sigstore bundle embedded in the Personal release. The
 Marketplace URL remains a separate required Home value; publication here does
 not imply that the provider image passed its live acceptance.
 
+The byte and response-policy comparison is executable rather than a manual
+check:
+
+```bash
+python3 deployment/release_host.py verify-publication \
+  --receipt /absolute/path/to/contextoctopus-publication-<version>.receipt.json \
+  --package /absolute/path/to/contextoctopus-publication-<version>.tar.gz
+```
+
+It refuses redirects and requires HTTP 200, the exact retained bytes,
+`public, max-age=31536000, immutable`, HSTS and `nosniff` for all five files.
+
 Run the complete offline acceptance with:
 
 ```bash
