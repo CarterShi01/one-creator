@@ -154,8 +154,12 @@ private:
   Workflow run `41790926496` completed the build, image, SBOM, provenance,
   keyless-bundle and candidate assembly stages. Its exact retained publication
   package is served from the immutable official release-host URL and passed
-  public byte-identity verification. The four GHCR packages must still be made
-  public and anonymously verified before Home can advertise the offer.
+  public byte-identity verification. A separate standard-library OCI guard now
+  re-parses that closed package, exchanges only anonymous repository-scoped
+  Bearer tokens, and requires all six manifest digests to match. Both release
+  CI and the production Home offer publisher run it; a private image fails
+  before SSH or Home configuration mutation. The four GHCR packages must still
+  be made public before this guard can pass and Home can advertise the offer.
 - Slice F official release-host contract: the workflow now also creates and
   attests one deterministic five-file publication package with portable
   checksum sidecars. A standard-library-only forced-command receiver validates
