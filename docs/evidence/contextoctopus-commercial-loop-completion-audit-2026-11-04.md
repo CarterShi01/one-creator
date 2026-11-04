@@ -4,7 +4,7 @@ Date: 2026-11-04
 
 Language: English is authoritative
 
-Reviewed source: `2463488a74c17866ea4fc52f33e337b05b491457`
+Reviewed source: `dfd178add9c6d4f5d1c1f5dcd067e60b779ce836`
 
 This audit tests the full Goal rather than redefining completion around the
 implemented subset. “Contract green” means current executable code proves the
@@ -52,6 +52,24 @@ On the reviewed source boundary:
 - the OC Distribution facade passed; and
 - Distribution single-facade bootstrap and Omnigent connection completed 13
   tests with zero failures.
+
+The hosted-sign-in recovery slice also passed the complete 74-test Panel
+suite, the 69-journey Chromium smoke contract, all 62 desktop/mobile critical
+or serious accessibility checks, the 17-test browser core contract, the
+five-journey bounded human-wait navigation contract, production and Storybook
+builds, and online plus offline dependency audits with zero findings. It maps
+only cancellation, expiry, or a generic failure into the browser URL; raw
+provider detail is never reflected. A historical test conflict found by the
+full gate was resolved in favor of the later explicit product contract:
+mobile HITL messages may retain Chat and expose only the URL produced by the
+validated `messageExecutionHref` boundary, never a URL parsed directly from
+message fields.
+
+Clean-runner workflow `41808663603` then passed on source `dfd178ad`: Panel
+production-image construction and compilation, Web type/lint/production build,
+92 UI contracts and all 13 Cockpit system E2E journeys completed successfully.
+This is the remote acceptance boundary for both the sign-in recovery and the
+transitive dependency remediation.
 
 The prior code boundary `bdbd9d34` also completed the clean-runner infra,
 Cockpit system E2E and complete offline architecture workflows. The two

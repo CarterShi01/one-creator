@@ -143,6 +143,45 @@ The expected anonymous `/api/home` HTTP 401 was the only product-origin console
 response; remaining diagnostics were WorkOS-hosted report-only CSP, favicon and
 headless GPU notices.
 
+## Hosted sign-in recovery deployment
+
+The live admission path was refined after the first human attempts reached
+Google's own account-verification step but did not return to the product
+callback. The browser contract now distinguishes a user cancellation, an
+expired local PKCE flow and an otherwise unsuccessful exchange without
+reflecting provider descriptions, authorization codes or identity details.
+The recovery screen says that direct email admission uses a six-digit
+one-time code and keeps Google as an independent alternative.
+
+The guarded Panel deployment backed up the two changed source files and prior
+image, rebuilt only Panel and retained an automatic rollback path. It changed
+image `sha256:979e2e31fcd64ffb0ff7de7b4091825eae99202e6b047cd992a4714bbe3618fb`
+to `sha256:fc2668fa6cf33b150e29c109bf270ec6faf4594502391fea973245e609053760`.
+The protected receipt is retained at
+`/home/deploy/oc-cockpit-backups/auth-recovery-20261104T093039Z/receipt.json`.
+Panel remained `running/healthy`, Home remained ready, anonymous Home remained
+HTTP 401, Auth start remained HTTP 302, and the Catalog retained schema
+`contextoctopus.catalog/1`.
+
+The first static deployment attempt stopped before production mutation because
+the release gate found current `glob` and `minimatch` advisories in a Storybook
+transitive dependency. A reviewed override moved that single dependency chain
+to `glob` 14.0.3 and `minimatch` 11.0.4; online and offline audits then reported
+zero findings, and both the production and Storybook builds passed. Static
+revision `dfd178ad-20261104T0938Z` was then atomically activated.
+
+A fresh anonymous Chromium session inspected the actual public origin. The
+expired-flow URL rendered “That sign-in attempt expired,” described the
+six-digit email option and produced the clean retry
+`/api/auth/start?return_to=%2Fapp`. Following that link reached hosted AuthKit
+with `Continue with email`, Google, Microsoft, GitHub, Apple and sign-up. The
+official state checksum remained
+`2584b2035ebc8757a3920262d7728f3c875c88e6a37fe77d9d5f40a1858b3879`.
+
+Clean-runner workflow `41808663603` subsequently passed for `dfd178ad`,
+including the Panel production image, Panel compilation, Web production build,
+92 UI contracts and all 13 Cockpit system E2E journeys.
+
 ## No-charge Preview Billing cutover
 
 The explicit Preview Billing adapter was enabled after its focused production
