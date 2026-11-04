@@ -181,18 +181,28 @@ jobs:
             cd "$GITHUB_WORKSPACE/dist"
             sha256sum "$(basename "$publication")" > "$(basename "$publication").sha256"
           )
+          # GitHub Artifact Attestations are unavailable to user-owned private
+          # repositories. These keyless Sigstore bundles are always produced;
+          # the native GitHub attestations below are an additional public-repo
+          # index, never the only provenance evidence.
+          cosign sign-blob --yes --bundle "$archive.sigstore.json" "$archive"
+          cosign sign-blob --yes --bundle "$installer.sigstore.json" "$installer"
+          cosign sign-blob --yes --bundle "$publication.sigstore.json" "$publication"
 
       - name: Attest the release archive
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
 
       - name: Attest the installer launcher
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/contextoctopus-installer-${{ inputs.version }}
 
       - name: Attest the closed official-host publication package
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
@@ -204,10 +214,13 @@ jobs:
           path: |
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sha256
+            dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sigstore.json
             dist/contextoctopus-installer-${{ inputs.version }}
             dist/contextoctopus-installer-${{ inputs.version }}.sha256
+            dist/contextoctopus-installer-${{ inputs.version }}.sigstore.json
             dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
             dist/contextoctopus-publication-${{ inputs.version }}.tar.gz.sha256
+            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz.sigstore.json
           if-no-files-found: error
           retention-days: 30
 
