@@ -1,0 +1,83 @@
+# ContextOctopus commercial loop completion audit
+
+Date: 2026-11-04
+
+Language: English is authoritative
+
+Reviewed source: `2463488a74c17866ea4fc52f33e337b05b491457`
+
+This audit tests the full Goal rather than redefining completion around the
+implemented subset. “Contract green” means current executable code proves the
+behavior in an isolated environment. “Live green” requires the corresponding
+production user journey or provider observation; one cannot substitute for the
+other.
+
+## Current decision
+
+The software boundary is substantially implemented and the anonymous official
+entry is live, but the Goal is not complete. The natural-user installation,
+authenticated Home, real Instance claim and live Preview Billing activation
+cannot be accepted while the product OCI packages are private and production
+Home contains no Account. Recommended cloud additionally lacks Marketplace and
+fresh-provider acceptance.
+
+## Requirement ledger
+
+| Goal requirement | Current executable evidence | Current live evidence | Verdict |
+| --- | --- | --- | --- |
+| One website entry and official Home | `/app`, official/private session separation, Home store and Catalog are covered by Panel and browser contracts | website 200; `/app` reaches WorkOS; anonymous Home 401; Catalog 200 | Anonymous path green; authenticated path open |
+| Account, Instance, Plan and Component management | Panel 73/73 covers durable Account, Instance binding, optimistic Components, Plan and activation projection | Home state has 0 Accounts, 0 Sessions and 0 Instances | Contract green; live journey missing |
+| Local installation | immutable installer, first-run, model onboarding, claim and five-service lifecycle are covered by Deployment tests and an isolated Docker drill | verified release bytes are public, but required GHCR images are private and no install command is advertised | Blocked at anonymous OCI publication |
+| Existing-server installation | same signed release, coexistence doctor, explicit public origin and claim contract are covered by Deployment tests | same publication blocker; no natural-user server install has run | Blocked at anonymous OCI publication |
+| Recommended-cloud installation | DigitalOcean metadata, ingress, Packer candidate and first-login contracts are executable | no Marketplace URL, approved snapshot, fresh Droplet, renewal/reboot or Vendor Portal acceptance | External provider acceptance missing |
+| Claim, health and open Cockpit | proof-of-possession, replay/expiry/theft rejection, heartbeat, owner bootstrap and identity handoff tests pass | no live claimed Instance exists | Contract green; live journey missing |
+| Invitation and private authorization | current Account domain, identity, recovery and HTTP suites pass; no local password path remains | no production invited member has completed admission | Regression green; live acceptance missing |
+| Cockpit to Omnigent SSO | OIDC provider tests, Panel admission projection and current UI/system contracts pass | no production Account can exercise the handoff yet | Regression green; live acceptance missing |
+| Verifiable Mock payment | Preview success, failure, delay, cancel, replay/idempotency and browser UI contracts pass | production is now explicitly `preview`, no-charge, with activation key `9c29b942dfac7390c44dbaa9`; no checkout exists | Enabled safely; live activation missing |
+| Instance-bound signed activation and safe Free downgrade | activation signature/key/time/catalog tests and OC `check_plan_access` pass, including offline grace, Free fallback and scheduling mutation gate | production signer is healthy; no paired Instance has fetched a lease | Contract and signer green; live lease missing |
+| Deployment versus Distribution | Deployment lifecycle and Distribution Agent-only facade are separate; current facade, bootstrap and Omnigent-connect tests pass | no public Personal Instance is ready for a post-ready Distribution handoff | Boundary green; live sequence missing |
+| Recovery and rollback | Home backup/verify/isolated restore, Personal recovery contracts and guarded production receipts exist | production restore drill preserved exact state; Panel and Preview cutovers retain rollback material | Green for current empty official state |
+| Documentation, CI and remote master | detailed design, packaging, implementation plan and evidence are committed; current infra, Cockpit and OC gates are green | production and GitHub states are independently inspected | Green, subject to the open journeys above |
+
+## Current focused revalidation
+
+On the reviewed source boundary:
+
+- Panel completed 73 tests with zero failures, including Home backup, billing,
+  claim, identity handoff, installation offer, Components and Omnigent OIDC;
+- Account domain, identity, invitation/recovery, HTTP session, device and
+  retired-password contracts passed;
+- signed Plan cache, offline grace, Free fallback and the real scheduling gate
+  passed;
+- the OC Distribution facade passed; and
+- Distribution single-facade bootstrap and Omnigent connection completed 13
+  tests with zero failures.
+
+The prior code boundary `bdbd9d34` also completed the clean-runner infra,
+Cockpit system E2E and complete offline architecture workflows. The two
+Preview Billing cutover commits change only the guarded operations script; its
+syntax and explicit mutation guard passed locally, and its production run
+completed with a protected receipt.
+
+## Remaining acceptance sequence
+
+1. Change the four product GHCR packages to public in GitHub's package UI.
+2. Re-run the exact anonymous six-image digest verifier and only then publish
+   the retained `0.1.0-rc.1` offer into Home.
+3. Complete one real WorkOS sign-in at the official `/app` entry and verify the
+   resulting Account/session and logout/return behavior.
+4. Run the advertised local and existing-server installer paths, claim an
+   Instance, verify health and open its private Cockpit.
+5. Exercise Components, no-charge Preview purchase, signed lease refresh, the
+   paid scheduling mutation, Free downgrade, invitation and Omnigent SSO on
+   that real claimed Instance.
+6. Treat recommended cloud separately: complete Marketplace snapshot,
+   fresh-Droplet ingress/certificate renewal/reboot and Vendor Portal review,
+   or retain it as the explicitly proven external provider blocker allowed by
+   the implementation plan.
+7. Inspect official storage after these journeys to prove it still contains no
+   Project, Work, Expert Team or Agent-history payload.
+
+Until steps 1 and 2 pass, Home correctly emits no installation command. Until
+steps 3 through 5 pass, contract evidence must not be presented as a completed
+natural-user commercial loop.

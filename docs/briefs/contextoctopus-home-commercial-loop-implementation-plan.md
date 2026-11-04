@@ -57,6 +57,11 @@ private:
   polling are implemented. A signed five-minute machine heartbeat now drives
   honest Ready/Offline state and reuses leases until their renewal window;
   release publication remains governed by Slice F;
+- Slice D production configuration: the explicit no-charge Preview Billing
+  adapter is enabled at official Home with an independent Ed25519 activation
+  key, guarded rollback and an unchanged Home-state checksum. No payment
+  provider or payment method is configured. A live checkout/lease still waits
+  for the first production WorkOS Account and claimed Instance;
 - Slice E: per-Instance Component projection with optimistic revision, Core
   immutable-on, Home management sheet, filtered desktop/mobile Cockpit
   navigation, and recoverable deep-link explanation. Component visibility is

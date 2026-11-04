@@ -33,9 +33,9 @@ The live Panel has these reviewed properties:
 
 - `OC_HOME_ENABLED=1`;
 - `OC_HOME_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud`;
-- `OC_BILLING_PROVIDER=disabled`;
-- installer, Personal archive, Marketplace and activation-signing publication
-  values remain empty;
+- `OC_BILLING_PROVIDER=preview`, visibly presented as no-charge preview billing;
+- installer, Personal archive and Marketplace publication values remain empty;
+  the activation key is configured only for no-charge Preview Billing;
 - the Panel container is healthy and runs as the unprivileged deploy identity
   `1002:1003`; and
 - `home-state/` is mode `0700`, while `home-state.json` and `.env` are mode
@@ -143,9 +143,32 @@ The expected anonymous `/api/home` HTTP 401 was the only product-origin console
 response; remaining diagnostics were WorkOS-hosted report-only CSP, favicon and
 headless GPU notices.
 
+## No-charge Preview Billing cutover
+
+The explicit Preview Billing adapter was enabled after its focused production
+cutover acquired an independent Ed25519 activation key. This does not configure
+Stripe, a payment method or any provider capable of charging money. The live
+catalog continues to expose Free as tokenless, Personal Pro as the only
+self-service paid-shaped preview, and Enterprise as non-self-service.
+
+The guarded operation proved Panel health, the public health and Catalog
+surfaces, anonymous Home protection, the runtime activation key ID and an
+unchanged official-state checksum. The non-secret activation key ID is
+`9c29b942dfac7390c44dbaa9`; the private key remains only in the protected
+mode-0600 deployment environment. The protected receipt and rollback material
+are retained at
+`/home/deploy/oc-cockpit-backups/preview-billing-20261104T085522Z/`.
+
+At cutover time Home still held no Account or paired Instance, so no production
+checkout or activation was created. The complete preview success, failure,
+delay, cancellation, idempotency, signature, key-binding and Free-fallback
+contracts remain covered by the current focused suites; the authenticated live
+journey remains an explicit acceptance item after the first WorkOS Account and
+Instance claim exist.
+
 ## Deliberately still closed
 
-This cutover does not advertise paid access. Personal release `0.1.0-rc.1` has
+This cutover does not advertise real paid access. Personal release `0.1.0-rc.1` has
 now passed static publication and public byte identity, but its four product
 OCI packages remain private until GitHub's one-time visibility confirmation.
 Home therefore still advertises no installation command. The backend that
@@ -154,9 +177,10 @@ Marketplace was deployed with rollback evidence at
 `/home/deploy/oc-cockpit-backups/panel-offer-code-fa66d077-20261104T071748Z`;
 it remains inert while the four publication values are empty.
 
-Billing remains disabled rather than using the preview simulator in
-production. The DigitalOcean Marketplace snapshot remains an explicit opt-in
-operation and does not block the two non-provider placements.
+Billing is now the explicit no-charge preview adapter; no real payment provider
+or payment method is configured. The DigitalOcean Marketplace snapshot remains
+an explicit opt-in operation and does not block the two non-provider
+placements.
 
 At the final review the live Home still contained zero official Accounts, zero
 Sessions and zero Instances. A GitHub CLI or other operator authentication is
