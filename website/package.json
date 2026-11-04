@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "check:unified": "node scripts/check-unified-entry.mjs",
+    "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
     "verify": "VITE_BASE_PATH=/contextoctopus/ VITE_SOCIAL_IMAGE_URL=https://contextoctopus.com/social-card.png npm run build && npm run check:unified"
   },
   "dependencies": {

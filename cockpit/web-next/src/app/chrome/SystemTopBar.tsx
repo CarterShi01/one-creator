@@ -1,5 +1,6 @@
 import { NavigationIcon } from "@/ui/enterprise";
-import { CONSOLE_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
+import { BrandMark } from "@/ui/primitives";
+import { CONSOLE_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
 import "./system-top-bar.css";
 
 export function SystemTopBar({ navigationExpanded, online, accountKind, accountName, handbookHref, handbookTitle, onToggleNavigation, onLogout }: {
@@ -13,7 +14,7 @@ export function SystemTopBar({ navigationExpanded, online, accountKind, accountN
   readonly onLogout: () => void;
 }) {
   return <header className="oc-system-top-bar">
-    <a className="oc-system-top-bar__brand" href={CONSOLE_HOME_PATH} aria-label={`${PRODUCT_NAME} Console`}><span>{PRODUCT_MARK}</span><strong>{PRODUCT_NAME}</strong></a>
+    <a className="oc-system-top-bar__brand" href={CONSOLE_HOME_PATH} aria-label={`${PRODUCT_NAME} Console`} title="Back to ContextOctopus Console"><BrandMark /><strong>{PRODUCT_NAME}</strong></a>
     <button className="oc-system-top-bar__navigation-toggle" type="button" aria-label={navigationExpanded ? "收起业务导航" : "展开业务导航"} aria-expanded={navigationExpanded} onClick={onToggleNavigation}><NavigationIcon name="menu" /></button>
     <span className="oc-system-top-bar__product">Cockpit</span>
     <div className="oc-system-top-bar__status" data-online={online || undefined}><NavigationIcon name="online" /><span>{online ? "已连接" : "离线"}</span></div>

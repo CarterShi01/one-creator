@@ -1,27 +1,45 @@
 :root {
   color-scheme: light;
-  --oc-canvas: #e8edf0;
+  --oc-canvas: var(--oc-brand-canvas);
   --oc-workspace: #f7f9fa;
-  --oc-ink: #111b23;
-  --oc-ink-soft: #56636d;
-  --oc-line: #c9d2d8;
+  --oc-ink: var(--oc-brand-abyss);
+  --oc-ink-soft: var(--oc-brand-steel);
+  --oc-line: var(--oc-brand-rule);
   --oc-line-strong: #8d9aa3;
   --oc-steel: #dce3e7;
-  --oc-graphite: #0b1117;
-  --oc-trace: #007d8a;
-  --oc-trace-soft: #d4ecee;
+  --oc-graphite: var(--oc-brand-abyss);
+  --oc-trace: var(--oc-brand-trace);
+  --oc-trace-soft: var(--oc-brand-trace-soft);
   --oc-passed: #247a4b;
   --oc-failed: #b42318;
   --oc-focus: #006edb;
-  --oc-display: "Bahnschrift SemiCondensed", "Aptos Display", "Noto Sans SC", sans-serif;
-  --oc-body: "Aptos", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
-  --oc-mono: "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --oc-display: var(--oc-font-display);
+  --oc-body: var(--oc-font-body);
+  --oc-mono: var(--oc-font-data);
   font-family: var(--oc-body);
   font-synthesis: none;
 }
 
 * {
   box-sizing: border-box;
+}
+
+.oc-brand-mark {
+  overflow: visible;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 1.9;
+}
+
+.oc-brand-mark__core {
+  fill: var(--oc-brand-mark-core, var(--oc-color-trace-soft));
+  stroke: currentcolor;
+}
+
+.oc-brand-mark__pulse {
+  fill: var(--oc-brand-pulse);
+  stroke: var(--oc-brand-pulse);
 }
 
 html {
@@ -211,7 +229,7 @@ button:focus-visible {
 }
 
 .oc-overall small {
-  color: var(--oc-ink-soft);
+  color: var(--oc-brand-graphite);
   font-family: var(--oc-mono);
   font-size: 0.62rem;
   letter-spacing: 0.12em;

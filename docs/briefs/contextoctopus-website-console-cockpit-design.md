@@ -63,6 +63,42 @@ journey. Identity cookies remain host-only. A user-operated Cockpit never
 receives the official session cookie; it receives a short, audience-bound
 identity handoff through the existing claim and local-admission contract.
 
+### 3.1 Surface navigation contract
+
+The normal navigation is one bidirectional chain, not a three-way switcher:
+
+```text
+public Website  <──>  official Console  <──>  private Cockpit
+```
+
+- Website `Sign in`, `Get started`, and `Open Console` enter Console. It never
+  opens a private Cockpit directly, except for a Cockpit-specific invitation.
+- Console's ContextOctopus mark returns to Website. Its dominant contextual
+  action opens or resumes the selected private Cockpit in the same tab, so
+  browser Back returns naturally to Console.
+- Cockpit's ContextOctopus mark returns to Console. Cockpit does not add a
+  parallel Website link to the global work shell.
+- Website does not redirect an authenticated visitor away from public content.
+  Console does not auto-open a ready Cockpit. Each data-boundary crossing is an
+  explicit user action.
+
+The action label communicates the Cockpit condition:
+
+| Account/Cockpit condition | Website action | Console action | Result |
+| --- | --- | --- | --- |
+| signed out | `Sign in` / `Get started` | hosted identity | return to the exact Console intent |
+| signed in, no Cockpit | `Open Console` / `Get started` | choose location | verified installation journey |
+| preparing or waiting for claim | `Open Console` | `Continue setup` | resume that Cockpit's current step |
+| ready | `Open Console` | `Open Cockpit` | enter the private work surface |
+| official health signal offline | `Open Console` | `Try Cockpit` | attempt the private origin; data-loss is not implied |
+| needs attention | `Open Console` | `Review Cockpit` | open the private recovery surface |
+| invited member | Cockpit-specific invitation | official identity if needed | return to that Cockpit for membership authorization |
+
+Direct Cockpit bookmarks remain valid. With a valid local session they restore
+the requested safe route. With an expired session they perform official
+identity renewal and return to that route. A missing local membership remains a
+Cockpit denial or invitation flow; Console does not invent project permission.
+
 ## 4. User journeys
 
 ### 4.1 First personal user
@@ -163,21 +199,14 @@ does not imply that working data has been lost.
 **Audience:** an individual first, then an organization operator. **Single
 job:** open a healthy Cockpit or finish the one step preventing it.
 
-The existing custody-sheet direction remains correct:
-
-- canvas `#f4f7fa`;
-- paper `#fbfcfd`;
-- ink `#0b1117`;
-- graphite `#5c6974`;
-- rule `#d7dee5`;
-- signal `#007b83`;
-- restrained Plan depth `#4f46a5`.
-
-Red Hat Display carries the thesis, Red Hat Text carries product copy and Red
-Hat Mono carries status evidence. The one justified aesthetic risk is the
-large asymmetric custody sheet rather than a conventional card dashboard.
-Motion is limited to meaningful install and activation transitions. Keyboard
-focus, reduced motion, forced colors and a 320 px viewport remain release gates.
+The accepted product-wide foundation is defined in
+[ContextOctopus Visual System](../design/30-interfaces/contextoctopus-visual-system.md).
+Console uses its shared Canvas, Instrument, Abyss, Steel, Rule, Trace and Pulse
+roles while retaining the asymmetric custody sheet rather than a conventional
+card dashboard. Red Hat Display carries the thesis, Red Hat Text carries
+product copy and Red Hat Mono carries status evidence. Motion is limited to
+meaningful install and activation transitions. Keyboard focus, reduced motion,
+forced colors and a 320 px viewport remain release gates.
 
 Self-critique: a separate registration portal, pre-login placement wizard,
 license-key ceremony, generic analytics dashboard, or octopus illustration all

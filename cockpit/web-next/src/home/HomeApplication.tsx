@@ -10,7 +10,8 @@ import type {
   HomeView,
 } from "@oc/contract/home";
 import { admissionApi, homeApi, homeQueries } from "@/query";
-import { COCKPIT_HOME_PATH, CONSOLE_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
+import { COCKPIT_HOME_PATH, CONSOLE_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
+import { BrandMark } from "@/ui/primitives";
 
 const placementCopy: Readonly<Record<HomePlacement, {
   readonly ordinal: string;
@@ -38,10 +39,60 @@ const placementCopy: Readonly<Record<HomePlacement, {
   },
 };
 
+const cockpitStatusCopy: Readonly<Record<HomeInstanceView["status"], {
+  readonly action: string;
+  readonly compactAction: string;
+  readonly heading: string;
+  readonly signal: string;
+  readonly note: string;
+  readonly summary: string;
+}>> = {
+  preparing: {
+    action: "Continue setup",
+    compactAction: "Continue",
+    heading: "Finish setting up your Cockpit.",
+    signal: "Preparing",
+    note: "Installation has started",
+    summary: "Return to the private machine and finish the verified installation steps.",
+  },
+  waiting_for_claim: {
+    action: "Continue setup",
+    compactAction: "Continue",
+    heading: "Link your private Cockpit.",
+    signal: "Waiting for claim",
+    note: "Confirm ownership to finish",
+    summary: "The private machine is waiting for this Account to confirm ownership.",
+  },
+  ready: {
+    action: "Open Cockpit",
+    compactAction: "Open",
+    heading: "Continue where your Agents left off.",
+    signal: "Ready",
+    note: "Healthy",
+    summary: "Your official Console found the private Cockpit linked to this account. Working data stays there.",
+  },
+  offline: {
+    action: "Try Cockpit",
+    compactAction: "Try",
+    heading: "Your Cockpit may still be reachable.",
+    signal: "Offline",
+    note: "No recent health signal",
+    summary: "Console cannot see a current health signal. This does not mean your private working data is lost.",
+  },
+  needs_attention: {
+    action: "Review Cockpit",
+    compactAction: "Review",
+    heading: "Your Cockpit needs attention.",
+    signal: "Needs attention",
+    note: "Open the private recovery surface",
+    summary: "Open the private Cockpit to review the issue without sending working data to Console.",
+  },
+};
+
 function ProductHeader({ home }: { readonly home: HomeView }) {
   return <header className="co-home-header">
-    <a className="co-home-brand" href="/" aria-label={`${PRODUCT_NAME} website`}>
-      <span aria-hidden="true">{PRODUCT_MARK}</span>
+    <a className="co-home-brand" href="/" aria-label={`${PRODUCT_NAME} website`} title="Visit the ContextOctopus website">
+      <BrandMark />
       <strong>{PRODUCT_NAME}</strong>
       <small>Console</small>
     </a>
@@ -101,7 +152,7 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
   return <main className="co-home-admission">
     <section>
       <span>CONTEXTOCTOPUS / ACCOUNT</span>
-      <strong>{PRODUCT_MARK}</strong>
+      <BrandMark className="co-home-admission__mark" />
       <h1>{entry.error ? copy.title : "Opening secure sign-in…"}</h1>
       <p>Use a six-digit email code or continue with Google. One account connects your official Console to every private Cockpit you own.</p>
       {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : <p role="status">Redirecting to our identity provider.</p>}
@@ -484,13 +535,14 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
   const components = instance.enabled_components.map((id) => (
     catalog?.components.find((component) => component.id === id)?.name ?? id
   ));
+  const status = cockpitStatusCopy[instance.status];
   return <section className="co-home-ready" aria-labelledby="ready-title">
     <div className="co-home-ready__copy">
       <span>MY COCKPITS / {instance.status.toUpperCase()}</span>
-      <h1 id="ready-title">Continue where your Agents left off.</h1>
-      <p>Your official Console found the private Cockpit linked to this account. Working data stays there.</p>
+      <h1 id="ready-title">{status.heading}</h1>
+      <p>{status.summary}</p>
       <div className="co-home-actions">
-        <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH}>Open Cockpit <span aria-hidden="true">→</span></a>
+        <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH} rel="noreferrer">{status.action} <span aria-hidden="true">→</span></a>
         {onAddCockpit ? <button type="button" onClick={onAddCockpit}>Add Cockpit</button> : null}
         {billingEnabled && instance.plan_id === "free" && catalog?.plans.some((plan) => plan.id === "personal_pro" && plan.billing)
           ? <button type="button" onClick={() => setUpgradeOpen(true)}>Explore Personal Pro</button> : null}
@@ -498,7 +550,7 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
     </div>
     <dl className="co-instance-sheet">
       <div><dt>Cockpit</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
-      <div><dt>Signal</dt><dd data-state={instance.status}>{instance.status.replaceAll("_", " ")}</dd><dd className="co-instance-note">{instance.status_reason}</dd></div>
+      <div><dt>Signal</dt><dd data-state={instance.status}>{status.signal}</dd><dd className="co-instance-note">{status.note}</dd></div>
       <div><dt>Placement</dt><dd>{placementCopy[instance.placement].title}</dd><dd className="co-instance-note">{placementCopy[instance.placement].note}</dd></div>
       <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Cockpit · {instance.activation_status.replaceAll("_", " ")}</dd></div>
       <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included · <button type="button" onClick={() => setComponentsOpen(true)}>Manage</button></dd></div>
@@ -561,8 +613,8 @@ function HomeBody({ home, catalog }: {
       {!creatingCockpit && home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
         <span>OTHER COCKPITS</span><h2 id="other-instances-title">Continue elsewhere</h2>
         <ul>{home.instances.filter((instance) => instance.id !== primary?.id).map((instance) => <li key={instance.id}>
-          <div><strong>{instance.name}</strong><small>{placementCopy[instance.placement].title} · {instance.status.replaceAll("_", " ")}</small></div>
-          <a href={instance.cockpit_path}>Open <span aria-hidden="true">→</span></a>
+          <div><strong>{instance.name}</strong><small>{placementCopy[instance.placement].title} · {cockpitStatusCopy[instance.status].signal}</small></div>
+          <a href={instance.cockpit_path} rel="noreferrer">{cockpitStatusCopy[instance.status].compactAction} <span aria-hidden="true">→</span></a>
         </li>)}</ul>
       </section> : null}
     </main>

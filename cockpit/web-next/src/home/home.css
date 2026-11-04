@@ -1,15 +1,15 @@
 .co-home-frame {
-  --co-canvas: #f4f7fa;
-  --co-paper: #fbfcfd;
-  --co-ink: #0b1117;
-  --co-graphite: #5c6974;
-  --co-rule: #d7dee5;
-  --co-signal: #007b83;
-  --co-depth: #4f46a5;
+  --co-canvas: var(--oc-brand-canvas);
+  --co-paper: var(--oc-brand-instrument);
+  --co-ink: var(--oc-brand-abyss);
+  --co-graphite: var(--oc-brand-steel);
+  --co-rule: var(--oc-brand-rule);
+  --co-signal: var(--oc-brand-trace);
+  --co-depth: var(--oc-brand-trace);
   min-height: 100dvh;
   color: var(--co-ink);
   background: var(--co-canvas);
-  font-family: "Red Hat Text", "Aptos", system-ui, sans-serif;
+  font-family: var(--oc-font-body);
 }
 
 .co-home-frame * { box-sizing: border-box; }
@@ -30,9 +30,9 @@
 }
 
 .co-home-brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.co-home-brand > span { display: grid; width: 38px; height: 38px; place-items: center; color: #fff; background: var(--co-ink); font: 700 11px/1 "Red Hat Mono", monospace; letter-spacing: .1em; }
-.co-home-brand strong { font-family: "Red Hat Display", system-ui, sans-serif; font-size: 17px; letter-spacing: -.02em; }
-.co-home-brand small { padding-left: 12px; border-left: 1px solid var(--co-rule); color: var(--co-graphite); font: 600 10px/1 "Red Hat Mono", monospace; letter-spacing: .13em; text-transform: uppercase; }
+.co-home-brand > .oc-brand-mark { width: 38px; height: 38px; padding: 8px; color: #fff; background: var(--co-ink); --oc-brand-mark-core: rgb(255 255 255 / 12%); }
+.co-home-brand strong { font-family: var(--oc-font-display); font-size: 17px; letter-spacing: -.02em; }
+.co-home-brand small { padding-left: 12px; border-left: 1px solid var(--co-rule); color: var(--co-graphite); font: 600 10px/1 var(--oc-font-data); letter-spacing: .13em; text-transform: uppercase; }
 .co-home-account { display: grid; justify-items: end; gap: 3px; }
 .co-home-account span { font-size: 13px; font-weight: 650; }
 .co-home-account small { color: var(--co-graphite); font-size: 11px; }
@@ -46,9 +46,9 @@
 .co-custody-strip > span,
 .co-other-instances > span,
 .co-home-recovery > span,
-.co-home-admission section > span { color: var(--co-signal); font: 700 11px/1 "Red Hat Mono", monospace; letter-spacing: .14em; }
+.co-home-admission section > span { color: var(--co-signal); font: 700 11px/1 var(--oc-font-data); letter-spacing: .14em; }
 .co-home-ready h1,
-.co-home-decision h1 { max-width: 760px; margin: 18px 0 24px; font-family: "Red Hat Display", system-ui, sans-serif; font-size: clamp(52px, 6vw, 88px); font-weight: 520; letter-spacing: -.055em; line-height: .96; }
+.co-home-decision h1 { max-width: 760px; margin: 18px 0 24px; font-family: var(--oc-font-display); font-size: clamp(52px, 6vw, 88px); font-weight: 520; letter-spacing: -.055em; line-height: .96; }
 .co-home-ready__copy > p,
 .co-home-decision__intro > p { max-width: 610px; margin: 0; color: var(--co-graphite); font-size: 16px; line-height: 1.7; }
 .co-home-primary-action { display: inline-flex; min-height: 52px; align-items: center; gap: 38px; margin-top: 36px; padding: 0 22px; color: #fff; background: var(--co-ink); font-weight: 700; text-decoration: none; }
@@ -60,16 +60,20 @@
 .co-instance-sheet { align-self: stretch; margin: 0; padding: 68px 0 48px 48px; border-left: 1px solid var(--co-rule); background: rgb(255 255 255 / 44%); }
 .co-instance-sheet > div { display: grid; min-height: 78px; grid-template-columns: 110px minmax(0, 1fr); align-content: center; column-gap: 18px; border-top: 1px solid var(--co-rule); }
 .co-instance-sheet > div:last-child { border-bottom: 1px solid var(--co-rule); }
-.co-instance-sheet dt { grid-row: span 2; color: var(--co-graphite); font: 700 10px/1.2 "Red Hat Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
-.co-instance-sheet dd { margin: 0; font-family: "Red Hat Display", system-ui, sans-serif; font-size: 20px; font-weight: 630; text-transform: capitalize; }
-.co-instance-sheet dd[data-state="ready"]::before { display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--co-signal); content: ""; }
-.co-instance-sheet .co-instance-note { margin: 5px 0 0; color: var(--co-graphite); font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; font-size: 11px; font-weight: 400; text-transform: none; }
+.co-instance-sheet dt { grid-row: span 2; color: var(--co-graphite); font: 700 10px/1.2 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
+.co-instance-sheet dd { margin: 0; font-family: var(--oc-font-display); font-size: 20px; font-weight: 630; text-transform: capitalize; }
+.co-instance-sheet dd[data-state]::before { display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--co-graphite); content: ""; }
+.co-instance-sheet dd[data-state="ready"]::before { background: var(--co-signal); }
+.co-instance-sheet dd[data-state="preparing"]::before,
+.co-instance-sheet dd[data-state="waiting_for_claim"]::before { background: var(--oc-color-attention); }
+.co-instance-sheet dd[data-state="needs_attention"]::before { background: var(--oc-color-critical); }
+.co-instance-sheet .co-instance-note { margin: 5px 0 0; color: var(--co-graphite); font-family: var(--oc-font-body); font-size: 11px; font-weight: 400; text-transform: none; }
 .co-instance-sheet .co-instance-note button { padding: 0; border: 0; border-bottom: 1px solid currentColor; color: var(--co-depth); background: transparent; font: inherit; font-weight: 700; cursor: pointer; }
 .co-instance-sheet__components { min-height: 104px !important; }
 .co-instance-sheet__components dd { font-size: 15px; line-height: 1.5; }
 
 .co-custody-strip { display: grid; min-height: 148px; grid-template-columns: 160px minmax(0, 1fr) 36px minmax(0, 1fr) auto; align-items: center; gap: 24px; border-bottom: 1px solid var(--co-rule); }
-.co-custody-strip strong { font-family: "Red Hat Display", system-ui, sans-serif; font-size: 15px; }
+.co-custody-strip strong { font-family: var(--oc-font-display); font-size: 15px; }
 .co-custody-strip p { max-width: 270px; margin: 5px 0 0; color: var(--co-graphite); font-size: 12px; line-height: 1.5; }
 .co-custody-strip i { color: var(--co-signal); font-style: normal; }
 .co-custody-strip em { max-width: 160px; color: var(--co-depth); font-size: 12px; font-style: normal; font-weight: 700; line-height: 1.45; }
@@ -80,17 +84,17 @@
 .co-placement-back { min-height: 40px; margin-top: 28px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--co-ink); color: var(--co-ink); background: transparent; font-weight: 700; cursor: pointer; }
 .co-placement-list { margin: 0; padding: 0; border-top: 1px solid var(--co-rule); list-style: none; }
 .co-placement-list li { display: grid; min-height: 146px; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 22px; border-bottom: 1px solid var(--co-rule); }
-.co-placement-list li > span { align-self: start; padding-top: 28px; color: var(--co-signal); font: 700 11px/1 "Red Hat Mono", monospace; }
-.co-placement-list h2 { margin: 0; font: 620 25px/1.1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.025em; }
+.co-placement-list li > span { align-self: start; padding-top: 28px; color: var(--co-signal); font: 700 11px/1 var(--oc-font-data); }
+.co-placement-list h2 { margin: 0; font: 620 25px/1.1 var(--oc-font-display); letter-spacing: -.025em; }
 .co-placement-list p { margin: 9px 0 5px; color: var(--co-graphite); font-size: 13px; line-height: 1.5; }
-.co-placement-list small { color: var(--co-depth); font: 600 10px/1.4 "Red Hat Mono", monospace; }
+.co-placement-list small { color: var(--co-depth); font: 600 10px/1.4 var(--oc-font-data); }
 .co-placement-list button { min-height: 44px; min-width: 106px; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; cursor: pointer; font-weight: 700; }
 .co-placement-list button:disabled { cursor: not-allowed; opacity: .72; }
 .co-home-decision__gate { grid-column: 2; margin: 24px 0 0; padding-left: 68px; color: var(--co-graphite); font-size: 12px; line-height: 1.6; }
 .co-home-decision__gate strong { color: var(--co-ink); }
 
 .co-other-instances { padding: 64px 0; }
-.co-other-instances h2 { margin: 10px 0 24px; font: 560 34px/1 "Red Hat Display", system-ui, sans-serif; }
+.co-other-instances h2 { margin: 10px 0 24px; font: 560 34px/1 var(--oc-font-display); }
 .co-other-instances ul { margin: 0; padding: 0; border-top: 1px solid var(--co-rule); list-style: none; }
 .co-other-instances li { display: flex; min-height: 78px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--co-rule); }
 .co-other-instances li div { display: grid; gap: 5px; }
@@ -105,23 +109,23 @@
 .co-claim-review { display: grid; min-height: 570px; grid-template-columns: minmax(0, 1.05fr) minmax(420px, .95fr); border-bottom: 1px solid var(--co-rule); }
 .co-claim-review__copy { align-self: center; padding: 72px 72px 72px 0; }
 .co-claim-review__copy > span,
-.co-claim-confirm > span { color: var(--co-signal); font: 700 11px/1 "Red Hat Mono", monospace; letter-spacing: .13em; }
-.co-claim-review h1 { max-width: 700px; margin: 18px 0 24px; font: 520 clamp(50px, 5.5vw, 78px)/.97 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.05em; }
+.co-claim-confirm > span { color: var(--co-signal); font: 700 11px/1 var(--oc-font-data); letter-spacing: .13em; }
+.co-claim-review h1 { max-width: 700px; margin: 18px 0 24px; font: 520 clamp(50px, 5.5vw, 78px)/.97 var(--oc-font-display); letter-spacing: -.05em; }
 .co-claim-review__copy > p { max-width: 590px; margin: 0; color: var(--co-graphite); font-size: 16px; line-height: 1.7; }
 .co-claim-confirm,
 .co-claim-status { align-self: stretch; padding: 70px 0 48px 48px; border-left: 1px solid var(--co-rule); background: rgb(255 255 255 / 44%); }
 .co-claim-confirm dl { margin: 28px 0 0; border-top: 1px solid var(--co-rule); }
 .co-claim-confirm dl > div { display: grid; min-height: 82px; grid-template-columns: 126px minmax(0, 1fr); align-content: center; border-bottom: 1px solid var(--co-rule); }
-.co-claim-confirm dt { color: var(--co-graphite); font: 700 10px/1.2 "Red Hat Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
-.co-claim-confirm dd { display: grid; gap: 5px; margin: 0; font: 630 18px/1.2 "Red Hat Display", system-ui, sans-serif; }
-.co-claim-confirm dd small { color: var(--co-graphite); font: 400 11px/1.4 "Red Hat Text", system-ui, sans-serif; }
-.co-claim-confirm .co-claim-fingerprint { font-family: "Red Hat Mono", monospace; font-size: 14px; letter-spacing: .04em; }
+.co-claim-confirm dt { color: var(--co-graphite); font: 700 10px/1.2 var(--oc-font-data); letter-spacing: .1em; text-transform: uppercase; }
+.co-claim-confirm dd { display: grid; gap: 5px; margin: 0; font: 630 18px/1.2 var(--oc-font-display); }
+.co-claim-confirm dd small { color: var(--co-graphite); font: 400 11px/1.4 var(--oc-font-body); }
+.co-claim-confirm .co-claim-fingerprint { font-family: var(--oc-font-data); font-size: 14px; letter-spacing: .04em; }
 .co-claim-confirm footer { display: flex; align-items: center; justify-content: flex-end; gap: 20px; margin-top: 34px; }
 .co-claim-confirm footer > button:first-child { min-height: 44px; border: 0; color: var(--co-graphite); background: transparent; font-weight: 650; cursor: pointer; }
 .co-claim-confirm footer .co-home-primary-action { margin: 0; border: 0; cursor: pointer; }
-.co-claim-expiry { margin: 18px 0 0; color: var(--co-graphite); font: 500 10px/1.4 "Red Hat Mono", monospace; text-align: right; }
+.co-claim-expiry { margin: 18px 0 0; color: var(--co-graphite); font: 500 10px/1.4 var(--oc-font-data); text-align: right; }
 .co-claim-status { display: grid; align-content: center; justify-items: start; }
-.co-claim-status strong { font: 600 30px/1.1 "Red Hat Display", system-ui, sans-serif; }
+.co-claim-status strong { font: 600 30px/1.1 var(--oc-font-display); }
 .co-claim-status p { color: var(--co-graphite); line-height: 1.6; }
 .co-claim-status button { min-height: 44px; margin-top: 18px; padding: 0 16px; border: 1px solid var(--co-rule); background: transparent; font-weight: 650; }
 
@@ -139,21 +143,21 @@
 .co-upgrade-backdrop::backdrop { background: transparent; }
 .co-upgrade-sheet { position: absolute; top: 0; right: 0; display: flex; width: min(600px, 100%); min-height: 100%; flex-direction: column; padding: 42px 48px 34px; background: var(--co-paper); box-shadow: -24px 0 80px rgb(11 17 23 / 18%); }
 .co-upgrade-sheet > header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 28px; border-bottom: 1px solid var(--co-rule); }
-.co-upgrade-sheet > header > span { color: var(--co-depth); font: 750 11px/1 "Red Hat Mono", monospace; letter-spacing: .12em; }
+.co-upgrade-sheet > header > span { color: var(--co-depth); font: 750 11px/1 var(--oc-font-data); letter-spacing: .12em; }
 .co-upgrade-sheet > header > button { display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; font-size: 24px; cursor: pointer; }
 .co-upgrade-copy { padding: 46px 0 32px; }
-.co-upgrade-copy > span { color: var(--co-signal); font: 700 10px/1 "Red Hat Mono", monospace; letter-spacing: .13em; }
+.co-upgrade-copy > span { color: var(--co-signal); font: 700 10px/1 var(--oc-font-data); letter-spacing: .13em; }
 .co-upgrade-copy h2,
-.co-upgrade-result h2 { margin: 14px 0 16px; font: 540 43px/1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.04em; }
+.co-upgrade-result h2 { margin: 14px 0 16px; font: 540 43px/1 var(--oc-font-display); letter-spacing: -.04em; }
 .co-upgrade-copy p,
 .co-upgrade-result p { margin: 0; color: var(--co-graphite); line-height: 1.65; }
 .co-upgrade-order { margin: 0; border-top: 1px solid var(--co-rule); }
 .co-upgrade-order > div { display: grid; min-height: 75px; grid-template-columns: 145px minmax(0, 1fr); align-content: center; border-bottom: 1px solid var(--co-rule); }
-.co-upgrade-order dt { color: var(--co-graphite); font: 700 10px/1.2 "Red Hat Mono", monospace; letter-spacing: .09em; text-transform: uppercase; }
-.co-upgrade-order dd { display: grid; gap: 5px; margin: 0; font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
-.co-upgrade-order dd small { color: var(--co-graphite); font: 400 11px/1.4 "Red Hat Text", system-ui, sans-serif; }
+.co-upgrade-order dt { color: var(--co-graphite); font: 700 10px/1.2 var(--oc-font-data); letter-spacing: .09em; text-transform: uppercase; }
+.co-upgrade-order dd { display: grid; gap: 5px; margin: 0; font: 650 16px/1.2 var(--oc-font-display); }
+.co-upgrade-order dd small { color: var(--co-graphite); font: 400 11px/1.4 var(--oc-font-body); }
 .co-upgrade-progress { display: grid; grid-template-columns: repeat(3, 1fr); margin: 28px 0 0; padding: 0; list-style: none; }
-.co-upgrade-progress li { padding-top: 12px; border-top: 2px solid var(--co-rule); color: var(--co-graphite); font: 650 10px/1 "Red Hat Mono", monospace; letter-spacing: .07em; text-transform: uppercase; }
+.co-upgrade-progress li { padding-top: 12px; border-top: 2px solid var(--co-rule); color: var(--co-graphite); font: 650 10px/1 var(--oc-font-data); letter-spacing: .07em; text-transform: uppercase; }
 .co-upgrade-progress li[data-current="true"],
 .co-upgrade-progress li[data-complete="true"] { border-color: var(--co-signal); color: var(--co-ink); }
 .co-upgrade-error { margin: 24px 0 0; padding: 12px 14px; border-left: 3px solid #a51d23; color: #83151a; background: #fff2f1; font-size: 13px; }
@@ -172,29 +176,29 @@
 .co-component-options label { display: grid; min-height: 88px; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--co-rule); cursor: pointer; }
 .co-component-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--co-signal); }
 .co-component-options label > span { display: grid; gap: 5px; }
-.co-component-options strong { font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-component-options strong { font: 650 16px/1.2 var(--oc-font-display); }
 .co-component-options small { color: var(--co-graphite); font-size: 11px; line-height: 1.45; }
-.co-component-options em { color: var(--co-depth); font: 700 9px/1 "Red Hat Mono", monospace; font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
+.co-component-options em { color: var(--co-depth); font: 700 9px/1 var(--oc-font-data); font-style: normal; letter-spacing: .08em; text-transform: uppercase; }
 .co-component-boundary { margin: 24px 0 0; color: var(--co-graphite); font-size: 12px; line-height: 1.6; }
 .co-component-boundary strong { color: var(--co-ink); }
 .co-installation-steps { margin: 0; padding: 0; border-top: 1px solid var(--co-rule); list-style: none; }
-.co-installation-host-note { display: inline-block; margin-top: 14px; color: var(--co-depth); font: 650 10px/1.4 "Red Hat Mono", monospace; }
+.co-installation-host-note { display: inline-block; margin-top: 14px; color: var(--co-depth); font: 650 10px/1.4 var(--oc-font-data); }
 .co-installation-steps li { display: grid; min-height: 86px; grid-template-columns: 34px minmax(0, 1fr); align-content: center; gap: 14px; border-bottom: 1px solid var(--co-rule); }
-.co-installation-steps li > span { color: var(--co-signal); font: 750 11px/1 "Red Hat Mono", monospace; }
-.co-installation-steps strong { font: 650 16px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-installation-steps li > span { color: var(--co-signal); font: 750 11px/1 var(--oc-font-data); }
+.co-installation-steps strong { font: 650 16px/1.2 var(--oc-font-display); }
 .co-installation-steps p { margin: 6px 0 0; color: var(--co-graphite); font-size: 11px; line-height: 1.5; }
-.co-installation-command { max-height: 130px; margin: 24px 0 0; padding: 16px; overflow: auto; border: 1px solid var(--co-rule); color: var(--co-ink); background: #eef2f5; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 10px/1.6 "Red Hat Mono", monospace; }
+.co-installation-command { max-height: 130px; margin: 24px 0 0; padding: 16px; overflow: auto; border: 1px solid var(--co-rule); color: var(--co-ink); background: #eef2f5; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 10px/1.6 var(--oc-font-data); }
 .co-installation-unavailable { margin-top: 12px; padding: 28px; border-left: 3px solid var(--co-signal); background: #eef4f5; }
-.co-installation-unavailable strong { font: 650 22px/1.2 "Red Hat Display", system-ui, sans-serif; }
+.co-installation-unavailable strong { font: 650 22px/1.2 var(--oc-font-display); }
 .co-installation-unavailable p { color: var(--co-graphite); font-size: 13px; line-height: 1.6; }
 .co-installation-primary { display: inline-flex; min-height: 48px; align-items: center; gap: 24px; padding: 0 18px; color: #fff; background: var(--co-ink); font-weight: 700; text-decoration: none; }
 
 .co-home-admission,
-.co-home-recovery { display: grid; min-height: 100dvh; place-items: center; padding: 32px; color: #0b1117; background: #f4f7fa; font-family: "Red Hat Text", "Aptos", system-ui, sans-serif; }
-.co-home-admission section { display: grid; width: min(600px, 100%); justify-items: start; padding: 64px; border-top: 3px solid #007b83; background: #fbfcfd; box-shadow: 0 24px 80px rgb(11 17 23 / 10%); }
-.co-home-admission section > strong { display: grid; width: 48px; height: 48px; place-items: center; margin: 34px 0; color: #fff; background: #0b1117; font: 700 12px/1 "Red Hat Mono", monospace; }
+.co-home-recovery { display: grid; min-height: 100dvh; place-items: center; padding: 32px; color: var(--oc-brand-abyss); background: var(--oc-brand-canvas); font-family: var(--oc-font-body); }
+.co-home-admission section { display: grid; width: min(600px, 100%); justify-items: start; padding: 64px; border-top: 3px solid var(--oc-brand-trace); background: var(--oc-brand-instrument); box-shadow: 0 24px 80px rgb(11 17 23 / 10%); }
+.co-home-admission .co-home-admission__mark { width: 48px; height: 48px; margin: 34px 0; padding: 10px; color: #fff; background: var(--oc-brand-abyss); --oc-brand-mark-core: rgb(255 255 255 / 12%); }
 .co-home-admission h1,
-.co-home-recovery h1 { max-width: 620px; margin: 0; font: 540 clamp(38px, 6vw, 64px)/1 "Red Hat Display", system-ui, sans-serif; letter-spacing: -.045em; }
+.co-home-recovery h1 { max-width: 620px; margin: 0; font: 540 clamp(38px, 6vw, 64px)/1 var(--oc-font-display); letter-spacing: -.045em; }
 .co-home-admission p,
 .co-home-recovery p { max-width: 520px; margin: 20px 0 0; color: #5c6974; line-height: 1.65; }
 .co-home-admission a,

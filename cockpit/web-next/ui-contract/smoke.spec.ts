@@ -33,9 +33,54 @@ test("official Console gives one clear continuation into a private Cockpit", asy
   await page.goto("/console");
   await expect(page.getByRole("heading", { level: 1, name: "Continue where your Agents left off." })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Cockpit/ })).toHaveAttribute("href", "/cockpit");
+  await expect(page.getByRole("link", { name: "ContextOctopus website" })).toHaveAttribute("href", "/");
   await expect(page.getByLabel("Data custody boundary")).toContainText("We do not host your working data.");
   await expect(page.getByText("My private brain")).toBeVisible();
   await expect(page).toHaveTitle("Console · ContextOctopus");
+});
+
+test("Website, Console, and Cockpit form one explicit navigation chain", async ({ page }) => {
+  await page.goto("/console");
+  await page.getByRole("link", { name: /Open Cockpit/ }).click();
+  await expect(page).toHaveURL(/\/cockpit$/);
+  const backToConsole = page.getByRole("link", { name: "ContextOctopus Console" });
+  await expect(backToConsole).toHaveAttribute("href", "/console");
+  await expect(backToConsole).toHaveAttribute("title", "Back to ContextOctopus Console");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/console$/);
+  await expect(page.getByRole("link", { name: "ContextOctopus website" })).toHaveAttribute("href", "/");
+});
+
+test("Console names the safe next action from the private Cockpit signal", async ({ page }) => {
+  let status = "offline";
+  await page.unroute("**/api/home");
+  await page.route("**/api/home", (route) => route.fulfill({ json: {
+    schema: "contextoctopus.home/1",
+    account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
+    instances: [{
+      id: "private-beijing-01", name: "My private brain", placement: "existing_server",
+      status, status_reason: "diagnostic_detail_is_not_user_copy", cockpit_path: "/cockpit", version: "0.1.0",
+      last_seen_at: "2026-10-30T08:00:00Z", plan_id: "free", activation_status: "free",
+      enabled_components: ["core", "projects", "work", "expert_teams"], components_revision: 1, primary: true,
+    }],
+    primary_instance_id: "private-beijing-01", next_action: "resume_setup",
+    catalog_version: 1, billing_mode: "preview",
+  } }));
+
+  await page.goto("/console");
+  await expect(page.getByRole("link", { name: /Try Cockpit/ })).toHaveAttribute("href", "/cockpit");
+  await expect(page.getByText("This does not mean your private working data is lost.")).toBeVisible();
+  await expect(page.getByText("diagnostic_detail_is_not_user_copy")).toHaveCount(0);
+
+  status = "waiting_for_claim";
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Continue setup/ })).toHaveAttribute("href", "/cockpit");
+  await expect(page.getByRole("heading", { name: "Link your private Cockpit." })).toBeVisible();
+
+  status = "needs_attention";
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Review Cockpit/ })).toHaveAttribute("href", "/cockpit");
+  await expect(page.getByRole("heading", { name: "Your Cockpit needs attention." })).toBeVisible();
 });
 
 test("mobile Console keeps the data-custody explanation in reading order", async ({ page }) => {
