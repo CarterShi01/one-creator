@@ -4,7 +4,7 @@ Date: 2026-11-04
 
 Language: English is authoritative
 
-Reviewed source: `dfd178add9c6d4f5d1c1f5dcd067e60b779ce836`
+Reviewed source: `7f4832aa4146a54929adb6898bd20306e1f25282`
 
 This audit tests the full Goal rather than redefining completion around the
 implemented subset. “Contract green” means current executable code proves the
@@ -15,28 +15,29 @@ other.
 ## Current decision
 
 The software boundary is substantially implemented and the anonymous official
-entry is live, but the Goal is not complete. The natural-user installation,
-authenticated Home, real Instance claim and live Preview Billing activation
-cannot be accepted while the product OCI packages are private and production
-Home contains no Account. Recommended cloud additionally lacks Marketplace and
-fresh-provider acceptance.
+entry and first real Account callback are live, but the Goal is not complete.
+The natural-user installation, real Instance claim and live Preview Billing
+activation cannot be accepted while the product OCI packages are private.
+Logout/return still needs browser acceptance on the first Account, and
+recommended cloud additionally lacks Marketplace and fresh-provider
+acceptance.
 
 ## Requirement ledger
 
 | Goal requirement | Current executable evidence | Current live evidence | Verdict |
 | --- | --- | --- | --- |
-| One website entry and official Home | `/app`, official/private session separation, Home store and Catalog are covered by Panel and browser contracts | website 200; `/app` reaches WorkOS; anonymous Home 401; Catalog 200 | Anonymous path green; authenticated path open |
-| Account, Instance, Plan and Component management | Panel 73/73 covers durable Account, Instance binding, optimistic Components, Plan and activation projection | Home state has 0 Accounts, 0 Sessions and 0 Instances | Contract green; live journey missing |
+| One website entry and official Home | `/app`, official/private session separation, Home store and Catalog are covered by Panel and browser contracts | website 200; `/app` reached WorkOS; one verified callback created an Account and digest-only Session; Catalog 200 | Admission green; logout/return browser acceptance open |
+| Account, Instance, Plan and Component management | Panel 74/74 covers durable Account, Instance binding, optimistic Components, Plan and activation projection | Home revision 1 has 1 Account, 1 Session and 0 Instances | Account issuance green; Instance, live Plan and Components open |
 | Local installation | immutable installer, first-run, model onboarding, claim and five-service lifecycle are covered by Deployment tests and an isolated Docker drill | verified release bytes are public, but required GHCR images are private and no install command is advertised | Blocked at anonymous OCI publication |
 | Existing-server installation | same signed release, coexistence doctor, explicit public origin and claim contract are covered by Deployment tests | same publication blocker; no natural-user server install has run | Blocked at anonymous OCI publication |
 | Recommended-cloud installation | DigitalOcean metadata, ingress, Packer candidate and first-login contracts are executable | no Marketplace URL, approved snapshot, fresh Droplet, renewal/reboot or Vendor Portal acceptance | External provider acceptance missing |
 | Claim, health and open Cockpit | proof-of-possession, replay/expiry/theft rejection, heartbeat, owner bootstrap and identity handoff tests pass | no live claimed Instance exists | Contract green; live journey missing |
 | Invitation and private authorization | current Account domain, identity, recovery and HTTP suites pass; no local password path remains | no production invited member has completed admission | Regression green; live acceptance missing |
-| Cockpit to Omnigent SSO | OIDC provider tests, Panel admission projection and current UI/system contracts pass | no production Account can exercise the handoff yet | Regression green; live acceptance missing |
+| Cockpit to Omnigent SSO | OIDC provider tests, Panel admission projection and current UI/system contracts pass | the production Account has no claimed Instance through which to exercise the handoff | Regression green; live acceptance missing |
 | Verifiable Mock payment | Preview success, failure, delay, cancel, replay/idempotency and browser UI contracts pass | production is now explicitly `preview`, no-charge, with activation key `9c29b942dfac7390c44dbaa9`; no checkout exists | Enabled safely; live activation missing |
 | Instance-bound signed activation and safe Free downgrade | activation signature/key/time/catalog tests and OC `check_plan_access` pass, including offline grace, Free fallback and scheduling mutation gate | production signer is healthy; no paired Instance has fetched a lease | Contract and signer green; live lease missing |
 | Deployment versus Distribution | Deployment lifecycle and Distribution Agent-only facade are separate; current facade, bootstrap and Omnigent-connect tests pass | no public Personal Instance is ready for a post-ready Distribution handoff | Boundary green; live sequence missing |
-| Recovery and rollback | Home backup/verify/isolated restore, Personal recovery contracts and guarded production receipts exist | production restore drill preserved exact state; Panel and Preview cutovers retain rollback material | Green for current empty official state |
+| Recovery and rollback | Home backup/verify/isolated restore, Personal recovery contracts and guarded production receipts exist | a second production drill preserved the live Account, stripped all Sessions from the backup, restored it exactly in isolation and left live state unchanged | Green for current non-empty Account state |
 | Documentation, CI and remote master | detailed design, packaging, implementation plan and evidence are committed; current infra, Cockpit and OC gates are green | production and GitHub states are independently inspected | Green, subject to the open journeys above |
 
 ## Current focused revalidation
@@ -85,8 +86,8 @@ on local shell syntax or the production mutation result.
 1. Change the four product GHCR packages to public in GitHub's package UI.
 2. Re-run the exact anonymous six-image digest verifier and only then publish
    the retained `0.1.0-rc.1` offer into Home.
-3. Complete one real WorkOS sign-in at the official `/app` entry and verify the
-   resulting Account/session and logout/return behavior.
+3. Verify the already-completed real sign-in returned to the placement Home,
+   then exercise logout and a fresh return login.
 4. Run the advertised local and existing-server installer paths, claim an
    Instance, verify health and open its private Cockpit.
 5. Exercise Components, no-charge Preview purchase, signed lease refresh, the
@@ -103,8 +104,16 @@ Until steps 1 and 2 pass, Home correctly emits no installation command. Until
 steps 3 through 5 pass, contract evidence must not be presented as a completed
 natural-user commercial loop.
 
-A privacy-reduced WorkOS directory inspection at `2026-11-04T09:49:46Z`
-reported no November 4 user creation or sign-in and zero WorkOS sessions, while
-Home remained at zero Accounts and Sessions. The authenticated-path verdict is
-therefore a provider-boundary non-completion, not an inferred callback data-loss
-defect.
+A privacy-reduced WorkOS directory inspection at `2026-11-04T10:00:11Z`
+subsequently reported one verified user, a November 4 sign-in and one active
+WorkOS Session. Home independently advanced to revision 1 with one complete
+issuer/subject Account and one digest-only Session expiring after seven days.
+It still contains zero Instances, checkouts, activations or claims.
+
+The protected non-empty-state recovery drill at
+`/home/deploy/oc-cockpit-backups/home-account-restore-drill-20261104T100115Z/`
+backed up source revision 1, verified it, restored revision 2 into a separate
+empty directory, reproduced the Account exactly and retained zero Sessions in
+the backup boundary. The temporary restored state was removed after comparison;
+the live state checksum remained
+`c814c735282dc331227a604f9c2eaf15a1c3420edd80e36694a6da144242d85c`.

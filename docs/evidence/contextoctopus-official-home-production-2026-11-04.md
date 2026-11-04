@@ -191,6 +191,35 @@ Accounts and zero Sessions. This rules out a completed provider authentication
 that was subsequently lost by the ContextOctopus callback: the current human
 attempts have not yet completed at the provider boundary.
 
+## First real Account callback and non-empty restore
+
+The owner completed a fresh WorkOS sign-in from a PC Chrome browser. At
+`2026-11-04T09:58:45Z`, official Home advanced from revision 0 to revision 1
+and durably created one Account plus one Session. The Account has the complete
+`id`, `issuer`, `subject` and verified-email fields. The Session record contains
+only `accountId`, timestamps and a digest: no raw session token is persisted.
+It expires after the configured seven-day lifetime. No Instance, checkout,
+activation or claim was created by sign-in.
+
+A privacy-reduced provider recheck at `2026-11-04T10:00:11Z` reported one
+verified WorkOS user, a newest sign-in at `2026-11-04T09:58:44Z`, and one active
+WorkOS Session created at `2026-11-04T09:58:45Z`. These independent provider
+and Home observations prove that the official callback completed. Browser
+confirmation of the returned placement screen and logout/return journey remain
+separate acceptance items.
+
+The first non-empty official-state recovery drill then used the live Panel
+image and a read-only state mount. It created and verified a protected backup,
+restored that backup into a new isolated mode-0700 directory and proved the
+single Account was reproduced with complete identity fields. The backup and
+restored state intentionally contained zero Sessions, while the live state
+checksum remained
+`c814c735282dc331227a604f9c2eaf15a1c3420edd80e36694a6da144242d85c`
+before and after, so the browser session was not revoked. The isolated restored
+copy was removed after exact comparison. The backup, command receipts and
+non-secret drill receipt are retained at
+`/home/deploy/oc-cockpit-backups/home-account-restore-drill-20261104T100115Z/`.
+
 ## No-charge Preview Billing cutover
 
 The explicit Preview Billing adapter was enabled after its focused production
@@ -235,9 +264,9 @@ or payment method is configured. The DigitalOcean Marketplace snapshot remains
 an explicit opt-in operation and does not block the two non-provider
 placements.
 
-At the final review the live Home still contained zero official Accounts, zero
-Sessions and zero Instances. A GitHub CLI or other operator authentication is
-not accepted as production identity evidence. The authenticated production
-journey remains open until one human completes the WorkOS callback at
-`https://oc.enjoyapier.cloud/app`; only then may the resulting Home Account and
-session, install-options view, logout and return journey be recorded as passed.
+At the final review the live Home contained one official Account, one
+digest-only Session and zero Instances. The callback and durable Account issue
+are accepted from independent WorkOS and Home observations. The returned
+placement screen, logout and return login still require browser confirmation,
+and Home correctly emits no installation command while the OCI publication
+gate remains closed.
