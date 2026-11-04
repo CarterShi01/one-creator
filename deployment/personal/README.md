@@ -45,11 +45,18 @@ It is a product release boundary, not an operator checkout:
 - `deployment/build_personal_release.py` copies only the reviewed Compose/config
   inputs, requires the exact five digest-pinned images, emits the portable
   manifest and validates it again through the consumer before signing;
+- `installer.Dockerfile` packages that same lifecycle client with pinned Docker
+  and Cosign binaries. `deployment/build_personal_installer.py` emits a small
+  checksum-bound launcher which accepts only the release workflow's digest-pinned
+  GHCR installer image, rejects ambient remote Docker selection, and mounts only
+  the Docker socket plus explicit user paths. Neither artifact needs a source
+  checkout on the target machine;
 - `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
-  It builds amd64/arm64 OC App, Panel and edge images with SBOM/provenance,
-  assembles and keylessly signs the release, attests its archive, and retains a
-  candidate. The first green run, official-host publication and standalone
-  installer remain release gates.
+  It builds amd64/arm64 OC App, Panel, edge and installer images with
+  SBOM/provenance, assembles and keylessly signs the release, attests both the
+  archive and launcher, and retains one candidate set. The first green run,
+  public package visibility, official-host publication and provider first-boot
+  image remain release gates.
 
 Deployment owns installation, update, health, backup, restore and Instance
 pairing. Distribution starts only after the Instance is ready and connects an

@@ -91,6 +91,23 @@ jobs:
           cache-from: type=gha,scope=personal-edge
           cache-to: type=gha,mode=max,scope=personal-edge
 
+      - name: Build and publish installer runtime
+        id: installer
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deployment/personal/installer.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE_ROOT }}-installer:sha-${{ github.sha }}
+          build-args: |
+            OC_APP_IMAGE=${{ env.IMAGE_ROOT }}-oc-app@${{ steps.oc_app.outputs.digest }}
+            SOURCE_REVISION=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=personal-installer
+          cache-to: type=gha,mode=max,scope=personal-installer
+
       - uses: sigstore/cosign-installer@v3
 
       - name: Assemble and sign the immutable release
@@ -99,6 +116,7 @@ jobs:
           OC_APP_DIGEST: ${{ steps.oc_app.outputs.digest }}
           PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
           EDGE_DIGEST: ${{ steps.edge.outputs.digest }}
+          INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/master
@@ -123,11 +141,22 @@ jobs:
             --mtime='UTC 2020-01-01' -C "$release_root" -czf "$archive" \
             compose.yaml config.schema.json release.json release.sigstore.json
           sha256sum "$archive" > "$archive.sha256"
+          installer="$GITHUB_WORKSPACE/dist/contextoctopus-installer-$VERSION"
+          python3 deployment/build_personal_installer.py \
+            --destination "$installer" \
+            --version "$VERSION" \
+            --image "${IMAGE_ROOT}-installer@${INSTALLER_DIGEST}"
+          sha256sum "$installer" > "$installer.sha256"
 
       - name: Attest the release archive
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
+
+      - name: Attest the installer launcher
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/contextoctopus-installer-${{ inputs.version }}
 
       - name: Retain the candidate for official-host publication
         uses: actions/upload-artifact@v4
@@ -136,5 +165,7 @@ jobs:
           path: |
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sha256
+            dist/contextoctopus-installer-${{ inputs.version }}
+            dist/contextoctopus-installer-${{ inputs.version }}.sha256
           if-no-files-found: error
           retention-days: 30

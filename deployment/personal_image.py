@@ -28,6 +28,14 @@ _EDGE_BASE = (
     "nginxinc/nginx-unprivileged:1.29.4-alpine@"
     "sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e"
 )
+_DOCKER_CLI_BASE = (
+    "docker:29.1.2-cli@"
+    "sha256:d525718bb067b852a3a33c49485e5f5ac412be1e6e76f7551bdc202d5a889f85"
+)
+_COSIGN_BASE = (
+    "ghcr.io/sigstore/cosign/cosign:v3.0.4@"
+    "sha256:0b015a3557a64a751712da8a6395534160018eaaa2d969882a85a336de9adb70"
+)
 _KANBOARD_IMAGE = (
     "kanboard/kanboard@"
     "sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29"
@@ -89,6 +97,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
     panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
+    installer_dockerfile = root / "deployment" / "personal" / "installer.Dockerfile"
     compose_file = root / "deployment" / "personal" / "compose.yaml"
     config_schema_file = root / "deployment" / "personal" / "config.schema.json"
     lockfile = root / "deployment" / "personal" / "requirements.lock"
@@ -166,6 +175,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
 
     panel_source = panel_dockerfile.read_text(encoding="utf-8")
     edge_source = edge_dockerfile.read_text(encoding="utf-8")
+    installer_source = installer_dockerfile.read_text(encoding="utf-8")
     if f"ARG NODE_IMAGE={_NODE_BASE}" not in panel_source \
             or panel_source.count("FROM ${NODE_IMAGE}") != 2 \
             or 'USER node' not in panel_source \
@@ -178,6 +188,22 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
             or "VITE_OMNIGENT_SSO_ENABLED=0" not in edge_source \
             or "USER 101:101" not in edge_source:
         raise PersonalImageContractError("Personal edge image contract is incomplete")
+    for required in (
+        f"ARG DOCKER_CLI_IMAGE={_DOCKER_CLI_BASE}",
+        f"ARG COSIGN_IMAGE={_COSIGN_BASE}",
+        "ARG OC_APP_IMAGE=contextoctopus-personal-oc-app:local",
+        "FROM ${OC_APP_IMAGE} AS runtime",
+        "COPY deployment/providers ./deployment/providers",
+        "COPY ops/recovery ./ops/recovery",
+        'ENTRYPOINT ["python", "-B", "deployment/contextoctopus.py"]',
+        "USER 10001:10001",
+    ):
+        if required not in installer_source:
+            raise PersonalImageContractError("Personal installer image contract is incomplete")
+    if any(value in installer_source.lower() for value in (
+        "curl ", "wget ", "apt-get", "copy hermes", "copy vendor/omnigent",
+    )):
+        raise PersonalImageContractError("Personal installer image contains an untrusted bootstrap path")
 
     try:
         compose = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
@@ -226,6 +252,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         },
         "user_setup_field_count": len(required_input),
         "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},
+        "installer_bases": {"docker_cli": _DOCKER_CLI_BASE, "cosign": _COSIGN_BASE},
         "user": "10001:10001",
     }
 

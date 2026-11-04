@@ -139,11 +139,16 @@ not a claim that the blocked Personal runtime is published:
 - Slice F release candidate contract: the expected fixed
   `.github/workflows/release.yml@refs/heads/master` Sigstore identity now exists.
   Its manual master-only job runs deployment gates, builds amd64/arm64 OC App,
-  Panel and edge images with SBOM and provenance, assembles the exact five-image
-  manifest, validates it through the installer-side parser, signs `release.json`
-  keylessly, attests the archive and retains it for official-host publication.
-  No publication claim is made until that workflow completes and an installer
-  plus immutable URLs are served from the configured official release host.
+  Panel, edge and installer images with SBOM and provenance, assembles the exact
+  five-image manifest, validates it through the installer-side parser, signs
+  `release.json` keylessly, attests the archive and checksum-bound launcher, and
+  retains the candidate set for official-host publication. The launcher accepts
+  only the workflow's digest-pinned installer package, ignores ambient remote
+  Docker selection and gives its read-only container only the Docker socket and
+  explicit paths. Real amd64 and emulated arm64 builds and CLI plans passed.
+  No publication claim is made until the workflow completes, the GHCR package
+  is public, and immutable launcher/release URLs are served by the configured
+  official release host.
 - Slice G public-entry observation: a real Chromium review proved the fallback
   website, desktop/mobile `Start free`, historical `/login`, and direct
   `/cockpit` all converge on the sole hosted WorkOS identity flow without a
@@ -311,9 +316,10 @@ Deliver in the existing Deployment order, without weakening its current gates:
    derivation, loopback browser form, automatic claim registration and the
    restart-safe wrapper that opens and finishes the claim complete;
 6. writer maintenance、非空隔离恢复业务探针、显式 cutover 和自动原栈回滚均已完成；
-7. multi-architecture release workflow, manifest and signing contract complete;
-   first green run and official publication remain;
-8. public bounded installer and first-boot service;
+7. multi-architecture release workflow, manifest, installer runtime, bounded
+   launcher and signing/attestation contract complete; first green run, public
+   package visibility and official publication remain;
+8. provider first-boot image and service;
 9. identical three-placement install/claim/connect/restart/backup/restore/update
    drills.
 

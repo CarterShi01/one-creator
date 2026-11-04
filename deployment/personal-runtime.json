@@ -53,7 +53,7 @@
     },
     {
       "id": "release-ci",
-      "reason": "the fixed master release workflow and manifest builder are implemented, but the first green multi-architecture SBOM/provenance/Sigstore run, official-host publication and standalone installer are not yet produced"
+      "reason": "the manifest, checksum-bound standalone launcher and digest-pinned multi-architecture installer runtime are implemented, but the first green SBOM/provenance/Sigstore workflow run, public GHCR visibility, official-host publication and provider first-boot image are not yet produced"
     }
   ]
 }

@@ -398,11 +398,21 @@ For `existing-server`, the same local prompt asks for that machine's public
 Cockpit HTTPS origin; unattended runs provide `--private-public-origin`
 explicitly. This placement value also remains local and is not a model secret.
 
-The install engine and its dry-first CLI are implemented, but no public
-installer or release is advertised until an immutable, signed Personal release
-can be installed without a Git checkout. That release
-must include pinned OCI image digests, a config schema, data-format version,
-health probes and owner recovery compatibility.
+The install engine and its dry-first CLI are implemented. The release workflow
+now builds a digest-pinned amd64/arm64 installer runtime containing the fixed
+Docker/Compose and Cosign clients, then emits and attests an architecture-neutral
+launcher. The launcher is bound to that digest, ignores ambient remote Docker
+selection, runs read-only without Linux capabilities and mounts only the local
+Docker socket plus explicitly requested paths. It therefore installs without a
+Git checkout and without curl-to-shell execution inside the runtime.
+
+This is a release candidate boundary, not a publication claim. Home continues
+to emit no install command until the workflow has completed once, the GHCR
+package is publicly pullable, the launcher and signed release are immutable on
+the trusted release host, the remote HTTPS edge is approved, and the provider
+first-boot image has passed its own acceptance. The signed release must still
+contain pinned OCI image digests, a config schema, data-format version, health
+probes and owner recovery compatibility.
 
 See [the canonical instance deployment design](../docs/design/50-delivery/instance-deployment.md)
 and [the execution plan](../docs/briefs/contextoctopus-private-deployment-execution-plan.md).

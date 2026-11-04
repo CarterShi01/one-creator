@@ -44,6 +44,11 @@ from deployment.build_personal_release import (
     PersonalReleaseBuildError,
     build_personal_release,
 )
+from deployment.build_personal_installer import (
+    INSTALLER_BUILD_SCHEMA,
+    PersonalInstallerBuildError,
+    build_personal_installer,
+)
 from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
@@ -1884,6 +1889,57 @@ def main() -> int:
             assembled_release = load_release(built_release_root)
             assert assembled_release.version == "2.1.0"
             assert {row["name"] for row in assembled_release.images} == set(personal_images)
+            installer_path = root / "contextoctopus-installer"
+            installer_image = (
+                "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:"
+                + "8" * 64
+            )
+            installer = build_personal_installer(
+                installer_path,
+                version="2.1.0",
+                image=installer_image,
+            )
+            assert installer["schema"] == INSTALLER_BUILD_SCHEMA
+            assert installer["ok"] is True
+            assert installer["image"] == installer_image
+            assert installer["platforms"] == ["linux/amd64", "linux/arm64"]
+            assert installer_path.stat().st_mode & 0o777 == 0o700
+            installer_source = installer_path.read_text(encoding="utf-8")
+            assert installer_image in installer_source
+            assert "unset DOCKER_HOST DOCKER_CONTEXT" in installer_source
+            assert "--security-opt no-new-privileges" in installer_source
+            assert "--cap-drop ALL" in installer_source
+            assert "eval " not in installer_source
+            assert subprocess.run(
+                ["bash", "-n", str(installer_path)],
+                check=False,
+                capture_output=True,
+                text=True,
+            ).returncode == 0
+            try:
+                build_personal_installer(
+                    root / "unsafe-contextoctopus-installer",
+                    version="2.1.0",
+                    image="ghcr.io/attacker/installer@sha256:" + "8" * 64,
+                )
+            except PersonalInstallerBuildError:
+                assert not (root / "unsafe-contextoctopus-installer").exists()
+            else:
+                raise AssertionError("untrusted installer image was accepted")
+            release_workflow = (
+                ROOT / ".github/workflows/release.yml"
+            ).read_text(encoding="utf-8")
+            for required_release_step in (
+                "file: deployment/personal/installer.Dockerfile",
+                "platforms: linux/amd64,linux/arm64",
+                "OC_APP_IMAGE=${{ env.IMAGE_ROOT }}-oc-app@${{ steps.oc_app.outputs.digest }}",
+                "INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}",
+                'sbom: true',
+                'provenance: mode=max',
+                '--image "${IMAGE_ROOT}-installer@${INSTALLER_DIGEST}"',
+                "subject-path: dist/contextoctopus-installer-${{ inputs.version }}",
+            ):
+                assert required_release_step in release_workflow
             try:
                 build_personal_release(
                     root / "unsafe-built-personal-release",

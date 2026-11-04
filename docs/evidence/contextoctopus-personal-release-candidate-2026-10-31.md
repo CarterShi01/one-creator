@@ -5,7 +5,9 @@ Date: 2026-10-31
 Language: English is authoritative
 
 Scope: offline release assembly and the reviewed CI publication contract. This
-evidence does not claim that a public release or installer exists.
+evidence does not claim that a public release exists. The standalone installer
+candidate added on 2026-11-04 is recorded separately in
+[`contextoctopus-personal-installer-candidate-2026-11-04.md`](contextoctopus-personal-installer-candidate-2026-11-04.md).
 
 ## Implemented boundary
 
@@ -37,8 +39,8 @@ the five image identities and rejected a Hermes replacement while proving its
 partial destination was removed. Python compile, Ruff, Pyright and the Personal
 runtime manifest gate passed. The workflow YAML parsed locally.
 
-The workflow has not yet been dispatched, so no multi-architecture digest,
-SBOM, provenance, Sigstore bundle or candidate archive is claimed here. GitHub
-artifact retention is also not official publication: a separate reviewed step
-must place immutable bytes at `releases.contextoctopus.com`, and the standalone
-checksum-bound installer must exist before Home can expose an install command.
+The workflow has not yet been dispatched, so no published multi-architecture
+digest, SBOM, provenance, Sigstore bundle or candidate archive is claimed here.
+GitHub artifact retention is also not official publication: a separate reviewed
+step must make the installer package public and place immutable bytes at
+`releases.contextoctopus.com` before Home can expose an install command.
