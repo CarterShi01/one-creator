@@ -183,6 +183,12 @@ def verify_contract() -> dict[str, Any]:
         "contextoctopus-img-check.sh", "systemd-analyze verify",
         "build image contains private instance state",
     ], "image validation")
+    snapshot_build = _read(ROOT / "scripts/build-marketplace-snapshot.sh")
+    _expect_in(snapshot_build, [
+        "CONTEXTOCTOPUS_CREATE_BILLABLE_SNAPSHOT", "DIGITALOCEAN_API_TOKEN",
+        "SOURCE_REVISION", "HOST_BUNDLE_SHA256", '"$PACKER" build',
+        "digitalocean:[0-9]+", "GITHUB_OUTPUT",
+    ], "billable snapshot build")
 
     caddy_unit = _read(ROOT / "files/etc/systemd/system/contextoctopus-caddy.service")
     certbot_unit = _read(ROOT / "files/etc/systemd/system/certbot.service")

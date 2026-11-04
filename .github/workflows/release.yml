@@ -7,6 +7,16 @@ on:
         description: SemVer for the Personal release candidate
         required: true
         type: string
+      build_marketplace_snapshot:
+        description: Create a billable DigitalOcean Marketplace candidate snapshot
+        required: true
+        default: false
+        type: boolean
+      official_home:
+        description: HTTPS official Home origin baked into an optional Marketplace snapshot
+        required: true
+        default: https://contextoctopus.com
+        type: string
 
 permissions:
   contents: read
@@ -171,5 +181,35 @@ jobs:
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sha256
             dist/contextoctopus-installer-${{ inputs.version }}
             dist/contextoctopus-installer-${{ inputs.version }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build the opt-in DigitalOcean Marketplace snapshot
+        if: ${{ inputs.build_marketplace_snapshot }}
+        id: marketplace
+        env:
+          CONTEXTOCTOPUS_CREATE_BILLABLE_SNAPSHOT: "YES"
+          DIGITALOCEAN_API_TOKEN: ${{ secrets.DIGITALOCEAN_API_TOKEN }}
+          SOURCE_REVISION: ${{ github.sha }}
+          IMAGE_VERSION: ${{ inputs.version }}
+          OFFICIAL_HOME: ${{ inputs.official_home }}
+          HOST_BUNDLE_PATH: ${{ github.workspace }}/dist/contextoctopus-host-${{ github.sha }}.tar.gz
+          INSTALLER_PATH: ${{ github.workspace }}/dist/contextoctopus-installer-${{ inputs.version }}
+          RELEASE_ARCHIVE_PATH: ${{ github.workspace }}/dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
+        run: |
+          set -euo pipefail
+          test -n "$DIGITALOCEAN_API_TOKEN"
+          uv run python deployment/marketplace/digitalocean/host_bundle.py build \
+            --source-root "$GITHUB_WORKSPACE" \
+            --source-revision "$GITHUB_SHA" \
+            --destination "$HOST_BUNDLE_PATH"
+          deployment/marketplace/digitalocean/scripts/build-marketplace-snapshot.sh
+
+      - name: Retain the DigitalOcean snapshot manifest
+        if: ${{ inputs.build_marketplace_snapshot && success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextoctopus-digitalocean-snapshot-${{ inputs.version }}
+          path: deployment/marketplace/digitalocean/manifest.json
           if-no-files-found: error
           retention-days: 30

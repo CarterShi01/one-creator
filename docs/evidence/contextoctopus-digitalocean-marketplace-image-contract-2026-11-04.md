@@ -33,6 +33,14 @@ DigitalOcean Marketplace listing, or Vendor Portal approval.
   `990-validate-image.sh` checks the final state before executing the pinned
   official DigitalOcean image validator.
 
+The master-only release workflow now has an explicit, default-off
+`build_marketplace_snapshot` path. It creates the host bundle from the exact
+workflow SHA and uses the launcher and signed release produced earlier in that
+same job. Three independent conditions prevent accidental spend: the workflow
+boolean, a non-empty repository secret, and the build script's literal
+`CONTEXTOCTOPUS_CREATE_BILLABLE_SNAPSHOT=YES` guard. The resulting manifest is
+retained, but no Vendor Portal mutation is automated.
+
 The existing first-login module now serializes concurrent SSH sessions, copies
 certificate material atomically with `0640 root:caddy` ownership, validates
 renewed short-lived IP leaves, and reloads Caddy without enabling a public

@@ -85,6 +85,15 @@ Then run `packer build` with the required paths, SHA-256 values,
 snapshot only; it is not a product runtime credential. Do not build from a
 dirty tree or mix artifacts from different workflow runs.
 
+The master-only release workflow exposes the same operation as the opt-in
+`build_marketplace_snapshot` dispatch input. Its default is `false`. When an
+operator deliberately enables it, the workflow requires the
+`DIGITALOCEAN_API_TOKEN` repository secret and the explicit
+`CONTEXTOCTOPUS_CREATE_BILLABLE_SNAPSHOT=YES` guard, builds the host bundle from
+that exact clean GitHub SHA, and consumes the launcher and signed release made
+earlier in the same job. It retains only the snapshot manifest; it does not
+submit or update a Vendor Portal listing.
+
 ## Gates
 
 Offline verification:
