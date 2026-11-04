@@ -32,6 +32,29 @@ verification="$({
     --public-base-url https://oc.enjoyapier.cloud/releases
 })" || die 'public release verification failed'
 
+# Home must never advertise a release whose launcher can be downloaded but
+# whose digest-pinned runtime is still private. This probe intentionally uses
+# only registry-issued anonymous pull tokens; no ambient Docker credentials or
+# GitHub token can make a private package look public.
+image_verification="$({
+  python3 "$repository_root/deployment/public_oci.py" \
+    --publication-package "$package"
+})" || die 'publication OCI images are not anonymously pullable'
+image_count="$(python3 -c '
+import json, sys
+document = json.load(sys.stdin)
+if (
+    document.get("schema") != "contextoctopus.public-oci-verification/1"
+    or document.get("ok") is not True
+    or document.get("access") != "anonymous-exact-digest"
+    or document.get("image_count") != 6
+    or len(document.get("images", [])) != 6
+):
+    raise SystemExit("anonymous OCI verification result is invalid")
+print(document["image_count"])
+' <<<"$image_verification")" || die 'anonymous OCI verification result is invalid'
+[[ "$image_count" == 6 ]] || die 'Personal publication must expose exactly six OCI images'
+
 mapfile -t offer < <(python3 -c '
 import json, sys
 document = json.load(sys.stdin)
@@ -52,7 +75,7 @@ print(artifacts[release_name]["url"])
 [[ "${#offer[@]}" == 4 ]] || die 'public verification did not yield one closed offer'
 
 remote_receipt="$(ssh "$deploy_host" bash -s -- \
-  "${offer[0]}" "${offer[1]}" "${offer[2]}" "${offer[3]}" "$expected_version" <<'REMOTE_SCRIPT'
+  "${offer[0]}" "${offer[1]}" "${offer[2]}" "${offer[3]}" "$expected_version" "$image_count" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 umask 077
 
@@ -61,6 +84,7 @@ installer_url="$2"
 installer_sha="$3"
 release_url="$4"
 expected_version="$5"
+image_count="$6"
 root=/home/deploy/oc-cockpit
 env_file="$root/.env"
 state_file="$root/home-state/home-state.json"
@@ -85,6 +109,7 @@ effective_home="$(
     sed -n 's/^OC_HOME_ENABLED=//p'
 )"
 test "$effective_home" = 1
+test "$image_count" = 6
 
 for key in OC_HOME_INSTALLER_URL OC_HOME_INSTALLER_SHA256 \
   OC_HOME_PERSONAL_RELEASE_URL OC_HOME_PERSONAL_RELEASE_VERSION OC_HOME_MARKETPLACE_URL; do
@@ -182,13 +207,13 @@ home_body="$backup/home-anonymous.json"
 test "$(curl --silent --show-error --output "$home_body" --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/home)" = 401
 grep -Fq 'official_session_required' "$home_body"
 
-python3 - "$backup/receipt.json" "$backup" "$version" "$installer_url" "$installer_sha" "$release_url" <<'PY'
+python3 - "$backup/receipt.json" "$backup" "$version" "$installer_url" "$installer_sha" "$release_url" "$image_count" <<'PY'
 import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-receipt, backup, version, installer_url, installer_sha, release_url = sys.argv[1:]
+receipt, backup, version, installer_url, installer_sha, release_url, image_count = sys.argv[1:]
 document = {
     "schema": "contextoctopus.official-home-personal-offer/1",
     "published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -197,6 +222,8 @@ document = {
     "installer_sha256": installer_sha,
     "release_url": release_url,
     "marketplace_available": False,
+    "anonymous_image_access": True,
+    "public_image_count": int(image_count),
     "billing_provider": "disabled",
     "backup": backup,
 }

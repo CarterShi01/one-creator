@@ -56,6 +56,7 @@ jobs:
           uv run python deployment/marketplace/digitalocean/verify_contract.py
           deployment/marketplace/digitalocean/scripts/verify-packer-template.sh
           uv run python deployment/tests/selftest_release_host.py
+          uv run python deployment/tests/selftest_public_oci.py
           uv run python deployment/tests/selftest_deployment.py
 
       - uses: docker/setup-qemu-action@v3
@@ -188,6 +189,21 @@ jobs:
           cosign sign-blob --yes --bundle "$archive.sigstore.json" "$archive"
           cosign sign-blob --yes --bundle "$installer.sigstore.json" "$installer"
           cosign sign-blob --yes --bundle "$publication.sigstore.json" "$publication"
+
+      - name: Prove every published OCI image is anonymously pullable
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          package="dist/contextoctopus-publication-$VERSION.tar.gz"
+          for attempt in 1 2 3 4 5 6; do
+            if python3 deployment/public_oci.py --publication-package "$package"; then
+              exit 0
+            fi
+            test "$attempt" != 6
+            sleep 5
+          done
+          exit 1
 
       - name: Attest the release archive
         if: ${{ !github.event.repository.private }}

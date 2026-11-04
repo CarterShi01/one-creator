@@ -1,6 +1,6 @@
 # Official Personal release host
 
-Status: **receiver and fallback route live; no Personal release is published**.
+Status: **receiver, fallback route and Personal `0.1.0-rc.1` are live**.
 
 The initial public base is the already reviewed
 `https://oc.enjoyapier.cloud/releases`. The future
@@ -20,8 +20,9 @@ version is one immutable directory on disk:
 
 There is deliberately no mutable `latest` URL. Home receives the exact
 installer URL, installer SHA-256, release URL and version from the reviewed
-publication receipt. It exposes an installation command only after the
-separate Marketplace and public-entry gates are also complete.
+publication receipt. It exposes local and existing-server installation only
+after every digest-pinned OCI image is anonymously retrievable. Marketplace is
+an independent requirement for the recommended-cloud option only.
 
 ## Trust and mutation boundary
 
@@ -79,9 +80,10 @@ Before Home is unlocked, independently retrieve all five URLs below
 `https://oc.enjoyapier.cloud/releases/personal/<version>/` over public HTTPS,
 reject redirects, verify the two checksum files and compare the bytes with the
 retained workflow artifact. Then review the GitHub artifact
-attestations and the Sigstore bundle embedded in the Personal release. The
-Marketplace URL remains a separate required Home value; publication here does
-not imply that the provider image passed its live acceptance.
+attestations and the Sigstore bundle embedded in the Personal release. Prove
+that the launcher image and every image in `release.json` are anonymously
+readable at the exact digest. The Marketplace URL is independent; static and
+OCI publication do not imply that the provider image passed live acceptance.
 
 The byte and response-policy comparison is executable rather than a manual
 check:
@@ -95,8 +97,21 @@ python3 deployment/release_host.py verify-publication \
 It refuses redirects and requires HTTP 200, the exact retained bytes,
 `public, max-age=31536000, immutable`, HSTS and `nosniff` for all five files.
 
+The anonymous image proof deliberately bypasses ambient registry credentials:
+
+```bash
+python3 deployment/public_oci.py \
+  --publication-package /absolute/path/to/contextoctopus-publication-<version>.tar.gz
+```
+
+It exchanges only repository-scoped anonymous Bearer tokens with GHCR or
+Docker Hub and requires the registry's `Docker-Content-Digest` to equal every
+signed reference. `cockpit/operations/publish-personal-offer.sh` runs both
+verifiers before opening SSH or changing production Home configuration.
+
 Run the complete offline acceptance with:
 
 ```bash
 uv run --frozen python deployment/tests/selftest_release_host.py
+uv run --frozen python deployment/tests/selftest_public_oci.py
 ```

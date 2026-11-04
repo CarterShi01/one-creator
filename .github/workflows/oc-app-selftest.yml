@@ -53,6 +53,7 @@ jobs:
       - name: Personal image contract and offline deployment lifecycle
         run: |
           uv run python deployment/personal_image.py
+          uv run python deployment/tests/selftest_public_oci.py
           uv run python deployment/tests/selftest_deployment.py
       - name: Build the immutable Personal OC App image
         run: |

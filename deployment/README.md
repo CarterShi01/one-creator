@@ -435,12 +435,16 @@ retries as success and refuses divergent overwrite. The manual workflow can
 attest and transmit this package only when its independent external-mutation
 input is explicitly enabled; it otherwise retains the candidate as before.
 
-This is still a release candidate boundary, not a publication claim. Home
-continues to emit no install command until the workflow has completed once,
-the GHCR package is publicly pullable, the launcher and signed release are
-publicly retrievable as immutable bytes on the trusted release host, the
-remote HTTPS edge is approved, and the Marketplace snapshot has passed its
-own live acceptance. The signed release must still
+Release `0.1.0-rc.1` is now publicly retrievable as immutable bytes on the
+trusted release host. `deployment/public_oci.py` independently parses that
+closed publication and obtains only registry-issued anonymous pull tokens; it
+requires the installer plus every runtime dependency to return the exact
+manifest digest. The release workflow and the Home offer publisher both run
+this guard, so ambient Docker or GitHub credentials cannot make a private image
+look public. Home continues to emit no install command until this anonymous
+six-image proof passes. Marketplace snapshot acceptance gates only the
+recommended-cloud placement and does not hold local or existing-server closed.
+The signed release must
 contain pinned OCI image digests, a config schema, data-format version, health
 probes and owner recovery compatibility.
 

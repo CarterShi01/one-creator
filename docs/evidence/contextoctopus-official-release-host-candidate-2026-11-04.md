@@ -61,8 +61,10 @@ The manual master-only workflow now:
 2. always emits keyless Sigstore bundles for the Personal archive, installer
    and closed publication package;
 3. retains that package with the original candidate;
-4. performs no release-host mutation by default; and
-5. only when `publish_official_release=true`, writes the dedicated key into an
+4. proves the installer and every release image are anonymously readable at
+   their exact digest, without ambient Docker or GitHub credentials;
+5. performs no release-host mutation by default; and
+6. only when `publish_official_release=true`, writes the dedicated key into an
    ephemeral mode-0600 directory, uses a pinned `known_hosts`, invokes the
    fixed remote command and verifies the returned receipt against the retained
    package.
@@ -97,6 +99,16 @@ does not claim that a provider image or the complete Home offer is ready.
 Focused Ruff and Pyright completed with zero findings. Bash syntax, workflow
 YAML parsing, a real Nginx 1.24 configuration parse with an isolated test
 certificate, and the complete Deployment selftest passed.
+
+`deployment/tests/selftest_public_oci.py` now supplies the offline red/green
+oracle for the remaining visibility gate. It parses the exact closed
+publication, derives the installer plus five runtime references, accepts only
+repository-scoped anonymous Bearer challenges from the expected registry token
+realms, and rejects a private token response, an unsafe realm, an unsupported
+registry and a mismatched `Docker-Content-Digest`. The production offer script
+was exercised against the real retained `0.1.0-rc.1` package while the product
+packages were private: it failed before SSH with `publication OCI images are
+not anonymously pullable`, and the Home release version remained empty.
 
 ## Live host-preparation evidence
 

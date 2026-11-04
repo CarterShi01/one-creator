@@ -65,9 +65,11 @@ It is a product release boundary, not an operator checkout:
 - `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
   It builds amd64/arm64 OC App, Panel, edge and installer images with
   SBOM/provenance, assembles and keylessly signs the release, attests both the
-  archive and launcher, and retains one candidate set. The first green run,
-  public package visibility, official-host publication and provider first-boot
-  image remain release gates.
+  archive and launcher, and retains one candidate set. The first candidate run
+  and immutable official-host publication are complete. Public package
+  visibility plus anonymous exact-digest verification remain the local and
+  existing-server gate; the provider first-boot image remains a separate
+  recommended-cloud gate.
 
 Deployment owns installation, update, health, backup, restore and Instance
 pairing. Distribution starts only after the Instance is ready and connects an
