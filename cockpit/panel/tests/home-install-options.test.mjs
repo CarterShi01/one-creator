@@ -19,6 +19,9 @@ test("unpublished installation never emits a command or outbound URL", () => {
     "unavailable", "unavailable", "unavailable",
   ]);
   assert.ok(result.options.every((option) => option.command === null && option.action_url === null));
+  assert.ok(result.options.every((option) => option.reason === result.options[0].reason));
+  assert.match(result.options[0].reason, /public availability checks/);
+  assert.doesNotMatch(result.options[0].reason, /backup|restore|rollback/i);
 });
 
 test("published installation binds every placement to one immutable release", () => {

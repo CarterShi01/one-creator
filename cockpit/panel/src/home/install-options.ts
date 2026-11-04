@@ -88,7 +88,7 @@ export function homeInstallOptions(
       reason,
     });
   if (!publication) {
-    const reason = "The signed Personal release is completing its backup, restore, and rollback publication gate.";
+    const reason = "The signed Personal installer is finishing public availability checks. Installation will appear here when it is ready.";
     return {
       schema: HOME_INSTALL_OPTIONS_SCHEMA,
       options: [
