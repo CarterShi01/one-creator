@@ -56,6 +56,7 @@ assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains 
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
+assert(homeScript.includes("/api/me"), "homepage does not probe the non-error official session endpoint");
 assert(homeScript.includes("/api/home"), "homepage cannot reflect an existing official Account session");
 assert(homeScript.includes("Open Console"), "homepage cannot name the returning Account action");
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
