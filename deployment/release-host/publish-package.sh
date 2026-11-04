@@ -20,6 +20,9 @@ done
   die 'RELEASE_PUBLISH_HOST must be one DNS name or IPv4 address'
 [[ "$RELEASE_PUBLISH_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || \
   die 'RELEASE_PUBLISH_USER is invalid'
+publish_port="${RELEASE_PUBLISH_PORT:-22}"
+[[ "$publish_port" =~ ^[0-9]{1,5}$ ]] && (( publish_port >= 1 && publish_port <= 65535 )) || \
+  die 'RELEASE_PUBLISH_PORT must be an integer from 1 through 65535'
 
 for name in RELEASE_PUBLISH_KEY_PATH RELEASE_PUBLISH_KNOWN_HOSTS_PATH \
   RELEASE_PUBLICATION_PACKAGE_PATH RELEASE_PUBLICATION_RECEIPT_PATH; do
@@ -37,7 +40,9 @@ done
   die 'publication receipt destination must be absent'
 (( (8#$(stat -c %a "$RELEASE_PUBLISH_KEY_PATH") & 8#077) == 0 )) || \
   die 'release publisher private key must not grant group or other access'
-ssh-keygen -F "$RELEASE_PUBLISH_HOST" -f "$RELEASE_PUBLISH_KNOWN_HOSTS_PATH" >/dev/null || \
+known_host="$RELEASE_PUBLISH_HOST"
+[[ "$publish_port" == 22 ]] || known_host="[$RELEASE_PUBLISH_HOST]:$publish_port"
+ssh-keygen -F "$known_host" -f "$RELEASE_PUBLISH_KNOWN_HOSTS_PATH" >/dev/null || \
   die 'known_hosts does not pin RELEASE_PUBLISH_HOST'
 
 script_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -51,6 +56,7 @@ trap cleanup EXIT
 
 unset SSH_AUTH_SOCK
 ssh -F /dev/null -T \
+  -p "$publish_port" \
   -o BatchMode=yes \
   -o PasswordAuthentication=no \
   -o KbdInteractiveAuthentication=no \
@@ -59,6 +65,9 @@ ssh -F /dev/null -T \
   -o StrictHostKeyChecking=yes \
   -o "UserKnownHostsFile=$RELEASE_PUBLISH_KNOWN_HOSTS_PATH" \
   -o ClearAllForwardings=yes \
+  -o ConnectTimeout=15 \
+  -o ServerAliveInterval=15 \
+  -o ServerAliveCountMax=2 \
   -o RequestTTY=no \
   -o LogLevel=ERROR \
   -i "$RELEASE_PUBLISH_KEY_PATH" \

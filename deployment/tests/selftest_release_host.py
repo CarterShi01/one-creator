@@ -320,9 +320,11 @@ def main() -> int:
         fake_bin = base / "fake-bin"
         fake_bin.mkdir(mode=0o700)
         fake_ssh = fake_bin / "ssh"
+        transport_args = base / "transport-ssh-args"
         fake_ssh.write_text(
             "#!/usr/bin/env bash\n"
             "set -euo pipefail\n"
+            f"printf '%s\\n' \"$@\" > {transport_args}\n"
             f"export SSH_ORIGINAL_COMMAND=publish-personal-release\n"
             f"exec {sys.executable} {ROOT / 'deployment/release_host.py'} receive "
             f"--release-root {transport_root}\n",
@@ -336,7 +338,7 @@ def main() -> int:
         publisher_key.write_text("fixture-private-key\n", encoding="utf-8")
         os.chmod(publisher_key, 0o600)
         known_hosts = base / "known-hosts"
-        known_hosts.write_text("release.example ssh-ed25519 AAAAfixture\n", encoding="utf-8")
+        known_hosts.write_text("[release.example]:2222 ssh-ed25519 AAAAfixture\n", encoding="utf-8")
         os.chmod(known_hosts, 0o600)
         transport_receipt = base / "transport-receipt.json"
         transport_env = {
@@ -344,6 +346,7 @@ def main() -> int:
             "PATH": f"{fake_bin}:/usr/bin:/bin",
             "CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE": "YES",
             "RELEASE_PUBLISH_HOST": "release.example",
+            "RELEASE_PUBLISH_PORT": "2222",
             "RELEASE_PUBLISH_USER": "contextoctopus-release",
             "RELEASE_PUBLISH_KEY_PATH": str(publisher_key),
             "RELEASE_PUBLISH_KNOWN_HOSTS_PATH": str(known_hosts),
@@ -359,6 +362,11 @@ def main() -> int:
         assert transport.returncode == 0, transport.stdout + transport.stderr
         assert json.loads(transport_receipt.read_bytes())["status"] == "published"
         assert stat.S_IMODE(transport_receipt.stat().st_mode) == 0o600
+        ssh_arguments = transport_args.read_text(encoding="utf-8").splitlines()
+        assert "-p" in ssh_arguments and "2222" in ssh_arguments
+        assert "ConnectTimeout=15" in ssh_arguments
+        assert "ServerAliveInterval=15" in ssh_arguments
+        assert "ServerAliveCountMax=2" in ssh_arguments
 
         unguarded_env = dict(transport_env)
         unguarded_env.pop("CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE")
