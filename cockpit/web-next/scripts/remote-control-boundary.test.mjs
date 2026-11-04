@@ -4,14 +4,17 @@ import test from "node:test";
 
 const source = async (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("mobile execution messages enter chat and never expose a Workbench shortcut", async () => {
+test("mobile execution messages keep chat and expose only the validated human-wait site", async () => {
   const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");
   assert.match(messages, /ref: message\.ref/);
   assert.match(messages, /messageQueries\.list\("open"\)/);
   assert.match(messages, /messageApi\.(read|snooze|acknowledge)/);
   assert.match(messages, /去聊天/);
   assert.doesNotMatch(messages, /查看完整页面/);
-  assert.doesNotMatch(messages, /<a\s/);
+  assert.match(messages, /import \{ messageExecutionHref \}/);
+  assert.match(messages, /const executionHref = messageExecutionHref\(message\)/);
+  assert.match(messages, /executionHref \? <a href=\{executionHref\}>进入执行现场<\/a> : null/);
+  assert.doesNotMatch(messages, /href=\{message\./);
 });
 
 test("desktop passes an opaque Message ref to the current chat without resolving a site", async () => {
