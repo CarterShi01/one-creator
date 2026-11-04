@@ -23,7 +23,7 @@ def launch_plan() -> dict:
         "status": "blocked",
         "blockers": [
             "personal-release-not-published",
-            "first-run-service-not-published",
+            "first-login-wrapper-not-live-accepted",
             "marketplace-image-not-published",
         ],
         "user_flow": [
@@ -47,7 +47,7 @@ def launch_plan() -> dict:
                 "docker-engine",
                 "verified-installer",
                 "trusted-release-verifier",
-                "first-boot-service",
+                "interactive-first-login-wrapper",
             ],
             "must_not_contain": [
                 "instance-id", "owner-account", "model-key", "agent-token", "work-data",
@@ -97,7 +97,7 @@ def render_cloud_init(
     release_url: str,
     installer_interface: str | None = None,
 ) -> str:
-    """Prepare one trusted release; installation waits for the first-run service."""
+    """Prepare one trusted release; installation waits for the first-login wrapper."""
     if installer_interface != CLOUD_ACQUISITION_INTERFACE:
         raise ValueError(
             "cloud bootstrap is blocked until the signed installer acquisition "

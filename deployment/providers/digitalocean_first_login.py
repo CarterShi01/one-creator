@@ -4,19 +4,24 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fcntl
 import ipaddress
 import json
 import os
+import pwd
 import secrets
+import shlex
 import stat
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from deployment.pairing import BINDING_FILE, CLAIM_FILE, pairing_review
 from deployment.providers.digitalocean_ingress import (
+    INGRESS_TLS_ROOT,
     DigitalOceanIngressError,
     discover_public_ipv4,
     managed_ingress_plan,
@@ -45,6 +50,8 @@ DEFAULT_RENEWAL_HOOK = Path(
     "/etc/letsencrypt/renewal-hooks/deploy/contextoctopus-caddy-reload",
 )
 DEFAULT_RUNTIME_ROOT = Path("/run/contextoctopus-first-login")
+DEFAULT_TLS_ROOT = Path(INGRESS_TLS_ROOT)
+DEFAULT_HOST_PYTHON = Path("/opt/contextoctopus-marketplace/bin/host-python")
 CADDY_SERVICE = "contextoctopus-caddy.service"
 CERTBOT_TIMER = "certbot.timer"
 
@@ -142,6 +149,40 @@ def _ensure_private_directory(path: Path) -> None:
     _owned_directory(path, private=True)
 
 
+@contextmanager
+def _first_login_lock(bootstrap_root: Path) -> Iterator[None]:
+    _owned_directory(bootstrap_root, private=True)
+    path = bootstrap_root / "first-login.lock"
+    flags = os.O_RDWR | os.O_CREAT
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except OSError as error:
+        raise DigitalOceanFirstLoginError("first-login lock is unavailable") from error
+    try:
+        info = os.fstat(descriptor)
+        if not (
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.geteuid()
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600
+        ):
+            raise DigitalOceanFirstLoginError("first-login lock ownership is unsafe")
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise DigitalOceanFirstLoginError(
+                "another DigitalOcean first-login session is active",
+            ) from error
+        yield
+    finally:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
+
+
 def _owned_executable(path: Path) -> None:
     try:
         info = path.lstat()
@@ -160,6 +201,130 @@ def _owned_executable(path: Path) -> None:
         raise DigitalOceanFirstLoginError(
             f"first-login executable ownership is unsafe: {path}",
         )
+
+
+def _read_certbot_material(path: Path, *, maximum: int) -> bytes:
+    try:
+        resolved = path.resolve(strict=True)
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(resolved, flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not (
+                stat.S_ISREG(info.st_mode)
+                and info.st_uid == os.geteuid()
+                and info.st_nlink == 1
+                and not stat.S_IMODE(info.st_mode) & 0o022
+                and info.st_size <= maximum
+            ):
+                raise DigitalOceanFirstLoginError(
+                    "managed ingress certificate material ownership is unsafe",
+                )
+            payload = stream.read(maximum + 1)
+    except OSError as error:
+        raise DigitalOceanFirstLoginError(
+            "managed ingress certificate material is unavailable",
+        ) from error
+    if not payload or len(payload) > maximum:
+        raise DigitalOceanFirstLoginError(
+            "managed ingress certificate material is invalid",
+        )
+    return payload
+
+
+def _replace_tls_material(
+    tls_root: Path,
+    *,
+    name: str,
+    payload: bytes,
+    caddy_gid: int,
+) -> None:
+    if name not in {"fullchain.pem", "privkey.pem"}:
+        raise DigitalOceanFirstLoginError("managed ingress TLS destination is invalid")
+    try:
+        directory = tls_root.lstat()
+    except OSError as error:
+        raise DigitalOceanFirstLoginError(
+            "managed ingress TLS directory is unavailable",
+        ) from error
+    if not (
+        tls_root.is_absolute()
+        and tls_root != Path("/")
+        and stat.S_ISDIR(directory.st_mode)
+        and directory.st_uid == os.geteuid()
+        and directory.st_gid == caddy_gid
+        and stat.S_IMODE(directory.st_mode) == 0o750
+    ):
+        raise DigitalOceanFirstLoginError("managed ingress TLS directory is unsafe")
+    destination = tls_root / name
+    if destination.exists() or destination.is_symlink():
+        try:
+            existing = destination.lstat()
+        except OSError as error:
+            raise DigitalOceanFirstLoginError(
+                "managed ingress TLS destination is unavailable",
+            ) from error
+        if not (
+            stat.S_ISREG(existing.st_mode)
+            and existing.st_uid == os.geteuid()
+            and existing.st_gid == caddy_gid
+            and existing.st_nlink == 1
+            and stat.S_IMODE(existing.st_mode) == 0o640
+        ):
+            raise DigitalOceanFirstLoginError(
+                "managed ingress TLS destination is unsafe",
+            )
+    temporary = tls_root / f".{name}.{secrets.token_hex(8)}"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(temporary, flags, 0o640)
+        with os.fdopen(descriptor, "wb") as stream:
+            os.fchown(stream.fileno(), os.geteuid(), caddy_gid)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+        parent = os.open(tls_root, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+    except OSError as error:
+        raise DigitalOceanFirstLoginError(
+            "managed ingress TLS material cannot be installed",
+        ) from error
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _sync_tls_material(
+    *,
+    fullchain_path: Path,
+    private_key_path: Path,
+    tls_root: Path,
+    caddy_gid: int,
+) -> None:
+    fullchain = _read_certbot_material(fullchain_path, maximum=256 * 1024)
+    private_key = _read_certbot_material(private_key_path, maximum=64 * 1024)
+    _replace_tls_material(
+        tls_root,
+        name="fullchain.pem",
+        payload=fullchain,
+        caddy_gid=caddy_gid,
+    )
+    _replace_tls_material(
+        tls_root,
+        name="privkey.pem",
+        payload=private_key,
+        caddy_gid=caddy_gid,
+    )
 
 
 def _write_exact(path: Path, payload: bytes, *, mode: int) -> None:
@@ -411,19 +576,42 @@ def prepare_host_ingress(
     renewal_hook_path: Path = DEFAULT_RENEWAL_HOOK,
     runtime_root: Path = DEFAULT_RUNTIME_ROOT,
     certificate_path: Path | None = None,
+    fullchain_path: Path | None = None,
+    private_key_path: Path | None = None,
+    tls_root: Path = DEFAULT_TLS_ROOT,
+    caddy_gid: int | None = None,
+    renewal_python: Path = DEFAULT_HOST_PYTHON,
 ) -> tuple[dict[str, Any], Path]:
     """Issue and verify the short-lived leaf while keeping public Caddy stopped."""
-    for executable in (certbot, caddy, systemctl):
+    for executable in (certbot, caddy, systemctl, renewal_python):
         _owned_executable(executable)
     plan = managed_ingress_plan(public_ipv4)
     certbot_command = (str(certbot), *plan["certificate"]["argv"][1:])
     _command(runner, certbot_command, "managed ingress certificate issuance failed")
+    lineage = Path(f"/etc/letsencrypt/live/{public_ipv4}")
+    certificate_path = certificate_path or lineage / "cert.pem"
+    fullchain_path = fullchain_path or lineage / "fullchain.pem"
+    private_key_path = private_key_path or lineage / "privkey.pem"
+    certificate_pem = _read_certbot_material(certificate_path, maximum=64 * 1024)
+    if caddy_gid is None:
+        try:
+            caddy_gid = pwd.getpwnam("caddy").pw_gid
+        except KeyError as error:
+            raise DigitalOceanFirstLoginError("caddy service account is unavailable") from error
+    _sync_tls_material(
+        fullchain_path=fullchain_path,
+        private_key_path=private_key_path,
+        tls_root=tls_root,
+        caddy_gid=caddy_gid,
+    )
     caddy_config = render_caddy_config(public_ipv4)
     _write_exact(caddy_config_path, caddy_config.encode(), mode=0o644)
     renewal_hook = (
         "#!/bin/sh\n"
         "set -eu\n"
-        f"exec {systemctl} reload {CADDY_SERVICE}\n"
+        "lineage=${RENEWED_LINEAGE:?}\n"
+        f'exec {shlex.quote(str(renewal_python))} -B -m '
+        'deployment.providers.digitalocean_first_login --renew-lineage "$lineage"\n'
     ).encode()
     _write_exact(renewal_hook_path, renewal_hook, mode=0o755)
     _command(
@@ -441,32 +629,6 @@ def prepare_host_ingress(
         (str(systemctl), "is-active", "--quiet", CERTBOT_TIMER),
         "managed ingress renewal timer is inactive",
     )
-    certificate_path = certificate_path or Path(
-        f"/etc/letsencrypt/live/{public_ipv4}/cert.pem",
-    )
-    try:
-        resolved_certificate = certificate_path.resolve(strict=True)
-        flags = os.O_RDONLY
-        if hasattr(os, "O_NOFOLLOW"):
-            flags |= os.O_NOFOLLOW
-        descriptor = os.open(resolved_certificate, flags)
-        with os.fdopen(descriptor, "rb") as stream:
-            certificate_info = os.fstat(stream.fileno())
-            if not (
-                stat.S_ISREG(certificate_info.st_mode)
-                and certificate_info.st_uid == os.geteuid()
-                and certificate_info.st_nlink == 1
-                and not stat.S_IMODE(certificate_info.st_mode) & 0o022
-                and certificate_info.st_size <= 64 * 1024
-            ):
-                raise DigitalOceanFirstLoginError(
-                    "managed ingress leaf certificate ownership is unsafe",
-                )
-            certificate_pem = stream.read(64 * 1024 + 1)
-    except OSError as error:
-        raise DigitalOceanFirstLoginError(
-            "managed ingress leaf certificate is unavailable",
-        ) from error
     observed_at = _timestamp(now)
     try:
         prepared = prepared_ingress_receipt(
@@ -485,6 +647,89 @@ def prepare_host_ingress(
     except DigitalOceanIngressError as error:
         raise DigitalOceanFirstLoginError(str(error)) from error
     return prepared, receipt_path
+
+
+def renew_ingress_material(
+    lineage: Path,
+    *,
+    now: datetime.datetime | None = None,
+    runner: Runner = _run,
+    caddy: Path = DEFAULT_CADDY,
+    systemctl: Path = DEFAULT_SYSTEMCTL,
+    caddy_config_path: Path = DEFAULT_CADDY_CONFIG,
+    tls_root: Path = DEFAULT_TLS_ROOT,
+    caddy_gid: int | None = None,
+    allowed_lineage_root: Path = Path("/etc/letsencrypt/live"),
+) -> dict[str, Any]:
+    """Validate renewed Certbot material, replace the Caddy copy, and reload."""
+    for executable in (caddy, systemctl):
+        _owned_executable(executable)
+    if not lineage.is_absolute() or lineage.parent != allowed_lineage_root:
+        raise DigitalOceanFirstLoginError("renewed certificate lineage is invalid")
+    try:
+        lineage_info = lineage.lstat()
+    except OSError as error:
+        raise DigitalOceanFirstLoginError("renewed certificate lineage is invalid") from error
+    if not (
+        stat.S_ISDIR(lineage_info.st_mode)
+        and lineage_info.st_uid == os.geteuid()
+        and not stat.S_IMODE(lineage_info.st_mode) & 0o022
+    ):
+        raise DigitalOceanFirstLoginError("renewed certificate lineage is invalid")
+    try:
+        public_ipv4 = str(ipaddress.ip_address(lineage.name))
+    except ValueError as error:
+        raise DigitalOceanFirstLoginError("renewed certificate lineage is invalid") from error
+    instant = now or _utc_now()
+    certificate_pem = _read_certbot_material(lineage / "cert.pem", maximum=64 * 1024)
+    try:
+        caddy_config = caddy_config_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise DigitalOceanFirstLoginError(
+            "managed ingress Caddy configuration is unavailable",
+        ) from error
+    prepared = prepared_ingress_receipt(
+        public_ipv4=public_ipv4,
+        certificate_pem=certificate_pem,
+        caddy_config=caddy_config,
+        renewal_timer_active=True,
+        observed_at=_timestamp(instant),
+        now=instant,
+    )
+    _command(
+        runner,
+        (str(caddy), "validate", "--config", str(caddy_config_path)),
+        "renewed Caddy configuration failed validation",
+    )
+    if caddy_gid is None:
+        try:
+            caddy_gid = pwd.getpwnam("caddy").pw_gid
+        except KeyError as error:
+            raise DigitalOceanFirstLoginError("caddy service account is unavailable") from error
+    _sync_tls_material(
+        fullchain_path=lineage / "fullchain.pem",
+        private_key_path=lineage / "privkey.pem",
+        tls_root=tls_root,
+        caddy_gid=caddy_gid,
+    )
+    _command(
+        runner,
+        (str(systemctl), "reload", CADDY_SERVICE),
+        "managed ingress reload failed",
+    )
+    _command(
+        runner,
+        (str(systemctl), "is-active", "--quiet", CADDY_SERVICE),
+        "managed ingress service is inactive after renewal",
+    )
+    return {
+        "schema": "contextoctopus.digitalocean-ingress-renewal/1",
+        "ok": True,
+        "public_origin": prepared["public_origin"],
+        "certificate_sha256": prepared["certificate"]["sha256"],
+        "renewed_at": prepared["observed_at"],
+        "caddy_reloaded": True,
+    }
 
 
 def _install_command(
@@ -554,7 +799,7 @@ def _finish_command(
     )
 
 
-def complete_first_login(
+def _complete_first_login_locked(
     *,
     official_home: str,
     instance_name: str = "My private brain",
@@ -735,29 +980,80 @@ def complete_first_login(
     }
 
 
+def complete_first_login(
+    *,
+    official_home: str,
+    instance_name: str = "My private brain",
+    claim_timeout: int = 900,
+    bootstrap_root: Path = DEFAULT_BOOTSTRAP_ROOT,
+    instance_root: Path = DEFAULT_INSTANCE_ROOT,
+    release_root: Path = DEFAULT_RELEASE_ROOT,
+    launcher: Path = DEFAULT_LAUNCHER,
+    systemctl: Path = DEFAULT_SYSTEMCTL,
+    runner: Runner = _run,
+    clock: Clock = _utc_now,
+    metadata_reader: Callable[[], str] = discover_public_ipv4,
+    ingress_preparer: Callable[..., tuple[dict[str, Any], Path]] = prepare_host_ingress,
+    status_reader: StatusReader = instance_status,
+    ready_observer: Callable[..., dict[str, Any]] = observe_ready_ingress,
+    pairing_reader: Callable[[Path], dict[str, Any]] = pairing_review,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Serialize and resume the one interactive setup session for this Droplet."""
+    if apply is not True:
+        raise DigitalOceanFirstLoginError("DigitalOcean first login requires apply")
+    with _first_login_lock(bootstrap_root):
+        return _complete_first_login_locked(
+            official_home=official_home,
+            instance_name=instance_name,
+            claim_timeout=claim_timeout,
+            bootstrap_root=bootstrap_root,
+            instance_root=instance_root,
+            release_root=release_root,
+            launcher=launcher,
+            systemctl=systemctl,
+            runner=runner,
+            clock=clock,
+            metadata_reader=metadata_reader,
+            ingress_preparer=ingress_preparer,
+            status_reader=status_reader,
+            ready_observer=ready_observer,
+            pairing_reader=pairing_reader,
+            apply=apply,
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--official-home", required=True)
+    parser.add_argument("--official-home")
     parser.add_argument("--instance-name", default="My private brain")
     parser.add_argument("--claim-timeout", type=int, default=900)
+    parser.add_argument("--renew-lineage", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--plan", action="store_true")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     if os.geteuid() != 0:
         parser.error("DigitalOcean first login must run as root on the dedicated Droplet")
     try:
-        document = (
-            first_login_plan(
-                official_home=args.official_home,
+        if args.renew_lineage is not None:
+            if args.plan or args.apply or args.official_home is not None:
+                parser.error("--renew-lineage cannot be combined with first-login options")
+            document = renew_ingress_material(args.renew_lineage)
+        else:
+            if args.official_home is None:
+                parser.error("--official-home is required")
+            document = (
+                first_login_plan(
+                    official_home=args.official_home,
+                )
+                if args.plan
+                else complete_first_login(
+                    official_home=args.official_home,
+                    instance_name=args.instance_name,
+                    claim_timeout=args.claim_timeout,
+                    apply=args.apply,
+                )
             )
-            if args.plan
-            else complete_first_login(
-                official_home=args.official_home,
-                instance_name=args.instance_name,
-                claim_timeout=args.claim_timeout,
-                apply=args.apply,
-            )
-        )
     except (DigitalOceanFirstLoginError, RuntimeError, ValueError) as error:
         print(json.dumps({
             "schema": FIRST_LOGIN_RESULT_SCHEMA,

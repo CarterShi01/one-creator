@@ -1,0 +1,94 @@
+{
+  "schema": "contextoctopus.digitalocean-marketplace-image/1",
+  "status": "build-candidate-not-published",
+  "product": "ContextOctopus Personal",
+  "provider": "digitalocean",
+  "architecture": "amd64",
+  "base_image": "ubuntu-24-04-x64",
+  "minimum_runtime": {
+    "vcpu": 2,
+    "memory_gib": 8,
+    "disk_gib": 20
+  },
+  "build_tools": {
+    "packer": {
+      "version": "1.16.2",
+      "linux_amd64_zip_sha256": "abbfe0cf74985084112659b53e3565f264f70a20914c3b7c4f789f54f61c2414"
+    },
+    "digitalocean_plugin": {
+      "version": "1.4.2",
+      "source": "github.com/digitalocean/digitalocean"
+    }
+  },
+  "external_sources": {
+    "marketplace_partners": {
+      "repository": "https://github.com/digitalocean/marketplace-partners",
+      "revision": "b70878804ca27c01d5f5e882d26485defbaba210",
+      "image_check_sha256": "91ff2b1880439c97ccdc49554c5ed8901b89ef250c8ac5fffe52811c68abac49",
+      "cleanup_reference_sha256": "5e2fe7ce30892a26ed2731238d9f26c40ae8b1084b070ce095f3b99ab1a2cc81"
+    },
+    "droplet_one_clicks": {
+      "repository": "https://github.com/digitalocean/droplet-1-clicks",
+      "revision": "a73703dcc2b21788caa4b0e7ab8934f3b1a8a323"
+    }
+  },
+  "host_packages": {
+    "docker_repository_key_sha256": "1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570",
+    "docker_ce": "5:29.9.3-1~ubuntu.24.04~noble",
+    "docker_ce_cli": "5:29.9.3-1~ubuntu.24.04~noble",
+    "containerd_io": "2.4.2-3~ubuntu.24.04~noble",
+    "docker_buildx_plugin": "0.38.1-1~ubuntu.24.04~noble",
+    "docker_compose_plugin": "5.7.0-1~ubuntu.24.04~noble",
+    "caddy": {
+      "version": "2.11.8",
+      "amd64_deb_url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_linux_amd64.deb",
+      "amd64_deb_sha256": "95e1478b8fd23c7dec9d8d043246fd0d5daca5e2a2bce29de2c52db5bba98e08"
+    },
+    "host_requirements_sha256": "065a71e1883580a68e1d2191b8adc0cf21ba0eec65aa18f5ea865619bdbf229b"
+  },
+  "fixed_paths": {
+    "launcher": "/usr/local/bin/contextoctopus",
+    "instance_root": "/opt/contextoctopus",
+    "bootstrap_root": "/opt/contextoctopus-bootstrap",
+    "release_root": "/opt/contextoctopus-bootstrap/release",
+    "host_root": "/opt/contextoctopus-marketplace",
+    "host_python": "/opt/contextoctopus-marketplace/bin/host-python",
+    "caddy_config": "/etc/contextoctopus/Caddyfile",
+    "tls_root": "/var/lib/contextoctopus-ingress/tls",
+    "caddy_admin": "unix//run/contextoctopus-caddy/admin.sock"
+  },
+  "services": {
+    "docker": "enabled",
+    "contextoctopus-caddy.service": "disabled-until-first-login",
+    "certbot.timer": "disabled-until-certificate-issued"
+  },
+  "firewall": {
+    "default_incoming": "deny",
+    "allowed_tcp_ports": [
+      22,
+      80,
+      443
+    ]
+  },
+  "first_login": {
+    "trigger": "interactive-root-ssh-profile-hook",
+    "serialized": true,
+    "restart_safe": true,
+    "authentication_authority": "official-home-workos",
+    "local_password_created": false
+  },
+  "secrets": {
+    "baked": false,
+    "cloud_api_token_persisted": false,
+    "model_key_transport": "hidden-terminal-to-private-instance-only"
+  },
+  "publication_gates": [
+    "packer-build-success",
+    "official-image-check-pass",
+    "fresh-droplet-first-login-pass",
+    "certificate-renewal-pass",
+    "reboot-pass",
+    "backup-restore-pass",
+    "vendor-portal-approval"
+  ]
+}

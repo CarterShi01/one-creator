@@ -41,13 +41,18 @@ completion boundary.
   renewal hook bytes are written with reviewed modes, and the renewal timer is
   observed active;
 - the managed-ingress receipt is owner-only;
+- certificate and private-key copies are atomic `0640 root:caddy` files rather
+  than a reason to run the public edge as root;
+- the Certbot deploy hook validates the renewed leaf, replaces those copies and
+  reloads Caddy through its private Unix admin endpoint;
 - an install that returns the documented `installed=true, pairing failed`
   condition is recognized through actual runtime status and resumes with the
   existing `pair` command;
 - public Caddy and certificate-bound health are ready before `finish-setup`;
 - phase receipts contain no model key or claim secret; and
 - replay after the durable `ready` phase performs no host command or ingress
-  mutation.
+  mutation; and
+- a concurrent SSH setup session fails safely on the non-blocking host lock.
 
 The main Deployment selftest separately proves that interactive recommended
 cloud install can defer `finish-setup`, and that the Instance completion
@@ -56,9 +61,10 @@ workflow now runs both provider selftests before building any Personal image.
 
 ## Remaining publication gate
 
-`personal-ingress` remains blocked. The next slice must define and build the
-pinned Ubuntu 24.04 Marketplace image, the exact `contextoctopus-caddy` and SSH
-first-login systemd units, package this module and the digest-bound launcher,
-and remove image-build credentials and machine identity before snapshotting.
-After that, a disposable Droplet must prove issuance, renewal/reload, process
-interruption, reboot, claim, login, backup, isolated restore and update.
+`personal-ingress` remains blocked. The pinned Ubuntu 24.04 Packer contract,
+exact Caddy/Certbot units, SSH first-login hook, host-only bundle, cleanup and
+official image-check gate are now implemented in
+`deployment/marketplace/digitalocean/` and recorded in the companion
+Marketplace image evidence. No billable image build has run. A disposable
+Droplet must still prove issuance, renewal/reload, process interruption,
+reboot, claim, login, backup, isolated restore and update before publication.

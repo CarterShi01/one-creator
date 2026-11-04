@@ -38,6 +38,8 @@ jobs:
           uv run python ops/tests/selftest_kanboard_recovery.py
           uv run python deployment/tests/selftest_digitalocean_ingress.py
           uv run python deployment/tests/selftest_digitalocean_first_login.py
+          uv run python deployment/marketplace/digitalocean/verify_contract.py
+          deployment/marketplace/digitalocean/scripts/verify-packer-template.sh
           uv run python deployment/tests/selftest_deployment.py
 
       - uses: docker/setup-qemu-action@v3

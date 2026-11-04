@@ -71,7 +71,7 @@ Distribution 连接 Agent。
 
 `deployment/personal-runtime.json` 是 release gate。当前阻断包括：repo-less OC App image、高级 provider 解耦、
 同实例 Cockpit、空 owned-storage 初始化/激活、单 edge release、Kanboard digest、writer maintenance、恢复业务
-探针与 release CI。推荐云还单独需要签名 installer acquisition interface 与 first-run service；当前 provider
+探针与 release CI。推荐云还单独需要签名 installer acquisition interface 与 first-login wrapper；当前 provider
 adapter 不再输出实际 CLI 不支持的 `install --release-url --non-interactive-first-boot` 伪链路。
 
 Hermes 不在 Deployment 的 deferred optional 清单中。release loader 会拒绝 Hermes service/image；Hermes 若继续

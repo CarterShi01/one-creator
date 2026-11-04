@@ -164,8 +164,9 @@ not a claim that the blocked Personal runtime is published:
   terminal onboarding, install, pairing and `finish-setup`, records private
   phase receipts, survives a pairing failure and makes completed replay a
   no-op; `finish-setup` persists the Instance-owned completion receipt. The
-  pinned Marketplace image/systemd packaging and real provider drill remain
-  before `personal-ingress` can be removed.
+  pinned Marketplace image/systemd/cleanup contract is now an offline-verified
+  build candidate. A real snapshot, fresh-Droplet issuance/renewal/reboot and
+  Vendor Portal review remain before `personal-ingress` can be removed.
 - Slice G public-entry observation: a real Chromium review proved the fallback
   website, desktop/mobile `Start free`, historical `/login`, and direct
   `/cockpit` all converge on the sole hosted WorkOS identity flow without a

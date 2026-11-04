@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import datetime
+import fcntl
 import ipaddress
+import os
 import subprocess
 import sys
 import tempfile
@@ -19,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from deployment.providers.digitalocean_first_login import (  # noqa: E402
+from deployment.providers.digitalocean_first_login import (
     CADDY_SERVICE,
     CERTBOT_TIMER,
     FIRST_LOGIN_PLAN_SCHEMA,
@@ -27,8 +29,9 @@ from deployment.providers.digitalocean_first_login import (  # noqa: E402
     complete_first_login,
     first_login_plan,
     prepare_host_ingress,
+    renew_ingress_material,
 )
-from deployment.providers.digitalocean_ingress import (  # noqa: E402
+from deployment.providers.digitalocean_ingress import (
     INGRESS_READY_SCHEMA,
     render_caddy_config,
     write_prepared_ingress_receipt,
@@ -95,7 +98,8 @@ def main() -> int:
         caddy = tools / "caddy"
         systemctl = tools / "systemctl"
         launcher = tools / "contextoctopus"
-        for executable in (certbot, caddy, systemctl, launcher):
+        marketplace_python = tools / "marketplace-python"
+        for executable in (certbot, caddy, systemctl, launcher, marketplace_python):
             _executable(executable)
 
         caddy_root = root / "caddy"
@@ -106,8 +110,18 @@ def main() -> int:
         renewal_hook = hook_root / "contextoctopus-caddy-reload"
         runtime_root = root / "run"
         certificate_path = root / "cert.pem"
-        certificate_path.write_bytes(_leaf(address, now))
+        certificate_pem = _leaf(address, now)
+        certificate_path.write_bytes(certificate_pem)
         certificate_path.chmod(0o600)
+        fullchain_path = root / "fullchain.pem"
+        fullchain_path.write_bytes(certificate_pem)
+        fullchain_path.chmod(0o600)
+        private_key_path = root / "privkey.pem"
+        private_key_path.write_text("test-private-key\n", encoding="utf-8")
+        private_key_path.chmod(0o600)
+        tls_root = root / "tls"
+        tls_root.mkdir(mode=0o750)
+        os.chown(tls_root, os.geteuid(), os.getegid())
         host_commands: list[tuple[str, ...]] = []
 
         def host_runner(command):
@@ -125,14 +139,51 @@ def main() -> int:
             renewal_hook_path=renewal_hook,
             runtime_root=runtime_root,
             certificate_path=certificate_path,
+            fullchain_path=fullchain_path,
+            private_key_path=private_key_path,
+            tls_root=tls_root,
+            caddy_gid=os.getegid(),
+            renewal_python=marketplace_python,
         )
         assert ingress_path.stat().st_mode & 0o777 == 0o600
         assert prepared["public_origin"] == "https://8.8.8.8"
         assert caddy_config.read_text(encoding="utf-8") == render_caddy_config(address)
-        assert f"reload {CADDY_SERVICE}" in renewal_hook.read_text(encoding="utf-8")
+        hook_text = renewal_hook.read_text(encoding="utf-8")
+        assert "--renew-lineage" in hook_text
+        assert "RENEWED_LINEAGE" in hook_text
+        assert (tls_root / "fullchain.pem").read_bytes() == certificate_pem
+        assert (tls_root / "privkey.pem").stat().st_mode & 0o777 == 0o640
         assert any("--http-01-port" in command for command in host_commands)
         assert (str(systemctl), "enable", "--now", CERTBOT_TIMER) in host_commands
         assert (str(systemctl), "is-active", "--quiet", CERTBOT_TIMER) in host_commands
+        renewed_at = now + datetime.timedelta(hours=1)
+        lineage_root = root / "lineages"
+        lineage_root.mkdir(mode=0o700)
+        lineage = lineage_root / address
+        lineage.mkdir(mode=0o700)
+        renewed_leaf = _leaf(address, renewed_at)
+        for name, payload in (
+            ("cert.pem", renewed_leaf),
+            ("fullchain.pem", renewed_leaf),
+            ("privkey.pem", b"renewed-test-private-key\n"),
+        ):
+            path = lineage / name
+            path.write_bytes(payload)
+            path.chmod(0o600)
+        renewal = renew_ingress_material(
+            lineage,
+            now=renewed_at,
+            runner=host_runner,
+            caddy=caddy,
+            systemctl=systemctl,
+            caddy_config_path=caddy_config,
+            tls_root=tls_root,
+            caddy_gid=os.getegid(),
+            allowed_lineage_root=lineage_root,
+        )
+        assert renewal["ok"] is True
+        assert (tls_root / "fullchain.pem").read_bytes() == renewed_leaf
+        assert (str(systemctl), "reload", CADDY_SERVICE) in host_commands
 
         bootstrap_root = root / "bootstrap"
         bootstrap_root.mkdir(mode=0o700)
@@ -246,6 +297,19 @@ def main() -> int:
         )
         assert resumed["resumed"] is True
         assert commands == before_resume
+        lock_path = bootstrap_root / "first-login.lock"
+        lock_descriptor = os.open(lock_path, os.O_RDWR)
+        try:
+            fcntl.flock(lock_descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            assert "another" in _raises(
+                complete_first_login,
+                official_home="https://home.example.com",
+                bootstrap_root=bootstrap_root,
+                apply=True,
+            )
+        finally:
+            fcntl.flock(lock_descriptor, fcntl.LOCK_UN)
+            os.close(lock_descriptor)
 
     print("ContextOctopus DigitalOcean first-login selftest: PASS")
     return 0

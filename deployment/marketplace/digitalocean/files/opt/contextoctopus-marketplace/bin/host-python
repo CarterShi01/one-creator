@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export PYTHONPATH=/opt/contextoctopus-marketplace/app
+exec /opt/contextoctopus-marketplace/venv/bin/python "$@"

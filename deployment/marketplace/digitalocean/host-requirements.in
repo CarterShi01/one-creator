@@ -1,0 +1,9 @@
+# Host-only dependencies for Marketplace first-login and certificate renewal.
+# The Personal application runtime remains inside digest-pinned containers.
+acme==5.4.0
+certbot==5.4.0
+cryptography==50.0.0
+PyYAML==6.0.3
+# PyOpenSSL imports this on the image's Python 3.12; keep it explicit because
+# universal resolution from a newer build interpreter can otherwise omit it.
+typing_extensions==4.15.0

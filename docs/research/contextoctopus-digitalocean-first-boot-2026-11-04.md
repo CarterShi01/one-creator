@@ -141,11 +141,14 @@ claim secret, activation lease, Account assertion or generated service keys.
    claim but defers the human handoff until Caddy starts and the public edge is
    certificate-bound. Owner-private phase receipts, an Instance-owned
    first-boot completion receipt, pairing-failure recovery and completed-run
-   replay have offline tests. Packaging it as the image's SSH/systemd service
-   remains part of slice 4.
-4. **Marketplace image contract.** Build Ubuntu 24.04 with pinned Docker,
-   Caddy, Certbot 5.4+, the digest-bound installer and the first-login unit.
-   Remove build credentials, machine identity and caches before snapshot.
+   replay have offline tests. The image candidate now packages the fixed
+   interactive root SSH hook, host lock and renewal adapter.
+4. **Marketplace image contract — offline candidate implemented.** Ubuntu
+   24.04, Packer, Docker, Caddy, Certbot, the digest-bound installer, signed
+   release, host-only bundle and systemd units are pinned. Cleanup removes
+   build credentials, machine identity and caches; a final gate runs the
+   checksum-pinned official DigitalOcean image validator. No snapshot has yet
+   been created from this contract.
 5. **Real provider gate.** On a disposable amd64 Droplet, prove first login,
    public IP certificate issuance, renewal/reload, install, claim, Cockpit,
    reconnect, reboot, backup, isolated restore and update. Repeat portable

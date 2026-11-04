@@ -1,0 +1,45 @@
+[Unit]
+Description=ContextOctopus private HTTPS edge
+Documentation=https://contextoctopus.com/docs/private-deployment
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+ConditionPathExists=/etc/contextoctopus/Caddyfile
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+UMask=0027
+Environment=XDG_DATA_HOME=/var/lib/caddy
+Environment=XDG_CONFIG_HOME=/var/lib/caddy
+ExecStart=/usr/bin/caddy run --environ --config /etc/contextoctopus/Caddyfile
+ExecReload=/usr/bin/caddy reload --address unix//run/contextoctopus-caddy/admin.sock --config /etc/contextoctopus/Caddyfile --force
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/caddy
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+RuntimeDirectory=contextoctopus-caddy
+RuntimeDirectoryMode=0750
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

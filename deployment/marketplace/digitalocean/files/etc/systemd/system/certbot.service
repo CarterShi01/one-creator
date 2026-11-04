@@ -1,0 +1,28 @@
+[Unit]
+Description=Renew ContextOctopus managed IP certificate
+Documentation=https://eff-certbot.readthedocs.io/
+After=network-online.target
+Wants=network-online.target
+ConditionPathExistsGlob=/etc/letsencrypt/renewal/*.conf
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/certbot renew --quiet --no-random-sleep-on-renew
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+ReadWritePaths=/etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt /var/lib/contextoctopus-ingress/tls
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native

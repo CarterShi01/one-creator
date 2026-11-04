@@ -337,8 +337,11 @@ the verified public edge, then the wrapper resumes pairing and `finish-setup`.
 Owner-private phase receipts make rerunning the same SSH command safe, while
 `finish-setup` now persists its own non-secret completion receipt before
 returning the WorkOS login URL. The algorithm and interruption paths are in
-release CI; the Marketplace image, systemd units and real Droplet acceptance
-remain publication gates.
+release CI. `deployment/marketplace/digitalocean/` now pins and offline-verifies
+the Packer image, host-only source bundle, Docker/Caddy/Certbot packages,
+hardened systemd units, interactive SSH hook, disposable-build cleanup and
+official DigitalOcean image check. A real snapshot and fresh-Droplet issuance,
+renewal, reboot, recovery and Vendor Portal review remain publication gates.
 
 `deployment/update.py` uses the same closed Compose policy under a single
 instance maintenance lock. It stops the current release only after target
@@ -352,14 +355,17 @@ maintenance window begins.
 The recommended-cloud path starts with a provider-hosted DigitalOcean
 Marketplace checkout. The user pays DigitalOcean directly and ContextOctopus
 does not receive a cloud API token. The Marketplace image will contain Docker,
-the verified installer, its trusted release verifier and a first-boot service
+the verified installer, its trusted release verifier and an interactive
+first-login wrapper
 only—never an instance ID, owner, model key, Agent credential or work data.
-Until that image is approved, `deployment/providers/digitalocean.py` defines a
+Until the candidate image is built, live-accepted and approved,
+`deployment/providers/digitalocean.py` defines a
 short, secret-free cloud-init preparation bridge. Once the signed installer
 declares the exact acquisition interface, the bridge can verify and stage a
 Personal release with the real `acquire-release` command. It deliberately does
 not call `install`, invent non-existent CLI flags or claim to provide first-run;
-those remain blocked until the first-boot service is published.
+those remain blocked until the first-login wrapper is live-accepted and the
+Marketplace image is published.
 
 ## Current gate
 

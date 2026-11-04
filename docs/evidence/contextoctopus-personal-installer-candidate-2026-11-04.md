@@ -65,7 +65,7 @@ The release remains blocked and Home correctly emits no install command until:
 3. the launcher, checksum and signed Personal archive are published immutably
    on `releases.contextoctopus.com`;
 4. the approved remote HTTPS ingress is available; and
-5. the provider Marketplace image and first-boot service pass their separate
+5. the provider Marketplace image and interactive first-login wrapper pass their separate
    acceptance.
 
 macOS native Docker Desktop launcher behavior is not claimed by this candidate;

@@ -95,7 +95,7 @@ maintenance、多 owner 隔离恢复后的业务探针、显式 cutover 与自�
 - 第一家推荐云只做很薄的 provider adapter：选择规格、生成 cloud-init/user-data、等待实例 ready、返回 URL。
 - 用户直接向云商付费；官网不代理主机账单。云 API token 使用短期浏览器/云商授权，不进入实例日志。
 - Marketplace image 预装 Docker；cloud-init 只下载并校验固定 installer，再调用其真实
-  `acquire-release` 接口准备已验签 release。安装与 first-run 必须由已发布的 first-boot service 继续，不能在
+  `acquire-release` 接口准备已验签 release。安装与 first-run 必须由已发布并实机验收的 first-login wrapper 继续，不能在
   user-data 中虚构 CLI 参数或复制 lifecycle 逻辑。
 - 提供成本、地区、最低/推荐规格、备份盘和删除责任的明确确认页。
 - Marketplace image 可以优化速度，但必须与通用 installer 共享 release 和升级合同。
@@ -158,7 +158,7 @@ deployment/
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
 | P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行；Personal 组合根不导入/构造 Hermes、Prefect 或 Omnigent Server | repo-less images、Personal 独立依赖锁/制品证明、同实例 Cockpit、release CI |
 | P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、writer maintenance、备份、隔离 restore、业务探针、显式 cutover 与自动原栈回滚已实现 | data migration adapter |
-| P3 推荐云 | DigitalOcean Marketplace 无 token 决策、prepare-only cloud-init、签名 installer、IP-TLS ingress contract、fresh receipt binding、可恢复 first-login 算法已实现并离线测试 | first-login 的 Marketplace image/systemd 封装与真实 Droplet 续期/重启演练未发布，入口保持 blocked |
+| P3 推荐云 | DigitalOcean Marketplace 无 token 决策、prepare-only cloud-init、签名 installer、IP-TLS ingress contract、fresh receipt binding、可恢复 first-login，以及固定 Packer image/systemd/清理/官方校验候选均已实现并离线测试 | 真实 snapshot 与 Droplet 首登、续期、重启、恢复、Vendor Portal 审核未完成，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 
 所有 placement 的便携 Compose 只允许一个 loopback `8787`；recommended-cloud 的 Marketplace 主机层

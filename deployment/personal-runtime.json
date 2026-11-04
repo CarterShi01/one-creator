@@ -49,7 +49,7 @@
   "blockers": [
     {
       "id": "personal-ingress",
-      "reason": "the loopback-only runtime, ingress contract and restart-safe first-login algorithm pass offline gates, but the pinned Marketplace image/systemd packaging and real certificate issuance/renewal/reboot drill are not yet published"
+      "reason": "the loopback-only runtime, ingress contract, restart-safe first-login algorithm and pinned Marketplace image/systemd build candidate pass offline gates, but no real snapshot or certificate issuance/renewal/reboot drill is published"
     },
     {
       "id": "release-ci",

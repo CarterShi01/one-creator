@@ -692,7 +692,7 @@ def main() -> int:
         assert cloud_plan["cloud_init_bridge"] == (
             "prepare-signed-release-only-not-install-or-first-run"
         )
-        assert "first-run-service-not-published" in cloud_plan["blockers"]
+        assert "first-login-wrapper-not-live-accepted" in cloud_plan["blockers"]
         runtime_selection = load_runtime_selection(ROOT)
         assert runtime_selection["schema"] == RUNTIME_SELECTION_SCHEMA
         assert runtime_selection["status"] == "blocked"

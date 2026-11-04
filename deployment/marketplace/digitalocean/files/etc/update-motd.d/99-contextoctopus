@@ -1,0 +1,8 @@
+#!/bin/sh
+printf '%s\n' 'ContextOctopus Personal — your private Agent workspace'
+if [ -f /opt/contextoctopus-bootstrap/state/ready.json ]; then
+  printf '%s\n' 'Status: ready. Run `contextoctopus status --instance-root /opt/contextoctopus`.'
+else
+  printf '%s\n' 'Status: setup pending. Open an interactive root SSH session to continue.'
+fi
+printf '%s\n' 'Documentation: https://contextoctopus.com/docs/private-deployment'

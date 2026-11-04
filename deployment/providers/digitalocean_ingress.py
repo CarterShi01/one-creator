@@ -27,6 +27,8 @@ METADATA_IPV4_URL = (
 INGRESS_PLAN_SCHEMA = "contextoctopus.digitalocean-ingress-plan/1"
 INGRESS_PREPARED_SCHEMA = "contextoctopus.managed-ingress-prepared/1"
 INGRESS_READY_SCHEMA = "contextoctopus.managed-ingress-ready/1"
+INGRESS_TLS_ROOT = "/var/lib/contextoctopus-ingress/tls"
+INGRESS_CADDY_ADMIN = "unix//run/contextoctopus-caddy/admin.sock"
 _MAX_METADATA_BYTES = 64
 _MAX_CERTIFICATE_BYTES = 64 * 1024
 _MAX_PROBE_BYTES = 4 * 1024
@@ -103,20 +105,23 @@ def discover_public_ipv4(*, opener: Opener = _default_open) -> str:
 def render_caddy_config(public_ipv4: str) -> str:
     """Render the only accepted host ingress: explicit IP TLS to loopback edge."""
     address = _public_ipv4(public_ipv4)
-    certificate_root = f"/etc/letsencrypt/live/{address}"
     return f"""{{
-  admin off
-  auto_https off
+	admin {INGRESS_CADDY_ADMIN}
+	auto_https off
+	persist_config off
+	servers :443 {{
+		protocols h1 h2
+	}}
 }}
 
 https://{address} {{
-  tls {certificate_root}/fullchain.pem {certificate_root}/privkey.pem
-  reverse_proxy 127.0.0.1:8787
-  header {{
-    Strict-Transport-Security \"max-age=31536000\"
-    X-Content-Type-Options \"nosniff\"
-    Referrer-Policy \"no-referrer\"
-  }}
+	tls {INGRESS_TLS_ROOT}/fullchain.pem {INGRESS_TLS_ROOT}/privkey.pem
+	reverse_proxy 127.0.0.1:8787
+	header {{
+		Strict-Transport-Security \"max-age=31536000\"
+		X-Content-Type-Options \"nosniff\"
+		Referrer-Policy \"no-referrer\"
+	}}
 }}
 """
 
