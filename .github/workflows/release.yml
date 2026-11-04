@@ -12,10 +12,15 @@ on:
         required: true
         default: false
         type: boolean
+      publish_official_release:
+        description: Publish immutable bytes through the restricted official release host
+        required: true
+        default: false
+        type: boolean
       official_home:
         description: HTTPS official Home origin baked into an optional Marketplace snapshot
         required: true
-        default: https://contextoctopus.com
+        default: https://oc.enjoyapier.cloud
         type: string
 
 permissions:
@@ -50,6 +55,7 @@ jobs:
           uv run python deployment/tests/selftest_digitalocean_first_login.py
           uv run python deployment/marketplace/digitalocean/verify_contract.py
           deployment/marketplace/digitalocean/scripts/verify-packer-template.sh
+          uv run python deployment/tests/selftest_release_host.py
           uv run python deployment/tests/selftest_deployment.py
 
       - uses: docker/setup-qemu-action@v3
@@ -154,13 +160,27 @@ jobs:
           tar --sort=name --owner=0 --group=0 --numeric-owner \
             --mtime='UTC 2020-01-01' -C "$release_root" -czf "$archive" \
             compose.yaml config.schema.json release.json release.sigstore.json
-          sha256sum "$archive" > "$archive.sha256"
           installer="$GITHUB_WORKSPACE/dist/contextoctopus-installer-$VERSION"
           python3 deployment/build_personal_installer.py \
             --destination "$installer" \
             --version "$VERSION" \
             --image "${IMAGE_ROOT}-installer@${INSTALLER_DIGEST}"
-          sha256sum "$installer" > "$installer.sha256"
+          (
+            cd "$GITHUB_WORKSPACE/dist"
+            sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256"
+            sha256sum "$(basename "$installer")" > "$(basename "$installer").sha256"
+          )
+          publication="$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.tar.gz"
+          python3 deployment/release_host.py build \
+            --candidate-dir "$GITHUB_WORKSPACE/dist" \
+            --destination "$publication" \
+            --version "$VERSION" \
+            --source-revision "$GITHUB_SHA" \
+            --created-at "$created_at"
+          (
+            cd "$GITHUB_WORKSPACE/dist"
+            sha256sum "$(basename "$publication")" > "$(basename "$publication").sha256"
+          )
 
       - name: Attest the release archive
         uses: actions/attest-build-provenance@v2
@@ -172,6 +192,11 @@ jobs:
         with:
           subject-path: dist/contextoctopus-installer-${{ inputs.version }}
 
+      - name: Attest the closed official-host publication package
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
+
       - name: Retain the candidate for official-host publication
         uses: actions/upload-artifact@v4
         with:
@@ -181,6 +206,43 @@ jobs:
             dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sha256
             dist/contextoctopus-installer-${{ inputs.version }}
             dist/contextoctopus-installer-${{ inputs.version }}.sha256
+            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
+            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish through the restricted official release host
+        if: ${{ inputs.publish_official_release }}
+        id: official_publication
+        env:
+          CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE: "YES"
+          RELEASE_PUBLISH_HOST: ${{ vars.RELEASE_PUBLISH_HOST }}
+          RELEASE_PUBLISH_USER: ${{ vars.RELEASE_PUBLISH_USER }}
+          RELEASE_PUBLISH_SSH_PRIVATE_KEY: ${{ secrets.RELEASE_PUBLISH_SSH_PRIVATE_KEY }}
+          RELEASE_PUBLISH_KNOWN_HOSTS: ${{ secrets.RELEASE_PUBLISH_KNOWN_HOSTS }}
+          RELEASE_PUBLICATION_PACKAGE_PATH: ${{ github.workspace }}/dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
+          RELEASE_PUBLICATION_RECEIPT_PATH: ${{ github.workspace }}/dist/contextoctopus-publication-${{ inputs.version }}.receipt.json
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_PUBLISH_HOST"
+          test -n "$RELEASE_PUBLISH_USER"
+          test -n "$RELEASE_PUBLISH_SSH_PRIVATE_KEY"
+          test -n "$RELEASE_PUBLISH_KNOWN_HOSTS"
+          credential_root="$(mktemp -d)"
+          trap 'rm -rf -- "$credential_root"' EXIT
+          printf '%s\n' "$RELEASE_PUBLISH_SSH_PRIVATE_KEY" > "$credential_root/publisher-key"
+          printf '%s\n' "$RELEASE_PUBLISH_KNOWN_HOSTS" > "$credential_root/known-hosts"
+          chmod 0600 "$credential_root/publisher-key" "$credential_root/known-hosts"
+          export RELEASE_PUBLISH_KEY_PATH="$credential_root/publisher-key"
+          export RELEASE_PUBLISH_KNOWN_HOSTS_PATH="$credential_root/known-hosts"
+          deployment/release-host/publish-package.sh
+
+      - name: Retain the verified official-host receipt
+        if: ${{ inputs.publish_official_release && success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextoctopus-official-publication-${{ inputs.version }}
+          path: dist/contextoctopus-publication-${{ inputs.version }}.receipt.json
           if-no-files-found: error
           retention-days: 30
 

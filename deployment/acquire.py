@@ -22,7 +22,9 @@ _MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 _MAX_MEMBER_BYTES = 16 * 1024 * 1024
 _MAX_TOTAL_BYTES = 32 * 1024 * 1024
 _MAX_MEMBERS = 32
-_TRUSTED_RELEASE_HOSTS = frozenset({"releases.contextoctopus.com"})
+_DEDICATED_RELEASE_HOST = "releases.contextoctopus.com"
+_FALLBACK_RELEASE_HOST = "oc.enjoyapier.cloud"
+_FALLBACK_RELEASE_PREFIX = "/releases/personal/"
 ACQUISITION_PLAN_SCHEMA = "contextoctopus.release-acquisition-plan/1"
 ACQUISITION_RESULT_SCHEMA = "contextoctopus.release-acquisition-result/1"
 
@@ -101,6 +103,10 @@ def _release_url(value: str) -> str:
     except ValueError as error:
         raise AcquisitionError("release URL is invalid") from error
     hostname = (parsed.hostname or "").lower()
+    trusted_location = hostname == _DEDICATED_RELEASE_HOST or (
+        hostname == _FALLBACK_RELEASE_HOST
+        and parsed.path.startswith(_FALLBACK_RELEASE_PREFIX)
+    )
     private_hostname = (
         hostname == "localhost"
         or hostname.endswith((".localhost", ".local"))
@@ -112,7 +118,7 @@ def _release_url(value: str) -> str:
     if (
         parsed.scheme != "https"
         or not hostname
-        or hostname not in _TRUSTED_RELEASE_HOSTS
+        or not trusted_location
         or private_hostname
         or parsed.username is not None
         or parsed.password is not None

@@ -53,7 +53,7 @@
     },
     {
       "id": "release-ci",
-      "reason": "the manifest, checksum-bound standalone launcher and digest-pinned multi-architecture installer runtime are implemented, but the first green SBOM/provenance/Sigstore workflow run, public GHCR visibility, official-host publication and provider first-boot image are not yet produced"
+      "reason": "the manifest, checksum-bound launcher, multi-architecture installer runtime and restricted immutable release-host publication path pass offline gates, but the first green SBOM/provenance/Sigstore workflow run, public GHCR visibility, public release-host bytes and accepted Marketplace snapshot are not yet produced"
     }
   ]
 }

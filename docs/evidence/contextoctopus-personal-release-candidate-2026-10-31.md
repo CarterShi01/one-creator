@@ -41,6 +41,11 @@ runtime manifest gate passed. The workflow YAML parsed locally.
 
 The workflow has not yet been dispatched, so no published multi-architecture
 digest, SBOM, provenance, Sigstore bundle or candidate archive is claimed here.
-GitHub artifact retention is also not official publication: a separate reviewed
-step must make the installer package public and place immutable bytes at
-`releases.contextoctopus.com` before Home can expose an install command.
+GitHub artifact retention is also not official publication. The later
+official-host slice now provides the reviewed, opt-in step that can place the
+same immutable bytes under the existing `oc.enjoyapier.cloud/releases` edge
+and later the dedicated `releases.contextoctopus.com` origin; its
+implementation and offline evidence are recorded in
+[`contextoctopus-official-release-host-candidate-2026-11-04.md`](contextoctopus-official-release-host-candidate-2026-11-04.md).
+No public bytes are claimed until that step has run and independent HTTPS
+retrieval matches the retained candidate.

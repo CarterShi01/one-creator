@@ -1,7 +1,9 @@
 import { HOME_INSTALL_OPTIONS_SCHEMA, type HomeInstallOptionsView } from "../../../contract/home.js";
 
 const SHA256 = /^[0-9a-f]{64}$/;
-const TRUSTED_RELEASE_HOST = "releases.contextoctopus.com";
+const DEDICATED_RELEASE_HOST = "releases.contextoctopus.com";
+const FALLBACK_RELEASE_HOST = "oc.enjoyapier.cloud";
+const FALLBACK_RELEASE_PREFIX = "/releases/personal/";
 
 export interface HomeInstallerPublication {
   readonly officialHome: string;
@@ -39,8 +41,12 @@ function shellQuote(value: string): string {
 
 function trustedReleaseUrl(value: string): string {
   const normalized = publicHttpsUrl(value, "release URL");
-  if (new URL(normalized).hostname.toLowerCase() !== TRUSTED_RELEASE_HOST) {
-    throw new Error(`release URL must use the trusted release host ${TRUSTED_RELEASE_HOST}`);
+  const parsed = new URL(normalized);
+  const hostname = parsed.hostname.toLowerCase();
+  const trusted = hostname === DEDICATED_RELEASE_HOST
+    || (hostname === FALLBACK_RELEASE_HOST && parsed.pathname.startsWith(FALLBACK_RELEASE_PREFIX));
+  if (!trusted) {
+    throw new Error("release URL must use the dedicated host or reviewed fallback prefix");
   }
   return normalized;
 }

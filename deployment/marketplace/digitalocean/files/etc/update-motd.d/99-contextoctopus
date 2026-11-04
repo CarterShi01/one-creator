@@ -5,4 +5,4 @@ if [ -f /opt/contextoctopus-bootstrap/state/ready.json ]; then
 else
   printf '%s\n' 'Status: setup pending. Open an interactive root SSH session to continue.'
 fi
-printf '%s\n' 'Documentation: https://contextoctopus.com/docs/private-deployment'
+printf '%s\n' 'Documentation: https://oc.enjoyapier.cloud/'

@@ -39,15 +39,15 @@ from deployment.backup import (
     backup_plan,
     execute_backup,
 )
-from deployment.build_personal_release import (
-    BUILD_RESULT_SCHEMA,
-    PersonalReleaseBuildError,
-    build_personal_release,
-)
 from deployment.build_personal_installer import (
     INSTALLER_BUILD_SCHEMA,
     PersonalInstallerBuildError,
     build_personal_installer,
+)
+from deployment.build_personal_release import (
+    BUILD_RESULT_SCHEMA,
+    PersonalReleaseBuildError,
+    build_personal_release,
 )
 from deployment.config import (
     CONFIG_SCHEMA,
@@ -1309,6 +1309,18 @@ def main() -> int:
         assert https_acquisition["allowed"] is True
         assert https_acquisition["network_access"] is True
         assert https_acquisition["credentials_allowed_in_url"] is False
+        fallback_acquisition = plan_release_acquisition(
+            root / "planned-fallback-download-release",
+            url="https://oc.enjoyapier.cloud/releases/personal/1.2.3/release.tar.gz",
+            cosign=cosign,
+        )
+        assert fallback_acquisition["allowed"] is True
+        wrong_fallback_path = plan_release_acquisition(
+            root / "planned-wrong-fallback-path",
+            url="https://oc.enjoyapier.cloud/personal/1.2.3/release.tar.gz",
+            cosign=cosign,
+        )
+        assert wrong_fallback_path["allowed"] is False
         foreign_acquisition = plan_release_acquisition(
             root / "planned-foreign-download",
             url="https://downloads.example.com/personal.tar",

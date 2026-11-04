@@ -149,6 +149,15 @@ not a claim that the blocked Personal runtime is published:
   No publication claim is made until the workflow completes, the GHCR package
   is public, and immutable launcher/release URLs are served by the configured
   official release host.
+- Slice F official release-host contract: the workflow now also creates and
+  attests one deterministic five-file publication package with portable
+  checksum sidecars. A standard-library-only forced-command receiver validates
+  the closed set, archive identity, byte digests and extraction budget,
+  serializes concurrent writers, atomically creates one version directory,
+  accepts an identical retry and refuses divergent overwrite. Its dedicated CI
+  transport requires a pinned SSH host key and an explicit external-mutation
+  input. No production claim is made until real public HTTPS retrieval is
+  compared with the retained package and the first workflow evidence exists.
 - Slice F recommended-cloud ingress contract: the provider adapter now reads
   only DigitalOcean's exact link-local public-IPv4 metadata endpoint with
   redirects and proxies disabled, rejects non-global addresses, renders one
@@ -335,9 +344,10 @@ Deliver in the existing Deployment order, without weakening its current gates:
    restart-safe wrapper that opens and finishes the claim complete;
 6. writer maintenance、非空隔离恢复业务探针、显式 cutover 和自动原栈回滚均已完成；
 7. multi-architecture release workflow, manifest, installer runtime, bounded
-   launcher and signing/attestation contract complete; first green run, public
-   package visibility and official publication remain;
-8. provider first-boot image and service;
+   launcher, signing/attestation and restricted official-host publication
+   contract complete; first green run, public package visibility and live
+   official-host publication remain;
+8. provider Marketplace snapshot and interactive first-login service;
 9. identical three-placement install/claim/connect/restart/backup/restore/update
    drills.
 

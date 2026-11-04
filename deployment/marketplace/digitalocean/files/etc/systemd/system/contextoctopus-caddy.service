@@ -1,6 +1,6 @@
 [Unit]
 Description=ContextOctopus private HTTPS edge
-Documentation=https://contextoctopus.com/docs/private-deployment
+Documentation=https://oc.enjoyapier.cloud/
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service

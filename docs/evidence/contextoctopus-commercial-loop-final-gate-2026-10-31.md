@@ -98,9 +98,11 @@ slice is complete. Two external publication gates remain:
    The existing `oc.enjoyapier.cloud` fallback remains the reviewed entry.
 2. `release-ci`: the manual master-only GitHub workflow has not produced and
    published the first multi-architecture, SBOM/provenance/Sigstore-backed
-   Personal release and immutable installer. SSH push access is not GitHub API
-   authorization, so this host cannot honestly dispatch or approve that
-   publication.
+   Personal release and immutable installer. The restricted official-host
+   package, receiver and pinned-SSH transport now pass offline acceptance, but
+   no public bytes or receipt exist. SSH push access is not GitHub API
+   authorization, so this host cannot honestly dispatch or approve the first
+   workflow run.
 
 Home therefore continues to fail closed: it does not emit an installation
 command or advertise the unpublished Personal runtime as Ready.

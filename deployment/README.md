@@ -15,11 +15,12 @@ python3 deployment/contextoctopus.py plan --target recommended-cloud
 python3 deployment/contextoctopus.py plan --target existing-server
 
 python3 deployment/contextoctopus.py acquire-release \
-  --release-url https://releases.contextoctopus.com/personal.tar \
+  --release-url https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz \
   --release-destination /absolute/private/cache/personal-release
 # Offline uses --release-archive instead. Acquisition is dry unless --apply.
-# Network acquisition accepts only the official release host; private mirrors
-# export a signed archive and use the same offline verification path.
+# Network acquisition accepts only the reviewed fallback prefix or future
+# dedicated release host; private mirrors export a signed archive and use the
+# same offline verification path.
 python3 deployment/contextoctopus.py doctor --target local
 python3 deployment/contextoctopus.py doctor --target local \
   --release-dir /absolute/path/to/acquired-release
@@ -426,11 +427,20 @@ selection, runs read-only without Linux capabilities and mounts only the local
 Docker socket plus explicitly requested paths. It therefore installs without a
 Git checkout and without curl-to-shell execution inside the runtime.
 
-This is a release candidate boundary, not a publication claim. Home continues
-to emit no install command until the workflow has completed once, the GHCR
-package is publicly pullable, the launcher and signed release are immutable on
-the trusted release host, the remote HTTPS edge is approved, and the provider
-first-boot image has passed its own acceptance. The signed release must still
+The official-host path now has a separate closed publication package and a
+standard-library receiver under `deployment/release-host/`. It accepts only a
+bounded five-file set through a dedicated OpenSSH forced command, serializes
+concurrent writers, atomically creates `/personal/<version>/`, treats identical
+retries as success and refuses divergent overwrite. The manual workflow can
+attest and transmit this package only when its independent external-mutation
+input is explicitly enabled; it otherwise retains the candidate as before.
+
+This is still a release candidate boundary, not a publication claim. Home
+continues to emit no install command until the workflow has completed once,
+the GHCR package is publicly pullable, the launcher and signed release are
+publicly retrievable as immutable bytes on the trusted release host, the
+remote HTTPS edge is approved, and the Marketplace snapshot has passed its
+own live acceptance. The signed release must still
 contain pinned OCI image digests, a config schema, data-format version, health
 probes and owner recovery compatibility.
 

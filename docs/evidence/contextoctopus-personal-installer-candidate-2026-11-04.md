@@ -35,7 +35,10 @@ digest. The launcher:
 The master-only release workflow now builds and pushes that runtime for
 `linux/amd64,linux/arm64` with SBOM and maximum provenance, binds the launcher
 to the resulting OCI index digest, emits a SHA-256 sidecar, attests the
-launcher, and retains it with the signed Personal release candidate.
+launcher, and retains it with the signed Personal release candidate. Its
+sidecars now contain only the digest and basename rather than a transient
+GitHub Runner path. The same job builds and attests the closed official-host
+package described in the release-host evidence.
 
 ## Executed evidence
 
@@ -62,11 +65,13 @@ The release remains blocked and Home correctly emits no install command until:
 1. the fixed workflow completes successfully on `master`, producing real OCI
    indexes, SBOM, provenance, release signature and attestations;
 2. the installer GHCR package is publicly pullable;
-3. the launcher, checksum and signed Personal archive are published immutably
-   on `releases.contextoctopus.com`;
+3. the launcher, checksum and signed Personal archive are sent through the
+   restricted receiver and independently retrieved from
+   `oc.enjoyapier.cloud/releases` (or the future dedicated release host) with
+   byte identity;
 4. the approved remote HTTPS ingress is available; and
-5. the provider Marketplace image and interactive first-login wrapper pass their separate
-   acceptance.
+5. the provider Marketplace snapshot and interactive first-login wrapper pass
+   their separate acceptance.
 
 macOS native Docker Desktop launcher behavior is not claimed by this candidate;
 the current launcher fails honestly outside Linux/WSL2.
