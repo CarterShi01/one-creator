@@ -51,6 +51,11 @@ It is a product release boundary, not an operator checkout:
   GHCR installer image, rejects ambient remote Docker selection, and mounts only
   the Docker socket plus explicit user paths. Neither artifact needs a source
   checkout on the target machine;
+- `deployment/providers/digitalocean_ingress.py` owns the provider-specific,
+  secret-free managed-ingress contract: exact link-local IPv4 metadata,
+  reviewed IP-TLS Caddy bytes, short-lived certificate/renewal evidence and a
+  certificate-bound public health observation. It is not yet a published
+  Marketplace first-login service;
 - `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
   It builds amd64/arm64 OC App, Panel, edge and installer images with
   SBOM/provenance, assembles and keylessly signs the release, attests both the

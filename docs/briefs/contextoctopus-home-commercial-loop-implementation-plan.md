@@ -149,6 +149,15 @@ not a claim that the blocked Personal runtime is published:
   No publication claim is made until the workflow completes, the GHCR package
   is public, and immutable launcher/release URLs are served by the configured
   official release host.
+- Slice F recommended-cloud ingress contract: the provider adapter now reads
+  only DigitalOcean's exact link-local public-IPv4 metadata endpoint with
+  redirects and proxies disabled, rejects non-global addresses, renders one
+  fixed Caddy IP-TLS proxy to the loopback product edge, validates a short-lived
+  leaf certificate and active renewal state, and binds a system-CA-verified
+  public `/healthz` observation to the same peer certificate fingerprint. This
+  is executable preparation/ready evidence, not a Marketplace image or live
+  Droplet claim. The Compose/executor handoff, first-login wrapper, image and
+  real provider drill remain before `personal-ingress` can be removed.
 - Slice G public-entry observation: a real Chromium review proved the fallback
   website, desktop/mobile `Start free`, historical `/login`, and direct
   `/cockpit` all converge on the sole hosted WorkOS identity flow without a
