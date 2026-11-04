@@ -1,7 +1,7 @@
 const config = {
   primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Get started",
-  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/start",
-  appUrl: import.meta.env.VITE_APP_URL || "/app",
+  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/console?intent=create-cockpit",
+  consoleUrl: import.meta.env.VITE_CONSOLE_URL || "/console",
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
 };
 
@@ -14,13 +14,38 @@ function configureLink(selector, href) {
 }
 
 configureLink("[data-primary-link]", config.primaryUrl);
-configureLink("[data-app-link]", config.appUrl);
+configureLink("[data-console-link]", config.consoleUrl);
 
 document.querySelectorAll("[data-primary-label]").forEach((label) => {
   label.textContent = config.primaryLabel;
 });
 document.querySelector("[data-canonical]").href = `${config.canonicalUrl.replace(/\/$/, "")}/`;
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
+
+async function reflectAccountState() {
+  try {
+    const response = await fetch("/api/home", {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return;
+    const home = await response.json();
+    const hasCockpit = Array.isArray(home.instances) && home.instances.length > 0;
+    document.querySelectorAll("[data-console-link]").forEach((link) => {
+      link.textContent = "Open Console";
+    });
+    if (hasCockpit) {
+      configureLink("[data-primary-link]", config.consoleUrl);
+      document.querySelectorAll("[data-primary-label]").forEach((label) => {
+        label.textContent = "Open Console";
+      });
+    }
+  } catch {
+    // The public website remains useful while account status is unavailable.
+  }
+}
+
+void reflectAccountState();
 
 const header = document.querySelector("[data-header]");
 const nav = document.querySelector("[data-nav]");

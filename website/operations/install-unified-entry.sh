@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Make the website the public root while retaining Cockpit at /app and its
-# existing deep-link/API routes. Installation is exact-backup and fail-safe.
+# Make the Website the public root while retaining Console, private Cockpit,
+# existing deep-link and API routes. Installation is exact-backup and fail-safe.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,7 +68,7 @@ rollback_on_smoke_failure() {
 trap rollback_on_smoke_failure ERR
 
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
-app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/app)"
+app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/console)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
 
 grep -Fq 'Keep the work.' <<<"$homepage"
@@ -77,4 +77,4 @@ grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
 ROLLBACK_REQUIRED=0
 trap - ERR
-printf 'unified entry smoke passed: https://oc.enjoyapier.cloud/ -> /app\n'
+printf 'unified entry smoke passed: https://oc.enjoyapier.cloud/ -> /console\n'

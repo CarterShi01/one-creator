@@ -258,7 +258,7 @@ def main() -> int:
             ready_observer=ready_observer,
             pairing_reader=lambda path: {
                 "state": "waiting_for_owner",
-                "claim_url": "https://home.example.com/app#claim=ABCD-EFGH",
+                "claim_url": "https://home.example.com/console#claim=ABCD-EFGH",
             },
             apply=True,
         )

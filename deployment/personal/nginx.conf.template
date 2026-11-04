@@ -11,8 +11,10 @@ server {
     }
 
     # Account, Plan, Component and Instance management stay in official Home.
-    location = /app { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/app; }
-    location = /app/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/app; }
+    location = /console { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
+    location = /console/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
+    location = /app { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
+    location = /app/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
 
     location /api/ {
         resolver 127.0.0.11 valid=10s ipv6=off;

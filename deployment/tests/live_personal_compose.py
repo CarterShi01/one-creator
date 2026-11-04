@@ -703,7 +703,7 @@ def main() -> int:
         status, _ = wait_http(f"http://127.0.0.1:{LIVE_PORT}/healthz", statuses={200})
         cockpit_status, cockpit = wait_http(f"http://127.0.0.1:{LIVE_PORT}/cockpit/", statuses={200})
         home_status, _ = wait_http(
-            f"http://127.0.0.1:{LIVE_PORT}/app",
+            f"http://127.0.0.1:{LIVE_PORT}/console",
             statuses={301, 302, 303, 307, 308},
         )
         services = compose_rows(run(

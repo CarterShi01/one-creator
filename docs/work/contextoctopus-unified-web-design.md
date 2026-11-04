@@ -248,7 +248,7 @@ or bootstrap secret in a URL fragment.
 ### 6.4 Provider return
 
 The fixed Omnigent completion route returns to
-`/app?omnigent_auth=complete`. It remains a constant target; arbitrary return
+`/cockpit?omnigent_auth=complete`. It remains a constant target; arbitrary return
 URLs are still forbidden. The Cockpit client consumes the marker and resumes
 the previously sealed, session-scoped handoff.
 
@@ -301,7 +301,7 @@ flow and organization entry is accurately labeled as a private preview.
 - Introduce shared `/app` constants at the Cockpit UI boundary.
 - Change default-Today, reset, invite, bootstrap, probe, setup, and handbook
   links to `/app` where they mean application home.
-- Change the provider fixed completion target to `/app?omnigent_auth=complete`.
+- Change the provider fixed completion target to `/cockpit?omnigent_auth=complete`.
 - Update focused route and UI-contract tests; do not weaken existing assertions.
 - Align visible application brand and page metadata with ContextOctopus without
   renaming internal packages or APIs.

@@ -84,8 +84,8 @@ OC_OIDC_IDENTITY_DOMAIN=accounts.one-creator.local
 - 与 Cockpit 属于同一 registrable site 且全程 HTTPS；OC Session Cookie 是 `SameSite=Strict`，
   跨 site 的 Omnigent→issuer 顶层返回不会携带现有 OC Session。正常认证由浏览器顶层经过 Omnigent 原生 `/auth/login` 和 Cockpit OIDC issuer 完成，
   再由固定 `/auth/oc-complete` 回到 Cockpit；不得依赖 iframe 内登录、共享父域 Cookie 或“先独立打开”；
-- Nginx 的 `/auth/oc-complete` 必须是精确 location，固定跳到 Cockpit Next
-  `/app?omnigent_auth=complete`，不得复制任意 query/return URL，避免 open redirect；
+- Nginx 的 `/auth/oc-complete` 必须是精确 location，固定跳到私有 Cockpit
+  `/cockpit?omnigent_auth=complete`，不得复制任意 query/return URL，避免 open redirect；
 - 反代完整 origin（静态文件、`/v1`、`/api`、WebSocket、SSE），不能只把某个 `/runtime` 子路径转发；
 - 禁止缓存 API/SSE，关闭响应缓冲，WebSocket 保留 Upgrade；长会话超时不得沿用普通短 REST 默认值；
 - 不向静态 Vite 构建参数、URL query 或 localStorage 注入 Omnigent bearer token；

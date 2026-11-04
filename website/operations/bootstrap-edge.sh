@@ -89,7 +89,7 @@ curl --fail --silent --show-error --location --max-time 20 https://contextoctopu
 curl --fail --silent --show-error --location --max-time 20 https://www.contextoctopus.com/ >/dev/null
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/start >/dev/null
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/privacy.html >/dev/null
-app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/app)"
+app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/console)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://contextoctopus.com/?v=map&kind=projects')"
 grep -Fq 'name="oc-build-revision"' <<<"$app"
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"

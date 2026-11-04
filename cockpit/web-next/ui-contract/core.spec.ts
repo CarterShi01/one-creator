@@ -18,13 +18,13 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
-import { APP_HOME_PATH, COCKPIT_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
+import { CONSOLE_HOME_PATH, COCKPIT_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
 
-test("the product entry keeps public root and Cockpit home distinct", () => {
+test("the product entry keeps Console and private Cockpit distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
-  expect(APP_HOME_PATH).toBe("/app");
+  expect(CONSOLE_HOME_PATH).toBe("/console");
   expect(COCKPIT_HOME_PATH).toBe("/cockpit");
-  expect(canonicalizeRoute(APP_HOME_PATH).href).toBe(APP_HOME_PATH);
+  expect(canonicalizeRoute(CONSOLE_HOME_PATH).href).toBe(CONSOLE_HOME_PATH);
   expect(canonicalizeRoute(COCKPIT_HOME_PATH).href).toBe(COCKPIT_HOME_PATH);
 });
 
@@ -258,7 +258,7 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
   expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud");
-  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/app?omnigent_auth=complete");
+  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/cockpit?omnigent_auth=complete");
   expect(providerNginx).toContain("/__oc/workbench/c/");
   expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
   expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');

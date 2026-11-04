@@ -95,7 +95,7 @@ function checkoutRequest(overrides = {}) {
     targetPlanId: "personal_pro",
     catalogVersion: CATALOG_VERSION,
     idempotencyKey: "browser-generated-key-0001",
-    returnTo: "/app?upgrade=done",
+    returnTo: "/console?upgrade=done",
     simulation: "success",
     ...overrides,
   };

@@ -10,7 +10,7 @@ import type {
   HomeView,
 } from "@oc/contract/home";
 import { admissionApi, homeApi, homeQueries } from "@/query";
-import { COCKPIT_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
+import { COCKPIT_HOME_PATH, CONSOLE_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 
 const placementCopy: Readonly<Record<HomePlacement, {
   readonly ordinal: string;
@@ -26,7 +26,7 @@ const placementCopy: Readonly<Record<HomePlacement, {
   },
   recommended_cloud: {
     ordinal: "02",
-    title: "A new private cloud",
+    title: "New cloud server",
     description: "Always on, with a guided provider setup.",
     note: "You own the cloud account and bill",
   },
@@ -43,7 +43,7 @@ function ProductHeader({ home }: { readonly home: HomeView }) {
     <a className="co-home-brand" href="/" aria-label={`${PRODUCT_NAME} website`}>
       <span aria-hidden="true">{PRODUCT_MARK}</span>
       <strong>{PRODUCT_NAME}</strong>
-      <small>Home</small>
+      <small>Console</small>
     </a>
     <div className="co-home-account">
       <span>{home.account.display_name || home.account.email}</span>
@@ -57,12 +57,12 @@ function CustodyStrip() {
   return <aside className="co-custody-strip" aria-label="Data custody boundary">
     <span>YOUR DATA BOUNDARY</span>
     <div>
-      <strong>Official Home</strong>
-      <p>Account, plan, Instance link, and health signal.</p>
+      <strong>Official Console</strong>
+      <p>Account, plan, Cockpit link, and health signal.</p>
     </div>
     <i aria-hidden="true">→</i>
     <div>
-      <strong>Your private Instance</strong>
+      <strong>Your private Cockpit</strong>
       <p>Projects, work, expert teams, and Agent history.</p>
     </div>
     <em>We do not host your working data.</em>
@@ -103,7 +103,7 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
       <span>CONTEXTOCTOPUS / ACCOUNT</span>
       <strong>{PRODUCT_MARK}</strong>
       <h1>{entry.error ? copy.title : "Opening secure sign-in…"}</h1>
-      <p>Use a six-digit email code or continue with Google. One account connects your official Home to every private Instance you own.</p>
+      <p>Use a six-digit email code or continue with Google. One account connects your official Console to every private Cockpit you own.</p>
       {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : <p role="status">Redirecting to our identity provider.</p>}
       <a href={entry.loginUrl}>Continue to sign in</a>
     </section>
@@ -134,23 +134,23 @@ function ClaimReview({ home, code, onFinished }: {
     <main className="co-claim-main">
       <section className="co-claim-review" aria-labelledby="claim-title">
         <div className="co-claim-review__copy">
-          <span>PRIVATE INSTANCE / OWNERSHIP</span>
-          <h1 id="claim-title">Link this Instance to your Account.</h1>
-          <p>Confirm the machine you just installed. This links identity, Plan, and health only—your working data stays on the Instance.</p>
+          <span>PRIVATE COCKPIT / OWNERSHIP</span>
+          <h1 id="claim-title">Link this Cockpit to your Account.</h1>
+          <p>Confirm the machine you just installed. This links identity, Plan, and health only—your working data stays in the Cockpit.</p>
         </div>
-        {preview.isPending ? <div className="co-claim-status" role="status"><strong>Checking proof of possession…</strong><p>Verifying the one-time code and Instance key.</p></div>
-          : preview.isError ? <div className="co-claim-status" role="alert"><strong>This claim is not available.</strong><p>{preview.error.message}</p><button type="button" onClick={onFinished}>Return to Home</button></div>
+        {preview.isPending ? <div className="co-claim-status" role="status"><strong>Checking proof of possession…</strong><p>Verifying the one-time code and Cockpit key.</p></div>
+          : preview.isError ? <div className="co-claim-status" role="alert"><strong>This claim is not available.</strong><p>{preview.error.message}</p><button type="button" onClick={onFinished}>Return to Console</button></div>
             : <div className="co-claim-confirm">
               <span>REVIEW BEFORE LINKING</span>
               <dl>
-                <div><dt>Instance</dt><dd>{preview.data.instance_name}<small>{preview.data.instance_id}</small></dd></div>
+                <div><dt>Cockpit</dt><dd>{preview.data.instance_name}<small>{preview.data.instance_id}</small></dd></div>
                 <div><dt>Placement</dt><dd>{placement?.title}<small>{placement?.note}</small></dd></div>
                 <div><dt>Version</dt><dd>{preview.data.version ?? "Not reported"}<small>Private runtime release</small></dd></div>
                 <div><dt>Key fingerprint</dt><dd className="co-claim-fingerprint">{preview.data.key_fingerprint.slice(0, 16)}…<small>Compare with the installer if prompted</small></dd></div>
               </dl>
               {accept.error ? <p className="co-upgrade-error" role="alert">{accept.error.message}</p> : null}
               <footer>
-                <button type="button" onClick={onFinished}>Not this Instance</button>
+                <button type="button" onClick={onFinished}>Not this Cockpit</button>
                 <button className="co-home-primary-action" type="button" onClick={() => accept.mutate()} disabled={accept.isPending}>
                   {accept.isPending ? "Linking…" : "Claim as Owner"} <span aria-hidden="true">→</span>
                 </button>
@@ -179,15 +179,16 @@ function pendingClaimCode(): string | null {
   }
 }
 
-function PlacementDecision() {
+function PlacementDecision({ onBack }: { readonly onBack?: (() => void) | undefined }) {
   const offers = useQuery(homeQueries.installOptions());
   const [selected, setSelected] = useState<HomePlacement | null>(null);
   const option = offers.data?.options.find((candidate) => candidate.placement === selected) ?? null;
   return <section className="co-home-decision" aria-labelledby="placement-title">
     <div className="co-home-decision__intro">
-      <span>ONE DECISION</span>
-      <h1 id="placement-title">Where should your private work system live?</h1>
-      <p>The product is the same in every location. Placement does not decide what you can use or what you pay.</p>
+      <span>YOUR NEXT COCKPIT</span>
+      <h1 id="placement-title">Where should your Cockpit run?</h1>
+      <p>The same private product runs in every location. Placement does not decide what you can use or what you pay.</p>
+      {onBack ? <button className="co-placement-back" type="button" onClick={onBack}>Back to My Cockpits</button> : null}
     </div>
     <ol className="co-placement-list">
       {(Object.keys(placementCopy) as HomePlacement[]).map((placement) => {
@@ -232,7 +233,7 @@ function InstallationSheet({ option, onClose }: {
     onCancel={onClose} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="co-upgrade-sheet co-installation-sheet">
       <header>
-        <span>PRIVATE INSTANCE / {copy.ordinal}</span>
+        <span>PRIVATE COCKPIT / {copy.ordinal}</span>
         <button autoFocus type="button" onClick={onClose} aria-label="Close installation guide">×</button>
       </header>
       <div className="co-upgrade-copy">
@@ -248,9 +249,9 @@ function InstallationSheet({ option, onClose }: {
       </div> : <>
         <ol className="co-installation-steps">
           <li><span>1</span><div><strong>{option.delivery === "provider_marketplace" ? "Open your cloud provider" : "Start the verified installer"}</strong><p>{option.delivery === "provider_marketplace" ? "Sign in there, choose a region, and pay the provider directly." : "Run one checksum-bound command on the machine you chose."}</p></div></li>
-          <li><span>2</span><div><strong>Connect your model provider</strong><p>Enter the embedding endpoint and key on your own machine. The key never passes through ContextOctopus Home.</p></div></li>
+          <li><span>2</span><div><strong>Connect your model provider</strong><p>Enter the embedding endpoint and key on your own machine. The key never passes through ContextOctopus Console.</p></div></li>
           <li><span>3</span><div><strong>Let the checks finish</strong><p>Docker, storage, signed release, health, backup, restore, and rollback are verified before Ready.</p></div></li>
-          <li><span>4</span><div><strong>Claim the Instance</strong><p>The installer gives you one secure review page here. Confirm it once, then open Cockpit.</p></div></li>
+          <li><span>4</span><div><strong>Claim the Cockpit</strong><p>The installer gives you one secure review page here. Confirm it once, then open Cockpit.</p></div></li>
         </ol>
         {option.command ? <pre className="co-installation-command"><code>{option.command}</code></pre> : null}
         {copyState === "failed" ? <p className="co-upgrade-error" role="alert">Copy was blocked by this browser. Select the command above and copy it manually.</p> : null}
@@ -291,7 +292,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
       targetPlanId: plan.id,
       catalogVersion,
       idempotencyKey: crypto.randomUUID(),
-      returnTo: "/app",
+      returnTo: CONSOLE_HOME_PATH,
     }),
     onSuccess: setCheckout,
   });
@@ -355,7 +356,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
         <ol className="co-upgrade-progress" aria-label="Upgrade progress">
           <li data-complete="true">Purchased</li><li data-complete="true">Activated</li><li data-complete="true">Ready</li>
         </ol>
-        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Home</button>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Console</button>
       </div> : activationPhase === "activating" ? <div className="co-upgrade-result" role="status">
         <strong aria-hidden="true">↻</strong>
         <h2 id="upgrade-title">Personal Pro is purchased.</h2>
@@ -363,16 +364,16 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
         <ol className="co-upgrade-progress" aria-label="Upgrade progress">
           <li data-complete="true">Purchased</li><li data-current="true">Activating</li><li>Ready</li>
         </ol>
-        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Home</button>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Console</button>
       </div> : <>
         <div className="co-upgrade-copy">
-          <span>{checkout ? "FINAL CONFIRMATION" : "ONE INSTANCE · ONE PLAN"}</span>
+          <span>{checkout ? "FINAL CONFIRMATION" : "ONE COCKPIT · ONE PLAN"}</span>
           <h2 id="upgrade-title">Unlock deeper personal automation.</h2>
           <p>Personal Pro adds scheduling, evaluation, automated Expert Team generation, and room for more personal Agents.</p>
         </div>
         <dl className="co-upgrade-order">
-          <div><dt>Instance</dt><dd>{instance.name}<small>{instance.id}</small></dd></div>
-          <div><dt>Plan</dt><dd>{plan.name}<small>Bound only to this Instance</small></dd></div>
+          <div><dt>Cockpit</dt><dd>{instance.name}<small>{instance.id}</small></dd></div>
+          <div><dt>Plan</dt><dd>{plan.name}<small>Bound only to this Cockpit</small></dd></div>
           <div><dt>Price after preview</dt><dd>{price(billing.amount_minor, billing.currency)} / month<small>Today: $0 · Preview mode</small></dd></div>
           <div><dt>Working data</dt><dd>Stays private<small>Billing never receives Projects, Work, or Expert content</small></dd></div>
         </dl>
@@ -441,9 +442,9 @@ function ComponentsSheet({ instance, catalog, onClose }: {
     if (event.target === event.currentTarget && !update.isPending) onClose();
   }}>
     <section className="co-upgrade-sheet co-components-sheet">
-      <header><span>INSTANCE / COMPONENTS</span><button autoFocus type="button" onClick={onClose} disabled={update.isPending} aria-label="Close Component settings">×</button></header>
+      <header><span>COCKPIT / COMPONENTS</span><button autoFocus type="button" onClick={onClose} disabled={update.isPending} aria-label="Close Component settings">×</button></header>
       <div className="co-upgrade-copy">
-        <span>ONE PRIVATE INSTANCE</span>
+        <span>ONE PRIVATE COCKPIT</span>
         <h2 id="components-title">Keep only what you use.</h2>
         <p>This changes navigation for <b>{instance.name}</b>. It never deletes Projects, Work, Expert Teams, or history.</p>
       </div>
@@ -472,10 +473,11 @@ function ComponentsSheet({ instance, catalog, onClose }: {
   </dialog>;
 }
 
-function ReadyInstance({ instance, catalog, billingEnabled = false }: {
+function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit }: {
   readonly instance: HomeInstanceView;
   readonly catalog: HomeCatalogView | undefined;
   readonly billingEnabled?: boolean;
+  readonly onAddCockpit?: () => void;
 }) {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [componentsOpen, setComponentsOpen] = useState(false);
@@ -484,20 +486,21 @@ function ReadyInstance({ instance, catalog, billingEnabled = false }: {
   ));
   return <section className="co-home-ready" aria-labelledby="ready-title">
     <div className="co-home-ready__copy">
-      <span>PRIVATE INSTANCE / {instance.status.toUpperCase()}</span>
+      <span>MY COCKPITS / {instance.status.toUpperCase()}</span>
       <h1 id="ready-title">Continue where your Agents left off.</h1>
-      <p>Your official Home found the private Instance linked to this account. Working data stays there.</p>
+      <p>Your official Console found the private Cockpit linked to this account. Working data stays there.</p>
       <div className="co-home-actions">
         <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH}>Open Cockpit <span aria-hidden="true">→</span></a>
+        {onAddCockpit ? <button type="button" onClick={onAddCockpit}>Add Cockpit</button> : null}
         {billingEnabled && instance.plan_id === "free" && catalog?.plans.some((plan) => plan.id === "personal_pro" && plan.billing)
           ? <button type="button" onClick={() => setUpgradeOpen(true)}>Explore Personal Pro</button> : null}
       </div>
     </div>
     <dl className="co-instance-sheet">
-      <div><dt>Instance</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
+      <div><dt>Cockpit</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
       <div><dt>Signal</dt><dd data-state={instance.status}>{instance.status.replaceAll("_", " ")}</dd><dd className="co-instance-note">{instance.status_reason}</dd></div>
       <div><dt>Placement</dt><dd>{placementCopy[instance.placement].title}</dd><dd className="co-instance-note">{placementCopy[instance.placement].note}</dd></div>
-      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Instance · {instance.activation_status.replaceAll("_", " ")}</dd></div>
+      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Cockpit · {instance.activation_status.replaceAll("_", " ")}</dd></div>
       <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included · <button type="button" onClick={() => setComponentsOpen(true)}>Manage</button></dd></div>
     </dl>
     {upgradeOpen ? <UpgradeSheet
@@ -516,21 +519,54 @@ function HomeBody({ home, catalog }: {
 }) {
   const primary = home.instances.find((instance) => instance.id === home.primary_instance_id)
     ?? home.instances[0] ?? null;
+  const [creatingCockpit, setCreatingCockpit] = useState(
+    () => new URLSearchParams(window.location.search).get("intent") === "create-cockpit",
+  );
+  useEffect(() => {
+    const reflectLocation = () => setCreatingCockpit(
+      new URLSearchParams(window.location.search).get("intent") === "create-cockpit",
+    );
+    window.addEventListener("popstate", reflectLocation);
+    return () => window.removeEventListener("popstate", reflectLocation);
+  }, []);
+  const showCockpits = () => {
+    if (window.history.state?.contextOctopusConsoleView === "create-cockpit") {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", CONSOLE_HOME_PATH);
+    setCreatingCockpit(false);
+  };
+  const startCockpit = () => {
+    window.history.pushState(
+      { contextOctopusConsoleView: "create-cockpit" },
+      "",
+      `${CONSOLE_HOME_PATH}?intent=create-cockpit`,
+    );
+    setCreatingCockpit(true);
+  };
   return <div className="co-home-frame">
-    <a className="co-home-skip" href="#co-home-main">Skip to your Instance</a>
+    <a className="co-home-skip" href="#co-home-main">Skip to your Cockpits</a>
     <ProductHeader home={home} />
     <main id="co-home-main">
-      {primary ? <ReadyInstance instance={primary} catalog={catalog} billingEnabled={home.billing_mode === "preview"} /> : <PlacementDecision />}
+      {creatingCockpit || !primary
+        ? <PlacementDecision onBack={primary ? showCockpits : undefined} />
+        : <ReadyInstance
+            instance={primary}
+            catalog={catalog}
+            billingEnabled={home.billing_mode === "preview"}
+            onAddCockpit={startCockpit}
+          />}
       <CustodyStrip />
-      {home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
-        <span>OTHER INSTANCES</span><h2 id="other-instances-title">Continue elsewhere</h2>
+      {!creatingCockpit && home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
+        <span>OTHER COCKPITS</span><h2 id="other-instances-title">Continue elsewhere</h2>
         <ul>{home.instances.filter((instance) => instance.id !== primary?.id).map((instance) => <li key={instance.id}>
           <div><strong>{instance.name}</strong><small>{placementCopy[instance.placement].title} · {instance.status.replaceAll("_", " ")}</small></div>
           <a href={instance.cockpit_path}>Open <span aria-hidden="true">→</span></a>
         </li>)}</ul>
       </section> : null}
     </main>
-    <footer className="co-home-footer"><span>ContextOctopus Home</span><a href="/handbook/">Handbook</a><a href="/privacy.html">Privacy</a></footer>
+    <footer className="co-home-footer"><span>ContextOctopus Console</span><a href="/handbook/">Handbook</a><a href="/privacy.html">Privacy</a></footer>
   </div>;
 }
 
@@ -538,10 +574,10 @@ export function HomeApplication() {
   const [pendingClaim, setPendingClaim] = useState(pendingClaimCode);
   const session = useQuery(homeQueries.current());
   const catalog = useQuery(homeQueries.catalog());
-  useEffect(() => { document.title = `Home · ${PRODUCT_NAME}`; }, []);
+  useEffect(() => { document.title = `Console · ${PRODUCT_NAME}`; }, []);
 
-  if (session.isPending) return <main className="co-home-recovery" aria-busy="true"><span>CONTEXTOCTOPUS / HOME</span><h1>Finding your private work system.</h1><p>Checking the official account and Instance link.</p></main>;
-  if (session.isError) return <main className="co-home-recovery"><span>HOME / CONNECTION</span><h1>Home could not be reached.</h1><p>{session.error.message}</p><button type="button" onClick={() => void session.refetch()}>Try again</button></main>;
+  if (session.isPending) return <main className="co-home-recovery" aria-busy="true"><span>CONTEXTOCTOPUS / CONSOLE</span><h1>Finding your private Cockpits.</h1><p>Checking the official account and Cockpit links.</p></main>;
+  if (session.isError) return <main className="co-home-recovery"><span>CONSOLE / CONNECTION</span><h1>Console could not be reached.</h1><p>{session.error.message}</p><button type="button" onClick={() => void session.refetch()}>Try again</button></main>;
   if (session.data.kind === "anonymous") return <OfficialAdmission serverLoginUrl={session.data.loginUrl} />;
   if (pendingClaim) return <ClaimReview home={session.data.home} code={pendingClaim} onFinished={() => {
     try { sessionStorage.removeItem("contextoctopus.pendingClaim"); } catch { /* storage is optional */ }

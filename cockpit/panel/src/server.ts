@@ -492,7 +492,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
-    let returnTo = "/app";
+    let returnTo = "/console";
     try {
       if (url.searchParams.has("error")) throw new Error("identity_authorization_failed");
       const completed = await IDENTITY.complete(
@@ -595,7 +595,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!account) {
       return send(res, 401, {
         error: "official_session_required",
-        login_url: IDENTITY ? identityLoginUrl("/app") : null,
+        login_url: IDENTITY ? identityLoginUrl("/console") : null,
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));

@@ -104,6 +104,21 @@ needs renewal, the Cockpit starts the official identity handoff and returns to
 the requested safe local route. The Website and Console are not a proxy for
 Project, Work, Expert or Agent traffic.
 
+### 4.5 Invited organization member
+
+An invitation belongs to one private Cockpit, not to the generic Console. The
+existing organization flow therefore remains:
+
+```text
+Cockpit owner authorizes email -> member opens that Cockpit -> official sign-in
+  -> Cockpit verifies the invited Account -> local membership becomes active
+```
+
+The transitional Website `Accept an invite` action enters the current private
+`/cockpit`; a terminal invitation carries the registered Cockpit origin. The
+official Account supplies identity, while the target Cockpit remains authority
+for membership, roles and project permissions. No legacy password is retained.
+
 ## 5. Console information architecture
 
 The initial Console is deliberately shallow:

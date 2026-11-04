@@ -38,8 +38,8 @@ All public destinations are configured at build time:
 | Variable | Purpose |
 | --- | --- |
 | `VITE_PRIMARY_LABEL` | Primary action copy, for example `Start free` or `Join the personal alpha` |
-| `VITE_PRIMARY_URL` | Primary action destination; defaults to `/app` |
-| `VITE_APP_URL` | Open-app/application destination; defaults to `/app` |
+| `VITE_PRIMARY_URL` | New-user destination; defaults to `/console?intent=create-cockpit` |
+| `VITE_CONSOLE_URL` | Returning-account destination; defaults to `/console` |
 | `VITE_CANONICAL_URL` | Client-side canonical-link origin for standalone builds |
 | `VITE_BASE_PATH` | Asset base: `/contextoctopus/` for the unified product or `./` for a relocatable disaster-recovery build |
 | `VITE_SOCIAL_IMAGE_URL` | Absolute share-card URL; defaults to the reachable `.cloud` fallback during filing |
@@ -64,11 +64,11 @@ same-origin files. Hashed JavaScript and font assets retain immutable caching.
 
 ## Production deployment
 
-The current production shape is deliberately small: the public-edge Nginx
-serves immutable static releases, while the signed-in product remains an
-independent Cockpit build at `/app`. No website Node process runs in
-production. Website and Cockpit share a product origin and route contract, not
-a JavaScript bundle or runtime process.
+The current production shape is deliberately small: public-edge Nginx serves
+immutable Website assets, while the application build serves the official
+Console at `/console` and the private workspace at `/cockpit`. No Website Node
+process runs in production. The three surfaces share one product origin and
+route contract, not one responsibility or data boundary.
 
 For the existing public-edge host:
 
@@ -108,13 +108,16 @@ While the canonical domain is blocked by its filing gate, the complete product
 uses `https://oc.enjoyapier.cloud` as one public origin:
 
 - `/` is the public ContextOctopus website;
-- `/app` is the stable Cockpit and admission entry;
+- `/console` is the official Account, Plan, Component and Cockpit-management
+  entry;
+- `/cockpit` is the private workspace entry;
+- `/app` is a legacy redirect to `/console`;
 - existing `/?v=...`, `/m`, `/setup`, `/handbook`, and `/api` routes remain
   Cockpit-owned;
 - `/contextoctopus/` remains a transition alias and static asset namespace.
 
-Install the checked-in, reversible composition only after publishing a website
-release and a Cockpit release that understands `/app`:
+Install the checked-in, reversible composition only after publishing a Website
+release and an application release that understands `/console` and `/cockpit`:
 
 ```bash
 ./operations/deploy-static.sh
@@ -129,9 +132,11 @@ checks. Roll back the route composition without rebuilding either product:
 ./operations/rollback-unified-entry.sh
 ```
 
-The complete product decision, user journeys, security boundary, and rollout
+The current product decision, user journeys, security boundary, and rollout
 sequence are recorded in
-[`../docs/work/contextoctopus-unified-web-design.md`](../docs/work/contextoctopus-unified-web-design.md).
+[`../docs/briefs/contextoctopus-website-console-cockpit-design.md`](../docs/briefs/contextoctopus-website-console-cockpit-design.md).
+The older unified-Web document remains implementation history, not the current
+route contract.
 
 ### Temporary Cockpit-origin fallback
 

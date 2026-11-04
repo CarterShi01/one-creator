@@ -21,9 +21,9 @@ const config = {
 
 test("return routes remain same-origin", () => {
   assert.equal(safeReturnTo("/link?request=ABCD"), "/link?request=ABCD");
-  assert.equal(safeReturnTo("//attacker.example/path"), "/app");
-  assert.equal(safeReturnTo("https://attacker.example/path"), "/app");
-  assert.equal(safeReturnTo("/\\attacker.example/path"), "/app");
+  assert.equal(safeReturnTo("//attacker.example/path"), "/console");
+  assert.equal(safeReturnTo("https://attacker.example/path"), "/console");
+  assert.equal(safeReturnTo("/\\attacker.example/path"), "/console");
 });
 
 test("browser auth failures are bounded and do not reflect provider detail", () => {

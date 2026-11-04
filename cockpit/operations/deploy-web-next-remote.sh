@@ -77,8 +77,8 @@ ssh "$DEPLOY_HOST" \
     test -f /target/current/index.html
   '"
 
-app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/app)"
+app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/console)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
 grep -Fq "content=\"$REVISION\"" <<<"$app"
 grep -Fq "content=\"$REVISION\"" <<<"$deep_link"
-printf 'Cockpit published revision=%s host=%s route=/app\n' "$REVISION" "$DEPLOY_HOST"
+printf 'Cockpit published revision=%s host=%s route=/console\n' "$REVISION" "$DEPLOY_HOST"

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f5f7fa" />
     <meta name="color-scheme" content="light" />
     <meta name="robots" content="noindex" />
-    <meta name="description" content="Choose where your private ContextOctopus instance will run." />
+    <meta name="description" content="Choose where your private ContextOctopus Cockpit will run." />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
     <title>Get started · ContextOctopus</title>
@@ -22,12 +22,12 @@
         </svg>
         <span>ContextOctopus</span>
       </a>
-      <p>Already have access? <a href="/app">Sign in</a></p>
+      <p>Already have access? <a href="/console">Sign in</a></p>
     </header>
 
     <main id="main" class="entry-shell" tabindex="-1">
       <aside class="entry-spine" aria-label="Setup progress">
-        <p class="utility-label">YOUR PRIVATE INSTANCE</p>
+        <p class="utility-label">YOUR PRIVATE COCKPIT</p>
         <ol>
           <li class="is-current"><span>1</span><div><strong>Choose a place</strong><small>Local or your cloud</small></div></li>
           <li><span>2</span><div><strong>Install</strong><small>One signed release</small></div></li>
@@ -64,17 +64,17 @@
             <h2>Existing server</h2>
             <p>Use a Linux server you already run for agents or other tools. ContextOctopus checks for conflicts first.</p>
             <dl><div><dt>Data</dt><dd>Your server</dd></div><div><dt>Cost</dt><dd>No new host</dd></div></dl>
-            <a href="#open-instance">Open an installed instance<span aria-hidden="true">↓</span></a>
+            <a href="#open-instance">Open an installed Cockpit<span aria-hidden="true">↓</span></a>
           </article>
         </div>
 
         <section class="preview-callout" aria-labelledby="preview-title">
-          <div><p class="utility-label">AVAILABLE NOW</p><h2 id="preview-title">Joining the private preview?</h2><p>Sign in once, then review the instance and access prepared for you.</p></div>
-          <a class="button button-primary" href="/app?intent=accept-invite">Accept an invite<span aria-hidden="true">↗</span></a>
+          <div><p class="utility-label">AVAILABLE NOW</p><h2 id="preview-title">Joining the private preview?</h2><p>Sign in once, then review the Cockpit and access prepared for you.</p></div>
+          <a class="button button-primary" href="/cockpit">Accept an invite<span aria-hidden="true">↗</span></a>
         </section>
 
         <section id="open-instance" class="instance-opener" aria-labelledby="instance-title">
-          <div><p class="utility-label">ALREADY INSTALLED</p><h2 id="instance-title">Open your instance</h2><p>Enter the address shown when installation completed. This page does not store the address.</p></div>
+          <div><p class="utility-label">ALREADY INSTALLED</p><h2 id="instance-title">Open your Cockpit</h2><p>Enter the address shown when installation completed. This page does not store the address.</p></div>
           <form data-instance-form novalidate>
             <label for="instance-url">Instance address</label>
             <div><input id="instance-url" name="instance-url" type="url" inputmode="url" autocomplete="url" placeholder="https://octopus.example.com" required /><button type="submit">Continue</button></div>

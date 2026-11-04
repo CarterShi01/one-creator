@@ -77,6 +77,7 @@
 .co-home-decision { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(480px, 1.1fr); padding: 92px 0 68px; border-bottom: 1px solid var(--co-rule); }
 .co-home-decision__intro { padding-right: 72px; }
 .co-home-decision h1 { font-size: clamp(44px, 5vw, 70px); }
+.co-placement-back { min-height: 40px; margin-top: 28px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--co-ink); color: var(--co-ink); background: transparent; font-weight: 700; cursor: pointer; }
 .co-placement-list { margin: 0; padding: 0; border-top: 1px solid var(--co-rule); list-style: none; }
 .co-placement-list li { display: grid; min-height: 146px; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 22px; border-bottom: 1px solid var(--co-rule); }
 .co-placement-list li > span { align-self: start; padding-top: 28px; color: var(--co-signal); font: 700 11px/1 "Red Hat Mono", monospace; }

@@ -1,10 +1,11 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { probeQueries } from "@/query";
 import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
 import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
 import { MobileNextApplication } from "@/mobile-next";
-import { APP_HOME_PATH } from "@/platform/product-entry";
+import { CONSOLE_HOME_PATH } from "@/platform/product-entry";
 import { HomeApplication } from "@/home/HomeApplication";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";
@@ -22,11 +23,13 @@ function lineFromQuery(
 }
 
 export function App() {
-  if (window.location.pathname === "/setup" || window.location.pathname === "/link"
+  const path = window.location.pathname.replace(/\/$/, "") || "/";
+  if (path === "/setup" || path === "/link"
       || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
-  if (window.location.pathname === APP_HOME_PATH) return <HomeApplication />;
-  if (window.location.pathname === "/milestones/m1") return <DeploymentProbe />;
-  if (window.location.pathname === "/m" || window.location.pathname.startsWith("/m/")) return <MobileNextApplication />;
+  if (path === "/app") return <LegacyApplicationRedirect />;
+  if (path === CONSOLE_HOME_PATH) return <HomeApplication />;
+  if (path === "/milestones/m1") return <DeploymentProbe />;
+  if (path === "/m" || path.startsWith("/m/")) return <MobileNextApplication />;
   return <CockpitNextApplication />;
 }
 
@@ -61,11 +64,18 @@ function DeploymentProbe() {
       buildRevision={buildRevision}
       overallState={checking ? "checking" : failed ? "failed" : "passed"}
       lines={lines}
-      previewHref={APP_HOME_PATH}
+      previewHref={CONSOLE_HOME_PATH}
       onRetry={() => {
         void health.refetch();
         void principal.refetch();
       }}
     />
   );
+}
+
+function LegacyApplicationRedirect() {
+  useEffect(() => {
+    window.location.replace(`${CONSOLE_HOME_PATH}${window.location.search}${window.location.hash}`);
+  }, []);
+  return null;
 }

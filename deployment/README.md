@@ -69,7 +69,7 @@ python3 deployment/contextoctopus.py pair \
   --official-home https://oc.example.com \
   --cockpit-url https://octopus.example.com/cockpit \
   --instance-name "My private brain" --apply
-# Open the returned /app#claim=... URL, sign in, and select Claim as Owner.
+# Open the returned /console#claim=... URL, sign in, and select Claim as Owner.
 python3 deployment/contextoctopus.py finish-setup \
   --instance-root /srv/contextoctopus --apply
 # This one command opens (or prints) the claim review, waits for acceptance,

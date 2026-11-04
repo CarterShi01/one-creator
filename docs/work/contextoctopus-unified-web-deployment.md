@@ -213,7 +213,7 @@ or reload the live route.
 - `/app` retains Cockpit's same-origin, workbench-frame, PWA, and media policy;
 - the previously deployed Omnigent return `/?omnigent_auth=complete` remains in
   the Cockpit compatibility allowlist, while the checked-in provider contract
-  uses `/app?omnigent_auth=complete` for future deployments.
+  uses `/cockpit?omnigent_auth=complete` for future deployments.
 
 ### Real-browser review
 

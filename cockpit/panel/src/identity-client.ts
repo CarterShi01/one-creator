@@ -63,13 +63,13 @@ function base64url(value: Buffer): string {
 export function safeReturnTo(value: string | null | undefined): string {
   const candidate = String(value ?? "");
   if (!candidate.startsWith("/") || candidate.startsWith("//")
-      || candidate.includes("\\") || candidate.length > 2_048) return "/app";
+      || candidate.includes("\\") || candidate.length > 2_048) return "/console";
   try {
     const parsed = new URL(candidate, "https://panel.invalid");
-    if (parsed.origin !== "https://panel.invalid") return "/app";
+    if (parsed.origin !== "https://panel.invalid") return "/console";
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
-    return "/app";
+    return "/console";
   }
 }
 

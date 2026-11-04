@@ -929,7 +929,7 @@ def main() -> int:
                     "claim_id": "clm_official_01",
                     "claim_secret": "claim1.private-secret",
                     "human_code": "ABCD-EFGH",
-                    "claim_path": "/app#claim=ABCD-EFGH",
+                    "claim_path": "/console#claim=ABCD-EFGH",
                     "expires_at": "2026-10-29T10:15:00.000Z",
                 }
             if url.endswith("/api/instances/" + "a" * 32 + "/activation"):
@@ -995,7 +995,7 @@ def main() -> int:
             post=pairing_post,
         )
         assert paired["state"] == "waiting_for_owner"
-        assert paired["claim_url"] == "https://oc.example.com/app#claim=ABCD-EFGH"
+        assert paired["claim_url"] == "https://oc.example.com/console#claim=ABCD-EFGH"
         assert "claim_secret" not in paired
         assert (instance_root / "config" / KEY_FILE).stat().st_mode & 0o777 == 0o600
         assert (instance_root / "config" / CLAIM_FILE).stat().st_mode & 0o777 == 0o600
@@ -1003,7 +1003,7 @@ def main() -> int:
             instance_root / "config" / CLAIM_FILE
         ).read_text(encoding="utf-8")
         claim_review = pairing_review(instance_root)
-        assert claim_review["claim_url"] == "https://oc.example.com/app#claim=ABCD-EFGH"
+        assert claim_review["claim_url"] == "https://oc.example.com/console#claim=ABCD-EFGH"
         assert "claim_secret" not in claim_review
         setup_plan = first_boot_plan(instance_root)
         assert setup_plan["schema"] == FIRST_BOOT_PLAN_SCHEMA
@@ -1041,7 +1041,7 @@ def main() -> int:
             assert status == pairing_status
             owner_arguments.append(kwargs)
             return {
-                "login_url": "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp",
+                "login_url": "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
             }
 
         setup_result = complete_first_boot(
@@ -1066,12 +1066,12 @@ def main() -> int:
         assert setup_result["local_password_created"] is False
         assert waited == [2.0]
         assert opened_urls == [
-            "https://oc.example.com/app#claim=ABCD-EFGH",
-            "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp",
+            "https://oc.example.com/console#claim=ABCD-EFGH",
+            "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
         ]
         assert owner_arguments[0]["user_id"] == "owner-123456789abc"
         assert setup_notifications[0]["claim_url"] == (
-            "https://oc.example.com/app#claim=ABCD-EFGH"
+            "https://oc.example.com/console#claim=ABCD-EFGH"
         )
         completion_path = (
             instance_root / "state" / "receipts" / "first-boot.json"
@@ -2374,7 +2374,7 @@ def main() -> int:
             )
             assert owner_plan["schema"] == OWNER_IDENTITY_PLAN_SCHEMA
             assert owner_plan["login_url"] == (
-                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fapp"
+                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole"
             )
             assert owner_plan["authentication_authority"] == "workos"
             assert owner_plan["local_password_created"] is False
@@ -3426,7 +3426,7 @@ def main() -> int:
                 return_value={
                     "schema": "contextoctopus.instance-pairing/1",
                     "state": "waiting_for_owner",
-                    "claim_url": "https://contextoctopus.example/app#claim=ABCD-EFGH",
+                    "claim_url": "https://contextoctopus.example/console#claim=ABCD-EFGH",
                 },
             ) as pair_after_install, mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
@@ -3488,7 +3488,7 @@ def main() -> int:
                 return_value={
                     "schema": "contextoctopus.instance-pairing/1",
                     "state": "waiting_for_owner",
-                    "claim_url": "https://contextoctopus.example/app#claim=JKLM-NPQR",
+                    "claim_url": "https://contextoctopus.example/console#claim=JKLM-NPQR",
                 },
             ) as derived_pair, mock.patch("builtins.print") as output:
                 assert contextoctopus.main([

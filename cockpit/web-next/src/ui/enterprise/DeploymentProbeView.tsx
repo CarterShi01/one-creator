@@ -1,5 +1,5 @@
 import { Button, Label, Spinner } from "@patternfly/react-core";
-import { APP_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
+import { CONSOLE_HOME_PATH, PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 
 export type ProbeState = "checking" | "passed" | "failed";
 
@@ -37,7 +37,7 @@ export function DeploymentProbeView({
       <a className="oc-skip-link" href="#verification">跳到验证结果</a>
 
       <header className="oc-probe-masthead">
-        <a className="oc-wordmark" href={APP_HOME_PATH} aria-label={`${PRODUCT_NAME} 工作台首页`}>
+        <a className="oc-wordmark" href={CONSOLE_HOME_PATH} aria-label={`${PRODUCT_NAME} Console`}>
           <span className="oc-wordmark-mark">{PRODUCT_MARK}</span>
           <span>{PRODUCT_NAME}</span>
         </a>

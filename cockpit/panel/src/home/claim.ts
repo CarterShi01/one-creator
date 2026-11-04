@@ -291,7 +291,7 @@ export class InstanceClaimService {
       claim_id: claim.id,
       claim_secret: secret,
       human_code: code,
-      claim_path: `/app#claim=${encodeURIComponent(code)}`,
+      claim_path: `/console#claim=${encodeURIComponent(code)}`,
       expires_at: claim.expiresAt,
     };
   }

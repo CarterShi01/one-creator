@@ -176,7 +176,7 @@ grep -Fq 'contextoctopus.catalog/1' "$backup/catalog.json"
 install_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/home/install-options)"
 test "$install_status" = 401
 auth_headers="$backup/auth-start.headers"
-auth_status="$(curl --silent --show-error --output /dev/null --dump-header "$auth_headers" --write-out '%{http_code}' --max-time 20 'https://oc.enjoyapier.cloud/api/auth/start?return_to=%2Fapp')"
+auth_status="$(curl --silent --show-error --output /dev/null --dump-header "$auth_headers" --write-out '%{http_code}' --max-time 20 'https://oc.enjoyapier.cloud/api/auth/start?return_to=%2Fconsole')"
 test "$auth_status" = 302
 grep -Eiq '^location: https://api\.workos\.com/' "$auth_headers"
 

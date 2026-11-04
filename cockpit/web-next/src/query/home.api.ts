@@ -25,7 +25,7 @@ async function checkoutJson(response: Response): Promise<HomeCheckoutView> {
 async function claimJson(response: Response): Promise<HomeClaimPreview> {
   const body = await json(response);
   if (!response.ok) {
-    throw new Error(typeof body.detail === "string" ? body.detail : "This Instance claim is no longer available.");
+    throw new Error(typeof body.detail === "string" ? body.detail : "This Cockpit claim is no longer available.");
   }
   return body as unknown as HomeClaimPreview;
 }
@@ -58,8 +58,8 @@ export const homeApi = {
     }
     if (!response.ok) throw new Error(
       response.status === 404
-        ? "Official Home is not enabled on this release."
-        : `Official Home returned HTTP ${response.status}.`,
+        ? "Official Console is not enabled on this release."
+        : `Official Console returned HTTP ${response.status}.`,
     );
     return { kind: "ready", home: body as unknown as HomeView };
   },

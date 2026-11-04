@@ -40,11 +40,12 @@ assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking 
 assert(!index.includes('rel="manifest"'), "public website competes with the Cockpit PWA manifest");
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
 assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
-assert(index.includes('href="/app"'), "homepage has no no-JavaScript sign-in action");
-assert(index.includes('href="/start"'), "homepage has no no-JavaScript get-started action");
+assert(index.includes('href="/console"'), "homepage has no no-JavaScript Console sign-in action");
+assert(index.includes('href="/console?intent=create-cockpit"'), "homepage has no account-first get-started action");
 assert(index.includes('>Sign in</a>'), "homepage does not name the returning-user intent");
-assert(start.includes('href="/app"'), "get-started page cannot reach sign in");
-assert(start.includes('href="/app?intent=accept-invite"'), "get-started page cannot reach universal invite acceptance");
+assert(start.includes('href="/console"'), "legacy get-started document cannot reach Console sign in");
+assert(index.includes('href="/cockpit">Accept an invite'), "homepage invitation does not enter the invited private Cockpit");
+assert(start.includes('href="/cockpit"'), "legacy get-started document cannot reach the invited private Cockpit");
 assert(start.includes('name="robots" content="noindex"'), "transactional get-started page is indexable");
 assert(start.includes('data-instance-form'), "get-started page cannot open an existing instance");
 assert(index.includes('<main id="main" tabindex="-1">'), "homepage skip link has no focusable target");
@@ -55,6 +56,8 @@ assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains 
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
+assert(homeScript.includes("/api/home"), "homepage cannot reflect an existing official Account session");
+assert(homeScript.includes("Open Console"), "homepage cannot name the returning Account action");
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
 assert(!index.includes("infinite"), "homepage includes an unpausable automatic animation");
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
@@ -66,7 +69,10 @@ assert(manifest.start_url === "/", "website manifest does not return to the publ
 assert(manifest.icons?.every((icon) => !icon.src.startsWith("/")), "website manifest icons escape the active asset namespace");
 
 assert(nginx.includes("location = / {"), "unified edge does not own the exact public root");
-assert(nginx.includes("location = /start {"), "unified edge does not own the get-started route");
+assert(nginx.includes("location = /app {"), "unified edge does not retire the legacy application route");
+assert(nginx.includes("return 308 /console$is_args$args;"), "legacy application route does not preserve query state into Console");
+assert(nginx.includes("location = /start {"), "unified edge does not own the legacy get-started route");
+assert(nginx.includes("return 308 /console?intent=create-cockpit;"), "legacy get-started route does not enter account-first Console setup");
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
@@ -79,7 +85,7 @@ assert(canonicalNginx.includes("include /etc/nginx/snippets/oc-cockpit-next-app.
 assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unified.conf;"), "canonical host does not include the public entry");
 assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the website/Cockpit asset collision");
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
-assert(edgeBootstrap.includes("https://contextoctopus.com/app"), "canonical bootstrap does not smoke the application entry");
+assert(edgeBootstrap.includes("https://contextoctopus.com/console"), "canonical bootstrap does not smoke the Console entry");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
 assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), "service worker and unified edge disagree on application-root query keys");
@@ -90,6 +96,6 @@ assert(deployer.includes("test -f dist/start.html"), "website deployer does not 
 assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
 assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");
 assert(cockpitReleaser.includes("public root is not the ContextOctopus website"), "Cockpit release does not smoke the public website");
-assert(cockpitReleaser.includes("curl -fsS https://oc.enjoyapier.cloud/app"), "Cockpit asset smoke is not scoped to /app");
+assert(cockpitReleaser.includes("curl -fsS https://oc.enjoyapier.cloud/console"), "Cockpit asset smoke is not scoped to /console");
 
 process.stdout.write("✓ ContextOctopus unified entry contract passed\n");

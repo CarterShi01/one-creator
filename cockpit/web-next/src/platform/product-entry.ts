@@ -1,4 +1,4 @@
 export const PRODUCT_NAME = "ContextOctopus";
 export const PRODUCT_MARK = "CO";
-export const APP_HOME_PATH = "/app";
+export const CONSOLE_HOME_PATH = "/console";
 export const COCKPIT_HOME_PATH = "/cockpit";

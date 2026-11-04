@@ -14,7 +14,7 @@ function instanceAppUrl(value) {
   if (candidate.pathname !== "/" && candidate.pathname !== "") {
     throw new Error("Enter only the instance origin, for example https://octopus.example.com.");
   }
-  return new URL("/app", candidate.origin).toString();
+  return new URL("/cockpit", candidate.origin).toString();
 }
 
 form.addEventListener("submit", (event) => {
