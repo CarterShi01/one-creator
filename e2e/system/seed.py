@@ -31,6 +31,7 @@ from oc_app.modules.project.policies.knowledge_promotion import promotion_decisi
 from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from oc_app.modules.project_intent.domain import IntentNode, make_ref
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
+from automation.control import AutomationControlRepository, AutomationRunner
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.domain import RuntimeHostLink
 
@@ -170,9 +171,10 @@ def seed(root: Path) -> None:
     )
 
     # Runtime configuration begins with facts that are normally produced by
-    # `oc agent` plus the required Project Binding.  The completed Agent-side
-    # creation already fixed this Workspace; the browser only configures the
-    # default Runner and enables the automation policy.
+    # `oc agent` plus the required Project Binding. Runner is an internal
+    # resolution fact: Agent Center intentionally has no naked Runner creation
+    # UI. The browser discovers the Agent/location, then only chooses it for the
+    # Project and enables the automation policy.
     workspace = "/workspaces/system-e2e"
     root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
     workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)
@@ -211,6 +213,23 @@ def seed(root: Path) -> None:
             paired_by="system-e2e-fixture",
             created_at=timestamp,
         )
+    )
+    AutomationControlRepository(factory=runtime.relational).put_runner(
+        AutomationRunner(
+            runner_ref="system-e2e-pi",
+            name="System E2E Pi",
+            machine_ref=machine_ref,
+            hand="pi",
+            agent_ref="agent://system-e2e-pi",
+            status="enabled",
+            max_concurrency=1,
+            revision=1,
+            created_by="provider://omnigent",
+            updated_by="provider://omnigent",
+            created_at=timestamp,
+            updated_at=timestamp,
+        ),
+        expected_revision=None,
     )
 
     # Seed the Task-owned evidence and pending metadata that precede a Founder

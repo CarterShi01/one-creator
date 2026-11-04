@@ -300,6 +300,15 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
         <span>HUMAN JUDGEMENT</span>
         <h2>从候选判断到声明治理</h2>
         <p>来源证据由 Agent 知识同步进入 Team Draft；机器候选、人工 Draft 与结构体检各自保留动作边界。</p>
+        <a
+          href="/cockpit?v=agent&agent_view=knowledge"
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate("/cockpit?v=agent&agent_view=knowledge");
+          }}
+        >
+          知识同步
+        </a>
       </header>
       {pending ? (
         <section className="oc-m8-confirm" role="alertdialog" aria-modal="true" aria-label="确认团队治理动作">

@@ -1035,9 +1035,9 @@ test("M8 Team Run keeps provider ceilings, routine state and run receipts togeth
 });
 
 test("M8 Team source ingestion is retired in favor of Agent Knowledge", async ({ page }) => {
-  await page.goto("/cockpit?v=map&kind=team&lens=run");
-  await expect(page.getByRole("heading", { name: "能力优化任务" })).toBeVisible();
-  await expect(page.getByText("Session、Agent 与上传来源统一在 Agent → 知识同步采集", { exact: false })).toBeVisible();
+  await page.goto("/cockpit?v=map&kind=team&lens=review");
+  await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
+  await expect(page.getByText("来源证据由 Agent 知识同步进入 Team Draft", { exact: false })).toBeVisible();
   await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
 });
