@@ -46,7 +46,8 @@ hands/providers/omnigent/operations/omnigent-studio.nginx.conf
 hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf
 ```
 
-验证 Nginx 配置后 reload。`/auth/oc-complete` 必须固定 302 到 `https://oc.enjoyapier.cloud/?omnigent_auth=complete`，不能接受调用方提供的目标地址。
+验证 Nginx 配置后 reload。`/auth/oc-complete` 必须固定 302 到
+`https://oc.enjoyapier.cloud/cockpit?omnigent_auth=complete`，不能接受调用方提供的目标地址。
 
 ## 4. 启用并验证 Cockpit issuer
 
