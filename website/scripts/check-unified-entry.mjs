@@ -90,8 +90,10 @@ assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
 assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), "service worker and unified edge disagree on application-root query keys");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
+assert(installer.includes("contextoctopus-unified.last-good.conf"), "installer does not snapshot the immediate last-known-good route snippet");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
+assert(rollback.includes("contextoctopus-unified.last-good.conf"), "rollback cannot restore the immediate last-known-good route snippet");
 assert(deployer.includes("test -f dist/start.html"), "website deployer does not require the get-started artifact");
 assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
 assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");

@@ -18,6 +18,7 @@ SNIPPET=/etc/nginx/snippets/contextoctopus-unified.conf
 OLD_INCLUDE='include /etc/nginx/snippets/contextoctopus-fallback.conf;'
 NEW_INCLUDE="include $SNIPPET;"
 BACKUP=/etc/nginx/sites-available/oc-cockpit.pre-contextoctopus-unified
+SNIPPET_BACKUP=/etc/nginx/snippets/contextoctopus-unified.last-good.conf
 
 test -f /var/www/contextoctopus/current/index.html
 test -f /var/www/contextoctopus/current/privacy.html
@@ -25,11 +26,12 @@ test -f /var/www/oc-cockpit-next/current/index.html
 
 docker run --rm \
   -e SITE="$SITE" -e SNIPPET="$SNIPPET" -e OLD_INCLUDE="$OLD_INCLUDE" \
-  -e NEW_INCLUDE="$NEW_INCLUDE" -e BACKUP="$BACKUP" \
+  -e NEW_INCLUDE="$NEW_INCLUDE" -e BACKUP="$BACKUP" -e SNIPPET_BACKUP="$SNIPPET_BACKUP" \
   -v "$REMOTE_SOURCE:/source:ro" -v /etc/nginx:/etc/nginx \
   "$ALPINE_IMAGE" sh -ec '
     grep -Fq "server_name oc.enjoyapier.cloud;" "$SITE"
     if test ! -e "$BACKUP"; then cp -a "$SITE" "$BACKUP"; fi
+    if test -f "$SNIPPET"; then cp -a "$SNIPPET" "$SNIPPET_BACKUP"; fi
     install -D -m 0644 /source "$SNIPPET"
     if grep -Fq "$OLD_INCLUDE" "$SITE"; then
       sed -i "s#$OLD_INCLUDE#$NEW_INCLUDE#" "$SITE"
