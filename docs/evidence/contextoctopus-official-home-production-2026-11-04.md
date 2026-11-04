@@ -208,6 +208,14 @@ and Home observations prove that the official callback completed. Browser
 confirmation of the returned placement screen and logout/return journey remain
 separate acceptance items.
 
+The owner subsequently confirmed that PC Chrome rendered “Where should your
+private work system live?”, selected `Sign out`, and completed a fresh return
+login. Home advanced from revision 1 to revision 3 and contained exactly one
+replacement digest-only Session created at `2026-11-04T10:04:34Z`; the prior
+Session was absent. WorkOS independently reported one active Session created
+at `2026-11-04T10:04:34Z` and a matching newest sign-in. This accepts the
+returned Home, logout revocation and return-login journey.
+
 The first non-empty official-state recovery drill then used the live Panel
 image and a read-only state mount. It created and verified a protected backup,
 restored that backup into a new isolated mode-0700 directory and proved the
@@ -266,7 +274,7 @@ placements.
 
 At the final review the live Home contained one official Account, one
 digest-only Session and zero Instances. The callback and durable Account issue
-are accepted from independent WorkOS and Home observations. The returned
-placement screen, logout and return login still require browser confirmation,
-and Home correctly emits no installation command while the OCI publication
-gate remains closed.
+are accepted from independent WorkOS and Home observations, and the returned
+placement screen plus logout/return journey are accepted from the browser and
+replacement-session evidence. Home correctly emits no installation command
+while the OCI publication gate remains closed.

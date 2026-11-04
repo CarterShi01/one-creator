@@ -18,15 +18,14 @@ The software boundary is substantially implemented and the anonymous official
 entry and first real Account callback are live, but the Goal is not complete.
 The natural-user installation, real Instance claim and live Preview Billing
 activation cannot be accepted while the product OCI packages are private.
-Logout/return still needs browser acceptance on the first Account, and
-recommended cloud additionally lacks Marketplace and fresh-provider
+Recommended cloud additionally lacks Marketplace and fresh-provider
 acceptance.
 
 ## Requirement ledger
 
 | Goal requirement | Current executable evidence | Current live evidence | Verdict |
 | --- | --- | --- | --- |
-| One website entry and official Home | `/app`, official/private session separation, Home store and Catalog are covered by Panel and browser contracts | website 200; `/app` reached WorkOS; one verified callback created an Account and digest-only Session; Catalog 200 | Admission green; logout/return browser acceptance open |
+| One website entry and official Home | `/app`, official/private session separation, Home store and Catalog are covered by Panel and browser contracts | website 200; `/app` reached WorkOS; one verified callback created an Account and digest-only Session; sign-out revoked it and return login issued a new one; Catalog 200 | Admission, logout and return login green |
 | Account, Instance, Plan and Component management | Panel 74/74 covers durable Account, Instance binding, optimistic Components, Plan and activation projection | Home revision 1 has 1 Account, 1 Session and 0 Instances | Account issuance green; Instance, live Plan and Components open |
 | Local installation | immutable installer, first-run, model onboarding, claim and five-service lifecycle are covered by Deployment tests and an isolated Docker drill | verified release bytes are public, but required GHCR images are private and no install command is advertised | Blocked at anonymous OCI publication |
 | Existing-server installation | same signed release, coexistence doctor, explicit public origin and claim contract are covered by Deployment tests | same publication blocker; no natural-user server install has run | Blocked at anonymous OCI publication |
@@ -86,18 +85,16 @@ on local shell syntax or the production mutation result.
 1. Change the four product GHCR packages to public in GitHub's package UI.
 2. Re-run the exact anonymous six-image digest verifier and only then publish
    the retained `0.1.0-rc.1` offer into Home.
-3. Verify the already-completed real sign-in returned to the placement Home,
-   then exercise logout and a fresh return login.
-4. Run the advertised local and existing-server installer paths, claim an
+3. Run the advertised local and existing-server installer paths, claim an
    Instance, verify health and open its private Cockpit.
-5. Exercise Components, no-charge Preview purchase, signed lease refresh, the
+4. Exercise Components, no-charge Preview purchase, signed lease refresh, the
    paid scheduling mutation, Free downgrade, invitation and Omnigent SSO on
    that real claimed Instance.
-6. Treat recommended cloud separately: complete Marketplace snapshot,
+5. Treat recommended cloud separately: complete Marketplace snapshot,
    fresh-Droplet ingress/certificate renewal/reboot and Vendor Portal review,
    or retain it as the explicitly proven external provider blocker allowed by
    the implementation plan.
-7. Inspect official storage after these journeys to prove it still contains no
+6. Inspect official storage after these journeys to prove it still contains no
    Project, Work, Expert Team or Agent-history payload.
 
 Until steps 1 and 2 pass, Home correctly emits no installation command. Until
@@ -117,3 +114,10 @@ empty directory, reproduced the Account exactly and retained zero Sessions in
 the backup boundary. The temporary restored state was removed after comparison;
 the live state checksum remained
 `c814c735282dc331227a604f9c2eaf15a1c3420edd80e36694a6da144242d85c`.
+
+The owner then confirmed the returned placement Home in PC Chrome, signed out
+and completed a fresh return login. Home advanced from revision 1 to revision
+3 and retained exactly one Session created at `2026-11-04T10:04:34Z`; the
+earlier digest was absent. WorkOS independently reported one active Session
+created at the same time. The official admission/logout/return journey is now
+accepted.
