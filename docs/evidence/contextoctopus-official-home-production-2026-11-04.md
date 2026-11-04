@@ -1,0 +1,93 @@
+# ContextOctopus official Home production evidence
+
+Date: 2026-11-04
+
+Language: English is authoritative
+
+Scope: enable the account-only official Home at the temporary canonical origin,
+retain the private-instance custody boundary, and verify the anonymous website
+to hosted-sign-in journey. The reviewed temporary origin is
+`https://oc.enjoyapier.cloud`; no `contextoctopus` product domain is assumed to
+exist yet.
+
+## Outcome
+
+The public website and official Home now form one admission path:
+
+1. an anonymous visitor opens the website;
+2. `Start free` opens `/app`;
+3. `/api/home` returns an explicit `official_session_required` response;
+4. the browser is redirected through `/api/auth/start`; and
+5. WorkOS AuthKit offers verified email plus Google, Microsoft, GitHub and
+   Apple sign-in, with a separate sign-up action.
+
+Home stores only official Account, Plan, Instance-link and health metadata.
+Projects, Work, Expert Teams and Agent history remain on the user's private
+Instance. The production state directory contains no bootstrap Instance and
+the deployment did not create a customer, cloud machine or billable provider
+resource.
+
+## Production configuration
+
+The live Panel has these reviewed properties:
+
+- `OC_HOME_ENABLED=1`;
+- `OC_HOME_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud`;
+- `OC_BILLING_PROVIDER=disabled`;
+- installer, Personal archive, Marketplace and activation-signing publication
+  values remain empty;
+- the Panel container is healthy and runs as the unprivileged deploy identity
+  `1002:1003`; and
+- `home-state/` is mode `0700`, while `home-state.json` and `.env` are mode
+  `0600`, all owned by `deploy:deploy`.
+
+The non-secret enablement receipt is retained at
+`/home/deploy/oc-cockpit-backups/home-enable-20261104T065632Z/receipt.json`.
+The pre-change Compose file is retained at
+`/home/deploy/oc-cockpit-backups/compose-c64d8ce6-before.yml`. Home claim and
+identity-handoff secrets exist only in the protected server env file; they were
+not printed, committed or placed in browser assets.
+
+## Deployment defect found and closed
+
+The first guarded attempt failed before Home could initialize: the host state
+directory belonged to deploy uid 1002 while the image defaulted to node uid
+1000. The operation restored the exact env and empty state before returning a
+failure. The durable fix makes the Panel runtime uid/gid explicit in Compose
+and lets `release-remote.sh` atomically bind it to the deploy user. It does not
+weaken the state-directory mode.
+
+The second guarded attempt proved the service and state were healthy, then
+rolled back because the operation asserted an obsolete Catalog schema label.
+The assertion now uses the normative `contextoctopus.catalog/1` label and
+records the remote failing line on future rollback. The successful third
+attempt retained its receipt. The failed attempts retained protected logs and
+backups and left no state in the live Home.
+
+## Executed acceptance
+
+- the complete Panel suite passed: 72 tests, 0 failures;
+- Compose resolved the default image uid and the production deploy uid/gid
+  override exactly;
+- the production Panel reported `running/healthy` after recreation;
+- anonymous `/api/home` returned HTTP 401 with
+  `official_session_required`;
+- the public Catalog returned HTTP 200 with schema
+  `contextoctopus.catalog/1`;
+- anonymous install options returned HTTP 401;
+- `/api/auth/start?return_to=%2Fapp` returned HTTP 302 to WorkOS;
+- website root and health probes remained HTTP 200; and
+- a fresh Playwright browser followed website `Start free` to the hosted
+  `Sign in` page and observed all configured admission choices.
+
+AuthKit emitted third-party report-only CSP diagnostics and a missing hosted
+favicon; the form and every configured sign-in action remained present. No
+product-origin console or network failure was observed in the admission path.
+
+## Deliberately still closed
+
+This cutover does not advertise installation or paid access. Verified Personal
+release bytes, public OCI pullability and placement-specific install options
+must pass their own release gate first. Billing remains disabled rather than
+using the preview simulator in production, and the DigitalOcean Marketplace
+snapshot remains an explicit opt-in operation.
