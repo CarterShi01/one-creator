@@ -1,5 +1,5 @@
 const config = {
-  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Get started",
+  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Start free",
   primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/console?intent=create-cockpit",
   consoleUrl: import.meta.env.VITE_CONSOLE_URL || "/console",
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
@@ -32,22 +32,41 @@ async function reflectAccountState() {
     const principal = await principalResponse.json();
     if (!principal.authed) return;
 
+    document.querySelectorAll("[data-signed-out-link]").forEach((link) => {
+      link.hidden = true;
+    });
+    document.querySelectorAll("[data-account-link]").forEach((link) => {
+      link.hidden = false;
+    });
+    document.querySelectorAll("[data-console-link]").forEach((link) => {
+      link.textContent = "Console";
+    });
+
     const response = await fetch("/api/home", {
       credentials: "same-origin",
       headers: { accept: "application/json" },
     });
     if (!response.ok) return;
     const home = await response.json();
-    const hasCockpit = Array.isArray(home.instances) && home.instances.length > 0;
-    document.querySelectorAll("[data-console-link]").forEach((link) => {
-      link.textContent = "Open Console";
+    const accountLabel = home.account?.display_name || home.account?.email || "Account";
+    document.querySelectorAll("[data-account-name]").forEach((label) => {
+      label.textContent = accountLabel;
     });
-    if (hasCockpit) {
-      configureLink("[data-primary-link]", config.consoleUrl);
-      document.querySelectorAll("[data-primary-label]").forEach((label) => {
-        label.textContent = "Open Console";
-      });
-    }
+    document.querySelectorAll("[data-account-avatar]").forEach((avatar) => {
+      avatar.textContent = accountLabel.trim().slice(0, 1).toUpperCase() || "A";
+    });
+
+    const instances = Array.isArray(home.instances) ? home.instances : [];
+    const primary = instances.find((instance) => instance.id === home.primary_instance_id)
+      ?? instances[0] ?? null;
+    const ready = primary?.status === "ready";
+    const primaryUrl = ready ? (primary.cockpit_path || "/cockpit")
+      : primary ? config.consoleUrl : config.primaryUrl;
+    const primaryLabel = ready ? "Open Cockpit" : primary ? "Finish setup" : "Set up Cockpit";
+    configureLink("[data-primary-link]", primaryUrl);
+    document.querySelectorAll("[data-primary-label]").forEach((label) => {
+      label.textContent = primaryLabel;
+    });
   } catch {
     // The public website remains useful while account status is unavailable.
   }

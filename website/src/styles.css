@@ -210,6 +210,54 @@ a {
   font-weight: 650;
 }
 
+.account-link {
+  display: inline-grid;
+  grid-template-columns: 32px minmax(0, auto);
+  align-items: center;
+  gap: 9px;
+  max-width: 190px;
+}
+
+.account-link[hidden] {
+  display: none;
+}
+
+.account-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--tidal);
+  border-radius: 50%;
+  background: var(--tidal-soft);
+  color: var(--tidal-deep);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.account-link > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.05;
+}
+
+.account-link strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.account-link small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-family: var(--font-utility);
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
 .nav-toggle {
   display: none;
   align-items: center;
@@ -778,6 +826,18 @@ a {
   justify-content: center;
   margin-top: 34px;
   gap: 30px;
+}
+
+.account-entry-note {
+  max-width: 620px;
+  margin: 17px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.account-entry-note strong {
+  color: var(--ink-soft);
 }
 
 .hero-qualities {
@@ -2154,11 +2214,19 @@ a {
   }
 
   .sign-in-link {
-    display: none;
+    display: inline-flex;
   }
 
   .header-actions {
-    gap: 0;
+    gap: 12px;
+  }
+
+  .account-link {
+    grid-template-columns: 32px;
+  }
+
+  .account-link > span:last-child {
+    display: none;
   }
 
   .hero {
@@ -2369,6 +2437,10 @@ a {
 
   .brand {
     font-size: 16px;
+  }
+
+  .brand > span {
+    display: none;
   }
 
   .brand-mark {

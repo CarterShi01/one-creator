@@ -10,7 +10,7 @@ import type {
   HomeView,
 } from "@oc/contract/home";
 import { admissionApi, homeApi, homeQueries } from "@/query";
-import { COCKPIT_HOME_PATH, CONSOLE_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
+import { COCKPIT_HOME_PATH, CONSOLE_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE } from "@/platform/product-entry";
 import { BrandMark } from "@/ui/primitives";
 
 const placementCopy: Readonly<Record<HomePlacement, {
@@ -66,7 +66,7 @@ const cockpitStatusCopy: Readonly<Record<HomeInstanceView["status"], {
   ready: {
     action: "Open Cockpit",
     compactAction: "Open",
-    heading: "Continue where your Agents left off.",
+    heading: PRODUCT_PROMISE,
     signal: "Ready",
     note: "Healthy",
     summary: "Your official Console found the private Cockpit linked to this account. Working data stays there.",
@@ -89,14 +89,22 @@ const cockpitStatusCopy: Readonly<Record<HomeInstanceView["status"], {
   },
 };
 
-function ProductHeader({ home }: { readonly home: HomeView }) {
+function ProductHeader({ home, primary }: {
+  readonly home: HomeView;
+  readonly primary?: HomeInstanceView | null;
+}) {
   return <header className="co-home-header">
-    <a className="co-home-brand" href="/" aria-label={`${PRODUCT_NAME} website`} title="Visit the ContextOctopus website">
+    <a className="co-home-brand" href={CONSOLE_HOME_PATH} aria-label={`${PRODUCT_NAME} Console home`} title="Console home">
       <BrandMark />
-      <strong>{PRODUCT_NAME}</strong>
-      <small>Console</small>
+      <span><strong>{PRODUCT_NAME}</strong><small>Console</small></span>
     </a>
+    <p className="co-home-promise">{PRODUCT_PROMISE}</p>
+    <nav className="co-home-global-nav" aria-label="Product areas">
+      <a href="/">Website</a>
+      {primary ? <a className="co-home-cockpit-link" href={primary.cockpit_path || COCKPIT_HOME_PATH}>Cockpit <span aria-hidden="true">→</span></a> : null}
+    </nav>
     <div className="co-home-account">
+      <b aria-hidden="true">{(home.account.display_name || home.account.email).trim().slice(0, 1).toUpperCase()}</b>
       <span>{home.account.display_name || home.account.email}</span>
       <small>{home.account.email}</small>
     </div>
@@ -128,12 +136,13 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
     current.hash = "";
     return {
       error,
-      loginUrl: serverLoginUrl
-        ?? `/api/auth/start?return_to=${encodeURIComponent(`${current.pathname}${current.search}${current.hash}`)}`,
+      loginUrl: serverLoginUrl === null
+        ? null
+        : `/api/auth/start?return_to=${encodeURIComponent(`${current.pathname}${current.search}${current.hash}`)}`,
     };
   }, [serverLoginUrl]);
   useEffect(() => {
-    if (!entry.error) window.location.replace(entry.loginUrl);
+    if (!entry.error && entry.loginUrl) window.location.replace(entry.loginUrl);
   }, [entry]);
   const copy = entry.error === "cancelled"
     ? {
@@ -153,10 +162,10 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
     <section>
       <span>CONTEXTOCTOPUS / ACCOUNT</span>
       <BrandMark className="co-home-admission__mark" />
-      <h1>{entry.error ? copy.title : "Opening secure sign-in…"}</h1>
-      <p>Use a six-digit email code or continue with Google. One account connects your official Console to every private Cockpit you own.</p>
-      {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : <p role="status">Redirecting to our identity provider.</p>}
-      <a href={entry.loginUrl}>Continue to sign in</a>
+      <h1>{entry.error ? copy.title : entry.loginUrl ? "Opening your secure Account…" : "Account sign-in is unavailable."}</h1>
+      <p>Sign in or create your Account with a six-digit email code or Google. The same Account connects Console to every private Cockpit you own.</p>
+      {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : entry.loginUrl ? <p role="status">Redirecting to our identity provider.</p> : <p role="alert">The official identity provider is not configured.</p>}
+      {entry.loginUrl ? <a href={entry.loginUrl}>Continue securely</a> : <a href="/">Return to Website</a>}
     </section>
   </main>;
 }
@@ -319,6 +328,17 @@ function InstallationSheet({ option, onClose }: {
 
 function planName(catalog: HomeCatalogView | undefined, id: HomeInstanceView["plan_id"]): string {
   return catalog?.plans.find((plan) => plan.id === id)?.name ?? id;
+}
+
+function planState(instance: HomeInstanceView): string {
+  if (instance.plan_id === "free") return "Included with this Cockpit";
+  if (instance.plan_id === "enterprise" && instance.activation_status === "free") {
+    return "Managed by your organization";
+  }
+  if (instance.activation_status === "ready") return "Active on this Cockpit";
+  if (instance.activation_status === "activating") return "Activation in progress";
+  if (instance.activation_status === "needs_attention") return "Activation needs attention";
+  return "Entitlement pending";
 }
 
 function price(amountMinor: number, currency: string): string {
@@ -536,11 +556,12 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
     catalog?.components.find((component) => component.id === id)?.name ?? id
   ));
   const status = cockpitStatusCopy[instance.status];
+  const ready = instance.status === "ready";
   return <section className="co-home-ready" aria-labelledby="ready-title">
     <div className="co-home-ready__copy">
-      <span>MY COCKPITS / {instance.status.toUpperCase()}</span>
-      <h1 id="ready-title">{status.heading}</h1>
-      <p>{status.summary}</p>
+      <span>YOUR COCKPIT / {instance.status.toUpperCase()}</span>
+      <h1 id="ready-title">{ready ? PRODUCT_PROMISE : status.heading}</h1>
+      <p>{ready ? `${instance.name} is ready. ${status.summary}` : status.summary}</p>
       <div className="co-home-actions">
         <a className="co-home-primary-action" href={instance.cockpit_path || COCKPIT_HOME_PATH} rel="noreferrer">{status.action} <span aria-hidden="true">→</span></a>
         {onAddCockpit ? <button type="button" onClick={onAddCockpit}>Add Cockpit</button> : null}
@@ -552,7 +573,7 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
       <div><dt>Cockpit</dt><dd>{instance.name}</dd><dd className="co-instance-note">{instance.id}</dd></div>
       <div><dt>Signal</dt><dd data-state={instance.status}>{status.signal}</dd><dd className="co-instance-note">{status.note}</dd></div>
       <div><dt>Placement</dt><dd>{placementCopy[instance.placement].title}</dd><dd className="co-instance-note">{placementCopy[instance.placement].note}</dd></div>
-      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">Bound to this Cockpit · {instance.activation_status.replaceAll("_", " ")}</dd></div>
+      <div><dt>Plan</dt><dd>{planName(catalog, instance.plan_id)}</dd><dd className="co-instance-note">{planState(instance)}</dd></div>
       <div className="co-instance-sheet__components"><dt>Components</dt><dd>{components.join(" · ")}</dd><dd className="co-instance-note">Core lifecycle is always included · <button type="button" onClick={() => setComponentsOpen(true)}>Manage</button></dd></div>
     </dl>
     {upgradeOpen ? <UpgradeSheet
@@ -599,7 +620,7 @@ function HomeBody({ home, catalog }: {
   };
   return <div className="co-home-frame">
     <a className="co-home-skip" href="#co-home-main">Skip to your Cockpits</a>
-    <ProductHeader home={home} />
+    <ProductHeader home={home} primary={primary} />
     <main id="co-home-main">
       {creatingCockpit || !primary
         ? <PlacementDecision onBack={primary ? showCockpits : undefined} />

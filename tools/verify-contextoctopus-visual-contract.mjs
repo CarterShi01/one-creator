@@ -7,6 +7,7 @@ const websiteCss = await readFile(resolve(repository, "website/src/styles.css"),
 const productCss = await readFile(resolve(repository, "cockpit/web-next/src/design/styles/tokens.css"), "utf8");
 const websiteMarkup = await readFile(resolve(repository, "website/index.html"), "utf8");
 const productMark = await readFile(resolve(repository, "cockpit/web-next/src/ui/primitives/BrandMark.tsx"), "utf8");
+const productEntry = await readFile(resolve(repository, "cockpit/web-next/src/platform/product-entry.ts"), "utf8");
 
 const sharedTokens = [
   "--oc-brand-abyss",
@@ -37,6 +38,11 @@ for (const token of sharedTokens) {
 const canonicalPath = "M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9";
 if (!websiteMarkup.includes(canonicalPath) || !productMark.includes(canonicalPath)) {
   throw new Error("Website and product do not use the canonical ContextOctopus mark geometry");
+}
+
+const productPromise = "Keep the work. Change the agent.";
+if (!websiteMarkup.includes(productPromise) || !productEntry.includes(productPromise)) {
+  throw new Error("Website and product UI do not use the canonical ContextOctopus promise");
 }
 
 process.stdout.write("✓ ContextOctopus visual contract is aligned across Website and product UI\n");

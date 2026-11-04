@@ -31,24 +31,25 @@ test("M1 probe verifies bundle, API, principal and canonical release", async ({ 
 
 test("official Console gives one clear continuation into a private Cockpit", async ({ page }) => {
   await page.goto("/console");
-  await expect(page.getByRole("heading", { level: 1, name: "Continue where your Agents left off." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Keep the work. Change the agent." })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Cockpit/ })).toHaveAttribute("href", "/cockpit");
-  await expect(page.getByRole("link", { name: "ContextOctopus website" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "ContextOctopus Console home" })).toHaveAttribute("href", "/console");
+  await expect(page.getByRole("link", { name: "Website" })).toHaveAttribute("href", "/");
   await expect(page.getByLabel("Data custody boundary")).toContainText("We do not host your working data.");
-  await expect(page.getByText("My private brain")).toBeVisible();
+  await expect(page.getByText("My private brain", { exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Console · ContextOctopus");
 });
 
-test("Website, Console, and Cockpit form one explicit navigation chain", async ({ page }) => {
+test("Website, Console, and Cockpit use named cross-surface navigation", async ({ page }) => {
   await page.goto("/console");
   await page.getByRole("link", { name: /Open Cockpit/ }).click();
   await expect(page).toHaveURL(/\/cockpit$/);
-  const backToConsole = page.getByRole("link", { name: "ContextOctopus Console" });
-  await expect(backToConsole).toHaveAttribute("href", "/console");
-  await expect(backToConsole).toHaveAttribute("title", "Back to ContextOctopus Console");
-  await page.goBack();
+  await expect(page.getByRole("link", { name: "ContextOctopus Cockpit home" })).toHaveAttribute("href", "/cockpit");
+  const consoleLink = page.getByRole("link", { name: "Console", exact: true });
+  await expect(consoleLink).toHaveAttribute("href", "/console");
+  await consoleLink.click();
   await expect(page).toHaveURL(/\/console$/);
-  await expect(page.getByRole("link", { name: "ContextOctopus website" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Website" })).toHaveAttribute("href", "/");
 });
 
 test("Console names the safe next action from the private Cockpit signal", async ({ page }) => {
@@ -135,8 +136,23 @@ test("official Console explains an expired sign-in and starts a clean retry", as
   await expect(page.getByRole("heading", { name: "That sign-in attempt expired." })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText("Start a fresh secure sign-in to continue.");
   await expect(page.getByText(/six-digit email code/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continue to sign in" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Continue securely" })).toHaveAttribute(
     "href", "/api/auth/start?return_to=%2Fconsole",
+  );
+});
+
+test("secure Account flow preserves the exact Cockpit setup intent", async ({ page }) => {
+  await page.unroute("**/api/home");
+  await page.route("**/api/home", (route) => route.fulfill({
+    status: 401,
+    json: {
+      error: "official_session_required",
+      login_url: "/api/auth/start?return_to=%2Fconsole",
+    },
+  }));
+  await page.goto("/console?intent=create-cockpit&auth_error=cancelled");
+  await expect(page.getByRole("link", { name: "Continue securely" })).toHaveAttribute(
+    "href", "/api/auth/start?return_to=%2Fconsole%3Fintent%3Dcreate-cockpit",
   );
 });
 
@@ -189,7 +205,7 @@ test("one-time Cockpit claim stays out of request URLs and needs one ownership c
   await expect(page.getByText("abababababababab…").first()).toBeVisible();
   expect(requestedUrls.some((url) => url.includes("ABCD-EFGH"))).toBe(false);
   await page.getByRole("button", { name: /Claim as Owner/ }).click();
-  await expect(page.getByRole("heading", { name: "Continue where your Agents left off." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Keep the work. Change the agent." })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("contextoctopus.pendingClaim"))).toBe(null);
 });
 
