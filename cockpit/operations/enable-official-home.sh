@@ -52,6 +52,7 @@ sha256sum "$backup/env.before" "$backup/home-state.before.tar" > "$backup/SHA256
 
 rollback() {
   local status=$?
+  local failed_line="${1:-unknown}"
   trap - ERR
   set +e
   if [[ -n "$key_temp" ]]; then rm -f -- "$key_temp"; fi
@@ -68,10 +69,11 @@ rollback() {
     fi
     sleep 1
   done
-  printf 'Official Home enablement rolled back; backup=%s\n' "$backup" >&2
+  printf 'Official Home enablement rolled back at remote line %s; backup=%s\n' \
+    "$failed_line" "$backup" >&2
   exit "$status"
 }
-trap rollback ERR
+trap 'rollback "$LINENO"' ERR
 
 claim_secret="$(openssl rand -base64 32 | tr -d '\n')"
 key_temp="$(mktemp "$root/.home-handoff-key.XXXXXX")"
@@ -170,7 +172,7 @@ test "$home_status" = 401
 grep -Fq 'official_session_required' "$home_body"
 catalog_status="$(curl --silent --show-error --output "$backup/catalog.json" --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/home/catalog)"
 test "$catalog_status" = 200
-grep -Fq 'contextoctopus.plan-catalog/1' "$backup/catalog.json"
+grep -Fq 'contextoctopus.catalog/1' "$backup/catalog.json"
 install_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/home/install-options)"
 test "$install_status" = 401
 auth_headers="$backup/auth-start.headers"
