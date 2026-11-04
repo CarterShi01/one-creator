@@ -1,9 +1,9 @@
 {
   "bundle_id": "copilot",
   "canonical_instructions": "hands/providers/omnigent/instructions/OC-HAND-BASE.md",
-  "canonical_sha256": "026820f7ef29d714c8675e6128ab03fb22a3a8d98d8497a6f01f21f25940b56e",
+  "canonical_sha256": "a8d0f78349aa068dc7f65ddb6999e0dcfd8af95d2385598f063929f1c4e0dbd8",
   "generated_files": {
-    "INSTRUCTIONS.md": "e2b50a744947730cbe30caa4bf967fd5e84effd2a934e6f8974751ad76203251",
+    "INSTRUCTIONS.md": "0b9f023111c20a59acc7974ea75aab1b55cd41dd0a797e06c66493a5785223df",
     "config.yaml": "4ade6bdb923f0f3a341ce2f6a6e58cbcf93571afdeab271954e7b53ed859b59e"
   },
   "schema": "oc.omnigent-agent-materialization/1",
