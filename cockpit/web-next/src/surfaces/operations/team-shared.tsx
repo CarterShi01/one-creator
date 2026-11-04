@@ -60,10 +60,13 @@ export function useTeamAction() {
   const client = useQueryClient();
   const [receipt, setReceipt] = useState("");
   const mutation = useMutation({
-    mutationFn: async (input: { label: string; run: () => Promise<Record<string, unknown>> }) => ({ label: input.label, value: await input.run() }),
-    onSuccess: async ({ label, value }) => {
+    mutationFn: async (input: { label: string; refresh?: boolean; run: () => Promise<Record<string, unknown>> }) => ({ label: input.label, refresh: input.refresh !== false, value: await input.run() }),
+    onSuccess: ({ label, refresh, value }) => {
       setReceipt(receiptText(label, value));
-      await client.invalidateQueries({ queryKey: queryKeys.space.page() });
+      // The authority write is complete when its receipt arrives. Refresh the
+      // read projection in the background so a slow optional source cannot
+      // keep every subsequent action disabled after a successful mutation.
+      if (refresh) void client.invalidateQueries({ queryKey: queryKeys.space.page() });
     },
   });
   return { mutation, receipt, setReceipt };
