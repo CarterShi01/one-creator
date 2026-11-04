@@ -111,6 +111,38 @@ The live state SHA-256 remained
 before and after the drill. The protected backup remains available for audit;
 the temporary restored state was removed after exact comparison.
 
+## Final Panel copy deployment and browser review
+
+The release-wait copy was corrected after the anonymous OCI gate became the
+remaining publication condition. Production no longer claims that backup,
+restore or rollback work is still running. It now says that the signed Personal
+installer is finishing public availability checks and that installation will
+appear when ready.
+
+Only `panel/src/home/install-options.ts` differed between the reviewed live
+source and repository revision
+`bdbd9d34ba57e6aba8c82f3527303402f830cbcf`. The guarded Panel-only deployment:
+
+- retained the prior source and image
+  `sha256:06cf8b95b63206d6fd4e1b58bca08d9a5fc9401e098a55448f0e521ab17bdfbc`;
+- built and activated image
+  `sha256:979e2e31fcd64ffb0ff7de7b4091825eae99202e6b047cd992a4714bbe3618fb`;
+- proved Panel health, public health, anonymous Home protection, Catalog and
+  compiled-copy presence; and
+- preserved the live Home state checksum
+  `2584b2035ebc8757a3920262d7728f3c875c88e6a37fe77d9d5f40a1858b3879`.
+
+The protected receipt and rollback material are retained at
+`/home/deploy/oc-cockpit-backups/panel-copy-20261104T084149Z/`.
+
+A new isolated Playwright Chromium session then reviewed the public origin at
+1440 x 1000. The website rendered the expected English product and pricing
+hierarchy. `Open app` reached `/app` and then the hosted WorkOS `Sign in` page,
+where email, Google, Microsoft, GitHub, Apple and sign-up actions were visible.
+The expected anonymous `/api/home` HTTP 401 was the only product-origin console
+response; remaining diagnostics were WorkOS-hosted report-only CSP, favicon and
+headless GPU notices.
+
 ## Deliberately still closed
 
 This cutover does not advertise paid access. Personal release `0.1.0-rc.1` has
@@ -125,3 +157,10 @@ it remains inert while the four publication values are empty.
 Billing remains disabled rather than using the preview simulator in
 production. The DigitalOcean Marketplace snapshot remains an explicit opt-in
 operation and does not block the two non-provider placements.
+
+At the final review the live Home still contained zero official Accounts, zero
+Sessions and zero Instances. A GitHub CLI or other operator authentication is
+not accepted as production identity evidence. The authenticated production
+journey remains open until one human completes the WorkOS callback at
+`https://oc.enjoyapier.cloud/app`; only then may the resulting Home Account and
+session, install-options view, logout and return journey be recorded as passed.
