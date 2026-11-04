@@ -1,5 +1,5 @@
-# Application source arrives via bind mount.  Images copy only the pinned
-# Omnigent Python package needed for the official auth refresh implementation.
+# Keep local dependency trees out of build contexts. Runtime images copy the
+# repository-owned application modules declared by their Dockerfiles.
 .git
 .venv
 node_modules
@@ -21,10 +21,6 @@ external/inference
 **/*.pyc
 **/tests
 **/test_*.py
-# Personal does not install these optional provider modules.  Operator images
-# still receive their application source through the existing bind mount.
-automation/prefect_control.py
-automation/prefect_flows.py
 e2e/report
 .gen/*.tmp
 *.log

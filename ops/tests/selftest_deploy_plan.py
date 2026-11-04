@@ -620,6 +620,15 @@ def main() -> int:
     assert "httpx2==2.12.0" in automation_dockerfile
     assert "mcp==2.1.1" in automation_dockerfile
     assert "mcp-types==2.1.1" in automation_dockerfile
+    dockerignore_rules = {
+        line.strip()
+        for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    assert not {
+        "automation/prefect_control.py",
+        "automation/prefect_flows.py",
+    } & dockerignore_rules
     application_dockerfile = (
         ROOT / "distribution/package/oc_app/Dockerfile"
     ).read_text(encoding="utf-8")
