@@ -22,7 +22,7 @@
   display: grid;
   width: min(1240px, calc(100% - 48px));
   min-height: 82px;
-  grid-template-columns: auto minmax(150px, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(150px, 1fr) auto minmax(150px, auto);
   align-items: center;
   gap: 24px;
   margin: 0 auto;
@@ -35,15 +35,8 @@
 .co-home-brand strong { font-family: var(--oc-font-display); font-size: 17px; letter-spacing: -.02em; }
 .co-home-brand small { padding-left: 12px; border-left: 1px solid var(--co-rule); color: var(--co-graphite); font: 600 10px/1 var(--oc-font-data); letter-spacing: .13em; text-transform: uppercase; }
 .co-home-promise { margin: 0; padding-left: 24px; border-left: 1px solid var(--co-rule); color: var(--co-graphite); font: 560 12px/1.3 var(--oc-font-display); letter-spacing: -.01em; }
-.co-home-global-nav { display: flex; align-items: center; gap: 20px; font-size: 12px; font-weight: 700; }
-.co-home-global-nav a { display: inline-flex; min-height: 40px; align-items: center; color: var(--co-graphite); text-decoration: none; }
-.co-home-global-nav .co-home-cockpit-link { gap: 10px; padding: 0 14px; color: #fff; background: var(--co-ink); }
-.co-home-global-nav .co-home-cockpit-link span { color: #73d4d7; font-size: 16px; }
-.co-home-account { display: grid; grid-template-columns: 30px auto; justify-items: end; gap: 3px 9px; }
-.co-home-account b { grid-row: span 2; display: grid; width: 30px; height: 30px; place-items: center; align-self: center; border: 1px solid var(--co-signal); border-radius: 50%; color: var(--co-signal); font: 700 12px/1 var(--oc-font-display); }
-.co-home-account span { font-size: 13px; font-weight: 650; }
-.co-home-account small { color: var(--co-graphite); font-size: 11px; }
-.co-home-header > button { min-height: 40px; padding: 0 16px; border: 1px solid var(--co-rule); color: var(--co-ink); background: transparent; font-weight: 650; cursor: pointer; }
+.co-home-workspace-link { display: inline-flex; min-height: 40px; align-items: center; padding: 0 16px; border: 1px solid var(--co-rule); border-radius: var(--oc-radius-medium); color: var(--co-ink); background: var(--co-paper); font-size: 12px; font-weight: 700; text-decoration: none; }
+.co-home-workspace-link:hover { border-color: var(--co-signal); color: var(--co-signal); }
 
 .co-home-frame main { width: min(1240px, calc(100% - 48px)); margin: 0 auto; }
 .co-home-ready { display: grid; min-height: 520px; grid-template-columns: minmax(0, 1.18fr) minmax(380px, .82fr); border-bottom: 1px solid var(--co-rule); }
@@ -216,7 +209,6 @@
 @media (max-width: 860px) {
   .co-home-header { width: calc(100% - 32px); grid-template-columns: 1fr auto auto; gap: 14px; }
   .co-home-promise { display: none; }
-  .co-home-account { display: none; }
   .co-home-frame main { width: calc(100% - 32px); }
   .co-home-ready { min-height: 0; grid-template-columns: 1fr; }
   .co-home-ready__copy { padding: 64px 0 48px; }
@@ -238,9 +230,7 @@
 
 @media (max-width: 560px) {
   .co-home-brand > span { display: none; }
-  .co-home-global-nav > a:first-child { display: none; }
-  .co-home-global-nav .co-home-cockpit-link { padding: 0 10px; }
-  .co-home-header > button { padding: 0 10px; }
+  .co-home-workspace-link { padding: 0 10px; }
   .co-home-ready__copy { padding-top: 48px; }
   .co-instance-sheet > div { grid-template-columns: 88px minmax(0, 1fr); }
   .co-placement-list li { grid-template-columns: 34px minmax(0, 1fr); padding: 22px 0; }
@@ -285,25 +275,15 @@
 }
 
 .co-home-header {
-  grid-template-columns: auto minmax(40px, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(40px, 1fr) auto minmax(150px, auto);
   gap: 20px;
 }
 
-.co-home-global-nav {
+.co-home-workspace-link {
   grid-column: 3;
   justify-self: end;
 }
-
-.co-home-global-nav a {
-  gap: 7px;
-  padding-inline: 10px;
-  border-radius: 6px;
-}
-
-.co-home-global-nav a:hover { background: var(--co-paper); color: var(--co-ink); }
-.co-home-account { grid-column: 4; }
-.co-home-header > button { grid-column: 5; border-radius: 6px; }
-.co-home-header > button:hover { border-color: var(--co-ink); background: var(--co-paper); }
+.co-home-header > .oc-account-menu { grid-column: 4; }
 
 .co-console-hero {
   display: grid;
@@ -554,9 +534,8 @@
 
 @media (max-width: 860px) {
   .co-home-header { grid-template-columns: auto 1fr auto auto; }
-  .co-home-global-nav { grid-column: 3; }
-  .co-home-account { display: none; }
-  .co-home-header > button { grid-column: 4; }
+  .co-home-workspace-link { grid-column: 3; }
+  .co-home-header > .oc-account-menu { grid-column: 4; }
   .co-console-hero { grid-template-columns: 1fr; padding-block: 52px; }
   .co-console-signal { min-height: 220px; }
   .co-console-settings { grid-template-columns: 1fr; }
@@ -572,11 +551,7 @@
   .co-home-brand > span { display: flex; }
   .co-home-brand strong { font-size: 14px; }
   .co-home-brand small { display: none; }
-  .co-home-global-nav { display: none; }
-  .co-home-account { display: grid; grid-column: 3; grid-template-columns: 30px; }
-  .co-home-account span,
-  .co-home-account small { display: none; }
-  .co-home-header > button { min-height: 36px; padding-inline: 9px; font-size: 11px; }
+  .co-home-workspace-link { min-height: 36px; padding-inline: 9px; font-size: 11px; }
   .co-console-hero h1,
   .co-home-onboarding__intro h1,
   .co-installation-heading h1 { font-size: clamp(39px, 12vw, 52px); }

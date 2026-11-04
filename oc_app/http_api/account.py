@@ -418,9 +418,14 @@ class AccountHttpApplication:
                     "permission_revision": access_context.permission_revision,
                     "access_revision": access_context.membership_revision,
                 })
+            identity = (
+                _invoke_as(principal, self.account_api.get_my_identity)
+                if account_session else None
+            )
             await _json(send, 200, {
                 "ok": True,
                 "account": account_view,
+                "identity": identity,
                 "projects": sorted(
                     grant.scope_ref.removeprefix("project://")
                     for grant in (access_context.scope_grants if access_context else ())

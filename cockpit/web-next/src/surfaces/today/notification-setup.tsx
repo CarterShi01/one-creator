@@ -117,7 +117,7 @@ export function NotificationSetup({ targetPath = "/" }: { readonly targetPath?: 
 
   const unavailable = !supported ? "这个浏览器不支持 Web Push。" : needsHomeScreenInstall ? "在 iPhone Safari 中点“分享 → 添加到主屏幕”，再从主屏幕打开。" : capabilities.isError ? "通知能力暂时不可达。" : capabilities.data && !capabilities.data.configured ? "服务端尚未配置 Web Push 密钥。" : "";
   return <section className="oc-m6-notification-setup" data-active={active || undefined} aria-label="手机通知">
-    <header><span>MOBILE SIGNAL</span><div><h2>关键事项通知</h2><p>{active ? "这台设备会收到阻塞、紧急和重要待办提醒。" : "离开 Cockpit 后，仍能收到需要你处理的关键事项。"}</p></div><strong>{active ? "已连接" : "未连接"}</strong></header>
+    <header><span>MOBILE SIGNAL</span><div><h2>关键事项通知</h2><p>{active ? "这台设备会收到阻塞、紧急和重要待办提醒。" : "离开 Workspace 后，仍能收到需要你处理的关键事项。"}</p></div><strong>{active ? "已连接" : "未连接"}</strong></header>
     {unavailable ? <p className="oc-m6-notification-guide">{unavailable}</p> : null}
     {!active ? <button type="button" disabled={Boolean(unavailable) || busy !== "" || capabilities.isPending} onClick={() => void enable()}>{busy === "enable" ? "正在连接…" : "在这台 iPhone 开启通知"}</button> : serverSubscription ? <div className="oc-m6-notification-controls">
       <label>最低级别<select value={serverSubscription.minimum_severity} disabled={busy !== ""} onChange={(event) => void update({ minimum_severity: event.target.value as "high" | "critical" })}><option value="high">重要及以上</option><option value="critical">仅紧急</option></select></label>
@@ -127,6 +127,6 @@ export function NotificationSetup({ targetPath = "/" }: { readonly targetPath?: 
       <button type="button" disabled={busy !== ""} onClick={() => void disable()}>{busy === "disable" ? "关闭中…" : "关闭此设备通知"}</button>
     </div> : null}
     {message ? <p className="oc-m6-notification-result" role="status">{message}</p> : null}
-    <small>通知正文不显示任务详情；点击后进入 Cockpit 查看。紧急或阻塞事项不受静默时段限制。</small>
+    <small>通知正文不显示任务详情；点击后进入 Workspace 查看。紧急或阻塞事项不受静默时段限制。</small>
   </section>;
 }

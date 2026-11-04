@@ -18,14 +18,15 @@ import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { encodePcm16Wav } from "../src/surfaces/assistant/speech-audio";
-import { CONSOLE_HOME_PATH, COCKPIT_HOME_PATH, PRODUCT_NAME } from "../src/platform/product-entry";
+import { CONSOLE_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../src/platform/product-entry";
 
-test("the product entry keeps Console and private Cockpit distinct", () => {
+test("the product entry keeps Console and private Workspace distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
   expect(CONSOLE_HOME_PATH).toBe("/console");
-  expect(COCKPIT_HOME_PATH).toBe("/cockpit");
+  expect(WORKSPACE_NAME).toBe("Workspace");
+  expect(WORKSPACE_HOME_PATH).toBe("/cockpit");
   expect(canonicalizeRoute(CONSOLE_HOME_PATH).href).toBe(CONSOLE_HOME_PATH);
-  expect(canonicalizeRoute(COCKPIT_HOME_PATH).href).toBe(COCKPIT_HOME_PATH);
+  expect(canonicalizeRoute(WORKSPACE_HOME_PATH).href).toBe(WORKSPACE_HOME_PATH);
 });
 
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {
@@ -286,7 +287,7 @@ test("mobile Web app is installable and never caches Authority API responses", a
   const worker = await readFile(new URL("public/sw.js", root), "utf8");
   const html = await readFile(new URL("index.html", root), "utf8");
   expect(manifest.display).toBe("standalone");
-  expect(manifest.name).toBe("ContextOctopus Cockpit");
+  expect(manifest.name).toBe("ContextOctopus Workspace");
   expect(manifest.start_url).toBe("/m");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
   expect(worker).toContain('url.pathname.startsWith("/api/")');

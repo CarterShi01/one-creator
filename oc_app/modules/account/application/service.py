@@ -62,6 +62,21 @@ class AccountApplication:
         account = self.accounts.get(actor.principal_id)
         return {"ok": account is not None, "principal": actor.principal_id, "account": account}
 
+    def get_my_identity(self) -> dict | None:
+        """Return only the current Account's safe human identity projection."""
+        actor = self.actor()
+        identities = self.accounts.list_identities(actor.principal_id)
+        if not identities:
+            return None
+        current = max(
+            identities,
+            key=lambda item: str(item.get("last_login_at") or item.get("linked_at") or ""),
+        )
+        return {
+            "email": str(current.get("email") or ""),
+            "display_name": str(current.get("display_name") or ""),
+        }
+
     def principal_exists(self, principal_ref: str) -> bool:
         """Internal owner-module port used by principal-addressed domains."""
         value = str(principal_ref or "").strip()

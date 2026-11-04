@@ -25,7 +25,7 @@ async function checkoutJson(response: Response): Promise<HomeCheckoutView> {
 async function claimJson(response: Response): Promise<HomeClaimPreview> {
   const body = await json(response);
   if (!response.ok) {
-    throw new Error(typeof body.detail === "string" ? body.detail : "This Cockpit claim is no longer available.");
+    throw new Error(typeof body.detail === "string" ? body.detail : "This Workspace claim is no longer available.");
   }
   return body as unknown as HomeClaimPreview;
 }

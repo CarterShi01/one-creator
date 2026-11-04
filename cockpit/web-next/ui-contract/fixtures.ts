@@ -11,7 +11,12 @@ export async function mockProbeApi(page: Page) {
       login_required: true,
       authed: true,
       user: "founder",
-      principal: { kind: "founder", id: "e2e", permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"] },
+      principal: {
+        kind: "founder",
+        id: "e2e",
+        identity: { email: "builder@example.com", display_name: "Private Builder" },
+        permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"],
+      },
     }),
   }));
 }

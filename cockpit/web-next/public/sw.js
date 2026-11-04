@@ -62,7 +62,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(
       typeof payload.title === "string" ? payload.title : "One Creator 有事项待处理",
       {
-        body: typeof payload.body === "string" ? payload.body : "打开 Cockpit 查看详情。",
+        body: typeof payload.body === "string" ? payload.body : "打开 Workspace 查看详情。",
         icon: "/app-icon-192.png",
         badge: "/app-icon-192.png",
         tag: typeof payload.tag === "string" ? payload.tag : "one-creator-attention",

@@ -87,7 +87,7 @@ for (const viewport of [
     await mockEmptyHome(page);
     await page.goto("/console");
     await page.getByRole("button", { name: "Choose This computer" }).click();
-    await expect(page.getByRole("heading", { name: "Install your private Cockpit." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Install your private Workspace." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {
       const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
@@ -137,10 +137,10 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 960 },
   { name: "mobile", width: 390, height: 844 },
 ]) {
-  test(`${viewport.name} Cockpit claim has no critical or serious axe violations`, async ({ page }) => {
+  test(`${viewport.name} Workspace claim has no critical or serious axe violations`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/console#claim=ABCD-EFGH");
-    await expect(page.getByRole("heading", { name: "Connect this Cockpit." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Connect this Workspace." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {
       const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;

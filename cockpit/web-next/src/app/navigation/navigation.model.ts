@@ -1,7 +1,7 @@
 import { resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
 import type { HomeComponentId } from "@oc/contract/home";
-import { COCKPIT_HOME_PATH } from "@/platform/product-entry";
+import { WORKSPACE_HOME_PATH } from "@/platform/product-entry";
 
 export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "system";
 
@@ -20,7 +20,7 @@ export interface NavigationBranch extends NavigationNode {
 }
 
 export const navigationBranches: readonly NavigationBranch[] = [
-  { id: "today", label: "消息", href: COCKPIT_HOME_PATH, icon: "today", component: "work", children: [] },
+  { id: "today", label: "消息", href: WORKSPACE_HOME_PATH, icon: "today", component: "work", children: [] },
   { id: "chat", label: "聊天", href: "/cockpit?v=chat", icon: "chat", component: "work", children: [] },
   { id: "automation", label: "自动化", href: "/cockpit?v=automation", icon: "automation", component: "work", children: [] },
   { id: "workbench", label: "工作台", href: "/cockpit?v=workbench", icon: "workbench", component: "work", children: [

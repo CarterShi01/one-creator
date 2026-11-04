@@ -6,7 +6,7 @@ import { IdentityBand } from "@/ui";
 import { probeQueries, runtimeQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
-import { COCKPIT_HOME_PATH } from "@/platform/product-entry";
+import { WORKSPACE_HOME_PATH } from "@/platform/product-entry";
 
 type FrameState = "loading" | "entered" | "slow" | "offline";
 type ExecutionEntry = "runtime.live" | "runtime.automation" | "project.task" | "system.connections" | "today";
@@ -47,7 +47,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const returnTo = entry === "system.connections"
     ? { href: "/cockpit?v=onboarding&connection_view=add", label: "返回接入新机器", restorationKey: "machine-onboarding-title" }
     : entry === "today"
-    ? { href: COCKPIT_HOME_PATH, label: "返回待我处理", restorationKey: "today-title" }
+    ? { href: WORKSPACE_HOME_PATH, label: "返回待我处理", restorationKey: "today-title" }
     : entry === "project.task" && taskHref
     ? { href: taskHref, label: `返回 Task #${task}`, restorationKey: `task:${task}` }
     : entry === "runtime.automation"

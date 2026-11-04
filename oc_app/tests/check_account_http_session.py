@@ -313,6 +313,10 @@ def _http_contract(directory: str) -> None:
         member_token = body["session_token"]
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
+        assert body["identity"] == {
+            "email": "member-b@example.com",
+            "display_name": "member_http_fixture",
+        }
         status, body = _request(base + "/v1/account/permission-catalog", token=member_token)
         assert status == 200 and len(body["catalog"]["permissions"]) == len(PERMISSIONS)
         status, body = _request(

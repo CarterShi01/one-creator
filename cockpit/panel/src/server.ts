@@ -176,10 +176,15 @@ function identityLoginUrl(returnTo?: string): string | null {
 }
 function publicPrincipal(principal: Principal): {
   kind: Principal["kind"]; id: string; permissions: string[];
+  identity: { email: string; display_name: string } | null;
   permission_revision: number; access_revision: number;
 } {
   return {
     kind: principal.kind, id: principal.id,
+    identity: principal.identity ? {
+      email: principal.identity.email,
+      display_name: principal.identity.displayName,
+    } : null,
     permissions: principal.permissions,
     permission_revision: principal.permissionRevision,
     access_revision: principal.accessRevision,
@@ -212,8 +217,16 @@ async function accountPrincipal(cookie: string | null): Promise<Principal | null
     if (doc.ok !== true || doc.account == null || typeof doc.account !== "object") return null;
     const row = doc.account as Record<string, unknown>;
     if (typeof row.id !== "string" || (row.role !== "owner" && row.role !== "member")) return null;
+    const identity = doc.identity != null && typeof doc.identity === "object"
+      ? doc.identity as Record<string, unknown> : null;
     const user: AccountUser = {
       id: row.id,
+      ...(identity && typeof identity.email === "string"
+        ? { identity: {
+            email: identity.email,
+            displayName: typeof identity.display_name === "string" ? identity.display_name : "",
+          } }
+        : {}),
       role: row.role,
       session_epoch: typeof row.session_epoch === "number" ? row.session_epoch : 1,
       effective_permissions: Array.isArray(row.effective_permissions)

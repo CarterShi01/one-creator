@@ -57,11 +57,12 @@ assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes 
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
 assert(homeScript.includes("/api/home"), "homepage cannot reflect an existing official Account session");
-assert(index.includes("data-account-link"), "homepage has no authenticated Account affordance");
-assert(homeScript.includes("open Console"), "homepage Account affordance has no accessible Console name");
+assert(index.includes("data-account-menu"), "homepage has no authenticated Account menu");
+assert(index.includes("data-console-account-link"), "homepage has no authenticated Console handoff");
+assert(homeScript.includes("account menu"), "homepage Account affordance has no accessible identity name");
 assert(homeScript.includes("Open Console"), "homepage cannot continue an existing Account into Console");
-assert(homeScript.includes("Set up Cockpit"), "homepage cannot continue an Account without a Cockpit");
-assert(index.includes("You choose where Cockpit runs"), "homepage does not explain the private deployment choice");
+assert(homeScript.includes("Set up Workspace"), "homepage cannot continue an Account without a Workspace");
+assert(index.includes("You choose where Workspace runs"), "homepage does not explain the private deployment choice");
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
 assert(!index.includes("infinite"), "homepage includes an unpausable automatic animation");
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");

@@ -88,8 +88,8 @@ function SurfaceWorkspace({ route, active, enabledComponents }: {
     const componentName = requiredComponent === "expert_teams" ? "Expert Teams"
       : requiredComponent === "projects" ? "Projects" : requiredComponent === "work" ? "Work" : "Core";
     return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
-      <span>COMPONENT HIDDEN</span><h1>{componentName} is hidden on this Cockpit.</h1>
-      <p>Your data is still present. Enable the Component in Home to restore its navigation and return here.</p>
+      <span>COMPONENT HIDDEN</span><h1>{componentName} is hidden in this Workspace.</h1>
+      <p>Your data is still present. Enable the Component in Console to restore its navigation and return here.</p>
       <a href="/console">Manage Components in Console</a>
     </main>;
   }
@@ -193,14 +193,16 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   };
   const currentSurfaceId = surface.surfaceId;
   const handbook = handbookLink(currentSurfaceId, surface.route);
-  const accountKind = principal.bypass ? "BYPASS" : principal.principal?.kind ?? "ACCOUNT";
-  const accountName = principal.user ?? principal.principal?.id ?? "unknown";
+  const accountEmail = principal.principal?.identity?.email ?? "";
+  const accountName = principal.principal?.identity?.display_name
+    || accountEmail
+    || (principal.bypass ? "Local preview" : "Local account");
   return <>
     {showCompatibilityReturn ? <aside className="oc-mobile-compatibility" aria-label="Mobile Next 兼容返回"><a href="/m/chat">← 返回对话</a><span>兼容页面 · {compatibilityReturn.context?.label ?? "完整 Web 工作面"}</span></aside> : null}
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
       label={`${PRODUCT_NAME} 工作台应用壳`}
-      systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountKind={accountKind} accountName={accountName} handbookHref={handbook.href} handbookTitle={handbook.title} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
+      systemBar={<SystemTopBar navigationExpanded={compactNavigation ? navigationOpen : !navigationCollapsed} online={online} accountEmail={accountEmail} accountName={accountName} handbookHref={handbook.href} onToggleNavigation={toggleNavigation} onLogout={onLogout} />}
       navigation={<ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={navigationCollapsed} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={navigateFromTree} />}
       navigationCollapsed={navigationCollapsed}
       workspace={<div id="oc-next-workspace"><SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} /></div>}

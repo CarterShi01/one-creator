@@ -17,7 +17,7 @@ function preferredMediaType(): string {
 export function microphoneErrorMessage(error: unknown): string {
   const name = error instanceof DOMException || error instanceof Error ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "麦克风权限未开启，请在浏览器或系统设置中允许 Cockpit 使用麦克风。";
+    return "麦克风权限未开启，请在浏览器或系统设置中允许 Workspace 使用麦克风。";
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError") {
     return "没有检测到可用麦克风，请连接或启用输入设备后重试。";
