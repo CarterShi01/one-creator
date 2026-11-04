@@ -102,3 +102,9 @@ on local shell syntax or the production mutation result.
 Until steps 1 and 2 pass, Home correctly emits no installation command. Until
 steps 3 through 5 pass, contract evidence must not be presented as a completed
 natural-user commercial loop.
+
+A privacy-reduced WorkOS directory inspection at `2026-11-04T09:49:46Z`
+reported no November 4 user creation or sign-in and zero WorkOS sessions, while
+Home remained at zero Accounts and Sessions. The authenticated-path verdict is
+therefore a provider-boundary non-completion, not an inferred callback data-loss
+defect.

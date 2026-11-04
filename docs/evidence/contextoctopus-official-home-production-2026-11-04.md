@@ -182,6 +182,15 @@ Clean-runner workflow `41808663603` subsequently passed for `dfd178ad`,
 including the Panel production image, Panel compilation, Web production build,
 92 UI contracts and all 13 Cockpit system E2E journeys.
 
+At `2026-11-04T09:49:46Z`, a read-only WorkOS API inspection was reduced to
+counts and timestamps before output; it exposed no email, user ID, session ID
+or credential. The configured environment contained one verified user created
+on October 30, no user created or signed in on November 4, and zero WorkOS
+sessions. Official Home independently remained at revision 0 with zero
+Accounts and zero Sessions. This rules out a completed provider authentication
+that was subsequently lost by the ContextOctopus callback: the current human
+attempts have not yet completed at the provider boundary.
+
 ## No-charge Preview Billing cutover
 
 The explicit Preview Billing adapter was enabled after its focused production
