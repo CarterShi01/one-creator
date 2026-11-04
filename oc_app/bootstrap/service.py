@@ -1,9 +1,8 @@
 """Composition root for the long-running OC App service Host."""
 
 from __future__ import annotations
-from dataclasses import replace
 
-from storage import OpenVikingConfig, OpenVikingStore
+from dataclasses import replace
 
 from contexture.server import ContextureOptions, compile_application
 
@@ -11,11 +10,18 @@ from oc_app.hosts.service.application import ServiceHost, transport_security
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api import build_http_api
 from oc_app.platform.http import BearerAuthenticator
+from storage import OpenVikingConfig, OpenVikingStore
 
 from .application import app as oc_application
 
 
-def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_runtime=None) -> ServiceHost:
+def build_service_host(
+    options: ContextureOptions,
+    *,
+    storage_catalog=None,
+    sql_runtime=None,
+    locale: str | None = None,
+) -> ServiceHost:
     """Construct one object graph; do not open a listener or run a lifecycle."""
     if options.transport != "streamable-http":
         raise ValueError("the unified OC App Host requires streamable-http transport")
@@ -32,7 +38,7 @@ def build_service_host(options: ContextureOptions, *, storage_catalog=None, sql_
 
     application = replace(oc_application, channels=ConfiguredRuntime)
     compiled = compile_application(application)
-    mcp_surface = build_mcp_surface(compiled, options)
+    mcp_surface = build_mcp_surface(compiled, options, locale=locale)
     authenticate = BearerAuthenticator(options.auth)
     runtime_handle = compiled.index.channels
     return ServiceHost(

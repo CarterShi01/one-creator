@@ -9,9 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
 from contexture.server import ContextureOptions
 from mcp.server.mcpserver.exceptions import ToolError
-import yaml
 
 from oc_app.hosts.architecture.service import build_architecture_host
 
@@ -48,8 +48,39 @@ async def check() -> None:
     )
     host = build_architecture_host(options)
     assert host.compiled.index.channels is None and not host.compiled.index.is_bound
-    tools = tuple(tool.name for tool in await host.server.build().list_tools())
+    wire = host.server.build()
+    listed = await wire.list_tools()
+    tools = tuple(tool.name for tool in listed)
     assert tools == ("contexture_discover", "contexture_inspect", "contexture_open")
+    assert tuple(tool.title for tool in listed) == (
+        "浏览 One Creator 架构",
+        "比较 One Creator 架构对象",
+        "打开 One Creator 架构对象",
+    )
+    assert tuple(tool.annotations.title for tool in listed) == tuple(
+        tool.title for tool in listed
+    )
+    assert wire._lowlevel_server.title == "One Creator 架构"
+    cards = (await host.server.surface.api.discover())["roles"]
+    assert tuple((card["ref"], card["title"]) for card in cards) == (
+        ("one-creator-system", "系统架构"),
+        ("one-creator-business", "业务架构"),
+    )
+
+    english = host.compiled.server(locale="en-US")
+    english_wire = english.build()
+    assert english.locale == "en"
+    assert english_wire._lowlevel_server.title == "One Creator Architecture"
+    assert tuple(tool.title for tool in await english_wire.list_tools()) == (
+        "Browse One Creator architecture",
+        "Compare architecture objects",
+        "Open an architecture object",
+    )
+    english_cards = (await english.surface.api.discover())["roles"]
+    assert tuple(card["title"] for card in english_cards) == (
+        "System architecture",
+        "Business architecture",
+    )
     prompts = tuple(prompt.name for prompt in await host.server.build().list_prompts())
     assert prompts == ("brain", "goto")
     assert await host.server.build().list_resources() == []
@@ -65,15 +96,20 @@ async def check() -> None:
     assert status == 200 and health["service"] == "oc-architecture"
     assert health["architecture_digest"].startswith("sha256:")
 
-    script = "\n".join((
-        "import sys",
-        "from oc_app.hosts.architecture.main import options_from_environment",
-        "assert 'oc_app.bootstrap.services' not in sys.modules",
-        "assert 'oc_app.bootstrap.application' not in sys.modules",
-    ))
+    script = """\
+import sys
+from oc_app.hosts.architecture.main import options_from_environment
+assert 'oc_app.bootstrap.services' not in sys.modules
+assert 'oc_app.bootstrap.application' not in sys.modules
+"""
     environment = dict(os.environ)
     environment["OC_ARCHITECTURE_ALLOW_ANONYMOUS"] = "1"
-    subprocess.run([sys.executable, "-c", script], check=True, env=environment)
+    await asyncio.to_thread(
+        subprocess.run,
+        [sys.executable, "-c", script],
+        check=True,
+        env=environment,
+    )
 
     compose = yaml.safe_load(
         (Path(__file__).resolve().parents[2] / "ops/compose/stack.yml").read_text(

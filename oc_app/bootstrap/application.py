@@ -2,23 +2,24 @@
 
 from contexture import Contexture, Resource
 
-from .runtime import OcApplicationRuntime
+from ..capabilities.account import AccountRole
+from ..capabilities.audit import AuditRole
 from ..capabilities.commands import PROMPTS as COMMAND_PROMPTS
 from ..capabilities.commands import CommandsRole
-from ..capabilities.project import ProjectRole
-from ..capabilities.project_intent import ProjectIntentRole
-from ..capabilities.infrastructure import InfrastructureRole
-from ..capabilities.team import Team
-from ..capabilities.notebook import NotebookRole
-from ..capabilities.account import AccountRole
-from ..capabilities.schedule import ScheduleRole
-from ..capabilities.resident import ResidentRole
-from ..capabilities.audit import AuditRole
-from ..capabilities.project_adoption import ProjectAdoptionRole
 from ..capabilities.hands import HandsRole
-from ..capabilities.work import WorkRole
 from ..capabilities.information import InformationRole
+from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.message import MessageRole
+from ..capabilities.notebook import NotebookRole
+from ..capabilities.project import ProjectRole
+from ..capabilities.project_adoption import ProjectAdoptionRole
+from ..capabilities.project_intent import ProjectIntentRole
+from ..capabilities.resident import ResidentRole
+from ..capabilities.schedule import ScheduleRole
+from ..capabilities.team import Team
+from ..capabilities.work import WorkRole
+from .presentation import RUNTIME_PRESENTATION
+from .runtime import OcApplicationRuntime
 
 
 class ProjectIndexResource(Resource):
@@ -41,9 +42,29 @@ class ResidentManifestResource(Resource):
 # Commands are an ordinary root: a person still has the named Prompt door, and
 # an Agent may open the same procedure after telling the person (see
 # `CommandsRole`).
-app = Contexture(name="one-creator", roots=(ProjectRole, ProjectIntentRole, ProjectAdoptionRole, WorkRole, HandsRole, InfrastructureRole, Team, InformationRole, MessageRole, NotebookRole, AccountRole, ResidentRole, ScheduleRole, AuditRole, CommandsRole),
-                 channels=OcApplicationRuntime,
-                 prompts=COMMAND_PROMPTS,
-                 resources=(ProjectIndexResource, ResidentManifestResource))
+app = Contexture(
+    name="one-creator",
+    roots=(
+        ProjectRole,
+        ProjectIntentRole,
+        ProjectAdoptionRole,
+        WorkRole,
+        HandsRole,
+        InfrastructureRole,
+        Team,
+        InformationRole,
+        MessageRole,
+        NotebookRole,
+        AccountRole,
+        ResidentRole,
+        ScheduleRole,
+        AuditRole,
+        CommandsRole,
+    ),
+    channels=OcApplicationRuntime,
+    prompts=COMMAND_PROMPTS,
+    resources=(ProjectIndexResource, ResidentManifestResource),
+    presentation=RUNTIME_PRESENTATION,
+)
 
 __all__ = ["app"]

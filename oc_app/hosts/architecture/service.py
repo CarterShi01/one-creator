@@ -83,7 +83,11 @@ class ArchitectureHost:
         return None
 
 
-def build_architecture_host(options: Any) -> ArchitectureHost:
+def build_architecture_host(
+    options: Any,
+    *,
+    locale: str | None = None,
+) -> ArchitectureHost:
     """Compile one independent Index and mount it on its own MCP application."""
 
     if options.transport != "streamable-http":
@@ -91,7 +95,7 @@ def build_architecture_host(options: Any) -> ArchitectureHost:
     if options.path != "/architecture/mcp":
         raise ValueError("Architecture Host path must be /architecture/mcp")
     compiled = compile_architecture()
-    server = compiled.server()
+    server = compiled.server(locale=locale)
     wire = server.build(auth=options.auth)
     transport = options.transport_kwargs()
     transport.pop("port", None)

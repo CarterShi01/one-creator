@@ -9,6 +9,7 @@ from contexture.server import compile_disclosure_application
 
 from .business_roles import OneCreatorBusiness
 from .prompts import BrainPrompt
+from .presentation import ARCHITECTURE_PRESENTATION
 from .roles import OneCreatorSystem
 from .validation import validate_architecture
 
@@ -17,6 +18,7 @@ app = Contexture(
     name="one-creator-architecture",
     roots=(OneCreatorSystem, OneCreatorBusiness),
     prompts=(BrainPrompt,),
+    presentation=ARCHITECTURE_PRESENTATION,
 )
 
 

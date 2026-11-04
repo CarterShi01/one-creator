@@ -4,7 +4,7 @@ title: "Contexture MCP 接口"
 status: current
 summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-11-04"
 owns: [mcp]
 ---
 
@@ -48,7 +48,22 @@ Binding，无法执行。其 discover 根是 `one-creator-system` 与 `one-creat
 authority seam，后者给 Agent 一份真实 Runtime 业务域的只读导航，但不把 Runtime Role 或 Binding 混入
 Architecture Index。
 
-## 3. 编译与调用
+## 3. 展示语言与稳定身份
+
+Runtime 与 Architecture MCP 的默认展示语言是 `zh-CN`。Runtime 可通过
+`OC_MCP_LOCALE` 选择语言；Architecture 优先读取
+`OC_ARCHITECTURE_MCP_LOCALE`，未配置时继承 `OC_MCP_LOCALE`。当前 OC
+语言包提供 `zh-CN` 与 `en`，因此 `en-US` 等区域变体会回退到 `en`，未知
+语言则回退到 `zh-CN`。语言在 Server 构建时确定，一个 MCP session 内不会
+切换。
+
+语言包只控制 Server 标题、固定网关标题，以及由稳定 ref 定位的业务 Module
+路由标题和描述。`contexture_*`、Module `name`、canonical `ref`、Tool Schema、
+读写分类与 instructions 都不随语言变化；所以切换语言不会破坏 Agent 调用、
+权限、遥测或已保存的 ref。普通 MCP 初始化没有可移植的 locale 协商字段，
+具体 Host 若提供 locale，可在创建 Server 前映射到同一个 Contexture 接口。
+
+## 4. 编译与调用
 
 `oc_app.bootstrap.application.app` 登记所有根 Role 和 `OcApplicationRuntime`；`compile_application` 在 Host
 构建时解析一次。调用时 Contexture 从 path 找到 Capability 实例、校验输入、注入 Runtime，并在 principal
@@ -68,7 +83,7 @@ Runtime 根 `message` 以 `list-messages/get-message/mark-message-read/snooze-me
 暴露 principal Inbox。Tool 只调用 `MessageApplication`，不访问 Repository、Assistant 或 Session Provider。连接 MCP
 不会预读 Inbox；更不会唤醒、创建或向闲置 Session 推送 Message。
 
-## 4. 认证与披露
+## 5. 认证与披露
 
 streamable-http MCP 使用 Bearer 认证。Contexture 控制“当前披露哪些描述”，owner Module 控制“当前
 身份能否读取或修改对象”。read-only 网关不能调用写 Tool；bootstrap credential 不能进入 `/mcp`。
@@ -79,7 +94,7 @@ Runtime Hand credential 必须同时是 `credential_kind=hand` 和 `oc:mcp`；Ar
 Provider，进入业务根则看到业务域摘要和代表性 Runtime ref。健康、连接、队列和实例留在 owner Module、
 provider 或专业诊断接口。
 
-## 5. 验证与索引
+## 6. 验证与索引
 
 `uv run contexture check` 验证应用可编译；`contexture list/inspect` 检查树形接口；能力 manifest 编译器
 验证 Distribution 的公开面。[MCP Role 全局图谱](mcp-role-map.md)列出两个 MCP 从 gateway、root Role 到

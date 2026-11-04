@@ -40,7 +40,13 @@ def main() -> None:
     runtime.check()  # read-only check, never init/upgrade on the Architecture mount
     options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
-    application = build_architecture_host(options)
+    application = build_architecture_host(
+        options,
+        locale=os.environ.get(
+            "OC_ARCHITECTURE_MCP_LOCALE",
+            os.environ.get("OC_MCP_LOCALE", "zh-CN"),
+        ),
+    )
     import uvicorn
     uvicorn.run(
         application,

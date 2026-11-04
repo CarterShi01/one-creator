@@ -44,7 +44,12 @@ def main() -> None:
     runtime.check()
     options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
-    application = build_service_host(options, storage_catalog=catalog, sql_runtime=runtime)
+    application = build_service_host(
+        options,
+        storage_catalog=catalog,
+        sql_runtime=runtime,
+        locale=os.environ.get("OC_MCP_LOCALE", "zh-CN"),
+    )
     import uvicorn
     uvicorn.run(
         application,

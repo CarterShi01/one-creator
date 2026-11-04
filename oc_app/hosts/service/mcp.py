@@ -39,11 +39,17 @@ def _principal_surface_ceiling(principal: Principal | None) -> SurfaceSelection:
     return SurfaceSelection.only(selectors)
 
 
-def build_mcp_surface(compiled: Any, options: ContextureOptions) -> McpSurface:
+def build_mcp_surface(
+    compiled: Any,
+    options: ContextureOptions,
+    *,
+    locale: str | None = None,
+) -> McpSurface:
     # One canonical OC Index serves all Hermes instances. Each client may
     # attenuate the exact capability surfaces it can see through
     # Contexture-Select, including individually promoted deep profiles.
     server = compiled.server(
+        locale=locale,
         surface_selector=HeaderSurfaceSelector(ceiling=_principal_surface_ceiling)
     )
     wire = server.build(auth=options.auth)
@@ -56,4 +62,4 @@ def build_mcp_surface(compiled: Any, options: ContextureOptions) -> McpSurface:
     )
 
 
-__all__ = ["McpSurface", "build_mcp_surface", "_principal_surface_ceiling"]
+__all__ = ["McpSurface", "_principal_surface_ceiling", "build_mcp_surface"]
