@@ -25,24 +25,24 @@ actions:
   - { id: message.snooze, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
   - { id: message.acknowledge, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/acknowledge", authority: message, risk: medium, migration: migrate }
 
-  - { id: cron.create, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.update, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.run, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
-  - { id: cron.enable, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.disable, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.delete, surface: automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+  - { id: cron.create, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.update, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.run, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
+  - { id: cron.enable, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.disable, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
+  - { id: cron.delete, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }
 
   - { id: project.documents.policy-update, surface: space.project.content, kind: write, method: POST, endpoint: "/api/projects/{project}/documents/policy", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.write, surface: space.project.content, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/write", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.append, surface: space.project.content, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/append", authority: project-module, risk: high, migration: migrate }
   - { id: project.knowledge-decision, surface: space.project.content, kind: write, method: POST, endpoint: "/api/projects/{project}/knowledge/promotions/{promotionId}/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: space.project.work, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks", authority: project-task-module, risk: high, migration: migrate }
-  - { id: project.automation-set, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/automation", authority: runtime-center, risk: high, migration: migrate }
-  - { id: project.workspace-select, surface: workbench.center, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: project-workspace, risk: high, migration: migrate }
+  - { id: project.automation-set, surface: agent.automation.projects, kind: write, method: PUT, endpoint: "/api/projects/{project}/automation", authority: runtime-center, risk: high, migration: migrate }
+  - { id: project.workspace-select, surface: agent.automation.projects, kind: write, method: PUT, endpoint: "/api/projects/{project}/workspace", authority: project-workspace, risk: high, migration: migrate }
 
-  - { id: runtime.runner-create, surface: workbench.center, kind: write, method: POST, endpoint: /api/runtime/runners, authority: runtime-center, risk: high, migration: migrate }
-  - { id: runtime.runner-update, surface: workbench.center, kind: write, method: PATCH, endpoint: "/api/runtime/runners/{runnerRef}", authority: runtime-center, risk: high, migration: migrate }
-  - { id: runtime.session-archive, surface: workbench.center, kind: write, method: POST, endpoint: "/api/runtime/sessions/{sessionRef}/archive", authority: runtime-center, risk: high, migration: migrate }
+  - { id: runtime.runner-create, surface: agent.automation.projects, kind: write, method: POST, endpoint: /api/runtime/runners, authority: runtime-center, risk: high, migration: migrate }
+  - { id: runtime.runner-update, surface: agent.automation.projects, kind: write, method: PATCH, endpoint: "/api/runtime/runners/{runnerRef}", authority: runtime-center, risk: high, migration: migrate }
+  - { id: runtime.session-archive, surface: agent.runtime, kind: write, method: POST, endpoint: "/api/runtime/sessions/{sessionRef}/archive", authority: runtime-center, risk: high, migration: migrate }
   - { id: task.session-create, surface: space.project.work, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions", authority: task-session, risk: high, migration: migrate }
   - { id: task.session-attach, surface: space.project.work, kind: write, method: POST, endpoint: "/api/projects/{project}/tasks/{taskId}/sessions/attach", authority: task-session, risk: high, migration: migrate }
   - { id: task.session-activate, surface: space.project.work, kind: write, method: POST, endpoint: "/api/task-session-bindings/{bindingId}/activate", authority: task-session, risk: high, migration: migrate }
@@ -77,9 +77,9 @@ actions:
   - { id: ui.select-object, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
   - { id: ui.apply-filter, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
   - { id: ui.reveal-evidence, surface: shared.evidence, kind: platform, method: OPEN_OR_COPY, endpoint: external-or-clipboard, authority: platform-bridge, risk: medium, migration: migrate }
-  - { id: provider.open, surface: workbench.execution, kind: provider, method: NAVIGATE, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
-  - { id: provider.reload, surface: workbench.execution, kind: provider, method: RELOAD, endpoint: omnigent, authority: omnigent, risk: low, migration: provider }
-  - { id: provider.open-external, surface: workbench.execution, kind: provider, method: OPEN_EXTERNAL, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
+  - { id: provider.open, surface: agent.execution, kind: provider, method: NAVIGATE, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
+  - { id: provider.reload, surface: agent.execution, kind: provider, method: RELOAD, endpoint: omnigent, authority: omnigent, risk: low, migration: provider }
+  - { id: provider.open-external, surface: agent.execution, kind: provider, method: OPEN_EXTERNAL, endpoint: omnigent, authority: omnigent, risk: medium, migration: provider }
 
 invariants:
   - "Every server write continues to call the existing Panel/OC App contract; Next creates no write authority."

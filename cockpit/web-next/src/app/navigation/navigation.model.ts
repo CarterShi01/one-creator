@@ -3,7 +3,7 @@ import type { NavigationIconName } from "@/ui/enterprise";
 import type { HomeComponentId } from "@oc/contract/home";
 import { WORKSPACE_HOME_PATH } from "@/platform/product-entry";
 
-export type DomainId = "today" | "chat" | "automation" | "workbench" | "space" | "system";
+export type DomainId = "today" | "chat" | "agent" | "space" | "system";
 
 export interface NavigationNode {
   readonly id: string;
@@ -22,10 +22,10 @@ export interface NavigationBranch extends NavigationNode {
 export const navigationBranches: readonly NavigationBranch[] = [
   { id: "today", label: "消息", href: WORKSPACE_HOME_PATH, icon: "today", component: "work", children: [] },
   { id: "chat", label: "聊天", href: "/cockpit?v=chat", icon: "chat", component: "work", children: [] },
-  { id: "automation", label: "自动化", href: "/cockpit?v=automation", icon: "automation", component: "work", children: [] },
-  { id: "workbench", label: "工作台", href: "/cockpit?v=workbench", icon: "workbench", component: "work", children: [
-    { id: "center", label: "运行中心", href: "/cockpit?v=workbench" },
-    { id: "execution", label: "执行现场", href: "/cockpit?v=workbench&workbench=execution" },
+  { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
+    { id: "agent-runtime", label: "运行中心", href: "/cockpit?v=agent" },
+    { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent&agent_view=connections" },
+    { id: "agent-automation", label: "自动化", href: "/cockpit?v=agent&agent_view=automation" },
   ] },
   { id: "space", label: "空间", href: "/cockpit?v=map&kind=projects", icon: "space", children: [
     { id: "projects", label: "项目", href: "/cockpit?v=map&kind=projects", component: "projects" },
@@ -38,8 +38,8 @@ export const navigationBranches: readonly NavigationBranch[] = [
     { id: "notebook", label: "笔记", href: "/cockpit?v=notebook&notebook=source", component: "projects" },
     { id: "architecture", label: "架构", href: "/cockpit?v=map&kind=architecture", component: "projects" },
   ] },
-  { id: "system", label: "系统", href: "/cockpit?v=onboarding", icon: "system", children: [
-    { id: "connections", label: "接入与权限", href: "/cockpit?v=onboarding" },
+  { id: "system", label: "系统", href: "/cockpit?v=onboarding&connection_view=programs", icon: "system", children: [
+    { id: "connections", label: "接入与权限", href: "/cockpit?v=onboarding&connection_view=programs" },
     { id: "integrations", label: "信息集成", href: "/cockpit?v=onboarding&system=integrations" },
     { id: "health", label: "健康", href: "/cockpit?v=onboarding&system=health" },
     { id: "infrastructure", label: "基础设施", href: "/cockpit?v=onboarding&system=infra" },
@@ -66,8 +66,7 @@ export function navigationBranchesFor(enabledComponents: ReadonlySet<HomeCompone
 }
 
 export function componentForSurface(surfaceId: string): HomeComponentId {
-  if (surfaceId === "today.attention" || surfaceId === "chat.conversation"
-      || surfaceId === "automation.schedules" || surfaceId.startsWith("workbench.")) return "work";
+  if (surfaceId === "today.attention" || surfaceId === "chat.conversation" || surfaceId.startsWith("agent.")) return "work";
   if (surfaceId.startsWith("space.team.")) return "expert_teams";
   if (surfaceId === "space.projects.index" || surfaceId.startsWith("space.project.")
       || surfaceId === "notebook" || surfaceId === "space.architecture") return "projects";
@@ -78,7 +77,7 @@ export function activeDomain(route: RouteSnapshot): DomainId {
   if (!route.params.v) return "today";
   if (route.params.v === "map" || route.params.v === "notebook") return "space";
   if (route.params.v === "onboarding") return "system";
-  if (route.params.v === "chat" || route.params.v === "automation" || route.params.v === "workbench") return route.params.v;
+  if (route.params.v === "chat" || route.params.v === "agent") return route.params.v;
   return "today";
 }
 
@@ -88,6 +87,7 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   if (target === currentSurfaceId) return true;
   if (item.id === "notebook" && currentSurfaceId === "notebook") return true;
   if (item.id === "team-roles" && currentSurfaceId === "space.team.object") return true;
+  if (item.id === "agent-automation" && currentSurfaceId.startsWith("agent.automation.")) return true;
   return item.id === "projects" && currentSurfaceId.startsWith("space.project.");
 }
 

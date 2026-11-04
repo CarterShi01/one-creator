@@ -16,7 +16,7 @@ import { PRODUCT_NAME } from "@/platform/product-entry";
 import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
-const M9WorkbenchSurface = lazy(() => import("@/surfaces/workbench").then((module) => ({ default: module.M9WorkbenchSurface })));
+const AgentSurface = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentSurface })));
 
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -98,12 +98,12 @@ function SurfaceWorkspace({ route, active, enabledComponents }: {
   const isNotebook = surface.surfaceId === "notebook";
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
   const isM6 = isToday || isNotebook || isM6System;
-  const isM7Assistant = surface.surfaceId === "chat.conversation" || surface.surfaceId === "automation.schedules";
+  const isM7Assistant = surface.surfaceId === "chat.conversation";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
-  const isM9Workbench = surface.surfaceId.startsWith("workbench.");
-  return <div className={`oc-next-surface${isM9Workbench ? " oc-next-surface--workbench" : ""}`}>
-    <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isM9Workbench ? "M9" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isM9Workbench ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>WORKBENCH</span><h1>正在载入工作台</h1><p>现场与 Agent 工作区只在进入工作台时载入。</p></section>}><M9WorkbenchSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isNotebook ? <NotebookSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
+  const isAgent = surface.surfaceId.startsWith("agent.");
+  return <div className={`oc-next-surface${isAgent ? " oc-next-surface--workbench" : ""}`}>
+    <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isM7Assistant ? "M7" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
+    {isAgent ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>AGENT</span><h1>正在载入 Agent 中心</h1><p>现场、连接与自动化会在同一个产品域中汇合。</p></section>}><AgentSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM7Assistant ? <M7AssistantSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isNotebook ? <NotebookSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
       title={title}
       reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。"
     />}
@@ -130,7 +130,7 @@ function MobileSheet({ label, onClose, children }: { readonly label: string; rea
 }
 
 function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly branches: readonly NavigationBranch[]; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
-  const primary = branches.filter((item) => ["today", "chat", "automation", "workbench"].includes(item.id));
+  const primary = branches.filter((item) => ["today", "chat", "agent"].includes(item.id));
   return <nav className="oc-next-mobile-nav" aria-label="手机主要导航" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, 1fr)` }}>
     {primary.map((item) => <AppLink key={item.id} href={item.href} current={item.id === active}><span>{item.label.slice(0, 1)}</span><small>{item.label}</small></AppLink>)}
     <button ref={moreButtonRef} type="button" aria-current={active === "space" || active === "system" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={moreOpen} onClick={onOpenMore}><span>•••</span><small>更多</small></button>

@@ -55,7 +55,7 @@ export function MobileSessionLauncher({ onChat }: { readonly onChat: () => void 
       setPending({
         ref: receipt.site_ref, kind: "session",
         label: `${receipt.context.project} · ${agents.find((row) => row.ref === receipt.context.agent_ref)?.name ?? "Codex"}`,
-        legacyHref: `/cockpit?v=workbench&workbench=execution&session=${encodeURIComponent(receipt.session.ref)}&project=${encodeURIComponent(receipt.context.project)}&entry=runtime.live`,
+        legacyHref: `/cockpit?v=agent&agent_view=execution&session=${encodeURIComponent(receipt.session.ref)}&project=${encodeURIComponent(receipt.context.project)}&entry=agent.runtime`,
       });
       setOpen(false); onChat();
       void client.invalidateQueries({ queryKey: ["runtime", "center"] });
@@ -65,7 +65,7 @@ export function MobileSessionLauncher({ onChat }: { readonly onChat: () => void 
   const continueSession = (session: ActiveSessionView) => {
     setPending({
       ref: `session://omnigent/${session.ref}`, kind: "session", label: sessionLabel(session),
-      legacyHref: `/cockpit?v=workbench&workbench=execution&session=${encodeURIComponent(session.ref)}${session.context.project ? `&project=${encodeURIComponent(session.context.project)}` : ""}&entry=runtime.live`,
+      legacyHref: `/cockpit?v=agent&agent_view=execution&session=${encodeURIComponent(session.ref)}${session.context.project ? `&project=${encodeURIComponent(session.context.project)}` : ""}&entry=agent.runtime`,
     });
     onChat();
   };

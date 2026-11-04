@@ -23,6 +23,8 @@ export { assistantApi, notebookAssistantApi, streamAssistantEvents } from "./ass
 export { assistantQueries } from "./assistant.queries";
 export { automationQueries } from "./resident.queries";
 export { residentApi } from "./resident.api";
+export { agentApi } from "./agent.api";
+export { agentQueries } from "./agent.queries";
 export type { AssistantCapabilities } from "./assistant.api";
 export { speechApi } from "./speech.api";
 export type { SpeechCapabilities, TranscriptResult } from "./speech.api";

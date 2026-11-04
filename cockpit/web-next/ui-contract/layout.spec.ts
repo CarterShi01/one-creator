@@ -359,13 +359,13 @@ test("object headers return to their semantic parent and preserve index context"
   await expect(project).toBeFocused();
 });
 
-test("Runtime Center and Infra expose stable level-three work modes", async ({ page }) => {
+test("Agent Center and Infra expose stable focused work modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=workbench");
-  const runtime = page.getByRole("navigation", { name: "运行中心工作视角" });
-  await expect(runtime.getByRole("link")).toHaveText(["全部现场", "自动化现场", "运行配置"]);
+  await page.goto("/cockpit?v=agent");
+  const runtime = page.getByRole("navigation", { name: "Agent 工作视角" });
+  await expect(runtime.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "自动化"]);
   await expect(runtime.locator("small")).toHaveCount(0);
-  await expect(runtime.getByRole("link", { name: /全部现场/ })).toHaveAttribute("aria-current", "page");
+  await expect(runtime.getByRole("link", { name: "运行中心" })).toHaveAttribute("aria-current", "page");
   const filters = page.locator(".oc-m9-session-filters > label");
   await expect(filters.nth(3)).toContainText("Workspace");
   await expect(filters.nth(4)).toContainText("项目");
@@ -378,8 +378,9 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await expect(page.getByLabel("项目").locator("option")).toHaveText(["全部项目", "未关联项目", "algorithm_practice"]);
   await expect(page.getByText("找到要继续的现场")).toHaveCount(0);
   await capture(page, "runtime-live-desktop");
-  await runtime.getByRole("link", { name: /运行配置/ }).click();
-  await expect(page.locator(".oc-m9-table-scroll")).toBeVisible();
+  await runtime.getByRole("link", { name: "自动化" }).click();
+  await expect(page.getByRole("navigation", { name: "自动化类型" }).getByRole("link")).toHaveText(["项目自动执行", "定时任务"]);
+  await expect(page.locator(".oc-m9-project-automation")).toBeVisible();
 
   await page.goto("/cockpit?v=onboarding&system=infra&axis=layer");
   const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
@@ -389,21 +390,22 @@ test("Runtime Center and Infra expose stable level-three work modes", async ({ p
   await capture(page, "infra-topology-desktop");
 });
 
-test("System Connections separates operational status, onboarding, program access and diagnosis", async ({ page }) => {
+test("Agent owns connections while System keeps access and diagnosis", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=onboarding");
+  await page.goto("/cockpit?v=agent&agent_view=connections");
+  await expect(page.getByRole("region", { name: "Agent 状态轨道" })).toBeVisible();
+  await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
+  await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
+  await expect(page.getByText("Agent 无法自动接入时", { exact: true })).toBeVisible();
+
+  await page.goto("/cockpit?v=onboarding&connection_view=programs");
   const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
-  await expect(connections.getByRole("link")).toHaveText(["机器与 Agent", "接入新机器", "程序访问", "外部工具", "成员与权限"]);
+  await expect(connections.getByRole("link")).toHaveText(["程序访问", "外部工具", "成员与权限"]);
   await expect(connections.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
     "href", "/cockpit?v=onboarding&connection_view=members",
   );
-  await expect(page.getByRole("table", { name: "机器与 Agent 状态" })).toBeVisible();
-  await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
-
-  await connections.getByRole("link", { name: "接入新机器" }).click();
-  await expect(page.getByRole("heading", { name: "给 Agent 发一句话" })).toBeVisible();
-  await expect(page.getByText("其他安装方式", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cockpit?v=onboarding&connection_view=programs");

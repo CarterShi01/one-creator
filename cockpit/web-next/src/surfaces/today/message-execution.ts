@@ -11,7 +11,7 @@ export function messageExecutionHref(message: Message): string | null {
   const task = /^kanban:\/\/([A-Za-z0-9][A-Za-z0-9._~-]*)\/_work\/([1-9][0-9]*)$/.exec(tasks[0] ?? "");
   const sessionId = session?.[1], project = task?.[1], taskId = task?.[2];
   if (!sessionId || !project || !taskId) return null;
-  const params = new URLSearchParams({ v: "workbench", workbench: "execution",
+  const params = new URLSearchParams({ v: "agent", agent_view: "execution",
     session: sessionId, project, task: taskId, entry: "today" });
   return `/cockpit?${params}`;
 }

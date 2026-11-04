@@ -18,9 +18,11 @@ export interface SurfaceDefinition {
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
   ["chat.conversation", "F8-conversation", ["v", "assistant_session", "assistant_target"]],
-  ["automation.schedules", "F3-index-reader", ["v", "job"]],
-  ["workbench.center", "F5-dense-operations", ["v", "workbench", "runtime_view", "runtime_resource"]],
-  ["workbench.execution", "F9-embedded-workbench", ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]],
+  ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
+  ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
+  ["agent.automation.projects", "F5-dense-operations", ["v", "agent_view", "automation_view", "project"]],
+  ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "automation_view", "job"]],
+  ["agent.execution", "F9-embedded-workbench", ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"]],
   ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
   ["space.project.intent-extension", "F4-hierarchy-browser", ["v", "kind", "obj", "extension", "intent"]],
@@ -47,7 +49,7 @@ export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id,
   id,
   floorplan,
   routeParams,
-  migration: id === "workbench.execution" ? "provider" : "migrate",
+  migration: id === "agent.execution" ? "provider" : "migrate",
   support: supportBySurface[id] ?? "pending",
 }));
 
@@ -70,8 +72,12 @@ function surfaceId(route: RouteSnapshot): string {
   const p = route.params;
   if (!p.v) return "today.attention";
   if (p.v === "chat") return "chat.conversation";
-  if (p.v === "automation") return "automation.schedules";
-  if (p.v === "workbench") return p.workbench === "execution" ? "workbench.execution" : "workbench.center";
+  if (p.v === "agent") {
+    if (p.agent_view === "connections") return "agent.connections";
+    if (p.agent_view === "automation") return p.automation_view === "schedules" ? "agent.automation.schedules" : "agent.automation.projects";
+    if (p.agent_view === "execution") return "agent.execution";
+    return "agent.runtime";
+  }
   if (p.v === "notebook") return "notebook";
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
@@ -118,12 +124,12 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
+  const context = (["v", "agent_view", "automation_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "project", "job", "task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
-  const support = id === "workbench.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;
+  const support = id === "agent.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;
   return {
     surfaceId: id,
     floorplan: definition.floorplan,

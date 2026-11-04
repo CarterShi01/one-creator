@@ -83,6 +83,11 @@ export const queryKeys = {
     runs: (id: string) => ["automation", "job", id, "runs"] as const,
     output: (id: string, filename: string) => ["automation", "job", id, "run", filename] as const,
   },
+  agent: {
+    all: ["agent"] as const,
+    center: () => ["agent", "center"] as const,
+    centerPages: () => ["agent", "center", "pages"] as const,
+  },
   operations: {
     all: ["operations"] as const,
     teamTree: () => ["operations", "team-tree"] as const,

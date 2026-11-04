@@ -33,39 +33,63 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: automation.schedules
-    title: 自动化
-    canonical_route: "/?v=automation"
-    legacy_match: "v=assistant&assistant=automation|v=cron"
-    route_params: [v, job]
-    floorplan: F3-index-reader
-    reads: [automation, cron.job, cron.runs, cron.output]
-    actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
+  - id: agent.runtime
+    title: Agent / 运行中心
+    canonical_route: "/?v=agent"
+    legacy_match: "v=workbench|v=runtime-center"
+    route_params: [v, agent_view]
+    floorplan: F5-dense-operations
+    reads: [agent-center, runtime.workspaces]
+    actions: [runtime.session-archive]
+    priority: 40
+    migration: migrate
+    status: complete
+
+  - id: agent.connections
+    title: Agent / Agent 与连接
+    canonical_route: "/?v=agent&agent_view=connections"
+    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add"
+    route_params: [v, agent_view, agent]
+    floorplan: F5-dense-operations
+    reads: [agent-center, runtime.onboarding]
+    actions: [ui.select-object]
     priority: 41
     migration: migrate
     status: complete
 
-  - id: workbench.center
-    title: 工作台 / 运行中心
-    canonical_route: "/?v=workbench&workbench=center"
-    legacy_match: "v=workbench&workbench=center|v=runtime-center"
-    route_params: [v, workbench, runtime_view, runtime_resource]
+  - id: agent.automation.projects
+    title: Agent / 自动化 / 项目自动执行
+    canonical_route: "/?v=agent&agent_view=automation"
+    legacy_match: "v=workbench&runtime_view=schedules"
+    route_params: [v, agent_view, automation_view, project]
     floorplan: F5-dense-operations
-    reads: [runtime-center, runtime.workspaces]
-    actions: [runtime.runner-create, runtime.runner-update, runtime.session-archive, project.workspace-select, project.automation-set]
-    priority: 50
+    reads: [agent-center, runtime.workspaces]
+    actions: [runtime.runner-create, runtime.runner-update, project.workspace-select, project.automation-set]
+    priority: 42
     migration: migrate
     status: complete
 
-  - id: workbench.execution
-    title: 工作台 / 执行现场
-    canonical_route: "/?v=workbench&workbench=execution"
+  - id: agent.automation.schedules
+    title: Agent / 自动化 / 定时任务
+    canonical_route: "/?v=agent&agent_view=automation&automation_view=schedules"
+    legacy_match: "v=automation|v=assistant&assistant=automation|v=cron"
+    route_params: [v, agent_view, automation_view, job]
+    floorplan: F3-index-reader
+    reads: [automation, cron.job, cron.runs, cron.output]
+    actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
+    priority: 43
+    migration: migrate
+    status: complete
+
+  - id: agent.execution
+    title: Agent / 执行现场
+    canonical_route: "/?v=agent&agent_view=execution"
     legacy_match: "v=workbench&workbench=execution|v=runtime"
-    route_params: [v, workbench, session, project, task, origin, lane, entry]
+    route_params: [v, agent_view, session, project, task, origin, lane, entry]
     floorplan: F9-embedded-workbench
     reads: [provider.omnigent]
     actions: [provider.open, provider.reload, provider.open-external]
-    priority: 51
+    priority: 44
     migration: provider
     status: complete
 

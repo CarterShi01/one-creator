@@ -9,7 +9,7 @@ import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
-import { ConnectionDiagnostics, MachineConnections, MachineOnboarding } from "./machine-onboarding";
+import { ConnectionDiagnostics } from "./machine-onboarding";
 import { InformationConnections } from "../assistant/information-connections";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
@@ -54,19 +54,16 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const access = useQuery(systemQueries.myAccess());
   const canManageAccounts = access.data?.capabilities.includes("account.manage")
     ?? principal.data?.principal?.permissions?.includes("account.manage") === true;
-  const view = route.params.connection_view === "add" ? "add" : route.params.connection_view === "programs" ? "programs" : route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "machines";
+  const view = route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "programs";
   const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
-    { id: "machines", label: "机器与 Agent", href: systemHref("connections") },
-    { id: "add", label: "接入新机器", href: systemHref("connections", { key: "connection_view", value: "add" }) },
     { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
     { id: "external-tools", label: "外部工具", href: systemHref("connections", { key: "connection_view", value: "external-tools" }) },
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
   ]} />;
   if (view === "members") return canManageAccounts ? <MembersSurface navigation={navigation} /> : <section className="oc-m6-system-state" role="alert"><h1>无法管理成员与权限</h1><p>当前账号没有 account.manage 权限。</p></section>;
-  if (view === "add") return <MachineOnboarding onNavigate={onNavigate} navigation={navigation} />;
   if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
   if (view === "external-tools") return <ExternalToolsSurface navigation={navigation} />;
-  return <MachineConnections onNavigate={onNavigate} navigation={navigation} />;
+  return canManageAccounts ? <MembersSurface navigation={navigation} /> : <ProgramAccessSurface navigation={navigation} />;
 }
 
 const tenantRoleLabels: Record<TenantRole, string> = {

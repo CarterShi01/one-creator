@@ -1,24 +1,22 @@
 import {
-  AutomationIcon,
   BarsIcon,
   BookOpenIcon,
   CogIcon,
   CommentsIcon,
   CubesIcon,
   HomeAltIcon,
+  RobotIcon,
   SignOutAltIcon,
-  TasksIcon,
   UserCircleIcon,
   WifiIcon,
 } from "@patternfly/react-icons";
 
-export type NavigationIconName = "today" | "chat" | "automation" | "workbench" | "space" | "notebook" | "system" | "menu" | "account" | "logout" | "online";
+export type NavigationIconName = "today" | "chat" | "agent" | "space" | "notebook" | "system" | "menu" | "account" | "logout" | "online";
 
 const icons = {
   today: HomeAltIcon,
   chat: CommentsIcon,
-  automation: AutomationIcon,
-  workbench: TasksIcon,
+  agent: RobotIcon,
   space: CubesIcon,
   notebook: BookOpenIcon,
   system: CogIcon,

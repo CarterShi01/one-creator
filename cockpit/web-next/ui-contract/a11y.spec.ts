@@ -31,13 +31,12 @@ for (const viewport of [
     { name: "M5 project DAG", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305", readyText: "执行 TASK #305 · 最终集成" },
     { name: "Project Content", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "项目资料" },
     { name: "Notebook", path: "/cockpit?v=notebook&notebook=source", readyText: "人的笔记" },
-    { name: "M6 connections", path: "/cockpit?v=onboarding", readyText: "机器与 Agent" },
-    { name: "M6 machine onboarding", path: "/cockpit?v=onboarding&connection_view=add", readyText: "给 Agent 发一句话" },
+    { name: "Agent connections", path: "/cockpit?v=agent&agent_view=connections", readyText: "Agent 与连接" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },
     { name: "M6 connection diagnosis", path: "/cockpit?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "M7 Chat", path: "/cockpit?v=chat&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
-    { name: "M7 Automation", path: "/cockpit?v=automation", readyText: "每日复盘" },
+    { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "定时自动化" },
     { name: "M8 Team directory", path: "/cockpit?v=map&kind=team", readyText: "2 / 2 Roles" },
     { name: "M8 Team Build", path: "/cockpit?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
@@ -46,8 +45,9 @@ for (const viewport of [
     { name: "M8 Team Object", path: "/cockpit?v=map&kind=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
     { name: "M8 Infra", path: "/cockpit?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/cockpit?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
-    { name: "M9 Runtime Center", path: "/cockpit?v=workbench&runtime_resource=runner-main", readyText: "Primary Runner" },
-    { name: "M9 Execution", path: "/cockpit?v=workbench&workbench=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "algorithm_practice · Task #305" },
+    { name: "Agent Runtime Center", path: "/cockpit?v=agent", readyText: "DP 状态定义现场" },
+    { name: "Agent project automation", path: "/cockpit?v=agent&agent_view=automation&project=algorithm_practice", readyText: "项目自动执行" },
+    { name: "Agent Execution", path: "/cockpit?v=agent&agent_view=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "algorithm_practice · Task #305" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -65,9 +65,9 @@ for (const viewport of [
   }
 }
 
-test("Workbench start dialog has no critical or serious axe violations", async ({ page }) => {
+test("Agent Runtime Center start dialog has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto("/cockpit?v=workbench");
+  await page.goto("/cockpit?v=agent");
   await page.getByRole("button", { name: "开始新工作" }).click();
   await expect(page.getByRole("dialog", { name: "开始新工作" })).toBeVisible();
   await page.addScriptTag({ content: axe.source });

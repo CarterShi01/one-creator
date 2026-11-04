@@ -73,7 +73,7 @@ test("mobile recordings normalize to bounded mono 16kHz PCM WAV", () => {
 
 test("Provider handoff hints are scoped, expire and never authorize an external return", () => {
   const now = 1_000_000;
-  const row = { principalId: "alice", providerOrigin: "https://studio.example/", at: now, href: "/?v=workbench&workbench=execution&entry=system.connections" };
+  const row = { principalId: "alice", providerOrigin: "https://studio.example/", at: now, href: "/cockpit?v=agent&agent_view=execution&entry=agent.connections" };
   const raw = JSON.stringify(row);
   expect(handoffMatches(raw, "alice", row.providerOrigin, now)).toBe(true);
   expect(handoffMatches(raw, "bob", row.providerOrigin, now)).toBe(false);
@@ -83,7 +83,7 @@ test("Provider handoff hints are scoped, expire and never authorize an external 
   expect(readProviderHandoff(raw, now - 1, HANDOFF_TTL_MS)).toBeNull();
   for (const malformed of [null, "broken", "123", "{}", JSON.stringify({ ...row, at: "now" })]) expect(readProviderHandoff(malformed, now, HANDOFF_TTL_MS)).toBeNull();
   expect(safeExecutionReturn(row.href, "https://oc.example")).toBe(row.href);
-  for (const unsafe of ["https://evil.example/?v=workbench&workbench=execution", "//evil.example", "/api/oidc", "/?v=map"]) expect(safeExecutionReturn(unsafe, "https://oc.example")).toBe(EXECUTION_FALLBACK);
+  for (const unsafe of ["https://evil.example/?v=agent&agent_view=execution", "//evil.example", "/api/oidc", "/?v=map"]) expect(safeExecutionReturn(unsafe, "https://oc.example")).toBe(EXECUTION_FALLBACK);
   expect(canonicalizeRoute(row.href).href).toBe(row.href);
 });
 
@@ -106,9 +106,9 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(21);
+  expect(SURFACE_MANIFEST).toHaveLength(23);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
-  expect(resolveSurface("/?v=workbench&workbench=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
+  expect(resolveSurface("/?v=agent&agent_view=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
   const source = parseYaml(await readFile(manifestPath, "utf8")) as {
     surfaces: Array<{ id: string; floorplan: string; route_params: string[]; migration: string; status: string }>;
@@ -124,9 +124,11 @@ test("every product surface resolves to one same-origin handbook journey", () =>
   const expected = new Map<string, string>([
     ["today.attention", "06-daily-loop.html"],
     ["chat.conversation", "10-resident-assistant.html"],
-    ["automation.schedules", "10-resident-assistant.html"],
-    ["workbench.center", "08-interactive-work.html"],
-    ["workbench.execution", "08-interactive-work.html"],
+    ["agent.runtime", "08-interactive-work.html"],
+    ["agent.connections", "02-connect-machine.html"],
+    ["agent.automation.projects", "09-automatic-work.html"],
+    ["agent.automation.schedules", "09-automatic-work.html"],
+    ["agent.execution", "08-interactive-work.html"],
     ["space.projects.index", "04-project.html"],
     ["space.project.overview", "04-project.html"],
     ["space.project.intent-extension", "04-project.html"],
@@ -139,7 +141,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["space.team.object", "12-team.html"],
     ["space.architecture", "12-team.html"],
     ["notebook", "11-information-and-knowledge.html"],
-    ["system.connections", "02-connect-machine.html"],
+    ["system.connections", "14-owner-administration.html"],
     ["system.integrations", "11-information-and-knowledge.html"],
     ["system.health", "13-recovery.html"],
     ["system.infrastructure", "13-recovery.html"],
@@ -151,23 +153,23 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     expect(link.href, surface.id).toBe(`/handbook/${expected.get(surface.id)}`);
     expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
   }
-  expect(handbookLink("workbench.center", canonicalizeRoute("/?v=workbench&runtime_view=schedules").snapshot).href).toBe("/handbook/09-automatic-work.html");
+  expect(handbookLink("agent.automation.projects", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/09-automatic-work.html");
   expect(handbookLink("system.connections", canonicalizeRoute("/?v=onboarding&connection_view=members").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 
 test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=onboarding&system=integrations");
   expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.integrations");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=onboarding");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=onboarding&connection_view=add");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent&agent_view=connections");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent&agent_view=connections");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=onboarding&connection_view=members");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=programs");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health&health_view=connections");
-  expect(patchRoute("/?v=onboarding", { connection_view: "add" })).toEqual({ href: "/?v=onboarding&connection_view=add", history: "push" });
-  expect(patchRoute("/?v=onboarding", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
+  expect(patchRoute("/?v=agent", { agent_view: "connections" })).toEqual({ href: "/?v=agent&agent_view=connections", history: "replace" });
+  expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=map&kind=projects", { q: "agent" })).toEqual({
     href: "/?v=map&kind=projects&q=agent",
     history: "replace",
@@ -180,16 +182,16 @@ test("route patches apply the registered history policy", () => {
     "/?v=map&kind=projects&tag=goal&obj=project%3Afluency&q=algorithm",
   );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.live").href).toBe(
-    "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",
+    "/?v=agent&agent_view=execution&session=s-1&entry=agent.runtime",
   );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.automation").href).toBe(
-    "/?v=workbench&workbench=execution&session=s-1&entry=runtime.automation",
+    "/?v=agent&agent_view=execution&session=s-1&entry=agent.automation",
   );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=today").href).toBe(
-    "/?v=workbench&workbench=execution&session=s-1&entry=today",
+    "/?v=agent&agent_view=execution&session=s-1&entry=today",
   );
   expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=https://unsafe.example").href).toBe(
-    "/?v=workbench&workbench=execution&session=s-1",
+    "/?v=agent&agent_view=execution&session=s-1",
   );
 });
 

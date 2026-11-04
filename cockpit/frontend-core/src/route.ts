@@ -1,5 +1,5 @@
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_session", "assistant_target", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
+  "v", "assistant", "assistant_session", "assistant_target", "agent_view", "automation_view", "agent", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
@@ -10,7 +10,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
-  v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", job: "push", capability: "push", workbench: "replace", session: "push",
+  v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", agent_view: "replace", automation_view: "replace", agent: "push", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
@@ -51,7 +51,12 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   const v = params.v ?? "home";
   if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
   if (v === "chat") return ["v", "assistant_session", "assistant_target"];
-  if (v === "automation") return ["v", "job"];
+  if (v === "agent") {
+    if (params.agent_view === "execution") return ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"];
+    if (params.agent_view === "connections") return ["v", "agent_view", "agent"];
+    if (params.agent_view === "automation") return ["v", "agent_view", "automation_view", "project", "job"];
+    return ["v", "agent_view"];
+  }
   if (v === "workbench") {
     return params.workbench === "execution"
       ? ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]
@@ -81,7 +86,11 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     delete params.today_view;
   }
   if (params.v === "assistant") {
-    if (params.assistant === "automation") params.v = "automation";
+    if (params.assistant === "automation") {
+      params.v = "agent";
+      params.agent_view = "automation";
+      params.automation_view = "schedules";
+    }
     else if (params.assistant === "capabilities") {
       params.v = "onboarding";
       params.system = "integrations";
@@ -93,15 +102,21 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       params.v = "chat";
       break;
     case "cron":
-      params.v = "automation";
+      params.v = "agent";
+      params.agent_view = "automation";
+      params.automation_view = "schedules";
       break;
     case "runtime-center":
-      params.v = "workbench";
-      params.workbench = "center";
+      params.v = "agent";
+      if (params.runtime_resource) {
+        params.agent_view = "connections";
+        params.agent = params.runtime_resource;
+        delete params.runtime_resource;
+      }
       break;
     case "runtime":
-      params.v = "workbench";
-      params.workbench = "execution";
+      params.v = "agent";
+      params.agent_view = "execution";
       break;
     case "goals":
     case "projects":
@@ -122,6 +137,32 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       params.v = "onboarding";
       params.system = "health";
       break;
+  }
+  if (params.v === "automation") {
+    params.v = "agent";
+    params.agent_view = "automation";
+    params.automation_view = "schedules";
+  }
+  if (params.v === "workbench") {
+    params.v = "agent";
+    if (params.workbench === "execution") params.agent_view = "execution";
+    else if (params.runtime_view === "schedules") params.agent_view = "automation";
+    else if (params.runtime_view === "resources" || params.runtime_resource) {
+      params.agent_view = "connections";
+      if (params.runtime_resource) params.agent = params.runtime_resource;
+    }
+    delete params.workbench;
+    delete params.runtime_view;
+    delete params.runtime_resource;
+  }
+  if (params.v === "onboarding" && params.system === "connections") {
+    delete params.system;
+    params.connection_view ??= "programs";
+  }
+  if (params.v === "onboarding" && !params.system && (!params.connection_view || ["machines", "add"].includes(params.connection_view))) {
+    params.v = "agent";
+    params.agent_view = "connections";
+    delete params.connection_view;
   }
   if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
     params.lens = "review";
@@ -213,21 +254,29 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
 }
 
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
-  const acceptedViews = new Set(["home", "chat", "automation", "workbench", "map", "notebook", "onboarding"]);
+  const acceptedViews = new Set(["home", "chat", "agent", "map", "notebook", "onboarding"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (!params.v) {
     if (!new Set(["attention", "external", "updates", "direction"]).has(params.today_view ?? "attention")) params.today_view = "attention";
     if ((params.today_view ?? "attention") === "attention") delete params.today_view;
   }
-  if (params.v === "workbench") {
-    if (!new Set(["center", "execution"]).has(params.workbench ?? "center")) params.workbench = "center";
-    if ((params.workbench ?? "center") === "center") delete params.workbench;
-    if ((params.workbench ?? "center") === "execution" && !new Set(["runtime.live", "runtime.automation", "project.task", "system.connections", "today"]).has(params.entry ?? "")) delete params.entry;
-    if ((params.workbench ?? "center") === "center") {
-      if (!params.runtime_view && params.runtime_resource) params.runtime_view = "resources";
-      if (!new Set(["live", "schedules", "resources"]).has(params.runtime_view ?? "live")) params.runtime_view = "live";
-      if ((params.runtime_view ?? "live") === "live") delete params.runtime_view;
+  if (params.v === "agent") {
+    if (!new Set(["runtime", "connections", "automation", "execution"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
+    if ((params.agent_view ?? "runtime") === "runtime") delete params.agent_view;
+    if (params.agent_view === "automation") {
+      if (!new Set(["projects", "schedules"]).has(params.automation_view ?? "projects")) params.automation_view = "projects";
+      if ((params.automation_view ?? "projects") === "projects") delete params.automation_view;
+    } else delete params.automation_view;
+    if (params.agent_view === "execution") {
+      const entryAliases: Readonly<Record<string, string>> = {
+        "runtime.live": "agent.runtime",
+        "runtime.automation": "agent.automation",
+        "system.connections": "agent.connections",
+      };
+      const migratedEntry = params.entry ? entryAliases[params.entry] : undefined;
+      if (migratedEntry) params.entry = migratedEntry;
+      if (!new Set(["agent.runtime", "agent.automation", "project.task", "agent.connections", "today"]).has(params.entry ?? "")) delete params.entry;
     }
   }
   if (params.v === "map") {
@@ -299,9 +348,8 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     params.notebook ??= "source";
   }
   if (params.v === "onboarding") {
-    if ((params.system ?? "connections") === "connections") delete params.system;
     if (!new Set(["connections", "integrations", "health", "infra"]).has(params.system ?? "connections")) delete params.system;
-    if (!new Set(["add", "programs", "external-tools", "members"]).has(params.connection_view ?? "machines")) delete params.connection_view;
+    if (!params.system && !new Set(["programs", "external-tools", "members"]).has(params.connection_view ?? "")) params.connection_view = "programs";
     if (params.system === "health") {
       if (!new Set(["sources", "storage", "connections"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;

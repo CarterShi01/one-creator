@@ -419,7 +419,33 @@ export const m9RuntimeCenterFixture = {
   sessions: [{ ref: "session-m9", title: "DP 状态定义现场", status: "running", category: "running", agent_ref: "agent://founder", agent_name: "Claude Code", harness: "claude-code", host_ref: "host://core", machine_ref: "machine://singapore-2", machine_name: "Singapore 2", workspace_ref: "workspace://algorithm-practice", workspace_name: "algorithm_practice", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1_788_500_000, context: { kind: "task", project: "algorithm_practice", task_id: "305", origin: "manual_created" }, binding: { binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", origin: "manual_created", runner_ref: "runner-main" }, attempt: { attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", runner_ref: "runner-main", resolved_hand: "claude-code", resolved_machine_ref: "machine://core" } }, { ref: "session-waiting", title: "等待范围确认", status: "waiting", category: "waiting_human", agent_ref: "agent://pi", agent_name: "pi-native-ui", harness: "pi", host_ref: "host://beijing", machine_ref: "machine://beijing-public-host", machine_name: "Beijing", workspace_ref: null, workspace_name: null, runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1_788_499_000, context: { kind: "temporary", project: null, task_id: null, origin: "manual" }, binding: null, attempt: null }],
 };
 
+export const m9RuntimeOnboardingFixture = {
+  schema_version: "oc.runtime-onboarding/1",
+  inventory_scope: "oc_configured_provider",
+  availability: "available",
+  observed_at: "2026-09-05T07:45:00Z",
+  owner_ref: "principal://e2e",
+  hosts: [
+    { ref: "host://core", name: "Singapore 2", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://singapore-2", checks: [{ harness: "claude-code", state: "ready", usable: true }, { harness: "codex", state: "needs-auth", usable: false }] },
+    { ref: "host://beijing", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
+  ],
+  machines: [
+    { machine_ref: "machine://singapore-2", label: "Singapore 2", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host://core", online: true, enable_prompt: null, enable_command: null },
+    { machine_ref: "machine://beijing-public-host", label: "Beijing", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host://beijing", online: true, enable_prompt: null, enable_command: null },
+    { machine_ref: "machine://new-studio", label: "New Studio", last_seen: null, resident_state: "not-enabled", host_ref: null, online: null, enable_prompt: "请为 New Studio 启用 OC 常驻执行", enable_command: "oc runtime connect --machine machine://new-studio" },
+  ],
+  setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash", windows_claude_command: null, connect_command: "oc connect --server https://runtime.example.test", provider_url: "https://runtime.example.test", managed_agent_launchers: [] },
+} as const;
+
+export const m9AgentCenterFixture = {
+  schema_version: "oc.agent-center/1",
+  observed_at: m9RuntimeCenterFixture.observed_at,
+  runtime: m9RuntimeCenterFixture,
+  connections: m9RuntimeOnboardingFixture,
+} as const;
+
 export async function mockM9WorkbenchApi(page: Page) {
+  await page.route("**/api/agent-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9AgentCenterFixture) }));
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
   await page.route("**/api/projects/*/automation-readiness", (route) => {
     const project = new URL(route.request().url()).pathname.split("/")[3] ?? "";

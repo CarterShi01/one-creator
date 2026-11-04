@@ -2,8 +2,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { enrolledMachines, onboardingSetup, optionalAdapterCatalog, type ClientCredentialRow } from "./runtime-onboarding.js";
+import { agentCenterPage } from "./agent-center.js";
 import { buildTeamTreeSnapshot } from "./team-tree.js";
 import type { EnrolledMachine, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
+import type { RuntimeCenterPage } from "../../contract/runtime-center.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
 import { resolve, tokenFrom } from "../../shared/admission.js";
 import {
@@ -189,6 +191,57 @@ function publicPrincipal(principal: Principal): {
     permission_revision: principal.permissionRevision,
     access_revision: principal.accessRevision,
   };
+}
+
+async function runtimeOnboardingPage(
+  principal: Principal,
+  tolerateProviderFailure = false,
+): Promise<RuntimeOnboarding> {
+  const ocUrl = envStr("OC_PANEL_PUBLIC_URL", "");
+  const providerUrl = envStr("OC_OMNIGENT_WORKBENCH_URL", "");
+  const adapters = await optionalAdapterCatalog(
+    () => fetchOcApp("/v1/hands/agent-adapters", tunnelAs(principal)),
+  );
+  const setup = onboardingSetup(ocUrl, providerUrl, adapters);
+  try {
+    const observation = await fetchOcApp(
+      "/v1/hands/onboarding",
+      tunnelAs(principal),
+    ) as Omit<RuntimeOnboarding, "setup" | "machines"> | null;
+    if (!observation) throw new Error("runtime_onboarding_not_deployed");
+    // Admission is Account truth and Hosts are Provider truth. Composing them
+    // here keeps an admitted Machine listed while the Provider is unreadable.
+    let machines: EnrolledMachine[] | null = null;
+    try {
+      const credentials = await accountRequest(
+        "/v1/account/hands", "GET", ACCOUNT_API, undefined, principal.credential,
+      );
+      machines = enrolledMachines(
+        (credentials?.hands ?? []) as ClientCredentialRow[],
+        observation.hosts ?? [],
+        observation.availability === "available" && !observation.error,
+        ocUrl,
+        providerUrl,
+      );
+    } catch { machines = null; }
+    return { ...observation, machines, setup };
+  } catch (error) {
+    if (!tolerateProviderFailure) throw error;
+    return {
+      schema_version: "oc.runtime-onboarding/1",
+      inventory_scope: "oc_configured_provider",
+      availability: "unavailable",
+      observed_at: null,
+      owner_ref: `principal://${principal.id}`,
+      error: {
+        code: "runtime_onboarding_unavailable",
+        message: error instanceof Error ? error.message : String(error),
+      },
+      hosts: [],
+      machines: null,
+      setup,
+    };
+  }
 }
 
 /**
@@ -1263,29 +1316,35 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   if (req.method === "GET" && path === "/api/runtime/onboarding") {
-    const ocUrl = envStr("OC_PANEL_PUBLIC_URL", "");
-    const providerUrl = envStr("OC_OMNIGENT_WORKBENCH_URL", "");
     try {
-      const observation = await fetchOcApp("/v1/hands/onboarding", tunnelAs(principal)) as Omit<RuntimeOnboarding, "setup" | "machines"> | null;
-      if (!observation) return send(res, 503, { error: "runtime_onboarding_not_deployed" });
-      // Admission is Account truth and Hosts are Provider truth. Composing them
-      // here keeps an admitted Machine listed while the Provider is unreadable,
-      // so a Provider outage can never render as "no machines are connected".
-      let machines: EnrolledMachine[] | null = null;
-      try {
-        const credentials = await accountRequest("/v1/account/hands", "GET", ACCOUNT_API, undefined, principal.credential);
-        machines = enrolledMachines(
-          (credentials?.hands ?? []) as ClientCredentialRow[],
-          observation.hosts ?? [],
-          observation.availability === "available" && !observation.error,
-          ocUrl, providerUrl,
-        );
-      } catch { machines = null; }
-      const adapters = await optionalAdapterCatalog(() => fetchOcApp("/v1/hands/agent-adapters", tunnelAs(principal)));
-      return send(res, 200, { ...observation, machines, setup: onboardingSetup(ocUrl, providerUrl, adapters) });
+      return send(res, 200, await runtimeOnboardingPage(principal));
     } catch (error) {
       const status = error instanceof TunnelRejected ? error.status : 503;
       return send(res, status, { error: "runtime_onboarding_unavailable" });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/agent-center") {
+    const cursor = url.searchParams.get("cursor") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "50");
+    if (cursor.length > 256 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return send(res, 400, { error: "invalid_agent_center_cursor" });
+    }
+    try {
+      const params = new URLSearchParams({ session_limit: String(limit) });
+      if (cursor) params.set("session_cursor", cursor);
+      const [runtime, connections] = await Promise.all([
+        fetchOcApp(`/v1/runtime-center?${params.toString()}`, tunnelAs(principal)) as Promise<RuntimeCenterPage>,
+        runtimeOnboardingPage(principal, true),
+      ]);
+      return send(res, 200, agentCenterPage(runtime, connections));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      const status = error instanceof TunnelRejected ? error.status : 502;
+      return send(res, status, { error: "agent_center_unavailable",
+        detail: error instanceof Error ? error.message : String(error) });
     }
   }
 

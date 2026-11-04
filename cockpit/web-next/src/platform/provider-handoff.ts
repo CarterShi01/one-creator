@@ -1,3 +1,5 @@
+import { canonicalizeRoute } from "@cockpit/frontend-core";
+
 /** Navigation hints only. Provider cookies/ACL remain the auth authority. */
 export interface ProviderHandoff {
   principalId: string;
@@ -7,14 +9,14 @@ export interface ProviderHandoff {
 }
 export const HANDOFF_TTL_MS = 5 * 60_000;
 export const READY_TTL_MS = 30 * 60_000;
-export const EXECUTION_FALLBACK = "/cockpit?v=workbench&workbench=execution";
+export const EXECUTION_FALLBACK = "/cockpit?v=agent&agent_view=execution";
 
 export function safeExecutionReturn(raw: string, origin: string): string {
   try {
     const url = new URL(raw, origin);
-    if (url.origin === origin && !url.username && !url.password && url.pathname === "/"
-      && url.searchParams.get("v") === "workbench" && url.searchParams.get("workbench") === "execution") {
-      return `${url.pathname}${url.search}${url.hash}`;
+    if (url.origin === origin && !url.username && !url.password && url.pathname === "/cockpit") {
+      const canonical = canonicalizeRoute(`${url.pathname}${url.search}${url.hash}`);
+      if (canonical.snapshot.params.v === "agent" && canonical.snapshot.params.agent_view === "execution") return canonical.href;
     }
   } catch { /* Fixed internal fallback; never follow an external return. */ }
   return EXECUTION_FALLBACK;

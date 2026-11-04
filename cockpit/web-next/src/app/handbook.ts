@@ -25,9 +25,11 @@ const chapters = {
 function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   const p = route.params;
   if (surfaceId === "today.attention") return chapters.today;
-  if (surfaceId === "chat.conversation" || surfaceId === "automation.schedules") return chapters.assistant;
-  if (surfaceId === "workbench.center") return p.runtime_view === "schedules" ? chapters.automatic : chapters.interactive;
-  if (surfaceId === "workbench.execution") {
+  if (surfaceId === "chat.conversation") return chapters.assistant;
+  if (surfaceId === "agent.runtime") return chapters.interactive;
+  if (surfaceId === "agent.connections") return chapters.machine;
+  if (surfaceId.startsWith("agent.automation.")) return chapters.automatic;
+  if (surfaceId === "agent.execution") {
     return p.lane === "automation" ? chapters.automatic : chapters.interactive;
   }
   if (surfaceId === "space.projects.index") return chapters.project;
@@ -37,9 +39,7 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "space.project.content" || surfaceId === "notebook") return chapters.knowledge;
   if (surfaceId === "system.integrations") return chapters.knowledge;
   if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
-  if (surfaceId === "system.connections") {
-    return p.connection_view === "members" || p.connection_view === "programs" ? chapters.owner : chapters.machine;
-  }
+  if (surfaceId === "system.connections") return chapters.owner;
   if (surfaceId === "system.health" || surfaceId === "system.infrastructure") return chapters.recovery;
   return chapters.start;
 }
