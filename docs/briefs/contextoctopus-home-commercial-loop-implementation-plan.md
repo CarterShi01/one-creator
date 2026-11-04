@@ -160,8 +160,12 @@ not a claim that the blocked Personal runtime is published:
   placement; cloud doctor requires a fresh owner-private prepared receipt and
   executor binds the exact receipt digest before installing. A Compose public
   443, missing/stale receipt, changed doctor observation or receipt on another
-  placement fails closed. The first-login wrapper, pinned image and real
-  provider drill remain before `personal-ingress` can be removed.
+  placement fails closed. The dedicated-host first-login algorithm now reuses
+  terminal onboarding, install, pairing and `finish-setup`, records private
+  phase receipts, survives a pairing failure and makes completed replay a
+  no-op; `finish-setup` persists the Instance-owned completion receipt. The
+  pinned Marketplace image/systemd packaging and real provider drill remain
+  before `personal-ingress` can be removed.
 - Slice G public-entry observation: a real Chromium review proved the fallback
   website, desktop/mobile `Start free`, historical `/login`, and direct
   `/cockpit` all converge on the sole hosted WorkOS identity flow without a

@@ -277,6 +277,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="collect local model settings in the terminal instead of a loopback page",
     )
+    parser.add_argument(
+        "--defer-finish-setup",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
     parser.add_argument("--json", action="store_true", help="emit the stable JSON contract")
     parser.add_argument("--apply", action="store_true", help="apply a previously reviewed mutation")
     args = parser.parse_args(argv)
@@ -286,6 +291,14 @@ def main(argv: list[str] | None = None) -> int:
     ):
         parser.error(
             "--managed-ingress-receipt is only valid for recommended-cloud doctor/install",
+        )
+    if args.defer_finish_setup and (
+        args.command != "install"
+        or args.target != "recommended-cloud"
+        or not args.official_home
+    ):
+        parser.error(
+            "--defer-finish-setup requires recommended-cloud install with --official-home",
         )
     managed_ingress = None
     managed_ingress_error = None
@@ -945,7 +958,7 @@ def main(argv: list[str] | None = None) -> int:
                     },
                 }, ensure_ascii=False, indent=2, sort_keys=True))
                 return 2
-            if sys.stdin.isatty():
+            if sys.stdin.isatty() and not args.defer_finish_setup:
                 try:
                     opener = (lambda url: False) if args.no_open_browser else webbrowser.open
                     completed = complete_first_boot(

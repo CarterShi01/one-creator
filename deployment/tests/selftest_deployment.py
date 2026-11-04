@@ -1073,6 +1073,29 @@ def main() -> int:
         assert setup_notifications[0]["claim_url"] == (
             "https://oc.example.com/app#claim=ABCD-EFGH"
         )
+        completion_path = (
+            instance_root / "state" / "receipts" / "first-boot.json"
+        )
+        assert completion_path.stat().st_mode & 0o777 == 0o600
+        resumed_setup = complete_first_boot(
+            instance_root,
+            "http://127.0.0.1:8787",
+            pairing_status,
+            docker=setup_docker,
+            open_browser=lambda url: False,
+            claim_reader=lambda path: (_ for _ in ()).throw(
+                AssertionError("completed first boot polled Home again"),
+            ),
+            owner_executor=lambda *args, **kwargs: (_ for _ in ()).throw(
+                AssertionError("completed first boot provisioned Owner again"),
+            ),
+            apply=True,
+        )
+        assert resumed_setup["state"] == "ready_for_login"
+        completed_plan = first_boot_plan(instance_root)
+        assert completed_plan["state"] == "ready_for_login"
+        assert completed_plan["steps"] == ["sign-in"]
+        completion_path.unlink()
         setup_clock = iter((0.0, 1.0))
         try:
             complete_first_boot(
@@ -3322,6 +3345,38 @@ def main() -> int:
                 assert cloud_doctor_call.call_args.kwargs["managed_ingress"] == (
                     cloud_cli_ingress
                 )
+            with mock.patch(
+                "deployment.contextoctopus.verify_release_signature",
+                return_value=verified_signature,
+            ), mock.patch(
+                "deployment.contextoctopus.run_doctor", return_value=cloud_cli_doctor,
+            ), mock.patch(
+                "deployment.contextoctopus.execute_install",
+                return_value={"release_id": release_v1.release_id},
+            ), mock.patch(
+                "deployment.contextoctopus.pair_instance",
+                return_value={"state": "waiting_for_owner"},
+            ), mock.patch(
+                "deployment.contextoctopus.complete_first_boot",
+            ) as deferred_finish, mock.patch(
+                "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
+            ), mock.patch(
+                "deployment.contextoctopus.shutil.which", return_value=str(docker),
+            ), mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "install",
+                    "--target", "recommended-cloud",
+                    "--release-dir", str(release_v1.root),
+                    "--config", str(private_config),
+                    "--managed-ingress-receipt", str(cloud_cli_ingress_path),
+                    "--official-home", "https://home.example.com",
+                    "--defer-finish-setup",
+                    "--apply",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["pairing"]["state"] == "waiting_for_owner"
+                deferred_finish.assert_not_called()
             private_config.chmod(0o600)
             with mock.patch(
                 "deployment.contextoctopus.verify_release_signature",

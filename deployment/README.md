@@ -329,6 +329,17 @@ preparation and install. Doctor and installer then require the same fresh,
 owner-private managed-ingress receipt; occupied ports or a caller-supplied
 boolean are never treated as ingress evidence.
 
+`deployment/providers/digitalocean_first_login.py` is the dedicated-host
+first-login algorithm. It reuses the same installer and Account flow instead
+of adding cloud-specific onboarding: model credentials travel only through the
+hidden terminal prompt, install defers the human handoff until Caddy is serving
+the verified public edge, then the wrapper resumes pairing and `finish-setup`.
+Owner-private phase receipts make rerunning the same SSH command safe, while
+`finish-setup` now persists its own non-secret completion receipt before
+returning the WorkOS login URL. The algorithm and interruption paths are in
+release CI; the Marketplace image, systemd units and real Droplet acceptance
+remain publication gates.
+
 `deployment/update.py` uses the same closed Compose policy under a single
 instance maintenance lock. It stops the current release only after target
 validation and pull. Same-format startup/probe failure restarts the previous

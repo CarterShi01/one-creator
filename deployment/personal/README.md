@@ -54,8 +54,12 @@ It is a product release boundary, not an operator checkout:
 - `deployment/providers/digitalocean_ingress.py` owns the provider-specific,
   secret-free managed-ingress contract: exact link-local IPv4 metadata,
   reviewed IP-TLS Caddy bytes, short-lived certificate/renewal evidence and a
-  certificate-bound public health observation. It is not yet a published
-  Marketplace first-login service;
+  certificate-bound public health observation;
+- `deployment/providers/digitalocean_first_login.py` composes that contract
+  with the existing installer, pairing and `finish-setup` commands. Its
+  owner-private phase receipts and the Instance-owned first-boot completion
+  receipt make interruption/retry executable without persisting model secrets.
+  It is offline-verified source, not yet a published Marketplace service;
 - `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
   It builds amd64/arm64 OC App, Panel, edge and installer images with
   SBOM/provenance, assembles and keylessly signs the release, attests both the

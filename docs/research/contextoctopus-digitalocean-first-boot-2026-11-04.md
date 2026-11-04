@@ -135,10 +135,14 @@ claim secret, activation lease, Account assertion or generated service keys.
    receipt and executor binds its canonical digest before installing; a public
    Compose port, stale receipt, changed doctor observation or receipt on another
    placement fails closed.
-3. **First-login wrapper.** Reuse the existing onboarding validator, installer,
-   pairing and `finish-setup`; do not copy their logic into shell. Add explicit
-   phase receipts and interruption/retry tests. Model input remains a hidden
-   TTY prompt and owner-only temporary file.
+3. **First-login wrapper — algorithm implemented.** The host wrapper reuses the
+   existing hidden-terminal onboarding, installer, pairing and `finish-setup`;
+   it does not copy those rules into shell. Install creates or resumes the Home
+   claim but defers the human handoff until Caddy starts and the public edge is
+   certificate-bound. Owner-private phase receipts, an Instance-owned
+   first-boot completion receipt, pairing-failure recovery and completed-run
+   replay have offline tests. Packaging it as the image's SSH/systemd service
+   remains part of slice 4.
 4. **Marketplace image contract.** Build Ubuntu 24.04 with pinned Docker,
    Caddy, Certbot 5.4+, the digest-bound installer and the first-login unit.
    Remove build credentials, machine identity and caches before snapshot.

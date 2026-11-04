@@ -158,7 +158,7 @@ deployment/
 | P0 placement / doctor | 三条 placement、只读 doctor、稳定 JSON 与失败说明已实现 | 真实 Personal release 未发布时 install-ready 仍为 false |
 | P1 获取 / 安装 | HTTPS 与离线 archive 共用受限解包、manifest digest、固定 Sigstore 身份；安装 dry-first，Compose 与实例边界已执行；Personal 组合根不导入/构造 Hermes、Prefect 或 Omnigent Server | repo-less images、Personal 独立依赖锁/制品证明、同实例 Cockpit、release CI |
 | P2 生命周期 | status、脱敏 diagnostics、证据绑定 update、自动失败回退、显式同格式 rollback、writer maintenance、备份、隔离 restore、业务探针、显式 cutover 与自动原栈回滚已实现 | data migration adapter |
-| P3 推荐云 | DigitalOcean Marketplace 无 token 决策、prepare-only cloud-init、签名 installer、IP-TLS ingress contract、fresh receipt doctor/executor binding 已实现 | restart-safe first-login service、Marketplace image 与真实 Droplet 续期/重启演练未发布，入口保持 blocked |
+| P3 推荐云 | DigitalOcean Marketplace 无 token 决策、prepare-only cloud-init、签名 installer、IP-TLS ingress contract、fresh receipt binding、可恢复 first-login 算法已实现并离线测试 | first-login 的 Marketplace image/systemd 封装与真实 Droplet 续期/重启演练未发布，入口保持 blocked |
 | P4 已有服务器 | workload/端口/Compose 冲突 doctor 与 review-only Nginx/Caddy 片段已实现 | 干净/有负载真实主机的完整演练 |
 
 所有 placement 的便携 Compose 只允许一个 loopback `8787`；recommended-cloud 的 Marketplace 主机层

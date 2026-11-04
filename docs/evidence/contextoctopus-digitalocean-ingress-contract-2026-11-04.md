@@ -53,9 +53,10 @@ a missing receipt, stale input, wrong placement and changed peer evidence fail.
 ## Remaining gate
 
 `personal-ingress` remains correctly blocked. The next implementation slices
-must package the restart-safe SSH first-login wrapper and pinned Caddy/Certbot
-image inputs, then perform certificate issuance, renewal/reload, reboot and
-end-to-end claim testing on a disposable Droplet.
+must package the offline-verified first-login algorithm and pinned Caddy/Certbot
+inputs as the Marketplace SSH/systemd service, then perform certificate
+issuance, renewal/reload, reboot and end-to-end claim testing on a disposable
+Droplet.
 
 The product decision and primary sources are recorded in
 [`contextoctopus-digitalocean-first-boot-2026-11-04.md`](../research/contextoctopus-digitalocean-first-boot-2026-11-04.md).

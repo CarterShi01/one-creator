@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import stat
 import subprocess
 import time
 import webbrowser
@@ -10,11 +12,15 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from deployment.handoff import validated_endpoint
+from deployment.instance import inspect_instance, write_receipt
 from deployment.owner import execute_owner_identity
 from deployment.pairing import claim_status, pairing_review, refresh_activation
 
 FIRST_BOOT_PLAN_SCHEMA = "contextoctopus.first-boot-plan/1"
 FIRST_BOOT_RESULT_SCHEMA = "contextoctopus.first-boot-result/2"
+FIRST_BOOT_COMPLETION_SCHEMA = "contextoctopus.first-boot-completion/1"
+FIRST_BOOT_COMPLETION_FILE = "first-boot.json"
 
 Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 OpenBrowser = Callable[[str], bool]
@@ -27,8 +33,89 @@ class FirstBootError(RuntimeError):
     """The reviewed Owner handoff could not be completed safely."""
 
 
+def _load_completion(instance_root: Path) -> dict[str, Any] | None:
+    path = instance_root / "state" / "receipts" / FIRST_BOOT_COMPLETION_FILE
+    if not path.exists() and not path.is_symlink():
+        return None
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not (
+                stat.S_ISREG(info.st_mode)
+                and info.st_uid == os.geteuid()
+                and info.st_nlink == 1
+                and stat.S_IMODE(info.st_mode) == 0o600
+                and info.st_size <= 32 * 1024
+            ):
+                raise FirstBootError("first boot completion receipt is invalid")
+            document = json.loads(stream.read(32 * 1024 + 1))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise FirstBootError("first boot completion receipt is unreadable") from error
+    required = {
+        "schema", "instance_id", "plan_id", "activation_state", "owner_id",
+        "owner_email", "login_url", "authentication_authority",
+        "local_password_created",
+    }
+    instance = inspect_instance(instance_root)
+    if not (
+        isinstance(document, dict)
+        and set(document) == required
+        and document.get("schema") == FIRST_BOOT_COMPLETION_SCHEMA
+        and document.get("instance_id") == instance["instance_id"]
+        and document.get("plan_id") in {"free", "personal_pro", "enterprise"}
+        and document.get("activation_state") in {"active", "free"}
+        and all(
+            isinstance(document.get(name), str) and bool(document[name])
+            for name in ("owner_id", "owner_email", "login_url")
+        )
+        and document.get("authentication_authority") == "workos"
+        and document.get("local_password_created") is False
+    ):
+        raise FirstBootError("first boot completion receipt is invalid")
+    return document
+
+
+def _result_from_completion(
+    document: dict[str, Any],
+    *,
+    login_opened: bool,
+) -> dict[str, Any]:
+    return {
+        "schema": FIRST_BOOT_RESULT_SCHEMA,
+        "ok": True,
+        "state": "ready_for_login",
+        "instance_id": document["instance_id"],
+        "plan_id": document["plan_id"],
+        "activation_state": document["activation_state"],
+        "owner_id": document["owner_id"],
+        "owner_email": document["owner_email"],
+        "login_url": document["login_url"],
+        "claim_review_opened": False,
+        "login_opened": login_opened,
+        "authentication_authority": "workos",
+        "local_password_created": False,
+    }
+
+
 def first_boot_plan(instance_root: Path) -> dict[str, Any]:
     """Describe the one remaining human step without returning claim secrets."""
+    completed = _load_completion(instance_root)
+    if completed is not None:
+        return {
+            "schema": FIRST_BOOT_PLAN_SCHEMA,
+            "allowed": True,
+            "state": "ready_for_login",
+            "instance_id": completed["instance_id"],
+            "claim_url": None,
+            "expires_at": None,
+            "authentication_authority": "workos",
+            "local_password_created": False,
+            "steps": ["sign-in"],
+        }
     review = pairing_review(instance_root)
     return {
         "schema": FIRST_BOOT_PLAN_SCHEMA,
@@ -78,6 +165,17 @@ def complete_first_boot(
         raise FirstBootError("claim timeout must be between 1 and 3600 seconds")
     if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
         raise FirstBootError("docker path must be an absolute executable file")
+    instance = inspect_instance(instance_root)
+    endpoint = validated_endpoint(endpoint, instance["target"])
+    login_prefix = endpoint.rstrip("/") + "/api/auth/start?"
+    completed = _load_completion(instance_root)
+    if completed is not None:
+        if not completed["login_url"].startswith(login_prefix):
+            raise FirstBootError("first boot completion login URL is invalid")
+        return _result_from_completion(
+            completed,
+            login_opened=_open(open_browser, completed["login_url"]),
+        )
     plan = first_boot_plan(instance_root)
     claim_url = plan.get("claim_url")
     if review_notifier is not None:
@@ -124,21 +222,31 @@ def complete_first_boot(
         owner_arguments["runner"] = owner_runner
     provisioned = owner_executor(instance_root, endpoint, status, **owner_arguments)
     login_url = provisioned.get("login_url") if isinstance(provisioned, dict) else None
-    if not isinstance(login_url, str) or not login_url:
+    if (
+        not isinstance(login_url, str)
+        or not login_url.startswith(login_prefix)
+    ):
         raise FirstBootError("private Owner login URL is unavailable")
-    login_opened = _open(open_browser, login_url)
-    return {
-        "schema": FIRST_BOOT_RESULT_SCHEMA,
-        "ok": True,
-        "state": "ready_for_login",
+    completion = {
+        "schema": FIRST_BOOT_COMPLETION_SCHEMA,
         "instance_id": claimed["instance_id"],
         "plan_id": activation["plan_id"],
         "activation_state": activation["state"],
         "owner_id": owner["id"],
         "owner_email": owner["email"],
         "login_url": login_url,
-        "claim_review_opened": review_opened,
-        "login_opened": login_opened,
         "authentication_authority": "workos",
         "local_password_created": False,
     }
+    write_receipt(
+        instance_root,
+        FIRST_BOOT_COMPLETION_FILE,
+        completion,
+        apply=True,
+    )
+    result = _result_from_completion(
+        completion,
+        login_opened=_open(open_browser, login_url),
+    )
+    result["claim_review_opened"] = review_opened
+    return result
