@@ -53,7 +53,7 @@
     },
     {
       "id": "release-ci",
-      "reason": "the manifest, checksum-bound launcher, multi-architecture installer runtime and restricted immutable release-host publication path pass offline gates, but the first green SBOM/provenance/Sigstore workflow run, public GHCR visibility, public release-host bytes and accepted Marketplace snapshot are not yet produced"
+      "reason": "release 0.1.0-rc.1 has multi-architecture indexes, SBOM/provenance records, keyless Sigstore bundles and byte-identical immutable public release-host files, but the four product GHCR packages remain private until GitHub's irreversible package-visibility confirmation; Marketplace remains a separate personal-ingress gate"
     }
   ]
 }

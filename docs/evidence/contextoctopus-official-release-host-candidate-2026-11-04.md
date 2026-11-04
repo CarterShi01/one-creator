@@ -7,12 +7,15 @@ Language: English is authoritative
 Scope: deterministic Personal publication packaging, restricted transport,
 atomic static-host receipt and live host preparation. The current public base
 is `https://oc.enjoyapier.cloud/releases`; the future dedicated domain does not
-yet exist. This evidence does not claim that a Personal release, GitHub Actions
-candidate or public GHCR image exists.
+yet exist. Personal release `0.1.0-rc.1` now exists at that fallback base. Its
+four product GHCR packages remain private until their one-time, irreversible
+GitHub visibility confirmations are completed, so Home does not yet advertise
+the installer.
 
 ## Outcome
 
-The missing official-host publication mechanism is now implemented without
+The official-host publication mechanism is implemented and has published its
+first immutable version without
 creating a second product service. The release host is a static distribution
 origin and owns no Account, Instance, Plan, Component or customer data. One
 version is one immutable `/personal/<semver>/` directory containing exactly:
@@ -55,13 +58,21 @@ separate reviewed operation.
 The manual master-only workflow now:
 
 1. writes portable checksum sidecars without Runner paths;
-2. builds and attests the closed publication package;
+2. always emits keyless Sigstore bundles for the Personal archive, installer
+   and closed publication package;
 3. retains that package with the original candidate;
 4. performs no release-host mutation by default; and
 5. only when `publish_official_release=true`, writes the dedicated key into an
    ephemeral mode-0600 directory, uses a pinned `known_hosts`, invokes the
    fixed remote command and verifies the returned receipt against the retained
    package.
+
+GitHub Artifact Attestations are an additional public-repository index, not the
+only provenance evidence. GitHub rejects that feature for a user-owned private
+repository, so those three Actions steps are capability-gated while the
+portable Sigstore bundles remain mandatory. The first attempted run exposed
+this documented platform restriction before any publication; the corrected
+run signed and retained every candidate byte.
 
 The DigitalOcean snapshot toggle remains independent. Publishing static bytes
 does not claim that a provider image or the complete Home offer is ready.
@@ -121,18 +132,51 @@ pin: the retained `known_hosts` entry for `211.159.154.240` was constructed
 from the matching already-trusted Ed25519 key, not trusted from an unauthenticated
 network scan.
 
+## First immutable publication
+
+GitHub Actions run `41790926496` built four `linux/amd64` and `linux/arm64`
+OCI indexes from source revision
+`2991d526ed7208e8c81e4e2ff3a7f091fecc1274`, assembled release
+`0.1.0-rc.1`, produced the three portable Sigstore bundles and retained the
+closed candidate artifact. Marketplace creation was false and no provider
+resource was created.
+
+The public Runner could not reach the intentionally private server SSH ingress
+and timed out on `211.159.154.240:22`. The exact retained Actions artifact was
+therefore downloaded and sent through the already-trusted
+`172.17.0.1:2222` tunnel using the same dedicated publisher key and exact
+forced command. The receiver returned `published`; its receipt binds source
+revision, version, installer and archive SHA-256 values and URLs.
+
+The public verifier then downloaded all five files without redirects and
+proved exact byte identity, exact length, immutable cache policy, HSTS and
+`nosniff`. The important public digests are:
+
+- installer:
+  `1df2471684ebc4fb930312e994e96a0259b99d878eedc8cd61f991c87ed08bca`;
+- Personal archive:
+  `bd3860c78c8847936887b6d7b951fd857eab63a7c0384c3228e72e6f24b7a293`;
+- publication package retained from Actions:
+  `90b1be19a0d9718bb650aa0440ea335a76616b6d974be1eb0fd4207fd863e1ec`.
+
+The publisher now accepts an explicit validated port and bounds connection and
+server-alive timeouts. Automatic CI publication remains deliberately disabled
+by default; a future network slice may supply a reviewed reachable restricted
+ingress without changing publication bytes or receiver authority.
+
 ## Remaining live gate
 
-Host preparation and the two public 404 isolation probes are complete. Before
-any Home install option can be advertised as available:
+Host preparation and immutable static publication are complete. Before Home
+can advertise the verified local and existing-server install options:
 
-1. dispatch the master workflow and review its first OCI indexes, SBOM,
-   provenance, Sigstore bundle and attestations;
-2. configure the reviewed GitHub key, host pin and repository variables, then
-   enable official publication deliberately and retain its verified receipt;
-3. retrieve all five public files without redirects and compare them byte for
-   byte with the workflow artifact; and
-4. complete the separate Marketplace snapshot and ingress acceptance.
+1. change the four product GHCR packages from private to public in GitHub's
+   package UI (GitHub exposes no supported REST visibility mutation and warns
+   that public cannot be reverted to private);
+2. prove unauthenticated pull of each exact digest in the published release;
+3. publish the already-verified installer/archive values into Home; and
+4. separately complete Marketplace snapshot, ingress and listing acceptance
+   before enabling only the recommended-cloud option.
 
-Until those external observations exist, `release-ci` remains an honest
-machine-readable blocker and Home emits no installation command.
+Until the OCI visibility observations exist, Home emits no installation
+command. Marketplace does not block the verified local or existing-server
+routes, but it remains unavailable independently.

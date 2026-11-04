@@ -86,8 +86,15 @@ product-origin console or network failure was observed in the admission path.
 
 ## Deliberately still closed
 
-This cutover does not advertise installation or paid access. Verified Personal
-release bytes, public OCI pullability and placement-specific install options
-must pass their own release gate first. Billing remains disabled rather than
-using the preview simulator in production, and the DigitalOcean Marketplace
-snapshot remains an explicit opt-in operation.
+This cutover does not advertise paid access. Personal release `0.1.0-rc.1` has
+now passed static publication and public byte identity, but its four product
+OCI packages remain private until GitHub's one-time visibility confirmation.
+Home therefore still advertises no installation command. The backend that
+allows verified local and existing-server routes to graduate independently of
+Marketplace was deployed with rollback evidence at
+`/home/deploy/oc-cockpit-backups/panel-offer-code-fa66d077-20261104T071748Z`;
+it remains inert while the four publication values are empty.
+
+Billing remains disabled rather than using the preview simulator in
+production. The DigitalOcean Marketplace snapshot remains an explicit opt-in
+operation and does not block the two non-provider placements.
