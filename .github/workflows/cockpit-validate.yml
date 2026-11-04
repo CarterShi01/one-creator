@@ -26,7 +26,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.8.22"
-      - run: uv sync --frozen
+      - name: Materialize the pinned Contexture source and install OC
+        run: |
+          uv venv
+          uv pip install PyYAML
+          .venv/bin/python ops/source_manager.py prepare --id contexture
+          uv sync --frozen
       - name: Panel production image
         # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
         run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
