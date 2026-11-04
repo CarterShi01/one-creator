@@ -63,13 +63,14 @@ Distribution 认领。
 
 ## 唯一用户流程
 
-1. 用户在官网选择 **Run on this computer**、**Create a cloud instance** 或
-   **Use an existing server**。
+1. 用户从官网注册或登录，进入官方 Console，再选择 **This computer**、
+   **New cloud server** 或 **Existing server**。Free、本机和自有云路径同样先建立官方 Account。
 2. 安装入口先执行只读 `doctor`，明确显示 CPU、内存、磁盘、Docker、端口、架构和网络入口是否满足。
 3. 用户确认安装位置和数据目录。安装器生成随机实例密钥，拉取固定摘要的镜像，启动 Compose，并等待
    ready probe。任何密钥都不回传官网。
-4. ready 后，Deployment 用实例 Ed25519 公钥向 Home 申请一次性 claim。浏览器 URL 只把短码放在 fragment；
-   Home 校验持钥证明，用户核对实例名、placement、版本和指纹后只点一次 **Claim as Owner**。
+4. ready 后，Deployment 用实例 Ed25519 公钥向官方服务申请一次性 claim。浏览器只打开
+   `/console#claim=…`，短码不会出现在 HTTP request；Console 校验持钥证明，用户核对 Cockpit 名称、
+   placement、版本和指纹后只点一次 **Claim as Owner**。
 5. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
    独立裁决成员关系、权限和工作数据。
 6. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
@@ -79,7 +80,7 @@ Distribution 认领。
 
 实例 ready 后，首次建 Owner 复用 Account 的空库身份 bootstrap。Deployment 的 `owner-identity`
 只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内预授权 Owner 邮箱；
-它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fapp` 进入 WorkOS，验证后的 issuer/subject
+它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fconsole` 进入 WorkOS，验证后的 issuer/subject
 与私有 Owner 绑定。成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
 Distribution 连接 Agent 之前。
 

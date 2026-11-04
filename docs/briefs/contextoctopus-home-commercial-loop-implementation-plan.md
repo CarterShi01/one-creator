@@ -9,6 +9,18 @@ Language: English is authoritative
 Target design:
 [ContextOctopus Home and commercial loop](contextoctopus-home-commercial-loop-detailed-design.md)
 
+Terminal experience amendment:
+[Website, Console, and Cockpit](contextoctopus-website-console-cockpit-design.md)
+
+## 0. 2026-11-04 resumed slice
+
+The Goal resumed after product review established that every Free, local or
+user-cloud Cockpit still requires the official Account and Console. The current
+slice makes `/console` the authenticated management entry, keeps `/cockpit` as
+the private work surface, moves all three placement choices behind the official
+Account, and retires `/start` and `/app` as user-facing destinations. The
+internal `/api/home` protocol and durable schema remain stable in this slice.
+
 ## 1. Delivery rule
 
 The work is delivered as reviewable vertical slices. A green unit test or a

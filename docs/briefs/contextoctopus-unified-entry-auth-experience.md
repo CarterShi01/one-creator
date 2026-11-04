@@ -6,6 +6,14 @@ Date: 2026-10-29
 
 ## The one rule
 
+> **2026-11-04 route amendment:** registration now transitions directly from
+> the Website into the authenticated official Console. `/console` is the
+> management entry, `/cockpit` is private work, and the three placement choices
+> appear only after the official Account exists. See the accepted
+> [Website, Console, and Cockpit design](contextoctopus-website-console-cockpit-design.md).
+> Older `/start`, `/instances`, `/claim`, and `/app` route descriptions below
+> are retained as design history, not the terminal route contract.
+
 ContextOctopus has one account system. There is no website account plus an
 instance account, and there is no legacy password fallback.
 

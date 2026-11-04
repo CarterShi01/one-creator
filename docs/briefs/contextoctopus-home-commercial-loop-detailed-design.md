@@ -8,12 +8,20 @@ Language: English is authoritative
 
 Related baselines:
 
+- [Website, Console, and Cockpit terminal experience](contextoctopus-website-console-cockpit-design.md)
 - [Commercial packaging and private-instance activation](contextoctopus-commercial-packaging-and-entitlements.md)
 - [Unified entry and identity experience](contextoctopus-unified-entry-auth-experience.md)
 - [Private deployment execution plan](contextoctopus-private-deployment-execution-plan.md)
 - [Current instance deployment](../design/50-delivery/instance-deployment.md)
 
 ## 1. Product decision
+
+> **2026-11-04 terminology amendment:** the accepted user-facing name for the
+> official `Home` surface is **Console**, and the accepted user-facing name for
+> an `Instance` is **Cockpit**. `Home` and `Instance` remain internal service and
+> protocol terms while their stable APIs migrate. Registration is a transition
+> from Website to Console, not a separate surface. The linked terminal design
+> is authoritative where older wording below conflicts.
 
 ContextOctopus exposes only four durable product nouns:
 
