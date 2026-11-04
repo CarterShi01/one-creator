@@ -52,8 +52,14 @@ async function reflectAccountState() {
     document.querySelectorAll("[data-account-name]").forEach((label) => {
       label.textContent = accountLabel;
     });
+    document.querySelectorAll("[data-account-link]").forEach((link) => {
+      link.setAttribute("aria-label", `${accountLabel} — open Console`);
+    });
     document.querySelectorAll("[data-account-avatar]").forEach((avatar) => {
       avatar.textContent = accountLabel.trim().slice(0, 1).toUpperCase() || "A";
+    });
+    document.querySelectorAll("[data-account-note]").forEach((note) => {
+      note.textContent = `Signed in as ${accountLabel}. Your work stays private in your Cockpit.`;
     });
 
     const instances = Array.isArray(home.instances) ? home.instances : [];

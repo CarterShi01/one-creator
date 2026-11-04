@@ -182,6 +182,10 @@ a {
   padding-block: 10px;
 }
 
+.sign-in-link[hidden] {
+  display: none;
+}
+
 .site-nav a::after,
 .sign-in-link::after {
   position: absolute;

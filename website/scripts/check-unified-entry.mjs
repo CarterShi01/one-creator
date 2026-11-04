@@ -59,6 +59,7 @@ assert(!homeScript.includes("setInterval"), "homepage starts an unpausable autom
 assert(homeScript.includes("/api/me"), "homepage does not probe the non-error official session endpoint");
 assert(homeScript.includes("/api/home"), "homepage cannot reflect an existing official Account session");
 assert(index.includes("data-account-link"), "homepage has no authenticated Account affordance");
+assert(homeScript.includes("open Console"), "homepage Account affordance has no accessible Console name");
 assert(homeScript.includes("Open Cockpit"), "homepage cannot continue a ready Account into Cockpit");
 assert(homeScript.includes("Set up Cockpit"), "homepage cannot continue an Account without a Cockpit");
 assert(index.includes("Start free creates your secure Account"), "homepage does not explain sign-up and sign-in relationship");
