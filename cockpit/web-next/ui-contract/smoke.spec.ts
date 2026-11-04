@@ -38,6 +38,24 @@ test("official Home gives one clear continuation into a private Instance", async
   await expect(page).toHaveTitle("Home · ContextOctopus");
 });
 
+test("official Home explains an expired sign-in and starts a clean retry", async ({ page }) => {
+  await page.unroute("**/api/home");
+  await page.route("**/api/home", (route) => route.fulfill({
+    status: 401,
+    json: {
+      error: "official_session_required",
+      login_url: "/api/auth/start?return_to=%2Fapp",
+    },
+  }));
+  await page.goto("/app?auth_error=sign_in_expired");
+  await expect(page.getByRole("heading", { name: "That sign-in attempt expired." })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Start a fresh secure sign-in to continue.");
+  await expect(page.getByText(/six-digit email code/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue to sign in" })).toHaveAttribute(
+    "href", "/api/auth/start?return_to=%2Fapp",
+  );
+});
+
 test("a new Account chooses placement once and gets one trusted installation path", async ({ page }) => {
   await mockEmptyHome(page);
   await page.goto("/app");
@@ -1382,7 +1400,7 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
     });
   });
   await page.goto("/cockpit?v=map&kind=projects");
-  await expect(page.getByRole("alert")).toHaveText("登录没有完成，请重新尝试。");
+  await expect(page.getByRole("alert")).toHaveText("你已取消登录；没有任何内容发生变化。");
   await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
     "href", "/api/auth/start?return_to=%2Fcockpit%3Fv%3Dmap%26kind%3Dprojects",
   );

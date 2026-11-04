@@ -84,13 +84,27 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
   useEffect(() => {
     if (!entry.error) window.location.replace(entry.loginUrl);
   }, [entry]);
+  const copy = entry.error === "cancelled"
+    ? {
+        title: "Sign-in was cancelled.",
+        detail: "Nothing changed. Continue when you are ready.",
+      }
+    : entry.error === "sign_in_expired"
+      ? {
+          title: "That sign-in attempt expired.",
+          detail: "Start a fresh secure sign-in to continue.",
+        }
+      : {
+          title: "Sign-in did not finish.",
+          detail: "Nothing changed. Please try again.",
+        };
   return <main className="co-home-admission">
     <section>
       <span>CONTEXTOCTOPUS / ACCOUNT</span>
       <strong>{PRODUCT_MARK}</strong>
-      <h1>{entry.error ? "Sign-in did not finish." : "Opening secure sign-in…"}</h1>
-      <p>Use Google or a verified email. One account connects your official Home to every private Instance you own.</p>
-      {entry.error ? <p className="co-home-admission__error" role="alert">Nothing was changed. Please try again.</p> : <p role="status">Redirecting to our identity provider.</p>}
+      <h1>{entry.error ? copy.title : "Opening secure sign-in…"}</h1>
+      <p>Use a six-digit email code or continue with Google. One account connects your official Home to every private Instance you own.</p>
+      {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : <p role="status">Redirecting to our identity provider.</p>}
       <a href={entry.loginUrl}>Continue to sign in</a>
     </section>
   </main>;

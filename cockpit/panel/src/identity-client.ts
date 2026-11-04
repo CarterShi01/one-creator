@@ -73,6 +73,24 @@ export function safeReturnTo(value: string | null | undefined): string {
   }
 }
 
+export type PublicIdentityFailure = "cancelled" | "sign_in_expired" | "sign_in_failed";
+
+/**
+ * Collapse provider and exchange failures into a small, non-sensitive browser
+ * contract. Raw OAuth descriptions, authorization codes and provider details
+ * must never be reflected into the return URL.
+ */
+export function publicIdentityFailure(
+  error: unknown,
+  authorizationError?: string | null,
+): PublicIdentityFailure {
+  if (authorizationError === "access_denied") return "cancelled";
+  if (error instanceof Error && error.message === "invalid_identity_flow") {
+    return "sign_in_expired";
+  }
+  return "sign_in_failed";
+}
+
 function displayNameOf(user: Record<string, unknown>): string {
   const name = [user.first_name, user.last_name]
     .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))

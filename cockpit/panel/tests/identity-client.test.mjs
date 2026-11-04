@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  publicIdentityFailure,
   WorkosIdentityClient,
   safeReturnTo,
 } from "../dist/panel/src/identity-client.js";
@@ -23,6 +24,13 @@ test("return routes remain same-origin", () => {
   assert.equal(safeReturnTo("//attacker.example/path"), "/app");
   assert.equal(safeReturnTo("https://attacker.example/path"), "/app");
   assert.equal(safeReturnTo("/\\attacker.example/path"), "/app");
+});
+
+test("browser auth failures are bounded and do not reflect provider detail", () => {
+  assert.equal(publicIdentityFailure(new Error("provider detail"), "access_denied"), "cancelled");
+  assert.equal(publicIdentityFailure(new Error("invalid_identity_flow")), "sign_in_expired");
+  assert.equal(publicIdentityFailure(new Error("secret provider response")), "sign_in_failed");
+  assert.equal(publicIdentityFailure("arbitrary failure"), "sign_in_failed");
 });
 
 test("AuthKit uses state and S256 PKCE before signing a local assertion", async () => {

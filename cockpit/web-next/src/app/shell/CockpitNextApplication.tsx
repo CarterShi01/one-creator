@@ -226,10 +226,14 @@ export function AdmissionGate() {
   }, [entry]);
   const message = entry.error === "identity_not_linked"
     ? "身份已经验证，但此邮箱尚未获准进入这个 ContextOctopus 实例。请联系实例 Owner。"
-    : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
+    : entry.error === "cancelled"
+      ? "你已取消登录；没有任何内容发生变化。"
+      : entry.error === "sign_in_expired"
+        ? "本次登录请求已经过期，请重新开始。"
+        : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
   return <main className="oc-admission-gate"><section>
     <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
-    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 或邮箱验证码继续。</p>}
+    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 或 6 位邮箱一次性验证码继续。</p>}
     <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
   </section></main>;
 }

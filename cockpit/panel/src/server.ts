@@ -26,7 +26,11 @@ import {
   type SpaceResourceKind,
 } from "./experience/assemble.js";
 import { accountApiOptions, accountRequest, AccountApiError, AccountApiUnreachable } from "./account-api.js";
-import { IDENTITY_SESSION_COOKIE, WorkosIdentityClient } from "./identity-client.js";
+import {
+  IDENTITY_SESSION_COOKIE,
+  publicIdentityFailure,
+  WorkosIdentityClient,
+} from "./identity-client.js";
 import { HomeHandoffIdentityClient } from "./home-handoff-client.js";
 import { homeCatalog } from "./home/catalog.js";
 import { ActivationSigner, InstanceActivationExchange } from "./home/activation.js";
@@ -552,7 +556,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       target.searchParams.set(
         "auth_error",
         error instanceof AccountApiError && error.code === "identity_not_linked"
-          ? "identity_not_linked" : "sign_in_failed",
+          ? "identity_not_linked"
+          : publicIdentityFailure(error, url.searchParams.get("error")),
       );
       res.writeHead(303, {
         location: `${target.pathname}${target.search}`,
