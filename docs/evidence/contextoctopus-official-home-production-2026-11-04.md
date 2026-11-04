@@ -278,3 +278,49 @@ are accepted from independent WorkOS and Home observations, and the returned
 placement screen plus logout/return journey are accepted from the browser and
 replacement-session evidence. Home correctly emits no installation command
 while the OCI publication gate remains closed.
+
+## Website, Console and Cockpit visual/navigation unification
+
+The three user-facing surfaces now implement the accepted terminal boundary:
+one brand language, a separate Website component kit, and one product UI kit
+for Console and Cockpit. The authoritative design is recorded in
+`docs/design/30-interfaces/contextoctopus-visual-system.md`; the surface and
+condition matrix is recorded in
+`docs/briefs/contextoctopus-website-console-cockpit-design.md`.
+
+The released navigation is the explicit chain Website ⇄ Console ⇄ Cockpit.
+Website retains public content for signed-in visitors, Console never
+automatically opens a private origin, Console actions change from Open to
+Continue, Try or Review according to the private health signal, and Cockpit's
+product mark returns to Console. A target-Cockpit invitation remains the only
+normal Website-to-Cockpit exception.
+
+Repository `master` contains the implementation at `093675ba` (visual and
+navigation implementation `65c42039`; anonymous session-probe polish
+`093675ba`). Production activated:
+
+- Website release `20261104T120500Z-093675ba`;
+- Console/Cockpit Web release `65c42039-visualnav`.
+
+Executed acceptance included:
+
+- Website build, unified-entry contract and cross-surface visual token/mark
+  drift gate;
+- Cockpit architecture and CSS-token gates plus production build;
+- 17/17 core browser contracts and 97/97 complete UI contracts;
+- 60 unaffected desktop/mobile axe cases in the complete run, followed by the
+  two corrected Probe cases at both viewports, for all 62 critical-or-serious
+  cases accepted;
+- public root, `/console`, legacy `/app` and `/start`, anonymous `/api/home`,
+  and Omnigent completion route smoke;
+- fresh public-browser inspection at 1440px and 390px with zero horizontal
+  overflow;
+- actual anonymous `/cockpit` renewal reaching hosted WorkOS Sign in; and
+- production authenticated-Console visual inspection with client-only API
+  fixtures. That fixture proves the deployed bundle and responsive state, not
+  live Account data.
+
+The final anonymous Website inspection reported zero browser console errors or
+warnings. It first probes the existing non-error `/api/me` session surface and
+only requests protected `/api/home` for an authenticated principal, avoiding
+an expected-but-noisy public 401.
