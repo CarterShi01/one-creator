@@ -1,14 +1,14 @@
 ---
 doc: design
-title: "Project Tree、Intent 与 Adoption"
+title: "Project Tree、Intent 与 Source Reconciliation"
 status: current
-summary: "Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图，Adoption 负责受控采纳。"
+summary: "Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图；Source Reconciliation 把授权的 Agent 证据转成精确可审阅的 Owner 计划。"
 canon_ref: modules
-last_reconciled: "2026-10-21"
-owns: [project, project-intent, project-adoption]
+last_reconciled: "2026-11-05"
+owns: [project, project-intent, reconciliation]
 ---
 
-# Project Tree、Intent 与 Adoption
+# Project Tree、Intent 与 Source Reconciliation
 
 术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、
 [Domain](../glossary.md#domain)、[Object DB](../glossary.md#object-db)、
@@ -46,10 +46,16 @@ Project Intent 是 Project 内部的规范图。节点表达意图、约束、�
 目标约束不要求 Goal Module：它可以是带 `goal` Type 的 Project、Project Intent 中的 constraint，或一份
 Project Resource。选择取决于是否需要容器、结构化推理或长正文，而不是为语义名词新增领域对象。
 
-## 4. Adoption 与组合关系
+## 4. Source Reconciliation 与组合关系
 
-Project Adoption 是采纳 Intent 建议的显式 saga。它分离预览、分阶段应用、回执和最终提交；失败可恢复，
-但不会让建议生成路径直接获得 Project 或 Resource 的写权。
+Reconciliation 是跨来源消费 owner，不是新的内容容器。它从授权的 Session、Agent 或 request-scoped upload
+读取限界证据，以 `selector + scope + Coverage` 统一冷启动、增量、全量重审和持续同步；冻结精确计划后，
+只有当前用户批准同一 digest 才调用 Project、Team 或 Schedule 的公开 Application API。Owner operation
+receipt 支持同一 run 恢复，Coverage 只在批准或明确 dismiss 的终态事务中前移。
+
+原 `Project Adoption` 的冻结 plan、receipt 和 checkpoint 原则已泛化进 Reconciliation；它不再是 Runtime
+公开 Role，也不再接受新流量。旧表和直连 Module 代码仅作为迁移/恢复兼容资产保留，`/adopt` 与 `/learn`
+已成为统一 Reconciliation 的预设，不再编排另一条 saga。
 
 ```text
 Project(parent) ──contains──► child Project
@@ -64,4 +70,4 @@ Project(parent) ──contains──► child Project
 代码锚点：`oc_app/modules/project/domain/entities.py:1`、
 `oc_app/modules/project/application/service.py:1`、`oc_app/modules/project/context_storage.py:1`、
 `oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:1`、
-`oc_app/modules/project_adoption/application/service.py:1`。
+`oc_app/modules/reconciliation/domain/model.py:1`、`oc_app/modules/reconciliation/application/service.py:1`。

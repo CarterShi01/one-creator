@@ -1,5 +1,10 @@
 # 使用深度分层与命令面收敛 —— 规格与实施计划
 
+> **后续裁决：** 本文的 `/work`、`/team` 与“四命令成员”已先后由
+> [ADR 0093](../adr/0093-command-surface-v2-do-next-two-faces.md) 和
+> [ADR 0148](../adr/0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md) 取代。
+> 二维使用深度与自治档位分析仍可参考，但不得据此恢复 `/learn` 或增加领域 slash command。
+
 > **状态:** draft-for-review
 >
 > **目标:** 把「用户怎么由浅入深地用 OC」这件事从直觉变成可落地的命令面设计;

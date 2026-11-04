@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 82 / 63 / 365 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 82 / 63 / 358 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
@@ -32,7 +32,7 @@ owns: [mcp-role-map]
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
-├── `project-adoption` — Review and adopt local Agent evidence into a Project.
+├── `reconciliation` — 把授权的 Session、Agent、上传会话与持续来源更新到 OC。
 ├── `work` — Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
@@ -118,7 +118,7 @@ owns: [mcp-role-map]
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
-| `project-adoption` | Review and adopt local Agent evidence into a Project. | 0 | 0 | 6 |
+| `reconciliation` | 把授权的 Session、Agent、上传会话与持续来源更新到 OC。 | 0 | 0 | 8 |
 | `work` | Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity. | 3 | 0 | 13 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
@@ -181,8 +181,8 @@ owns: [mcp-role-map]
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 9 |
 | `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
-| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
-| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 14 |
+| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 6 |
+| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |
 | `notebook` | Manage Obsidian Vault notes independently from Project Resources. | 0 | 0 | 8 |
@@ -213,7 +213,7 @@ owns: [mcp-role-map]
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
     ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
     ├── `one-creator-business/project-intent` — Own the typed normative intent graph inside a Project.
-    ├── `one-creator-business/project-adoption` — Reconcile historical local Agent evidence into a reviewable OC adoption plan.
+    ├── `one-creator-business/reconciliation` — Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
     ├── `one-creator-business/automation` — Own scheduling, retry, concurrency, and durable pause for one automatic Task turn.
     ├── `one-creator-business/hands` — Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.
@@ -240,7 +240,7 @@ owns: [mcp-role-map]
 | `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 12 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
-| `one-creator-business/project-adoption` | Reconcile historical local Agent evidence into a reviewable OC adoption plan. | 0 | 0 | 0 |
+| `one-creator-business/reconciliation` | Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
 | `one-creator-business/automation` | Own scheduling, retry, concurrency, and durable pause for one automatic Task turn. | 0 | 0 | 0 |
 | `one-creator-business/hands` | Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle. | 0 | 0 | 0 |

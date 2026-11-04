@@ -71,6 +71,9 @@
 .oc-floorplan[data-has-secondary="true"] .oc-floorplan__secondary { border-right: 1px solid var(--oc-color-line); }
 .oc-floorplan[data-detail-open="true"][data-detail-presentation="split"] .oc-floorplan__canvas { grid-template-columns: minmax(0, 1fr) minmax(320px, var(--oc-detail-pane-width)); }
 .oc-floorplan[data-detail-open="true"][data-detail-presentation="split"] .oc-floorplan__detail { grid-column: 2; grid-row: 1; }
+.oc-floorplan[data-floorplan="F5-dense-operations"] .oc-floorplan__canvas { align-items: stretch; overflow: hidden; }
+.oc-floorplan[data-floorplan="F5-dense-operations"] .oc-floorplan__main,
+.oc-floorplan[data-floorplan="F5-dense-operations"] .oc-floorplan__detail { height: 100%; min-height: 0; overflow: auto; }
 .oc-floorplan[data-detail-open="true"][data-detail-presentation="drawer"] .oc-floorplan__canvas { position: relative; }
 .oc-floorplan[data-detail-open="true"][data-detail-presentation="drawer"] .oc-floorplan__detail {
   position: absolute;

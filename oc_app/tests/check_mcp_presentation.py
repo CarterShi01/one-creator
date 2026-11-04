@@ -12,7 +12,7 @@ from oc_app.bootstrap.presentation import RUNTIME_PRESENTATION
 ROOT_REFS = (
     "project",
     "project-intent",
-    "project-adoption",
+    "reconciliation",
     "work",
     "hands",
     "infrastructure",
@@ -29,7 +29,7 @@ ROOT_REFS = (
 ROOT_TITLES_ZH = (
     "项目",
     "项目意图",
-    "项目接入",
+    "知识同步",
     "工作",
     "执行端",
     "基础设施",
@@ -46,7 +46,7 @@ ROOT_TITLES_ZH = (
 ROOT_TITLES_EN = (
     "Projects",
     "Project intent",
-    "Project adoption",
+    "Knowledge sync",
     "Work",
     "Hands",
     "Infrastructure",

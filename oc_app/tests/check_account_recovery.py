@@ -66,7 +66,14 @@ def check() -> None:
 def check_upgrade_revokes_pre_cutover_sessions() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-account-v4-upgrade-") as directory:
         path = Path(directory) / "object.db"
-        legacy = StorageRuntime(path=path, migrations=registered_schemas()[:-1])
+        schemas = registered_schemas()
+        account_v4 = next(
+            index for index, schema in enumerate(schemas)
+            if schema.migration_id == "account.v4"
+        )
+        # New owners may append migrations after Account. Reconstruct the
+        # pre-account.v4 prefix explicitly instead of assuming v4 stays last.
+        legacy = StorageRuntime(path=path, migrations=schemas[:account_v4])
         legacy.initialize()
         initialize_empty(dataset="account", factory=legacy.relational)
         with bind(AccountStore(factory=legacy.relational)):

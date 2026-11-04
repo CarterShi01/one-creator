@@ -12,7 +12,7 @@ from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.message import MessageRole
 from ..capabilities.notebook import NotebookRole
 from ..capabilities.project import ProjectRole
-from ..capabilities.project_adoption import ProjectAdoptionRole
+from ..capabilities.reconciliation import ReconciliationRole
 from ..capabilities.project_intent import ProjectIntentRole
 from ..capabilities.resident import ResidentRole
 from ..capabilities.schedule import ScheduleRole
@@ -47,7 +47,7 @@ app = Contexture(
     roots=(
         ProjectRole,
         ProjectIntentRole,
-        ProjectAdoptionRole,
+        ReconciliationRole,
         WorkRole,
         HandsRole,
         InfrastructureRole,

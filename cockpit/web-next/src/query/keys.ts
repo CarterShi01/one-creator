@@ -87,6 +87,8 @@ export const queryKeys = {
     all: ["agent"] as const,
     center: () => ["agent", "center"] as const,
     centerPages: () => ["agent", "center", "pages"] as const,
+    knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
+    reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
   },
   operations: {
     all: ["operations"] as const,

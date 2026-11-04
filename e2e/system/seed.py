@@ -31,7 +31,6 @@ from oc_app.modules.project.policies.knowledge_promotion import promotion_decisi
 from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from oc_app.modules.project_intent.domain import IntentNode, make_ref
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
-from oc_app.modules.team.adapters.learning_filesystem import LearningRepository
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.domain import RuntimeHostLink
 
@@ -341,25 +340,6 @@ def seed(root: Path) -> None:
         ]
     )
     draft_repository.save(draft_rows)
-
-    # One Session-grounded recommendation lets the browser exercise the
-    # human judgement boundary that precedes capability construction.
-    with LearningRepository(factory=runtime.relational).edit() as state:
-        state["recommendations"].append(
-            {
-                "recommendation_id": "rec_system_e2e_research",
-                "task_id": "learn_system_e2e",
-                "batch_ids": ["batch_system_e2e"],
-                "title": "系统 E2E：加强研究结论的来源核验",
-                "rationale": "多次 Session 显示研究结论需要更明确的一手来源与失败关闭规则。",
-                "target_ref": "role:researcher",
-                "fingerprint": "system-e2e-research-source-grounding",
-                "status": "pending",
-                "evidence_refs": ["session://system-e2e/research-review"],
-                "created_at": timestamp,
-                "updated_at": timestamp,
-            }
-        )
 
     # The Agent/CLI half creates this short-lived PKCE request. The Journey
     # begins where the founder takes over in the browser; no verifier or final

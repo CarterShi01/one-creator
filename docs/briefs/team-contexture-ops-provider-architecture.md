@@ -1,7 +1,13 @@
 # Team Ops：Contexture-first 的开源组件拼装架构
 
-> **状态：目标架构已进入第一期实施。** 当前已接入 SkillOpt-Sleep，后台任务直接复用其原生 cron；
-> 其余 Provider 仍是后续扩展选择，`/learn` 保持不变。Contexture 类声明仍是 Team 唯一事实；本文不引入
+> **Session 来源边界已更新。** 本文的 Provider 选择、候选优化、评测与治理链继续成立；Session inventory、
+> delta、授权、Coverage 和后台触发统一归
+> [`Agent Source Reconciliation`](agent-source-reconciliation-terminal-spec-and-plan.md)。SkillOpt 等 Provider
+> 只接收 reviewed taskset，不自行 harvest Provider 私有目录，也不创建独立 learning checkpoint。
+>
+> **状态：目标架构已进入第一期实施。** 当前已接入 SkillOpt-Sleep，后台任务仍直接复用其原生 cron；
+> 其余 Provider 仍是后续扩展选择。`/learn` 在 Reconciliation 迁移前保持当前行为，终态只作为
+> `current session + Project/Team target` 的兼容 preset。Contexture 类声明仍是 Team 唯一事实；本文不引入
 > Team Blueprint、第二套 Role/Skill/Tool 模型或新的通用工作流引擎。
 >
 > 调研底稿见
@@ -137,7 +143,8 @@ System                                 │
 
 - Agent 通过 Contexture 渐进发现并调用；
 - 人在 Cockpit 中选择目标、参数、Provider 偏好与预算；
-- System 由 TeamRoutine 带固定 scope、budget、权限上限和触发条件调用。
+- System 由 TeamRoutine 带固定 reviewed taskset、budget、权限上限和触发条件调用。Session 来源范围与
+  Coverage 由 Reconciliation 的 SyncBinding 决定，TeamRoutine 不读取 Provider 历史。
 
 它们最终进入同一个 application command。不得为 Cockpit、Agent Role 和 schedule 各写一套业务逻辑。
 
@@ -150,7 +157,7 @@ System                                 │
 | `Ops Skill` | Contexture | 一种完整运营方法，是 Agent、人和 Routine 共用的语义引用 |
 | `Ops Tool` | Contexture + Team API | 一个稳定、可授权的业务动作 |
 | `Provider Binding` | OC App adapter / deployment | 某个 Ops Tool contract 由哪个 MCP endpoint/tool 实现 |
-| `TeamRoutine` | Team Ops application | 某个 Ops Skill 的后台运行配置：scope、trigger、budget、authority |
+| `TeamRoutine` | Team Ops application | 对固定 reviewed evidence 运行某个 Ops Skill 的后台配置：trigger、budget、authority |
 
 每次执行只产生普通 `RunReceipt`。审核继续复用 Team 的 Draft/Decision 线路；Provider 不拥有另一套治理对象。
 
@@ -297,8 +304,9 @@ Provider 只负责生成候选包和证据；是否进入哪个 Role 仍由 Team
   -> Draft + 人工审核
 ```
 
-禁止 SkillOpt 自行 harvest 所有 Provider 私有目录；禁止调用 `adopt`、`auto-adopt`。调度直接复用它自己的
-cron，OC 的 TeamRoutine 只保留所有权、参数与状态投影；OC 的 Draft/Decision 负责批准。
+禁止 SkillOpt 自行 harvest 所有 Provider 私有目录；禁止调用 `adopt`、`auto-adopt`。Session evidence 先由
+Reconciliation 形成 reviewed taskset；TeamRoutine 可以对这份固定 taskset 调度优化，但不拥有 source
+cursor。OC 的 Draft/Decision 负责批准。
 
 ### 6.3 整包 Skill 维护
 
@@ -316,10 +324,11 @@ SkillHone 的 Forgejo/Issue/PR/Wiki 可以作为一次实验的原生 artifact�
 ### 6.4 后台发现与更新建议
 
 ```text
+Reconciliation SyncBinding
+  -> 增量来源/Session -> reviewed taskset 或 Draft
 TeamRoutine
-  -> Provider-native cron 触发
-  -> 调用某个 Contexture Ops Skill 对应的 application recipe
-  -> 增量来源/Session/usage
+  -> Schedule/Provider trigger
+  -> 对固定 reviewed taskset 调用 Contexture Ops Skill recipe
   -> 最窄 Provider + gates
   -> 无有效结果则静默
   -> 有可信结果才创建/更新 Draft，等待人审
@@ -331,7 +340,7 @@ TeamRoutine
 routine: session-skill-improvement
 skill_ref: team/ops/develop/session-to-skill
 trigger: {kind: daily, hour: 2, minute: 0}
-scope: changed-sessions-only
+taskset_ref: team-taskset://reviewed/example
 provider_policy: default
 budget: {time: 30m, candidate_limit: 3}
 authority_ceiling: propose
@@ -390,7 +399,8 @@ oc_app/modules/team/
 - `oc_app/capabilities/team` 仍是 Team 声明源；
 - `oc_app/modules/team` 不复制 Role/Skill/Tool 图，只做查询投影和 Team Ops application；
 - 第三方源码、虚拟环境和重依赖不放进 Team domain；
-- SkillOpt 第一期的实际时钟复用上游原生 cron；OC 不再增加 Schedule/Hermes worker；
+- SkillOpt 第一期的实际时钟可以继续复用上游原生 cron；它只触发固定 taskset 的优化，不承担 Session
+  来源同步。Reconciliation 的持续触发统一引用 Schedule owner，不在 Team 增加 source worker；
 - Git/PR、Contexture compile、Distribution 和 Audit 继续各自拥有原有事实。
 
 ## 9. Cockpit 如何展示这些组件

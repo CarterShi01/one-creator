@@ -28,6 +28,7 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "chat.conversation") return chapters.assistant;
   if (surfaceId === "agent.runtime") return chapters.interactive;
   if (surfaceId === "agent.connections") return chapters.machine;
+  if (surfaceId === "agent.knowledge") return chapters.knowledge;
   if (surfaceId.startsWith("agent.automation.")) return chapters.automatic;
   if (surfaceId === "agent.execution") {
     return p.lane === "automation" ? chapters.automatic : chapters.interactive;

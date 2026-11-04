@@ -1,5 +1,5 @@
 schema: oc-app-target-architecture/facts/1
-as_of: 2026-10-27
+as_of: 2026-11-05
 rule: one authoritative writer per fact; projections and observations are never promoted to authority
 facts:
   - fact: account-and-credential
@@ -40,11 +40,21 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#project_intent
     writer: project-intent application
-    readers: [project, project-adoption, cockpit-read-models]
+    readers: [project, reconciliation, cockpit-read-models]
     transaction: node and edge graph commit
     cas/idempotency: node revision and request id
     projection: intent graph view
     recovery: graph rebuild from authoritative records
+  - fact: source-reconciliation-plan-and-coverage
+    owner_module: reconciliation
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#reconcile_run,reconcile_plan,reconcile_coverage,reconcile_binding,reconcile_operation_receipt
+    writer: reconciliation application only
+    readers: [reconciliation, cockpit-agent-knowledge]
+    transaction: append-only exact plan plus owner operation receipts; terminal run and Coverage checkpoint commit atomically
+    cas/idempotency: run and binding revision CAS, principal-scoped request key, plan digest and deterministic operation id
+    projection: authorized source Coverage, exact review plan, persistent SyncBinding and metadata-only owner receipts
+    recovery: resume the same run from operation receipts; raw Provider transcript and upload body are never recovery state
   - fact: project-task-and-dependency-dag
     owner_module: work
     authority_kind: external-authority

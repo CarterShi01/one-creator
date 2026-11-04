@@ -27,8 +27,8 @@ from ..modules.project.adapters.resource_search import OpenVikingProjectResource
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
-from ..modules.project_adoption.adapters import ObjectDbAdoptionRepository
-from ..modules.project_adoption.application import ProjectAdoptionApplication
+from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
+from ..modules.reconciliation.application import ReconciliationApplication
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor, PERMISSION_IDS
@@ -51,8 +51,6 @@ from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
 from ..modules.team.providers.discovery import DiscoverySources
 from ..modules.team.application.acquisition import TeamAcquisition
 from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
-from ..modules.team.adapters.learning_filesystem import LearningRepository
-from ..modules.team.application.learning import TeamLearning
 from ..modules.team.providers.capability_checks import CapabilityCheckers
 from ..modules.team.providers.capability_registry import (
     CapabilityExecutionAdapter, CapabilityExecutionRegistry,
@@ -492,14 +490,6 @@ class ApplicationServices:
             clock=self.project_intent_clock,
             authorize_project=self._authorize_project_access,
         )
-        self.project_adoption_repository = ObjectDbAdoptionRepository(factory=self.relational)
-        self.project_adoption_api = ProjectAdoptionApplication(
-            self.project_adoption_repository,
-            actor_ref=lambda: self.caller().ref,
-            clock=self.clock,
-            project_api=self.project_api,
-            project_intent_api=self.project_intent_api,
-        )
         self.notebook_repository = MarkdownGitNotebook()
         self.notebook_api = NotebookApplication(
             self.notebook_repository,
@@ -675,6 +665,16 @@ class ApplicationServices:
             ),
             capability=self.plan_api.decision,
         )
+        self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
+        self.reconciliation_api = ReconciliationApplication(
+            self.reconciliation_repository,
+            actor_ref=lambda: self.caller().ref,
+            hands_api=self.hands_api,
+            project_api=self.project_api,
+            team_api=self.team_api,
+            schedule_api=self.schedule_api,
+            clock=self.clock,
+        )
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
             (f"resident-provider://{item.provider_id}", principal_id)
@@ -748,13 +748,6 @@ class ApplicationServices:
             bindings=assistant_bindings,
             provider_id="notebook-hermes" if not personal else "external-agent",
             clock=self.clock,
-        )
-        self.team_ops_api.learning = TeamLearning(
-            repository=LearningRepository(factory=self.relational),
-            sessions=self.assistant_api, scheduler=team_collaborator,
-            constructions=self.team_ops_api,
-            actor=self.team_ops_api.actor, clock=self.clock,
-            authorize=self.team_api.require_tenant,
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)

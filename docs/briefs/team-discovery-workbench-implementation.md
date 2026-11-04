@@ -1,5 +1,9 @@
 # TeamOps 工作台与 Hermes 执行关系
 
+> 2026-11-05 修订：本文中日/周 Session 学习、recommendation 和 Team Hermes 采集日程已被
+> [ADR 0148](../adr/0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md) 取代。这些段落仅作历史实施背景；
+> 当前 TeamOps 只拥有能力建设、Draft 治理与已审 Taskset 优化，Agent 来源采集统一在 Agent → 知识同步。
+
 状态：2026-09-05 已按本轮确认关系实现首期闭环。本文细化现有 Contexture-first 设计，不改变 Team 的对象模型。
 
 后续建设以 [TeamOps 第二轮设计规格](teamops-round2-experience-and-runtime-design.md) 为准：

@@ -15,7 +15,7 @@ from contexture.server.instructions import INSTRUCTIONS_LIMIT, ROSTER_BUDGET, bu
 from oc_app.app import app
 
 ROOT_REFS = (
-    "project", "project-intent", "project-adoption", "work", "hands",
+    "project", "project-intent", "reconciliation", "work", "hands",
     "infrastructure", "team", "information", "message", "notebook",
     "account", "resident", "schedule", "audit", "oc",
 )
@@ -31,7 +31,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "管理持久 Agent 提供的无人值守工作和外部服务连接。",
 }
 
-EXPECTED_COUNTS = {"role": 82, "skill": 63, "tool": 365}
+EXPECTED_COUNTS = {"role": 82, "skill": 63, "tool": 358}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -39,7 +39,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "项目", "项目意图", "项目接入", "工作", "执行端", "基础设施",
+    "项目", "项目意图", "知识同步", "工作", "执行端", "基础设施",
     "团队", "信息", "消息", "笔记", "账户", "常驻能力", "计划任务",
     "审计", "OC 命令",
 )

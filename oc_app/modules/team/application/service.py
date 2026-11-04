@@ -197,8 +197,8 @@ class TeamApplication:
         actor = self.actor()
         require_permission(actor.permissions, "team.optimize")
         self.require_tenant("create")
-        if not str(source).startswith("team-construction:"):
-            raise ValueError("Team builder drafts require a construction source")
+        if not str(source).startswith(("team-construction:", "reconciliation:")):
+            raise ValueError("Team drafts require a governed construction or reconciliation source")
         key = str(idempotency_key or "").strip()
         if len(key) > 256:
             raise ValueError("draft idempotency_key must be at most 256 characters")

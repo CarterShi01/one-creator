@@ -61,7 +61,7 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "能力建设" })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "治理", exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "学习任务" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "能力优化" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
   await capture(page, "team-root-desktop");
   await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
@@ -363,7 +363,7 @@ test("Agent Center and Infra expose stable focused work modes", async ({ page })
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=agent");
   const runtime = page.getByRole("navigation", { name: "Agent 工作视角" });
-  await expect(runtime.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "自动化"]);
+  await expect(runtime.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
   await expect(runtime.locator("small")).toHaveCount(0);
   await expect(runtime.getByRole("link", { name: "运行中心" })).toHaveAttribute("aria-current", "page");
   const filters = page.locator(".oc-m9-session-filters > label");
@@ -470,7 +470,7 @@ test("desktop business tree scrolls independently while the OC version stays fix
   await page.setViewportSize({ width: 1440, height: 560 });
   await page.goto("/cockpit?v=map&kind=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["工作台", "系统"]) {
+  for (const label of ["Agent", "系统"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();
   }
   const scroll = page.locator(".oc-application-navigation__scroll");

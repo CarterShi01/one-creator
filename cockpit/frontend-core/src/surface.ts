@@ -20,6 +20,7 @@ const surfaces = [
   ["chat.conversation", "F8-conversation", ["v", "assistant_session", "assistant_target"]],
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
+  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "session", "run", "binding"]],
   ["agent.automation.projects", "F5-dense-operations", ["v", "agent_view", "automation_view", "project"]],
   ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "automation_view", "job"]],
   ["agent.execution", "F9-embedded-workbench", ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"]],
@@ -74,6 +75,7 @@ function surfaceId(route: RouteSnapshot): string {
   if (p.v === "chat") return "chat.conversation";
   if (p.v === "agent") {
     if (p.agent_view === "connections") return "agent.connections";
+    if (p.agent_view === "knowledge") return "agent.knowledge";
     if (p.agent_view === "automation") return p.automation_view === "schedules" ? "agent.automation.schedules" : "agent.automation.projects";
     if (p.agent_view === "execution") return "agent.execution";
     return "agent.runtime";
@@ -126,7 +128,7 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "agent_view", "automation_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "project", "job", "task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = id === "agent.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;

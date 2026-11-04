@@ -49,7 +49,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
 
     await test.step("C060 先审阅影响范围，再显式确认批准", async () => {
       await page.goto("/?v=map&kind=team&team_area=governance");
-      await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
       const card = page.locator("article.oc-m8-review-card").filter({ hasText: title });
       await expect(card).toContainText("role_candidate");
       await expect(card).toContainText("批准后只允许进入 PR / apply");
@@ -90,8 +90,8 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C060 刷新后保持已裁决，不能重复批准", async () => {
-      await enter(page, page.url(), "从推荐判断到声明治理");
-      await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
+      await enter(page, page.url(), "从候选判断到声明治理");
+      await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
       await expect(page.locator("article.oc-m8-review-card").filter({ hasText: title })).toHaveCount(0);
       const emptyDraftQueue = page.getByText("没有待审核 Draft。", { exact: true });
       await emptyDraftQueue.scrollIntoViewIfNeeded();
@@ -194,7 +194,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       expect(payload.run?.adopted).not.toBe(true);
       await expect(page.getByText(`evolution started · ${candidateRunId}`, { exact: true })).toBeVisible();
       await page.getByRole("link", { name: "治理", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
       const candidate = page.locator("article.oc-m8-review-card").filter({ hasText: candidateRunId });
       await expect(candidate).toContainText("候选待送审");
       await expect(candidate).toContainText("尚未批准 · 尚未应用");
@@ -207,7 +207,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C062 人工送审只生成待审 Draft，不绕过第二次治理判断", async () => {
-      await expect(page.getByRole("heading", { name: "从推荐判断到声明治理" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
       const candidate = page.locator("article.oc-m8-review-card").filter({ hasText: candidateRunId });
       await expect(candidate).toContainText("research");
       await candidate.getByRole("button", { name: "送入审核" }).click();
@@ -238,54 +238,13 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       });
     });
 
-    let constructionId = "";
-    await test.step("C063 Session 学习推荐经人工判断才进入能力建设", async () => {
-      const recommendationTitle = "系统 E2E：加强研究结论的来源核验";
-      const recommendation = page.locator(".oc-learning-recommendations article").filter({ hasText: recommendationTitle });
-      await expect(recommendation).toContainText("role:researcher");
-      await expect(recommendation).toContainText("session://system-e2e/research-review");
-      await recommendation.getByRole("button", { name: "进入能力建设" }).click();
-      const decision = page.locator("form.oc-learning-decision");
-      await expect(decision).toContainText(recommendationTitle);
-      await decision.getByLabel("判断理由").fill("该缺口重复出现且影响研究可信度，同意建立能力建设记录。 ");
-
-      const built = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/team/ops/learning/recommendation/decision");
-      await decision.getByRole("button", { name: "确认进入能力建设" }).click();
-      const response = await built;
-      expect(response.status()).toBe(200);
-      expect(response.request().postDataJSON()).toMatchObject({ recommendation_id: "rec_system_e2e_research", action: "build" });
-      const payload = await response.json() as { recommendation?: { status?: string; construction_id?: string; decision?: { action?: string } } };
-      constructionId = String(payload.recommendation?.construction_id ?? "");
-      expect(constructionId).toMatch(/^ta_[a-f0-9]{24}$/);
-      expect(payload.recommendation).toMatchObject({ status: "building", decision: { action: "build" } });
-      await expect(page).toHaveURL(new RegExp(`team_task=${constructionId}`));
-      await expect(page.getByRole("heading", { name: /多次 Session 显示研究结论/ })).toBeVisible();
-      await expect(page.getByText("研究结论需要更明确的一手来源与失败关闭规则", { exact: false }).first()).toBeVisible();
-      const origin = page.getByRole("region", { name: "人工判断后进入建设" });
-      await expect(origin).toContainText("该缺口重复出现且影响研究可信度，同意建立能力建设记录。");
-      await expect(origin).toContainText("session://system-e2e/research-review");
-      await origin.scrollIntoViewIfNeeded();
-      await expect(origin).toBeInViewport();
+    await test.step("C063 Session 来源消费只存在于 Agent 知识同步", async () => {
+      await expect(page.getByText("来源证据由 Agent 知识同步进入 Team Draft", { exact: false })).toBeVisible();
+      await expect(page.locator(".oc-learning, .oc-learning-review, .oc-learning-recommendations")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C063", step: "recommendation-became-construction", visible: "推荐经人工判断后转为 researcher 能力建设记录；画面保留判断理由与原始 Session 证据",
-        authority: { recommendation_id: "rec_system_e2e_research", status: "building", construction_id: constructionId, draft_created: false }, founder_review: "从 Session 证据、判断理由到建设记录的因果链是否可信且可追溯",
-      });
-    });
-
-    await test.step("C063 刷新后仍能恢复同一建设记录", async () => {
-      await enter(page, page.url(), /多次 Session 显示研究结论/);
-      await expect(page).toHaveURL(new RegExp(`team_task=${constructionId}`));
-      await expect(page.getByRole("heading", { name: /多次 Session 显示研究结论/ })).toBeVisible();
-      await expect(page.getByText("记录版本 2", { exact: true })).toBeVisible();
-      await expect(page.getByText(constructionId, { exact: true })).toBeVisible();
-      await expect(page.getByRole("status").filter({ hasText: "建设记录已保存；团队助手未启动" })).toContainText("连接执行 Provider 后可继续发送要求");
-      const recordHeading = page.locator(".oc-acq-record-heading");
-      await recordHeading.scrollIntoViewIfNeeded();
-      await expect(recordHeading).toBeInViewport();
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C063", step: "construction-persisted", visible: "整页刷新后恢复同一个建设记录 ID 与版本；助手未启动被说明为不影响记录，并给出连接 Provider 的下一步",
-        authority: { construction_id: constructionId, revision: 2, assistant: "failed honestly; no provider" }, founder_review: "刷新恢复后能否立即理解当前建设状态、助手失败原因和下一步",
+        case_id: "C063", step: "session-learning-retired", visible: "Team 治理页只消费 Reconciliation 生成的 Draft，并明确把 Session 来源采集收敛到 Agent 知识同步",
+        authority: { source_owner: "reconciliation", team_session_learning_writer: false }, founder_review: "页面是否消除了第二套 Session 学习任务和推荐状态机",
       });
     });
 
@@ -295,8 +254,6 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/team/ops/runs" && item.status === 201)).toHaveLength(2);
     expect(transport.filter((item) => item.method === "POST" && item.path.startsWith("/api/team/ops/runs/")
       && item.path.endsWith("/promote") && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST"
-      && item.path === "/api/team/ops/learning/recommendation/decision" && item.status === 200)).toHaveLength(1);
   } finally {
     await attachJourneyEvidence(testInfo, "J07", mode, timeline, transport);
   }

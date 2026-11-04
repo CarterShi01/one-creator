@@ -77,6 +77,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
+        ("source-reconciliation-contract", [py, "-m", "oc_app.tests.check_reconciliation_contract"], 180),
+        ("source-reconciliation-saga", [py, "-m", "oc_app.tests.check_reconciliation_saga"], 180),
         ("oc-app-resident-assistant", [py, "-m", "oc_app.tests.check_assistant_domain"], 180),
         ("oc-app-resident-assistant-http", [py, "-m", "oc_app.tests.check_assistant_http"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
@@ -102,6 +104,8 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("project-binding", [py, "distribution/tests/selftest_project_binding.py"], 180),
         ("project-binding-writers", [py, "distribution/tests/check_project_binding_writers.py"], 60),
         ("project-adoption-probe", [py, "distribution/tests/selftest_project_adoption_probe.py"], 180),
+        # The public Adoption surface is retired, but its zero-data recovery
+        # assets remain until the compatibility tables are physically removed.
         ("project-adoption-contract", [py, "oc_app/tests/check_project_adoption_contract.py"], 180),
         ("project-adoption-saga", [py, "oc_app/tests/check_project_adoption_saga.py"], 180),
         ("single-facade-bootstrap", [py, "distribution/tests/selftest_single_facade_bootstrap.py"], 300),

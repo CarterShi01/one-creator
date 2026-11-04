@@ -92,7 +92,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/providers/lark
     authority: Shared Lark tool protocol and persistent user token state
-    consumers: [conversation-hermes, team-learning, interactive-hands]
+    consumers: [conversation-hermes, team-operations, interactive-hands]
     state_custody: [docker-volume://lark-data]
     current_paths: [substrate/tool_access/providers/lark]
     target_paths: [substrate/tool_access/providers/lark]

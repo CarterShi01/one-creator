@@ -25,6 +25,8 @@ export { automationQueries } from "./resident.queries";
 export { residentApi } from "./resident.api";
 export { agentApi } from "./agent.api";
 export { agentQueries } from "./agent.queries";
+export { agentKnowledgeApi } from "./agent-knowledge.api";
+export { agentKnowledgeQueries } from "./agent-knowledge.queries";
 export type { AssistantCapabilities } from "./assistant.api";
 export { speechApi } from "./speech.api";
 export type { SpeechCapabilities, TranscriptResult } from "./speech.api";

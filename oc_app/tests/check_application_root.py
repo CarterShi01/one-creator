@@ -16,7 +16,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "audit", "infrastructure", "notebook",
-        "project", "project-intent", "project-adoption", "team", "work", "hands",
+        "project", "project-intent", "reconciliation", "team", "work", "hands",
         "account", "resident", "schedule", "information", "message", "oc",
     }
     expected_tools = {
@@ -37,9 +37,10 @@ async def check() -> None:
         "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
         "project-intent/accept-intent-node", "project-intent/reject-intent-node", "project-intent/archive-intent-node",
         "project-intent/supersede-intent-node",
-        "project-adoption/start-adoption", "project-adoption/get-adoption-run",
-        "project-adoption/stage-adoption-plan", "project-adoption/apply-adoption-plan",
-        "project-adoption/finalize-adoption", "project-adoption/abort-adoption",
+        "reconciliation/list-sources", "reconciliation/get-reconciliation",
+        "reconciliation/request-reconciliation", "reconciliation/decide-reconciliation",
+        "reconciliation/resume-reconciliation", "reconciliation/list-sync-bindings",
+        "reconciliation/put-sync-binding", "reconciliation/set-sync-binding-state",
         "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
         "work/remove-dependency", "work/archive-task", "work/add-comment", "work/list-comments",

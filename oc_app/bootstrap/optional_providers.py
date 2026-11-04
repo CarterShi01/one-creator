@@ -51,16 +51,6 @@ class UnavailableTeamCollaborator:
     def hub(self, _command: dict) -> dict:
         raise OptionalProviderUnavailable("optional skill hub is not connected")
 
-    def create_learning_schedule(self, **_command: object) -> dict:
-        raise OptionalProviderUnavailable("Team learning automation is not enabled")
-
-    def learning_schedule(self, _job_id: str) -> dict:
-        raise OptionalProviderUnavailable("Team learning automation is not enabled")
-
-    def control_learning_schedule(self, _job_id: str, _action: str) -> dict:
-        raise OptionalProviderUnavailable("Team learning automation is not enabled")
-
-
 class UnavailableScheduleProvider:
     def _unavailable(self, *_args: object, **_kwargs: object):
         raise OptionalProviderUnavailable("scheduling is not enabled on this Instance")

@@ -38,7 +38,6 @@ class TeamOpsApplication:
     acquisition: TeamAcquisition | None = None
     collaborator: object | None = None
     executions: object | None = None
-    learning: object | None = None
     taskset_id: Callable[[], str] = lambda: "tset_" + secrets.token_hex(10)
     run_id: Callable[[], str] = lambda: "trun_" + secrets.token_hex(10)
     routine_id: Callable[[], str] = lambda: "trt_" + secrets.token_hex(10)
@@ -57,19 +56,6 @@ class TeamOpsApplication:
         if self.executions is None:
             return None
         return self.executions.select("team.collaborate", "team-construction")
-
-    def _learning(self):
-        if self.learning is None:
-            raise RuntimeError("Team background learning is not configured")
-        return self.learning
-
-    def learning_overview(self) -> dict: return self._learning().overview()
-    def get_learning_task(self, task_id: str) -> dict: return self._learning().get_task(task_id)
-    def create_learning_task(self, **command: object) -> dict: return self._learning().create_task(**command)
-    async def collect_learning_evidence(self, task_id: str) -> dict: return await self._learning().collect_evidence(task_id)
-    def submit_learning_recommendations(self, **command: object) -> dict: return self._learning().submit_recommendations(**command)
-    async def decide_learning_recommendation(self, **command: object) -> dict: return await self._learning().decide_recommendation(**command)
-    def control_learning_task(self, **command: object) -> dict: return self._learning().control_task(**command)
 
     def team_assistant_status(self) -> dict:
         self._require_team_optimizer()

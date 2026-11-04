@@ -1348,6 +1348,116 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
+  // Agent Knowledge is a thin human adapter over the same Reconciliation
+  // Application used by Contexture. The Panel never rebuilds plans, advances
+  // Coverage, or writes Project/Team/Schedule owners itself.
+  if (req.method === "GET" && path === "/api/agent-knowledge") {
+    const agentRef = url.searchParams.get("agent_ref") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? "100");
+    if (agentRef.length > 256 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return send(res, 400, { error: "invalid_agent_knowledge_query" });
+    }
+    const query = new URLSearchParams({ limit: String(limit) });
+    if (agentRef) query.set("agent_ref", agentRef);
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/reconciliation/overview?${query.toString()}`, tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, error instanceof TunnelRejected ? error.status : 502, {
+        error: "agent_knowledge_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (req.method === "GET" && path === "/api/agent-knowledge/bindings") {
+    try {
+      return send(res, 200, await fetchOcApp(
+        "/v1/reconciliation/bindings", tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, error instanceof TunnelRejected ? error.status : 502, {
+        error: "sync_bindings_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const knowledgeRun = /^\/api\/agent-knowledge\/runs\/(rrun_[a-f0-9]{32})$/.exec(path);
+  if (req.method === "GET" && knowledgeRun) {
+    try {
+      return send(res, 200, await fetchOcApp(
+        `/v1/reconciliation/run?run_ref=${encodeURIComponent(knowledgeRun[1])}`,
+        tunnelAs(principal),
+      ));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, error instanceof TunnelRejected ? error.status : 502, {
+        error: "reconciliation_run_unavailable",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const knowledgeDecision = /^\/api\/agent-knowledge\/runs\/(rrun_[a-f0-9]{32})\/(decision|resume)$/.exec(path);
+  const knowledgeBinding = /^\/api\/agent-knowledge\/bindings\/(rbind_[a-f0-9]{32})\/(state|trigger)$/.exec(path);
+  const knowledgeMutation = req.method === "POST" && (
+    path === "/api/agent-knowledge/reconciliations"
+    || path === "/api/agent-knowledge/bindings"
+    || Boolean(knowledgeDecision)
+    || Boolean(knowledgeBinding)
+  );
+  if (knowledgeMutation) {
+    try {
+      // The upload content itself is capped at 2 MiB by Reconciliation. Its
+      // JSON envelope can be larger after control characters are escaped, so
+      // keep the transport ceiling aligned with the OC App HTTP boundary.
+      const body = await readBody(req, 12 * 1024 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)) {
+        return send(res, 400, { error: "invalid_agent_knowledge_mutation" });
+      }
+      const row = body as Record<string, unknown>;
+      let upstream = "/v1/reconciliation/request";
+      let payload = row;
+      let status = 201;
+      if (path === "/api/agent-knowledge/bindings") {
+        upstream = "/v1/reconciliation/binding";
+        status = 200;
+      } else if (knowledgeDecision) {
+        upstream = knowledgeDecision[2] === "decision"
+          ? "/v1/reconciliation/decision" : "/v1/reconciliation/resume";
+        payload = { ...row, run_ref: knowledgeDecision[1] };
+        status = 200;
+      } else if (knowledgeBinding) {
+        upstream = knowledgeBinding[2] === "state"
+          ? "/v1/reconciliation/binding/state" : "/v1/reconciliation/binding/trigger";
+        payload = { ...row, binding_ref: knowledgeBinding[1] };
+        status = knowledgeBinding[2] === "trigger" ? 201 : 200;
+      }
+      return send(res, status, await postOcApp(upstream, payload, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return send(res, 400, { error: "invalid_json" });
+      }
+      if (error instanceof TunnelUnreachable) {
+        return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      }
+      return send(res, error instanceof TunnelRejected ? error.status : 422, {
+        error: "agent_knowledge_mutation_rejected",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   if (req.method === "GET" && path === "/api/runtime-center") {
     const cursor = url.searchParams.get("cursor") ?? "";
     const limit = Number(url.searchParams.get("limit") ?? "50");
@@ -2642,8 +2752,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     "/api/team/ops/acquisition-sources": "/v1/team/ops/acquisition-sources",
     "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
     "/api/team/ops/acquisition": "/v1/team/ops/acquisition",
-    "/api/team/ops/learning": "/v1/team/ops/learning",
-    "/api/team/ops/learning-task": "/v1/team/ops/learning-task",
   };
   if (req.method === "GET" && acquisitionReads[path]) {
     try {
@@ -2674,11 +2782,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     "/api/team/ops/acquisition/submit": "/v1/team/ops/acquisition/submit",
     "/api/team/ops/acquisition/close": "/v1/team/ops/acquisition/close",
     "/api/team/ops/acquisition/promote": "/v1/team/ops/acquisition/promote",
-    "/api/team/ops/learning-tasks": "/v1/team/ops/learning-tasks",
-    "/api/team/ops/learning-task/control": "/v1/team/ops/learning-task/control",
-    "/api/team/ops/learning/evidence": "/v1/team/ops/learning/evidence",
-    "/api/team/ops/learning/recommendations": "/v1/team/ops/learning/recommendations",
-    "/api/team/ops/learning/recommendation/decision": "/v1/team/ops/learning/recommendation/decision",
     "/api/team/ops/tasksets": "/v1/team/ops/tasksets",
     "/api/team/ops/runs": "/v1/team/ops/runs",
     "/api/team/ops/routines": "/v1/team/ops/routines",

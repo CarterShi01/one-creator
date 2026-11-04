@@ -114,27 +114,3 @@ export interface TeamAssistantDescriptor {
     readonly daily_confirmed_token_limit: number;
   };
 }
-
-export interface TeamLearningTask {
-  readonly task_id: string; readonly title: string; readonly objective: string;
-  readonly source: string; readonly authorization: string; readonly status: "active" | "paused";
-  readonly timezone: string;
-  readonly cadence: { readonly kind: "daily" | "weekly"; readonly hour: number; readonly minute: number; readonly weekday: number };
-  readonly provider_job_id: string; readonly provider_next_run_at?: string | null;
-  readonly created_at: string; readonly updated_at: string; readonly created_by: string;
-}
-export interface TeamLearningRecommendation {
-  readonly recommendation_id: string; readonly task_id: string; readonly title: string;
-  readonly rationale: string; readonly target_ref: string;
-  readonly status: "pending" | "later" | "building" | "dismissed";
-  readonly evidence_refs: readonly string[]; readonly batch_ids: readonly string[];
-  readonly construction_id?: string | null; readonly created_at: string; readonly updated_at: string;
-  readonly decision?: { readonly action: "build" | "dismiss" | "later"; readonly reason: string;
-    readonly by: string; readonly at: string } | null;
-}
-export interface TeamLearningOverview {
-  readonly tasks: readonly TeamLearningTask[];
-  readonly recommendations: readonly TeamLearningRecommendation[];
-  readonly sources: readonly { readonly id: string; readonly label: string; readonly status: string }[];
-  readonly scheduler: { readonly name: string; readonly status: string; readonly resident: boolean; readonly detail?: string };
-}

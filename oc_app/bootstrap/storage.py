@@ -28,6 +28,7 @@ def registered_schemas():
     from oc_app.modules.account.adapters.sql_store import passwordless_schema_contributions
     from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
     from oc_app.modules.message.adapters import schema_contributions as message_schemas
+    from oc_app.modules.reconciliation.adapters import schema_contributions as reconciliation_schemas
     # The registry order is an append-only production contract.  New owners
     # must follow the complete historical prefix even when their dependencies
     # would permit an earlier topological position.
@@ -37,7 +38,7 @@ def registered_schemas():
             *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
             *authorization_schemas(), *assistant_schemas(), project_tree_schema_contribution(),
             *team[1:], *resident_schemas(), *identity_schema_contributions(),
-            *passwordless_schema_contributions())
+            *passwordless_schema_contributions(), *reconciliation_schemas())
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

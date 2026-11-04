@@ -70,8 +70,8 @@ async def check(root):
         assert identity["instance_id"] == "team" and identity["lifecycle"] == "persistent"
         assert identity["tool_plane"]["oc-app"]["status"] == "unavailable"
         assert identity["execution_budget"]["interactive_reserve"] == 1
-        scheduled = await client.post("/api/jobs", json={"name": "team-learning:learn_fixture",
-            "schedule": "15 3 * * 2", "prompt": "Open team/ops and collect new Session evidence.",
+        scheduled = await client.post("/api/jobs", json={"name": "team-operations:reviewed-taskset-fixture",
+            "schedule": "15 3 * * 2", "prompt": "Open team/ops and optimize one fixed reviewed Taskset.",
             "deliver": "local"})
         assert scheduled.status == 200
         job_id = (await scheduled.json())["job"]["id"]

@@ -444,7 +444,51 @@ export const m9AgentCenterFixture = {
   connections: m9RuntimeOnboardingFixture,
 } as const;
 
+const m9KnowledgeRun = {
+  schema_version: "oc.reconciliation-view/1", run_ref: `rrun_${"1".repeat(32)}`,
+  owner_ref: "principal://e2e", binding_ref: null, idempotency_key: "fixture-request",
+  selector: { kind: "session", session_ref: "session-m9" },
+  scope: { coverage: "uncovered", max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
+  target_policy: { project_ref: "project://algorithm_practice", team_candidate: null, schedule_candidate: null },
+  state: "awaiting_review", revision: 2,
+  source_summary: [{ source_ref: "session://omnigent/session-m9", title: "DP 状态定义现场", candidate_items: 2 }],
+  candidate_coverage: { "session://omnigent/session-m9": ["evidence-1", "evidence-2"] },
+  plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "request_changes", "abort"], receipts: [],
+  created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z",
+  plan: { schema_version: "oc.reconcile-plan/1", plan_ref: `rplan_${"2".repeat(32)}`,
+    run_ref: `rrun_${"1".repeat(32)}`, plan_digest: "a".repeat(64), created_at: "2026-11-05T08:00:01Z",
+    candidate_coverage: { "session://omnigent/session-m9": ["evidence-1", "evidence-2"] },
+    operations: [{ operation_id: `rop_${"3".repeat(32)}`, owner: "project", action: "write_project_context",
+      target_ref: `project://algorithm_practice/context/resources/agent-context/rrun_${"1".repeat(32)}.md`,
+      payload: {}, evidence_refs: ["evidence-1", "evidence-2"], reason: "沉淀明确选择的 Agent 上下文" }] },
+} as const;
+
+export const m9AgentKnowledgeFixture = {
+  schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "available",
+  agents: [{ provider: "omnigent", ref: "agent://founder", name: "Founder Agent" }],
+  sources: [{ source_ref: "session://omnigent/session-m9", session_ref: "session-m9",
+    agent_ref: "agent://founder", agent_name: "Founder Agent", title: "DP 状态定义现场", status: "idle",
+    updated_at: 1788500000, observed_at: "2026-11-05T08:00:00Z", coverage: null }],
+  projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], bindings: [], runs: [],
+} as const;
+
 export async function mockM9WorkbenchApi(page: Page) {
+  let knowledgeRun: Record<string, unknown> | null = null;
+  await page.route("**/api/agent-knowledge?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    ...m9AgentKnowledgeFixture, runs: knowledgeRun ? [knowledgeRun] : [],
+  }) }));
+  await page.route("**/api/agent-knowledge/reconciliations", (route) => {
+    knowledgeRun = structuredClone(m9KnowledgeRun) as unknown as Record<string, unknown>;
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(knowledgeRun) });
+  });
+  await page.route("**/api/agent-knowledge/runs/**", (route) => {
+    if (!knowledgeRun) knowledgeRun = structuredClone(m9KnowledgeRun) as unknown as Record<string, unknown>;
+    if (route.request().url().endsWith("/decision")) {
+      knowledgeRun = { ...knowledgeRun, state: "finalized", revision: 3, allowed_decisions: [],
+        receipts: [{ operation_id: `rop_${"3".repeat(32)}`, outcome: "ok", result: { ref: "project://algorithm_practice/context/resources/agent-context/update.md" } }] };
+    }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
+  });
   await page.route("**/api/agent-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9AgentCenterFixture) }));
   await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
   await page.route("**/api/projects/*/automation-readiness", (route) => {

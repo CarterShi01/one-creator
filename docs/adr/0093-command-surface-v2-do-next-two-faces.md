@@ -18,6 +18,10 @@ kanban: ""
 
 # 0093. 命令面 v2 —— `/do` × `/next`
 
+> **2026-11-04 修订：** [ADR 0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md)
+> 保留本文的 `/do`、`/next`、操作预算与双面同源原则，但撤销“`/learn` 永久保留且命令恰好四个”的成员闭集。
+> `/learn` 在 Reconciliation 迁移期作为薄 preset，随后删除；不新增 `/reconcile` slash command。
+
 > **一句话(Y-statement)**:在「命令面按域切、而人不按域思考;且 CLI 与座舱各做一半、
 > 穿插从未被设计」的 context 下,面对「怎么让操作真正极简」的问题,我们决定
 > **按方向切命令(人→系统 / 系统→人),并把 CLI 与座舱当同一对方向在两个介质上的投影**;

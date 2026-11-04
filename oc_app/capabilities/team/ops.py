@@ -12,9 +12,6 @@ from .acquisition_tools import (
     CloseCapabilityConstruction,
     PromoteCapability,
 )
-from .learning_tools import (ListLearningTasks, GetLearningTask, CreateLearningTask,
-    CollectLearningEvidence, SubmitLearningRecommendations, ControlLearningTask,
-    DecideLearningRecommendation)
 
 
 class InspectTeam(Skill):
@@ -59,7 +56,7 @@ class OperateTeam(Skill):
         super().__init__(name="operate-team-routines",
             description="Observe Team Ops providers, runs, and background routines.",
             instructions=("OC owns authorization and visibility. Provider-native schedules trigger bounded runs. "
-                          "Session learning creates recommendations only; SkillOpt-Sleep creates staged candidates only."))
+                          "Source acquisition belongs to Reconciliation; SkillOpt-Sleep consumes only reviewed tasksets and creates staged candidates."))
 
 
 class ListRoster(Tool):
@@ -232,9 +229,7 @@ class Govern(Role):
         super().__init__(name="govern", description="Promote, review, and decide Team changes.",
             instructions="Keep candidate promotion separate from the founder's final decision.",
             skills=[GovernTeam()], tools=[CreateDraft(), ListDrafts(), GetDraft(),
-                                         PromoteRun(), DecideDraft(), PromoteCapability(),
-                                         ListLearningTasks(), GetLearningTask(),
-                                         DecideLearningRecommendation()])
+                                         PromoteRun(), DecideDraft(), PromoteCapability()])
 
 
 class Operate(Role):
@@ -242,9 +237,7 @@ class Operate(Role):
         super().__init__(name="operate", description="Operate providers, runs, and background routines.",
             instructions="Provider-native schedulers execute; OC owns visibility, authorization, and audit.",
             skills=[OperateTeam()], tools=[ListProviders(), ListRuns(), GetRun(), ListRoutines(),
-                CreateRoutine(), DisableRoutine(), RestoreRoutine(), RunRoutineNow(),
-                ListLearningTasks(), GetLearningTask(), CreateLearningTask(),
-                CollectLearningEvidence(), SubmitLearningRecommendations(), ControlLearningTask()])
+                CreateRoutine(), DisableRoutine(), RestoreRoutine(), RunRoutineNow()])
 
 
 class TeamOps(Role):

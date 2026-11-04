@@ -10,6 +10,11 @@
 >
 > **调研日期：2026-08-31。** 这一领域变化很快；本文明确区分“已有可运行代码”、
 > “仅适合作为算法插件”和“只有论文、尚无可复用实现”。
+>
+> **Session 采集部分已收口。** 本文关于 Skill optimizer、评测、安全门与 Team 治理的调研仍可使用；
+> 任何“Team 自建 Session 学习任务、批次、去重和定时采集”的方案均已由
+> [`Agent Source Reconciliation`](agent-source-reconciliation-terminal-spec-and-plan.md) 取代。Team 只消费
+> Reconciliation 产生的 draft/reviewed taskset，不再拥有来源 Coverage 或采集 Schedule。
 
 ## 0. 结论先行
 
@@ -87,7 +92,7 @@ Team 不是“Agent 列表”，而是一棵有严格语义的索引树：
 大重构后自然难以找到唯一所有者。现有代码只保留了 usage、OTel、learning report、
 Hermes metadata 和薄的 suggestion projection，结构治理能力因此显得散乱。
 
-### 1.3 `/learn` 仍能走通，但不属于后台自动优化
+### 1.3 `/learn` 在当时实现中能走通，但不属于后台自动优化
 
 当前 `/learn` 仍明确要求人工触发，并通过精确工具完成两条写入：
 
@@ -96,7 +101,8 @@ Hermes metadata 和薄的 suggestion projection，结构治理能力因此显得
 
 底层工具仍在 Runtime Contexture Index 和 Distribution capability manifest 中，因而主链没有失效。
 但命令加载器目前没有把 `/learn` 的依赖声明编译到 `uses` 中，渐进式发现能力比正文描述弱。
-这应作为未来独立、很小的声明修复处理；本文不修改 `/learn`，也不把它并入后台流程。
+这在当时应作为独立、很小的声明修复处理。终态设计仍保留“人工触发不等于后台自动批准”的边界，
+但其 Session 读取、Coverage 和 plan 已归入统一 Reconciliation；`/learn` 不再拥有独立采集流程。
 
 ADR 0121 已经确立另一条边界：旧 weekly reflux producer 退役，learning report 只是 observer；
 将来若恢复自动学习，必须产生显式、可审计、可人工治理的候选，调度仍由 Operations/Hermes 所有。
@@ -288,7 +294,7 @@ Role: research-operator
 | 每日 | 拉增量 metadata、去重、便宜规则、依赖/上游状态检查 | 尽量无 LLM；只读 | 新 Evidence、Case 更新、异常 |
 | 每周 | 聚类重复模式、有限预算 proposal、replay/held-out eval、冲突合并 | 显式预算；只处理授权 Episode | `reviewable` Case 与 Team 优化报告 |
 | 事件触发 | 安全告警、MCP 删除/重大版本、许可证变化、关键 Tool 连续失败 | 高优先级只读分析 | 紧急 lifecycle Case/Proposal |
-| 人工 `/learn` | 用户主动确认值得沉淀的单次经验 | 现有明确写链 | Memory 记录或 Team Brief/Proposal |
+| 人工更新当前 Session | 用户主动确认值得沉淀的单次经验 | 一次性 Reconcile Scope | Project Resource 或 Team draft |
 
 周报应回答：本周出现了哪些可靠信号、哪些候选过了什么门、哪些被拒及原因、哪些等待人决策、
 上次应用后的指标如何。没有可靠候选时应明确“无建议”，而不是为了周报存在而制造改动。
@@ -373,7 +379,7 @@ Team Application orchestration 和已有发布面的 adapter。
 - **校验**：Agent Skills `skills-ref` + Cisco scanner + OC 自己的 deterministic/held-out eval；
 - **下线**：usage、替代关系、风险和评测共同产出 `disable/retire` 候选，人工审核；
 - **知识组织**：通过 MCP 接入，通过 Contexture Role/Skill/Tool 索引，通过 Cockpit 全景树查看；
-- **主动学习**：`/learn` 保留并继续独立；
+- **主动学习**：保留人工触发，但来源消费统一进入 Reconciliation，不再保留独立 `/learn` 状态机；
 - **后台建议**：未来恢复时只产生候选和报告，不自动改变 Team。
 
 这套抽象既保留了旧 `team-ops` 最重要的日常运营能力，也让任何新论文或开源组件都只需实现

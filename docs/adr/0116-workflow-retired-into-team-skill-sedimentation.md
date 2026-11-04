@@ -13,6 +13,10 @@ supersedes: ["0019", "0031", "0054"]
 
 # 0116. workflow 从一级目录退役,降为 `/learn` 的一种沉淀 method
 
+> **2026-11-04 入口修订：** [ADR 0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md)
+> 保留本文“workflow 退役、流程知识归 Team Skill”的裁决；Session 来源不再由 `/learn` 自行读取，而由
+> Reconciliation 产出 Team draft，再进入同一决定与 apply 链。本文其余 `/learn` 字样是当时实现记录。
+
 > **一句话(Y-statement)**:在 workflow 已建成独立编排层、却只有 2/10 的模板真正用到 DAG 的背景下,
 > 面对"它到底承什么重、与 skill 边界在哪"这一问,我们决定 **把顶层 `workflows/` 整体下掉,
 > 让流程知识以带编排块的 SKILL.md 经 `/learn` 直接创建链路沉淀进 team**,

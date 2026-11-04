@@ -169,6 +169,46 @@ class WorkQueryAPI:
                 "cards": [], "links": [], "truncated": False}
 
 
+class ReconciliationHTTPAPI:
+    def __init__(self) -> None:
+        self.calls = []
+
+    def overview(self, agent_ref: str = "", limit: int = 100):
+        self.calls.append(("overview", {"agent_ref": agent_ref, "limit": limit}))
+        return {"schema_version": "oc.agent-knowledge/1", "sources": []}
+
+    def get(self, run_ref: str):
+        self.calls.append(("get", {"run_ref": run_ref}))
+        return {"run_ref": run_ref, "state": "awaiting_review"}
+
+    def request(self, **command):
+        self.calls.append(("request", command))
+        return {"run_ref": "rrun_" + "1" * 32, "state": "awaiting_review"}
+
+    async def decide(self, **command):
+        self.calls.append(("decide", command))
+        return {"run_ref": command["run_ref"], "state": "finalized"}
+
+    async def resume(self, **command):
+        self.calls.append(("resume", command))
+        return {"run_ref": command["run_ref"], "state": "finalized"}
+
+    def list_bindings(self):
+        return {"bindings": []}
+
+    async def put_binding(self, **command):
+        self.calls.append(("put_binding", command))
+        return {"binding": command}
+
+    async def set_binding_state(self, **command):
+        self.calls.append(("set_binding_state", command))
+        return {"binding": command}
+
+    def trigger_binding(self, **command):
+        self.calls.append(("trigger_binding", command))
+        return {"run_ref": "rrun_" + "2" * 32, "state": "awaiting_review"}
+
+
 async def request(app, method, target, *, token="human", body=None):
     path, _, query = target.partition("?")
     messages = iter([{"type": "http.request", "body": json.dumps(body or {}).encode(),
@@ -188,6 +228,7 @@ async def check() -> None:
     assert any(route.method == "POST" and route.path == "/v1/projects"
                for route in HUMAN_ROUTES), "Project is the single human-created content root"
     api = API()
+    reconciliation = ReconciliationHTTPAPI()
     channels = SimpleNamespace(
         work_api=api, storage_health_api=api, schedule_api=api, audit_api=api,
         team_ops_api=api,
@@ -198,6 +239,7 @@ async def check() -> None:
         project_api=api,
         external_tools_api=api,
         resident_api=api,
+        reconciliation_api=reconciliation,
     )
     app = build_module_route_api(channels, Auth())
     created = await request(app, "POST", "/v1/work/tasks", body={
@@ -285,6 +327,28 @@ async def check() -> None:
         "project": "demo", "workspace_ref": "workspace://demo",
         "expected_revision": 2, "reason": "machine retired",
     })
+    overview = await request(
+        app, "GET", "/v1/reconciliation/overview?agent_ref=codex&limit=25",
+    )
+    assert overview[0] == 200
+    assert reconciliation.calls[-1] == (
+        "overview", {"agent_ref": "codex", "limit": 25},
+    )
+    preview = await request(app, "POST", "/v1/reconciliation/request", body={
+        "selector": {"kind": "session", "session_ref": "session-1"},
+        "scope": {"coverage": "uncovered"},
+        "target_policy": {"project_ref": "project://demo"},
+        "idempotency_key": "http-request-1",
+    })
+    assert preview[0] == 201 and preview[1]["state"] == "awaiting_review"
+    assert reconciliation.calls[-1][0] == "request"
+    decided_reconciliation = await request(
+        app, "POST", "/v1/reconciliation/decision", body={
+            "run_ref": "rrun_" + "1" * 32,
+            "plan_digest": "a" * 64, "decision": "approve_exact",
+        },
+    )
+    assert decided_reconciliation[1]["state"] == "finalized"
     execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
     assert execution[1]["task"]["id"] == "41"
     api.parallel_barrier = threading.Barrier(2)

@@ -1027,38 +1027,19 @@ test("M8 Team Review sends an accepted provider candidate to Draft review withou
 
 test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
   await page.goto("/cockpit?v=map&kind=team&lens=run");
-  await page.getByText("固定已审证据优化 · SkillOpt", { exact: true }).click();
+  await expect(page.getByText("固定已审证据优化 · SkillOpt", { exact: true })).toBeVisible();
   await expect(page.getByText(/proposal-only/).first()).toBeVisible();
   await page.getByRole("button", { name: "立即运行" }).click();
   await page.getByRole("button", { name: "确认执行" }).click();
   await expect(page.getByText(/立即运行 · 每日能力检查 · m8-routine-new/)).toBeVisible();
 });
 
-test("M8 Team learning connects scheduled Session evidence, recommendation triage and capability construction", async ({ page }) => {
-  const learning = {
-    tasks: [{ task_id: "learn_aaaaaaaaaaaaaaaaaaaa", title: "每周研究返工学习", objective: "识别重复的资料核验步骤", source: "resident-assistant", authorization: "Founder authorized owned sessions", status: "active", cadence: { kind: "weekly", hour: 3, minute: 0, weekday: 1 }, timezone: "Asia/Shanghai", provider_job_id: "abc123def456", provider_next_run_at: "2026-09-07T03:00:00Z", created_at: "2026-09-05T00:00:00Z", updated_at: "2026-09-05T00:00:00Z", created_by: "founder" }],
-    recommendations: [{ recommendation_id: "rec_aaaaaaaaaaaaaaaaaaaa", task_id: "learn_aaaaaaaaaaaaaaaaaaaa", title: "补充资料来源核验 Skill", rationale: "三个 Session 重复执行同样的发布方与仓库交叉核验。", target_ref: "role:researcher", status: "pending", evidence_refs: ["oc_cockpit_alpha"], batch_ids: ["batch_alpha"], created_at: "2026-09-05T00:00:00Z", updated_at: "2026-09-05T00:00:00Z" }],
-    sources: [{ id: "resident-assistant", label: "聊天 Tab 历史 Session", status: "ready" }],
-    scheduler: { name: "hermes-team-ops", status: "configured", resident: false },
-  };
-  await page.route("**/api/team/ops/learning**", async (route) => {
-    if (route.request().method() === "GET") await route.fulfill({ contentType: "application/json", body: JSON.stringify(learning) });
-    else await route.fulfill({ contentType: "application/json", body: JSON.stringify({ recommendation: { ...learning.recommendations[0], status: "building", construction_id: "ta_aaaaaaaaaaaaaaaaaaaaaaaa" } }) });
-  });
-  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: {
-    task_id: "ta_aaaaaaaaaaaaaaaaaaaaaaaa", title: "补充资料来源核验 Skill", brief: "比较并适配现有资料核验能力", goal: "improve", target_role: "researcher", status: "active", stage: "inspect", pending_action: "检查当前 Team 能力", updated_at: "2026-09-05T00:00:00Z", candidate_count: 0, candidates: [], draft_ids: [], searches: [], events: [],
-  } }) }));
+test("M8 Team source ingestion is retired in favor of Agent Knowledge", async ({ page }) => {
   await page.goto("/cockpit?v=map&kind=team&lens=run");
-  await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toBeVisible();
-  await expect(page.getByText("独立 Team Hermes · 定时已就绪")).toBeVisible();
-  await expect(page.getByText("每周研究返工学习")).toBeVisible();
-  await page.getByRole("link", { name: "治理", exact: true }).click();
-  await expect(page).toHaveURL(/team_area=governance/);
-  await expect(page.getByText("补充资料来源核验 Skill")).toBeVisible();
-  await page.getByRole("button", { name: "进入能力建设" }).click();
-  await page.getByLabel("判断理由").fill("重复模式清晰，值得进入建设比较现有能力。");
-  await page.getByRole("button", { name: "确认进入能力建设" }).click();
-  await expect(page).toHaveURL(/team_area=build&team_task=ta_aaaaaaaaaaaaaaaaaaaaaaaa/);
+  await expect(page.getByRole("heading", { name: "能力优化任务" })).toBeVisible();
+  await expect(page.getByText("Session、Agent 与上传来源统一在 Agent → 知识同步采集", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "历史 Session 学习" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
 });
 
 test("M8 Team capability construction starts from one goal and restores its Team Hermes run", async ({ page }) => {
@@ -1216,15 +1197,38 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   expect(Date.now() - started).toBeLessThan(12000);
 });
 
-test("M9 Agent Center exposes three focused views without Workbench or top-level Automation", async ({ page }) => {
+test("M9 Agent Center exposes four focused views without Workbench or top-level Automation", async ({ page }) => {
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("heading", { level: 1, name: "运行中心" })).toBeVisible();
   const views = page.getByRole("navigation", { name: "Agent 工作视角" });
-  await expect(views.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "自动化"]);
+  await expect(views.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");
   await expect(primaryLinks.filter({ hasText: /工作台|自动化/ })).toHaveCount(0);
+});
+
+test("M9 Agent Knowledge uses one Coverage protocol and exact-plan approval", async ({ page }) => {
+  await page.goto("/cockpit?v=agent&agent_view=knowledge");
+  await expect(page.getByRole("heading", { level: 1, name: "知识同步" })).toBeVisible();
+  await expect(page.getByLabel("统一同步语义")).toContainText("来源范围");
+  await page.getByLabel("来源范围").selectOption("session|session-m9");
+  await page.getByLabel("Project 落点").selectOption("project://algorithm_practice");
+  await page.getByRole("button", { name: "生成更新计划" }).click();
+  await expect(page).toHaveURL(/agent_view=knowledge&run=rrun_/);
+  await expect(page.getByRole("heading", { level: 2, name: "精确更新计划" })).toBeVisible();
+  await expect(page.getByText("写入 Project 上下文")).toBeVisible();
+  await expect(page.getByText("a".repeat(64))).toBeVisible();
+  await page.getByRole("button", { name: "批准这一版计划" }).click();
+  await expect(page.getByText("已完成", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("1 条 Owner 回执")).toBeVisible();
+});
+
+test("M9 Agent Knowledge deep links preserve the selected Session or Agent scope", async ({ page }) => {
+  await page.goto("/cockpit?v=agent&agent_view=knowledge&session=session-m9");
+  await expect(page.getByLabel("来源范围")).toHaveValue("session|session-m9");
+  await page.goto("/cockpit?v=agent&agent_view=knowledge&agent=agent%3A%2F%2Ffounder");
+  await expect(page.getByLabel("来源范围")).toHaveValue("agent|agent://founder");
 });
 
 test("M9 Agent connections are Agent-first and reveal machines only as runtime locations", async ({ page }) => {
@@ -1349,7 +1353,7 @@ test("M9 legacy top-level Automation replaces into Agent scheduled work", async 
   await page.goto("/cockpit?v=automation");
   await expect(page).toHaveURL(/v=agent&agent_view=automation&automation_view=schedules/);
   await expect(page.getByRole("heading", { level: 1, name: "定时任务" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "自动化"]);
+  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
   await expect(page.getByRole("navigation", { name: "自动化类型" }).getByRole("link")).toHaveText(["项目自动执行", "定时任务"]);
   await expect(page.getByText("每日复盘", { exact: true }).first()).toBeVisible();
   await page.getByRole("navigation", { name: "自动化类型" }).getByRole("link", { name: "项目自动执行" }).click();

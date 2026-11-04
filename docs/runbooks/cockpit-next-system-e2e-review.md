@@ -23,12 +23,12 @@
 | 4 | 团队基础能力 | 成员与权限、团队全景 | J01、J07 | contract 预审通过；补齐成员表/Role 全景证据，修复键盘索引选择后详情落在视口外 |
 | 5 | Task 协作 | 项目/全局任务看板、Root、DAG、Context | J03 | contract 预审通过；纠正 ready 语义，补齐两节点 DAG 与 Task Context 正文证据，修复任务索引加载态误导 |
 | 6 | 自动化 | 项目自动路线、Attempt、Session、HITL | J04、J11、J12、J13 | 2026-09-22 J04/J13 contract 与 J11/J12 live/full 全部通过；三机语义/用量、双项目跨机自动闭环及清理均已接受 |
-| 7 | 复杂团队能力 | Team Draft、taskset、provider、learning | J07 | 2026-09-22 J07 严格 contract 回归通过；治理状态、审批回执、人工证据账本及 Session 学习来源链已接受 |
+| 7 | 复杂团队能力 | Team Draft、taskset、provider、能力优化 | J07 | 2026-11-05 J07 已改为验证 Team 只消费 Reconciliation Draft；Session 来源采集已退役到 Agent → 知识同步 |
 | 8 | 项目深度管理 | 意图、记忆、知识提升、执行材料 | J02、J03、J06 | 2026-09-22 contract 预审通过；新增 C013/C014 补齐意图图与项目记忆正文，知识提升和执行材料边界复核成立 |
 | 9 | Goal 管理 | 空间 → 目标；Agent/authority 写入边界 | J02 | 2026-09-22 J02/C015 contract 通过；Agent 完整草案、Founder 单次批准、幂等 Authority 写入与 Goal owner 页刷新回读已接受 |
 | 10 | Cron 定时任务 | 自动化 → Cron Hermes | J15 | 2026-09-23 J15/C140–C144 contract 通过；创建、运行产物、暂停/恢复、修改、删除与刷新清理已接受 |
 | 11 | Hermes 外部媒体/IM/录音闭环 | 信息集成、消息分诊、移动语音、Notebook/Outbox | J06、J14 部分覆盖 | 2026-10-13 真实 Lark A/B 面、OAuth 滚动续期、腾讯 TokenHub ASR/TTS、手机物理麦克风转写、移动播报及聊天恢复体验均已闭合，Founder 实机验收接受 |
-| 12 | LOOP 自进化实验 | Team learning、候选、审核、应用回执 | J07 部分覆盖 | 2026-10-13 Founder 决定本轮延期；成功标准和真实 Provider 实验边界仍需另行定义，不阻塞本轮 1–11 阶段发布收口 |
+| 12 | 受治理的自进化闭环 | Agent 知识同步 → Team Draft → taskset/eval → apply receipt | J07 部分覆盖 | 2026-11-05 采集、Coverage 和 Draft 边界已实现；真实 Provider 的候选质量、held-out eval 与 canary 仍按独立验收，不冒充为自动修改 live prompt |
 
 每轮结果写入本表的状态，并保留 run-id、Case ID 和当前 revision；不要使用笼统的“功能基本可用”覆盖尚未演练的阶段。
 

@@ -1,5 +1,5 @@
 export const ROUTE_PARAM_ORDER = [
-  "v", "assistant", "assistant_session", "assistant_target", "agent_view", "automation_view", "agent", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
+  "v", "assistant", "assistant_session", "assistant_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "notebook_session", "note", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
@@ -10,7 +10,7 @@ export type HistoryPolicy = "push" | "replace" | "client-persist-only";
 export type RoutePatch = Partial<Record<RouteParam, string | null>>;
 
 export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPolicy, "client-persist-only">>> = {
-  v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", agent_view: "replace", automation_view: "replace", agent: "push", job: "push", capability: "push", workbench: "replace", session: "push",
+  v: "push", assistant: "replace", assistant_session: "push", assistant_target: "replace", agent_view: "replace", automation_view: "replace", agent: "push", run: "push", binding: "push", job: "push", capability: "push", workbench: "replace", session: "push",
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
@@ -54,6 +54,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "agent") {
     if (params.agent_view === "execution") return ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"];
     if (params.agent_view === "connections") return ["v", "agent_view", "agent"];
+    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "session", "run", "binding"];
     if (params.agent_view === "automation") return ["v", "agent_view", "automation_view", "project", "job"];
     return ["v", "agent_view"];
   }
@@ -262,7 +263,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if ((params.today_view ?? "attention") === "attention") delete params.today_view;
   }
   if (params.v === "agent") {
-    if (!new Set(["runtime", "connections", "automation", "execution"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
+    if (!new Set(["runtime", "connections", "knowledge", "automation", "execution"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
     if ((params.agent_view ?? "runtime") === "runtime") delete params.agent_view;
     if (params.agent_view === "automation") {
       if (!new Set(["projects", "schedules"]).has(params.automation_view ?? "projects")) params.automation_view = "projects";

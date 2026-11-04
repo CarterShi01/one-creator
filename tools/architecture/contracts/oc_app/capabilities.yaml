@@ -1,9 +1,9 @@
 schema: oc-app-target-architecture/capabilities/1
-as_of: 2026-11-04
+as_of: 2026-11-05
 compiled_baseline:
-  git_sha: d79f4213+working-tree
+  git_sha: 644b04c3+reconciliation
   command: uv run contexture inspect --all --json
-  expected_tool_count: 365
+  expected_tool_count: 358
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -61,6 +61,14 @@ policy_exceptions:
   - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
+  - refs: [reconciliation/list-sources, reconciliation/get-reconciliation, reconciliation/list-sync-bindings]
+    scope: authenticated principal plus Provider and Project visibility
+    approval: none
+    audit: metadata and bounded summaries only; never unrestricted transcript or hidden reasoning
+  - refs: [reconciliation/request-reconciliation, reconciliation/decide-reconciliation, reconciliation/resume-reconciliation, reconciliation/put-sync-binding, reconciliation/set-sync-binding-state]
+    scope: authenticated principal plus exact selector, target and binding ownership
+    approval: exact plan digest for owner writes; explicit authorization for persistent bindings
+    audit: append-only plan and operation receipts; Coverage commits only at a terminal decision
   - refs: [resident/providers/report-observation, resident/automations/definitions/report, resident/automations/runs/report, resident/connections/report-observation]
     scope: authenticated host principal statically bound to the exact Agent Reported Provider
     approval: none; host-owned evidence only
@@ -133,12 +141,14 @@ tools:
   - {ref: notebook/move, read_only: false}
   - {ref: notebook/read, read_only: true}
   - {ref: notebook/search, read_only: true}
-  - {ref: project-adoption/abort-adoption, read_only: false}
-  - {ref: project-adoption/apply-adoption-plan, read_only: false}
-  - {ref: project-adoption/finalize-adoption, read_only: false}
-  - {ref: project-adoption/get-adoption-run, read_only: true}
-  - {ref: project-adoption/stage-adoption-plan, read_only: false}
-  - {ref: project-adoption/start-adoption, read_only: false}
+  - {ref: reconciliation/decide-reconciliation, read_only: false}
+  - {ref: reconciliation/get-reconciliation, read_only: true}
+  - {ref: reconciliation/list-sources, read_only: true}
+  - {ref: reconciliation/list-sync-bindings, read_only: true}
+  - {ref: reconciliation/put-sync-binding, read_only: false}
+  - {ref: reconciliation/request-reconciliation, read_only: false}
+  - {ref: reconciliation/resume-reconciliation, read_only: false}
+  - {ref: reconciliation/set-sync-binding-state, read_only: false}
   - {ref: project-intent/accept-intent-node, read_only: false}
   - {ref: project-intent/archive-intent-node, read_only: false}
   - {ref: project-intent/ask-intent-context, read_only: true}
@@ -302,11 +312,8 @@ tools:
   - {ref: team/ops/discover/start-capability-construction, read_only: false}
   - {ref: team/ops/govern/create-draft, read_only: false}
   - {ref: team/ops/govern/decide-draft, read_only: false}
-  - {ref: team/ops/govern/decide-learning-recommendation, read_only: false}
   - {ref: team/ops/govern/get-draft, read_only: true}
-  - {ref: team/ops/govern/get-learning-task, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
-  - {ref: team/ops/govern/list-learning-tasks, read_only: true}
   - {ref: team/ops/govern/promote-capability, read_only: false}
   - {ref: team/ops/govern/promote-run, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
@@ -314,20 +321,14 @@ tools:
   - {ref: team/ops/inspect/list-resources, read_only: true}
   - {ref: team/ops/inspect/list-roster, read_only: true}
   - {ref: team/ops/inspect/scope-roster, read_only: true}
-  - {ref: team/ops/operate/collect-learning-evidence, read_only: false}
-  - {ref: team/ops/operate/control-learning-task, read_only: false}
-  - {ref: team/ops/operate/create-learning-task, read_only: false}
   - {ref: team/ops/operate/create-routine, read_only: false}
   - {ref: team/ops/operate/disable-routine, read_only: false}
-  - {ref: team/ops/operate/get-learning-task, read_only: true}
   - {ref: team/ops/operate/get-run, read_only: true}
-  - {ref: team/ops/operate/list-learning-tasks, read_only: true}
   - {ref: team/ops/operate/list-providers, read_only: true}
   - {ref: team/ops/operate/list-routines, read_only: true}
   - {ref: team/ops/operate/list-runs, read_only: true}
   - {ref: team/ops/operate/restore-routine, read_only: false}
   - {ref: team/ops/operate/run-routine-now, read_only: false}
-  - {ref: team/ops/operate/submit-learning-recommendations, read_only: false}
   - {ref: team/pm/comment-on-issue, read_only: false}
   - {ref: team/pm/list-issues, read_only: true}
   - {ref: team/pm/list-pull-requests, read_only: true}

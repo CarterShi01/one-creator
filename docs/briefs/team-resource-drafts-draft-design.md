@@ -2,6 +2,10 @@
 
 > **状态:设计草案,未落地。** 本文描述的是**提议中的**形态,不是系统现状。
 > 系统现状见 [`docs/design/`](../design/README.md);本文落地后其终态描述并入对应枝干章节,本文即废。
+>
+> **2026-11-04 收口：** Team draft 及其 decide/apply 治理继续成立；Session、Agent 历史和后台来源消费统一由
+> [`Agent Source Reconciliation`](agent-source-reconciliation-terminal-spec-and-plan.md) 负责。`/learn` 只作
+> 迁移期 preset，终态入口是自然语言“更新到 OC”。本文不再定义独立的 Session 读取或 Coverage 语义。
 
 ---
 
@@ -28,7 +32,7 @@
 
 ## 2. 目标
 
-- `/learn` 不再只服务 skill,而是可以把 session 经验蒸馏成 team 资源变更 draft。
+- Reconciliation 可以把已授权、已覆盖的 Session evidence 编译成 Team 资源变更 draft。
 - `/next` 是统一 HITL 收件箱:学习候选、团队治理建议、装备变更、角色调整都在这里成为待决项。
 - `oc-cockpit` 是同一批 draft 的图形 review 面:看 diff、看影响、批准、驳回、改范围。
 - 资源中心仍是 `team/core/*` 的唯一真相源;draft 不是资源中心。
@@ -161,22 +165,24 @@ failed -> pending | dismissed
 - 有 L1 artifact 的 draft 要先写本体,再写 registry/binding;失败回滚全部 touched files。
 - 需要外部安装、联网、凭证、迁移、扩大 MCP allow-list 的 draft,必须额外生成 `approval` HITL 子项,不能在 apply 中静默执行。
 
-## 7. `/learn` 新语义
+## 7. Reconciliation 到 Team draft
 
-`/learn` 的核心不再是“写一条 skill”,而是:
+这条线路的核心不是“写一条 skill”,而是:
 
-> 把当前 session 的经验蒸馏成一个 team 资源变更 draft。
+> 把指定 Scope 内的 Session evidence 编译成一个可审查的 Team 资源变更 draft。
 
 默认流程:
 
-1. 手读取 session 与相关记忆。
-2. 判断应该产出的资源层级:可能是 skill、command、role 边界、binding、MCP allow-list、hook 提醒,不默认 skill。
-3. 生成一个或多个 draft,但默认只推荐最小必要集合。
-4. 给用户预览:为什么、影响哪些角色、会改哪些文件、风险是什么。
-5. 用户确认“放入候选”后,写 draft ledger,不写真相源。
-6. 用户选择“立即晋级”时,等价于在同一轮完成 draft approval;后端 apply 后写资源中心。
+1. Reconciliation Source Adapter 按 Scope/Coverage 读取 evidence，不由 Team 重读 Session。
+2. target compiler 判断资源层级:可能是 skill、command、role 边界、binding、MCP allow-list 或 hook 提醒,
+   不默认 skill。
+3. 生成一个或多个 draft operation，但默认只推荐最小必要集合并冻结 exact plan digest。
+4. 用户看到为什么、影响哪些角色、会改哪些声明、风险是什么。
+5. 用户确认后创建 draft ledger；Reconciliation 只保存 owner receipt，不写真相源。
+6. 用户批准 draft 时仍走 Team 自有 decide/apply；成功 receipt 返回 Reconciliation 后才提交 Coverage。
 
-这保留 `/learn` 的轻入口心智,同时避免用户必须理解 `promote-learned.py`、`team/core/catalog.yaml`、`roster.yaml` 等二级细节。
+迁移 release 中 `/learn` 只是 `current session + Team target` preset；终态删除别名。用户无需理解
+`promote-learned.py`、Team 声明路径或 Reconciliation 内部 saga。
 
 ## 8. `/next` 新语义
 
@@ -190,7 +196,7 @@ failed -> pending | dismissed
 对 team draft,`/next` 应显示:
 
 - 标题与资源类型。
-- 来源: `/learn` / 每周 reflect / team-builder checkup / cockpit。
+- 来源: Reconciliation / 固定 reviewed taskset optimizer / team-builder checkup / cockpit。
 - 影响:新增或改变哪些角色、资源、绑定、hand/project scope。
 - 建议动作:批准、要求修改、驳回。
 - apply 后会跑哪些校验。
@@ -238,7 +244,7 @@ cockpit 的原则:
 
 | 工具 | 用途 |
 |---|---|
-| `team_draft_create` | 创建 draft;供 `/learn`、team-builder、cockpit 使用 |
+| `team_draft_create` | 创建 draft;供 Reconciliation target compiler、team-builder、cockpit 使用 |
 | `team_draft_list` | 列待决 draft;供 `/next`、cockpit 使用 |
 | `team_draft_get` | 取详情、patch、影响面 |
 | `team_draft_update` | 修改 scope、title、reason、patch content 或 review note |
@@ -252,7 +258,7 @@ cockpit 的原则:
 1. 文档层:把 `learning-lines.md` 的 Line A 从“直入资源中心”改为“默认生成 draft,批准后晋级”。
 2. 数据层:新增 `team_drafts` ledger 与旧 candidates/suggestions adapter。
 3. MCP 层:新增 `team_draft_*` 工具;保留 `learn_deposit` 不变。
-4. 命令层:改 `/learn` prompt,让它先判断资源层级,再产 draft。
+4. 接入层:Reconciliation Team target compiler 判断资源层级并创建 draft；`/learn` 暂时只转发 preset。
 5. `/next`:把 `pending team_resource_draft` 放进人的待决项。
 6. cockpit:Team 面新增候选/晋级 lens,按钮打到 `team_draft_decide/apply`。
 7. 收口:将 cockpit/panel 现有 team direct apply 降级为 create draft;只有私域受控 principal 可直接 apply。

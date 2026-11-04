@@ -25,6 +25,13 @@ actions:
   - { id: message.snooze, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
   - { id: message.acknowledge, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/acknowledge", authority: message, risk: medium, migration: migrate }
 
+  - { id: reconciliation.request, surface: agent.knowledge, kind: write, method: POST, endpoint: /api/agent-knowledge/reconciliations, authority: reconciliation-module, risk: medium, migration: migrate, note: "Creates an exact review plan; does not advance Coverage." }
+  - { id: reconciliation.decision, surface: agent.knowledge, kind: write, method: POST, endpoint: "/api/agent-knowledge/runs/{runRef}/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; Coverage commits only after terminal decision." }
+  - { id: reconciliation.resume, surface: agent.knowledge, kind: write, method: POST, endpoint: "/api/agent-knowledge/runs/{runRef}/resume", authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: sync-binding.put, surface: agent.knowledge, kind: write, method: POST, endpoint: /api/agent-knowledge/bindings, authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: sync-binding.state, surface: agent.knowledge, kind: write, method: POST, endpoint: "/api/agent-knowledge/bindings/{bindingRef}/state", authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: sync-binding.trigger, surface: agent.knowledge, kind: write, method: POST, endpoint: "/api/agent-knowledge/bindings/{bindingRef}/trigger", authority: reconciliation-module, risk: medium, migration: migrate, note: "Only creates the next review plan." }
+
   - { id: cron.create, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
   - { id: cron.update, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: medium, migration: migrate }
   - { id: cron.run, surface: agent.automation.schedules, kind: write, method: POST, endpoint: /api/cron/action, authority: automation-owner, risk: high, migration: migrate }

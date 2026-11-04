@@ -129,3 +129,4 @@
 | [0145](0145-space-is-three-trees-and-two-lenses.md) | 空间由三棵真实树与两个工作视图组成 | ✅ accepted | 2026-10-21 | founder, architect |  |
 | [0146](0146-project-types-require-team-roles.md) | Project Type 是由 Team Role 强制执行的行为契约 | ✅ accepted | 2026-10-29 | founder, architect |  |
 | [0147](0147-profile-scoped-automation-runners.md) | Automation Runner 可按 Team Profile 区分同 Hand 的执行通道 | ✅ accepted | 2026-10-30 | founder, architect |  |
+| [0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md) | Source Reconciliation 统一 Agent、Web 与持续上下文更新 | ✅ accepted | 2026-11-04 | founder, architect |  |

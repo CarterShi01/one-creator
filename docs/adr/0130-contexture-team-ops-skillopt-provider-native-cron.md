@@ -17,6 +17,11 @@ related_to: ["0059", "0116"]
 
 # 0130. Team Ops 保持 Contexture-first；SkillOpt-Sleep 以受限 MCP 接入并复用原生 cron
 
+> **2026-11-04 边界修订：** [ADR 0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md)
+> 保留 Contexture-first、SkillOpt Provider、reviewed taskset 与人工治理闸；Session acquisition/Coverage 归
+> Reconciliation，触发与 Provider job 治理归 Schedule。`/learn` 仅作迁移 preset，TeamRoutine 不再拥有来源
+> cursor；本文所称原生 cron 只可作为 Schedule 管理的 Provider mechanism。
+
 ## 决策
 
 1. Team 的唯一结构事实继续是 Contexture `Role / Skill / Tool` 声明。`team/ops` 是系统内部元 Role，

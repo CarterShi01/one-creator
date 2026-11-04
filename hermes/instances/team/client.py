@@ -9,7 +9,6 @@ from hermes.api.resource_agent_client import ResourceAgentClient
 
 
 _TASK = re.compile(r"ta_[a-f0-9]{24}")
-_LEARN = re.compile(r"learn_[a-f0-9]{20}")
 _TOOLS = ["oc-app", "web"]
 _INSTRUCTIONS = """\
 You are Team Hermes, the persistent collaborator for a single OC Team
@@ -144,30 +143,5 @@ class TeamHermesClient(ResourceAgentClient):
         if value is None:
             raise RuntimeError("Team Hermes 没有发现工具入口")
         return value
-
-    def create_learning_schedule(self, *, task_id: str, title: str,
-                                 schedule: str, prompt: str) -> dict:
-        if not _LEARN.fullmatch(str(task_id)):
-            raise ValueError("invalid Team learning task id")
-        self.identity()
-        return self.create_job({
-            "name": f"team-learning:{task_id}:{title}"[:200],
-            "schedule": schedule,
-            "prompt": prompt,
-            "deliver": "local",
-        })
-
-    def learning_schedule(self, job_id: str) -> dict:
-        if not re.fullmatch(r"[a-f0-9]{12}", str(job_id)):
-            raise ValueError("invalid Team learning schedule id")
-        return self.job(job_id)
-
-    def control_learning_schedule(self, job_id: str, action: str) -> dict:
-        if not re.fullmatch(r"[a-f0-9]{12}", str(job_id)):
-            raise ValueError("invalid Team learning schedule id")
-        if action not in {"pause", "resume", "run"}:
-            raise ValueError("invalid Team learning schedule action")
-        return self.control_job(job_id, action)
-
 
 __all__ = ["TeamHermesClient"]

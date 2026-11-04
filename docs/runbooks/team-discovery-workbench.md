@@ -1,5 +1,9 @@
 # TeamOps 工作台运行配置
 
+> 2026-11-05 切换：TeamOps 不再读取 Session、维护 learning task/batch/cursor 或创建来源采集日程。
+> Agent Session、上传会话与持续 Coverage 统一由 Agent → 知识同步的 Reconciliation 管理；
+> TeamOps 只消费受治理的 Team Draft 和已审 Taskset。
+
 管理入口唯一为 Contexture `team/ops`，Python 类名 `TeamOps`。Cockpit、其他 Hand Agent 与独立 Team Hermes
 均调用同一组 TeamOps Skills/Tools 和 `TeamOpsApplication`；没有管理 Profile。
 
@@ -28,9 +32,9 @@ Team 与对话 Hermes 锁定上游 v0.21.0，直接使用其原生 MCP 2 Streama
 ## 独立轻量 Team Hermes
 
 `hermes/instances/team/compose.yaml` 复用同一个锁定 Hermes 镜像，只启动一个 API 进程。它有独立 Home、
-模型凭据、Session、工作区和 Team scope OC token；不挂载 Resident Home 或 Docker socket。Agent 只在建设回合
-或到期学习任务中创建，空闲时没有模型推理。Hermes 原生 cron 在同一进程内每分钟检查到期任务，最大并行 1；
-无需 Omnigent 或另一个调度服务。对话与 Team 是两个同级常驻实例，分别位于
+模型凭据、Session、工作区和 Team scope OC token；不挂载 Resident Home 或 Docker socket。Agent 只在能力建设回合
+中创建，空闲时没有模型推理。固定已审 Taskset 的定时优化继续由 TeamOps/SkillOpt Provider 拥有，
+不读取 Agent Session。对话与 Team 是两个同级常驻实例，分别位于
 `hermes/instances/conversation` 和 `hermes/instances/team`，共享代码与镜像，运行状态彼此隔离。
 
 API-only 入口启动时必须执行 MCP discovery。`GET /team/identity` 的
@@ -60,7 +64,7 @@ cp hermes/instances/team/config.example.yaml oc-storage/providers/hermes-team-op
 ```text
 OC_TEAM_HERMES_URL=http://team-hermes:8644
 OC_TEAM_HERMES_KEY=<独立 API key>
-OC_TEAM_TOKEN=<仅含 TeamOps 与所需 Session 读取权限的 OC token>
+OC_TEAM_TOKEN=<仅含 TeamOps 能力建设权限的 OC token>
 ```
 
 从仓库根目录启动：
@@ -69,7 +73,7 @@ OC_TEAM_TOKEN=<仅含 TeamOps 与所需 Session 读取权限的 OC token>
 ./ops/deploy/up.sh --image one-creator/hermes-agent:cc
 ```
 
-默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合，后台学习最多 1 个。单回合最多 8 次
+默认资源上限是 1 GiB、0.75 CPU；交互建设最多同时运行 2 个回合。单回合最多 8 次
 模型迭代、单次输出上限 4096 tokens；每日最多开始 16 次、确认用量 250000 tokens。可通过
 `OC_TEAM_HERMES_MAX_TURNS`、`OC_TEAM_HERMES_MAX_OUTPUT_TOKENS`、`OC_TEAM_HERMES_DAILY_START_LIMIT` 和
 `OC_TEAM_HERMES_DAILY_TOKEN_LIMIT` 调整。每项建设使用独立工作目录和连续 Session。运行回执写入
@@ -109,13 +113,10 @@ Team 与对话 Hermes 使用 v0.21.0 自带的 MCP 2 客户端；OC App 的 MCP 
 
 ## 业务边界
 
-任务页创建日/周历史 Session 学习任务，采集上限为最近 20 个 Session、每个最近 60 条消息、单条最多
-2000 字符。等待模型处理的批次暂存一份有界证据快照以支持失败重试；提交推荐后删除正文，只保留摘要、
-digest 和 Session 引用。没有新增证据时批次以 `skipped/no-new-evidence` 成功结束；ready 批次重试会复用
-同一个 batch 和证据窗口，不提前推进已处理游标。
-
-学习结果先进入审核页的推荐队列。人工可选择进入能力建设、稍后或忽略；进入建设仍不等于形成 Draft。
-能力建设固定来源版本后，通过 `prepare-capability-change` 生成版本化结构改动，无需用户手写 YAML；
+来源采集只存在于 Reconciliation。它把已授权 Session/upload 的 exact plan 形成 Team Draft，
+不让 TeamOps 重建 cursor、batch、recommendation 或 Schedule。Team 页只审核 Draft，以及用已经人工审核的
+Taskset 运行受限 SkillOpt。能力建设固定来源版本后，通过 `prepare-capability-change`
+生成版本化结构改动，无需用户手写 YAML；
 `record-target-validation` 只接受绑定当前改动的目标 Hand 运行与证据引用，随后
 `submit-capability-change` 才能送成既有 Team Draft。最终批准和应用继续走原有治理链路。
 
@@ -128,7 +129,7 @@ digest 和 Session 引用。没有新增证据时批次以 `skipped/no-new-evide
 ```sh
 PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_system_roles
 PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_acquisition
-PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_team_learning
+PYTHONPATH="$PWD/vendor/contexture:$PWD" .venv/bin/python -m oc_app.tests.check_reconciliation_contract
 .venv/bin/python -m hermes.instances.team.check_service
 docker run --rm --entrypoint /opt/hermes/.venv/bin/python \
   -e PYTHONPATH=/opt/hermes:/one-creator:/opt/contexture \

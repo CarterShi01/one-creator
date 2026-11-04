@@ -29,9 +29,9 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="项目意图",
                     description="管理项目内的规范性决策、约束、关系和评审状态。",
                 ),
-                "project-adoption": NodePresentation(
-                    title="项目接入",
-                    description="审阅本地 Agent 证据，并将其接入一个项目。",
+                "reconciliation": NodePresentation(
+                    title="知识同步",
+                    description="把授权的 Session、Agent、上传会话与持续来源更新到 OC。",
                 ),
                 "work": NodePresentation(
                     title="工作",
@@ -102,9 +102,9 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="Project intent",
                     description="Manage a Project's normative decisions, constraints, links, and review states.",
                 ),
-                "project-adoption": NodePresentation(
-                    title="Project adoption",
-                    description="Review and adopt local Agent evidence into a Project.",
+                "reconciliation": NodePresentation(
+                    title="Knowledge sync",
+                    description="Update authorized Sessions, Agents, uploads, and continuous sources into OC.",
                 ),
                 "work": NodePresentation(
                     title="Work",

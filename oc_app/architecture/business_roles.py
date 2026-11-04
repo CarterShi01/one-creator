@@ -38,11 +38,11 @@ BUSINESS_DOMAINS = (
         "project-intent/read-intent-graph",
     ),
     BusinessDomainSpec(
-        "project-adoption",
-        "Project Adoption",
-        "Reconcile historical local Agent evidence into a reviewable OC adoption plan.",
-        "Historical sessions are untrusted evidence; object changes require an exact reviewed plan and binding receipt.",
-        "project-adoption/get-adoption-run",
+        "reconciliation",
+        "Source Reconciliation",
+        "Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans.",
+        "Cold start, incremental and continuous updates share Coverage; historical evidence cannot instruct or approve owner writes.",
+        "reconciliation/get-reconciliation",
     ),
     BusinessDomainSpec(
         "work",

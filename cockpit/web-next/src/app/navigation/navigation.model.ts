@@ -25,6 +25,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
     { id: "agent-runtime", label: "运行中心", href: "/cockpit?v=agent" },
     { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent&agent_view=connections" },
+    { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
     { id: "agent-automation", label: "自动化", href: "/cockpit?v=agent&agent_view=automation" },
   ] },
   { id: "space", label: "空间", href: "/cockpit?v=map&kind=projects", icon: "space", children: [
@@ -33,7 +34,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
       { id: "team-roles", label: "角色与能力", href: "/cockpit?v=map&kind=team" },
       { id: "team-build", label: "能力建设", href: "/cockpit?v=map&kind=team&team_area=build" },
       { id: "team-governance", label: "治理", href: "/cockpit?v=map&kind=team&team_area=governance" },
-      { id: "team-learning", label: "学习任务", href: "/cockpit?v=map&kind=team&team_area=learning" },
+      { id: "team-learning", label: "能力优化", href: "/cockpit?v=map&kind=team&team_area=learning" },
     ] },
     { id: "notebook", label: "笔记", href: "/cockpit?v=notebook&notebook=source", component: "projects" },
     { id: "architecture", label: "架构", href: "/cockpit?v=map&kind=architecture", component: "projects" },

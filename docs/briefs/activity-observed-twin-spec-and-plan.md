@@ -11,9 +11,10 @@
 > 本文保留下来只为记录当初的推理与实现过程中被现实推翻的地方（见 §11）。
 > 这里的“已落地”只指 Activity 的机器观测、Session metadata inventory 与候选发现。
 > 原始意图 §2 中“站在当前目录，以该 Project 为轴理解存量 Session，经 review 后补建
-> Area/Goal/Project/Intent/WorkItem”并未由 Activity 完成；该主链现由
-> [`project-adoption-session-reconstruction-spec-and-plan.md`](project-adoption-session-reconstruction-spec-and-plan.md)
-> 重新设计。Activity 继续做发现层，不再代表完整的存量接管流程。
+> 结构化事实”并未由 Activity 完成；Project Adoption 的窄设计又已被
+> [`Agent Source Reconciliation`](agent-source-reconciliation-terminal-spec-and-plan.md) 收口为全来源、全范围
+> 共用的持续对账链。Activity 继续只做 metadata 发现和 freshness，不读取正文、不推进 Coverage、
+> 不代表完整同步流程。
 >
 > **前置**：无。不依赖任何未落地的 brief，全部改动都是加法 + 一次可回滚的表迁移。
 

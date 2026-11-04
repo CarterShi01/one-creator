@@ -13,6 +13,10 @@
 >
 > ⚠️ **本计划要求一次性切换,不做长期并存。** `/work` `/team` 与 `/do` `/next` 并存期
 > 会让 ADR 0093 §6 的「同一件事只有一个权威入口」当场失效 —— 用户会不知道该信哪个。
+>
+> **2026-11-04 后续修订：** [ADR 0148](../adr/0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md)
+> 保留本文的 `/do`、`/next` 与双面同源；`/learn` 不再是永久命令，而是 Reconciliation 的一个 release
+> 兼容 preset。以下“四命令恰好四个”是本计划当时的切换验收，不再是终态约束。
 
 ---
 

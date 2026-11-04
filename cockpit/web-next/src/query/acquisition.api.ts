@@ -1,14 +1,9 @@
-import type { AcquisitionResult, AcquisitionSourcesResult, AcquisitionSummary, TeamAssistantDescriptor, TeamAssistantRun, TeamAssistantSession, TeamLearningOverview, TeamLearningRecommendation, TeamLearningTask } from "@oc/contract/team-acquisition";
+import type { AcquisitionResult, AcquisitionSourcesResult, AcquisitionSummary, TeamAssistantDescriptor, TeamAssistantRun, TeamAssistantSession } from "@oc/contract/team-acquisition";
 import { apiClient } from "./api-client";
 
 const root = "/team/ops/";
 async function post(operation: string, body: unknown): Promise<AcquisitionResult> {
   return apiClient.request<AcquisitionResult>(root + operation, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-}
-async function postAs<T>(operation: string, body: unknown): Promise<T> {
-  return apiClient.request<T>(root + operation, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
 }
@@ -20,7 +15,6 @@ export const acquisitionKeys = {
   assistantStatus: ["team-acquisitions", "assistant-status"] as const,
   assistantSession: (id: string) => ["team-acquisitions", "assistant-session", id] as const,
   assistantRun: (id: string) => ["team-acquisitions", "assistant-run", id] as const,
-  learning: ["team-learning"] as const,
 };
 export const acquisitionApi = {
   sources: (signal?: AbortSignal) => apiClient.get<AcquisitionSourcesResult>(root + "acquisition-sources", signal),
@@ -39,8 +33,4 @@ export const acquisitionApi = {
   assistantTurn: (task_id: string, message: string) => apiClient.request<TeamAssistantRun>(root + "assistant/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ task_id, message }) }),
   assistantRun: (task_id: string, run_id: string, signal?: AbortSignal) => apiClient.get<{ run: TeamAssistantRun }>(root + "assistant/run?task_id=" + encodeURIComponent(task_id) + "&run_id=" + encodeURIComponent(run_id), signal),
   assistantControl: (body: Record<string, string>) => apiClient.request<{ run: TeamAssistantRun }>(root + "assistant/control", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  learning: (signal?: AbortSignal) => apiClient.get<TeamLearningOverview>(root + "learning", signal),
-  createLearningTask: (body: { title: string; objective: string; cadence: "daily" | "weekly"; hour: number; minute: number; weekday: number; authorization: string }) => postAs<{ task: TeamLearningTask }>("learning-tasks", { ...body, source: "resident-assistant" }),
-  controlLearningTask: (task_id: string, action: "run" | "pause" | "resume") => postAs<{ task: TeamLearningTask }>("learning-task/control", { task_id, action }),
-  decideLearningRecommendation: (recommendation_id: string, action: "build" | "dismiss" | "later", reason: string) => postAs<{ recommendation: TeamLearningRecommendation }>("learning/recommendation/decision", { recommendation_id, action, reason }),
 };
