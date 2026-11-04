@@ -225,6 +225,15 @@ status evidence. Motion is limited to meaningful install and activation
 transitions. Keyboard focus, reduced motion, forced colors and a 320 px
 viewport remain release gates.
 
+The three surfaces share a brand grammar, not one interchangeable page
+template. Website and Console use the spacious editorial header; Cockpit keeps
+the compact density required by daily operations. Its product shell must still
+carry the same black brand tile, Trace accent, typography, exact product
+promise, Account treatment and named Console return. A white instrument bar
+and quiet canvas replace the legacy dark-admin chrome, while the navigation
+and business surfaces keep their existing information density. This makes the
+surface change legible without making it feel like a different product.
+
 Self-critique: a separate registration portal, pre-login placement wizard,
 license-key ceremony, generic analytics dashboard, or octopus illustration all
 add ceremony without helping the user open or create a Cockpit. They are
