@@ -629,6 +629,19 @@ def main() -> int:
         "automation/prefect_control.py",
         "automation/prefect_flows.py",
     } & dockerignore_rules
+    release_script = (ROOT / "tools/release-cockpit.sh").read_text(encoding="utf-8")
+    stop_cron = release_script.index("docker compose stop cron-hermes")
+    restart_core = release_script.index(
+        "docker compose restart omnigent-server oc-work-automation hermes-agent oc-app otel-ingest"
+    )
+    authenticated_ready = release_script.index(
+        'wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/projects"'
+    )
+    start_cron = release_script.index("docker compose up -d cron-hermes")
+    assert stop_cron < restart_core < authenticated_ready < start_cron
+    assert 'wait_container_healthy oc-work-automation "Work automation"' in release_script
+    assert 'wait_container_healthy oc-otel-ingest "Telemetry ingest"' in release_script
+    assert 'wait_container_healthy oc-cron-hermes "Cron Hermes"' in release_script
     application_dockerfile = (
         ROOT / "distribution/package/oc_app/Dockerfile"
     ).read_text(encoding="utf-8")

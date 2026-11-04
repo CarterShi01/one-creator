@@ -233,8 +233,12 @@ log "refresh OC App, task automation, and provider runtimes"
 # before starting the worker so a schema upgrade cannot leave an older image
 # rejecting the newly registered migration as unknown.
 docker compose build oc-work-automation
-docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation hermes-agent oc-app cron-hermes
-docker compose restart omnigent-server oc-work-automation hermes-agent oc-app cron-hermes
+# Cron parks its OC MCP connection after bounded startup failures. Keep it
+# stopped while the facade is replaced, then start it only after OC App has
+# passed authenticated readiness below.
+docker compose stop cron-hermes
+docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation hermes-agent oc-app otel-ingest
+docker compose restart omnigent-server oc-work-automation hermes-agent oc-app otel-ingest
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
@@ -248,6 +252,10 @@ projects="$(curl -fsS \
   "http://$TS_IP:8932/v1/projects")"
 printf '%s' "${projects:0:200}"
 printf '\n'
+wait_container_healthy oc-work-automation "Work automation" 120 1
+wait_container_healthy oc-otel-ingest "Telemetry ingest" 120 1
+docker compose up -d cron-hermes
+wait_container_healthy oc-cron-hermes "Cron Hermes" 120 1
 
 # Provider config is read at Hermes process startup. Restart only after OC App
 # is healthy so the resident's endpoint/auth mapping takes effect immediately.
