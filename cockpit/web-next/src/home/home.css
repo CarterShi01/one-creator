@@ -211,7 +211,7 @@
   .co-home-ready h1 { font-size: clamp(46px, 13vw, 72px); }
   .co-instance-sheet { padding: 0 0 32px; border-left: 0; background: transparent; }
   .co-custody-strip { grid-template-columns: 1fr; gap: 18px; padding: 36px 0; }
-  .co-custody-strip i { transform: rotate(90deg); }
+  .co-custody-strip i { justify-self: start; transform: rotate(90deg); }
   .co-custody-strip em { max-width: none; }
   .co-home-decision { grid-template-columns: 1fr; padding-top: 64px; }
   .co-home-decision__intro { padding: 0 0 48px; }

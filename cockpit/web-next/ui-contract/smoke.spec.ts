@@ -38,6 +38,24 @@ test("official Console gives one clear continuation into a private Cockpit", asy
   await expect(page).toHaveTitle("Console · ContextOctopus");
 });
 
+test("mobile Console keeps the data-custody explanation in reading order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/console");
+
+  const strip = page.getByLabel("Data custody boundary");
+  const positions = await Promise.all([
+    strip.locator(":scope > span").boundingBox(),
+    strip.locator(":scope > div").nth(0).boundingBox(),
+    strip.locator(":scope > i").boundingBox(),
+    strip.locator(":scope > div").nth(1).boundingBox(),
+    strip.locator(":scope > em").boundingBox(),
+  ]);
+  expect(positions.every(Boolean)).toBe(true);
+  expect(positions.map((box) => Math.round(box!.y))).toEqual(
+    [...positions].sort((left, right) => left!.y - right!.y).map((box) => Math.round(box!.y)),
+  );
+});
+
 test("legacy application entry converges on Console and preserves safe intent", async ({ page }) => {
   await page.goto("/app?intent=create-cockpit#source=legacy");
   await expect(page).toHaveURL(/\/console\?intent=create-cockpit#source=legacy$/);
