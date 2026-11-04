@@ -1,5 +1,5 @@
 const config = {
-  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Start free",
+  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Get started",
   primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/console?intent=create-cockpit",
   consoleUrl: import.meta.env.VITE_CONSOLE_URL || "/console",
   canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
@@ -24,14 +24,12 @@ document.querySelector("[data-year]").textContent = new Date().getFullYear();
 
 async function reflectAccountState() {
   try {
-    const principalResponse = await fetch("/api/me", {
+    const response = await fetch("/api/home", {
       credentials: "same-origin",
       headers: { accept: "application/json" },
     });
-    if (!principalResponse.ok) return;
-    const principal = await principalResponse.json();
-    if (!principal.authed) return;
-
+    if (!response.ok) return;
+    const home = await response.json();
     document.querySelectorAll("[data-signed-out-link]").forEach((link) => {
       link.hidden = true;
     });
@@ -41,13 +39,6 @@ async function reflectAccountState() {
     document.querySelectorAll("[data-console-link]").forEach((link) => {
       link.textContent = "Console";
     });
-
-    const response = await fetch("/api/home", {
-      credentials: "same-origin",
-      headers: { accept: "application/json" },
-    });
-    if (!response.ok) return;
-    const home = await response.json();
     const accountLabel = home.account?.display_name || home.account?.email || "Account";
     document.querySelectorAll("[data-account-name]").forEach((label) => {
       label.textContent = accountLabel;
@@ -59,16 +50,14 @@ async function reflectAccountState() {
       avatar.textContent = accountLabel.trim().slice(0, 1).toUpperCase() || "A";
     });
     document.querySelectorAll("[data-account-note]").forEach((note) => {
-      note.textContent = `Signed in as ${accountLabel}. Your work stays private in your Cockpit.`;
+      note.textContent = `Signed in as ${accountLabel}. Continue in Console.`;
     });
 
     const instances = Array.isArray(home.instances) ? home.instances : [];
     const primary = instances.find((instance) => instance.id === home.primary_instance_id)
       ?? instances[0] ?? null;
-    const ready = primary?.status === "ready";
-    const primaryUrl = ready ? (primary.cockpit_path || "/cockpit")
-      : primary ? config.consoleUrl : config.primaryUrl;
-    const primaryLabel = ready ? "Open Cockpit" : primary ? "Finish setup" : "Set up Cockpit";
+    const primaryUrl = primary ? config.consoleUrl : config.primaryUrl;
+    const primaryLabel = primary ? "Open Console" : "Set up Cockpit";
     configureLink("[data-primary-link]", primaryUrl);
     document.querySelectorAll("[data-primary-label]").forEach((label) => {
       label.textContent = primaryLabel;

@@ -23,12 +23,12 @@ ContextOctopus is one product with three user-facing surfaces and one account:
 | Private Cockpit | Perform Projects, Work, Expert Team and Agent work | Yes, on the user's chosen machine |
 
 The surfaces are separate responsibilities, not separate products. Registration
-is not a fourth destination. `Start free` and `Sign in` both use the same hosted
+is not a fourth destination. `Get started` and `Sign in` both use the same hosted
 identity flow; the first creates an Account when needed and preserves the exact
-Console intent. A returning user sees their Account identity on the Website. A
-ready Account can continue directly to Cockpit; Console remains the named place
-for Account, Plan, deployment and Cockpit management. No user creates a
-machine-local password.
+Console intent. A returning user sees their Account identity on the Website and
+continues through Console. Console is the single safe launch point because it
+can renew an expired private Cockpit session without asking the user to
+understand two login states. No user creates a machine-local password.
 
 Every Personal Free user has an official Account and a Free entitlement before
 installing. “Self-hosted” describes where the Cockpit runs and where working
@@ -52,8 +52,9 @@ contract during migration. It is not a user-facing product noun.
 
 | Route | Owner | Behavior |
 | --- | --- | --- |
-| `/` | Website | Public product explanation; `Start free`, `Sign in`, Account, Console, or state-aware Cockpit continuation |
+| `/` | Website | Public product explanation; `Get started`, `Sign in`, Account, and Console continuation |
 | `/console` | Official Console | Universal authenticated entry and Cockpit management |
+| `/api/home/cockpits/:id/open` | Official Console | Verify Cockpit ownership, renew a same-origin private session when needed, then redirect to the registered Cockpit |
 | `/console?intent=create-cockpit` | Official Console | Resume identity, then show the three placement choices |
 | `/console#claim=…` | Official Console | Consume a one-time Cockpit ownership review without putting the code in an HTTP request |
 | `/cockpit` | Private Cockpit | Daily private work surface on the selected installation |
@@ -71,17 +72,19 @@ identity handoff through the existing claim and local-admission contract.
 The normal navigation is a small named map, not an implicit logo-based chain:
 
 ```text
-public Website ───────> official Console <──────> private Cockpit
-       └───────────────────────────────────────> private Cockpit (ready only)
+public Website ───────> official Console ───────> private Cockpit
+                              ^                         |
+                              └─────────────────────────┘
 ```
 
 - Website always exposes identity in the same header position. Signed out means
-  `Sign in` plus `Start free`; signed in means Account identity plus `Console`.
-  Its primary action is `Open Cockpit`, `Finish setup`, or `Set up Cockpit`
-  according to official state.
-- Console's ContextOctopus mark returns to Console home. `Website` and
-  `Cockpit` are explicit named links. Its dominant contextual action opens or
-  resumes the selected private Cockpit in the same tab.
+  `Sign in` plus `Get started`; signed in means Account identity plus `Console`.
+  Its primary action is `Open Console` or `Set up Cockpit`; Website does not
+  guess whether the user intends to work, install, recover, or manage billing.
+- Console's ContextOctopus mark returns to Console home. `Website` is a named
+  link. `Open Cockpit` is the dominant contextual action only when a Cockpit is
+  registered; it verifies the official Account-to-Cockpit mapping and renews a
+  missing private session before redirecting in the same tab.
 - Cockpit's ContextOctopus mark returns to Cockpit home. An explicit `Console`
   link opens Account, Plan and Cockpit settings. The dense work shell does not
   use its brand mark as a hidden cross-surface back button.
@@ -93,12 +96,12 @@ The action label communicates the Cockpit condition:
 
 | Account/Cockpit condition | Website action | Console action | Result |
 | --- | --- | --- | --- |
-| signed out | `Sign in` / `Start free` | hosted identity | return to the exact Console intent |
+| signed out | `Sign in` / `Get started` | hosted identity | return to the exact Console intent |
 | signed in, no Cockpit | Account + `Set up Cockpit` | choose location | verified installation journey |
-| preparing or waiting for claim | Account + `Finish setup` | `Continue setup` | resume that Cockpit's current step |
-| ready | Account + `Open Cockpit` | `Open Cockpit` | enter the private work surface |
-| official health signal offline | Account + `Finish setup` | `Try Cockpit` | attempt the private origin; data-loss is not implied |
-| needs attention | Account + `Finish setup` | `Review Cockpit` | open the private recovery surface |
+| preparing or waiting for claim | Account + `Open Console` | `Continue setup` | resume that Cockpit's current step |
+| ready | Account + `Open Console` | `Open Cockpit` | renew private session if needed, then enter work |
+| official health signal offline | Account + `Open Console` | `Try Cockpit` | attempt the private origin; data-loss is not implied |
+| needs attention | Account + `Open Console` | `Review Cockpit` | open the private recovery surface |
 | invited member | Cockpit-specific invitation | official identity if needed | return to that Cockpit for membership authorization |
 
 Direct Cockpit bookmarks remain valid. With a valid local session they restore
@@ -111,7 +114,7 @@ Cockpit denial or invitation flow; Console does not invent project permission.
 ### 4.1 First personal user
 
 ```text
-Website -> Start free -> hosted Account flow -> Console -> choose Cockpit location
+Website -> Get started -> hosted Account flow -> Console -> choose Cockpit location
         -> verified install -> claim as Owner -> open private Cockpit
 ```
 
@@ -128,10 +131,13 @@ does not select a Plan or Component bundle.
 ### 4.2 Returning user
 
 `Sign in` ends at `/console`. The Website also reflects the restored Account in
-place without duplicating profile settings. With Cockpits, Console first shows `Your Cockpit`,
-with one dominant `Open Cockpit` action for the most recent healthy Cockpit and
-a compact list of the rest. `Add Cockpit` reuses the same three-way placement
-decision. With no Cockpit, placement is the empty-state action.
+place without duplicating profile settings and always says `Open Console`.
+With Cockpits, Console first shows the primary Cockpit with one dominant
+`Open Cockpit` action. That action is a server-owned launch bridge, not a naked
+link: it verifies ownership, renews a same-origin private session from the
+verified official identity, and redirects to the registered Cockpit. `Add
+another` reuses the same three-way placement decision. With no Cockpit,
+placement is the empty-state action.
 
 ### 4.3 Upgrade or Component change
 
@@ -169,19 +175,18 @@ The initial Console is deliberately shallow:
 
 ```text
 +----------------------------------------------------------------------------+
-| ContextOctopus / Console · Keep the work. Change the agent.                |
-| Website   Cockpit                         Account                  Sign out  |
+| ContextOctopus / Console   Keep the work. Change the agent.                |
+|                                           Website  Account       Sign out  |
 +----------------------------------------------------------------------------+
-| MY COCKPITS                                                       |
-|                                                                   |
-| Keep the work. Change the agent.          Cockpit evidence sheet   |
-| [ Open Cockpit -> ] [ Add Cockpit ]      status / place / plan    |
-|                                                                   |
-+-------------------------------------------------------------------+
-| OFFICIAL SERVICE  ->  PRIVATE COCKPIT  (custody strip)             |
-+-------------------------------------------------------------------+
-| Other Cockpits, when present                                      |
-+-------------------------------------------------------------------+
+| YOUR PRIVATE COCKPIT                       COCKPIT STATUS                   |
+| My private brain is ready.                 Ready · healthy                 |
+| [ Open Cockpit -> ] [ Add another ]        Version                         |
++------------------------+-----------------------+---------------------------+
+| LOCATION               | PLAN                  | COMPONENTS                |
+| Existing server        | Free                  | 4 enabled                 |
++----------------------------------------------------------------------------+
+| PRIVATE BY DESIGN: Console knows the account → Cockpit keeps the work      |
++----------------------------------------------------------------------------+
 ```
 
 No Project counts, task data, transcripts, deployment logs, raw claims, cloud
@@ -211,11 +216,14 @@ job:** open a healthy Cockpit or finish the one step preventing it.
 The accepted product-wide foundation is defined in
 [ContextOctopus Visual System](../design/30-interfaces/contextoctopus-visual-system.md).
 Console uses its shared Canvas, Instrument, Abyss, Steel, Rule, Trace and Pulse
-roles while retaining the asymmetric custody sheet rather than a conventional
-card dashboard. Red Hat Display carries the thesis, Red Hat Text carries
-product copy and Red Hat Mono carries status evidence. Motion is limited to
-meaningful install and activation transitions. Keyboard focus, reduced motion,
-forced colors and a 320 px viewport remain release gates.
+roles. Its hierarchy is one launch decision, one status panel, then three
+management facts; it is not a generic metric-card dashboard. The exact public
+promise `Keep the work. Change the agent.` remains in the Console header, while
+the page heading is contextual (`My private brain is ready.`). Red Hat Display
+carries the thesis, Red Hat Text carries product copy and Red Hat Mono carries
+status evidence. Motion is limited to meaningful install and activation
+transitions. Keyboard focus, reduced motion, forced colors and a 320 px
+viewport remain release gates.
 
 Self-critique: a separate registration portal, pre-login placement wizard,
 license-key ceremony, generic analytics dashboard, or octopus illustration all

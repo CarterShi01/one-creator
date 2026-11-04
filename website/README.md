@@ -37,7 +37,7 @@ All public destinations are configured at build time:
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_PRIMARY_LABEL` | Primary action copy, for example `Start free` or `Join the personal alpha` |
+| `VITE_PRIMARY_LABEL` | Primary action copy, for example `Get started` or `Join the personal alpha` |
 | `VITE_PRIMARY_URL` | New-user destination; defaults to `/console?intent=create-cockpit` |
 | `VITE_CONSOLE_URL` | Returning-account destination; defaults to `/console` |
 | `VITE_CANONICAL_URL` | Client-side canonical-link origin for standalone builds |

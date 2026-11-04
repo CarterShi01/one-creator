@@ -233,7 +233,7 @@ export function AdmissionGate() {
         : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
   return <main className="oc-admission-gate"><section>
     <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
-    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 或 6 位邮箱一次性验证码继续。</p>}
+    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
     <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
   </section></main>;
 }

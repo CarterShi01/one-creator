@@ -22,7 +22,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "official Console", path: "/console", readyText: "Keep the work. Change the agent." },
+    { name: "official Console", path: "/console", readyText: "My private brain is ready." },
     { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
@@ -86,8 +86,8 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await mockEmptyHome(page);
     await page.goto("/console");
-    await page.getByRole("button", { name: /Choose/ }).first().click();
-    await expect(page.getByRole("dialog", { name: "Install on this computer." })).toBeVisible();
+    await page.getByRole("button", { name: "Choose This computer" }).click();
+    await expect(page.getByRole("heading", { name: "Install your private Cockpit." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {
       const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
@@ -140,7 +140,7 @@ for (const viewport of [
   test(`${viewport.name} Cockpit claim has no critical or serious axe violations`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/console#claim=ABCD-EFGH");
-    await expect(page.getByRole("heading", { name: "Link this Cockpit to your Account." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Connect this Cockpit." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {
       const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;

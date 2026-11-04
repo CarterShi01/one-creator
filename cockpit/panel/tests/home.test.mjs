@@ -86,6 +86,26 @@ test("an official Account can bind a private Instance without merging its author
       components: ["core", "projects", "work", "expert_teams"],
     }]);
 
+    assert.deepEqual(context.service.cockpitLaunch(signedIn.account.id, "private-beijing-01"), {
+      cockpitPath: "/cockpit",
+      identity: {
+        issuer: "https://api.workos.com",
+        subject: "user_01J",
+        email: "builder@example.com",
+        displayName: "Private Builder",
+      },
+    });
+
+    const outsider = context.service.signIn({
+      ...identity,
+      subject: "user_03J",
+      email: "outsider@example.com",
+    }, 3600);
+    assert.throws(
+      () => context.service.cockpitLaunch(outsider.account.id, "private-beijing-01"),
+      (error) => error.code === "instance_not_found" && error.status === 404,
+    );
+
     context.advance(3_600_000);
     assert.equal(context.service.authenticate(signedIn.token), null);
   } finally {
@@ -183,4 +203,7 @@ test("server keeps official admission independent while preserving private SSO",
   assert.match(callback, /if \(!official\) throw error/);
   assert.match(source, /OIDC\.authorize\(url\.searchParams, principal\)/);
   assert.match(source, /path === "\/api\/workbench\/auth\/start"/);
+  assert.match(source, /cockpitOpen = path\.match/);
+  assert.match(source, /HOME\.cockpitLaunch/);
+  assert.match(source, /IDENTITY\.assertion/);
 });

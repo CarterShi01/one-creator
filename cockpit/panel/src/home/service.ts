@@ -31,6 +31,11 @@ export interface HomeSessionResult {
   readonly account: HomeAccountView;
 }
 
+export interface CockpitLaunch {
+  readonly cockpitPath: string;
+  readonly identity: OfficialIdentity;
+}
+
 export interface ConfiguredInstance {
   readonly id: string;
   readonly name: string;
@@ -150,6 +155,26 @@ export class HomeService {
     if (!session || Date.parse(session.expiresAt) <= this.clock()) return null;
     const account = state.accounts.find((candidate) => candidate.id === session.accountId);
     return account ? accountView(account) : null;
+  }
+
+  cockpitLaunch(accountId: string, instanceId: string): CockpitLaunch {
+    const state = this.repository.read();
+    const account = state.accounts.find((candidate) => candidate.id === accountId);
+    const instance = state.instances.find((candidate) => (
+      candidate.id === instanceId && candidate.ownerAccountId === accountId
+    ));
+    if (!account || !instance) {
+      throw new HomeDomainError(404, "instance_not_found", "This Cockpit is not linked to your Account.");
+    }
+    return {
+      cockpitPath: normalizeCockpitLocation(instance.cockpitPath),
+      identity: {
+        issuer: account.issuer,
+        subject: account.subject,
+        email: account.email,
+        displayName: account.displayName,
+      },
+    };
   }
 
   revoke(token: string | null): void {

@@ -276,3 +276,330 @@
   .co-upgrade-backdrop { background: Canvas; }
   .co-upgrade-sheet { border-left: 2px solid CanvasText; box-shadow: none; }
 }
+
+/* Console v2: a quiet control plane around one obvious next action. */
+.co-home-frame {
+  background:
+    radial-gradient(circle at 88% 4%, rgb(8 121 133 / 8%), transparent 28rem),
+    var(--co-canvas);
+}
+
+.co-home-header {
+  grid-template-columns: auto minmax(40px, 1fr) auto auto auto;
+  gap: 20px;
+}
+
+.co-home-global-nav {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.co-home-global-nav a {
+  gap: 7px;
+  padding-inline: 10px;
+  border-radius: 6px;
+}
+
+.co-home-global-nav a:hover { background: var(--co-paper); color: var(--co-ink); }
+.co-home-account { grid-column: 4; }
+.co-home-header > button { grid-column: 5; border-radius: 6px; }
+.co-home-header > button:hover { border-color: var(--co-ink); background: var(--co-paper); }
+
+.co-console-hero {
+  display: grid;
+  min-height: 430px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: stretch;
+  padding: 64px 0;
+  gap: 48px;
+  border-bottom: 1px solid var(--co-rule);
+}
+
+.co-console-hero__copy {
+  align-self: center;
+  max-width: 760px;
+}
+
+.co-console-hero__copy > span,
+.co-console-signal > span,
+.co-console-settings article > span,
+.co-home-onboarding__intro span,
+.co-installation-heading span,
+.co-installation-runbook > span,
+.co-installation-action > span {
+  color: var(--co-signal);
+  font: 700 10px/1 var(--oc-font-data);
+  letter-spacing: .13em;
+}
+
+.co-console-hero h1 {
+  max-width: 720px;
+  margin: 16px 0 20px;
+  font: 610 clamp(48px, 5vw, 72px)/1 var(--oc-font-display);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+.co-console-hero__copy > p {
+  max-width: 610px;
+  margin: 0;
+  color: var(--co-graphite);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.co-console-signal {
+  display: grid;
+  align-content: center;
+  padding: 36px;
+  border: 1px solid var(--co-rule);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 16px 48px rgb(11 17 23 / 8%);
+}
+
+.co-console-signal strong {
+  display: flex;
+  align-items: center;
+  margin-top: 28px;
+  gap: 12px;
+  font: 650 32px/1 var(--oc-font-display);
+  letter-spacing: -.035em;
+}
+
+.co-console-signal strong i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--co-graphite);
+  box-shadow: 0 0 0 5px rgb(95 111 122 / 12%);
+}
+
+.co-console-signal[data-state="ready"] strong i { background: var(--oc-color-positive); box-shadow: 0 0 0 5px rgb(36 122 75 / 12%); }
+.co-console-signal[data-state="preparing"] strong i,
+.co-console-signal[data-state="waiting_for_claim"] strong i { background: var(--oc-color-attention); }
+.co-console-signal[data-state="needs_attention"] strong i { background: var(--oc-color-critical); }
+.co-console-signal p { margin: 12px 0 28px; color: var(--co-graphite); }
+.co-console-signal small { padding-top: 18px; border-top: 1px solid var(--co-rule); color: var(--co-graphite); font: 11px/1.4 var(--oc-font-data); }
+
+.co-home-primary-action,
+.co-installation-primary {
+  border-radius: 7px;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.co-home-primary-action:hover,
+.co-installation-primary:hover { transform: translateY(-2px); background: #18242d; }
+
+.co-console-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--co-rule);
+}
+
+.co-console-settings article {
+  display: grid;
+  min-height: 220px;
+  align-content: start;
+  padding: 36px 32px 30px 0;
+}
+
+.co-console-settings article + article { padding-left: 32px; border-left: 1px solid var(--co-rule); }
+.co-console-settings h2 { margin: 18px 0 8px; font: 620 25px/1.1 var(--oc-font-display); letter-spacing: -.035em; }
+.co-console-settings p { margin: 0; color: var(--co-graphite); font-size: 13px; line-height: 1.55; }
+.co-console-settings small { margin-top: 14px; color: var(--co-graphite); font: 10px/1.4 var(--oc-font-data); overflow-wrap: anywhere; }
+.co-console-settings button { justify-self: start; margin-top: 18px; padding: 0 0 5px; border: 0; border-bottom: 1px solid currentcolor; color: var(--co-signal); background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; }
+
+.co-home-onboarding,
+.co-installation-page { padding: 30px 0 68px; }
+
+.co-setup-progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 42px;
+  padding: 0;
+  list-style: none;
+}
+
+.co-setup-progress li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-top: 16px;
+  gap: 10px;
+  border-top: 2px solid var(--co-rule);
+  color: var(--co-graphite);
+  font-size: 12px;
+}
+
+.co-setup-progress li::after {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--co-signal);
+  content: "";
+  transition: width 240ms ease;
+}
+
+.co-setup-progress li[data-current="true"],
+.co-setup-progress li[data-complete="true"] { color: var(--co-ink); }
+.co-setup-progress li[data-current="true"]::after,
+.co-setup-progress li[data-complete="true"]::after { width: 100%; }
+.co-setup-progress li span { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--co-rule); border-radius: 50%; background: var(--co-paper); font: 700 10px/1 var(--oc-font-data); }
+.co-setup-progress li[data-current="true"] span { border-color: var(--co-signal); color: #fff; background: var(--co-signal); }
+.co-setup-progress li[data-complete="true"] span { border-color: var(--oc-color-positive); color: var(--oc-color-positive); }
+
+.co-home-onboarding__intro,
+.co-installation-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  align-items: end;
+  gap: 56px;
+}
+
+.co-home-onboarding__intro h1,
+.co-installation-heading h1 {
+  max-width: 760px;
+  margin: 16px 0 0;
+  font: 610 clamp(44px, 4.8vw, 66px)/.98 var(--oc-font-display);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+.co-home-onboarding__intro > p,
+.co-installation-heading > p { margin: 0 0 5px; color: var(--co-graphite); font-size: 16px; line-height: 1.65; }
+
+.co-placement-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 36px;
+  gap: 16px;
+}
+
+.co-placement-card {
+  display: grid;
+  min-height: 360px;
+  grid-template-rows: auto auto auto auto 1fr auto;
+  padding: 28px;
+  border: 1px solid var(--co-rule);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 8px 24px rgb(11 17 23 / 4%);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.co-placement-card:hover { transform: translateY(-3px); border-color: #a7bbc2; box-shadow: 0 18px 42px rgb(11 17 23 / 9%); }
+.co-placement-card--recommended { border-color: rgb(8 121 133 / 45%); box-shadow: inset 0 3px var(--co-signal), 0 8px 24px rgb(11 17 23 / 5%); }
+.co-placement-card > span { justify-self: start; margin-top: 22px; padding: 6px 8px; border-radius: 999px; color: var(--co-signal); background: var(--oc-brand-trace-soft); font: 700 9px/1 var(--oc-font-data); letter-spacing: .06em; text-transform: uppercase; }
+.co-placement-card h2 { margin: 18px 0 9px; font: 620 27px/1.1 var(--oc-font-display); letter-spacing: -.04em; }
+.co-placement-card > p { margin: 0; color: var(--co-graphite); font-size: 14px; line-height: 1.55; }
+.co-placement-card dl { display: grid; align-self: end; margin: 24px 0; border-top: 1px solid var(--co-rule); }
+.co-placement-card dl div { display: grid; padding: 11px 0; gap: 5px; border-bottom: 1px solid var(--co-rule); }
+.co-placement-card dt { color: var(--co-graphite); font: 700 9px/1 var(--oc-font-data); letter-spacing: .08em; text-transform: uppercase; }
+.co-placement-card dd { margin: 0; font-size: 12px; font-weight: 600; }
+.co-placement-card button { display: flex; min-height: 48px; align-items: center; justify-content: space-between; padding: 0 16px; border: 1px solid var(--co-ink); border-radius: 7px; color: #fff; background: var(--co-ink); cursor: pointer; font-size: 13px; font-weight: 700; }
+.co-placement-card button:disabled { border-color: var(--co-rule); color: var(--co-graphite); background: #e9eef1; cursor: wait; }
+
+.co-placement-card__icon { position: relative; width: 48px; height: 48px; color: var(--co-signal); }
+.co-placement-card__icon i { position: absolute; display: block; border: 1.5px solid currentcolor; }
+.co-placement-card__icon[data-placement="local"] i:first-child { inset: 4px 1px 12px; border-radius: 4px; }
+.co-placement-card__icon[data-placement="local"] i:nth-child(2) { right: 8px; bottom: 7px; left: 8px; border-width: 1.5px 0 0; }
+.co-placement-card__icon[data-placement="local"] i:last-child { right: 16px; bottom: 3px; left: 16px; border-width: 1.5px 0 0; }
+.co-placement-card__icon[data-placement="recommended_cloud"] i:first-child { width: 31px; height: 18px; right: 1px; bottom: 8px; border-radius: 14px; }
+.co-placement-card__icon[data-placement="recommended_cloud"] i:nth-child(2) { width: 22px; height: 22px; top: 8px; left: 8px; border-radius: 50%; }
+.co-placement-card__icon[data-placement="recommended_cloud"] i:last-child { width: 18px; height: 18px; top: 13px; right: 7px; border-radius: 50%; }
+.co-placement-card__icon[data-placement="existing_server"] i { right: 3px; left: 3px; height: 11px; border-radius: 3px; }
+.co-placement-card__icon[data-placement="existing_server"] i:first-child { top: 3px; }
+.co-placement-card__icon[data-placement="existing_server"] i:nth-child(2) { top: 18px; }
+.co-placement-card__icon[data-placement="existing_server"] i:last-child { top: 33px; }
+
+.co-placement-back,
+.co-installation-back { margin-top: 28px; border-bottom-color: var(--co-rule); color: var(--co-graphite); }
+.co-home-decision__gate { margin: 38px 0 0; padding: 18px 20px; border: 1px solid var(--co-rule); border-radius: 8px; color: var(--co-graphite); background: rgb(255 255 255 / 58%); font-size: 12px; }
+.co-home-decision__gate strong { color: var(--co-ink); }
+
+.co-installation-back { margin: -32px 0 42px; padding: 0 0 5px; border: 0; border-bottom: 1px solid currentcolor; background: transparent; cursor: pointer; font-weight: 700; }
+.co-installation-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 500px); margin-top: 52px; gap: 28px; }
+.co-installation-runbook,
+.co-installation-action { padding: 34px; border: 1px solid var(--co-rule); border-radius: 12px; background: rgb(255 255 255 / 82%); }
+.co-installation-runbook .co-installation-steps { margin-top: 22px; }
+.co-installation-steps li { min-height: 104px; grid-template-columns: 38px minmax(0, 1fr); }
+.co-installation-steps li > span { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--co-rule); border-radius: 50%; }
+.co-installation-action { align-self: start; box-shadow: 0 16px 48px rgb(11 17 23 / 8%); }
+.co-installation-action h2 { margin: 18px 0 8px; font: 620 28px/1.1 var(--oc-font-display); letter-spacing: -.04em; }
+.co-installation-action > p { margin: 0; color: var(--co-graphite); }
+.co-installation-command { max-height: 210px; margin-top: 24px; border-radius: 6px; background: #eef3f5; font-size: 11px; }
+.co-installation-primary { display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: space-between; margin-top: 18px; padding: 0 18px; border: 0; color: #fff; background: var(--co-ink); cursor: pointer; }
+.co-installation-feedback { margin-top: 14px !important; font-size: 11px; line-height: 1.55; }
+
+.co-claim-main > .co-setup-progress { margin-top: 42px; }
+.co-claim-review { min-height: 510px; }
+
+@media (max-width: 980px) {
+  .co-console-hero { grid-template-columns: 1fr 290px; gap: 28px; }
+  .co-home-onboarding__intro,
+  .co-installation-heading { grid-template-columns: 1fr; gap: 22px; }
+  .co-placement-grid { grid-template-columns: 1fr; }
+  .co-placement-card { min-height: 0; grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto; gap: 0 20px; }
+  .co-placement-card__icon { grid-row: 1 / 4; }
+  .co-placement-card > span { grid-column: 2; margin-top: 0; }
+  .co-placement-card h2 { grid-column: 2; }
+  .co-placement-card > p { grid-column: 2; }
+  .co-placement-card dl { grid-column: 2; }
+  .co-placement-card button { grid-column: 3; grid-row: 1 / 5; align-self: center; min-width: 170px; }
+  .co-installation-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 860px) {
+  .co-home-header { grid-template-columns: auto 1fr auto auto; }
+  .co-home-global-nav { grid-column: 3; }
+  .co-home-account { display: none; }
+  .co-home-header > button { grid-column: 4; }
+  .co-console-hero { grid-template-columns: 1fr; padding-block: 52px; }
+  .co-console-signal { min-height: 220px; }
+  .co-console-settings { grid-template-columns: 1fr; }
+  .co-console-settings article { min-height: 0; padding: 28px 0; }
+  .co-console-settings article + article { padding-left: 0; border-top: 1px solid var(--co-rule); border-left: 0; }
+  .co-home-onboarding,
+  .co-installation-page { padding-top: 30px; }
+  .co-setup-progress { margin-bottom: 36px; }
+}
+
+@media (max-width: 620px) {
+  .co-home-header { min-height: 70px; gap: 10px; }
+  .co-home-brand > span { display: flex; }
+  .co-home-brand strong { font-size: 14px; }
+  .co-home-brand small { display: none; }
+  .co-home-global-nav { display: none; }
+  .co-home-account { display: grid; grid-column: 3; grid-template-columns: 30px; }
+  .co-home-account span,
+  .co-home-account small { display: none; }
+  .co-home-header > button { min-height: 36px; padding-inline: 9px; font-size: 11px; }
+  .co-console-hero h1,
+  .co-home-onboarding__intro h1,
+  .co-installation-heading h1 { font-size: clamp(39px, 12vw, 52px); }
+  .co-setup-progress li { display: grid; justify-items: start; font-size: 10px; }
+  .co-setup-progress li strong { line-height: 1.3; }
+  .co-placement-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto; padding: 22px; }
+  .co-placement-card__icon { grid-row: 1 / 3; width: 38px; height: 38px; }
+  .co-placement-card > span { grid-column: 2; }
+  .co-placement-card h2,
+  .co-placement-card > p,
+  .co-placement-card dl,
+  .co-placement-card button { grid-column: 1 / -1; grid-row: auto; }
+  .co-placement-card h2 { margin-top: 22px; }
+  .co-placement-card button { min-width: 0; }
+  .co-installation-runbook,
+  .co-installation-action { padding: 24px 20px; }
+  .co-installation-back { margin-top: -20px; }
+  .co-claim-main > .co-setup-progress { margin-top: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co-setup-progress li::after,
+  .co-placement-card,
+  .co-home-primary-action,
+  .co-installation-primary { transition: none; }
+}

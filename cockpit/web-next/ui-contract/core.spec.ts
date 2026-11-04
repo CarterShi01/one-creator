@@ -237,7 +237,7 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByRole("heading", { name: "登录并继续" })).toBeVisible();
   await expect(page.getByText("Cockpit Next")).toHaveCount(0);
   await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
-  await expect(page.getByText("Google 账号或邮箱验证码")).toBeVisible();
+  await expect(page.getByText("Google 账号或邮箱")).toBeVisible();
   await expect(page.getByRole("link", { name: "登录并继续" })).toHaveAttribute(
     "href", "/api/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
   );

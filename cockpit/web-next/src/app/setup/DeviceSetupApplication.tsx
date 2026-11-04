@@ -30,7 +30,7 @@ function ConnectionLogin() {
     <section className="oc-device-setup__sheet">
       <a className="oc-device-setup__brand" href={CONSOLE_HOME_PATH}>{PRODUCT_MARK}</a>
       <header><span>连接开发机</span><h1>登录并继续</h1></header>
-      <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱验证码。Agent 不会接触你的登录凭据。</p>
+      <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱。Agent 不会接触你的登录凭据。</p>
       <a className="oc-device-setup__login" href={loginUrl}>登录并继续</a>
     </section>
   </main>;

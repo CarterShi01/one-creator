@@ -601,6 +601,62 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
   }
 
+  const cockpitOpen = path.match(/^\/api\/home\/cockpits\/([A-Za-z0-9._~-]+)\/open$/);
+  if (req.method === "GET" && cockpitOpen) {
+    if (!HOME || !config.home) return send(res, 404, { error: "home_not_enabled" });
+    const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
+    if (!account) {
+      const returnTo = `${path}${url.search}`;
+      const login = IDENTITY?.begin(returnTo);
+      if (!login) return send(res, 401, { error: "official_session_required" });
+      res.writeHead(302, { location: login, "cache-control": "no-store" });
+      res.end();
+      return;
+    }
+    try {
+      const launch = HOME.cockpitLaunch(account.id, cockpitOpen[1]);
+      const destination = new URL(launch.cockpitPath, config.home.handoff.issuer);
+      const sameOrigin = destination.origin === new URL(config.home.handoff.issuer).origin;
+      if (!sameOrigin || !IDENTITY) {
+        res.writeHead(303, { location: destination.toString(), "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+      const admitted = await accountRequest(
+        "/v1/account/identity-session", "POST", ACCOUNT_API,
+        IDENTITY.assertion({
+          issuer: launch.identity.issuer,
+          subject: launch.identity.subject,
+          email: launch.identity.email,
+          display_name: launch.identity.displayName,
+          sessionId: null,
+        }), null,
+      );
+      if (typeof admitted.session_token !== "string") throw new Error("account_session_missing");
+      res.writeHead(303, {
+        location: `${destination.pathname}${destination.search}${destination.hash}`,
+        "cache-control": "no-store",
+        "set-cookie": [sessionCookie(admitted.session_token, config.login)],
+      });
+      res.end();
+      return;
+    } catch (error) {
+      if (error instanceof HomeDomainError) return sendHomeError(res, error);
+      const target = new URL("/cockpit", "https://panel.invalid");
+      target.searchParams.set(
+        "auth_error",
+        error instanceof AccountApiError && error.code === "identity_not_linked"
+          ? "identity_not_linked" : "sign_in_failed",
+      );
+      res.writeHead(303, {
+        location: `${target.pathname}${target.search}`,
+        "cache-control": "no-store",
+      });
+      res.end();
+      return;
+    }
+  }
+
   if (req.method === "GET" && path === "/api/home/identity-handoff/keys") {
     if (!HOME_IDENTITY_HANDOFF) return send(res, 404, { error: "home_not_enabled" });
     return send(res, 200, {
