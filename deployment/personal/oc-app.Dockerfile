@@ -16,7 +16,7 @@ RUN python -m pip install \
       --requirement /tmp/requirements.lock
 
 FROM ${PYTHON_IMAGE} AS runtime
-ARG CONTEXTURE_SOURCE=.gen/build-sources/contexture-34bd615ca967969a
+ARG CONTEXTURE_SOURCE=vendor/contexture
 ARG SOURCE_REVISION=unknown
 
 LABEL org.opencontainers.image.title="ContextOctopus Personal OC App" \

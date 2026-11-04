@@ -169,7 +169,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     )
     if contexture is None:
         raise PersonalImageContractError("Contexture source lock is missing")
-    expected_source = f".gen/build-sources/contexture-{contexture.materialization_key[:16]}"
+    expected_source = str(contexture.build_path.relative_to(repository_root))
     if f"ARG CONTEXTURE_SOURCE={expected_source}" not in source:
         raise PersonalImageContractError("Personal Contexture source is not lock-bound")
 

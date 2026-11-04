@@ -598,8 +598,15 @@ def main() -> int:
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
     assert "./hermes:/one-creator/hermes:ro" in stack["services"]["information-delivery-worker"]["volumes"]
-    assert any(volume.startswith("./.gen/build-sources/contexture-") and volume.endswith(":/opt/contexture:ro")
-               for volume in stack["services"]["information-delivery-worker"]["volumes"])
+    contexture_lock = next(
+        item for item in oc.source_manager.load_locks("core")
+        if item.id == "contexture"
+    )
+    contexture_mount = (
+        "./" + str(contexture_lock.build_path.relative_to(ROOT))
+        + ":/opt/contexture:ro"
+    )
+    assert contexture_mount in stack["services"]["information-delivery-worker"]["volumes"]
     assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
     oc_app_environment = stack["services"]["oc-app"]["environment"]
     assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
