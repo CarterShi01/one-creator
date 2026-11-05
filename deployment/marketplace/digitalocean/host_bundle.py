@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import gzip
 import hashlib
 import io
@@ -47,6 +48,9 @@ def _digest(payload: bytes) -> str:
 
 
 def _regular_source(path: Path) -> bytes:
+    for component in [path, *path.parents]:
+        if component.is_symlink():
+            raise HostBundleError("host source contains a symlink boundary")
     try:
         info = path.lstat()
         payload = path.read_bytes()
@@ -61,6 +65,29 @@ def _regular_source(path: Path) -> bytes:
     ):
         raise HostBundleError(f"host source is unsafe: {path}")
     return payload
+
+
+def _check_product_host(payloads: dict[str, bytes]) -> None:
+    """Standalone stdlib-only host gate; no dependency on the source checkout."""
+    for name, payload in payloads.items():
+        if not name.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse(payload)
+        except (SyntaxError, UnicodeError) as error:
+            raise HostBundleError("host payload Python is invalid") from error
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                edges = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                edges = [node.module or ""]
+            else:
+                edges = []
+            if any(edge.split(".")[0] == "hermes" for edge in edges):
+                raise HostBundleError("host payload imports a dedicated engine")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                if node.func.id.startswith("Hermes") or node.func.id == "__import__":
+                    raise HostBundleError("host payload uses an unreviewed provider")
 
 
 def _tar_info(name: str, size: int) -> tarfile.TarInfo:
@@ -118,7 +145,13 @@ def build_bundle(
         raise HostBundleError("bundle destination must be absent")
     if not _skip_git_check:
         _verify_git_source(source_root, source_revision)
+    source_manifest = source_root / "deployment/product-source-manifest.json"
+    if source_manifest.exists():
+        reviewed = json.loads(_regular_source(source_manifest))
+        if tuple(reviewed["marketplace_host_files"]) != HOST_FILES:
+            raise HostBundleError("host selection disagrees with product manifest")
     payloads = {name: _regular_source(source_root / name) for name in HOST_FILES}
+    _check_product_host(payloads)
     total = sum(map(len, payloads.values()))
     if total > MAX_TOTAL_BYTES:
         raise HostBundleError("host source bundle exceeds its reviewed size limit")
@@ -250,6 +283,7 @@ def verify_bundle(
         or any(manifest["files"].get(name) != _digest(payloads[name]) for name in HOST_FILES)
     ):
         raise HostBundleError("host bundle manifest does not match its contents")
+    _check_product_host(payloads)
     return manifest, payloads
 
 
@@ -265,6 +299,9 @@ def extract_bundle(
         raise HostBundleError("host destination must be an absolute non-root path")
     if destination.exists() or destination.is_symlink():
         raise HostBundleError("host destination must be absent")
+    for component in destination.parents:
+        if component.is_symlink():
+            raise HostBundleError("host destination contains a symlink boundary")
     manifest, payloads = verify_bundle(
         archive_path,
         archive_sha256=archive_sha256,

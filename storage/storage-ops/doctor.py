@@ -18,14 +18,13 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from storage.activation import (MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
-                                PROVIDER_HERMES_SCOPE, read_activation)  # noqa: E402
+                                read_activation)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
 from storage.model import validate_scope_value  # noqa: E402
-from storage.provider_home import verify_hermes_contract  # noqa: E402
 from storage.snapshot import SnapshotError, verify_snapshot  # noqa: E402
 
 
-_SCOPES = (MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE)
+_SCOPES = (MEMORY_WORK_SCOPE, OC_CORE_SCOPE)
 
 
 def _git(root: Path, *args):
@@ -174,7 +173,7 @@ def _snapshot_health(root: Path, max_age_seconds: int) -> dict:
             # snapshot format and may share the backup root.  This cutover gate
             # owns only Desk and Provider freshness; valid sibling channels are
             # outside its required set, not corruption.
-            if document.get("channel") not in ("desk", "provider"):
+            if document.get("channel") != "desk":
                 continue
             channel = str(document.get("channel") or "")
             created = datetime.fromisoformat(str(document.get("created_at")).replace("Z", "+00:00"))
@@ -186,7 +185,7 @@ def _snapshot_health(root: Path, max_age_seconds: int) -> dict:
             latest[channel] = (created, snapshot)
     rendered = {}
     now = datetime.now(timezone.utc)
-    for channel in ("desk", "provider"):
+    for channel in ("desk",):
         if channel not in latest:
             errors.append("no %s snapshot found" % channel)
             continue
@@ -248,9 +247,7 @@ def build_report(storage_root=None, snapshot_root=None, max_backup_age_hours=48.
 
         report["checks"]["databases"] = _database_health(catalog)
         report["checks"]["desks"] = _desk_health(catalog)
-        provider = verify_hermes_contract(catalog.provider_home("hermes").path)
-        report["checks"]["provider"] = provider
-        for key in ("databases", "desks", "provider"):
+        for key in ("databases", "desks"):
             if not report["checks"][key]["ok"]:
                 report["errors"].extend(report["checks"][key]["errors"])
 

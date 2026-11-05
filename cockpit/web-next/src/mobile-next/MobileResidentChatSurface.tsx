@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@oc/contract/assistant";
-import { assistantApi, streamAssistantEvents } from "@/query";
+import { assistantApi, streamAssistantEvents } from "@/query/assistant.api";
 import { applyAssistantEvent, emptyTurn, terminal, type AssistantTimelineItem, type TurnState } from "@/surfaces/assistant/assistant-state";
 import { useSpeechControls } from "@/surfaces/assistant/speech-controls";
 import { useMobileContext } from "./mobile-context";

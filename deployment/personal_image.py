@@ -94,6 +94,10 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     from ops.source_manager import load_locks
 
     root = repository_root.resolve()
+    from deployment.product_sources import select
+    # Runtime profile switches do not prove artifact separation.
+    select(root, "oc-app")
+    select(root, "installer")
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
     panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
@@ -104,7 +108,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     source = dockerfile.read_text(encoding="utf-8")
     if f"ARG PYTHON_IMAGE={_BASE}" not in source:
         raise PersonalImageContractError("Personal Python base is not digest-pinned")
-    if source.count("FROM ${PYTHON_IMAGE}") != 2:
+    if source.count("FROM ${PYTHON_IMAGE}") != 3:
         raise PersonalImageContractError("Personal image must use one pinned base authority")
     for required in (
         "--require-hashes", "--only-binary=:all:",
@@ -193,8 +197,8 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         f"ARG COSIGN_IMAGE={_COSIGN_BASE}",
         "ARG OC_APP_IMAGE=contextoctopus-personal-oc-app:local",
         "FROM ${OC_APP_IMAGE} AS runtime",
-        "COPY deployment/providers ./deployment/providers",
-        "COPY ops/recovery ./ops/recovery",
+        "--payload installer --destination /product",
+        "COPY --from=product-source /product/ /opt/contextoctopus/",
         'ENTRYPOINT ["python", "-B", "deployment/contextoctopus.py"]',
         "USER 10001:10001",
     ):

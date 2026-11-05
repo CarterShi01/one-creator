@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .. import bodies
-from ..hands import CLAUDE_CODE, HERMES
+from ..hands import CLAUDE_CODE
 from ..profile import Profile
 from ..skills.product import Creative
 
@@ -10,7 +10,7 @@ class ContentWriter(Profile):
     hand = CLAUDE_CODE
     division = "gtm-marketing"
     model = "tc-code"
-    fallback_hands = (HERMES,)
+    fallback_hands = ()
     plugins = ("anthropics-skills/document-skills", "knowledge-work/brand-voice", "marketingskills")
 
     def __init__(self) -> None:

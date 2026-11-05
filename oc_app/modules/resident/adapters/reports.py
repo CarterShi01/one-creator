@@ -96,19 +96,26 @@ class SqlResidentReportRepository(SQLiteRepository):
                principal_id: str, idempotency_key: str, created_at: str) -> dict:
         if kind not in {"provider", "definition", "run", "connection"}:
             raise ValueError("invalid Resident report kind")
-        if not self.bound(provider_ref, principal_id):
-            raise PermissionError("Resident reporter is not bound to this Provider")
         key = str(idempotency_key or "").strip()
         if not key or len(key.encode("utf-8")) > 256:
             raise ValueError("Resident report idempotency_key is required")
-        number = int(sequence)
-        if number < 0:
-            raise ValueError("Resident report sequence must be nonnegative")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+            raise ValueError("Resident report sequence must be a positive integer")
+        number = sequence
         document = _canonical(payload)
         if len(document.encode("utf-8")) > 65_536:
             raise ValueError("Resident report payload is too large")
         digest = stable_digest(payload)
         with self._write() as connection:
+            # Binding, replay and sequence admission share the write transaction.
+            # A report is not an authority grant, even for a privileged caller.
+            if (provider_ref, principal_id) not in self.configured_bindings:
+                binding = connection.execute(
+                    "SELECT 1 FROM oc_resident_reporter_binding WHERE provider_ref=? AND principal_id=?",
+                    (provider_ref, principal_id),
+                ).fetchone()
+                if binding is None:
+                    raise PermissionError("Resident reporter is not bound to this Provider")
             replay = connection.execute(
                 "SELECT * FROM oc_resident_report WHERE reporter_principal_id=? AND idempotency_key=?",
                 (principal_id, key),
@@ -135,8 +142,12 @@ class SqlResidentReportRepository(SQLiteRepository):
                     if previous["payload_digest"] != digest:
                         raise ValueError("Resident report sequence conflict")
                     return {"created": False, "report": previous}
+                if number != previous["sequence"] + 1:
+                    raise ValueError("Resident report sequence gap")
                 if kind == "run" and previous["state"] in {"succeeded", "failed", "cancelled"}:
                     raise ValueError("terminal Resident Run cannot transition")
+            elif number != 1:
+                raise ValueError("Resident report sequence must start at 1")
             connection.execute(
                 "INSERT INTO oc_resident_report VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (kind, provider_ref, target_ref, number, state, observed_at, document,

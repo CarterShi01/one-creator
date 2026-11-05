@@ -42,7 +42,7 @@ def build_project_intent_dream_command() -> Callable[..., int]:
 
 def build_team_operations(*, storage_catalog=None, sql_runtime=None, storage_root=None):
     from ..modules.team.adapters import (
-        otel_usage, suggestion_projection, usage, usage_sweep, hermes_usage,
+        otel_usage, suggestion_projection, usage, usage_sweep,
     )
     from ..modules.team.application import TeamOperationsApplication
 
@@ -66,16 +66,11 @@ def build_team_operations(*, storage_catalog=None, sql_runtime=None, storage_roo
         return kind + ':' + hashlib.sha256((identity + '\0' + endpoint).encode()).hexdigest()
     gateway_source = source('gateway', os.environ.get('OC_USAGE_GATEWAY_SOURCE') or gateway_url,
                             gateway_url or '')
-    hermes_url = os.environ.get('OC_HERMES_PROVIDER_URL')
-    hermes_source = source('hermes', os.environ.get('OC_USAGE_HERMES_SOURCE') or hermes_url,
-                           hermes_url or '')
-    hermes_loader = (hermes_usage.provider_loader(hermes_url, os.environ.get('OC_HERMES_PROVIDER_KEY', ''))
-                     if hermes_url and hermes_source else None)
     otel_source = source('otel', os.environ.get('OC_USAGE_OTEL_SOURCE'))
     return TeamOperationsApplication(
         usage=store,
         usage_sweep=usage_sweep.UsageSweep(store, gateway_url=gateway_url,
-            gateway_source=gateway_source, hermes_source=hermes_source, hermes_loader=hermes_loader),
+            gateway_source=gateway_source),
         otel_ingest=SimpleNamespace(main=partial(otel_usage.main, store=store, source=otel_source)),
         suggestions=SimpleNamespace(main=partial(suggestion_projection.main,
             store=SqlSuggestions(factory=runtime.relational))),

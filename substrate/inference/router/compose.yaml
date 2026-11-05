@@ -11,4 +11,4 @@ services:
     - ./substrate/inference/router/logs:/CLIProxyAPI/logs
     restart: unless-stopped
     networks:
-    - hermes-net
+    - oc-runtime-net

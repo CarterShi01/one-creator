@@ -1,6 +1,8 @@
 """Contexture projection of connections reachable through Resident providers."""
 
 from contexture import Role, Skill, Tool
+from typing import Annotated
+from pydantic import Field, StrictInt
 
 from oc_app.capabilities.access import services
 
@@ -33,7 +35,7 @@ class ReportConnectionObservation(Tool):
             description="Report bounded health and authorization evidence for a Connection owned by this Provider principal.",
         )
 
-    async def invoke(self, provider_ref: str, connection_ref: str, generation: int,
+    async def invoke(self, provider_ref: str, connection_ref: str, generation: Annotated[StrictInt, Field(gt=0)],
                      observed_at: str, state: str, evidence_digest: str,
                      detail_code: str, declaration: dict,
                      idempotency_key: str) -> dict:

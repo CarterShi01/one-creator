@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:9f172ba94d53462530b75468ab6cc96d91301233b45c1fa50df608598d514509",
+  "source_digest": "sha256:baf54fd0cb872dfe6dea562f56d07b6bf8a06f58bc71c0ff7696725b797eba69",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -37,36 +37,6 @@
       "ref": "deployed-unit://core/oc-work-automation",
       "unit_id": "automation/work",
       "service": "oc-work-automation",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/hermes-agent",
-      "unit_id": "hermes/instances/conversation",
-      "service": "hermes-agent",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/hermes-provider",
-      "unit_id": "hermes/instances/conversation",
-      "service": "hermes-provider",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/hermes-webui",
-      "unit_id": "hermes/instances/conversation",
-      "service": "hermes-webui",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/hermes-agent-source-preparer",
-      "unit_id": "hermes/instances/conversation",
-      "service": "hermes-agent-source-preparer",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/cron-hermes",
-      "unit_id": "hermes/instances/cron",
-      "service": "cron-hermes",
       "machine_ref": "machine://core-host"
     },
     {
@@ -121,12 +91,6 @@
       "ref": "deployed-unit://core/oc-architecture",
       "unit_id": "oc-app",
       "service": "oc-architecture",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/n8n",
-      "unit_id": "hermes/providers/n8n",
-      "service": "n8n",
       "machine_ref": "machine://core-host"
     }
   ]

@@ -44,6 +44,7 @@ def provision(
     secret_factory: Callable[[], str] = lambda: secrets.token_hex(24),
     template: Path = ROOT / "hermes/instances/information/config.example.yaml",
 ) -> dict[str, object]:
+    raise RuntimeError("Legacy provisioning disabled: supply an existing ordinary OC identity in the independent Hermes mock env")
     lines = env_file.read_text(encoding="utf-8").splitlines()
     current = _values(lines)
     model_key = current.get("OC_CRON_MODEL_API_KEY", "")

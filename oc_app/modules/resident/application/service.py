@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import datetime
+import math
 import re
 
 from ..domain import (
@@ -42,6 +44,12 @@ def _timestamp(value: str) -> str:
     timestamp = str(value or "").strip()
     if not timestamp or len(timestamp) > 64 or any(ord(char) < 32 for char in timestamp):
         raise ValueError("invalid Resident observed_at")
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("missing timezone")
+    except ValueError as error:
+        raise ValueError("invalid Resident observed_at") from error
     return timestamp
 
 
@@ -389,11 +397,14 @@ class ResidentApplication:
         self, provider_ref: str, generation: int, observed_at: str, state: str,
         offers: list[str], evidence_digest: str, idempotency_key: str,
     ) -> dict:
-        await self._require_reported(provider_ref)
+        registration = await self._require_reported(provider_ref)
         normalized_state = str(state or "").strip().lower()
         if normalized_state not in PROVIDER_STATES:
             raise ValueError("invalid Resident Provider state")
         normalized_offers = _offers(offers)
+        declared = set(getattr(registration.descriptor, "declared_offers", ()))
+        if not set(normalized_offers).issubset(declared):
+            raise PermissionError("Resident observation exceeds declared offer ceiling")
         payload = {
             "schema": "oc.resident-provider-observation/1", "ref": provider_ref,
             "provider_ref": provider_ref, "state": normalized_state,
@@ -488,6 +499,11 @@ class ResidentApplication:
             frozenset({"input_tokens", "output_tokens", "total_tokens", "cost_usd", "duration_ms"}),
             "Run usage",
         )
+        for key, value in usage.items():
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value < 0
+                    or (key.endswith("tokens") and not isinstance(value, int))):
+                raise ValueError("invalid Resident Run usage value")
         if result_refs and self.result_ref_authorize is None:
             raise PermissionError("Resident Run result_refs require owner authorization")
         for ref in result_refs:

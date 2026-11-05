@@ -103,8 +103,7 @@ def main():
         check("inventory 稳定按 id 排序",
               [row["id"] for row in catalog.inventory()] ==
               sorted(row["id"] for row in catalog.inventory()))
-        check("Hermes Home 精确落 provider 子树",
-              catalog.provider_home("hermes").relative_path == "providers/hermes/home")
+        rejects("Product Catalog rejects external mock Home", lambda: catalog.provider_home("hermes"))
         omnigent_data = catalog.location("provider.omnigent.data", purpose="provider")
         omnigent_postgres = catalog.location("provider.omnigent.postgres", purpose="provider")
         omnigent_agents = catalog.location("provider.omnigent.agents", purpose="provider")
@@ -126,11 +125,7 @@ def main():
             lambda: catalog.location("goal.context", goal="../../etc", purpose="recovery"))
         rejects("非法 Task Context project 不能逃根",
                 lambda: catalog.location("memory.task-context", project="../../etc", purpose="recovery"))
-        quarantine = catalog.location("recovery.legacy-provider", purpose="recovery")
-        check("legacy provider 隔离区由 Catalog 寻址且不搭普通备份",
-              quarantine.relative_path == "recovery/legacy/providers/hermes"
-              and quarantine.recovery.strategy == RecoveryStrategy.PROVIDER_POLICY
-              and not quarantine.custody.normal_read)
+        rejects("Product Catalog rejects dedicated provider recovery", lambda: catalog.location("recovery.legacy-provider", purpose="recovery"))
         rejects("普通逻辑不能读取 legacy provider 隔离区",
                 lambda: catalog.location("recovery.legacy-provider"))
         rejects("普通逻辑不能直接解析 provider Home",

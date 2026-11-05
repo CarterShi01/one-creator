@@ -5,6 +5,8 @@
 # services, syncs `one-creator/cockpit/` to the Beijing deploy workspace, then
 # asks the Beijing machine to run its repo-managed release script as `deploy`.
 # Full serial verification is opt-in: pass --verify when it is explicitly wanted.
+# Product release only (cockpit/DEPLOY.md). Independent agent operations follow
+# hermes/mock/INTEGRATION.md; this entry never installs or manages that stack.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -99,10 +101,18 @@ wait_container_healthy() {
   die "$label did not become healthy after $((attempts * delay))s"
 }
 
-cleanup_hermes_package() {
-  case "${HERMES_PACKAGE_DIR:-}" in
-    /tmp/oc-hermes-release.*) rm -rf -- "$HERMES_PACKAGE_DIR" ;;
-  esac
+load_verification_token() {
+  # Read an owner-provided, already authorized HTTP credential. Never mint,
+  # register, copy or rotate credentials as a side effect of product release.
+  OC_RELEASE_VERIFY_TOKEN="${OC_RELEASE_VERIFY_TOKEN:-$(dotenv_value OC_RELEASE_VERIFY_TOKEN)}"
+  if [ -z "$OC_RELEASE_VERIFY_TOKEN" ]; then
+    local legacy="${OC_COCKPIT_TOKEN:-$(dotenv_value OC_COCKPIT_TOKEN)}"
+    if [ -n "$legacy" ]; then
+      printf 'WARNING: OC_COCKPIT_TOKEN is deprecated for release verification; use OC_RELEASE_VERIFY_TOKEN with an owner-provided HTTP credential.\n' >&2
+      OC_RELEASE_VERIFY_TOKEN="$legacy"
+    fi
+  fi
+  [ -n "$OC_RELEASE_VERIFY_TOKEN" ] || die "OC_RELEASE_VERIFY_TOKEN is required (existing owner-provided HTTP verification credential)"
 }
 
 VERIFY=0
@@ -112,6 +122,8 @@ case "${1:-}" in
   -h|--help)
     printf 'usage: %s [--verify]\n' "$0"
     printf '  --verify  run the full serial release verification before publishing\n'
+    printf '  Product operations: cockpit/DEPLOY.md; independent agent operations: hermes/mock/INTEGRATION.md\n'
+    printf '  Requires existing OC_RELEASE_VERIFY_TOKEN; explicit OC_COCKPIT_TOKEN is deprecated compatibility only.\n'
     exit 0
     ;;
   *) die "unknown argument: $1 (expected --verify)" ;;
@@ -126,7 +138,6 @@ need rsync
 need tailscale
 need python3
 need uv
-need tar
 
 cd "$ROOT"
 
@@ -139,8 +150,7 @@ git fetch origin
 git pull --ff-only
 printf 'one-creator=%s\n' "$(git rev-parse --short HEAD)"
 
-load_required_env OC_COCKPIT_TOKEN
-load_required_env OC_ACCOUNT_OWNER_ID
+load_verification_token
 load_required_env OC_ACCOUNT_SESSION_SECRET
 load_required_env OC_KANBOARD_API_TOKEN
 load_required_env OC_APP_PUBLIC_URL
@@ -168,13 +178,12 @@ if [ "$VERIFY" = 1 ]; then
   OC_STORAGE_ROOT="$OFFLINE_GATE_STORAGE_ROOT" uv run python - <<'PY'
 from storage.activation import (
     CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
-    PROVIDER_HERMES_SCOPE, activate_scope,
+    activate_scope,
 )
 from oc_app.bootstrap.storage import storage_runtime
 
 for scope in (
     CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE, OBJECT_DB_SCOPE, OC_CORE_SCOPE,
-    PROVIDER_HERMES_SCOPE,
 ):
     activate_scope(scope, mode="fresh", source_digest="release-offline-gate")
 storage_runtime().initialize()
@@ -185,60 +194,19 @@ else
 fi
 
 log "refresh hand bundles"
-uv run python distribution/package/build_release.py
+for target in claude-code codex; do
+  uv run python distribution/package/build_release.py --target "$target"
+done
 test -f distribution/.gen/releases/claude-code.tar.gz || die "missing claude-code release"
 test -f distribution/.gen/releases/codex.tar.gz || die "missing codex release"
-test -f distribution/.gen/releases/hermes.tar.gz || die "missing hermes release"
-ls -la distribution/.gen/releases/
 
-log "apply Hermes provider profiles"
-STORAGE_ROOT="$OC_STORAGE_ROOT"
-case "$STORAGE_ROOT" in /*) ;; *) STORAGE_ROOT="$ROOT/$STORAGE_ROOT" ;; esac
-HERMES_ROOT="$STORAGE_ROOT/providers/hermes/home"
-[ -d "$HERMES_ROOT/profiles" ] || die "Hermes provider home not found: $HERMES_ROOT"
-HERMES_PACKAGE_DIR="$(mktemp -d /tmp/oc-hermes-release.XXXXXX)"
-trap cleanup_hermes_package EXIT
-tar -xzf distribution/.gen/releases/hermes.tar.gz -C "$HERMES_PACKAGE_DIR"
-uv run python "$HERMES_PACKAGE_DIR/apply.py" \
-  --root "$HERMES_ROOT" \
-  --state "$HERMES_ROOT/.oc/installations/one-creator.json" \
-  --native-mode skip --adopt
-cleanup_hermes_package
-HERMES_PACKAGE_DIR=""
-trap - EXIT
-
-OC_STORAGE_ROOT="$STORAGE_ROOT" uv run python - <<'PY'
-import os
-from oc_app.bootstrap.services import OneCreatorChannels
-from oc_app.modules.account.adapters import credentials
-
-# The credential adapter resolves the owner's visible projects through the
-# injected ProjectAPI.  A standalone release process must compose that port
-# before registering the provisioned Hand token, just like the OC App host.
-channels = OneCreatorChannels(
-    principal=os.environ["OC_ACCOUNT_OWNER_ID"],
-    founder=True,
-)
-channels.account_store.adapter(credentials).register_provisioned(
-    os.environ["OC_COCKPIT_TOKEN"],
-    label="founder-bootstrap",
-    owner=os.environ["OC_ACCOUNT_OWNER_ID"],
-    engine="hermes",
-)
-print("Account Hand credential registered (hash only)")
-PY
-
-log "refresh OC App, task automation, and provider runtimes"
+log "refresh OC App and task automation"
 # The automation image embeds the storage migration registry.  Rebuild it
 # before starting the worker so a schema upgrade cannot leave an older image
 # rejecting the newly registered migration as unknown.
 docker compose build oc-work-automation
-# Cron parks its OC MCP connection after bounded startup failures. Keep it
-# stopped while the facade is replaced, then start it only after OC App has
-# passed authenticated readiness below.
-docker compose stop cron-hermes
-docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation hermes-agent oc-app otel-ingest
-docker compose restart omnigent-server oc-work-automation hermes-agent oc-app otel-ingest
+docker compose up -d omnigent-postgres omnigent-server oc-prefect oc-work-automation oc-app otel-ingest
+docker compose restart omnigent-server oc-work-automation oc-app otel-ingest
 
 log "core health"
 TS_IP="$(tailscale ip -4 | head -n 1)"
@@ -246,29 +214,14 @@ TS_IP="$(tailscale ip -4 | head -n 1)"
 wait_get "http://$TS_IP:8932/health/live" "OC App" 120 1 >/dev/null
 wait_get "http://$TS_IP:8932/admission" "Account admission endpoint" | grep -q '"principals"' || die "admission endpoint did not return principals"
 expect_code 200 "http://$TS_IP:8932/oc"
-wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/projects" "OC App authenticated HTTP API"
+wait_auth_get "$OC_RELEASE_VERIFY_TOKEN" "http://$TS_IP:8932/v1/projects" "OC App authenticated HTTP API"
 projects="$(curl -fsS \
-  -H "Authorization: Bearer $OC_COCKPIT_TOKEN" \
+  -H "Authorization: Bearer $OC_RELEASE_VERIFY_TOKEN" \
   "http://$TS_IP:8932/v1/projects")"
 printf '%s' "${projects:0:200}"
 printf '\n'
 wait_container_healthy oc-work-automation "Work automation" 120 1
 wait_container_healthy oc-otel-ingest "Telemetry ingest" 120 1
-docker compose up -d cron-hermes
-wait_container_healthy oc-cron-hermes "Cron Hermes" 120 1
-
-# Provider config is read at Hermes process startup. Restart only after OC App
-# is healthy so the resident's endpoint/auth mapping takes effect immediately.
-docker compose restart hermes-agent
-wait_container_healthy oc-hermes-agent "Resident Hermes" 120 1
-
-log "retire superseded standalone Hosts"
-for legacy in oc-brain-mcp-orchestrator oc-brain-mcp-cockpit-bot oc-hermes-cockpit; do
-  if docker container inspect "$legacy" >/dev/null 2>&1; then
-    docker rm -f "$legacy" >/dev/null
-    printf '✓ removed %s\n' "$legacy"
-  fi
-done
 printf '✓ OC App single facade active on :8932\n'
 
 log "sync cockpit payload to Beijing"

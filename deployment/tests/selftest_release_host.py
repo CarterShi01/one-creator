@@ -343,7 +343,7 @@ def main() -> int:
         transport_receipt = base / "transport-receipt.json"
         transport_env = {
             **os.environ,
-            "PATH": f"{fake_bin}:/usr/bin:/bin",
+            "PATH": f"{fake_bin}:{Path(sys.executable).parent}:/usr/bin:/bin",
             "CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE": "YES",
             "RELEASE_PUBLISH_HOST": "release.example",
             "RELEASE_PUBLISH_PORT": "2222",

@@ -57,6 +57,9 @@ def provision(
     *,
     secret_factory: Callable[[], str] = lambda: secrets.token_hex(24),
 ) -> dict[str, object]:
+    # Legacy registry mutation is forbidden for an independently deployed mock.
+    # Keep helpers for callers, but fail before reading credentials or writing OC env.
+    raise RuntimeError("Legacy provisioning disabled: supply an existing ordinary OC identity in the independent Hermes mock env")
     lines = env_file.read_text(encoding="utf-8").splitlines()
     current = _values(lines)
     model_key = current.get("OC_CRON_MODEL_API_KEY", "")

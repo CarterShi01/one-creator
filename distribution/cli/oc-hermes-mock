@@ -1,0 +1,7 @@
+#!/usr/bin/env -S bash
+# Source-tree mock operator. Never resolves product compose or installs an engine.
+# End-of-line comments also tolerate source-tree CRLF checkouts on Windows.
+set -euo pipefail #
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)" #
+[ -f "$root/hermes/mock/operate.py" ] || { echo "Independent mock source missing; OC will not install it." >&2; exit 69; } #
+exec "${HERMES_MOCK_PYTHON:-python3}" "$root/hermes/mock/operate.py" "$@" #

@@ -40,7 +40,8 @@ function finite(raw: unknown): number | undefined {
 }
 
 function mode(raw: unknown): ResidentControlMode {
-  return raw === "agent-reported" ? "agent-reported" : "api-managed";
+  // Unknown metadata must never manufacture start/pause authority.
+  return raw === "api-managed" ? "api-managed" : "agent-reported";
 }
 
 function freshness(raw: unknown): ResidentFreshness {

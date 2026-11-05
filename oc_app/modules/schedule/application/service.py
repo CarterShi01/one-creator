@@ -45,7 +45,7 @@ class ScheduleApplication:
             return result
         runtime = await self._invoke(self.provider.status, None)
         if isinstance(runtime, dict) and runtime.get("ok") is False:
-            runtime = {"provider": "hermes-cron", "state": "degraded"}
+            runtime = {"provider": "external-agent", "state": "degraded"}
         else:
             runtime = {**runtime, "state": "ready"}
         jobs = [

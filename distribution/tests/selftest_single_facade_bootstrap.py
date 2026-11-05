@@ -113,7 +113,9 @@ def main() -> int:
                         raise AssertionError(server.stderr.read())
                     time.sleep(0.1)
             else:
-                raise AssertionError("OC App did not start")
+                server.terminate()
+                _, startup_error = server.communicate(timeout=10)
+                raise AssertionError("OC App did not start: " + startup_error[-6000:])
 
             client_env = {
                 **os.environ,

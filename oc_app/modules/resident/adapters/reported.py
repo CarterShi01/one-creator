@@ -32,7 +32,9 @@ class ReportedResidentProvider:
         try:
             observed = datetime.fromisoformat(str(observed_at).replace("Z", "+00:00"))
             now = datetime.fromisoformat(str(self.clock()).replace("Z", "+00:00"))
-            age = max(0, int((now - observed).total_seconds()))
+            if now.tzinfo is None or observed.tzinfo is None or observed > now:
+                raise ValueError("invalid observation time")
+            age = int((now - observed).total_seconds())
         except (TypeError, ValueError):
             return {"state": "unknown", "ttl_seconds": self.ttl_seconds}
         return {
@@ -50,8 +52,9 @@ class ReportedResidentProvider:
         return {
             "schema": "oc.resident-provider/1", "ref": self.provider_ref,
             "kind": self.provider_id, "display_name": self.display_name,
-            "state": ("stale" if freshness["state"] == "stale"
-                      else observed.get("state", "declared")),
+            "state": (observed.get("state", "declared")
+                      if freshness["state"] == "fresh" else
+                      "stale" if record is not None else "declared"),
             "control_mode": "agent-reported",
             "offers": observed.get("offers", list(self.declared_offers)),
             "supported_actions": ["read", "report"],

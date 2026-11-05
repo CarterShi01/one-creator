@@ -24,7 +24,7 @@ class ResidentAssistantApplication:
     provider: ResidentAssistantProvider
     actor: Callable[[], AssistantActor]
     bindings: AssistantSessionBindings | None = None
-    provider_id: str = "resident-hermes"
+    provider_id: str = "external-agent"
     clock: Callable[[], str] = lambda: ""
 
     def _actor(self) -> AssistantActor:

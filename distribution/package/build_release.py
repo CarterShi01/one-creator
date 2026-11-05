@@ -106,7 +106,7 @@ def check(targets: list[str], out: Path, mcp_manifest: Path, *, profile: str) ->
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--target",choices=sorted(TARGET_HAND));p.add_argument("--profile",choices=("runtime","architecture"),default="runtime");p.add_argument("--out",default=str(DIST/".gen"/"releases"));p.add_argument("--check",action="store_true");a=p.parse_args()
-    targets=[a.target] if a.target else sorted(TARGET_HAND)
+    targets=[a.target] if a.target else sorted(target_loader.all_targets())
     if a.check:
         if not check(targets,Path(a.out),REPO/".gen"/"oc-app-capability-manifest.v2.json",profile=a.profile):
             raise SystemExit(

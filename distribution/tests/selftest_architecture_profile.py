@@ -70,7 +70,8 @@ def main() -> int:
                 assert "oc-architecture" not in (root / "config.yaml").read_text()
             else:
                 assert not remaining, (target, remaining)
-        catalog = ReleaseCatalog(releases)
+        # Compatibility install/uninstall is explicit, never a product default.
+        catalog = ReleaseCatalog(releases, include_mock=True)
         for target in ("claude-code", "codex", "hermes"):
             release = catalog.resolve(f"{target}-architecture")
             assert release.target == f"{target}-architecture"

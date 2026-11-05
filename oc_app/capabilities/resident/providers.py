@@ -1,6 +1,8 @@
 """Contexture projection of Resident provider declarations and observations."""
 
 from contexture import Role, Skill, Tool
+from typing import Annotated
+from pydantic import Field, StrictInt
 
 from oc_app.capabilities.access import services
 
@@ -36,7 +38,7 @@ class ReportProviderObservation(Tool):
             description="Report bounded health and capability evidence for the Provider bound to this principal.",
         )
 
-    async def invoke(self, provider_ref: str, generation: int, observed_at: str,
+    async def invoke(self, provider_ref: str, generation: Annotated[StrictInt, Field(gt=0)], observed_at: str,
                      state: str, offers: list[str], evidence_digest: str,
                      idempotency_key: str) -> dict:
         return await services(self).resident_api.report_provider_observation(

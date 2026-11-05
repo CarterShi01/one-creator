@@ -22,8 +22,14 @@ class ShellLauncherRenderer:
     def render(self, base_url: str) -> bytes:
         return render_launcher(base_url=base_url)
 
-    def render_windows(self, base_url: str, agent: str = "claude") -> bytes:
-        return render_windows_launcher(base_url=base_url, default_agent=agent)
+    def render_windows(self, base_url: str, agent: str = "mcp") -> bytes:
+        value = render_windows_launcher(base_url=base_url, default_agent=agent)
+        if agent == "claude":
+            # The canonical URL is now generic. Persist the explicit adapter
+            # selection when the Windows facade downloads itself again.
+            source = base_url.rstrip("/") + "/v1/bootstrap/oc.ps1"
+            value = value.replace(source.encode(), (source + "?agent=claude").encode())
+        return value
 
 
 __all__ = ["PrebuiltReleaseCatalog", "ShellLauncherRenderer"]

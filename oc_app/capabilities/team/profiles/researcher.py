@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .. import bodies
-from ..hands import CLAUDE_CODE, HERMES
+from ..hands import CLAUDE_CODE
 from ..profile import Profile
 from ..skills.knowledge import Research
 
@@ -10,7 +10,7 @@ class Researcher(Profile):
     hand = CLAUDE_CODE
     division = "strategy"
     model = "tc-code"
-    fallback_hands = (HERMES,)
+    fallback_hands = ()
     plugins = ("anthropics-skills/document-skills",)
 
     def __init__(self) -> None:

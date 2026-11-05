@@ -14,6 +14,19 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 它不读取业务领域源码，也不部署 OC App、Storage、Prefect 或 Omnigent Server。
 可选的 Omnigent **Host 客户端**通过上游公开 CLI 接入机器，不归 Distribution 复制运行态。
 
+## 产品首发与外部 Agent
+
+产品三面为 **Productsite / Console / Workspace**。个人产品首发使用外部 Agent 经共同 MCP
+接入：`oc bootstrap --agent mcp`，已有安装使用 `oc mcp register`。未连接 Provider 是正常空态，
+不是安装失败；产品不会自动安装 Hermes、创建原生聊天会话或启动 Provider。
+常驻运行由所选外部 Provider 独立承担，普通 MCP Agent 使用相同授权、scope 与 approval 规则。
+
+默认 target 枚举和 bundle catalog 不包含 Hermes。历史 Hermes descriptor、applier 和 credentials
+兼容代码保留；仅显式 `--target hermes` 构建 mock 引导配置，不包含 Hermes engine。
+独立 mock 可用 `distribution/cli/oc-hermes-mock` 调用源码树内的独立 operate 入口；不进入产品 compose，
+不修改或删除旧 Home/credentials。专用服务需显式创建 `ReleaseCatalog(..., include_mock=True)`
+才能提供旧 Hermes 引导 artifact，默认产品 catalog 不提供它。
+
 ## 无任务的开发机器接入
 
 Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后

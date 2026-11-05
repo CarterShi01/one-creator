@@ -1,5 +1,5 @@
 import type { RouteSnapshot } from "@cockpit/frontend-core";
-import { ChatSurface } from "./chat-surface";
+import { ProviderSurface } from "../agent/provider-surface";
 import "./assistant-surface.css";
 
 export function assistantHref(kind: "chat" | "automation", detail?: { key: string; value: string }, target?: string): string {
@@ -11,5 +11,5 @@ export function assistantHref(kind: "chat" | "automation", detail?: { key: strin
   return `/cockpit?${params.toString()}`;
 }
 export function M7AssistantSurface({ route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  return <ChatSurface route={route} onNavigate={onNavigate} />;
+  return <ProviderSurface route={route} onNavigate={onNavigate} />;
 }

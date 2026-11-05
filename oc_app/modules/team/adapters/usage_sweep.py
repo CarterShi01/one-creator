@@ -1,16 +1,14 @@
 """Pull collection only; request/CLI queries use SQL read_state, never sweep."""
 import json
-from . import gateway_usage, hermes_usage
+from . import gateway_usage
 
 
 class UsageSweep:
     def __init__(self, store, *, gateway_url=None, gateway_source=None,
-                 hermes_source=None, hermes_loader=None, adapters=None):
+                 adapters=None):
         self.store = store
         self.adapters = adapters if adapters is not None else (
-            ('gateway', lambda: gateway_usage.scrape(store=store, url=gateway_url, source=gateway_source)),
-            ('hermes', lambda: hermes_usage.scrape(store=store, source=hermes_source,
-                                                entries_loader=hermes_loader)))
+            ('gateway', lambda: gateway_usage.scrape(store=store, url=gateway_url, source=gateway_source)),)
 
     def sweep(self):
         results = {}

@@ -4,7 +4,7 @@ import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/
 import { AdmissionGate } from "@/app/shell/CockpitNextApplication";
 import { MobileContextProvider } from "./mobile-context";
 import { MobileMessagesSurface } from "./MobileMessagesSurface";
-import { MobileResidentChatSurface } from "./MobileResidentChatSurface";
+import { ProviderSurface } from "@/surfaces/agent/provider-surface";
 import { MobileWorkSurface } from "./MobileWorkSurface";
 import { mobileHref, navigateMobile, useMobileRoute, type MobileRoute } from "./mobile-router";
 import { PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
@@ -12,13 +12,13 @@ import { PRODUCT_MARK, PRODUCT_NAME } from "@/platform/product-entry";
 function MobileNextShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
   const route = useMobileRoute();
   const scope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
-  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "聊天" : "进行中"} · ${PRODUCT_NAME}`; }, [route]);
-  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "聊天", "Hermes"], ["work", "进行中", "Root"]];
+  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "外部 Agent" : "进行中"} · ${PRODUCT_NAME}`; }, [route]);
+  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "Agent", "能力"], ["work", "进行中", "Root"]];
   return <MobileContextProvider scope={scope}><main className="oc-mobile-next">
     <header className="oc-mobile-next__topbar"><a href="/m" aria-label={`${PRODUCT_NAME} 移动工作台首页`}>{PRODUCT_MARK}</a><div><strong>{PRODUCT_NAME.toUpperCase()}</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">
       {route === "messages" ? <MobileMessagesSurface onChat={() => navigateMobile("chat")} /> : null}
-      {route === "chat" ? <MobileResidentChatSurface /> : null}
+      {route === "chat" ? <ProviderSurface /> : null}
       {route === "work" ? <MobileWorkSurface onChat={() => navigateMobile("chat")} /> : null}
     </section>
     <nav className="oc-mobile-next__nav" aria-label="Mobile Next 导航">{tabs.map(([id, label, signal]) => <a key={id} href={mobileHref(id)} aria-current={route === id ? "page" : undefined} onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigateMobile(id); }}><small>{signal}</small><strong>{label}</strong></a>)}</nav>

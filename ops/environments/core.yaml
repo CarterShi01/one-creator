@@ -1,7 +1,7 @@
 schema_version: 1
 environment: core
 machines: [machine://core-host]
-network: hermes-net
+network: oc-runtime-net
 host:
   # The default operating model is intentionally one physical machine for both
   # development and deployment. Production apply is still gated to a clean,
@@ -48,20 +48,13 @@ deployment:
   # A selected service can rebuild a pinned upstream base without replacing
   # other running consumers of the same final image tag. Existing containers
   # retain their current image IDs until they are explicitly selected later.
-  managed_build_bases:
-    - consumer_image: one-creator/hermes-agent:cc
-      base_image: one-creator/hermes-agent:base
-      source_id: hermes-agent
-    - consumer_image: one-creator/hermes-webui:cc
-      base_image: one-creator/hermes-webui:base
-      source_id: hermes-webui
+  managed_build_bases: []
   core_project:
     id: one-creator
     compose_files: [docker-compose.yml]
     profiles: [work-v1]
-    source_ids: [hermes-agent, hermes-webui, omnigent, contexture]
+    source_ids: [omnigent, contexture]
     required_env:
-      - API_SERVER_KEY
       - OC_TS_IP
       - OC_STORAGE_ROOT
       - OC_TENANT_ID
@@ -78,32 +71,14 @@ deployment:
       - OC_OMNIGENT_INIT_ADMIN_PASSWORD
       - OC_ARCHITECTURE_ALLOWED_HOSTS
       - OC_WINDOWS_HAND_IP
-      - OC_CRON_HERMES_KEY
-      - OC_CRON_TOKEN
-      - OC_MESSAGE_PRODUCER_TOKEN
-      - OC_MESSAGE_RECIPIENT_REF
-      - OC_CRON_MODEL_API_KEY
-      - OC_CRON_STATE_ROOT
     required_paths:
       - "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
     # This file is intentionally gitignored because it contains router keys.
     # A directory at this path is invalid (Docker would otherwise create one
     # silently when the bind source is missing).
     required_files: [substrate/inference/router/config.yaml]
-    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}", "${OC_CRON_STATE_ROOT}"]
+    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
   required_projects:
-    # Team governance reuses the built Hermes image while keeping its Home,
-    # credentials, Sessions, source filesystem and API process independent.
-    - id: team-hermes
-      compose_files: [hermes/instances/team/compose.yaml]
-      profiles: []
-      required_env: [OC_TEAM_HERMES_KEY, OC_TEAM_TOKEN, OC_TEAM_STATE_ROOT, OC_TEAM_UID, OC_TEAM_GID]
-      managed_paths: ["${OC_TEAM_STATE_ROOT}"]
-    - id: notebook-hermes
-      compose_files: [hermes/instances/notebook/compose.yaml]
-      profiles: []
-      required_env: [OC_NOTEBOOK_HERMES_KEY, OC_NOTEBOOK_TOKEN, OC_NOTEBOOK_MODEL_API_KEY, OC_NOTEBOOK_HERMES_STATE_ROOT, OC_NOTEBOOK_HERMES_UID, OC_NOTEBOOK_HERMES_GID]
-      managed_paths: ["${OC_NOTEBOOK_HERMES_STATE_ROOT}"]
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
       profiles: []
@@ -125,11 +100,6 @@ deployment:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live", statuses: [200]}
     - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
     - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
-    - {id: hermes-webui-health, project: one-creator, kind: http, url: "http://127.0.0.1:8787/health", statuses: [200]}
-    - {id: team-hermes-health, project: team-hermes, kind: http, url: "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health", statuses: [200]}
-    - {id: notebook-hermes-health, project: notebook-hermes, kind: http, url: "http://127.0.0.1:${OC_NOTEBOOK_HERMES_PORT:-8647}/health", statuses: [200]}
-    - {id: information-hermes-health, project: information-hermes, feature: information-hermes, kind: http, url: "http://127.0.0.1:${OC_INFORMATION_HERMES_PORT:-8646}/health", statuses: [200]}
-    - {id: cron-hermes-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_CRON_HERMES_PORT:-8645}/health/ready", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
     - {id: silverbullet-http, project: one-creator, kind: http, url: "http://127.0.0.1:3000/", statuses: [200, 302, 401]}
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
@@ -140,9 +110,6 @@ deployment:
     # beyond the default 8 s MCP probe window. Keep every local probe strict;
     # only this declared external boundary receives a 15 s allowance.
     - {id: agentgateway-cointent, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/cointent", statuses: [200], timeout_seconds: 15, headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
-    - {id: n8n-health, project: one-creator, feature: n8n, kind: http, url: "http://127.0.0.1:5678/healthz", statuses: [200]}
-    - {id: langbot-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:5300/", statuses: [200, 302, 401, 404]}
-    - {id: rsshub-health, project: one-creator, feature: information-connectors, kind: http, url: "http://127.0.0.1:1200/healthz", statuses: [200]}
     - {id: happy-health, project: happy, feature: happy-relay, kind: http, url: "http://127.0.0.1:3005/", statuses: [200, 302, 401]}
     - {id: openviking-ready, project: openviking, kind: http, url: "http://${OC_OPENVIKING_BIND_IP:-127.0.0.1}:${OC_OPENVIKING_PORT:-1933}/ready", statuses: [200]}
     - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
@@ -151,17 +118,6 @@ deployment:
     - {id: windows-win-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8951}
     - {id: windows-cu-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8971}
   optional_features:
-    information-hermes:
-      required_env: [OC_INFORMATION_HERMES_KEY, OC_INFORMATION_TOKEN, OC_INFORMATION_STATE_ROOT, OC_INFORMATION_UID, OC_INFORMATION_GID]
-      projects:
-        - {id: information-hermes, compose_files: [hermes/instances/information/compose.yaml], profiles: []}
-    n8n:
-      core_profiles: [n8n]
-    information-connectors:
-      required_env: [OC_INFORMATION_HERMES_KEY]
-      core_overlays:
-        - {file: hermes/instances/information/connectors/langbot/docker-compose.langbot.yml, profiles: [langbot]}
-        - {file: hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml, profiles: [rsshub]}
     happy-relay:
       source_ids: [happy]
       required_env: [OC_HAPPY_PUBLIC_URL, OC_HAPPY_TAILSCALE_IP]
@@ -175,11 +131,10 @@ deployment:
     - {id: agentgateway-test, reason: "test-only profile; never deploy in production"}
     - {id: shadowbox, reason: "not declared by origin/master; external to the OC production target"}
     - {id: legacy-beijing-ssh-bridge, reason: "historical manual container; no origin/master owner contract"}
-  post_apply: [cron-schedules, host-cron]
+  post_apply: [host-cron]
   required_commands: [git, docker, crontab]
   env_rules:
     minimum_lengths:
-      API_SERVER_KEY: 24
       OC_ACCOUNT_SESSION_SECRET: 32
       OC_IDENTITY_ASSERTION_SECRET: 32
       OC_GATEWAY_TOKEN: 20
@@ -197,8 +152,6 @@ units:
   - id: automation/work
     fragment: automation/runtime/compose.yaml
     recovery: {recipe: storage/providers/kanboard/recovery.json, enabled: true, required: true}
-  - {id: hermes/instances/conversation, fragment: hermes/instances/conversation/compose.yaml}
-  - {id: hermes/instances/cron, fragment: hermes/instances/cron/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
   - id: oc-app/notebook/silverbullet
     fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml
@@ -210,4 +163,3 @@ units:
   - id: oc-app
     fragment: oc_app/runtime/compose.yaml
     recovery: {recipe: storage/storage-ops/recovery.json, enabled: true, required: true}
-  - {id: hermes/providers/n8n, fragment: hermes/providers/n8n/compose.yaml}

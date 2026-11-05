@@ -112,7 +112,12 @@ class DistributionHttpApplication:
                     )
                     value = self.api.setup_redirect(verification)
                 elif path in {"/oc.ps1", "/v1/bootstrap/oc.ps1"}:
-                    value = self.api.windows_launcher(base, "claude")
+                    query = parse_qs(bytes(scope.get("query_string") or b"").decode())
+                    agents = query.get("agent", ["mcp"])
+                    if len(agents) != 1 or agents[0] not in {"mcp", "claude", "codex"}:
+                        await _json(send, 422, {"error": "unsupported_windows_agent"})
+                        return
+                    value = self.api.windows_launcher(base, agents[0])
                 elif path in {"/oc-codex.ps1", "/v1/bootstrap/oc-codex.ps1"}:
                     value = self.api.windows_launcher(base, "codex")
                 elif path in {"/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1"}:

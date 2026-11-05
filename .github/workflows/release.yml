@@ -49,6 +49,9 @@ jobs:
           uv pip install PyYAML
           .venv/bin/python ops/source_manager.py prepare --id contexture
           uv sync --frozen
+          uv run python tools/verification/test_hermes_artifact_gate.py
+          uv run python tools/verification/hermes_artifact_gate.py --source
+          uv run python deployment/tests/check_product_staging.py --contexture-source vendor/contexture --receipts-directory dist/trusted-product-receipts
           uv run python deployment/personal_image.py
           uv run python ops/tests/selftest_kanboard_recovery.py
           uv run python deployment/tests/selftest_digitalocean_ingress.py
@@ -128,6 +131,43 @@ jobs:
           provenance: mode=max
           cache-from: type=gha,scope=personal-installer
           cache-to: type=gha,mode=max,scope=personal-installer
+
+      - name: Verify immutable product payloads before release signing
+        env:
+          OC_APP_DIGEST: ${{ steps.oc_app.outputs.digest }}
+          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+          EDGE_DIGEST: ${{ steps.edge.outputs.digest }}
+          INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/artifact-gates
+          for platform in linux/amd64 linux/arm64; do
+            for kind in oc-app panel edge installer; do
+              case "$kind" in
+                oc-app) digest="$OC_APP_DIGEST" ;;
+                panel) digest="$PANEL_DIGEST" ;;
+                edge) digest="$EDGE_DIGEST" ;;
+                installer) digest="$INSTALLER_DIGEST" ;;
+              esac
+              image="${IMAGE_ROOT}-${kind}@${digest}"
+              docker pull --platform "$platform" "$image"
+              receipt_args=()
+              if [[ "$kind" == oc-app || "$kind" == installer ]]; then
+                receipt_args=(--expected-receipts "dist/trusted-product-receipts/$kind.json")
+              fi
+              uv run python tools/verification/hermes_artifact_gate.py \
+                --image "$image" --kind "$kind" --platform "$platform" \
+                "${receipt_args[@]}" \
+                --report "dist/artifact-gates/${kind}-${platform#linux/}.json"
+            done
+          done
+
+      - name: Retain exact artifact inventories
+        uses: actions/upload-artifact@v4
+        with:
+          name: product-artifact-boundary-${{ github.sha }}
+          path: dist/artifact-gates/*.json
+          if-no-files-found: error
 
       - uses: sigstore/cosign-installer@v3
 

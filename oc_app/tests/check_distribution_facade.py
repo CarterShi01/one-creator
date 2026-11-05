@@ -83,7 +83,9 @@ def main() -> int:
             # A cold Contexture compilation takes about 15 seconds on the core
             # host and can cross 20 seconds after the preceding release gates.
             # Keep the wait bounded, but do not turn host load into a false red.
-            for _ in range(400):
+            startup_timeout = float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "40"))
+            deadline = time.monotonic() + startup_timeout
+            while time.monotonic() < deadline:
                 try:
                     launcher = _request(base + "/v1/bootstrap/oc").read()
                     break
@@ -92,12 +94,17 @@ def main() -> int:
                         raise AssertionError(process.stderr.read())
                     time.sleep(0.1)
             else:
-                raise AssertionError("OC App did not start within 40 seconds")
+                raise AssertionError(f"OC App did not start within {startup_timeout:g} seconds")
             assert base.encode() in launcher and b"__OC_APP_BASE_URL__" not in launcher
             windows_launcher = _request(base + "/v1/bootstrap/oc.ps1").read()
             assert base.encode() in windows_launcher
             assert b"__OC_APP_BASE_URL__" not in windows_launcher
-            assert b"wsl.exe" in windows_launcher and b'Join-Path $HOME ".claude.json"' in windows_launcher
+            assert b"wsl.exe" in windows_launcher
+            assert b'$script:DefaultAgent = "mcp"' in windows_launcher
+            windows_claude = _request(base + "/v1/bootstrap/oc.ps1?agent=claude").read()
+            assert b'$script:DefaultAgent = "claude"' in windows_claude
+            assert b"/v1/bootstrap/oc.ps1?agent=claude" in windows_claude
+            assert _request(base + "/oc.ps1").read() == windows_launcher
             windows_codex = _request(base + "/v1/bootstrap/oc-codex.ps1").read()
             assert b'$script:DefaultAgent = "codex"' in windows_codex
             assert b'.codex\\config.toml' in windows_codex

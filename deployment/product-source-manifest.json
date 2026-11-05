@@ -1,0 +1,14 @@
+{
+  "schema": "contextoctopus.product-source/1",
+  "reviewed_dynamic_imports": {"oc_app/bootstrap/authentication.py": ["module_name"], "contexture/core/__init__.py": ["module_name"], "contexture/__init__.py": ["module_name"], "contexture/server/__init__.py": ["module_name"], "contexture/cli/project.py": ["module_name"]},
+  "services": ["edge", "panel", "oc-app", "kanboard", "openviking"],
+  "marketplace_host_files": ["deployment/__init__.py", "deployment/compose.py", "deployment/docker_environment.py", "deployment/instance.py", "deployment/model.py", "deployment/pairing.py", "deployment/providers/__init__.py", "deployment/providers/digitalocean_first_login.py", "deployment/providers/digitalocean_ingress.py", "deployment/release.py", "deployment/status.py", "deployment/timestamps.py"],
+  "payloads": {
+    "oc-app": {"include": ["oc_app/**/*.py", "automation/**/*.py", "hands/**/*.py", "hands/adapters/agents.json", "storage/**/*.py", "substrate/**/*.py", "deployment/*.py", "distribution/__init__.py", "distribution/bundle/**/*.py", "distribution/cli/oc", "distribution/cli/oc.ps1", "oc_app/capabilities/**/*.json", "oc_app/capabilities/**/domain.yaml", "oc_app/capabilities/**/*.md", "oc_app/modules/**/declaration_data/personal/*.yaml", "oc_app/modules/project/context_genres.yaml", "storage/core/*.yaml", "storage/core/*.json", "storage/providers/kanboard/recovery*.json", "storage/providers/openviking/recovery*.json", "docs/reference/team-sources/sources.yaml"]},
+    "installer": {"include": ["deployment/providers/**/*.py", "ops/recovery/**/*.py"]}
+  },
+  "exclude": ["**/tests/**", "**/test_*.py", "**/selftest_*.py", "**/__pycache__/**", "**/README.md", "oc_app/modules/notebook/operations/**", "storage/storage-ops/**", "storage/provider_home.py", "oc_app/modules/assistant/adapters/hermes.py", "oc_app/modules/resident/adapters/hermes.py", "oc_app/modules/schedule/adapters/hermes.py", "oc_app/modules/schedule/adapters/adopt_system_jobs.py", "oc_app/modules/schedule/adapters/jobs.py", "oc_app/modules/schedule/adapters/run_now.py", "oc_app/modules/team/adapters/hermes_usage.py"],
+  "forbidden_dependencies": ["hermes", "hermes-agent", "hermes-ai", "skillopt", "skillopt-sleep"],
+  "dedicated_identifiers": ["resident-hermes", "information-hermes", "notebook-hermes", "team-hermes", "hermes-cron", "hermes-hub", "provider.hermes.home", "provider-hermes"],
+  "bundle_signatures": ["/api/assistant/turns", "/api/notebook-assistant/turns", "hermes-cron", "information-hermes", "resident-provider://hermes"]
+}

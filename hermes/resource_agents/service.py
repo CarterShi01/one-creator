@@ -14,6 +14,7 @@ from aiohttp import web
 from gateway.platforms.api_server import APIServerAdapter
 
 from .execution_budget import ExecutionBudget
+from hermes.reporting import Reporter
 
 
 class ResourceAgentApi(APIServerAdapter):
@@ -28,6 +29,7 @@ class ResourceAgentApi(APIServerAdapter):
         self.enable_cron = bool(enable_cron)
         self.state.mkdir(parents=True, exist_ok=True)
         self.workspaces.mkdir(parents=True, exist_ok=True)
+        self.reporter = Reporter(self.state, os.environ.get("HERMES_INSTANCE", "resource"))
         self._receipt_lock = threading.RLock()
         self.discovered_mcp_tools: tuple[str, ...] = ()
         self._cron_ticker_started_at: float | None = None
@@ -44,10 +46,25 @@ class ResourceAgentApi(APIServerAdapter):
         for path in self.state.glob("run_*.json"):
             row = json.loads(path.read_text())
             if row.get("status") not in {"completed", "failed", "cancelled", "interrupted"}:
+                # Persist recovery evidence BEFORE replacing the receipt. A
+                # crash retries the same event; acknowledged running survives.
+                self._report_recovery(row)
                 row.update(status="interrupted",
                            error="Hermes instance restarted before this turn completed")
-                path.write_text(json.dumps(row))
+                temporary = path.with_suffix(".recovery.tmp")
+                temporary.write_text(json.dumps(row))
+                temporary.replace(path)
+            elif row.get("status") == "interrupted":
+                self._report_recovery(row)
             self._run_statuses[row["run_id"]] = row
+
+    def _report_recovery(self, row):
+        definition = str((row.get("metadata") or {}).get("job_id") or row.get("session_id") or "native")
+        from hermes.resident_sender import digest
+        self.reporter.record("definition", definition, {"enabled": True, "state": "configured"})
+        self.reporter.record("run", str(row["run_id"]),
+                             {"definition_id": definition, "status": "interrupted"},
+                             event_key="recovery:" + digest(str(row["run_id"])))
 
     def _set_run_status(self, run_id, status, **fields):
         with self._receipt_lock:
@@ -57,6 +74,14 @@ class ResourceAgentApi(APIServerAdapter):
             temporary.replace(self.state / (run_id + ".json"))
             if status in {"completed", "failed", "cancelled", "interrupted"}:
                 self.execution_budget.complete(run_id, status, row.get("usage"))
+            definition = str((row.get("metadata") or {}).get("job_id") or row.get("session_id") or "native")
+            self.reporter.record("definition", definition, {"enabled": True, "state": "configured"})
+            facts = {"status": str(status), "definition_id": definition}
+            usage = row.get("usage") or {}
+            for key in ("input_tokens", "output_tokens", "total_tokens"):
+                if isinstance(usage.get(key), int):
+                    facts[key] = usage[key]
+            self.reporter.record("run", str(run_id), facts)
             return row
 
     def validate_run(self, body: dict) -> tuple[bool, str]:
@@ -168,9 +193,13 @@ class ResourceAgentApi(APIServerAdapter):
         }
         routes = [row for row in super()._http_route_table()
                   if (row[0], row[1]) in allowed]
+        instance_routes = self.instance_routes()
+        ready_routes = [] if any(row[1] == "/health/ready" for row in instance_routes) else [
+            ("GET", "/health/ready", self._handle_ready)]
         return [*routes,
+            *ready_routes,
                 ("GET", "/v1/resource-usage", self._handle_resource_usage),
-                *self.instance_routes()]
+            *instance_routes]
 
     async def connect(self):
         if not self._api_key:
@@ -182,9 +211,22 @@ class ResourceAgentApi(APIServerAdapter):
         from tools.mcp_tool import discover_mcp_tools
         self.discovered_mcp_tools = tuple(await asyncio.to_thread(discover_mcp_tools))
         connected = await super().connect()
+        if connected:
+            for name, row in self.tool_plane().items():
+                self.reporter.record("capability", name,
+                                     {"state": row["status"], "tool_count": row["tool_count"]})
+            self.reporter.record("connection", "oc-mcp", {
+                "state": "discovered" if self.discovered_mcp_tools else "unavailable",
+                "protocol": "mcp",
+            })
+            delivery = asyncio.create_task(self.reporter.drain())
+            self._background_tasks.add(delivery)
+            delivery.add_done_callback(self._background_tasks.discard)
         if connected and self.enable_cron:
+            from hermes.native_reporting import replay_executions
+            replay_executions()
             self._cron_ticker_started_at = time.time()
-            ticker = asyncio.create_task(self._cron_ticker())
+            ticker = asyncio.create_task(self._cron_ticker(), name="hermes-cron-ticker")
             self._background_tasks.add(ticker)
             ticker.add_done_callback(self._background_tasks.discard)
         return connected
@@ -192,7 +234,26 @@ class ResourceAgentApi(APIServerAdapter):
     async def _cron_ticker(self):
         from cron.jobs import get_due_jobs
         from cron.scheduler import tick
+        from cron import jobs
+        previous = {}
         while True:
+            # Startup and subsequent native changes are reported as definitions,
+            # not only modifications originating in the mock-private HTTP UI.
+            current = {}
+            for raw in await asyncio.to_thread(jobs.list_jobs, include_disabled=True):
+                row = raw if isinstance(raw, dict) else vars(raw)
+                ident = str(row.get("id") or "")
+                if ident:
+                    current[ident] = {"definition_id": ident,
+                                      "enabled": bool(row.get("enabled", True)),
+                                      "state": str(row.get("state") or "configured")[:128]}
+                    if current[ident] != previous.get(ident):
+                        self.reporter.record("definition", ident, current[ident])
+            for ident in previous.keys() - current.keys():
+                self.reporter.record("definition", ident, {"definition_id": ident, "state": "deleted", "enabled": False})
+            previous = current
+            from hermes.native_reporting import replay_executions
+            await asyncio.to_thread(replay_executions)
             due = await asyncio.to_thread(get_due_jobs)
             self._cron_last_tick_at = time.time()
             self._cron_last_due_count = len(due)
@@ -214,7 +275,9 @@ class ResourceAgentApi(APIServerAdapter):
         """Small health projection; timestamps are evidence, not durable state."""
         return {
             "enabled": self.enable_cron,
-            "alive": bool(self._cron_ticker_started_at),
+            "alive": bool(self._cron_ticker_started_at and any(
+                not task.done() and task.get_name() == "hermes-cron-ticker"
+                for task in self._background_tasks)),
             "started_at": self._cron_ticker_started_at,
             "last_tick_at": self._cron_last_tick_at,
             "last_due_count": self._cron_last_due_count,
@@ -224,7 +287,15 @@ class ResourceAgentApi(APIServerAdapter):
         auth = self._check_auth(request)
         if auth is not None:
             return auth
-        return web.json_response({"budget": self.execution_budget.snapshot()})
+        return web.json_response({"budget": self.execution_budget.snapshot(),
+                      "reporting": self.reporter.snapshot()})
+
+    async def _handle_ready(self, request):
+        ready, detail = self.runtime_ready()
+        if self.enable_cron:
+            ready = ready and self.cron_status()["alive"]
+        return web.json_response({"ok": ready, "detail": detail,
+                                  "reporting": self.reporter.snapshot()}, status=200 if ready else 503)
 
     async def disconnect(self):
         for agent in list(self._active_run_agents.values()):

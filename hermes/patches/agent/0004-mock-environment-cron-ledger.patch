@@ -1,0 +1,48 @@
+diff --git a/hermes_cli/env_loader.py b/hermes_cli/env_loader.py
+--- a/hermes_cli/env_loader.py
++++ b/hermes_cli/env_loader.py
+@@ -487,3 +487,8 @@
+     loaded: list[Path] = []
+ 
++    if os.environ.get("HERMES_MOCK_ISOLATED_ENV") == "1":
++        from hermes.mock_bootstrap import validate_home_environment
++        validate_home_environment(Path(hermes_home or os.environ["HERMES_HOME"]))
++        return []
++
+     home_path = Path(hermes_home or os.getenv("HERMES_HOME", Path.home() / ".hermes"))
+diff --git a/hermes_cli/config.py b/hermes_cli/config.py
+--- a/hermes_cli/config.py
++++ b/hermes_cli/config.py
+@@ -4322,2 +4322,7 @@
+     global _env_cache
++    if os.environ.get("HERMES_MOCK_ISOLATED_ENV") == "1":
++        from hermes.mock_bootstrap import validate_home_environment
++        validate_home_environment(Path(os.environ["HERMES_HOME"]))
++        return dict(os.environ)
++
+     env_path = get_env_path()
+diff --git a/cron/executions.py b/cron/executions.py
+--- a/cron/executions.py
++++ b/cron/executions.py
+@@ -99,2 +99,8 @@
+     """Project durable state to monitoring without affecting ledger behavior."""
++    if os.environ.get("HERMES_NATIVE_REPORT_STATE"):
++        # The committed native execution id/state is the retry identity.
++        # Do not swallow durable outbox failures and pretend reporting worked.
++        from hermes.native_reporting import observe_execution
++        observe_execution(record)
++
+     try:
+
+diff --git a/agent/secret_scope.py b/agent/secret_scope.py
+--- a/agent/secret_scope.py
++++ b/agent/secret_scope.py
+@@ -296,2 +296,7 @@
+     home = Path(hermes_home)
++    if os.environ.get("HERMES_MOCK_ISOLATED_ENV") == "1":
++        from hermes.mock_bootstrap import validate_home_environment
++        validate_home_environment(home)
++        return dict(os.environ)
++
+     secrets = load_env_file(home / ".env")
+

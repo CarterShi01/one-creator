@@ -41,36 +41,6 @@
       ]
     },
     {
-      "unit_ref": "deployed-unit://core/hermes-agent",
-      "kind": "compose-health",
-      "service": "hermes-agent",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/hermes-provider",
-      "kind": "compose-health",
-      "service": "hermes-provider",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/hermes-webui",
-      "kind": "compose-health",
-      "service": "hermes-webui",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/hermes-agent-source-preparer",
-      "kind": "compose-health",
-      "service": "hermes-agent-source-preparer",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/cron-hermes",
-      "kind": "compose-health",
-      "service": "cron-hermes",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/cli-proxy-api",
       "kind": "container-running",
       "service": "cli-proxy-api",
@@ -123,14 +93,6 @@
       "kind": "compose-health",
       "service": "oc-architecture",
       "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/n8n",
-      "kind": "compose-health",
-      "service": "n8n",
-      "profiles": [
-        "n8n"
-      ]
     }
   ]
 }

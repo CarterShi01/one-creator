@@ -1,0 +1,6 @@
+schema_version: 1
+source_locks:
+  - hermes/build/agent/source.lock.yaml
+  - hermes/build/webui/source.lock.yaml
+# Retain these lock declarations in core until packaging source consumers move.
+# Keys must be identical to ops.source_manager, not a second patch lineage.

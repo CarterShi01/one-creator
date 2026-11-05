@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ops.deploy.provision_information import SELECTORS, provision  # noqa: E402
+from ops.deploy.provision_information import provision  # noqa: E402
+from unittest import mock
 from ops.deploy.provision_notebook import _values  # noqa: E402
 
 
@@ -32,25 +33,20 @@ def main() -> int:
             "OC_APP_TOKENS_JSON={}\n",
             encoding="utf-8",
         )
-        generated = iter(("hermes-key", "information-token"))
-        result = provision(env_file, secret_factory=lambda: next(generated))
-        values = _values(env_file.read_text(encoding="utf-8").splitlines())
-        assert result["model_key_reused"]
-        assert values["OC_INFORMATION_STATE_ROOT"] == os.fspath(base / "storage/providers/hermes-information")
-        entry = json.loads(values["OC_APP_TOKENS_JSON"])["information-token"]
-        assert entry["claims"]["permissions"] == ["information.manage"]
-        assert entry["claims"]["contexture_select"] == SELECTORS
-        home = Path(values["OC_INFORMATION_STATE_ROOT"]) / "home"
-        config = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
-        assert config["model"]["default"] == "tc-code"
-        assert (home / ".env").stat().st_mode & 0o777 == 0o600
-        feeds = base / "storage/providers/rsshub-poller/feeds.yaml"
-        assert feeds.read_text(encoding="utf-8") == "feeds: []\n"
-        provision(env_file, secret_factory=lambda: "must-not-rotate")
-        repeated = _values(env_file.read_text(encoding="utf-8").splitlines())
-        assert repeated["OC_INFORMATION_HERMES_KEY"] == "hermes-key"
-        assert repeated["OC_INFORMATION_TOKEN"] == "information-token"
-    print("Information deployment provisioning: isolated Home and scoped token PASS")
+        before = env_file.read_bytes()
+        for target in (env_file, base / "missing.env"):
+            secret = mock.Mock(side_effect=AssertionError("must not mint credentials"))
+            with mock.patch.object(Path, "read_text", side_effect=AssertionError("must not read env")):
+                try:
+                    provision(target, secret_factory=secret)
+                except RuntimeError as error:
+                    assert "Legacy provisioning disabled" in str(error)
+                else:
+                    raise AssertionError("legacy provisioning accepted")
+            secret.assert_not_called()
+        assert env_file.read_bytes() == before
+        assert list(base.iterdir()) == [env_file]
+    print("Information deployment provisioning: fail-closed, no reads/writes/secrets PASS")
     return 0
 
 

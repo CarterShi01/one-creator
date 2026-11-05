@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .. import bodies
-from ..hands import CLAUDE_CODE, HERMES
+from ..hands import CLAUDE_CODE
 from ..profile import Profile
 from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 from ..tools.github import ListCommits, ListIssues, ListPullRequests, OpenPullRequest, ReadFile, ReadIssue, ReadPullRequest, SearchCode
@@ -12,7 +12,7 @@ class Dev(Profile):
     hand = CLAUDE_CODE
     division = "engineering"
     model = "tc-code"
-    fallback_hands = (HERMES,)
+    fallback_hands = ()
     connectors = ("codebase-memory", "context7", "github-mcp", "serena")
     plugins = ("anthropics-skills/document-skills", "official/commit-commands", "superpowers/superpowers", "wshobson/backend-development")
 

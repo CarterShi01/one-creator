@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SpacePage } from "@oc/contract/experience";
-import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft, TeamAssistantDescriptor, TeamAssistantRun } from "@oc/contract/team-acquisition";
+import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft } from "@oc/contract/team-acquisition";
 import { acquisitionApi, acquisitionKeys, operationsApi, queryKeys } from "@/query";
+import { ProviderSurface } from "../agent/provider-surface";
 import { currentPatch, errorText } from "./team-shared";
 import "./team-acquisition.css";
 
-const terminalStates = new Set(["completed", "failed", "cancelled", "interrupted"]);
 const statusLabel: Record<string, string> = {
   discovered: "待读取", catalogued: "组件已识别", staged: "内容已固定", failed: "执行失败", queued: "等待执行",
   running: "正在准备", completed: "本轮完成", interrupted: "执行中断", cancelled: "已停止",
@@ -36,74 +36,10 @@ function EvidenceRail({ task }: { readonly task: AcquisitionTask }) {
 }
 
 function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
-  const client = useQueryClient();
-  const [message, setMessage] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [activeRun, setActiveRun] = useState(task.assistant?.active_run_id ?? "");
-  useEffect(() => { if (task.assistant?.active_run_id) setActiveRun(task.assistant.active_run_id); }, [task.assistant?.active_run_id]);
-  const status = useQuery({ queryKey: acquisitionKeys.assistantStatus, queryFn: ({ signal }) => acquisitionApi.assistantStatus(signal) });
-  const available = status.data?.assistant?.status === "configured";
-  const session = useQuery({ queryKey: acquisitionKeys.assistantSession(task.task_id), queryFn: ({ signal }) => acquisitionApi.assistantSession(task.task_id, signal), enabled: available });
-  const run = useQuery({ queryKey: acquisitionKeys.assistantRun(activeRun), queryFn: ({ signal }) => acquisitionApi.assistantRun(task.task_id, activeRun, signal), enabled: Boolean(activeRun), refetchInterval: (query) => terminalStates.has(query.state.data?.run.status ?? "") ? false : 1500 });
-  const mutation = useMutation({
-    mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: async (value) => {
-      const row = value as { run_id?: string; run?: TeamAssistantRun };
-      const ident = row.run_id ?? row.run?.run_id;
-      if (ident) setActiveRun(ident);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: acquisitionKeys.assistantSession(task.task_id) }),
-        client.invalidateQueries({ queryKey: acquisitionKeys.task(task.task_id) }),
-        client.invalidateQueries({ queryKey: acquisitionKeys.list }),
-      ]);
-    },
-  });
-  const current = run.data?.run;
-  const terminal = Boolean(current && terminalStates.has(current.status));
-  const visibleMessages = useMemo(() => (session.data?.session?.messages ?? []).filter((row) =>
-    (row.role === "user" || row.role === "assistant")
-    && typeof row.content === "string" && row.content.trim()).slice(-12), [session.data?.session?.messages]);
-  useEffect(() => {
-    if (run.dataUpdatedAt) void client.invalidateQueries({ queryKey: acquisitionKeys.task(task.task_id) });
-  }, [client, run.dataUpdatedAt, task.task_id]);
-  useEffect(() => {
-    if (terminal) void Promise.all([
-      client.invalidateQueries({ queryKey: acquisitionKeys.assistantSession(task.task_id) }),
-      client.invalidateQueries({ queryKey: acquisitionKeys.list }),
-    ]);
-  }, [client, task.task_id, terminal]);
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    const value = message.trim();
-    if (!value) return;
-    setMessage("");
-    mutation.mutate(() => acquisitionApi.assistantTurn(task.task_id, value));
-  };
-  return <aside className="oc-acq-assistant" aria-label="团队助手">
-    <header><div><span>TEAM HERMES</span><h3>团队助手</h3></div><b data-state={available ? "ready" : "offline"}>{available ? "可协作" : "未连接"}</b></header>
-    <p className="oc-acq-assistant-detail">{status.data?.assistant?.detail ?? "正在读取协作环境…"}</p>
-    {task.assistant?.status === "failed" && !current ? <section className="oc-acq-assistant-unavailable" role="status"><strong>建设记录已保存；团队助手未启动</strong><p>{task.assistant.error || "当前协作环境暂时不可达。"}。连接执行 Provider 后可继续发送要求。</p></section> : null}
-    {status.data?.assistant?.execution_budget ? <BudgetLine budget={status.data.assistant.execution_budget} /> : null}
-    <div className="oc-acq-messages" aria-live="polite">
-      {visibleMessages.map((row, index) => <article key={row.id ?? index} data-role={row.role}><b>{row.role === "assistant" ? "助手" : "你"}</b><p>{row.content}</p></article>)}
-      {!visibleMessages.length ? <p className="oc-acq-assistant-empty">助手会检查现有能力、比较可复用方案，并把结果写回左侧。</p> : null}
-    </div>
-    {current ? <section className="oc-acq-current-run" data-state={current.status}>
-      <strong>{statusLabel[current.status] ?? current.status}</strong>
-      {current.output ? <p>{current.output}</p> : null}{current.error ? <p role="alert">{current.error}</p> : null}{current.question ? <p>{current.question}</p> : null}
-      {current.usage ? <small>本轮 {current.usage.total_tokens.toLocaleString()} tokens · 输入 {current.usage.input_tokens.toLocaleString()} / 输出 {current.usage.output_tokens.toLocaleString()}</small> : null}
-      {current.pending_clarify_id ? <><label>补充必要信息<textarea value={answer} onChange={(event) => setAnswer(event.target.value)} /></label><button disabled={!answer.trim() || mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "clarify", pending_id: current.pending_clarify_id!, response: answer }))}>回复并继续</button></> : null}
-      {current.pending_approval_id ? <div className="oc-acq-actions"><button disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "approve", choice: "once" }))}>允许这次工具操作</button><button disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "approve", choice: "deny" }))}>拒绝</button></div> : null}
-      {!terminal ? <button className="oc-acq-quiet" disabled={mutation.isPending} type="button" onClick={() => mutation.mutate(() => acquisitionApi.assistantControl({ task_id: task.task_id, run_id: current.run_id, action: "stop" }))}>停止本次执行</button> : null}
-    </section> : null}
-    <form className="oc-acq-message-box" onSubmit={send}><label>补充要求<textarea rows={3} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={4000} placeholder="例如：只使用已有工具，先给我一个最小方案" /></label><button disabled={!available || mutation.isPending || !message.trim() || Boolean(current && !terminal)}>发送</button></form>
-    {status.isError || session.isError || run.isError || mutation.isError ? <p role="alert">{errorText(status.error ?? session.error ?? run.error ?? mutation.error)}</p> : null}
+  return <aside className="oc-acq-assistant" aria-label="团队 Agent 协作">
+    <p>建设记录：<code>{task.task_id}</code>。任何获准 Agent 都可通过共同 MCP 读取、更新此记录并提交审核；执行会话属于外部 Provider。</p>
+    <ProviderSurface />
   </aside>;
-}
-
-function BudgetLine({ budget }: { readonly budget: NonNullable<TeamAssistantDescriptor["execution_budget"]> }) {
-  const starts = budget.starts.interactive + budget.starts.background;
-  return <p className="oc-acq-budget">今日执行 {starts}/{budget.daily_start_limit} · 已确认 {budget.confirmed_tokens.toLocaleString()}/{budget.daily_confirmed_token_limit.toLocaleString()} tokens · 运行中 {budget.active}/{budget.max_active}</p>;
 }
 
 function ComponentRow({ component, busy, select }: { readonly component: CapabilityComponent; readonly busy: boolean; readonly select: (component: CapabilityComponent) => void }) {
@@ -220,7 +156,7 @@ export function AcquisitionWorkbench({ page, taskId, onNavigate }: { readonly pa
   const act: Act = (label, action) => mutation.mutate({ label, action });
   const failure = tasks.error ?? sourceQuery.error ?? (taskId ? selected.error : null);
   const rows = tasks.data?.tasks ?? [];
-  const start = (event: FormEvent) => { event.preventDefault(); const requestKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`; act("建设目标已保存，助手已开始准备", () => acquisitionApi.start(brief, targetRole, requestKey)); };
+  const start = (event: FormEvent) => { event.preventDefault(); act("建设目标已保存；可交给已授权 Agent 继续", () => acquisitionApi.create(brief, targetRole, "introduce", brief.slice(0, 120))); };
   return <section className="oc-acquisition" aria-label="能力建设">
     {failure ? <div className="oc-acq-error" role="alert"><p>{errorText(failure)}</p><button type="button" onClick={() => void client.invalidateQueries({ queryKey: acquisitionKeys.all })}>重新读取</button></div> : null}
     {mutation.isPending ? <p className="oc-acq-progress" role="status" aria-live="polite">正在保存目标并准备下一步…</p> : null}{mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}{receipt ? <p className="oc-acq-success" role="status">{receipt}</p> : null}

@@ -19,12 +19,14 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "cc": ("claude-code", "distribution"),
     "claude-code": ("claude-code", "distribution"),
     "codex": ("codex", "distribution"),
-    "hermes": ("hermes", "distribution"),
     "claude-code-architecture": ("claude-code-architecture", "distribution"),
     "codex-architecture": ("codex-architecture", "distribution"),
-    "hermes-architecture": ("hermes-architecture", "distribution"),
     "client": ("client", "distribution"),
     "omnigent-runtime": ("omnigent-runtime", "distribution"),
+}
+MOCK_TARGETS: Mapping[str, tuple[str, str]] = {
+    "hermes": ("hermes", "distribution"),
+    "hermes-architecture": ("hermes-architecture", "distribution"),
 }
 
 
@@ -58,8 +60,9 @@ class Release:
 class ReleaseCatalog:
     """Resolve immutable release files beneath two fixed, configured roots."""
 
-    def __init__(self, distribution_releases: Path) -> None:
+    def __init__(self, distribution_releases: Path, *, include_mock: bool = False) -> None:
         self.distribution_releases = distribution_releases.resolve()
+        self.targets = {**TARGETS, **(MOCK_TARGETS if include_mock else {})}
 
     @classmethod
     def repository_default(cls) -> "ReleaseCatalog":
@@ -71,7 +74,7 @@ class ReleaseCatalog:
             raise ReleaseNotFound("only the stable channel exists")
         normalized = str(target or "").strip().lower()
         try:
-            name, _owner = TARGETS[normalized]
+            name, _owner = self.targets[normalized]
         except KeyError:
             raise ReleaseNotFound("unknown distribution target") from None
         manifest = self.distribution_releases / f"{name}.manifest.json"
@@ -98,8 +101,8 @@ class ReleaseCatalog:
         # Bounded enumeration over a closed target registry; filenames never
         # come from the request, which makes path traversal structurally absent.
         seen: set[str] = set()
-        for target in TARGETS:
-            canonical = TARGETS[target][0]
+        for target in self.targets:
+            canonical = self.targets[target][0]
             if canonical in seen:
                 continue
             seen.add(canonical)
@@ -126,7 +129,7 @@ def render_launcher(*, base_url: str, source: bytes | None = None) -> bytes:
     return text.encode("utf-8")
 
 
-def render_windows_launcher(*, base_url: str, default_agent: str = "claude",
+def render_windows_launcher(*, base_url: str, default_agent: str = "mcp",
                             source: bytes | None = None) -> bytes:
     """Stamp one public OC App base URL into the native Windows launcher."""
 

@@ -1,6 +1,8 @@
 """Contexture projection of provider-neutral Resident automations."""
 
 from contexture import Role, Skill, Tool
+from typing import Annotated
+from pydantic import Field, StrictInt
 
 from oc_app.capabilities.access import services
 
@@ -97,7 +99,7 @@ class ReportAutomationDefinition(Tool):
             description="Report one bounded Automation Definition snapshot owned by this Provider principal.",
         )
 
-    async def invoke(self, provider_ref: str, automation_ref: str, generation: int,
+    async def invoke(self, provider_ref: str, automation_ref: str, generation: Annotated[StrictInt, Field(gt=0)],
                      observed_at: str, definition: dict, evidence_digest: str,
                      idempotency_key: str) -> dict:
         return await services(self).resident_api.report_automation_definition(
@@ -222,7 +224,7 @@ class ReportAutomationRun(Tool):
         )
 
     async def invoke(self, provider_ref: str, automation_ref: str, run_ref: str,
-                     sequence: int, observed_at: str, state: str, summary: str,
+                     sequence: Annotated[StrictInt, Field(gt=0)], observed_at: str, state: str, summary: str,
                      result_refs: list[str], evidence_digest: str, usage: dict,
                      idempotency_key: str) -> dict:
         return await services(self).resident_api.report_run_transition(

@@ -14,11 +14,11 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from storage.activation import (PROVIDER_HERMES_SCOPE, StorageActivationError,
+from storage.activation import (StorageActivationError,
                                 activate_scope, read_activation,
                                 require_activation, revoke_scope)  # noqa: E402
 from storage.api import StorageCatalog  # noqa: E402
-from storage.provider_home import (adopt_provider, copy_provider, discover_provider,
+from storage.provider_home import (PROVIDER_HERMES_SCOPE, adopt_provider, copy_provider, discover_provider,
                                    rollback_provider_adoption,
                                    verify_hermes_contract,
                                    verify_provider)  # noqa: E402

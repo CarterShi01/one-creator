@@ -16,7 +16,7 @@ from gateway.config import PlatformConfig
 
 from hermes.resource_agents import ResourceAgentApi
 from hermes.instances.contexture_surface import validate_contexture_surface
-from oc_app.modules.schedule.domain import CronError
+from hermes.instances.cron.domain import CronError
 
 from hermes.instances.cron.backend import NativeScheduleBackend
 
@@ -85,6 +85,12 @@ def ensure_instance_home(home: Path) -> Path:
 
 
 def load_instance_environment(home: Path) -> tuple[Path, ...]:
+    from hermes.mock_bootstrap import guarded_home_environment
+    guarded = guarded_home_environment(home)
+    if guarded is not None:
+        if not os.environ.get("HERMES_MODEL_API_KEY"):
+            raise RuntimeError("Cron mock model credential missing")
+        return guarded
     from hermes_cli.env_loader import load_hermes_dotenv
 
     loaded = tuple(load_hermes_dotenv(hermes_home=home))
@@ -143,6 +149,15 @@ class CronAgentApi(ResourceAgentApi):
             return auth
         try:
             result = await asyncio.to_thread(function, *args)
+            if function in {self.schedule.create, self.schedule.update,
+                            self.schedule.pause, self.schedule.resume, self.schedule.delete}:
+                ident = str(result.get("id") or result.get("job_id") or "")
+                if ident:
+                    self.reporter.record("definition", ident, {
+                        "definition_id": ident,
+                        "state": "deleted" if function == self.schedule.delete else "configured",
+                        "enabled": bool(result.get("enabled", function != self.schedule.delete)),
+                    })
         except CronError as error:
             code = str(getattr(error, "code", "cron-error"))
             status = 404 if code.endswith("not-found") else 409 if code.endswith("already-running") else 400 if code.endswith("invalid") else 503
@@ -288,8 +303,8 @@ async def main():
     ensure_instance_home(home)
     load_instance_environment(home)
     validate_instance_profile(home)
-    from hermes.instances.cron.system_jobs.reconcile import reconcile
-    reconcile()
+    # Startup is never an ownership reconciliation operation. The owner may
+    # explicitly run system_jobs.reconcile separately after reviewing its diff.
     config = PlatformConfig(enabled=True, extra={
         "host": "0.0.0.0", "port": 8645, "key": os.environ["OC_CRON_HERMES_KEY"],
     })

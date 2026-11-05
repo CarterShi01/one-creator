@@ -12,8 +12,17 @@ vendor/*
 vendor/omnigent/*
 !vendor/omnigent/omnigent/
 !vendor/omnigent/omnigent/**
+!vendor/contexture/
+vendor/contexture/*
+!vendor/contexture/contexture/
+!vendor/contexture/contexture/**
 oc-storage
 hermes-home
+# Root product context only. `docker build hermes/` retains its independent
+# context and does not consult this root ignore file.
+hermes
+founder-ambient
+**/.hermes
 ../oc-notebook-vault
 oc-notebook-vault
 external/inference

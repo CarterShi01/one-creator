@@ -76,4 +76,8 @@ RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache lark-oapi
 #   云 ASR(stage②)的 key 走运行时 OC_TRANSCRIBE_CMD/transcribe.sh(创始人配),不入镜像。
 RUN uv pip install --python /opt/hermes/.venv/bin/python --no-cache trafilatura yt-dlp
 
+# The independent mock runs as the owner's UID and seeds the shared read-only
+# WebUI source volume from this image, without a ninth root/preparer container.
+RUN chmod -R a+rX /opt/hermes
+
 # ENTRYPOINT/CMD (s6 /init) inherited from base — do not override.

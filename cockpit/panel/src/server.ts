@@ -97,7 +97,6 @@ import {
   systemPageOf,
 } from "./experience.js";
 import { messagePage, messageView } from "./messages.js";
-import { relayAssistant } from "./assistant.js";
 import { relaySpeech } from "./speech.js";
 import { relayNotifications } from "./notifications.js";
 import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
@@ -1217,7 +1216,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
   }
 
-  if (await relayAssistant(req, res, url, principal, TUNNEL)) return;
+  // Native provider conversations belong to the separately deployed mock UI.
+  // Product Panel never proxies provider sessions, SSE or assistant controls.
   if (await relaySpeech(req, res, url, principal, TUNNEL)) return;
   if (await relayNotifications(req, res, url, principal, TUNNEL)) return;
 
@@ -2746,9 +2746,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
 
   const acquisitionReads: Record<string, string> = {
-    "/api/team/ops/assistant/status": "/v1/team/ops/assistant/status",
-    "/api/team/ops/assistant/session": "/v1/team/ops/assistant/session",
-    "/api/team/ops/assistant/run": "/v1/team/ops/assistant/run",
     "/api/team/ops/acquisition-sources": "/v1/team/ops/acquisition-sources",
     "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
     "/api/team/ops/acquisition": "/v1/team/ops/acquisition",
@@ -2769,8 +2766,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const teamOpsDirect: Record<string, string> = {
     "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
     "/api/team/ops/acquisitions/start": "/v1/team/ops/acquisitions/start",
-    "/api/team/ops/assistant/turn": "/v1/team/ops/assistant/turn",
-    "/api/team/ops/assistant/control": "/v1/team/ops/assistant/control",
     "/api/team/ops/acquisition/search": "/v1/team/ops/acquisition/search",
     "/api/team/ops/acquisition/import": "/v1/team/ops/acquisition/import",
     "/api/team/ops/acquisition/stage": "/v1/team/ops/acquisition/stage",

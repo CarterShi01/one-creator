@@ -48,7 +48,7 @@ function eventSummary(event: InformationEvent): string {
 }
 
 function InformationDetail({ event, process, busy }: { readonly event: InformationEvent | undefined; readonly process: () => void; readonly busy: boolean }) {
-  if (!event) return <aside className="oc-m6-information-state"><span>INFORMATION HERMES</span><h2>选择一条外部信息</h2><p>这里显示来源、Officer 判断和跨域行动引用。外部会话正文不进入“对话”Tab。</p><dl><div><dt>决策 Profile</dt><dd>InfoInteractionOfficer</dd></div><div><dt>入站</dt><dd>Information enrichment</dd></div><div><dt>出站</dt><dd>Information Outbox</dd></div></dl></aside>;
+  if (!event) return <aside className="oc-m6-information-state"><span>INFORMATION</span><h2>选择一条外部信息</h2><p>这里显示来源、Officer 判断和跨域行动引用。外部会话正文不进入产品。</p><dl><div><dt>决策 Profile</dt><dd>InfoInteractionOfficer</dd></div><div><dt>入站</dt><dd>Information enrichment</dd></div><div><dt>出站</dt><dd>Information Outbox</dd></div></dl></aside>;
   const deliveryState = typeof event.delivery?.state === "string" ? event.delivery.state : "";
   const deliveryRef = typeof event.delivery?.receipt_ref === "string" ? event.delivery.receipt_ref : "";
   return <aside className="oc-m6-information-state"><span>{event.priority.toUpperCase()} · {informationStageLabel[event.stage]}</span><h2>{eventSummary(event)}</h2>
@@ -71,17 +71,17 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
     ? String(process.data.run.run_id ?? "") : "";
   const ready = information.data.source.ok && information.data.processor.status === "configured";
   return <F1AttentionWorklist label="外部消息" state={ready ? "normal" : "partial"} route={{ canonicalHref: "/cockpit?today_view=external", detailParam: "msg", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "information-title" }}
-    identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>Information Hermes · InfoInteractionOfficer</span>} />}
+    identity={<IdentityBand eyebrow="Information · Officer" title="外部消息" meta={<span>{information.data.provider ?? "尚未连接处理 Agent"} · InfoInteractionOfficer</span>} />}
     tertiaryNavigation={tabs}
     primary={<article className="oc-m6-information" id="information-title" tabIndex={-1}>
       <header><span>INFORMATION PIPELINE</span><h2>外界信息由一个 Officer 连续处理</h2><p>{events.length ? `${events.length} 条事件处于当前视图。` : "还没有连接器写入事件；空队列不会伪装成故障。"} {information.data.processor.detail}</p></header>
       <ol className="oc-m6-information__pipeline">{informationStages.map(([stage, title, detail], index) => <li key={stage}><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{title}<em>{information.data.counts[stage]}</em></strong><p>{detail}</p></div></li>)}</ol>
       {events.length ? <div className="oc-m6-information__events">{events.map((event) => <button key={event.event_id} type="button" aria-current={selected?.event_id === event.event_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: event.event_id }))}><span>{event.priority.toUpperCase()}</span><div><small>{event.source} · {informationStageLabel[event.stage]}</small><strong>{eventSummary(event)}</strong><p>{new Date(event.updated_at).toLocaleString("zh-CN")}</p></div></button>)}</div> : null}
     </article>}
-    detail={<><InformationDetail event={selected} busy={process.isPending} process={() => selected && process.mutate(selected.event_id)} />
+    detail={<><InformationDetail event={selected} busy={process.isPending || !ready} process={() => selected && ready && process.mutate(selected.event_id)} />
       {acceptedRun ? <p className="oc-m6-information-receipt" role="status">Officer 已接收 · <code>{acceptedRun}</code></p> : null}
       {process.isError ? <p role="alert">{process.error instanceof Error ? process.error.message : "Officer 暂时无法接收这条信息。"}</p> : null}</>}
-    evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information Hermes" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
+    evidence={<EvidenceFooter observedAt={information.data.observed_at} items={[{ label: "Owner", value: "Information" }, { label: "Decision", value: "InfoInteractionOfficer" }]} />} />;
 }
 
 function MessageDetail({ view, mutate, busy, onChat, onNavigate }: { readonly view: MessageView | undefined; readonly mutate: (operation: "read" | "snooze" | "acknowledge") => void; readonly busy: boolean; readonly onChat: () => void; readonly onNavigate: (href: string) => void }) {

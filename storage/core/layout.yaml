@@ -163,13 +163,6 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: recovery.legacy-provider
-    authority: recovery
-    scope: global
-    path: recovery/legacy/providers/hermes
-    backend: {kind: filesystem, format: provider-native, versioning: provider}
-    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: exclude}
-    recovery: {strategy: provider-policy}
   - id: desk.files
     authority: desk
     scope: global
@@ -193,14 +186,6 @@ stores:
     custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
     recovery: {strategy: provider-policy}
     provider: openviking
-  - id: provider.hermes.home
-    authority: provider-hermes
-    scope: provider
-    path: providers/hermes/home
-    backend: {kind: filesystem, format: provider-native, versioning: provider}
-    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
-    recovery: {strategy: provider-policy}
-    provider: hermes
   - id: provider.skillopt-sleep.home
     authority: provider-skillopt-sleep
     scope: provider

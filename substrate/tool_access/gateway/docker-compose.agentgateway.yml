@@ -6,7 +6,7 @@
 # 起(带 2 路测试后端,冒烟):
 #   docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml --profile test up -d
 # 冒烟验证:
-#   docker run --rm --network one-creator_hermes-net --entrypoint /opt/hermes/.venv/bin/python \
+#   docker run --rm --network one-creator_oc-runtime-net --entrypoint /opt/hermes/.venv/bin/python \
 #     -v "$PWD/substrate/tool_access/gateway/smoketest_client.py:/c.py:ro" one-creator/hermes-agent:cc /c.py
 services:
   agentgateway:
@@ -27,11 +27,11 @@ services:
     ports:
       - "127.0.0.1:8955:3000"      # MCP 数据面(/bindings/<binding-id>)
       - "127.0.0.1:15000:15000"    # Admin UI / Playground(可视化看聚合的 server/工具)
-    networks: [hermes-net]
+    networks: [oc-runtime-net]
     restart: unless-stopped
 
-  # ── L3 承载机桥(cross-machine relay,声明式)。agentgateway(hermes-net)经此够到 L3 tailnet 上的 MCP(如私域 Dify)。 ──
-  # network_mode: host → 借宿主 tailscale 直达 L3;监听绑 hermes-net 网关 172.18.0.1 供网关容器消费。
+  # ── L3 承载机桥(cross-machine relay,声明式)。agentgateway(oc-runtime-net)经此够到 L3 tailnet 上的 MCP(如私域 Dify)。 ──
+  # network_mode: host → 借宿主 tailscale 直达 L3;监听绑宿主桥地址 172.18.0.1 供网关容器消费。
   # ★一台远程机一条桥、该机全部 MCP 共享(不是每个 MCP 一条);L3 真 IP 走 gitignored .env(L3_HOST_IP),不进 git。
   l3-bridge:
     profiles: [l3]
@@ -59,7 +59,7 @@ services:
     entrypoint: ["/opt/hermes/.venv/bin/python", "/testsrv.py"]
     environment: { SRV_TAG: alpha, SRV_PORT: "9000" }
     volumes: [ ./testsrv.py:/testsrv.py:ro ]
-    networks: [hermes-net]
+    networks: [oc-runtime-net]
     restart: unless-stopped
 
   agw-test-beta:
@@ -69,10 +69,10 @@ services:
     entrypoint: ["/opt/hermes/.venv/bin/python", "/testsrv.py"]
     environment: { SRV_TAG: beta, SRV_PORT: "9000" }
     volumes: [ ./testsrv.py:/testsrv.py:ro ]
-    networks: [hermes-net]
+    networks: [oc-runtime-net]
     restart: unless-stopped
 
 networks:
-  hermes-net:
+  oc-runtime-net:
     external: true
-    name: one-creator_hermes-net
+    name: ${OC_RUNTIME_NETWORK:-one-creator_oc-runtime-net}

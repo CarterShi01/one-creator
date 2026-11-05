@@ -815,10 +815,10 @@ cmd_bootstrap() {
     device_flow=0
   fi
   if [ "$device_flow" = 1 ]; then
-    [ -n "$selected_agent" ] || selected_agent="$(_detect_hand)"
     [ "$selected_agent" != cc ] || selected_agent=claude
-    [ -n "$selected_agent" ] || {
-      echo "✗ 无法判断当前 Agent；请加 --agent pi|codex|claude|mcp" >&2; return 64; }
+    # A fresh generic bootstrap is MCP even when Claude happens to be installed.
+    # Explicit selection and resumed enrollment retain their existing identity.
+    [ -n "$selected_agent" ] || selected_agent=mcp
     if [ -n "$authorization_code" ]; then
       if [ "$(_json_value exchange_complete < "$pending_link")" = True ]; then
         echo "· 继续上次已授权的 OC 接入；不会重复使用一次性验证码。"
@@ -1694,15 +1694,8 @@ cmd_workspace() {
 }
 
 cmd_chat() {
-  # oc chat —— 跟大脑对话(= 旧 scripts/oc,ADR 0058 合并)。仅脑宿主可用:透传容器里的 hermes CLI。
-  # webui 看板和这个 CLI 跑同一个大脑、共享 hermes-home(记忆/profile/session)。换入口,不换脑。
-  # 裸跑 = 交互 chat;透传任意 hermes 子命令(profile/kanban/cron/…)。OC_SERVICE 覆盖(默认 hermes-agent)。
-  local svc="${OC_SERVICE:-hermes-agent}" repo
-  command -v docker >/dev/null 2>&1 || { echo "oc chat 仅在脑宿主可用(需 docker + $svc 容器);普通 Hand 在 Agent 内使用 OC 命令" >&2; exit 2; }
-  repo="$(_find_repo)" || repo="$(pwd)"   # compose 文件在 repo 根
-  cd "$repo" || exit 1
-  local tty; if [ -t 0 ] && [ -t 1 ]; then tty=(-it); else tty=(-T); fi
-  exec docker compose exec "${tty[@]}" "$svc" hermes "$@"
+  echo "OC 产品不提供执行引擎聊天。请在所选外部 Agent 中使用共同 MCP；Hermes mock 请运行独立 oc-hermes-mock。" >&2
+  return 64
 }
 
 cmd_help() {

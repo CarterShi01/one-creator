@@ -1,4 +1,4 @@
-"""Small heterogeneous source router over public APIs and Hermes Hub."""
+"""Public discovery router with an explicitly injected optional skill hub."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-import tempfile
 from urllib.parse import quote, urlencode, urlsplit
 
 from .public_http import public_url, read_json, read_public
@@ -17,24 +16,14 @@ from .registry import DiscoverySourceAdapter, DiscoverySourceRegistry
 
 
 class DiscoverySources:
-    def __init__(self, *, hub_python: str | None = None, hub_root: str | None = None,
-                 hermes=None, registry: DiscoverySourceRegistry | None = None,
-                 include_hermes_hub: bool = True):
-        self.hub_root = hub_root or os.environ.get("OC_TEAM_HUB_ROOT", "")
-        self.hub_python = hub_python or os.environ.get("OC_TEAM_HUB_PYTHON", "")
-        if hermes is None and include_hermes_hub:
-            from hermes.instances.team.client import TeamHermesClient
-            hermes = TeamHermesClient()
-        self.hermes = hermes
-        self.include_hermes_hub = bool(include_hermes_hub)
+    def __init__(self, *, hub=None, registry: DiscoverySourceRegistry | None = None):
+        self.hub = hub
         self.registry = registry or DiscoverySourceRegistry()
         if registry is None:
             self._register_defaults()
 
     def _register_defaults(self) -> None:
-        hub_status = lambda: ("ready" if (self.hub_python and self.hub_root)
-                              or self.hermes.descriptor()["status"] == "configured"
-                              else "unavailable")
+        hub_status = lambda: self.hub.availability()
         adapters = [
             DiscoverySourceAdapter("team-curated", "团队已有收集", self._search_curated, None),
             DiscoverySourceAdapter("mcp-registry", "MCP Registry", self._search_mcp, self._resolve_mcp),
@@ -45,9 +34,9 @@ class DiscoverySources:
             DiscoverySourceAdapter("url", "公开链接", None, self._resolve_public,
                                    resolve_component=self._resolve_public_component),
         ]
-        if self.include_hermes_hub:
+        if self.hub is not None:
             adapters.insert(-1, DiscoverySourceAdapter(
-                "hermes-hub", "Hermes Skills Hub", self._search_hub,
+            "skill-hub", "External Skills Hub", self._search_hub,
                 self._resolve_hub, hub_status,
             ))
         for adapter in adapters:
@@ -57,33 +46,9 @@ class DiscoverySources:
         return self.registry.descriptors()
 
     async def _hub(self, command: dict) -> dict:
-        if self.hermes.descriptor()["status"] == "configured":
-            return await asyncio.to_thread(self.hermes.hub, command)
-        if not self.hub_python or not self.hub_root:
-            raise RuntimeError("Hermes Hub 独立进程未配置")
-        bridge = Path(__file__).resolve().parents[5] / "hermes/integrations/skills_hub/bridge.py"
-        with tempfile.TemporaryDirectory(prefix="oc-team-hub-") as home:
-            environment = {key: value for key, value in os.environ.items()
-                           if key in {"PATH", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR"}}
-            environment.update({"HERMES_HOME": home, "PYTHONPATH": self.hub_root,
-                                "PYTHONUNBUFFERED": "1"})
-            process = await asyncio.create_subprocess_exec(
-                self.hub_python, str(bridge), cwd=home, env=environment,
-                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            try:
-                output, _ = await asyncio.wait_for(process.communicate(json.dumps(command).encode()), 90)
-            except BaseException:
-                if process.returncode is None:
-                    process.kill()
-                await process.wait()
-                raise
-            if process.returncode:
-                raise RuntimeError("Hermes Hub 查询失败，请稍后重试或使用直接链接")
-            if len(output) > 2_000_000:
-                raise ValueError("Hub 产物超出 2 MB 限制")
-            return json.loads(output)
+        if self.hub is None:
+            raise RuntimeError("external skill hub is not connected")
+        return await asyncio.to_thread(self.hub.hub, command)
 
     async def search(self, source: str, query: str, kind: str) -> list[dict]:
         adapter = self.registry.get(source)
@@ -158,7 +123,7 @@ class DiscoverySources:
         if kind not in {"any", "skill", "plugin"}:
             return []
         value = await self._hub({"operation": "search", "query": query})
-        return [{"source": "hermes-hub", "locator": row["identifier"],
+        return [{"source": "skill-hub", "locator": row["identifier"],
                  "upstream_source": {"skills.sh": "skills-sh"}.get(row["source"], row["source"]),
                  "kind": "skill", "name": row["name"], "description": row["description"],
                  "url": "https://github.com/" + row["repo"] if row.get("repo") else "",

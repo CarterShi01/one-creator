@@ -6,16 +6,18 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import urllib.request
+from hermes.mcp_client import MCPClient
 
 
 def main() -> int:
     checks: dict[str, bool] = {}
-    with urllib.request.urlopen("http://oc-app:8932/health/live", timeout=8) as response:
-        checks["oc_app_live"] = response.status == 200
-    __import__("oc_app")
-    __import__("substrate")
-    checks["source_imports"] = True
+    try:
+        MCPClient(os.environ["OC_MCP_URL"], os.environ["OC_TOKEN"],
+                  selection="team,work,project/resource/read", timeout=8).call(
+                      "contexture_discover", {})
+        checks["oc_mcp_discovery"] = True
+    except Exception:
+        checks["oc_mcp_discovery"] = False
     home = Path(os.environ["HERMES_HOME"])
     probe = home / ".cron-write-probe"
     probe.write_text("ok", encoding="utf-8")

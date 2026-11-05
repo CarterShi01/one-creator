@@ -3782,4 +3782,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # CLI JSON contract tests are non-interactive; dedicated first-boot tests
+    # exercise the browser/claim path. VS Code task terminals may be TTYs.
+    with mock.patch("deployment.contextoctopus.sys.stdin.isatty", return_value=False):
+        raise SystemExit(main())

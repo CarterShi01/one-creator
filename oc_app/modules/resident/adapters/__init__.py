@@ -1,4 +1,3 @@
-from .hermes import HERMES_PROVIDER_REF, HermesResidentProvider
 from .reports import SqlResidentReportRepository
 from .reported import ReportedResidentProvider
 from .configuration import (
@@ -10,7 +9,7 @@ from .configuration import (
 )
 
 __all__ = [
-    "HERMES_PROVIDER_REF", "HermesResidentProvider", "ReportedResidentProvider",
+    "ReportedResidentProvider",
     "REPORTED_PROVIDERS_ENV", "ReportedProviderConfiguration",
     "ReportedProviderDeclaration", "SqlResidentReportRepository",
     "reported_provider_configurations", "reported_provider_declarations",

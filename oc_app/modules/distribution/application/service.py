@@ -28,7 +28,7 @@ class DistributionApplication:
         return DistributionPayload(self.launcher_renderer.render(base_url),
                                    "text/x-shellscript; charset=utf-8")
 
-    def windows_launcher(self, base_url: str, agent: str = "claude") -> DistributionPayload:
+    def windows_launcher(self, base_url: str, agent: str = "mcp") -> DistributionPayload:
         return DistributionPayload(self.launcher_renderer.render_windows(base_url, agent),
                                    "text/plain; charset=utf-8")
 
@@ -36,7 +36,7 @@ class DistributionApplication:
         """Render the stable Agent-readable entry without giving Cockpit CLI truth."""
         public_base = _public_url(launcher_base_url)
         launcher = escape(shlex.quote(public_base + "/oc"), quote=True)
-        windows_launcher = escape("'" + (public_base + "/oc.ps1").replace("'", "''") + "'", quote=True)
+        windows_launcher = escape("'" + (public_base + "/oc.ps1?agent=claude").replace("'", "''") + "'", quote=True)
         windows_codex_launcher = escape("'" + (public_base + "/oc-codex.ps1").replace("'", "''") + "'", quote=True)
         windows_mcp_launcher = escape("'" + (public_base + "/oc-mcp.ps1").replace("'", "''") + "'", quote=True)
         runtime = escape(shlex.quote(_public_url(runtime_url)), quote=True)

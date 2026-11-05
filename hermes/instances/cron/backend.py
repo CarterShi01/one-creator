@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from oc_app.modules.schedule.adapters import jobs, run_now as schedule_run_now
+from hermes.instances.cron import jobs, run_now as schedule_run_now
 from hermes.api import cron_client
 
 

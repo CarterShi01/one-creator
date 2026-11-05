@@ -8,18 +8,7 @@
     "hands/remote_access/happy/source.lock.yaml",
     "oc_app/runtime/contexture.source.lock.yaml"
   ],
-  "managed_build_bases": [
-    {
-      "consumer_image": "one-creator/hermes-agent:cc",
-      "base_image": "one-creator/hermes-agent:base",
-      "source_id": "hermes-agent"
-    },
-    {
-      "consumer_image": "one-creator/hermes-webui:cc",
-      "base_image": "one-creator/hermes-webui:base",
-      "source_id": "hermes-webui"
-    }
-  ],
+  "managed_build_bases": [],
   "core_project": {
     "id": "one-creator",
     "compose_files": [
@@ -29,13 +18,10 @@
       "work-v1"
     ],
     "source_ids": [
-      "hermes-agent",
-      "hermes-webui",
       "omnigent",
       "contexture"
     ],
     "required_env": [
-      "API_SERVER_KEY",
       "OC_TS_IP",
       "OC_STORAGE_ROOT",
       "OC_TENANT_ID",
@@ -51,13 +37,7 @@
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
       "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
-      "OC_WINDOWS_HAND_IP",
-      "OC_CRON_HERMES_KEY",
-      "OC_CRON_TOKEN",
-      "OC_MESSAGE_PRODUCER_TOKEN",
-      "OC_MESSAGE_RECIPIENT_REF",
-      "OC_CRON_MODEL_API_KEY",
-      "OC_CRON_STATE_ROOT"
+      "OC_WINDOWS_HAND_IP"
     ],
     "required_paths": [
       "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}"
@@ -68,46 +48,10 @@
     "managed_paths": [
       "${OC_STORAGE_ROOT}",
       "${OC_NOTEBOOK_DIR}",
-      "${HANDS_WORKSPACE}",
-      "${OC_CRON_STATE_ROOT}"
+      "${HANDS_WORKSPACE}"
     ]
   },
   "required_projects": [
-    {
-      "id": "team-hermes",
-      "compose_files": [
-        "hermes/instances/team/compose.yaml"
-      ],
-      "profiles": [],
-      "required_env": [
-        "OC_TEAM_HERMES_KEY",
-        "OC_TEAM_TOKEN",
-        "OC_TEAM_STATE_ROOT",
-        "OC_TEAM_UID",
-        "OC_TEAM_GID"
-      ],
-      "managed_paths": [
-        "${OC_TEAM_STATE_ROOT}"
-      ]
-    },
-    {
-      "id": "notebook-hermes",
-      "compose_files": [
-        "hermes/instances/notebook/compose.yaml"
-      ],
-      "profiles": [],
-      "required_env": [
-        "OC_NOTEBOOK_HERMES_KEY",
-        "OC_NOTEBOOK_TOKEN",
-        "OC_NOTEBOOK_MODEL_API_KEY",
-        "OC_NOTEBOOK_HERMES_STATE_ROOT",
-        "OC_NOTEBOOK_HERMES_UID",
-        "OC_NOTEBOOK_HERMES_GID"
-      ],
-      "managed_paths": [
-        "${OC_NOTEBOOK_HERMES_STATE_ROOT}"
-      ]
-    },
     {
       "id": "agentgateway",
       "compose_files": [
@@ -174,52 +118,6 @@
       "project": "one-creator",
       "kind": "http",
       "url": "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "hermes-webui-health",
-      "project": "one-creator",
-      "kind": "http",
-      "url": "http://127.0.0.1:8787/health",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "team-hermes-health",
-      "project": "team-hermes",
-      "kind": "http",
-      "url": "http://127.0.0.1:${OC_TEAM_HERMES_PORT:-8644}/health",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "notebook-hermes-health",
-      "project": "notebook-hermes",
-      "kind": "http",
-      "url": "http://127.0.0.1:${OC_NOTEBOOK_HERMES_PORT:-8647}/health",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "information-hermes-health",
-      "project": "information-hermes",
-      "feature": "information-hermes",
-      "kind": "http",
-      "url": "http://127.0.0.1:${OC_INFORMATION_HERMES_PORT:-8646}/health",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "cron-hermes-health",
-      "project": "one-creator",
-      "kind": "http",
-      "url": "http://127.0.0.1:${OC_CRON_HERMES_PORT:-8645}/health/ready",
       "statuses": [
         200
       ]
@@ -298,39 +196,6 @@
       }
     },
     {
-      "id": "n8n-health",
-      "project": "one-creator",
-      "feature": "n8n",
-      "kind": "http",
-      "url": "http://127.0.0.1:5678/healthz",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "langbot-health",
-      "project": "one-creator",
-      "feature": "information-connectors",
-      "kind": "http",
-      "url": "http://127.0.0.1:5300/",
-      "statuses": [
-        200,
-        302,
-        401,
-        404
-      ]
-    },
-    {
-      "id": "rsshub-health",
-      "project": "one-creator",
-      "feature": "information-connectors",
-      "kind": "http",
-      "url": "http://127.0.0.1:1200/healthz",
-      "statuses": [
-        200
-      ]
-    },
-    {
       "id": "happy-health",
       "project": "happy",
       "feature": "happy-relay",
@@ -390,48 +255,6 @@
     }
   ],
   "optional_features": {
-    "information-hermes": {
-      "required_env": [
-        "OC_INFORMATION_HERMES_KEY",
-        "OC_INFORMATION_TOKEN",
-        "OC_INFORMATION_STATE_ROOT",
-        "OC_INFORMATION_UID",
-        "OC_INFORMATION_GID"
-      ],
-      "projects": [
-        {
-          "id": "information-hermes",
-          "compose_files": [
-            "hermes/instances/information/compose.yaml"
-          ],
-          "profiles": []
-        }
-      ]
-    },
-    "n8n": {
-      "core_profiles": [
-        "n8n"
-      ]
-    },
-    "information-connectors": {
-      "required_env": [
-        "OC_INFORMATION_HERMES_KEY"
-      ],
-      "core_overlays": [
-        {
-          "file": "hermes/instances/information/connectors/langbot/docker-compose.langbot.yml",
-          "profiles": [
-            "langbot"
-          ]
-        },
-        {
-          "file": "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
-          "profiles": [
-            "rsshub"
-          ]
-        }
-      ]
-    },
     "happy-relay": {
       "source_ids": [
         "happy"
@@ -480,7 +303,6 @@
     }
   ],
   "post_apply": [
-    "cron-schedules",
     "host-cron"
   ],
   "required_commands": [
@@ -490,7 +312,6 @@
   ],
   "env_rules": {
     "minimum_lengths": {
-      "API_SERVER_KEY": 24,
       "OC_ACCOUNT_SESSION_SECRET": 32,
       "OC_IDENTITY_ASSERTION_SECRET": 32,
       "OC_GATEWAY_TOKEN": 20,

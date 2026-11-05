@@ -148,13 +148,6 @@ class ApplicationServices:
     separate :class:`OcApplicationRuntime` handle.
     """
 
-    @staticmethod
-    def _operator_information_processor():
-        # Keep the optional Agent implementation out of the Personal import
-        # graph as well as its running object graph.
-        from hermes.instances.information.client import InformationHermesClient
-        return InformationHermesClient()
-
     def __init__(self, *, goal_db_path: str | Path | None = None,
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
@@ -308,24 +301,8 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        if personal:
-            team_collaborator = UnavailableTeamCollaborator()
-        else:
-            from hermes.instances.team.client import TeamHermesClient
-            team_collaborator = TeamHermesClient()
+        team_collaborator = UnavailableTeamCollaborator()
         team_executions = CapabilityExecutionRegistry()
-        if not personal:
-            team_executions.register(CapabilityExecutionAdapter(
-                provider_id="team-hermes", label="Team Hermes", version="native-v1",
-                operations=frozenset({"team.collaborate"}),
-                input_kinds=frozenset({"team-construction"}),
-                target_runtime="isolated-team-hermes",
-                start=lambda command: team_collaborator.start_turn(**command),
-                status=team_collaborator.run, result=team_collaborator.run,
-                cancel=team_collaborator.stop,
-                availability=team_collaborator.availability,
-                authority_ceiling="propose",
-            ))
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
             team=self.team_api,
@@ -345,9 +322,7 @@ class ApplicationServices:
         )
         self.team_ops_api.acquisition = TeamAcquisition(
             repository=AcquisitionRepository(factory=self.relational, session=team_session),
-            sources=DiscoverySources(
-                hermes=team_collaborator, include_hermes_hub=not personal,
-            ),
+            sources=DiscoverySources(),
             checkers=CapabilityCheckers(), team=self.team_api,
             actor=self.team_ops_api.actor, clock=self.clock,
         )
@@ -429,7 +404,7 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
-            processor=(None if personal else self._operator_information_processor()),
+            processor=None,
             catalog=InformationConnectionCatalog(),
             uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
             authorize=lambda action: self._authorize_tenant_resource(
@@ -652,9 +627,6 @@ class ApplicationServices:
         )
         self.plan_api = PlanAccess.from_environment()
         schedule_provider = UnavailableScheduleProvider()
-        if not personal:
-            from ..modules.schedule.adapters.hermes import HermesScheduleProvider
-            schedule_provider = HermesScheduleProvider()
         self.schedule_api = ScheduleApplication(
             schedule_provider,
             FileScheduleOwnership(factory=self.relational),
@@ -691,14 +663,6 @@ class ApplicationServices:
             declarations=reported_declarations,
         )
         resident_registrations = [item.registration for item in reported]
-        if not personal:
-            from ..modules.resident.adapters.hermes import HermesResidentProvider
-            hermes_resident = HermesResidentProvider(self.schedule_api, self.information_api)
-            resident_registrations.insert(0, ResidentProviderRegistration(
-                descriptor=hermes_resident,
-                automations=hermes_resident,
-                connections=hermes_resident,
-            ))
         self.resident_api = ResidentApplication(
             resident_registrations, clock=self.clock, reports=self.resident_report_repository,
             reporter=lambda: self.caller().principal_id,
@@ -709,13 +673,6 @@ class ApplicationServices:
         )
         assistant_provider = UnavailableAssistantProvider()
         notebook_assistant_provider = UnavailableAssistantProvider()
-        if not personal:
-            from ..modules.assistant.adapters.hermes import HermesResidentAssistantProvider
-            from hermes.instances.notebook.client import NotebookHermesClient
-            assistant_provider = HermesResidentAssistantProvider()
-            notebook_assistant_provider = HermesResidentAssistantProvider(
-                client_factory=NotebookHermesClient,
-            )
         self.assistant_api = ResidentAssistantApplication(
             assistant_provider,
             actor=lambda: AssistantActor(
@@ -725,11 +682,10 @@ class ApplicationServices:
                 tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
             bindings=assistant_bindings,
-            provider_id="resident-hermes" if not personal else "external-agent",
+            provider_id="external-agent",
             clock=self.clock,
         )
-        # Speech wraps the text conversation boundary; it never replaces or
-        # configures the Resident Hermes provider above.
+        # Speech wraps the text boundary without configuring an Agent provider.
         self.speech_api = SpeechApplication(
             speech_provider_from_environment(),
             actor=lambda: SpeechActor(
@@ -746,7 +702,7 @@ class ApplicationServices:
                 tenant_id=self.caller().tenant_id or self.tenant_id,
             ),
             bindings=assistant_bindings,
-            provider_id="notebook-hermes" if not personal else "external-agent",
+            provider_id="external-agent",
             clock=self.clock,
         )
         self.distribution_api = DistributionApplication(

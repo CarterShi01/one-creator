@@ -34,10 +34,16 @@ OC ── Omnigent ──────────────→ Claude Code / C
 - **能力发现** 依据安装 Manifest、运行时 identity/capabilities、health/readiness 和授权状态生成能力
   快照；不能实时验证的供应商能力只标为声明，不伪装成可用。
 
-Hermes 是当前参考实现和迁移验证对象。OC 暂不为尚未开放的供应商内部协议建设轮询任务邮箱或反向
-控制层；等 Muse 或其他常驻 Agent 通过正式 Connector/MCP 完成真实闭环后，再逐步退休 OC 自带聊天
-和已被替代的 Hermes 执行实现。完整研究与迁移前提见
-[`docs/research/resident-agent-first-product-direction-2026-10-27.md`](docs/research/resident-agent-first-product-direction-2026-10-27.md)。
+Hermes 是独立部署的外部常驻 Agent mock，继续承担日常对话、定时工作、信息、笔记和 Team 协作，
+不是“仅测试、等待下线”的临时服务。它以五个普通身份经公开 OC MCP 办事，不是 OC 产品内置助理，
+也不进入产品镜像、installer 或 Marketplace，不提供隐藏选装入口。Muse/Grok Bot 将来可以替换或与之
+并存；分离不等待这些供应商接入，不删除现有 Home、Session、任务或日程。
+
+实施顺序为：**阶段一先完成产品部署隔离、验证并推送 master；阶段二再把所有 Hermes 专用代码和资产
+集中到根目录 hermes/，包括当前尚在 Cockpit 的独立 mock UI。** 阶段二不表示下线或重新实现 Hermes。
+当前独立工作树的离线证据不等于已推送、已部署或生产验收完成。部署 owner 的精确操作、验收与回滚见
+[Hermes 独立 mock 部署手册](docs/runbooks/hermes-mock-deployment.md)；旧方向研究仅作
+[历史背景](docs/research/resident-agent-first-product-direction-2026-10-27.md)。
 
 ## 当前模型
 
@@ -64,8 +70,8 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `automation/` | Prefect Task 自动化 flow 与生产组合 |
 | `hands/` | Omnigent Provider、Host/Harness/Session 清单和 Task-Session 关联 |
 | `cockpit/` | Panel BFF 与 Web 界面；Project 内展示 Task 看板和 DAG |
-| `hermes/` | Resident Hermes 集成，不拥有 Task 或自动化状态 |
-| `distribution/` | Claude Code、Codex、Hermes 等客户端 managed-unit 分发 |
+| `hermes/` | 独立日常常驻 Agent mock 的运行、原生状态桥与部署入口；不拥有 OC 业务状态 |
+| `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发；不装配独立 Hermes mock |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |
 | `ops/` | Compose、环境声明、部署和观察工具 |
 | `substrate/` | Machine、推理路由和工具访问底座 |
@@ -106,6 +112,7 @@ Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应
 
 ## 设计入口
 
+- [Hermes 独立 mock：部署、迁移、验收与回滚](docs/runbooks/hermes-mock-deployment.md)
 - [系统拓扑](docs/design/00-system/topology.md)
 - [工作模块](docs/design/20-modules/work.md)
 - [数据权威](docs/design/60-data/authorities.md)

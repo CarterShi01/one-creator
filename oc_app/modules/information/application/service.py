@@ -45,7 +45,7 @@ class InformationApplication:
             raise ValueError("unknown information stage")
         counts = self.repository.counts()
         processor = self.processor.descriptor() if self.processor is not None else {
-            "status": "unavailable", "detail": "Information Hermes 未配置",
+            "status": "unavailable", "detail": "External Information processor is not connected",
             "instance_id": "information", "role": "info-interaction-officer",
         }
         return {
@@ -53,7 +53,7 @@ class InformationApplication:
             "schema": "oc.information-overview/1",
             "observed_at": self.clock(),
             "owner": "information",
-            "provider": "information-hermes",
+            "provider": "external-agent",
             "officer": "info-interaction-officer",
             "stages": list(STAGES),
             "counts": {name: counts.get(name, 0) for name in STAGES},
@@ -69,7 +69,7 @@ class InformationApplication:
     def connections(self) -> dict:
         self._authorize("read")
         descriptor = self.processor.descriptor() if self.processor is not None else {
-            "status": "unavailable", "detail": "Information Hermes 未配置",
+            "status": "unavailable", "detail": "External Information processor is not connected",
             "instance_id": "information", "role": "info-interaction-officer",
         }
         identity: dict = {}
@@ -87,7 +87,7 @@ class InformationApplication:
             "schema": "oc.information-connections/1",
             "observed_at": self.clock(),
             "owner": "information",
-            "provider": "information-hermes",
+            "provider": "external-agent",
             "officer": "info-interaction-officer",
             "processor": {
                 **descriptor,
@@ -114,7 +114,7 @@ class InformationApplication:
         if event["stage"] in {"delivered", "archived"}:
             raise ValueError("completed Information events cannot start another Officer run")
         if self.processor is None:
-            raise RuntimeError("Information Hermes is not configured")
+            raise RuntimeError("external Information processor is not connected")
         run = self.processor.start_event(event)
         return {"ok": True, "event_id": event["event_id"], "run": run}
 

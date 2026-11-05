@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main() -> int:
     base = "https://oc.example.test"
-    body = render_windows_launcher(base_url=base).decode("utf-8")
+    body = render_windows_launcher(base_url=base, default_agent="claude").decode("utf-8")
     assert "__OC_APP_BASE_URL__" not in body
     assert "__OC_PS_SRC_URL__" not in body
     assert "__OC_DEFAULT_AGENT__" not in body
@@ -46,6 +46,7 @@ def main() -> int:
     assert 'Get-WslBridgeArgs "codex"' in codex
 
     generic = render_windows_launcher(base_url=base, default_agent="mcp").decode("utf-8")
+    assert render_windows_launcher(base_url=base).decode("utf-8") == generic
     assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-mcp.ps1"' in generic
     assert '$script:DefaultAgent = "mcp"' in generic
     assert 'oc.host-mcp-registration/1' in generic

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -224,9 +225,13 @@ def main() -> int:
         config_path.write_text('model = "gpt-test"\n', encoding="utf-8")
         direct_environment = {
             **environment,
-            "PATH": "/usr/bin:/bin",
+            "PATH": f"{bin_dir}:/usr/bin:/bin",
             "OC_CODEX_HOME": str(direct_home),
         }
+        # Keep the test interpreter (tomllib requires 3.11+) while excluding
+        # the fake Codex binary; system python3 may still be Ubuntu's 3.10.
+        fake_codex.unlink()
+        (bin_dir / "python3").symlink_to(sys.executable)
         run_library(library, f'_native_reconcile codex "{root}"', direct_environment)
         parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
         direct = parsed["mcp_servers"]["oc-app"]

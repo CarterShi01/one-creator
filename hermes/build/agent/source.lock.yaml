@@ -6,3 +6,5 @@ checkout: vendor/hermes-agent-v0.21
 patches:
   - hermes/patches/agent/0001-api-server-run-metadata.patch
   - hermes/patches/agent/0002-api-server-structured-run-events.patch
+  - hermes/patches/agent/0003-native-metadata-reporting.patch
+  - hermes/patches/agent/0004-mock-environment-cron-ledger.patch

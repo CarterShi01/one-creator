@@ -23,10 +23,9 @@ from .model import StorageError
 
 MEMORY_WORK_SCOPE = "memory-work"
 OC_CORE_SCOPE = "oc-core"
-PROVIDER_HERMES_SCOPE = "provider-hermes"
 OBJECT_DB_SCOPE = "object-db"
 CONTEXT_FILES_SCOPE = "context-files"
-_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE, OBJECT_DB_SCOPE,
+_SCOPES = {MEMORY_WORK_SCOPE, OC_CORE_SCOPE, OBJECT_DB_SCOPE,
            CONTEXT_FILES_SCOPE}
 _MODES = {"migrated", "fresh"}
 
@@ -135,9 +134,8 @@ def upgrade_v1_activation(*, source_layout_digest: str,
 
 
 def require_activation(scope: str, value: StorageCatalog | None = None) -> dict[str, Any]:
-    if scope not in _SCOPES:
-        raise StorageActivationError("unknown activation scope: %s" % scope)
     selected = _catalog(value)
+    _require_scope(scope, selected)
     loaded = read_activation(selected)
     if loaded.get("schema") != 1 or loaded.get("layout_version") != selected.layout_version:
         raise StorageActivationError(
@@ -155,14 +153,13 @@ def activate_scope(scope: str, *, mode: str, source_digest: str,
                    evidence: dict[str, Any] | None = None,
                    value: StorageCatalog | None = None) -> dict[str, Any]:
     """Atomically record evidence.  Admin/migration code only."""
-    if scope not in _SCOPES:
-        raise StorageActivationError("unknown activation scope: %s" % scope)
     if mode not in _MODES:
         raise StorageActivationError("invalid activation mode: %s" % mode)
     digest = str(source_digest or "").strip()
     if not digest:
         raise StorageActivationError("source_digest is required")
     selected = _catalog(value)
+    _require_scope(scope, selected)
     try:
         loaded = read_activation(selected)
     except StorageActivationError:
@@ -188,12 +185,11 @@ def activate_scope(scope: str, *, mode: str, source_digest: str,
 def revoke_scope(scope: str, *, reason: str,
                  value: StorageCatalog | None = None) -> dict[str, Any]:
     """Atomically retain but invalidate one scope's cutover evidence."""
-    if scope not in _SCOPES:
-        raise StorageActivationError("unknown activation scope: %s" % scope)
     why = str(reason or "").strip()
     if not why:
         raise StorageActivationError("activation revocation reason is required")
     selected = _catalog(value)
+    _require_scope(scope, selected)
     loaded = read_activation(selected)
     if not loaded:
         return {"revoked": False, "scope": scope, "reason": why}
@@ -215,3 +211,15 @@ def revoke_scope(scope: str, *, reason: str,
     document["scopes"] = scopes
     _write_manifest(document, selected)
     return {"revoked": True, "scope": scope, "record": record}
+
+
+def _require_scope(scope: str, selected: StorageCatalog) -> None:
+    """Optional provider scopes require an explicit Catalog authority declaration.
+
+    Legacy migration callers may supply their reviewed provider-only Catalog.
+    The product default Catalog cannot activate an external mock's private Home.
+    """
+    provider_scopes = {row["authority"] for row in selected.inventory()
+                       if row["scope"] == "provider"}
+    if scope not in _SCOPES and scope not in provider_scopes:
+        raise StorageActivationError("unknown activation scope: %s" % scope)

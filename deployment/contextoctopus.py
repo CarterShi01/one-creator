@@ -958,7 +958,7 @@ def main(argv: list[str] | None = None) -> int:
                     },
                 }, ensure_ascii=False, indent=2, sort_keys=True))
                 return 2
-            if sys.stdin.isatty() and not args.defer_finish_setup:
+            if private_origin and sys.stdin.isatty() and not args.defer_finish_setup:
                 try:
                     opener = (lambda url: False) if args.no_open_browser else webbrowser.open
                     completed = complete_first_boot(

@@ -12,4 +12,4 @@ services:
     - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/space
     restart: unless-stopped
     networks:
-    - hermes-net
+    - oc-runtime-net

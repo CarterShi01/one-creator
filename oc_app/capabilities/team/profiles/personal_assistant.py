@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from .. import bodies
-from ..hands import HERMES
+from ..hands import EXTERNAL_AGENT
 from ..profile import Profile
 
 
 class PersonalAssistant(Profile):
-    hand = HERMES
+    hand = EXTERNAL_AGENT
     division = "meta"
     model = "tc-code"
 

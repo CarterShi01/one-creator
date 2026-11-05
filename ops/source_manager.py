@@ -183,13 +183,18 @@ def materialize(lock: SourceLock) -> Path:
         return destination
 
     BUILD_ROOT.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=f"oc-source-{lock.id}-", dir="/tmp") as raw:
+    # Atomic rename must remain on the destination filesystem (DrvFS included).
+    with tempfile.TemporaryDirectory(prefix=f"oc-source-{lock.id}-", dir=BUILD_ROOT) as raw:
         temporary = Path(raw) / "source"
         _run("git", "clone", "--shared", "--no-checkout", str(lock.checkout), str(temporary))
         _run("git", "-C", str(temporary), "checkout", "--detach", lock.commit)
         for patch in lock.patches:
-            _run("git", "-C", str(temporary), "apply", "--check", str(patch))
-            _run("git", "-C", str(temporary), "apply", str(patch))
+            # Source-controlled patches authored on Windows may use CRLF;
+            # normalize only the temporary application input, not the lock/hash.
+            normalized = Path(raw) / "input.patch"
+            normalized.write_bytes(patch.read_bytes().replace(b"\r\n", b"\n"))
+            _run("git", "-C", str(temporary), "apply", "--check", str(normalized))
+            _run("git", "-C", str(temporary), "apply", str(normalized))
         marker_payload = {
             "schema": "oc.materialized-source/1",
             "id": lock.id,

@@ -61,7 +61,7 @@ def reported_provider_declarations(
     """Parse and validate the cold deployment declaration exactly once."""
     rows = _document(os.environ.get(ENV_NAME) if raw is None else raw)
     result: list[ReportedProviderDeclaration] = []
-    seen: set[str] = {"hermes"}
+    seen: set[str] = set()
     for row in rows:
         unknown = set(row) - _ALLOWED_FIELDS
         if unknown:

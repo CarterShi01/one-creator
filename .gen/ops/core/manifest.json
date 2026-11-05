@@ -2,67 +2,52 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:9f172ba94d53462530b75468ab6cc96d91301233b45c1fa50df608598d514509",
+  "content_digest": "sha256:baf54fd0cb872dfe6dea562f56d07b6bf8a06f58bc71c0ff7696725b797eba69",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
       "fragment": "hands/providers/omnigent/compose.yaml",
-      "sha256": "f98f3443aacee350f7797dd1d877c2164ff699db34cd02a3839d4aee0718f253"
+      "sha256": "7fc447b6bbe04798cf69b87922d8c23ce71539859a7f0ae5ffdbfd3ebb58b6c0"
     },
     {
       "unit": "automation/work",
       "fragment": "automation/runtime/compose.yaml",
-      "sha256": "e4d3a925d09f3ce8ce81c4587df34c3b734dd606a9682c1ace0089ba99a03912"
-    },
-    {
-      "unit": "hermes/instances/conversation",
-      "fragment": "hermes/instances/conversation/compose.yaml",
-      "sha256": "3aa8019871a77509981378ccb3f2592eb19bafb440de356fa41a15555b3f9ff1"
-    },
-    {
-      "unit": "hermes/instances/cron",
-      "fragment": "hermes/instances/cron/compose.yaml",
-      "sha256": "7fb6e498dde501731a0ae4dbbe233ab54f6d77232c0e04b0418e1401b6ec8be4"
+      "sha256": "b25375965db40b675627aa9bc0a7751ab0500bad5bca049884434f615a037492"
     },
     {
       "unit": "substrate/inference/router",
       "fragment": "substrate/inference/router/compose.yaml",
-      "sha256": "9e4eab325fc2422669006a2608d4e5af4ce33ee883a1a6d274761c9fc23fd237"
+      "sha256": "0edb99383f6f9f1503c8ca85a931a57c2d7b76f4afc89651fc49f1da8ba66c1d"
     },
     {
       "unit": "oc-app/notebook/silverbullet",
       "fragment": "oc_app/modules/notebook/providers/silverbullet/compose.yaml",
-      "sha256": "4482a5a910cc3d9bac0a5d6d0c00e628d0a1d6d692d60041285ff5b099b4d913"
+      "sha256": "8f6c2162a0a6ea6b04e752c1cdf2002a26942153e4eb8c1d69676868eee279b2"
     },
     {
       "unit": "substrate/tool-access/playwright",
       "fragment": "substrate/tool_access/providers/playwright/compose.yaml",
-      "sha256": "1c59aba3cb36e37d497739eb1c84f688cca43d21837b1df1d1a327efaee79c56"
+      "sha256": "7139d0dbf074b05f586c1871d57a5ae6db80ec30324b3e8dd9a2e44a46494e7b"
     },
     {
       "unit": "substrate/tool-access/github",
       "fragment": "substrate/tool_access/providers/github/compose.yaml",
-      "sha256": "1ba1f2225386dc942dae27814d6564826b01e0601bd040392ed66e7a278f82b4"
+      "sha256": "0f160550e904fec3eafcd6eb3f94663250f44f6d2989283f1a6a55eba12f0748"
     },
     {
       "unit": "substrate/tool-access/lark",
       "fragment": "substrate/tool_access/providers/lark/compose.yaml",
-      "sha256": "0d3ca76eb04cd2c3e36132cef9a7590edd08f4439bd9bdc34b27def061209b98"
+      "sha256": "7d535dfc68bd860b8c2b3c4acd0632b4c935ad5b43e34be8736cc9555ebebff7"
     },
     {
       "unit": "substrate/observability/telemetry-ingest",
       "fragment": "substrate/observability/telemetry_ingest/compose.yaml",
-      "sha256": "025c6bcd2c0dbf18ceac5fb68b0f3d7b9329847bb213ac3035a6c3b035a33c6c"
+      "sha256": "7f03622939ea30e8bfcd901f4e178b72090ce6c895884ad255ab08f7a043ac63"
     },
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "dbe518623a4a48559afee754dc0bd05d322451d2f8d3b299b7a6d6c02edd0c26"
-    },
-    {
-      "unit": "hermes/providers/n8n",
-      "fragment": "hermes/providers/n8n/compose.yaml",
-      "sha256": "2d396ea18865010d10a1af56fc732d88c50791233c6ef4fe3cad77df2ffe12a2"
+      "sha256": "9bb7a2a97f1cc3d1c284793e5578b96283abd34fc2adf613617b1fc5d6d9a2f9"
     }
   ],
   "source_locks": [

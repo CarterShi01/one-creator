@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 import sys
 import tempfile
@@ -43,41 +44,25 @@ def main() -> int:
     assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "team-hermes", "notebook-hermes", "agentgateway", "windows-bridges", "openviking"
+        "one-creator", "agentgateway", "windows-bridges", "openviking"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert set(base.required_env) >= {
-        "API_SERVER_KEY", "OC_TS_IP", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
+        "OC_TS_IP", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
         "OC_IDENTITY_ASSERTION_SECRET",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
-        "OC_TEAM_HERMES_KEY", "OC_TEAM_TOKEN", "OC_TEAM_STATE_ROOT",
-        "OC_NOTEBOOK_HERMES_KEY", "OC_NOTEBOOK_TOKEN", "OC_NOTEBOOK_MODEL_API_KEY",
-        "OC_NOTEBOOK_HERMES_STATE_ROOT",
-        "OC_CRON_HERMES_KEY", "OC_CRON_TOKEN", "OC_MESSAGE_PRODUCER_TOKEN",
-        "OC_MESSAGE_RECIPIENT_REF",
-        "OC_CRON_MODEL_API_KEY", "OC_CRON_STATE_ROOT",
         "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
     }
     assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
-    assert base.post_apply == ("cron-schedules", "host-cron")
-    assert base.managed_build_bases == (
-        {
-            "consumer_image": "one-creator/hermes-agent:cc",
-            "base_image": "one-creator/hermes-agent:base",
-            "source_id": "hermes-agent",
-        },
-        {
-            "consumer_image": "one-creator/hermes-webui:cc",
-            "base_image": "one-creator/hermes-webui:base",
-            "source_id": "hermes-webui",
-        },
-    )
+    assert base.post_apply == ("host-cron",)
+    assert base.managed_build_bases == ()
+    assert not any("HERMES" in key or key.startswith("OC_CRON_") for key in base.required_env)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 6
+    assert len(base.managed_paths) == 3
     assert base.required_files == ("substrate/inference/router/config.yaml", "${OC_OPENVIKING_CONFIG_FILE}")
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" in base.required_paths
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" not in base.managed_paths
@@ -100,25 +85,28 @@ def main() -> int:
     assert probe_open.call_args.kwargs["timeout"] == 15
     assert all("test" not in project.profiles for project in base.projects)
 
-    content = oc.build_plan("core", ["information-connectors"])
-    assert content.projects[0].profiles == ("work-v1", "langbot", "rsshub")
-    assert len(content.projects[0].compose_files) == 3
+    for retired_feature in ("information-connectors", "information-hermes", "n8n"):
+        try:
+            oc.build_plan("core", [retired_feature])
+        except oc.DeployError as error:
+            assert "unknown features" in str(error)
+        else:
+            raise AssertionError(f"external mock feature accepted by core: {retired_feature}")
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "team-hermes", "notebook-hermes", "information-hermes", "agentgateway", "happy", "windows-bridges", "openviking"
+        "one-creator", "agentgateway", "happy", "windows-bridges", "openviking"
     }
-    assert "n8n" in complete.projects[0].profiles
+    assert complete.projects[0].profiles == ("work-v1",)
     gateway = next(project for project in complete.projects if project.id == "agentgateway")
     assert gateway.profiles == ("l3",)
     assert set(complete.required_env) >= {
         "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP",
-        "OC_INFORMATION_HERMES_KEY", "OC_INFORMATION_TOKEN", "OC_INFORMATION_STATE_ROOT",
     }
     assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
-    assert set(complete.source_ids) == {"hermes-agent", "hermes-webui", "omnigent", "contexture", "happy"}
+    assert set(complete.source_ids) == {"omnigent", "contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
-        "information-hermes", "n8n", "information-connectors", "happy-relay", "l3-bridges"
+        "happy-relay", "l3-bridges"
     }
     assert not oc._floating_images(complete)
 
@@ -246,17 +234,12 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 6
+            assert len(path_evidence) == 3
             hook_evidence = oc._post_apply(base, env_file)
-            assert [item["hook"] for item in hook_evidence] == ["cron-schedules", "host-cron"]
-            assert any("cron-hermes" in command for command in calls)
-            assert any(
-                "python -m oc_app.modules.schedule.adapters.adopt_system_jobs "
-                "--database /var/lib/one-creator/storage/state/oc.db"
-                in " ".join(command)
-                for command in calls
-            )
-            assert any("retire_conversation_jobs.py" in " ".join(command) for command in calls)
+            assert [item["hook"] for item in hook_evidence] == ["host-cron"]
+            assert not any(arg.endswith("-hermes") for command in calls for arg in command)
+            assert not any("adopt_system_jobs" in " ".join(command) for command in calls)
+            assert not any("retire_conversation_jobs.py" in " ".join(command) for command in calls)
             assert any("reconcile_host_cron.py" in " ".join(command) for command in calls)
 
             invalid_team_entry = json.loads(values["OC_APP_TOKENS_JSON"])
@@ -266,12 +249,8 @@ def main() -> int:
                 "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
                 encoding="utf-8",
             )
-            try:
-                oc.preflight(base, env_file, offline=False, require_sources=False)
-            except oc.DeployError as error:
-                assert "OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant" in str(error)
-            else:
-                raise AssertionError("invalid Team Hermes Hand credential was accepted")
+            # Stale mock credentials must not become core prerequisites.
+            oc.preflight(base, env_file, offline=False, require_sources=False)
             invalid_team_entry[values["OC_TEAM_TOKEN"]]["claims"]["credential_kind"] = "hand"
             values["OC_APP_TOKENS_JSON"] = json.dumps(invalid_team_entry)
 
@@ -284,12 +263,7 @@ def main() -> int:
                 "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
                 encoding="utf-8",
             )
-            try:
-                oc.preflight(base, env_file, offline=False, require_sources=False)
-            except oc.DeployError as error:
-                assert "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant" in str(error)
-            else:
-                raise AssertionError("unbounded Notebook Hermes Hand credential was accepted")
+            oc.preflight(base, env_file, offline=False, require_sources=False)
             invalid_notebook_entry[values["OC_NOTEBOOK_TOKEN"]]["claims"][
                 "contexture_select"
             ] = ["notebook", "team/notebook-editor"]
@@ -304,12 +278,7 @@ def main() -> int:
                 "".join(f"{name}={value}\n" for name, value in sorted(values.items())),
                 encoding="utf-8",
             )
-            try:
-                oc.preflight(base, env_file, offline=False, require_sources=False)
-            except oc.DeployError as error:
-                assert "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant" in str(error)
-            else:
-                raise AssertionError("unscoped Information Hermes Hand credential was accepted")
+            oc.preflight(base, env_file, offline=False, require_sources=False)
             invalid_information_entry[values["OC_INFORMATION_TOKEN"]]["claims"][
                 "permissions"
             ] = ["information.manage"]
@@ -427,6 +396,8 @@ def main() -> int:
         assert any("one-creator" in command for command in down_calls)
         assert all("--remove-orphans" not in command for command in down_calls)
         assert all("--volumes" not in command and "-v" not in command for command in down_calls)
+        assert not any(arg.endswith("-hermes") for command in down_calls for arg in command)
+        assert not any(command[:3] == ["docker", "network", "rm"] for command in replacement_calls)
         assert ["docker", "builder", "prune", "--all", "--force"] in replacement_calls
         assert "one-creator-built" in removed_images
         assert "one-creator/happy-server:v3" in removed_images
@@ -488,11 +459,11 @@ def main() -> int:
         assert any(item["hook"] == "pre-up-capacity" for item in build_evidence)
 
         selected_images = oc._requested_images([
-            "one-creator/oc-app:0119,one-creator/hermes-agent:cc",
+            "one-creator/oc-app:0119,example/gateway:1",
             "one-creator/oc-app:0119",
         ])
         assert selected_images == (
-            "one-creator/oc-app:0119", "one-creator/hermes-agent:cc",
+            "one-creator/oc-app:0119", "example/gateway:1",
         )
 
         def target_resolution_run(command: list[str], *, capture: bool = False) -> str:
@@ -501,13 +472,9 @@ def main() -> int:
                 "one-creator": {
                     "oc-app": {"image": "one-creator/oc-app:0119"},
                     "oc-architecture": {"image": "one-creator/oc-app:0119"},
-                    "hermes-agent": {"image": "one-creator/hermes-agent:cc"},
                 },
-                "one-creator-team-hermes": {
-                    "team-hermes": {"image": "one-creator/hermes-agent:cc"},
-                },
-                "one-creator-notebook-hermes": {
-                    "notebook-hermes": {"image": "one-creator/hermes-agent:cc"},
+                "one-creator-agentgateway": {
+                    "agentgateway": {"image": "example/gateway:1"},
                 },
             }.get(project_name, {})
             return json.dumps({"services": services})
@@ -521,9 +488,8 @@ def main() -> int:
             else:
                 raise AssertionError("excluded DERP image was accepted")
         assert targets == {
-            "one-creator": ("oc-app", "oc-architecture", "hermes-agent"),
-            "team-hermes": ("team-hermes",),
-            "notebook-hermes": ("notebook-hermes",),
+            "one-creator": ("oc-app", "oc-architecture"),
+            "agentgateway": ("agentgateway",),
         }
 
         targeted_calls: list[list[str]] = []
@@ -533,14 +499,14 @@ def main() -> int:
             if command[-3:] == ["config", "--format", "json"]:
                 shared = {"image": "example/shared:1", "build": {"context": "."}}
                 project_name = command[command.index("-p") + 1]
-                service = "oc-app" if project_name == "one-creator" else "team-hermes"
+                service = "oc-app" if project_name == "one-creator" else "agentgateway"
                 return json.dumps({"services": {service: shared}})
             return ""
 
         with mock.patch.object(oc, "_run", targeted_run):
             targeted_evidence = oc._image_build_and_up(
                 base, env_file,
-                {"one-creator": ("oc-app",), "team-hermes": ("team-hermes",)},
+                {"one-creator": ("oc-app",), "agentgateway": ("agentgateway",)},
                 ("example/shared:1",), 120, acquire=True, force_recreate=True,
             )
         assert len([command for command in targeted_calls if "build" in command]) == 1
@@ -549,42 +515,47 @@ def main() -> int:
         assert all("--no-deps" in command for command in targeted_up)
         assert all("--force-recreate" in command for command in targeted_up)
         assert targeted_up[0][-1:] == ["oc-app"]
-        assert targeted_up[1][-1:] == ["team-hermes"]
+        assert targeted_up[1][-1:] == ["agentgateway"]
         assert all("down" not in command for command in targeted_calls)
         assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
         assert {item["service"] for item in targeted_evidence if item["hook"] == "image-up"} == {
-            "oc-app", "team-hermes",
+            "oc-app", "agentgateway",
         }
         assert all(
             item["force_recreate"] is True
             for item in targeted_evidence if item["hook"] == "image-up"
         )
 
-        team_project = next(project for project in base.projects if project.id == "team-hermes")
+        team_project = next(project for project in base.projects if project.id == "agentgateway")
         team_prefix = oc._compose_prefix(team_project, env_file)
         base_build_calls: list[list[str]] = []
 
         def base_build_run(command: list[str], *, capture: bool = False) -> str:
             base_build_calls.append(command)
             if command == [*team_prefix, "config", "--format", "json"]:
-                return json.dumps({"services": {"team-hermes": {
-                    "image": "one-creator/hermes-agent:cc",
-                    "build": {"context": "../../../hermes/build/agent"},
+                return json.dumps({"services": {"agentgateway": {
+                    "image": "example/consumer:1",
+                    "build": {"context": "."},
                 }}})
             return ""
 
         fake_lock = mock.Mock()
-        fake_lock.id = "hermes-agent"
+        fake_lock.id = "fixture-source"
         with (
             mock.patch.object(oc, "_run", base_build_run),
             mock.patch.object(oc.source_manager, "load_locks", return_value=[fake_lock]),
-            mock.patch.object(oc.source_manager, "materialize", return_value=Path("/tmp/hermes-source")),
+            mock.patch.object(oc.source_manager, "materialize", return_value=Path("/tmp/fixture-source")),
         ):
+            # Keep generic base-build coverage without assigning mock images to core.
+            fixture_plan = replace(base, managed_build_bases=({
+                "consumer_image": "example/consumer:1", "base_image": "example/base:1",
+                "source_id": "fixture-source",
+            },))
             prerequisite_evidence = oc._image_base_builds(
-                base, ("one-creator/hermes-agent:cc",),
+                fixture_plan, ("example/consumer:1",),
             )
         assert base_build_calls[-1] == [
-            "docker", "build", "-t", "one-creator/hermes-agent:base", "/tmp/hermes-source",
+            "docker", "build", "-t", "example/base:1", "/tmp/fixture-source",
         ]
         assert prerequisite_evidence[0]["hook"] == "image-base-build"
 
@@ -593,11 +564,13 @@ def main() -> int:
     stack = yaml.safe_load(next(
         content for path, content in outputs.items() if path.endswith("ops/compose/stack.yml")
     ))
-    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["hermes-agent"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["otel-ingest"]["volumes"]
-    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["otel-ingest"]["volumes"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
-    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["information-delivery-worker"]["volumes"]
+    assert set(stack["networks"]) == {"oc-runtime-net"}
+    assert not any("hermes" in name or name == "n8n" for name in stack["services"])
+    for service in stack["services"].values():
+        assert set(service.get("networks") or []) <= set(stack["networks"])
+        assert not any("./hermes:" in str(volume) for volume in service.get("volumes") or [])
     contexture_lock = next(
         item for item in oc.source_manager.load_locks("core")
         if item.id == "contexture"
@@ -612,8 +585,6 @@ def main() -> int:
     assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
     assert "OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}" in oc_app_environment
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
-    assert "./hermes:/one-creator/hermes:ro" in stack["services"]["oc-work-automation"]["volumes"]
-    assert stack["services"]["hermes-webui"]["depends_on"]["hermes-agent-source-preparer"]["condition"] == "service_healthy"
     automation_dockerfile = (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
     assert "pywebpush" in automation_dockerfile
     assert "fastapi==0.139.0" in automation_dockerfile
@@ -630,18 +601,24 @@ def main() -> int:
         "automation/prefect_flows.py",
     } & dockerignore_rules
     release_script = (ROOT / "tools/release-cockpit.sh").read_text(encoding="utf-8")
-    stop_cron = release_script.index("docker compose stop cron-hermes")
+    # Product release no longer owns the independent mock's lifecycle. Keep
+    # core restart/readiness ordering without requiring retired mock commands.
     restart_core = release_script.index(
-        "docker compose restart omnigent-server oc-work-automation hermes-agent oc-app otel-ingest"
+        "docker compose restart omnigent-server oc-work-automation oc-app otel-ingest"
     )
     authenticated_ready = release_script.index(
-        'wait_auth_get "$OC_COCKPIT_TOKEN" "http://$TS_IP:8932/v1/projects"'
+        'wait_auth_get "$OC_RELEASE_VERIFY_TOKEN" "http://$TS_IP:8932/v1/projects"'
     )
-    start_cron = release_script.index("docker compose up -d cron-hermes")
-    assert stop_cron < restart_core < authenticated_ready < start_cron
+    assert restart_core < authenticated_ready
+    commands = "\n".join(
+        line for line in release_script.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    )
+    for retired in ("cron-hermes", "hermes-agent", "hermes-webui", "hermes-owner",
+                    "provision_information.py", "provision_notebook.py"):
+        assert retired not in commands, f"product release still manages {retired}"
     assert 'wait_container_healthy oc-work-automation "Work automation"' in release_script
     assert 'wait_container_healthy oc-otel-ingest "Telemetry ingest"' in release_script
-    assert 'wait_container_healthy oc-cron-hermes "Cron Hermes"' in release_script
     application_dockerfile = (
         ROOT / "distribution/package/oc_app/Dockerfile"
     ).read_text(encoding="utf-8")

@@ -4,7 +4,7 @@ import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@o
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F8Conversation } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { assistantApi, notebookAssistantApi, streamAssistantEvents } from "@/query";
+import { assistantApi, notebookAssistantApi, streamAssistantEvents } from "@/query/assistant.api";
 import { applyAssistantEvent, emptyTurn, terminal, toolStage, type AssistantTimelineItem, type ToolStage, type ToolTrace, type TurnState } from "./assistant-state";
 import { assistantHref } from "./assistant-surface";
 import { useSpeechControls, type PlaybackState } from "./speech-controls";

@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ops.deploy.provision_notebook import SELECTORS, _values, provision  # noqa: E402
+from ops.deploy.provision_notebook import provision  # noqa: E402
+from unittest import mock
 
 
 def main() -> int:
@@ -27,21 +28,20 @@ def main() -> int:
             "OC_APP_TOKENS_JSON={}\n",
             encoding="utf-8",
         )
-        generated = iter(("hermes-key", "notebook-token"))
-        result = provision(env_file, secret_factory=lambda: next(generated))
-        values = _values(env_file.read_text(encoding="utf-8").splitlines())
-        assert result["model_key_reused"]
-        assert values["OC_NOTEBOOK_MODEL_API_KEY"] == "shared-model-key"
-        assert values["OC_NOTEBOOK_HERMES_STATE_ROOT"] == "/srv/oc/storage/providers/hermes-notebook"
-        assert values["OC_NOTEBOOK_HERMES_UID"] == "1001"
-        assert values["OC_NOTEBOOK_HERMES_GID"] == "1002"
-        entry = json.loads(values["OC_APP_TOKENS_JSON"])["notebook-token"]
-        assert entry["claims"]["contexture_select"] == SELECTORS
-        provision(env_file, secret_factory=lambda: "must-not-rotate")
-        repeated = _values(env_file.read_text(encoding="utf-8").splitlines())
-        assert repeated["OC_NOTEBOOK_HERMES_KEY"] == "hermes-key"
-        assert repeated["OC_NOTEBOOK_TOKEN"] == "notebook-token"
-    print("Notebook deployment provisioning: idempotent model reuse and token ceiling PASS")
+        before = env_file.read_bytes()
+        for target in (env_file, env_file.parent / "missing.env"):
+            secret = mock.Mock(side_effect=AssertionError("must not mint credentials"))
+            with mock.patch.object(Path, "read_text", side_effect=AssertionError("must not read env")):
+                try:
+                    provision(target, secret_factory=secret)
+                except RuntimeError as error:
+                    assert "Legacy provisioning disabled" in str(error)
+                else:
+                    raise AssertionError("legacy provisioning accepted")
+            secret.assert_not_called()
+        assert env_file.read_bytes() == before
+        assert list(env_file.parent.iterdir()) == [env_file]
+    print("Notebook deployment provisioning: fail-closed, no reads/writes/secrets PASS")
     return 0
 
 

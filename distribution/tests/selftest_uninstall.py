@@ -63,7 +63,7 @@ def main():
         and uninstall.MARK_END == "<!-- END OC PROJECT -->")
 
     # ── 2. every shipped descriptor declares its runtime paths ──
-    for name, document in target_loader.all_targets().items():
+    for name, document in target_loader.all_targets(include_mock=True).items():
         chk(f"{name}: descriptor declares runtime paths",
             bool((document.get("uninstall") or {}).get("runtime_paths")))
 

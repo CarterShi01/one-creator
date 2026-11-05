@@ -1,3 +1,24 @@
+## Core network and independent agent boundary (current contract)
+
+Core owns the generic `oc-runtime-net` bridge, with actual Docker name
+`${OC_RUNTIME_NETWORK:-one-creator_oc-runtime-net}`. Agentgateway and standalone
+owner fragments reference that same existing network. Generate artifacts with
+the Operations generator, not manual projection edits; undeclared service
+networks fail compilation (both list and mapping attachment syntax).
+
+The legacy `one-creator_hermes-net` is not deleted or migrated by core apply.
+Keep it and the old containers/volumes for independent-owner rollback. Core must
+not use orphan removal, volume removal, or legacy Hermes teardown. Any old
+deployment cutover is an explicit independent-owner action, not an automatic
+core post-apply hook. L3 bridge listeners still depend on the host's configured
+bridge address; validate host routing before deployment of a new network.
+
+Default core projects are `one-creator`, `agentgateway`, `windows-bridges`, and
+`openviking`; optional features are only `happy-relay` and `l3-bridges`. Hermes
+locks remain discoverable for compatibility, but core source/build selection
+does not acquire or build them. Legacy Notebook/Information provisioning fails
+closed without reading or rewriting the host environment.
+
 # Operations — 系统运行与交付面
 
 `ops/` 负责把 `oc_app`、`hands`、`hermes`、`substrate`、`storage` 与 `cockpit` 各 owner 的运行声明
@@ -31,14 +52,10 @@ ops/
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
 恢复合同。OC App、Work Automation、Hands、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
-Hermes 的 Conversation、Team 与 Cron 身份共用同一构建镜像，但各自拥有独立进程、Home、Session
-与凭据。`hermes-provider` 是 Conversation 的 metadata-only sidecar。`cron-hermes` 自己持有 ticker、
-Schedule Provider API 和运行输出；OC App 只通过显式 URL 调用，不挂载任何 Provider Home。
-
-定时任务分两类。用户创建的 schedule 归 OC Schedule Module，经 Provider API 管理；核心机自身必须
-存在的系统任务归 Cron Hermes，在 `hermes/instances/cron/system_jobs/jobs.json` 声明，由 Ops 选择环境并
-调用 reconciler 幂等安装到
-Provider Home。Home 中的脚本只是部署副本，Distribution 不拥有这些核心机运行态。
+Hermes 的 Conversation、Team、Notebook、Information 与 Cron 运行态由独立 mock owner 管理，
+不参与 core 项目、image build、选装 feature 或 post-apply。历史身份、Home 和容器保留，不自动清理。
+core 不再向 Cron Hermes 安装任务或迁移 conversation jobs；旧迁移入口 fail closed。
+核心机的显式宿主任务仍通过 host-cron 管理，数据灾备保持独立审批合同。
 
 ## 操作入口
 
@@ -52,14 +69,9 @@ cp .env.example .env
 ./ops/deploy/up.sh \
   --image one-creator/oc-app:0119
 
-# A shared artifact is built once and all Conversation/Cron/Team/Notebook
-# consumers are updated together.
+# Reuse an existing product image while force-recreating its consumers.
 ./ops/deploy/up.sh \
-  --image one-creator/hermes-agent:cc
-
-# Reuse an existing image while force-recreating all of its consumers.
-./ops/deploy/up.sh \
-  --image one-creator/hermes-webui:cc --skip-build --force-recreate
+  --image one-creator/oc-app:0119 --skip-build --force-recreate
 
 # apply 没有隐式全量默认值。只有基线恢复/明确整栈收敛才允许显式 --all。
 # --image 与 --all 互斥；旧 project:service 拓扑不再是公开发布接口。
@@ -70,7 +82,6 @@ python3 ops/deploy/oc.py plan --image one-creator/oc-app:0119
 python3 ops/deploy/oc.py readiness       # 脱敏；只校验 secret，不输出 value
 python3 ops/deploy/oc.py preflight --offline
 python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
-docker exec oc-cron-hermes /opt/hermes/.venv/bin/python /one-creator/hermes/instances/cron/system_jobs/reconcile.py --check
 python3 ops/observe/doctor.py --no-alert
 python3 ops/observe/infra_view.py
 # 默认只检查；确认窗口与回滚路径后才显式 apply

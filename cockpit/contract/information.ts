@@ -30,7 +30,7 @@ export interface InformationOverview {
   readonly schema: "oc.information-overview/1";
   readonly observed_at: string;
   readonly owner: "information";
-  readonly provider: "information-hermes";
+  readonly provider: string | null;
   readonly officer: "info-interaction-officer";
   readonly stages: readonly InformationStage[];
   readonly counts: Readonly<Record<InformationStage, number>>;
@@ -38,7 +38,7 @@ export interface InformationOverview {
   readonly processor: {
     readonly status: "configured" | "unavailable";
     readonly detail: string;
-    readonly instance_id: "information";
+    readonly instance_id: string | null;
     readonly role: "info-interaction-officer";
   };
   readonly source: { readonly ok: boolean; readonly state: string; readonly detail?: string };
@@ -72,7 +72,7 @@ export interface InformationConnections {
   readonly schema: "oc.information-connections/1";
   readonly observed_at: string;
   readonly owner: "information";
-  readonly provider: "information-hermes";
+  readonly provider: string | null;
   readonly officer: "info-interaction-officer";
   readonly processor: InformationOverview["processor"] & {
     readonly runtime_state: "connected" | "unavailable";

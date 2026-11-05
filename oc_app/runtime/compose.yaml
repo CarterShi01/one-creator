@@ -47,18 +47,7 @@ services:
       bootstrap stamping}
     - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc.enjoyapier.cloud/link}
     - OC_RUNTIME_PUBLIC_URL=${OC_RUNTIME_PUBLIC_URL:-https://studio.enjoyapier.cloud}
-    - OC_HERMES_SCHEDULE_URL=http://cron-hermes:8645
-    - OC_HERMES_SCHEDULE_KEY=${OC_CRON_HERMES_KEY:-}
-    - OC_HERMES_PROVIDER_URL=http://hermes-provider:8651
-    - OC_HERMES_PROVIDER_KEY=${API_SERVER_KEY:-}
-    - OC_HERMES_ASSISTANT_URL=http://hermes-agent:8643
-    - OC_HERMES_ASSISTANT_KEY=${API_SERVER_KEY:-}
-    - OC_TEAM_HERMES_URL=http://team-hermes:8644
-    - OC_TEAM_HERMES_KEY=${OC_TEAM_HERMES_KEY:-}
-    - OC_INFORMATION_HERMES_URL=http://information-hermes:8646
-    - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:-}
-    - OC_NOTEBOOK_HERMES_URL=http://notebook-hermes:8647
-    - OC_NOTEBOOK_HERMES_KEY=${OC_NOTEBOOK_HERMES_KEY:-}
+    - OC_RESIDENT_REPORTED_PROVIDERS_JSON=${OC_RESIDENT_REPORTED_PROVIDERS_JSON:-[]}
     - OC_SPEECH_PROVIDER=${OC_SPEECH_PROVIDER:-}
     - OC_SPEECH_OPENAI_API_KEY=${OC_SPEECH_OPENAI_API_KEY:-}
     - OC_SPEECH_OPENAI_BASE_URL=${OC_SPEECH_OPENAI_BASE_URL:-https://api.openai.com}
@@ -91,7 +80,6 @@ services:
     - ./oc_app:/one-creator/oc_app:ro
     - ./automation:/one-creator/automation:ro
     - ./hands:/one-creator/hands:ro
-    - ./hermes:/one-creator/hermes:ro
     - ./distribution:/one-creator/distribution:ro
     - ./storage:/one-creator/storage:ro
     - ./substrate:/one-creator/substrate:ro
@@ -114,14 +102,12 @@ services:
     depends_on:
       omnigent-server:
         condition: service_healthy
-      hermes-provider:
-        condition: service_healthy
       oc-prefect:
         condition: service_healthy
       oc-kanboard:
         condition: service_healthy
     networks:
-    - hermes-net
+    - oc-runtime-net
 
   information-delivery-worker:
     build:
@@ -144,7 +130,6 @@ services:
     volumes:
     - ./oc_app:/one-creator/oc_app:ro
     - ./hands:/one-creator/hands:ro
-    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
@@ -153,7 +138,7 @@ services:
       oc-app:
         condition: service_healthy
     networks:
-    - hermes-net
+    - oc-runtime-net
 
   oc-architecture:
     build:
@@ -185,7 +170,6 @@ services:
     - ./docs:/one-creator/docs:ro
     - ./.gen:/one-creator/.gen:ro
     - ./hands:/one-creator/hands:ro
-    - ./hermes:/one-creator/hermes:ro
     - ./storage:/one-creator/storage:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage:ro
@@ -203,4 +187,4 @@ services:
       start_period: 5s
     restart: unless-stopped
     networks:
-    - hermes-net
+    - oc-runtime-net

@@ -1,4 +1,4 @@
-import type { AcquisitionResult, AcquisitionSourcesResult, AcquisitionSummary, TeamAssistantDescriptor, TeamAssistantRun, TeamAssistantSession } from "@oc/contract/team-acquisition";
+import type { AcquisitionResult, AcquisitionSourcesResult, AcquisitionSummary } from "@oc/contract/team-acquisition";
 import { apiClient } from "./api-client";
 
 const root = "/team/ops/";
@@ -28,9 +28,4 @@ export const acquisitionApi = {
   stage: (task_id: string, candidate_id: string, component_id = "") => post("acquisition/stage", { task_id, candidate_id, component_id }),
   check: (task_id: string, candidate_id: string) => post("acquisition/check", { task_id, candidate_id }),
   promote: (task_id: string, candidate_id: string, name: string, body: string, evidence: string) => post("acquisition/promote", { task_id, candidate_id, name, body, evidence }),
-  assistantStatus: (signal?: AbortSignal) => apiClient.get<{ assistant: TeamAssistantDescriptor }>(root + "assistant/status", signal),
-  assistantSession: (task_id: string, signal?: AbortSignal) => apiClient.get<{ session: TeamAssistantSession | null }>(root + "assistant/session?task_id=" + encodeURIComponent(task_id), signal),
-  assistantTurn: (task_id: string, message: string) => apiClient.request<TeamAssistantRun>(root + "assistant/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ task_id, message }) }),
-  assistantRun: (task_id: string, run_id: string, signal?: AbortSignal) => apiClient.get<{ run: TeamAssistantRun }>(root + "assistant/run?task_id=" + encodeURIComponent(task_id) + "&run_id=" + encodeURIComponent(run_id), signal),
-  assistantControl: (body: Record<string, string>) => apiClient.request<{ run: TeamAssistantRun }>(root + "assistant/control", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
 };

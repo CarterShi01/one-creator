@@ -15,6 +15,14 @@ RUN python -m pip install \
       --prefix=/opt/python \
       --requirement /tmp/requirements.lock
 
+FROM ${PYTHON_IMAGE} AS product-source
+ARG CONTEXTURE_SOURCE=vendor/contexture
+WORKDIR /selector
+COPY deployment/product_sources.py deployment/product-source-manifest.json ./
+RUN --mount=type=bind,source=.,target=/src,readonly \
+            python product_sources.py --root /src --payload oc-app --destination /product \
+                  --contexture-source /src/${CONTEXTURE_SOURCE}/contexture
+
 FROM ${PYTHON_IMAGE} AS runtime
 ARG CONTEXTURE_SOURCE=vendor/contexture
 ARG SOURCE_REVISION=unknown
@@ -39,18 +47,7 @@ WORKDIR /opt/contextoctopus
 
 # Reviewed OC-owned runtime roots.  No repository bind mount and no Hermes,
 # Prefect, Omnigent SDK or SkillOpt SDK source enters this artifact.
-COPY oc_app ./oc_app
-COPY automation ./automation
-COPY hands ./hands
-COPY storage ./storage
-COPY substrate ./substrate
-COPY deployment/__init__.py ./deployment/__init__.py
-COPY deployment/*.py ./deployment/
-COPY distribution/__init__.py ./distribution/__init__.py
-COPY distribution/bundle ./distribution/bundle
-COPY distribution/cli ./distribution/cli
-COPY docs/reference/team-sources/sources.yaml ./docs/reference/team-sources/sources.yaml
-COPY ${CONTEXTURE_SOURCE}/contexture ./contexture
+COPY --from=product-source /product/ ./
 
 RUN addgroup --gid 10001 contextoctopus \
  && adduser --uid 10001 --gid 10001 --disabled-password --gecos "" contextoctopus \

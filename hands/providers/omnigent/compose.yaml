@@ -18,7 +18,7 @@ services:
       start_period: 10s
     restart: unless-stopped
     networks:
-    - hermes-net
+    - oc-runtime-net
   omnigent-server:
     image: one-creator/omnigent-server:oc-runtime
     build:
@@ -74,4 +74,4 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-    - hermes-net
+    - oc-runtime-net

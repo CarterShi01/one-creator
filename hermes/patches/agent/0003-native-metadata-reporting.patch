@@ -1,0 +1,15 @@
+diff --git a/gateway/platforms/api_server_runs.py b/gateway/platforms/api_server_runs.py
+--- a/gateway/platforms/api_server_runs.py
++++ b/gateway/platforms/api_server_runs.py
+@@ -139,1 +139,7 @@ def _set_run_status(
++    if os.environ.get("HERMES_NATIVE_REPORT_STATE"):
++        try:
++            from hermes.native_reporting import observe
++            observe(current)
++        except Exception:
++            logger.warning("Native metadata reporting unavailable; no transcript sent")
+     return current
+
+ 
+
+ 

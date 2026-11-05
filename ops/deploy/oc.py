@@ -409,7 +409,9 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
         invalid_credentials.append(
             "OC_MESSAGE_RECIPIENT_REF -> canonical principal:// reference"
         )
-    team_token = values.get("OC_TEAM_TOKEN", "")
+    # Legacy mock credentials in a reused host env are not core dependencies.
+    # Only validate such a grant when an explicit consuming plan requires it.
+    team_token = values.get("OC_TEAM_TOKEN", "") if "OC_TEAM_TOKEN" in required else ""
     if team_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -429,7 +431,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             or "team.optimize" not in permissions
         ):
             invalid_credentials.append("OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant")
-    cron_token = values.get("OC_CRON_TOKEN", "")
+    cron_token = values.get("OC_CRON_TOKEN", "") if "OC_CRON_TOKEN" in required else ""
     if cron_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -444,7 +446,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
                 or not isinstance(scopes, list) or "oc:mcp" not in scopes
                 or not isinstance(permissions, list) or "team.optimize" not in permissions):
             invalid_credentials.append("OC_CRON_TOKEN -> OC_APP_TOKENS_JSON Cron Hand grant")
-    notebook_token = values.get("OC_NOTEBOOK_TOKEN", "")
+    notebook_token = values.get("OC_NOTEBOOK_TOKEN", "") if "OC_NOTEBOOK_TOKEN" in required else ""
     if notebook_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -461,7 +463,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             invalid_credentials.append(
                 "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant"
             )
-    information_token = values.get("OC_INFORMATION_TOKEN", "")
+    information_token = values.get("OC_INFORMATION_TOKEN", "") if "OC_INFORMATION_TOKEN" in required else ""
     if information_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -482,7 +484,7 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
             invalid_credentials.append(
                 "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant"
             )
-    producer_token = values.get("OC_MESSAGE_PRODUCER_TOKEN", "")
+    producer_token = values.get("OC_MESSAGE_PRODUCER_TOKEN", "") if "OC_MESSAGE_PRODUCER_TOKEN" in required else ""
     if producer_token:
         try:
             token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
@@ -893,27 +895,7 @@ def _prepare_managed_paths(plan: Plan, env_file: Path) -> list[dict]:
 
 
 def _reconcile_cron_schedules(plan: Plan, env_file: Path) -> dict:
-    projects = {project.id: project for project in plan.projects}
-    project = projects.get("one-creator")
-    if project is None:
-        raise DeployError("cron-schedules hook requires one-creator project")
-    _run([
-        *_compose_prefix(project, env_file), "exec", "-T",
-        "--user", f"{os.getuid()}:{os.getgid()}", "cron-hermes",
-        "/opt/hermes/.venv/bin/python",
-        "/one-creator/hermes/instances/cron/system_jobs/reconcile.py",
-    ])
-    _run([
-        *_compose_prefix(project, env_file), "exec", "-T", "oc-app",
-        "python", "-m", "oc_app.modules.schedule.adapters.adopt_system_jobs",
-        "--database", "/var/lib/one-creator/storage/state/oc.db",
-    ])
-    _run([
-        *_compose_prefix(project, env_file), "exec", "-T", "hermes-agent",
-        "/opt/hermes/.venv/bin/python",
-        "/one-creator/hermes/instances/cron/retire_conversation_jobs.py",
-    ])
-    return {"hook": "cron-schedules", "ok": True}
+    raise DeployError("Legacy Hermes migration disabled in core; use independent mock owner commands")
 
 
 def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
@@ -933,10 +915,7 @@ def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
-BASE_BUILD_IMAGES = (
-    "one-creator/hermes-agent:base",
-    "one-creator/hermes-webui:base",
-)
+BASE_BUILD_IMAGES = ()
 
 
 def _replacement_mode(plan: Plan) -> dict:
@@ -1342,8 +1321,6 @@ def apply_images(
         force_recreate=force_recreate,
     ))
     evidence.extend(_verify_targets(plan, env_file, targets))
-    if "cron-hermes" in targets.get("one-creator", ()):
-        evidence.append(_reconcile_cron_schedules(plan, env_file))
     return _write_receipt(
         plan, evidence, _image_evidence(plan, env_file, selected_images),
         targets=targets, selected_images=selected_images,
@@ -1365,10 +1342,7 @@ def apply_all(plan: Plan, env_file: Path, wait_seconds: int) -> Path:
     evidence = _prepare_managed_paths(plan, env_file)
     evidence.extend(_replace_before_build(plan, env_file))
 
-    agent = locks["hermes-agent"]
-    webui = locks["hermes-webui"]
-    _run(["docker", "build", "-t", "one-creator/hermes-agent:base", str(source_manager.materialize(agent))])
-    _run(["docker", "build", "-t", "one-creator/hermes-webui:base", str(source_manager.materialize(webui))])
+    # External mock source builds have no core apply hook.
     if "happy-relay" in plan.features:
         happy = locks["happy"]
         happy_source = source_manager.materialize(happy)

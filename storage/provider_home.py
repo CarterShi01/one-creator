@@ -22,6 +22,9 @@ from typing import Any
 
 from .api import StorageCatalog
 
+# Dedicated legacy migration contract, excluded from the product payload.
+PROVIDER_HERMES_SCOPE = "provider-hermes"
+
 
 _EXCLUDED_TOP_LEVEL = {
     # OC authority is migrated by memory-work / oc-core.
