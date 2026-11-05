@@ -1,7 +1,7 @@
 ---
 doc: research-index
 title: "docs/research/ — 深度背景层(调研快照 + 设计深挖)· 非现行真相源"
-last_reconciled: "2026-08-11"
+last_reconciled: "2026-11-05"
 adrs: ["0027"]
 ---
 
@@ -27,6 +27,7 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 - [`hermes-team-playbook.md`](hermes-team-playbook.md) — monge-ai 天团落地 step-by-step 配方(oh-my-hermes 改造)。
 
 ### Agent 协作 / 执行内核调研
+- [`oc-commercial-core-capability-and-slimming-research-2026-11-05.md`](oc-commercial-core-capability-and-slimming-research-2026-11-05.md) — 面向商业化终局的大瘦身调研：把 OC 定位为“业务事实 + Agent 外环控制大脑”，按 v3.0.0 自动化实证和四组件商业路线区分不可删的产品能力与可替换框架；给出 Hermes/AgentGateway/OpenViking/Kanboard/Prefect/Omnigent 等裁决、Agent Pull 控制合同、迁移顺序和发布门（2026-11-05，待 ADR）。
 - [`agent-neutral-kanban-initial-research.md`](agent-neutral-kanban-initial-research.md) — Hermes/CC/Codex/Runner 平级目标的现状审计、Hermes Kanban 代码量、薄壳边界与 Veritas Kanban / Backlog.md 等开源候选初筛（2026-08-10 初步档案，未形成迁移决策）。
 - [`agent-neutral-kanban-selection.md`](agent-neutral-kanban-selection.md) — **接续上篇**：补齐 13 个候选的 star/活跃度/维护者集中度实测，把判据从"谁的运行内核最全"改成"谁的边界物最好"（按使命推导），指出上篇一处代价高估（`oc.db` 的 `work_lease` 已在生产）与两处判据不一致 → **建议 Backlog.md + `oc.db` 定序，反转上篇的 Veritas 首选**（2026-08-10，待 ADR）。
 - [`workitem-context-layer-redesign.md`](workitem-context-layer-redesign.md) — 📐 **设计深挖**：把选型的新变量（Backlog.md 的 SECTION 定界符）带回上下文分层本身，重画三层（项目长期文档 / WorkItem 内通信 / 项目上浮记忆）并**从零重设计第 2 层**——按「边」切不按「文种」切，四条边 = 一张卡的四个 SECTION，`spec`/`plan`/`tasks` 三个文种判死、`report` 拆两半；新机制 `FINDING` 沿 DAG 编译成下游 `INHERITED`；关单 = 层 2 → 层 1/层 3 的分流器（2026-08-11，待 ADR；实施见 [`briefs/workitem-context-layer-redesign-spec-and-plan.md`](../briefs/workitem-context-layer-redesign-spec-and-plan.md)）。
