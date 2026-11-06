@@ -3,10 +3,8 @@
   "entries": [
     {"path":"oc_app/modules/distribution/adapters/capability_manifest.py","line":65,"rule":"literal-storage-root","fingerprint":"sha256:4abd6eba8c2b53dd","owner":"distribution","reason":"The deterministic manifest compiler uses a fresh disposable root and never opens production storage."},
     {"path":"tools/architecture/generate_mcp_role_map.py","line":58,"rule":"literal-storage-root","fingerprint":"sha256:4abd6eba8c2b53dd","owner":"architecture","reason":"The deterministic role-map compiler uses a fresh disposable root and never opens production storage."},
-    {"path":"tools/release-cockpit.sh","line":146,"rule":"literal-storage-root","fingerprint":"sha256:f1cb565509ca0f26","owner":"distribution-release","reason":"The release operator must provide the configured authority root before deployment."},
-    {"path":"tools/release-cockpit.sh","line":167,"rule":"literal-storage-root","fingerprint":"sha256:63a92a1719dde30d","owner":"distribution-release","reason":"Offline verification receives a fresh disposable root instead of production storage."},
-    {"path":"tools/release-cockpit.sh","line":181,"rule":"literal-storage-root","fingerprint":"sha256:ce215fc7094be93b","owner":"distribution-release","reason":"The offline gate reuses only the disposable verification root initialized immediately above."},
-    {"path":"tools/release-cockpit.sh","line":194,"rule":"literal-storage-root","fingerprint":"sha256:0053f9efdb195b76","owner":"distribution-release","reason":"The release process normalizes the already-required operator-selected authority root."},
-    {"path":"tools/release-cockpit.sh","line":209,"rule":"literal-storage-root","fingerprint":"sha256:ca4cda9ffd812932","owner":"distribution-release","reason":"The release subprocess receives the already validated authority root; it does not invent a child authority."}
+    {"path":"tools/release-cockpit.sh","line":157,"rule":"literal-storage-root","fingerprint":"sha256:f1cb565509ca0f26","owner":"distribution-release","reason":"The release operator must provide the configured authority root before deployment."},
+    {"path":"tools/release-cockpit.sh","line":178,"rule":"literal-storage-root","fingerprint":"sha256:63a92a1719dde30d","owner":"distribution-release","reason":"Offline verification receives a fresh disposable root instead of production storage."},
+    {"path":"tools/release-cockpit.sh","line":191,"rule":"literal-storage-root","fingerprint":"sha256:ce215fc7094be93b","owner":"distribution-release","reason":"The offline gate reuses only the disposable verification root initialized immediately above."}
   ]
 }

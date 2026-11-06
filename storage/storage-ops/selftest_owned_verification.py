@@ -17,7 +17,9 @@ class VerificationTests(unittest.TestCase):
         # Project Resource now owns the former Desk/Context content paths; the
         # three retired compatibility checks must not remain in the manifest.
         self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 7)
-        self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 17)
+        # Hermes-owned Team runtime/profile checks left the Core acceptance
+        # manifest; the remaining 15 cases cover OC Team facts and usage only.
+        self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 15)
         self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 50)
         for name in runner.CONTENT_CHECKS:
             self.assertIn("OpenViking/content", cases[("-m", name)])
