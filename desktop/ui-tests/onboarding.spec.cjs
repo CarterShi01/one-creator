@@ -228,3 +228,36 @@ test("installation blockers are resolved before asking for local configuration s
     await expect(page.locator("#create-submit")).toBeDisabled();
   } finally { await app.close(); }
 });
+
+for (const fail of [false, true]) {
+  test(`uninstall preparation ${fail ? "retains failed authority and does not claim safety" : "confirms removal while preserving data"}`, async ({}, info) => {
+    const env = {
+      ...process.env, OC_DESKTOP_TEST: "1",
+      OC_DESKTOP_TEST_STATE: info.outputPath("uninstall-state"),
+      OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
+      OC_DESKTOP_FIXTURE_UNINSTALL_FAIL: fail ? "1" : "0",
+    };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+    try {
+      const page = await app.firstWindow();
+      await expect(page.locator("#choose-join")).toBeVisible();
+      await page.locator("#choose-join").click();
+      await page.locator("#endpoint").fill("https://oc.example");
+      await page.locator("#join-consent").check();
+      await page.getByRole("button", { name: "检查并连接", exact: true }).click();
+      await expect(page.locator("#phase")).toHaveText("需要完成授权");
+      await page.getByText("卸载前准备", { exact: true }).click();
+      await page.locator("#uninstall-consent").check();
+      await page.locator("#prepare-uninstall").click();
+      if (fail) {
+        await expect(page.locator("#feedback")).toContainText("卸载准备未完成");
+        await expect(page.locator("#configured")).toBeVisible();
+        await expect(page.locator("#feedback")).not.toContainText("可以关闭 OC");
+      } else {
+        await expect(page.locator("#feedback")).toContainText("卸载准备已完成，数据已保留");
+        await expect(page.locator("#first-run")).toBeVisible();
+      }
+    } finally { await app.close(); }
+  });
+}

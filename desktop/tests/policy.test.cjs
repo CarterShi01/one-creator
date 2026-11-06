@@ -4,6 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { endpoint, externalUrl, request, trustedSender, productState } = require("../lib/policy.cjs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 test("OC endpoints require HTTPS remotely and never accept embedded credentials", () => {
   for (const value of ["https://oc.example", "https://oc.example:8443/", "http://127.0.0.1:8787", "http://localhost:8787", "http://[::1]:8787"]) {
@@ -40,11 +41,21 @@ test("closed action set and explicit mutation consent", () => {
 });
 
 test("only the exact local main frame gets product IPC", () => {
-  const contents = { mainFrame: { url: "file:///trusted/index.html" } };
+  const contents = { mainFrame: { url: pathToFileURL(path.resolve("trusted", "index.html")).href } };
   assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, contents.mainFrame.url), true);
   assert.equal(trustedSender({ sender: contents, senderFrame: { url: contents.mainFrame.url } }, contents, contents.mainFrame.url), false);
   assert.equal(trustedSender({ sender: {}, senderFrame: contents.mainFrame }, contents, contents.mainFrame.url), false);
   assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, "https://oc.example"), false);
+});
+
+test("unreserved file URL escaping in 8.3 or tilde installation paths does not reject the trusted page", () => {
+  const document = pathToFileURL(path.resolve("RUNNER~1", "OC", "ui", "index.html")).href;
+  const contents = { mainFrame: { url: document.replaceAll("%7E", "~").replaceAll("%7e", "~") } };
+  assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, document), true);
+  for (const suffix of ["?command=stop", "#native", "/elsewhere"]) {
+    contents.mainFrame.url = document + suffix;
+    assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, document), false);
+  }
 });
 
 test("local explicit state selection isolates packaged lifecycle checks without changing defaults", () => {

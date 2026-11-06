@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const { fileURLToPath } = require("node:url");
 const ACTIONS = new Set([
   "status", "doctor", "create", "join", "start", "stop", "disconnect",
   "connect-agent", "enable-execution", "disable-execution",
@@ -56,9 +57,18 @@ function request(value) {
 }
 
 function trustedSender(event, contents, documentUrl) {
-  return event.sender === contents
-    && event.senderFrame === contents.mainFrame
-    && event.senderFrame?.url === documentUrl;
+  if (event.sender !== contents || event.senderFrame !== contents.mainFrame) return false;
+  try {
+    const actual = new URL(event.senderFrame.url);
+    const expected = new URL(documentUrl);
+    if (actual.protocol !== "file:" || expected.protocol !== "file:"
+        || actual.search || actual.hash || expected.search || expected.hash) return false;
+    const actualPath = path.normalize(fileURLToPath(actual));
+    const expectedPath = path.normalize(fileURLToPath(expected));
+    return process.platform === "win32"
+      ? actualPath.toLowerCase() === expectedPath.toLowerCase()
+      : actualPath === expectedPath;
+  } catch { return false; }
 }
 
 function productState(argv, home) {

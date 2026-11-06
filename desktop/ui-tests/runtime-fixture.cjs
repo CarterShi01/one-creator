@@ -18,6 +18,23 @@ process.stdin.on("end", () => {
   let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8"))
     : { mode: null, endpoint: null, phase: "unconfigured", history: [] };
   state.history.push(request.action);
+  if (request.action === "prepare-uninstall") {
+    if (process.env.OC_DESKTOP_FIXTURE_UNINSTALL_FAIL === "1") {
+      process.stdout.write(JSON.stringify({ ok: false, error: {
+        code: "revocation_unconfirmed", message: "撤销尚未确认，卸载准备未完成。",
+      } }));
+      process.exitCode = 1;
+      return;
+    }
+    const previousMode = state.mode;
+    state = { mode: null, endpoint: null, phase: "unconfigured", history: state.history };
+    fs.writeFileSync(file, JSON.stringify(state));
+    process.stdout.write(JSON.stringify({ ok: true, result: {
+      prepared: true, safeToUninstall: true, dataPreserved: true,
+      authority: "revoked", previousMode, state,
+    } }));
+    return;
+  }
   if (request.action === "doctor") {
     const ready = process.env.OC_DESKTOP_FIXTURE_DOCTOR_FAIL !== "1";
     process.stdout.write(JSON.stringify({
