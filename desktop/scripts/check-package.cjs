@@ -19,7 +19,16 @@ if (!fs.existsSync(runtime)) throw new Error("Bundled runtime is missing; build 
 const stateRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "oc-package-check-")));
 try {
   const closure = spawnSync(runtime, ["--check-bundle"], { encoding: "utf8", timeout: 30000, windowsHide: true });
-  if (closure.error || closure.status !== 0) throw new Error("Frozen native dependency/resource validation failed.");
+  if (closure.error || closure.status !== 0) {
+    // This command is state-free and contains no credentials or user input.
+    const detail = [
+      closure.error?.code || "",
+      `exit=${closure.status}, signal=${closure.signal}`,
+      (closure.stdout || "").slice(0, 4000),
+      (closure.stderr || "").slice(0, 4000),
+    ].filter(Boolean).join("\n");
+    throw new Error(`Frozen native dependency/resource validation failed:\n${detail}`);
+  }
   const checked = JSON.parse(closure.stdout);
   if (checked.ok !== true || checked.result.frozen !== true || checked.result.bridgeResourcesChecked !== true) {
     throw new Error("Frozen dependency check did not validate the actual packaged resources.");
