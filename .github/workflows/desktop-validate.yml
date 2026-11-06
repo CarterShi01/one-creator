@@ -56,8 +56,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install build dependencies
+        env:
+          OPENSSL_STATIC: "1"
         run: |
-          python -m pip install -r desktop/requirements-build.txt
+          python -m pip install --no-cache-dir -r desktop/requirements-build.txt
           npm ci --prefix desktop --no-audit --no-fund
       - name: Runtime and orchestration invariants
         run: |

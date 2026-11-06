@@ -78,7 +78,7 @@ macOS:
 
 ```sh
 python3 -m venv desktop/.venv
-desktop/.venv/bin/python -m pip install -r desktop/requirements-build.txt
+OPENSSL_STATIC=1 desktop/.venv/bin/python -m pip install -r desktop/requirements-build.txt
 npm --prefix desktop run build
 npm --prefix desktop run dist:check
 npm --prefix desktop run dist
@@ -92,6 +92,10 @@ Artifacts are under `desktop/dist`; the native facade is under
 `dist:check` executes the frozen dependency/resource closure and reads the
 packaged OC icon through Electron; it does not merely check that files exist.
 These checks use isolated temporary state, not the user's installed OC.
+On Intel macOS, if `cryptography` must build from source, keep
+`OPENSSL_STATIC=1`: dynamically linking it to Homebrew OpenSSL can collide with
+CPython's separately bundled `libssl.3.dylib`. The frozen self-check validates
+the real cryptographic binding rather than accepting a successful compilation.
 
 The native facade also supports headless product operations using the same
 stdin JSON protocol as the desktop. It is not a second branded machine app.
