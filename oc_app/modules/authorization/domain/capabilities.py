@@ -13,9 +13,10 @@ from dataclasses import dataclass
 from .errors import AuthorizationError
 
 
-CATALOG_VERSION = 2
+CATALOG_VERSION = 3
 FULL_COLLABORATOR = "full-collaborator"
 ACCOUNT_MANAGE = "account.manage"
+RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +38,6 @@ class CapabilityDefinition:
 
 
 CAPABILITIES = (
-    CapabilityDefinition("assistant.use", "助理", "提问并控制助理运行，包括批准、澄清和停止。"),
     CapabilityDefinition("schedule.manage", "定时任务", "查看、创建、修改、暂停和立即运行定时任务。"),
     CapabilityDefinition("automation.manage", "自动执行", "管理自动执行 Runner、策略和人工接管。", "elevated"),
     CapabilityDefinition("runtime.workbench", "执行台", "进入并控制团队执行现场。", "elevated"),
@@ -68,6 +68,8 @@ def normalize_overrides(value: object) -> tuple[tuple[str, bool], ...]:
         capability_id = str(raw_id or "").strip()
         if capability_id == ACCOUNT_MANAGE:
             raise AuthorizationError("account_manage_is_role_derived")
+        if capability_id in RETIRED_CAPABILITY_IDS:
+            continue
         if capability_id not in CAPABILITY_IDS:
             raise AuthorizationError(f"unknown_capability:{capability_id}")
         if type(enabled) is not bool:
@@ -119,6 +121,7 @@ __all__ = [
     "CATALOG_VERSION",
     "FULL_COLLABORATOR",
     "PROFILE_DEFAULTS",
+    "RETIRED_CAPABILITY_IDS",
     "CapabilityDefinition",
     "catalog_projection",
     "effective_capabilities",

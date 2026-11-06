@@ -15,8 +15,11 @@ import this tree (verified in a relocated Hermes-only process).
 
 Retired files retain their source with a `.py.archived` suffix. In addition to the
 eight earlier Storage/Team/Schedule files, this now includes the old OC-side
-Assistant application, HTTP adapter and Session-binding repository. Core keeps
+Assistant application, HTTP adapter, Session-binding repository and the now-unused
+Assistant speech HTTP/module/Panel relay. Core keeps
 only the append-only `assistant.v1` schema so upgrades do not rewrite migration history.
+The browser speech controls and client are retained under `hermes/ui/legacy/web` as
+text-only evidence; no `OC_SPEECH_*` model secret or route remains in Core assembly.
 The earlier archived set covers:
 Storage paths/provider_home, storage-ops migrate_provider/backup_snapshot and
 their two selftests, Team hermes_usage, and Schedule adopt_system_jobs.

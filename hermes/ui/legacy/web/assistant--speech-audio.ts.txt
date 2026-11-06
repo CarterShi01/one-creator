@@ -1,3 +1,4 @@
+// Archived Hermes-native Assistant audio normalization; not compiled into OC Core.
 const TRANSCRIPTION_SAMPLE_RATE = 16_000;
 
 function writeAscii(view: DataView, offset: number, value: string): void {

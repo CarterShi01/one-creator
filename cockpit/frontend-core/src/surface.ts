@@ -17,7 +17,7 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["chat.conversation", "F5-dense-operations", ["v", "assistant_target"]],
+  ["chat.conversation", "F5-dense-operations", ["v", "provider_target"]],
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],

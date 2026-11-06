@@ -1,4 +1,4 @@
-"""Transport-neutral speech capability with a replaceable provider."""
+"""Archived Hermes Assistant speech service; not loaded by OC Core."""
 
 from __future__ import annotations
 

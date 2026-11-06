@@ -35,8 +35,11 @@ async def check() -> None:
             assert mine["account"]["effective_permissions"][-1] == "team.optimize"
             assert "account.manage" in mine["account"]["effective_permissions"]
             catalog = await api.invoke_read_only("account/permission-catalog")
-            assert catalog["catalog"]["version"] == 2
-            assert len(catalog["catalog"]["permissions"]) == 9
+            assert catalog["catalog"]["version"] == 3
+            assert len(catalog["catalog"]["permissions"]) == 8
+            assert "assistant.use" not in {
+                item["id"] for item in catalog["catalog"]["permissions"]
+            }
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
             assert epoch["epoch"] == 1
             invited = await api.invoke("account/invite-identity-account", {
@@ -54,13 +57,13 @@ async def check() -> None:
                 {
                     "user_id": "li-hua",
                     "permission_profile": "full-collaborator",
-                    "permission_overrides": {"assistant.use": False},
+                    "permission_overrides": {"automation.manage": False},
                     "expected_revision": 1,
                 },
             )
             assert changed["ok"] and changed["changed"]
             assert changed["user"]["permission_revision"] == 2
-            assert "assistant.use" not in changed["user"]["effective_permissions"]
+            assert "automation.manage" not in changed["user"]["effective_permissions"]
             conflict = await api.invoke(
                 "account/set-account-permissions",
                 {

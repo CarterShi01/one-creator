@@ -27,6 +27,7 @@ related_to: ["0008", "0125", "0141", "0142", "0143", "0148"]
    - 只有 Hermes 实例消费；
    - 含 Hermes endpoint、credential、Home、镜像、容器、principal 或 Provider 特例；
    - 为旧 Assistant/Notebook/Information/Cron/Team Hermes 提供 relay、provision、migration 或 UI；
+   - 为旧 Assistant 会话提供语音录制、转写、合成、模型直连或 Panel relay；
    - 没有 Hermes 就不能通过 import、compile、startup、release 或 deployment。
 3. OC Core 只保留 provider-neutral 的业务对象与公共 Agent 合同。Agent 可主动调用 OC MCP/HTTP，报告
    registration、capability、heartbeat、desired/observed state、lease、command ack、result 和 evidence；
@@ -51,6 +52,10 @@ related_to: ["0008", "0125", "0141", "0142", "0143", "0148"]
 - Core Python/TypeScript 无 Hermes import、动态 import、source path、bundle signature 或专属路由。
 - Cockpit 不再注册 `assistant_session`、`notebook_session` 或 `notebook=agent`；Notebook 只把不透明业务上下文
   交给通用外部 Agent 观察面，不在 Core 内恢复或索引 provider-private Session。
+- Core 不再编译旧 `surfaces/assistant`、Speech HTTP/Module、Panel speech relay 或 `OC_SPEECH_*` 模型配置；
+- Account/Authorization 不再公布或默认授予 `assistant.use`；旧数据中的同名 override 只作为无副作用的
+  迁移输入被忽略，不能重新激活 Assistant runtime；
+  仍有产品意义的 Provider 观察、Agent 自动化与 Information 连接分别归入各自中性产品域。
 - Core 生成 Compose、启动目录、owner matrix、deployed units、env、Distribution 和产品 tar/image 中
   Hermes 文件数为零；旧 Assistant routes 返回不存在，而不是 unavailable relay。
 - `hermes/` 自己的 source/layout、client、native instances、mock startup 和 integration tests 在不导入

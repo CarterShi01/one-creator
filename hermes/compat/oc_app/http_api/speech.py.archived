@@ -1,4 +1,4 @@
-"""Authenticated binary HTTP routes for speech input and output."""
+"""Archived Hermes Assistant speech HTTP routes; not loaded by OC Core."""
 
 from __future__ import annotations
 

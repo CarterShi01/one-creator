@@ -78,7 +78,9 @@ Lark B 面现已闭合。24 个官方工具冻结为 `info-interaction-officer` 
 
 Lark A 面也已用真实飞书群完成。LangBot 创建并绑定只含 `one-creator/oc-forward` 的无模型 transport pipeline；由于 LangBot 插件子进程清空继承环境，Information Hermes key 和目标群改由 Compose secret 文件注入。`MongoAI讨论群` 中带真实 `@OrgBot-v1` 的消息 `OC-FEISHU-E2E-20261013-E` 进入 Information，事件 `info_0fad994474fcf4c998fe3558` 依次经过 received、enriched、triaged、actioned、delivered；Outbox `delivery_901ae9c9a8a694b197269362` 发送 `OC-FEISHU-E2E-PASS-20261013-E`。飞书 API 回读确认回复的 `parent_id` 与 `root_id` 都等于原消息 `om_x100b63d4dd9208bcc25f1e7a6e89cc8`，不是另开消息冒充原线程。
 
-腾讯 TokenHub 真实音频能力随后在明确费用授权下完成开通：`hy-asr-3.0-preview` 与 `minimax-speech-2.8-turbo` 均显示运行中、按 Token 计费；新建的 `one-creator-speech` 专用 Key 只允许这两个服务，并限制为每日 100K tokens。服务端 capabilities 回读 provider、ASR/TTS model 与 voice 均正确。真实适配器先合成 54,708-byte MP3，再准确转写为“你好，这是一段阶段11语音验收测试。”；产品 HTTP 边界的首轮回放则发现共享 Host 把 MCP 专属 Content-Type 规则错误施加给二进制 API，导致 `audio/mpeg` 在到达 Speech route 前返回 400。现已把 JSON-only 校验限定为 `POST /mcp`，仍保留共享 Host/Origin 防护，并加入二进制 Host 回归。重启生产容器后的 `/v1/speech/synthesis → /v1/speech/transcriptions` 真实闭环返回 200：生成 51,828-byte MP3，并准确转写“你好，这是修复后的完整语音链路测试。”。
+历史验收曾为 Hermes Assistant 开通腾讯 TokenHub 音频能力并完成 `/v1/speech/synthesis → /v1/speech/transcriptions`
+真实闭环。该能力在 2026-11-06 随 Hermes 直接依赖闭包退出 Core；本段只保留历史证据，不再是当前部署要求，
+对应模型密钥、HTTP route、Panel relay 与浏览器控件均不得重新装配到 Core。
 
 Windows Edge 的 Founder `/m/chat` 已真实进入录音动作，但该远程桌面同时停止了 `AudioEndpointBuilder` 与 `Audiosrv`、未枚举出音频端点，当前用户也无权启动系统服务，因此浏览器正确失败且没有上传空音频；这不能算物理麦克风证据。该尝试还暴露原提示把权限、无设备和系统不可用统一显示成“无法启动麦克风”，现已按浏览器标准错误分类为权限、无设备、占用/系统音频和启动中断四类可执行提示，生产前端构建通过。阶段 11 当前只剩在具有真实麦克风的手机上完成采集、转写和播放体验验收，不能用合成音频回放或无音频端点的远程桌面冒充。
 

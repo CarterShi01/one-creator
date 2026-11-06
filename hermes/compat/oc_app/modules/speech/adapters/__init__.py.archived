@@ -1,5 +1,6 @@
 """Speech provider adapters and environment selection."""
 
+# Archived with the Hermes Assistant compatibility package.
 from __future__ import annotations
 
 import os

@@ -239,7 +239,7 @@ def _http_contract(directory: str) -> None:
             base + "/v1/account/accounts/permissions", method="POST", token=token,
             body={
                 "user_id": "member-b", "permission_profile": "full-collaborator",
-                "permission_overrides": {"assistant.use": False},
+                "permission_overrides": {"automation.manage": False},
             },
         )
         assert status == 422 and body["error"] == "expected_permission_revision_required"

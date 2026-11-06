@@ -19,7 +19,7 @@ test("mobile execution messages keep chat and expose only the validated human-wa
 
 test("desktop passes an opaque Message ref to the current chat without resolving a site", async () => {
   const today = await source("src/surfaces/today/today-surface.tsx");
-  assert.match(today, /assistantHref\("chat", undefined, selected\.message\.ref\)/);
+  assert.match(today, /providerObservationHref\(selected\.message\.ref\)/);
   assert.doesNotMatch(today, /startsWith\("session:\/\/"\)/);
   assert.doesNotMatch(today, /去现场|去任务\/检查配置/);
   assert.match(today, /去聊天/);

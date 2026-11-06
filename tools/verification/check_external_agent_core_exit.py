@@ -47,12 +47,32 @@ RETIRED_NATIVE_SESSION_SOURCES = (
     "cockpit/frontend-core/src/surface.ts",
     "cockpit/web-next/public/sw.js",
     "cockpit/web-next/src/surfaces/knowledge/knowledge-surface.tsx",
+    "cockpit/frontend-core/src/surface.ts",
     "cockpit/web-next/surfaces.yaml",
+    "cockpit/web-next/surfaces.yaml",
+)
+
+RETIRED_DIRECT_BINDING_SOURCES = (
+    "oc_app/bootstrap/services.py",
+    "oc_app/http_api/application.py",
+    "cockpit/panel/src/server.ts",
+    "cockpit/web-next/src/query/index.ts",
+    "cockpit/web-next/src/surfaces/index.ts",
+    "cockpit/web-next/src/app/shell/CockpitNextApplication.tsx",
+    "cockpit/web-next/src/surfaces/agent/provider-observation-surface.tsx",
+    "cockpit/web-next/src/surfaces/agent/provider-surface.tsx",
+    "cockpit/web-next/src/surfaces/knowledge/knowledge-surface.tsx",
+    "e2e/coverage-manifest.json",
 )
 
 FORBIDDEN_PATHS = (
     "oc_app/modules/assistant",
     "oc_app/http_api/assistant.py",
+    "oc_app/modules/speech",
+    "oc_app/http_api/speech.py",
+    "cockpit/panel/src/speech.ts",
+    "cockpit/web-next/src/query/speech.api.ts",
+    "cockpit/web-next/src/surfaces/assistant",
     "ops/deploy/provision_notebook.py",
     "ops/deploy/provision_information.py",
     "distribution/targets/hermes.yaml",
@@ -76,6 +96,11 @@ REQUIRED_EXTERNAL_ASSETS = (
     "hermes/profiles/info-interaction-officer.md",
     "hermes/profiles/notebook-editor.md",
     "hermes/compat/oc_app/http_api/assistant.py.archived",
+    "hermes/compat/oc_app/http_api/speech.py.archived",
+    "hermes/compat/oc_app/modules/speech/__init__.py.archived",
+    "hermes/compat/cockpit/panel/speech.ts.archived",
+    "hermes/ui/legacy/web/assistant--speech-controls.ts.txt",
+    "hermes/ui/legacy/web/query--speech.api.ts.txt",
     "hermes/compat/team/profiles/ambient_officer.py.archived",
     "hermes/compat/team/profiles/info_interaction_officer.py.archived",
     "hermes/compat/team/profiles/notebook_editor.py.archived",
@@ -95,6 +120,11 @@ DEDICATED = re.compile(
 )
 
 RETIRED_NATIVE_SESSION = re.compile(r"\b(?:assistant_session|notebook_session)\b|notebook=agent")
+RETIRED_DIRECT_BINDING = re.compile(
+    r"(?:oc_app\.modules\.speech|SpeechHttpApplication|relaySpeech|"
+    r"OC_SPEECH_[A-Z0-9_]+|/api/speech|/v1/speech|"
+    r"src/surfaces/assistant|M7AssistantSurface|assistantHref|assistant_target)"
+)
 
 
 def _python_imports(path: Path) -> list[str]:
@@ -146,6 +176,15 @@ def main() -> int:
         if match:
             errors.append(f"{relative}: retired Core-native Agent session route {match.group(0)!r}")
 
+    for relative in RETIRED_DIRECT_BINDING_SOURCES:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"missing active direct-binding source: {relative}")
+            continue
+        match = RETIRED_DIRECT_BINDING.search(path.read_text(encoding="utf-8"))
+        if match:
+            errors.append(f"{relative}: retired Hermes direct binding {match.group(0)!r}")
+
     for relative in FORBIDDEN_PATHS:
         if (ROOT / relative).exists():
             errors.append(f"retired Core path still exists: {relative}")
@@ -163,10 +202,28 @@ def main() -> int:
             if forbidden in text:
                 errors.append(f"{relative}: direct dependency retains Core binding {forbidden!r}")
 
+    account_permissions = (
+        ROOT / "oc_app/modules/account/domain/permissions.py"
+    ).read_text(encoding="utf-8")
+    authorization_capabilities = (
+        ROOT / "oc_app/modules/authorization/domain/capabilities.py"
+    ).read_text(encoding="utf-8")
+    if 'PermissionDefinition(\n        "assistant.use"' in account_permissions:
+        errors.append("Account still advertises the retired Assistant permission")
+    if 'CapabilityDefinition("assistant.use"' in authorization_capabilities:
+        errors.append("Authorization still advertises the retired Assistant capability")
+    if 'RETIRED_PERMISSION_IDS = frozenset({"assistant.use"})' not in account_permissions:
+        errors.append("Account lost the legacy Assistant permission no-op migration")
+    if 'RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})' not in authorization_capabilities:
+        errors.append("Authorization lost the legacy Assistant capability no-op migration")
+
     manifest = json.loads((ROOT / "deployment/product-source-manifest.json").read_text(encoding="utf-8"))
     if "hermes" not in manifest.get("no_mock_roots", []):
         errors.append("product source manifest no longer excludes the external Agent root")
-    required_legacy = {"oc_app/modules/assistant/**", "oc_app/http_api/assistant.py"}
+    required_legacy = {
+        "oc_app/modules/assistant/**", "oc_app/http_api/assistant.py",
+        "oc_app/modules/speech/**", "oc_app/http_api/speech.py",
+    }
     if not required_legacy.issubset(set(manifest.get("legacy_dedicated_names", []))):
         errors.append("product source manifest no longer rejects the retired Assistant facade")
 

@@ -22,7 +22,7 @@ def accounts() -> list[dict]:
         {
             "id": "bob", "role": "member", "status": "active",
             "permission_profile": "full-collaborator",
-            "permission_overrides": {"assistant.use": False},
+            "permission_overrides": {"automation.manage": False},
             "permission_revision": 3,
         },
         {
@@ -65,7 +65,7 @@ def check() -> None:
             "acme", "tenant://acme", "legacy@accounts.one-creator.local",
         ).role == "owner"
         bob = repository.assignment("acme", "bob")
-        assert bob.revision == 3 and "assistant.use" not in bob.effective()
+        assert bob.revision == 3 and "automation.manage" not in bob.effective()
         assert repository.access_revision("acme") == 1
 
         reordered = importer.plan(tenant_id="acme", accounts=list(reversed(accounts())), now=NOW)

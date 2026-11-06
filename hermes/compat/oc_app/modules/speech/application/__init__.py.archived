@@ -1,5 +1,6 @@
 """Speech use cases and provider port."""
 
+# Archived with the Hermes Assistant compatibility package.
 from ..api import (
     MAX_AUDIO_BYTES, MAX_SPEECH_TEXT, MEDIA_TYPES, SpeechAudio, SpeechError,
     SpeechNotConfigured, SpeechUpstreamError,

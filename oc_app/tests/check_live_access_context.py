@@ -22,7 +22,7 @@ class Authorization:
             tenant_id="acme",
             tenant_status="active",
             tenant_role="member",
-            capabilities=frozenset({"assistant.use"}),
+            capabilities=frozenset({"automation.manage"}),
             scope_grants=(ScopeGrant("project", "project://apollo", "viewer"),),
             membership_revision=9,
             permission_revision=3,
@@ -49,7 +49,7 @@ def check() -> None:
     assert caller.tenant_id == "acme"
     assert not caller.founder
     assert caller.allowed_projects == ("apollo",)
-    assert caller.permissions == frozenset({"assistant.use"})
+    assert caller.permissions == frozenset({"automation.manage"})
     assert caller.permission_revision == 3 and caller.access_revision == 9
     assert caller.access_context.account_epoch == 4
     assert caller.access_context.actor_type == "agent"

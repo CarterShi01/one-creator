@@ -57,7 +57,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       await checkpoint(page, testInfo, timeline, {
         case_id: "C003", step: "pending-member-permission-narrowed",
         visible: "邮箱待认领期间，成员权限仍由实例 Owner 管理",
-        authority: { user_id: "e2e-partner", permission: "assistant.use", enabled: false },
+        authority: { user_id: "e2e-partner", permission: "automation.manage", enabled: false },
         founder_review: "身份认证和实例授权是否保持清楚分工",
       });
     });

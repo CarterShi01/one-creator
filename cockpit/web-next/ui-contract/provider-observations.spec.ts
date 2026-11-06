@@ -37,11 +37,11 @@ test("unreachable reports are not confused with an empty Provider list and can r
 
 test("Notebook Provider deep link preserves its opaque context across refresh", async ({ page }) => {
   const context = "notebook://inbox/dp-review.md";
-  await page.goto(`/cockpit?v=chat&assistant_target=${encodeURIComponent(context)}`);
+  await page.goto(`/cockpit?v=chat&provider_target=${encodeURIComponent(context)}`);
   await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
   await expect(page.getByText(context, { exact: true })).toBeVisible();
   await page.reload();
-  expect(new URL(page.url()).searchParams.get("assistant_target")).toBe(context);
+  expect(new URL(page.url()).searchParams.get("provider_target")).toBe(context);
   await expect(page.getByText(context, { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "外部 Agent 能力", exact: true }).getByRole("textbox")).toHaveCount(0);
 });

@@ -10,7 +10,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
 import { ConnectionDiagnostics } from "./machine-onboarding";
-import { InformationConnections } from "../assistant/information-connections";
+import { InformationConnections } from "./information-connections";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });

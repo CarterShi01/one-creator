@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from oc_app.modules.authorization.domain.capabilities import ACCOUNT_MANAGE
+from oc_app.modules.authorization.domain.capabilities import (
+    ACCOUNT_MANAGE,
+    CAPABILITY_IDS,
+    CATALOG_VERSION,
+    RETIRED_CAPABILITY_IDS,
+    normalize_overrides,
+)
 from oc_app.modules.authorization.domain.errors import AuthorizationError
 from oc_app.modules.authorization.domain.model import (
     AccessContext,
@@ -15,6 +21,10 @@ from oc_app.modules.authorization.domain.policies import authorize
 
 
 def check() -> None:
+    assert CATALOG_VERSION == 3
+    assert "assistant.use" in RETIRED_CAPABILITY_IDS
+    assert "assistant.use" not in CAPABILITY_IDS
+    assert normalize_overrides({"assistant.use": False}) == ()
     tenant = ResourceScope.tenant("acme")
     instance_tenant = ResourceScope.tenant("1" * 32)
     assert instance_tenant.scope_ref == "tenant://" + "1" * 32
@@ -22,9 +32,9 @@ def check() -> None:
     project = ResourceScope.project("acme", "apollo")
     assert ResourceScope.project("acme", "algorithm_practice").scope_ref == \
         "project://algorithm_practice"
-    assignment = CapabilityAssignment("acme", "alice", overrides=(("assistant.use", False),))
+    assignment = CapabilityAssignment("acme", "alice", overrides=(("automation.manage", False),))
     capabilities = assignment.effective(tenant_role="owner")
-    assert ACCOUNT_MANAGE in capabilities and "assistant.use" not in capabilities
+    assert ACCOUNT_MANAGE in capabilities and "automation.manage" not in capabilities
 
     context = AccessContext(
         principal_id="alice",
@@ -41,7 +51,7 @@ def check() -> None:
     denied = authorize(context, AccessRequest(project, "update", "project.document"))
     assert not denied.allowed and denied.reason == "action_not_allowed"
     denied = authorize(context, AccessRequest(
-        project, "read", "assistant.run", required_capability="assistant.use",
+        project, "read", "assistant.run", required_capability="automation.manage",
     ))
     assert not denied.allowed and denied.reason == "capability_required"
     denied = authorize(context, AccessRequest(

@@ -1,4 +1,4 @@
-"""Speech authorization without coupling to any external Agent internals."""
+"""Archived Hermes Assistant speech authorization; not loaded by OC Core."""
 
 from dataclasses import dataclass
 

@@ -1,4 +1,4 @@
-/** Authenticated, bounded binary relay for OC App speech endpoints. */
+/** Archived Hermes Assistant speech relay; not compiled into OC Core Panel. */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Principal } from "./principal.js";
