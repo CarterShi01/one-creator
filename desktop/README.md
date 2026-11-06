@@ -38,6 +38,7 @@ Design and acceptance:
 - [Executed evidence and remaining release gates](../docs/evidence/2026-11-06-unified-oc-desktop.md)
 - [Desktop-first acquisition and account design](../docs/briefs/oc-desktop-first-entry-product-design.md)
 - [Phase 2 implementation](../docs/briefs/oc-desktop-first-entry-implementation.md)
+- [Phase 2 executed evidence and external release blocker](../docs/evidence/2026-11-06-desktop-first-entry.md)
 
 ## Account and browser access
 

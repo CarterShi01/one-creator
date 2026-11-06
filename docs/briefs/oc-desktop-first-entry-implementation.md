@@ -3,6 +3,11 @@
 Date: 2026-11-06
 Product contract: [desktop-first design](oc-desktop-first-entry-product-design.md).
 
+Executed outcome: [acceptance evidence and current release blocker](../evidence/2026-11-06-desktop-first-entry.md).
+The cross-platform preview baseline passed all five CI jobs. Later refinements
+pass local Windows/browser acceptance, but final-source Mac revalidation and
+second-phase merge/publication are blocked by GitHub account-level billing.
+
 ## Ordered delivery
 
 1. Merge the validated desktop branch into current remote master, retaining
