@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
   "product": "OC",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
-    "Desktop-first account and machine entry; one OC application to establish here or join an existing OC.",
+    "Desktop-first account and machine entry, including account sign-in before creating a Brain.",
+    "Mac ZIPs use current application resources and byte-identical native runtimes from the hardware-validated baseline.",
     "Unsigned developer preview. Not a stable release; operating-system security warnings are expected.",
     "Account sign-in, private Workspace access, and permission to execute are separate steps."
   ],
@@ -13,28 +14,28 @@
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.2.0-win-x64.exe",
-      "size": 122551088,
-      "sha256": "90c6e17baffc0d1e460dcd319e78b99dd3d5b777520bf71a5d77125be765bec4",
+      "filename": "OC-0.2.1-win-x64.exe",
+      "size": 123317233,
+      "sha256": "a71ce94408b6287de4e2901a47ed8b699e577c43a7bed975541409ffd15a3808",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned"
     },
     {
       "platform": "macos",
       "arch": "arm64",
-      "filename": "OC-0.2.0-mac-arm64.dmg",
-      "size": 135534527,
-      "sha256": "79e6369869e99da7768617cfddfab811fe7813537f7b1279c2088036839bae0d",
-      "contentType": "application/x-apple-diskimage",
+      "filename": "OC-0.2.1-mac-arm64.zip",
+      "size": 131166035,
+      "sha256": "2849a875d295f95083387a3e8d9ef8e64dd00825f84280f38e281dcf2613b343",
+      "contentType": "application/zip",
       "signing": "unsigned"
     },
     {
       "platform": "macos",
       "arch": "x64",
-      "filename": "OC-0.2.0-mac-x64.dmg",
-      "size": 140155085,
-      "sha256": "ec2ce6c146cfbd9c58a05362ada440df46436e4409004e65b0677b4eb37c2e5e",
-      "contentType": "application/x-apple-diskimage",
+      "filename": "OC-0.2.1-mac-x64.zip",
+      "size": 135765853,
+      "sha256": "1ec5a4313db3a01b55c95b05d2455279675d851b945ce4ca5d0dac8995e7aa03",
+      "contentType": "application/zip",
       "signing": "unsigned"
     }
   ]

@@ -24,11 +24,12 @@ export function renderDownloads(catalog) {
       `/downloads/oc/${catalog.version}/${artifact.filename}`;
     return `<article class="download-card" data-download-platform="${escapeHtml(artifact.platform)}">
       <div class="download-platform"><span aria-hidden="true">${artifact.platform === "windows" ? "⊞" : "⌘"}</span><h3>${label}</h3></div>
-      <p class="download-meta">v${escapeHtml(catalog.version)} · ${(artifact.size / 1e6).toFixed(1)} MB · ${artifact.filename.endsWith(".exe") ? "EXE" : "DMG"}</p>
+      <p class="download-meta">v${escapeHtml(catalog.version)} · ${(artifact.size / 1e6).toFixed(1)} MB · ${escapeHtml(artifact.filename.split(".").pop().toUpperCase())}</p>
       ${available
         ? `<a class="button button-download" href="${escapeHtml(artifact.url)}" download="${escapeHtml(artifact.filename)}" data-native-download>Download for ${label}<span aria-hidden="true">↓</span></a>`
         : `<span class="download-unavailable" role="status">Download unavailable</span><p class="unavailable-detail">No verified installer is published for this platform.</p>`}
       <p class="signing-status">Unsigned · DEV PREVIEW</p>
+      ${artifact.platform === "macos" && artifact.filename.endsWith(".zip") ? '<p class="signing-status">Unzip, then move OC.app to Applications.</p>' : ""}
       <details class="download-integrity"><summary>File details &amp; SHA-256</summary>
         <dl><div><dt>File</dt><dd>${escapeHtml(artifact.filename)}</dd></div><div><dt>Size</dt><dd>${artifact.size.toLocaleString("en-US")} bytes</dd></div><div><dt>SHA-256${available ? "" : " (expected)"}</dt><dd><code>${escapeHtml(artifact.sha256)}</code></dd></div><div><dt>Signature</dt><dd>Unsigned. Not signed or notarized.</dd></div></dl>
       </details>

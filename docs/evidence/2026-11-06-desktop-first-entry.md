@@ -2,7 +2,43 @@
 
 Date: 2026-11-06.
 
-## Status
+## Completion update — 2026-11-07
+
+The developer-preview deliverables are now complete at v0.2.1 using current
+application source `bfec18913575da8f53bdb047d04568fb7187aaca`.
+The earlier hosted-CI blocker below is retained as history, not used to claim a
+test ran. Current Mac ZIPs are built with electron-builder's supported custom
+distribution path from the hash-pinned, hardware-accepted native bundles.
+Both architectures preserve all 72 Mach-O binaries exactly; the frozen-runtime
+inventories preserve 204 Intel and 205 Apple Silicon files/links/modes exactly.
+Current ASAR files, header integrity, version, public account origin, plist URL
+registration, executable ZIP modes and CRC were all checked from actual outputs.
+The provenance explicitly records `freshMacExecution: false`.
+
+Continuation also found and fixed two real entry defects: `protocols` must be
+inside effective builder configuration for Mac; Windows NSIS needs its own
+install-context registration/owned cleanup macros. URI data follows `--` and
+cannot select a native state root. An Account link received during initial
+runtime inspection waits instead of failing with a busy-operation dialog.
+
+Windows v0.2.1 was built as NSIS with these macros, its frozen closure checked,
+and the actual packaged application launched. Current native contracts are
+24 passing Node checks and 13 passing source-Electron journeys, with packaged
+launch validated separately.
+
+| Current platform | File | Bytes | SHA-256 |
+|---|---|---:|---|
+| Windows x64 | `OC-0.2.1-win-x64.exe` | 123317233 | `a71ce94408b6287de4e2901a47ed8b699e577c43a7bed975541409ffd15a3808` |
+| Mac Apple Silicon | `OC-0.2.1-mac-arm64.zip` | 131166035 | `2849a875d295f95083387a3e8d9ef8e64dd00825f84280f38e281dcf2613b343` |
+| Mac Intel | `OC-0.2.1-mac-x64.zip` | 135765853 | `1ec5a4313db3a01b55c95b05d2455279675d851b945ce4ca5d0dac8995e7aa03` |
+
+These current files are pinned by the public download descriptor and staged
+for real static HTTP publication. They are unsigned developer previews, not a
+signed commercial release. Production deployment and payment settings were not
+changed. A future native-source change or signed/notarized release still requires
+real Mac build/acceptance rather than this conservative resource-only path.
+
+## Initial status before the completion update
 
 The first desktop phase is merged into remote `master` at `ee6f790e`.
 The second phase is implemented and persisted on
@@ -79,7 +115,7 @@ are not simulated by the fixture account tests.
 
 ## Immutable baseline download files
 
-These are the files pinned in
+These historical baseline files preceded the current files pinned in
 [`website/downloads/release.json`](../../website/downloads/release.json).
 They are unsigned developer previews, not stable signed releases.
 

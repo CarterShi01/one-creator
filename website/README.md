@@ -36,16 +36,18 @@ scripts/fonts are same-origin assets and no credentials enter a public bundle.
 ## Real download delivery
 
 `downloads/release.json` is the canonical desktop **download descriptor**.
-It pins the supplied 0.2.0 Windows x64, Mac Apple Silicon (arm64), and Mac Intel
+It pins the supplied 0.2.1 Windows x64, Mac Apple Silicon (arm64), and Mac Intel
 (x64) files, exact sizes, SHA-256, native MIME types, unsigned status, channel,
 and release notes. Do not edit `desktop/package.json` to publish a catalog.
 
-The current download baseline is source `06864dd9`, validated in successful
-five-job native/UI run `42246580152`. Later account-before-Brain refinements in
-the working branch are not silently substituted into these immutable files.
-Do not overwrite a validated file with a different same-version local rebuild.
-Final-source Mac revalidation is currently blocked by GitHub account billing;
-these baseline installers and the final-source Windows preview remain separate.
+The current source is `bfec1891`. Windows is a newly built NSIS installer.
+Mac downloads are current-resource ZIP apps using the exact native payload
+from successful two-architecture hardware acceptance run `42246580152`.
+Every Mach-O binary, runtime file, mode and link is checked unchanged, while
+the current ASAR, version, account origin and actual bundle URL registration
+are verified anew. This is not represented as a fresh Mac hardware run.
+The prior v0.2.0 files remain separate; their bytes are never overwritten.
+For Mac ZIPs, unzip and move `OC.app` to Applications.
 
 `scripts/desktop-downloads.mjs` verifies each regular, nonsymlink file using
 streaming SHA-256 and exact byte size **before advertising it**. Files resolve
@@ -57,12 +59,12 @@ The same validated publication supplies:
 
 1. Server-rendered, usable-without-JavaScript download cards.
 2. `GET /downloads/catalog.json` (`no-store`).
-3. `GET` / `HEAD /downloads/oc/0.2.0/<filename>` with native Content-Type,
+3. `GET` / `HEAD /downloads/oc/0.2.1/<filename>` with native Content-Type,
    attachment filename, exact Content-Length, nosniff, immutable caching,
    digest ETag, Last-Modified, conditional requests, and single byte ranges
    (`206`; invalid/multi ranges return `416`).
 4. Build output at `dist/downloads/catalog.json` and
-   `dist/downloads/oc/0.2.0/<filename>`. `closeBundle` copies the real bytes,
+   `dist/downloads/oc/0.2.1/<filename>`. `closeBundle` copies the real bytes,
    verifies the staged copy again, then renames it. **Do not commit binaries.**
 
 Dev middleware serves verified source files. Preview middleware revalidates
@@ -76,20 +78,20 @@ authentication redirect. After replacing local artifacts, restart Vite.
 {
   "schemaVersion": 1,
   "product": "OC",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": ["human-readable release notes"],
   "artifacts": [{
     "platform": "windows | macos",
     "arch": "x64 | arm64",
-    "filename": "OC-0.2.0-win-x64.exe",
-    "size": 122551088,
+    "filename": "OC-0.2.1-win-x64.exe",
+    "size": 123317233,
     "sha256": "64 lowercase hex characters",
     "contentType": "native file MIME type",
     "signing": "unsigned",
     "available": true,
-    "url": "/downloads/oc/0.2.0/OC-0.2.0-win-x64.exe"
+    "url": "/downloads/oc/0.2.1/OC-0.2.1-win-x64.exe"
   }]
 }
 ```
@@ -152,7 +154,7 @@ No deploy, publication, remote membership change, or production command is
 performed by build or tests. Existing `operations/` rollback backups
 remain intact. Release output is entirely static; production needs no Node
 process. A static edge must map **same-origin** `/downloads/catalog.json` and
-`/downloads/oc/0.2.0/*` to `dist/downloads/`, returning actual native files with
+`/downloads/oc/0.2.1/*` to `dist/downloads/`, returning actual native files with
 attachment/native MIME types, Content-Length/ranges, nosniff and immutable
 cache headers; the catalog must not be cached immutable. Missing download paths
 must return 404, never an SPA fallback, auth gateway, or proxy success.

@@ -4,9 +4,12 @@ Date: 2026-11-06
 Product contract: [desktop-first design](oc-desktop-first-entry-product-design.md).
 
 Executed outcome: [acceptance evidence and current release blocker](../evidence/2026-11-06-desktop-first-entry.md).
-The cross-platform preview baseline passed all five CI jobs. Later refinements
-pass local Windows/browser acceptance, but final-source Mac revalidation and
-second-phase merge/publication are blocked by GitHub account-level billing.
+The cross-platform preview baseline passed all five CI jobs. Current v0.2.1
+developer archives are now delivered through actual Windows packaging and
+guarded Mac resource packaging with byte-identical hardware-validated native
+payloads, current ASAR/plist checks, and explicit provenance. Hosted CI billing
+does not prevent this preview path; fresh native and signed production acceptance
+are not misrepresented by it.
 
 ## Ordered delivery
 

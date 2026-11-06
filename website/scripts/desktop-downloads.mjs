@@ -18,12 +18,13 @@ function validateRelease() {
       release.artifacts.length !== 3) throw new Error("Invalid OC desktop release descriptor");
   const platforms = new Set();
   for (const artifact of release.artifacts) {
-    if (!/^[A-Za-z0-9.-]+\.(exe|dmg)$/.test(artifact.filename) ||
-        !artifact.filename.startsWith(`OC-${release.version}-`) ||
+    if (!/^[A-Za-z0-9.-]+\.(exe|dmg|zip)$/.test(artifact.filename) ||
+        artifact.filename !== `OC-${release.version}-${artifact.platform === "windows" ? "win-x64.exe" : `mac-${artifact.arch}.${artifact.filename.endsWith(".zip") ? "zip" : "dmg"}`}` ||
         !/^[a-f0-9]{64}$/.test(artifact.sha256) || !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
         artifact.signing !== "unsigned" ||
         artifact.contentType !== (artifact.platform === "windows"
-          ? "application/vnd.microsoft.portable-executable" : "application/x-apple-diskimage") ||
+          ? "application/vnd.microsoft.portable-executable"
+          : artifact.filename.endsWith(".zip") ? "application/zip" : "application/x-apple-diskimage") ||
         !["windows:x64", "macos:arm64", "macos:x64"].includes(`${artifact.platform}:${artifact.arch}`)) {
       throw new Error("Unsafe OC desktop artifact descriptor");
     }
