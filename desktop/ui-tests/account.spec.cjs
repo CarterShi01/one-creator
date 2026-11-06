@@ -179,6 +179,31 @@ test("the product account can start before Docker, release metadata or a Brain e
   }
 });
 
+test("an account app-link waits for initial runtime inspection without a busy-operation dialog", async ({}, info) => {
+  const official = await officialFixture();
+  const previous = process.env.OC_DESKTOP_FIXTURE_DELAY_STATUS;
+  process.env.OC_DESKTOP_FIXTURE_DELAY_STATUS = "1";
+  let app;
+  try {
+    const launched = await launch(info.outputPath("app-link-account-profile"), official.origin);
+    app = launched.app;
+    await app.evaluate(({ app: application, dialog }) => {
+      globalThis.accountLinkErrors = [];
+      dialog.showErrorBox = (_title, detail) => globalThis.accountLinkErrors.push(detail);
+      application.emit("second-instance", {}, ["contextoctopus://account"]);
+    });
+    await expect.poll(() => app.evaluate(() => globalThis.accountOpenedUrls.length)).toBe(1);
+    expect(await app.evaluate(() => globalThis.accountLinkErrors)).toEqual([]);
+    await launched.page.locator("#account-cancel").click();
+    await expect.poll(() => [...official.grants.values()][0].status).toBe("cancelled");
+  } finally {
+    if (app) await app.close();
+    await official.close();
+    if (previous === undefined) delete process.env.OC_DESKTOP_FIXTURE_DELAY_STATUS;
+    else process.env.OC_DESKTOP_FIXTURE_DELAY_STATUS = previous;
+  }
+});
+
 test("system-browser approval returns to the same Electron account with an HttpOnly session and no renderer token", async ({}, info) => {
   const official = await officialFixture();
   let app;

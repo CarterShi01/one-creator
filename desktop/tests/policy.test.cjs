@@ -62,6 +62,8 @@ test("local explicit state selection isolates packaged lifecycle checks without 
   const home = path.resolve("test-home");
   const selected = path.resolve("isolated-product");
   assert.deepEqual(productState([], home), { root: path.join(home, ".oc", "product"), custom: false });
+  assert.deepEqual(productState(["--", "contextoctopus://open", `--oc-state-root=${selected}`], home),
+    { root: path.join(home, ".oc", "product"), custom: false });
   assert.deepEqual(productState([`--oc-state-root=${selected}`], home), { root: selected, custom: true });
   assert.throws(() => productState(["--oc-state-root=relative"], home));
   assert.throws(() => productState([`--oc-state-root=${home}`], home));

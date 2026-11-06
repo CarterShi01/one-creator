@@ -23,6 +23,7 @@ let accountOrigin;
 let pendingAppLink = process.argv.find((argument) => argument.startsWith("contextoctopus:"));
 let tray;
 let busy = false;
+let runtimeIdle = Promise.resolve();
 let quitting = false;
 let lastState = { mode: null, endpoint: null, phase: "unconfigured" };
 
@@ -35,6 +36,8 @@ function authorize(event) {
 async function invoke(action, input = {}) {
   if (busy) throw new Error("另一项 OC 操作仍在进行，请等待它结束后再检查状态。");
   busy = true;
+  let resolveIdle;
+  runtimeIdle = new Promise((resolve) => { resolveIdle = resolve; });
   try {
     const command = testMode && process.env.OC_DESKTOP_TEST_RUNTIME
       ? { file: process.execPath, args: [process.env.OC_DESKTOP_TEST_RUNTIME] }
@@ -59,7 +62,7 @@ async function invoke(action, input = {}) {
     if (result.state) lastState = result.state;
     else if ("phase" in result) lastState = result;
     return result;
-  } finally { busy = false; }
+  } finally { busy = false; resolveIdle(); }
 }
 
 async function openWorkspace() {
@@ -122,6 +125,7 @@ async function openWorkspace() {
 
 async function getAccountAuth() {
   if (accountAuth) return accountAuth;
+  await runtimeIdle;
   const config = await invoke("account-service");
   accountOrigin = endpoint(config.available ? config.officialOrigin : require("./package.json").ocOfficialHome);
   if (!testMode && new URL(accountOrigin).protocol !== "https:") throw new Error("官方账户入口必须使用 HTTPS。");

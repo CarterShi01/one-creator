@@ -1,3 +1,12 @@
+!define OC_SCHEME_KEY "Software\Classes\contextoctopus"
+
+!macro customInstall
+  WriteRegStr SHCTX "${OC_SCHEME_KEY}" "" "URL:OC"
+  WriteRegStr SHCTX "${OC_SCHEME_KEY}" "URL Protocol" ""
+  WriteRegStr SHCTX "${OC_SCHEME_KEY}\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
+  WriteRegStr SHCTX "${OC_SCHEME_KEY}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
+!macroend
+
 !macro customUnInstall
   ${If} ${isUpdated}
     DetailPrint "OC replacement: preserving local role, execution receipts and authority."
@@ -29,5 +38,9 @@
       Quit
     ${EndIf}
     DetailPrint "OC owned services stopped; user data preserved."
+    ReadRegStr $R5 SHCTX "${OC_SCHEME_KEY}\shell\open\command" ""
+    ${If} $R5 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
+      DeleteRegKey SHCTX "${OC_SCHEME_KEY}"
+    ${EndIf}
   ${EndIf}
 !macroend

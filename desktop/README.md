@@ -65,6 +65,11 @@ are rejected. Opening a public link cannot switch the Brain, enroll a machine,
 or enable execution. Desktop installation registers the same scheme on both OSes.
 Registration belongs to the installer/bundle metadata, not each app launch, so
 an unpacked preview or packaged smoke test does not overwrite the user's handler.
+Windows NSIS installs the per-install-context handler and removes it only after
+successful cleanup and only when its command still belongs to this installation.
+The URI follows a `--` delimiter and cannot become a native state-directory option.
+An Account app-link arriving during first-run inspection waits for the runtime
+operation to finish instead of presenting a busy-operation error.
 
 ## Develop
 

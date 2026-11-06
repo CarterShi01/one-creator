@@ -6,8 +6,11 @@ const path = require("node:path");
 let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => { input += chunk; });
-process.stdin.on("end", () => {
+process.stdin.on("end", async () => {
   const request = JSON.parse(input);
+  if (request.action === "status" && process.env.OC_DESKTOP_FIXTURE_DELAY_STATUS === "1") {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
   if (request.action === "account-service") {
     const origin = process.env.OC_DESKTOP_FIXTURE_OFFICIAL_ORIGIN;
     process.stdout.write(JSON.stringify({ ok: true, result: origin

@@ -14,6 +14,12 @@ test("the effective installer configuration registers the OC scheme on both plat
   assert.equal(Object.hasOwn(require("../package.json"), "protocols"), false);
   const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
   assert.doesNotMatch(main, /setAsDefaultProtocolClient/);
+  const nsis = fs.readFileSync(path.join(__dirname, "..", "installer", "lifecycle.nsh"), "utf8");
+  assert.match(nsis, /!macro customInstall/);
+  assert.match(nsis, /WriteRegStr SHCTX.*URL Protocol/);
+  assert(nsis.includes('" -- "%1"'));
+  assert.match(nsis, /ReadRegStr \$R5 SHCTX/);
+  assert.match(nsis, /\$\{If\} \$R5 ==/);
 });
 
 test("developer builds are not mislabeled as production releases", async () => {

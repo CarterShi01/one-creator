@@ -72,7 +72,9 @@ function trustedSender(event, contents, documentUrl) {
 }
 
 function productState(argv, home) {
-  const options = argv.filter((argument) => argument.startsWith("--oc-state-root="));
+  const delimiter = argv.indexOf("--");
+  const options = (delimiter < 0 ? argv : argv.slice(0, delimiter))
+    .filter((argument) => argument.startsWith("--oc-state-root="));
   if (options.length > 1) throw new Error("只能指定一个 OC 数据目录。");
   if (!options.length) return { root: path.join(home, ".oc", "product"), custom: false };
   const value = options[0].slice("--oc-state-root=".length);

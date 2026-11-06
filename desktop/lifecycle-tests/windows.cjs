@@ -33,12 +33,18 @@ function ensureNoInstalledOC() {
   `]);
 }
 
+function schemeCommand() {
+  return native("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+    "if (Test-Path -LiteralPath 'HKCU:\\Software\\Classes\\contextoctopus\\shell\\open\\command') { (Get-Item -LiteralPath 'HKCU:\\Software\\Classes\\contextoctopus\\shell\\open\\command').GetValue('') }"]);
+}
+
 async function main() {
   guard("win32");
   const initial = artifact(process.argv[2], ".exe");
   const upgrade = artifact(process.argv[3], ".exe");
   assert.equal(process.argv.length, 4, "Usage: windows.cjs <initial.exe> <upgraded.exe>");
   ensureNoInstalledOC();
+  assert.equal(schemeCommand(), "", "Existing URI handler; disposable CI profile required.");
   const work = fixture();
   console.log(`Native Windows lifecycle fixture: ${work.root}`);
   const appDir = path.join(work.root, "app");
@@ -52,6 +58,7 @@ async function main() {
     native(file, ["/S", "/currentuser", `/D=${appDir}`], { env });
     assert(fs.existsSync(executable), "NSIS did not install OC.exe into the fresh directory.");
     assert(fs.existsSync(uninstall), "NSIS did not install its uninstaller.");
+    assert.equal(schemeCommand(), `"${executable}" -- "%1"`, "NSIS did not register the installed OC URI handler.");
     checkMarker(work);
   };
   install(initial);
@@ -82,12 +89,14 @@ async function main() {
   native(runner, uninstallArgs, { env, expectFailure: true });
   assert(fs.existsSync(executable), "Unsafe cleanup deleted the application.");
   assert(fs.existsSync(uninstall), "Unsafe cleanup deleted the uninstaller.");
+  assert.equal(schemeCommand(), `"${executable}" -- "%1"`, "Unsafe cleanup removed the installed URI handler.");
   checkReplacementFixture(work);
   removeReplacementFixture(work);
 
   native(runner, uninstallArgs, { env });
   assert(!fs.existsSync(executable), "Uninstall left the product executable installed.");
   assert(!fs.existsSync(uninstall), "Uninstall left the installed uninstaller behind.");
+  assert.equal(schemeCommand(), "", "Uninstall left its owned URI handler registered.");
   checkMarker(work);
   ensureNoInstalledOC();
   console.log(`PASS: native NSIS install, packaged GUI, reinstall ${originalVersion}, upgrade ${upgradedVersion}, blocked unsafe uninstall, binary removal and data preservation.`);
