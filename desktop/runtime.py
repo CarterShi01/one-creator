@@ -1674,10 +1674,10 @@ def main(argv: list[str] | None = None, *, stdin=None, stdout=None, effects=None
             response = dispatch(_json(payload), effects)
     except FacadeError as error:
         response = {"ok": False, "error": {"code": error.code, "message": error.message}}
-    except Exception:
+    except Exception as error:
         response = {"ok": False, "error": {
             "code": "bundle_incomplete" if argv == ["--check-bundle"] else "invalid_request",
-            "message": "Native dependencies/resources failed validation." if argv == ["--check-bundle"] else "The request could not be read safely.",
+            "message": f"Native dependency/resource check: {type(error).__name__}: {error}" if argv == ["--check-bundle"] else "The request could not be read safely.",
         }}
     output.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
     output.flush()
