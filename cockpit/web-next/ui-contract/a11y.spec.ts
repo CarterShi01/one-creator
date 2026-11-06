@@ -35,7 +35,7 @@ for (const viewport of [
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },
     { name: "M6 connection diagnosis", path: "/cockpit?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
-    { name: "generic Provider observations", path: "/assistant", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
+    { name: "generic Provider observations", path: "/cockpit?v=chat", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
     { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "定时自动化" },
     { name: "M8 Team directory", path: "/cockpit?v=map&kind=team", readyText: "2 / 2 Roles" },

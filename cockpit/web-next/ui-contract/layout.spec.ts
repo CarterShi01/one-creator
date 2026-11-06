@@ -296,7 +296,7 @@ test("mobile Team keeps the selected Role page in the reading flow", async ({ pa
 
 test("Provider observations stay in the workspace without a native session index", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/assistant");
+  await page.goto("/cockpit?v=chat");
   const observations = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
   await expect(observations).toBeVisible();
   await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
@@ -370,11 +370,12 @@ test("Agent Center and Infra expose stable focused work modes", async ({ page })
   const filters = page.locator(".oc-m9-session-filters > label");
   await expect(filters.nth(3)).toContainText("Workspace");
   await expect(filters.nth(4)).toContainText("项目");
-  await expect(page.getByLabel("Workspace").locator("option")).toHaveText(["全部 Workspace", "未识别 Workspace", "algorithm_practice · Singapore 2"]);
-  await page.getByLabel("Workspace").selectOption("workspace://algorithm-practice");
+  const workspaceFilter = filters.nth(3).getByRole("combobox");
+  await expect(workspaceFilter.locator("option")).toHaveText(["全部 Workspace", "未识别 Workspace", "algorithm_practice · Singapore 2"]);
+  await workspaceFilter.selectOption("workspace://algorithm-practice");
   await expect(page.getByText("DP 状态定义现场")).toBeVisible();
   await expect(page.getByText("等待范围确认")).toHaveCount(0);
-  await page.getByLabel("Workspace").selectOption("all");
+  await workspaceFilter.selectOption("all");
   await expect(page.getByLabel("项目")).toHaveValue("all");
   await expect(page.getByLabel("项目").locator("option")).toHaveText(["全部项目", "未关联项目", "algorithm_practice"]);
   await expect(page.getByText("找到要继续的现场")).toHaveCount(0);

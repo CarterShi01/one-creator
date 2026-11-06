@@ -12,7 +12,7 @@ test("empty Provider observations explain independent use without native chat co
   await page.route("**/api/resident/connections", (route) => route.fulfill({ json: {
     schema: "oc.resident-connections-page/1", providers: [], connections: [], partial: false, sources: [], observed_at: null,
   } }));
-  await page.goto("/assistant");
+  await page.goto("/cockpit?v=chat");
   await expect(page.getByRole("heading", { name: "尚未连接外部 Agent" })).toBeVisible();
   const surface = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
   await expect(surface).toContainText("不会自动安装执行引擎");
@@ -27,7 +27,7 @@ test("unreachable reports are not confused with an empty Provider list and can r
   await page.route("**/api/resident/connections", (route) => unavailable
     ? route.fulfill({ status: 503, json: { error: "report_unavailable" } })
     : route.fulfill({ json: { schema: "oc.resident-connections-page/1", providers: [], connections: [], partial: false, sources: [], observed_at: null } }));
-  await page.goto("/assistant");
+  await page.goto("/cockpit?v=chat");
   await expect(page.getByRole("alert")).toContainText("这不是“没有接入”");
   await expect(page.getByRole("heading", { name: "尚未连接外部 Agent" })).toHaveCount(0);
   unavailable = false;
@@ -54,7 +54,7 @@ test("degraded stale partial reports remain observations rather than start autho
     providers: [{ ref: "resident-provider://independent", kind: "external", display_name: "Independent Provider", state: "degraded", control_mode: "agent-reported", offers: ["connection.application"], supported_actions: ["read"], observed_at: "2026-09-06T09:30:00Z", freshness: { state: "stale" } }],
     connections: [{ ref: "resident-connection://independent/mcp", provider_ref: "resident-provider://independent", name: "共同 MCP", state: "unknown", freshness: { state: "stale" } }],
   } }));
-  await page.goto("/assistant");
+  await page.goto("/cockpit?v=chat");
   await expect(page.getByRole("heading", { name: "Independent Provider" })).toBeVisible();
   await expect(page.getByText("degraded · agent-reported · freshness: stale")).toBeVisible();
   await expect(page.getByText("部分上报尚未读取，缺失状态不代表离线。")).toBeVisible();

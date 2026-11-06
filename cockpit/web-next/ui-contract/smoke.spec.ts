@@ -265,8 +265,8 @@ test("Space routes to Expert Teams when Projects is hidden", async ({ page }) =>
 test("M6 shell exposes Agent as a primary destination and keeps Notebook inside Space", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["消息", "聊天", "Agent", "空间", "系统"]) {
-    await expect(global.getByRole("link", { name: new RegExp(label) })).toBeVisible();
+  for (const label of ["消息", "外部 Agent", "Agent", "空间", "系统"]) {
+    await expect(global.getByRole("link", { name: label, exact: true })).toBeVisible();
   }
   await expect(global.getByRole("link", { name: /自动化|工作台/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
