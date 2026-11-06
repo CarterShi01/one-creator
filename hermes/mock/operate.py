@@ -48,7 +48,7 @@ def commands(action, compose, env_file, project, *, enable_n8n=False):
     if enable_n8n:
         prefix.extend(("--profile", "n8n"))
     if action == "up":
-        return [prefix + ["up", "-d", "--wait"]]
+        return [prefix + ["up", "-d", "--wait", "--wait-timeout", "600"]]
     if action == "stop":
         return [prefix + ["stop"]]
     if action == "verify":

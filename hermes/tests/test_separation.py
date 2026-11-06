@@ -204,6 +204,8 @@ class SeparationTests(unittest.TestCase):
                 self.assertNotIn("down", command)
                 self.assertNotIn("--volumes", command)
                 self.assertIn("hermes-mock-local", command)
+                if action == "up":
+                    self.assertEqual(command[-3:], ["--wait", "--wait-timeout", "600"])
 
     def test_no_runtime_private_imports(self):
         for path in (ROOT / "hermes").rglob("*.py"):
