@@ -68,6 +68,9 @@ Implementation: [ordered delivery](../briefs/oc-desktop-first-entry-implementati
 | Website UX | 1440px, 390px/320px, authenticated/anonymous, no JavaScript, unavailable/invalid catalog, recovery base, keyboard menu/Escape passed |
 | Current documentation | Strict validation passed all 127 ADR records; three unrelated nonblocking research suggestions remain |
 | Latest Windows package | Frozen dependency/resource closure and actual packaged-app launch passed, unsigned developer preview |
+| Full deployment regression | Current `deployment.tests.selftest_deployment` passed offline as UID 1000 in an isolated Linux Python 3.11 container, with exact PyYAML/cryptography/jsonschema prerequisites and read-only source |
+| Actual private Panel image | Built from its pinned Node base; bounded startup and real HTTP health passed with no published ports |
+| Actual private Edge image | Built current Workspace/Account assets; real health, all six account/console/app aliases, exact query preservation, and source-revision HTML checks passed on isolated container loopback |
 
 PatternFly font-resolution warnings remain in the existing frontend build;
 they were not silently treated as a new feature or repaired outside this scope.
@@ -108,6 +111,19 @@ failed before any latest-source job started. GitHub's check annotation states:
 > The job was not started because recent account payments have failed or your
 > spending limit needs to be increased. Please check the 'Billing & plans'
 > section in your settings.
+
+An ordinary retry of latest-source run `42251880317` was also refused at
+attempt 2 with the same account-level annotation. The repository has zero
+configured self-hosted runners, so there is no existing authorized Mac runner
+to select instead.
+
+The remaining Linux integration gates were completed locally rather than
+leaving them dependent on hosted CI. For the Edge build only, this environment
+needed its approved npm mirror because direct npm tarball TLS requests failed.
+The temporary build image retained the exact pinned Node base and changed only
+the public registry environment setting; package versions/integrities, TLS
+verification, production Dockerfiles, and the pinned nginx runtime were not
+weakened. Test containers were stopped and had no published host ports.
 
 This is not a successful Mac rerun or a code-test failure. No billing settings,
 spending limits, repository visibility, or production hosting were changed.
