@@ -47,13 +47,13 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
     await test.step("C003 首次登录前也能收窄权限", async () => {
       const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
       await expect(partnerRow).toContainText("等待首次登录");
-      const assistantPermission = partnerRow.getByRole("checkbox", { name: "System E2E Partner：助理" });
-      await expect(assistantPermission).toBeChecked();
+      const automationPermission = partnerRow.getByRole("checkbox", { name: "System E2E Partner：自动执行" });
+      await expect(automationPermission).toBeChecked();
       const narrowed = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/api/members/permissions");
-      await assistantPermission.click();
+      await automationPermission.click();
       expect((await narrowed).status()).toBe(200);
-      await expect(assistantPermission).not.toBeChecked();
+      await expect(automationPermission).not.toBeChecked();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C003", step: "pending-member-permission-narrowed",
         visible: "邮箱待认领期间，成员权限仍由实例 Owner 管理",
