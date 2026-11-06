@@ -6,6 +6,7 @@ from oc_app.modules.account.domain import (
     ACCOUNT_MANAGE,
     FULL_COLLABORATOR,
     PERMISSION_IDS,
+    RETIRED_PERMISSION_IDS,
     PermissionPolicyError,
     catalog_projection,
     effective_permissions,
@@ -20,7 +21,9 @@ def check() -> None:
     catalog = catalog_projection()
     ids = [row["id"] for row in catalog["permissions"]]
     assert len(ids) == len(set(ids)) == len(PERMISSION_IDS)
-    assert catalog["version"] == 2
+    assert catalog["version"] == 3
+    assert "assistant.use" in RETIRED_PERMISSION_IDS
+    assert "assistant.use" not in ids
     assert catalog["fixed_permissions"][0]["id"] == ACCOUNT_MANAGE
     assert catalog["fixed_permissions"][0]["delegable"] is False
 
@@ -36,12 +39,20 @@ def check() -> None:
         "permission_revision": 3,
     }
     effective = effective_permissions(customized)
-    assert "assistant.use" in effective and "schedule.manage" not in effective
+    assert "automation.manage" in effective and "schedule.manage" not in effective
     projection = permission_projection(customized)
     assert projection["permission_revision"] == 3
     assert projection["permission_overrides"] == {"schedule.manage": False}
 
-    require_permission(effective, "assistant.use")
+    legacy = permission_projection({
+        "role": "member",
+        "permission_profile": FULL_COLLABORATOR,
+        "permission_overrides": {"assistant.use": False},
+    })
+    assert legacy["permission_overrides"] == {}
+    assert "assistant.use" not in legacy["effective_permissions"]
+
+    require_permission(effective, "automation.manage")
     try:
         require_permission(effective, "schedule.manage")
     except PermissionRequired as error:
@@ -52,7 +63,7 @@ def check() -> None:
     invalid = (
         {"unknown.permission": True},
         {ACCOUNT_MANAGE: True},
-        {"assistant.use": "yes"},
+        {"automation.manage": "yes"},
     )
     for value in invalid:
         try:
@@ -94,7 +105,7 @@ def check_store_boundaries() -> None:
             users.invite_identity("member-a", "member-a@example.test")
             try:
                 users.set_permissions(
-                    "member-a", FULL_COLLABORATOR, {"assistant.use": False}, None,
+                    "member-a", FULL_COLLABORATOR, {"automation.manage": False}, None,
                 )
             except users.UserStoreError as error:
                 assert str(error) == "expected_permission_revision_required"

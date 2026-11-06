@@ -92,8 +92,16 @@ def _safe_link(source, path, target):
         return (target in {"/usr/bin/python", "/usr/bin/python3"}
                 or target.startswith("/home/hermes/.hermes/"))
     try:
-        return (path.parent / target_path).resolve(strict=False).is_relative_to(source.resolve())
-    except (OSError, RuntimeError):
+        # Check the link's own target lexically.  resolve() follows a second
+        # in-tree link as well, so a normal virtualenv chain such as
+        # ``python3 -> python -> /usr/bin/python3`` was incorrectly rejected
+        # even though the final absolute target is explicitly allowed above
+        # and is independently inventoried.  Every link in the chain is
+        # validated as its own manifest entry; lexical normalization still
+        # rejects a direct ``../`` escape without dereferencing that chain.
+        candidate = Path(os.path.normpath(str(path.parent / target_path)))
+        return candidate.is_relative_to(source)
+    except (OSError, RuntimeError, ValueError):
         return False
 
 

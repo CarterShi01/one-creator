@@ -5,8 +5,8 @@ deployment, actual Home migration, production credentials or model execution.
 
 | Check | Result |
 | --- | --- |
-| Product source/import boundary | PASS; 760 product Python files, 75 external Python files, 217 production UI modules |
-| External-Agent Core-exit closure gate | PASS; 11 Core declarations, 11 composition sources, 18 external-owner assets |
+| Product source/import boundary | PASS; 749 product Python files, 75 external Python files, 212 production UI modules |
+| External-Agent Core-exit closure gate | PASS; 11 Core declarations, 11 composition sources, 23 external-owner assets |
 | Product artifact source gate | PASS; source boundary, contract, OC App and installer checks |
 | Product staging/deployment verification runner | 5/5 PASS; repo-less Application and catalog exercised |
 | OC/storage owned verification runner | 13/13 PASS; no Hermes imports, including a real Hermes-source-absent Application and public HTTP |
@@ -18,7 +18,7 @@ deployment, actual Home migration, production credentials or model execution.
 
 The current snapshot replaces earlier intermediate Stage2 counts. Source
 isolation and generated files were checked after moving the remaining
-Assistant/HTTP/Team/Profile assets under Hermes ownership. No import-boundary
+Assistant/HTTP/Team/Profile and Assistant-only speech/model relay assets under Hermes ownership. No import-boundary
 exemptions were added.
 
 The public MCP rejection trace for a terminal Run transition is an expected

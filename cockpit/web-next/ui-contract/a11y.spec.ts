@@ -37,7 +37,7 @@ for (const viewport of [
     { name: "M6 connection diagnosis", path: "/cockpit?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "generic Provider observations", path: "/cockpit?v=chat", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
     { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation&automation_view=schedules", readyText: "每日复盘" },
-    { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "定时自动化" },
+    { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "这里展示常驻 Agent 能提供的系统能力和外部连接；业务信息仍由 Information 管理。" },
     { name: "M8 Team directory", path: "/cockpit?v=map&kind=team", readyText: "2 / 2 Roles" },
     { name: "M8 Team Build", path: "/cockpit?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
     { name: "M8 Team Review", path: "/cockpit?v=map&kind=team&lens=review", readyText: "从候选判断到声明治理" },

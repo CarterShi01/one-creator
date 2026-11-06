@@ -123,8 +123,8 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
 `cockpit/web-next/src/query/api-client.ts:1`、
 `cockpit/web-next/src/query/message.api.ts:1`、
-`cockpit/web-next/src/surfaces/assistant/automation-surface.tsx:1`、
-`cockpit/web-next/src/surfaces/assistant/information-connections.tsx:1`、
+`cockpit/web-next/src/surfaces/agent/automation-surface.tsx:1`、
+`cockpit/web-next/src/surfaces/system/information-connections.tsx:1`、
 `cockpit/web-next/src/surfaces/workbench/center-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、

@@ -78,7 +78,7 @@ test("Refresh reads message authority and removes resolved Copilot waits", async
 test("Message deep link cannot bypass execution workbench permission", async ({ page }) => {
   await page.route("**/api/me", (route) => route.fulfill({ json: {
     login_required: true, authed: true, user: "founder",
-    principal: { kind: "founder", id: "e2e", permissions: ["assistant.use"] },
+    principal: { kind: "founder", id: "e2e", permissions: ["automation.manage"] },
   } }));
   await page.goto(messageExecutionHref(message)!);
   await expect(page.getByRole("heading", { name: "无法确认执行现场权限" })).toBeVisible();

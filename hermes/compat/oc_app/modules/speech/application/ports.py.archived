@@ -1,4 +1,4 @@
-"""Replaceable speech provider boundary."""
+"""Archived Hermes Assistant speech provider boundary; not loaded by OC Core."""
 
 from typing import Protocol
 

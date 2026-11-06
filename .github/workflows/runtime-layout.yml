@@ -35,6 +35,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.x"}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: hermes/ui/package-lock.json
       - run: pip install --requirement ops/requirements.txt
       - name: Hermes and Operations ownership boundary
         run: |
@@ -47,3 +52,7 @@ jobs:
           python3 ops/tests/selftest_kanboard_recovery.py
       - name: Vertical ownership catalog
         run: python3 tools/architecture/check_vertical_ownership.py
+      - name: Hermes UI archive integrity
+        run: |
+          npm ci --prefix hermes/ui
+          npm test --prefix hermes/ui

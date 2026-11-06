@@ -48,7 +48,7 @@ def validate_instance_profile(home: Path) -> Path:
     oc_app = (value.get("mcp_servers") or {}).get("oc-app") or {}
     validate_contexture_surface(
         oc_app,
-        selection="information,team,goal,project,work,notebook,memory",
+        selection="information,team,project,work,notebook",
         instance="Information",
     )
     agent = value.get("agent") or {}

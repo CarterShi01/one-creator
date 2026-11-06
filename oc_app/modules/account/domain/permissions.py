@@ -11,9 +11,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 
-CATALOG_VERSION = 2
+CATALOG_VERSION = 3
 FULL_COLLABORATOR = "full-collaborator"
 ACCOUNT_MANAGE = "account.manage"
+RETIRED_PERMISSION_IDS = frozenset({"assistant.use"})
 
 
 class PermissionPolicyError(ValueError):
@@ -39,9 +40,6 @@ class PermissionDefinition:
 
 
 PERMISSIONS = (
-    PermissionDefinition(
-        "assistant.use", "助理", "提问并控制助理运行，包括批准、澄清和停止。",
-    ),
     PermissionDefinition(
         "schedule.manage", "定时任务", "查看、创建、修改、暂停和立即运行定时任务。",
     ),
@@ -116,6 +114,8 @@ def normalize_overrides(value: object) -> dict[str, bool]:
         permission_id = str(raw_id or "").strip()
         if permission_id == ACCOUNT_MANAGE:
             raise PermissionPolicyError("account_manage_is_not_delegable")
+        if permission_id in RETIRED_PERMISSION_IDS:
+            continue
         if permission_id not in PERMISSION_IDS:
             raise PermissionPolicyError(f"unknown_permission:{permission_id}")
         if type(enabled) is not bool:
@@ -166,6 +166,7 @@ __all__ = [
     "FULL_COLLABORATOR",
     "PERMISSIONS",
     "PERMISSION_IDS",
+    "RETIRED_PERMISSION_IDS",
     "PermissionDefinition",
     "PermissionPolicyError",
     "catalog_projection",

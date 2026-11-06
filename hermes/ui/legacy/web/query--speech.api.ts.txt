@@ -1,4 +1,5 @@
 import { CockpitApiError, apiErrorKind } from "@cockpit/frontend-core";
+// Archived Hermes-native Assistant speech client; not compiled into OC Core.
 import { apiClient } from "./api-client";
 
 export interface SpeechCapabilities {

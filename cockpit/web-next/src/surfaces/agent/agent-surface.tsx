@@ -1,6 +1,6 @@
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { PageTabs } from "@/ui";
-import { AutomationSurface } from "../assistant/automation-surface";
+import { AutomationSurface } from "./automation-surface";
 import { RuntimeCenterSurface } from "../workbench/center-surface";
 import { WorkbenchExecutionSurface } from "../workbench/execution-surface";
 import { AgentConnectionsSurface } from "./agent-connections";

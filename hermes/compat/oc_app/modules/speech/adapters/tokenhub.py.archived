@@ -1,4 +1,4 @@
-"""Tencent TokenHub speech adapter for Hy ASR and MiniMax TTS."""
+"""Archived Hermes Assistant TokenHub speech adapter; not loaded by OC Core."""
 
 from __future__ import annotations
 

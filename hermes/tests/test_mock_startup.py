@@ -1,6 +1,7 @@
 """Offline startup contracts. No Docker, credentials, inference or live Homes."""
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,12 +9,13 @@ import yaml
 from hermes.mock_bootstrap import prepare
 from hermes.mock_runtime import render, ROLES, DIRECT_DEPENDENCIES
 from hermes.instances.contexture_surface import validate_contexture_surface
+from hermes.reported import EvidenceOutbox, migrate_legacy_instance
 
 
 class StartupTests(unittest.TestCase):
     def test_role_profiles_keep_valid_contexture_selection(self):
         selections = {"cron": "team,work,project/resource/read", "team": "team",
-                      "information": "information,team,goal,project,work,notebook,memory",
+                      "information": "information,team,project,work,notebook",
                       "notebook": "notebook"}
         with tempfile.TemporaryDirectory() as folder:
             for role, selection in selections.items():
@@ -25,6 +27,54 @@ class StartupTests(unittest.TestCase):
                 validate_contexture_surface(value["mcp_servers"]["oc-app"],
                                            selection=selection, instance=role)
 
+    def test_migrated_public_mcp_profile_is_normalized_without_losing_user_config(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            home = state / "home"
+            home.mkdir()
+            (home / "config.yaml").write_text(yaml.safe_dump({
+                "user_setting": {"preserve": True},
+                "mcp_servers": {"oc-app": {
+                    "url": "https://legacy.invalid/mcp",
+                    "protocol": "sse",
+                    "headers": {"Contexture-Select": "notebook,team/notebook-editor"},
+                    "tools": {"include": ["legacy_tool"], "resources": True, "prompts": True},
+                }},
+            }))
+            outbox = EvidenceOutbox(
+                state / "receipts/provider-evidence.sqlite3", "hermes-mock", "resource")
+            outbox.put("legacy-capability", "capability", "oc-app", {"state": "ready"})
+            with patch.dict(os.environ, {
+                    "OC_NOTEBOOK_MODEL": "offline",
+                    "OC_NOTEBOOK_MODEL_BASE_URL": "https://router.invalid/v1",
+                    "OC_MCP_URL": "https://oc.invalid/mcp",
+                    "OC_TOKEN": "ordinary-role-token",
+            }):
+                prepare("notebook", home)
+            value = yaml.safe_load((home / "config.yaml").read_text())
+            self.assertEqual(value["user_setting"], {"preserve": True})
+            validate_contexture_surface(value["mcp_servers"]["oc-app"],
+                                       selection="notebook", instance="notebook")
+            pending = EvidenceOutbox(
+                state / "receipts/provider-evidence.sqlite3", "hermes-mock", "notebook"
+            ).pending()
+            self.assertEqual([row["instance"] for row in pending], ["notebook"])
+
+    def test_delivered_legacy_outbox_cannot_be_rebound(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "provider-evidence.sqlite3"
+            outbox = EvidenceOutbox(path, "hermes-mock", "resource")
+            outbox.put("accepted", "capability", "oc-app", {"state": "ready"})
+            db = sqlite3.connect(path)
+            try:
+                db.execute("UPDATE evidence SET acknowledged=1")
+                db.commit()
+            finally:
+                db.close()
+            with self.assertRaisesRegex(ValueError, "delivered legacy evidence"):
+                migrate_legacy_instance(path, "hermes-mock", "resource", "cron")
+            EvidenceOutbox(path, "hermes-mock", "resource")
+
     def test_agent_and_direct_dependency_entrypoints_environment_and_mounts(self):
         services = render()["services"]
         self.assertEqual(len(services), 13)
@@ -32,6 +82,7 @@ class StartupTests(unittest.TestCase):
             name = "hermes-agent" if role == "conversation" else role + "-hermes"
             service = services[name]
             env = service["environment"]
+            self.assertEqual(service["user"], "${UID:-1000}:${GID:-1000}")
             self.assertEqual(service["command"], ["/one-creator/hermes/mock_bootstrap.py", role])
             self.assertEqual(service["entrypoint"], ["/opt/hermes/.venv/bin/python"])
             self.assertIn("/one-creator", env["PYTHONPATH"])
@@ -42,6 +93,8 @@ class StartupTests(unittest.TestCase):
             self.assertNotIn("OC_MAINTENANCE_KEY", env)
         self.assertEqual(services["hermes-webui"]["depends_on"],
                          {"hermes-agent": {"condition": "service_healthy"}})
+        self.assertEqual(services["hermes-agent"]["healthcheck"]["start_period"], "120s")
+        self.assertEqual(services["hermes-webui"]["healthcheck"]["start_period"], "300s")
         for name in ("conversation-reporter", "mock-facade"):
             self.assertTrue(services[name]["read_only"])
             self.assertEqual(services[name]["command"][0], "-m")

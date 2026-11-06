@@ -15,7 +15,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await enter(page, "/?v=map&kind=projects", "项目");
       await expect(page.getByRole("link", { name: /Founder 批准的 Goal/ })).toHaveCount(0);
 
-      await enter(page, "/?v=chat&assistant_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
+      await enter(page, "/?v=chat&provider_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
       const providers = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
       await expect(providers).toContainText("project://founder-approved-goal");
       await expect(providers).toContainText("此处只展示 Provider 上报事实");

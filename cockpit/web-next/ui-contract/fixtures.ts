@@ -15,7 +15,7 @@ export async function mockProbeApi(page: Page) {
         kind: "founder",
         id: "e2e",
         identity: { email: "builder@example.com", display_name: "Private Builder" },
-        permissions: ["assistant.use", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"],
+        permissions: ["automation.manage", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"],
       },
     }),
   }));
@@ -591,7 +591,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
   await page.route("**/api/my-permissions", (route) => route.fulfill({ json: {
     ok: true, tenant_id: "oc", principal_id: "e2e", tenant_role: "owner",
-    capabilities: ["account.manage", "assistant.use", "runtime.workbench"],
+    capabilities: ["account.manage", "automation.manage", "runtime.workbench"],
     access_revision: 1, permission_revision: 1,
     memberships: [{ scope_kind: "tenant", scope_ref: "tenant://oc", role: "owner", revision: 1 }],
   } }));

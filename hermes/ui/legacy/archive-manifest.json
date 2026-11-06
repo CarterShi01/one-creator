@@ -13,9 +13,12 @@
     "tests/product-ui-contract--layout.spec.ts.txt": "1aaee6e4fb227068be598ca7d65cce083294058076086e8f295adbdc32cb0546",
     "tests/product-ui-contract--smoke.spec.ts.txt": "8c8037945715ff64ce7e38174e88b542cffd923305fbe346f7c409cd39a1d66f",
     "tests/resident-control-loop.spec.ts.txt": "fb711cbaa7f566d17672122fb83a5b9d48bf233e96766dc5e49e2a167b717f78",
+    "web/assistant--speech-audio.ts.txt": "bfe1f97c06be5b6231d15a55140f00476810407b39cc9c145fb8e98a8af96b9c",
+    "web/assistant--speech-controls.ts.txt": "4d61ad4982fe1486be52a6d04d865008945bb9b9e11fe286d35ebd1d9e14d516",
     "web/assistant/assistant-state.ts.txt": "6be15f39f6f6bc7fba66b30df36502569ccbdd12187e13ecdf2cff1df2c4d965",
     "web/assistant/chat-surface.tsx.txt": "f666281131ee20b54e298811eb81a4fd82165478e1446f2421d0ab9f83d9cb9c",
     "web/mobile-next/MobileResidentChatSurface.tsx.txt": "b490e1411c5ef89a129991ddab39c54a7778da9eb1cef442f51507c491d669b9",
+    "web/query--speech.api.ts.txt": "3be2a4888fc6944497c6a5fdc4efcbbf15952b2d1268c9eec6de6fae981bd907",
     "web/query/assistant.api.ts.txt": "6eea6f60b1449df2a61a23deb28d9f7ddead230356cee39f2aba68168c5203ac",
     "web/query/assistant.queries.ts.txt": "2d8f98d7a5c91c2c06bdfb6a6dcb595cbb8db99d7010a8b440bc9df2d418191c"
   }

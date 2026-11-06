@@ -10,7 +10,7 @@ import { informationApi, informationQueries, invalidateAfterReceipt, messageApi,
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
 import { messageExecutionHref } from "./message-execution";
-import { assistantHref } from "../assistant/assistant-surface";
+import { providerObservationHref } from "../agent/provider-observation-surface";
 
 const kindLabel: Record<MessageKind, string> = { action_required: "需要行动", update: "状态更新" };
 const priorityLabel: Record<MessagePriority, string> = { urgent: "紧急", high: "重要", normal: "普通", low: "低" };
@@ -133,7 +133,7 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
   const unavailableLabels = Object.entries(overview.data.sources)
     .filter(([, source]) => !source.ok)
     .map(([name]) => name);
-  const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(assistantHref("chat", undefined, selected.message.ref))} onNavigate={onNavigate} />;
+  const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(providerObservationHref(selected.message.ref))} onNavigate={onNavigate} />;
   const tabs = messageTabs(route, onNavigate, view);
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}

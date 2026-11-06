@@ -1,4 +1,4 @@
-"""Independent speech input/output capability; never an Agent-session proxy."""
+"""Archived Hermes Assistant speech capability; not loaded by OC Core."""
 
 from .adapters import (
     OpenAISpeechProvider, TokenHubSpeechProvider, speech_provider_from_environment,

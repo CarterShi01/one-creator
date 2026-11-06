@@ -97,7 +97,6 @@ import {
   systemPageOf,
 } from "./experience.js";
 import { messagePage, messageView } from "./messages.js";
-import { relaySpeech } from "./speech.js";
 import { relayNotifications } from "./notifications.js";
 import { notebookCaptureResult, notebookReadResult } from "./notebook.js";
 import { mobileNextWorkPage } from "./mobile-next.js";
@@ -1218,7 +1217,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // Native provider conversations belong to the separately deployed mock UI.
   // Product Panel never proxies provider sessions, SSE or assistant controls.
-  if (await relaySpeech(req, res, url, principal, TUNNEL)) return;
   if (await relayNotifications(req, res, url, principal, TUNNEL)) return;
 
   if (req.method === "GET" && path === "/api/space-index") {

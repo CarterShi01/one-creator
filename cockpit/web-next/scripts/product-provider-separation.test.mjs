@@ -4,15 +4,25 @@ import { readFileSync, existsSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("product entrypoints do not import native conversations", () => {
-  for (const path of ["../src/surfaces/assistant/assistant-surface.tsx",
+  for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
     "../src/surfaces/knowledge/knowledge-surface.tsx",
     "../src/mobile-next/MobileNextApplication.tsx",
     "../src/surfaces/operations/team-acquisition.tsx"]) {
     const source = read(path);
     assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface|acquisitionApi\.assistant/);
+  }
+  for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
+    "../src/mobile-next/MobileNextApplication.tsx",
+    "../src/surfaces/operations/team-acquisition.tsx"]) {
+    const source = read(path);
     assert.match(source, /ProviderSurface/);
   }
+  const notebook = read("../src/surfaces/knowledge/knowledge-surface.tsx");
+  assert.match(notebook, /notebookProviderHref/);
+  assert.doesNotMatch(notebook, /ProviderSurface|notebookAssistantHref/);
   assert.doesNotMatch(read("../src/query/index.ts"), /assistant\.api|assistant\.queries/);
+  assert.equal(existsSync(new URL("../src/surfaces/assistant", import.meta.url)), false);
+  assert.doesNotMatch(read("../src/query/index.ts"), /speech\.api|speechApi/);
 });
 test("Provider surface reads common observations, never controls native engines", () => {
   const source = read("../src/surfaces/agent/provider-surface.tsx");
@@ -30,7 +40,8 @@ test("product Panel does not relay private assistant HTTP or SSE", () => {
 test("mock has an explicit separate artifact", () => {
   for (const path of ["../mock-hermes", "../vite.mock-hermes.config.ts",
     "../src/query/assistant.api.ts", "../src/mobile-next/MobileResidentChatSurface.tsx",
-    "../../panel/src/assistant.ts"]) {
+    "../../panel/src/assistant.ts", "../../panel/src/speech.ts", "../../../oc_app/http_api/speech.py",
+    "../../../oc_app/modules/speech"]) {
     assert.equal(existsSync(new URL(path, import.meta.url)), false, path);
   }
   assert.doesNotMatch(read("../package.json"), /build:mock|hermes/);

@@ -63,7 +63,6 @@ from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -661,15 +660,6 @@ class ApplicationServices:
             resident_registrations, clock=self.clock, reports=self.resident_report_repository,
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
-        # Speech is an independent human input/output capability and does not
-        # proxy an external Agent Session through OC.
-        self.speech_api = SpeechApplication(
-            speech_provider_from_environment(),
-            actor=lambda: SpeechActor(
-                ref=self.caller().ref,
-                permissions=self.caller().permissions,
-            ),
-        )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
         )

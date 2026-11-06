@@ -25,8 +25,6 @@ export { agentApi } from "./agent.api";
 export { agentQueries } from "./agent.queries";
 export { agentKnowledgeApi } from "./agent-knowledge.api";
 export { agentKnowledgeQueries } from "./agent-knowledge.queries";
-export { speechApi } from "./speech.api";
-export type { SpeechCapabilities, TranscriptResult } from "./speech.api";
 export { notificationsApi } from "./notifications.api";
 export type { NotificationCapabilities, NotificationSubscriptionSummary } from "./notifications.api";
 export { operationsApi } from "./operations.api";

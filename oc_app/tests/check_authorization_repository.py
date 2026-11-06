@@ -96,12 +96,12 @@ def check() -> None:
 
         updated_assignment = replace(
             assignment,
-            overrides=(("assistant.use", False),),
+            overrides=(("automation.manage", False),),
             revision=2,
             updated_at="2026-10-15T08:02:00+00:00",
         )
         repository.save_assignment(updated_assignment, expected_revision=1)
-        assert "assistant.use" not in repository.assignment("acme", "alice").effective()
+        assert "automation.manage" not in repository.assignment("acme", "alice").effective()
         assert repository.access_revision("acme") == 7
         runtime.upgrade()
         assert runtime.check()["status"] == "ready"

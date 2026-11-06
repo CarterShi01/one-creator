@@ -3,6 +3,8 @@ on:
   pull_request:
     paths: &paths
       - "oc_app/**"
+      - "cockpit/**"
+      - "e2e/**"
       - "storage/**"
       - "external/gateway/**"
       - "ops/**"

@@ -6,6 +6,8 @@ import { F4HierarchyBrowser } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { informationQueries } from "@/query";
 
+/** Provider-neutral projection of externally reported Information connections. */
+
 type CatalogGroup = "capability" | "inbound" | "application" | "outbound";
 type CatalogState = ResidentConnection["state"] | ResidentProvider["state"];
 

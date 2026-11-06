@@ -92,6 +92,12 @@ def render(root=ROOT):
                         "HERMES_IDEA_TOP3_REF": "${HERMES_IDEA_TOP3_REF:-}",
                         "PYTHONPATH": "/opt/hermes:/one-creator", "PYTHONDONTWRITEBYTECODE": "1"})
             if name != "hermes-webui":
+                # All migrated state is owned by the single independent
+                # runtime account.  Do not retain the old Core role-specific
+                # UID variables from the source Compose files: the private
+                # Hermes environment deliberately exposes only UID/GID, and a
+                # fallback to 1000 makes mode-700 migrated Homes unreadable.
+                service["user"] = "${UID:-1000}:${GID:-1000}"
                 prefix = "OC_" + role.upper()
                 env["HERMES_MODEL_API_KEY"] = "${HERMES_MODEL_API_KEY:?Set mock model key}"
                 env[prefix + "_MODEL"] = "${HERMES_MODEL:-tc-code}"
@@ -121,8 +127,11 @@ def render(root=ROOT):
                     # One gateway owner only: do not inherit s6 plus launch a
                     # second gateway from the foreground keepalive command.
                     service["entrypoint"] = ["/opt/hermes/.venv/bin/python"]
-                    service["user"] = "${UID:-1000}:${GID:-1000}"
                     service["command"] = ["/one-creator/hermes/mock_bootstrap.py", "conversation"]
+                    # The migrated Home loads a large native tool inventory on
+                    # a cold start.  Keep Compose from declaring the gateway
+                    # dead seconds before its first successful health probe.
+                    service.setdefault("healthcheck", {})["start_period"] = "120s"
                     env["HERMES_GATEWAY_BOOTSTRAP_STATE"] = "stopped"
             else:
                 service["volumes"] = ["${HERMES_MOCK_STATE_ROOT:?Set independent mock state root}/conversation:/home/hermeswebui/.hermes",
@@ -137,6 +146,10 @@ def render(root=ROOT):
                 env["OC_TOKEN"] = "${HERMES_CONVERSATION_OC_TOKEN:?Set ordinary conversation identity}"
                 env["HERMES_MODEL_API_KEY"] = "${HERMES_MODEL_API_KEY:?Set mock model key}"
                 env["HERMES_HOME"] = "/home/hermeswebui/.hermes"
+                # Upstream initializes its virtualenv in the writable layer on
+                # first boot.  A locked cold image can legitimately take more
+                # than the old 150-second health window on this host.
+                service.setdefault("healthcheck", {})["start_period"] = "300s"
                 service["depends_on"] = {"hermes-agent": {"condition": "service_healthy"}}
             service["environment"] = env
             services[name] = service

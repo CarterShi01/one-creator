@@ -25,7 +25,7 @@ surfaces:
     title: 外部 Agent
     canonical_route: "/?v=chat"
     legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
-    route_params: [v, assistant_target]
+    route_params: [v, provider_target]
     floorplan: F5-dense-operations
     reads: [resident.providers, resident.connections]
     actions: []

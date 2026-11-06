@@ -1,4 +1,4 @@
-"""Public speech contract exposed to human HTTP adapters."""
+"""Archived Hermes Assistant speech contract; not loaded by OC Core."""
 
 from __future__ import annotations
 

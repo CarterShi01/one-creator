@@ -75,14 +75,14 @@
     {
       "id": "scheduled-work",
       "title": "公共 Provider 自动化观察与无接入边界",
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"],
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
     {
       "id": "resident-assistant",
       "title": "外部 Agent 公共 Provider 观察与项目上下文",
-      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/platform/provider-*.ts"],
+      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/platform/provider-*.ts"],
       "journeys": ["J02", "J14"],
       "review_journeys": [],
       "retired_journeys": ["J05"],
@@ -91,7 +91,7 @@
     {
       "id": "conversation-control",
       "title": "公共 Provider 接入与通用执行现场控制",
-      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"],
+      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/surfaces/today/**"],
       "journeys": ["J04", "J11", "J12", "J14"],
       "review_journeys": ["J11", "J12"],
       "retired_journeys": ["J05", "J13"],
@@ -331,7 +331,7 @@
         { "id": "C132", "title": "Provider observations survive reload and link to public admission without creating a Session", "state": "covered" },
         { "id": "C133", "title": "native send, stop and speech controls are absent while work navigation remains available", "state": "covered" }
       ],
-      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/assistant/speech-controls.ts"]
+      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/agent/provider-surface.tsx"]
     },
     {
       "id": "J15",
@@ -349,7 +349,7 @@
         { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
         { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"]
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"]
     }
   ]
 }

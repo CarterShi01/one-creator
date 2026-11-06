@@ -25,10 +25,11 @@ retry、pause/resume、HITL 与完成条件；Agent 负责模型推理和实际�
 - 同一工作只允许一个有效 lease，避免两个 Agent 重复执行；
 - 结果必须回到对应 owner，不能只留在 Agent transcript。
 
-## 语音与通知
+## Agent 媒体能力与通知
 
-语音转写、朗读和通知是 Cockpit 的输入输出辅助，不建立另一位 Agent，也不改变模型、工具或审批边界。
-转写只填入可编辑草稿；通知只指向 OC 中可恢复的业务对象。
+语音采集、转写、朗读、对应模型 key 和媒体 MCP 都由 Agent 自己连接、授权和保存。OC Core 不提供
+Speech endpoint，也不替 Agent relay 音频。Cockpit 的通知只指向 OC 中可恢复的业务对象，不携带
+Provider 私有会话或媒体内容。
 
 ## 成功标准
 

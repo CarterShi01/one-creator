@@ -103,14 +103,14 @@ def check() -> None:
         assert restored_role["membership"]["role"] == "member"
 
         changed = admin.set_account_permissions(
-            "bob", "full-collaborator", {"assistant.use": False}, 1,
+            "bob", "full-collaborator", {"automation.manage": False}, 1,
         )
         assert changed["user"]["permission_revision"] == 2
         assert changed["assignment"]["revision"] == 2
         json.dumps(changed)
         assert accounts.users["bob"]["permission_revision"] == 1
         assert repository.assignment("acme", "bob").revision == 2
-        assert "assistant.use" not in authorization.access_context("bob", "acme").capabilities
+        assert "automation.manage" not in authorization.access_context("bob", "acme").capabilities
 
         suspended = admin.set_account_status("bob", "suspended")
         assert suspended["ok"]

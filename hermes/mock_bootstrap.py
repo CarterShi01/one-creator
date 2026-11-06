@@ -7,6 +7,21 @@ import yaml
 import subprocess
 
 
+CONTEXTURE_SELECTIONS = {
+    "cron": "team,work,project/resource/read",
+    "information": "information,team,project,work,notebook",
+    "notebook": "notebook",
+    "team": "team",
+}
+CONTEXTURE_GATEWAY_TOOLS = [
+    "contexture_discover",
+    "contexture_inspect",
+    "contexture_open",
+    "contexture_invoke_read_only",
+    "contexture_invoke",
+]
+
+
 def validate_home_environment(home, *, expected=None):
     """Read only: reject stale launch identities without ever rewriting credentials."""
     from dotenv import dotenv_values
@@ -34,6 +49,12 @@ def prepare(role, home):
     if os.environ.get("HERMES_MOCK_ISOLATED_ENV") == "1" and not (home / "config.yaml").is_file():
         raise RuntimeError("migrated mock Home config missing; refusing fresh configuration")
     home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if role in CONTEXTURE_SELECTIONS:
+        from hermes.reported import migrate_legacy_instance
+        migrate_legacy_instance(
+            home.parent / "receipts/provider-evidence.sqlite3",
+            "hermes-mock", "resource", role,
+        )
     path = home / "config.yaml"
     if not path.exists():
         template = Path(__file__).parent / "instances" / role / "config.example.yaml"
@@ -48,7 +69,18 @@ def prepare(role, home):
                            "api_key": "${HERMES_MODEL_API_KEY}"})
     server = value.setdefault("mcp_servers", {}).setdefault("oc-app", {})
     server.update({"url": "${OC_MCP_URL}", "protocol": "stateless"})
-    server.setdefault("headers", {}).update({"Authorization": "Bearer ${OC_TOKEN}"})
+    headers = server.setdefault("headers", {})
+    headers.update({"Authorization": "Bearer ${OC_TOKEN}"})
+    # Resource roles have a product-owned, least-privilege OC surface.  The
+    # conversation Home is user-owned and intentionally retains its selected
+    # public surface while only its endpoint and ordinary identity change.
+    if role in CONTEXTURE_SELECTIONS:
+        headers["Contexture-Select"] = CONTEXTURE_SELECTIONS[role]
+        server.setdefault("tools", {}).update({
+            "include": CONTEXTURE_GATEWAY_TOOLS,
+            "resources": False,
+            "prompts": False,
+        })
     temporary = path.with_suffix(".mock.tmp")
     temporary.write_text(yaml.safe_dump(value, sort_keys=False))
     temporary.chmod(0o600)

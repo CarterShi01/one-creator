@@ -10,7 +10,7 @@ export function ProviderSurface({ route, onNavigate }: {
 }) {
   const providers = useQuery({ queryKey: ["resident", "connections"],
     queryFn: ({ signal }) => residentApi.connections(signal), retry: false });
-  const context = route?.params.assistant_target;
+  const context = route?.params.provider_target;
   return <section className="oc-agent-directory" aria-label="外部 Agent 能力">
     <IdentityBand eyebrow="Workspace · External Agents" title="Agent 能力" />
     {context ? <p>当前上下文：<code>{context}</code>。在已授权 Agent 的普通 MCP 会话中引用此上下文。</p> : null}

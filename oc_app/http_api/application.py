@@ -13,7 +13,6 @@ from .team import TeamHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .distribution import DistributionHttpApplication
-from .speech import SpeechHttpApplication
 from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
 from .message_commands import MessageCommandHttpApplication
@@ -59,7 +58,6 @@ class HttpApiApplication:
     hands_control_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
     distribution: DistributionHttpApplication
-    speech: SpeechHttpApplication
     notifications: NotificationHttpApplication
     messages: MessageHttpApplication
     message_commands: MessageCommandHttpApplication
@@ -76,8 +74,6 @@ class HttpApiApplication:
             return True
         if owner == "distribution":
             await self.distribution(scope, receive, send)
-            return True
-        if await self.speech.try_handle(scope, receive, send):
             return True
         if await self.notifications.try_handle(scope, receive, send):
             return True
@@ -144,7 +140,6 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
                 if getattr(channels, "_authorization_enforced", False) else None
             ),
         ),
-        speech=SpeechHttpApplication(human, channels.speech_api),
         notifications=NotificationHttpApplication(human, channels.notification_api),
         messages=MessageHttpApplication(human, channels.message_api),
         message_commands=MessageCommandHttpApplication(

@@ -1,5 +1,6 @@
 """OpenAI Audio API adapter. Keys never cross this server boundary."""
 
+# Archived with the Hermes Assistant compatibility package.
 from __future__ import annotations
 
 import json
