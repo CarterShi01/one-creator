@@ -1,4 +1,12 @@
+---
+doc: research
+title: "ContextOctopus Website V1 Implementation Plan"
+last_reconciled: "2026-11-06"
+---
+
 # ContextOctopus Website V1 Implementation Plan
+
+> ⚠️ **历史调研档**：本文冻结 Website V1 的一次性实施计划；现行行为以代码与当前设计文档为准。
 
 Status: V1 implemented; temporary public route live; canonical TLS pending ICP filing
 Language: English is authoritative

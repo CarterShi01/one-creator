@@ -10,6 +10,8 @@ owns: []
 
 # ContextOctopus Visual System
 
+Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon).
+
 ## 1. Decision
 
 ContextOctopus has one visual identity, but it does not have one universal page
@@ -37,6 +39,10 @@ This boundary is deliberate:
   Cockpits.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
+
+Implementation anchors: `website/src/styles.css:1`,
+`cockpit/web-next/src/design/styles/tokens.css:1`, and
+`cockpit/web-next/src/design/tokens.ts:1`.
 
 ## 2. Product-specific direction
 

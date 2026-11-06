@@ -11,7 +11,7 @@ Related baselines:
 - [Unified entry and identity experience](contextoctopus-unified-entry-auth-experience.md)
 - [Private deployment execution plan](contextoctopus-private-deployment-execution-plan.md)
 - [Instance deployment](../design/50-delivery/instance-deployment.md)
-- [Unified web entry](../work/contextoctopus-unified-web-design.md)
+- [Unified web entry research archive](../research/contextoctopus-unified-web-design.md)
 
 ## 1. Decision in one page
 

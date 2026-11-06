@@ -1,4 +1,12 @@
+---
+doc: research
+title: "ContextOctopus Unified Web Deployment Receipt"
+last_reconciled: "2026-11-06"
+---
+
 # ContextOctopus Unified Web Deployment Receipt
+
+> ⚠️ **历史调研档**：本文是一次性部署回执，不是现行 runbook 或持续生产状态声明。
 
 Date: 2026-10-28 UTC (2026-10-29 Asia/Shanghai)  
 Repository: `CarterShi01/one-creator`  

@@ -1,5 +1,7 @@
 # ContextOctopus DigitalOcean first-boot decision
 
+> ⚠️ **历史调研档**：本文记录 2026-11-04 的云市场首启决策快照，不是现行部署手册或生产验收。
+
 Date: 2026-11-04
 
 Language: English is authoritative

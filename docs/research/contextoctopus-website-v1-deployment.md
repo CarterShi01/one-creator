@@ -1,7 +1,15 @@
+---
+doc: research
+title: "ContextOctopus Website V1 Deployment Receipt"
+last_reconciled: "2026-11-06"
+---
+
 # ContextOctopus Website V1 Deployment Receipt
 
+> ⚠️ **历史调研档**：本文是 Website V1 的一次性部署回执，不是现行生产状态声明。
+
 > Superseded on 2026-10-28 UTC by
-> `docs/work/contextoctopus-unified-web-deployment.md`. The isolated
+> `docs/research/contextoctopus-unified-web-deployment.md`. The isolated
 > `/contextoctopus/` release remains available as a compatibility route, but
 > the public root is now the website and Cockpit's stable entry is `/app`.
 

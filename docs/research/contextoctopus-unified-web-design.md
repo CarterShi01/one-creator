@@ -1,4 +1,12 @@
+---
+doc: research
+title: "ContextOctopus Unified Web Entry"
+last_reconciled: "2026-11-06"
+---
+
 # ContextOctopus Unified Web Entry
+
+> ⚠️ **历史调研档**：本文冻结统一 Web 入口的实施基线；现行产品与部署合同以 design、runbook 和代码为准。
 
 Status: approved implementation baseline
 Language: English is authoritative

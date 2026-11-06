@@ -158,4 +158,4 @@ available—or the marketing and signed-in product are deliberately unified—th
 temporary include should be removed and a root-base release published again.
 
 The implementation and acceptance criteria are recorded in
-[`../docs/work/contextoctopus-website-v1-plan.md`](../docs/work/contextoctopus-website-v1-plan.md).
+[`../docs/research/contextoctopus-website-v1-plan.md`](../docs/research/contextoctopus-website-v1-plan.md).

@@ -17,7 +17,7 @@ owns: [project, project-intent, reconciliation]
 ## 1. Project 是唯一组合容器
 
 Project 是可嵌套的持续工作与内容边界。稳定 `slug` 是身份，`parent` 形成 Project Tree；移动只改变
-`parent`，不改变 Project ref。`types` 是有界、排序且无重复的 Team Role name，必须完整解析；`tags` 是无行为的描述元数据，`memory`
+`parent`，不改变 Project ref。`types` 是有界、排序且无重复的 Team [Role](../glossary.md#role) name，必须完整解析；`tags` 是无行为的描述元数据，`memory`
 等词只形成视角，不创建新的 owner、目录或状态机。
 
 Project 保存 title、description、parent、types、tags、status、exposure、文档政策、owner 和 revision。所有 Project
@@ -53,9 +53,9 @@ Reconciliation 是跨来源消费 owner，不是新的内容容器。它从授�
 只有当前用户批准同一 digest 才调用 Project、Team 或 Schedule 的公开 Application API。Owner operation
 receipt 支持同一 run 恢复，Coverage 只在批准或明确 dismiss 的终态事务中前移。
 
-原 `Project Adoption` 的冻结 plan、receipt 和 checkpoint 原则已泛化进 Reconciliation；它不再是 Runtime
-公开 Role，也不再接受新流量。旧表和直连 Module 代码仅作为迁移/恢复兼容资产保留，`/adopt` 与 `/learn`
-已成为统一 Reconciliation 的预设，不再编排另一条 saga。
+Reconciliation 使用冻结 plan、receipt 和 checkpoint 保证审阅与恢复；兼容读取器只解释迁移资产，
+不构成 Runtime 公开 Role，也不接受新流量。`/adopt` 与 `/learn` 是统一 Reconciliation 的预设，
+不编排平行 saga。
 
 ```text
 Project(parent) ──contains──► child Project
