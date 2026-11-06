@@ -52,6 +52,12 @@ Implement a first-party browser-to-native session grant:
 The native account flow must not reuse a machine workload credential as a
 human session or automatically enable a Host.
 
+The app declares its first-party account origin as public `ocOfficialHome`
+package metadata, independently of the Personal runtime release. An existing
+approved installation's official-origin setting can override it. This keeps
+sign-in available before Docker, model indexing, or Brain creation; no account
+origin is inferred from a download URL or supplied by a remote renderer.
+
 ## Download publication
 
 Use one validated catalog for Website and client update/download affordances:

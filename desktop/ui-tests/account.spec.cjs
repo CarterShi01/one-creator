@@ -134,6 +134,7 @@ async function launch(state, officialOrigin) {
     OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
     OC_DESKTOP_FIXTURE_OFFICIAL_ORIGIN: officialOrigin,
   };
+  if (!officialOrigin) delete env.OC_DESKTOP_FIXTURE_OFFICIAL_ORIGIN;
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
   await app.evaluate(({ shell }) => {
@@ -144,6 +145,39 @@ async function launch(state, officialOrigin) {
   await expect(page.locator("#account-open")).toBeVisible();
   return { app, page };
 }
+
+test("the product account can start before Docker, release metadata or a Brain exists", async ({}, info) => {
+  const official = await officialFixture();
+  let app;
+  try {
+    const launched = await launch(info.outputPath("fresh-account-profile"));
+    app = launched.app;
+    await app.evaluate((_electron, { fixtureOrigin, productOrigin }) => {
+      const actualFetch = globalThis.fetch;
+      globalThis.fetch = (input, options) => {
+        const url = new URL(input);
+        return actualFetch(url.origin === productOrigin
+          ? `${fixtureOrigin}${url.pathname}${url.search}` : input, options);
+      };
+    }, { fixtureOrigin: official.origin, productOrigin: require("../package.json").ocOfficialHome });
+    await expect(launched.page.locator("#phase")).toHaveText("尚未建立或加入");
+    await launched.page.locator("#account-open").click();
+    await expect.poll(() => app.evaluate(() => globalThis.accountOpenedUrls.length)).toBe(1);
+    const browser = new URL(await app.evaluate(() => globalThis.accountOpenedUrls[0]));
+    expect(browser.origin).toBe(require("../package.json").ocOfficialHome);
+    expect(browser.pathname).toBe("/desktop-auth");
+    expect(official.grants.size).toBe(1);
+    const state = await launched.page.evaluate(() => window.oc.invoke("status"));
+    expect(state.mode).toBe(null);
+    expect(state.history.some((action) => ["create", "join", "connect-agent", "enable-execution"].includes(action))).toBe(false);
+    await launched.page.locator("#account-cancel").click();
+    await expect.poll(() => [...official.grants.values()][0].status).toBe("cancelled");
+    expect(official.sessions.size).toBe(0);
+  } finally {
+    if (app) await app.close();
+    await official.close();
+  }
+});
 
 test("system-browser approval returns to the same Electron account with an HttpOnly session and no renderer token", async ({}, info) => {
   const official = await officialFixture();

@@ -50,9 +50,12 @@ the account session. Neither remote view has native IPC or Node access.
 
 The account origin comes from approved bundled `officialHome` metadata or the
 existing local installation's public official-origin setting, never an Agent
-credential or an arbitrary remote page. Developer builds without this metadata
-show an explicit unavailable account state; an already usable private OC is not
-blocked. Account logout does not disconnect machines or stop authorized Agents.
+credential or an arbitrary remote page. Before any Brain is installed, the
+app's declared public `ocOfficialHome` metadata supplies the product account
+service (`https://contextoctopus.com`). Signing in therefore does not require
+Docker, a Personal runtime release, or creating a Brain first. An account-service
+outage never blocks an already usable private OC. Account logout does not
+disconnect machines or stop authorized Agents.
 
 `contextoctopus://open` and `contextoctopus://account` open the installed app.
 All query parameters, fragments, other actions, and authority-changing links

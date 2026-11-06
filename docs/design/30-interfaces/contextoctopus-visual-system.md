@@ -10,7 +10,7 @@ owns: []
 
 # ContextOctopus Visual System
 
-Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon).
+Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon), [authority](../glossary.md#authority).
 
 ## 1. Decision
 

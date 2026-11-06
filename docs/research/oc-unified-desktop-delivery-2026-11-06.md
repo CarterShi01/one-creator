@@ -1,5 +1,7 @@
 # OC unified desktop delivery: current-state research
 
+> 📐 设计深挖（2026-11-06 快照，无现状权威）：当前设计以 `docs/design/` 为准，实施结果见关联验收证据。
+
 Date: 2026-11-06
 Status: research snapshot, not an implementation or release acceptance claim.
 

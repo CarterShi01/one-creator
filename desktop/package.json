@@ -1,6 +1,7 @@
 {
   "name": "@one-creator/desktop",
   "productName": "OC",
+  "ocOfficialHome": "https://contextoctopus.com",
   "protocols": [
     {
       "name": "Open OC",

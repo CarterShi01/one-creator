@@ -7,6 +7,13 @@ let localInstallReady = false;
 let accountBusy = false;
 let accountTimer;
 let accountPhase = "signed_out";
+const accountErrors = {
+  account_unavailable: "官方账户服务暂不可用。私有 OC 和本机运行不受影响。",
+  sign_in_failed: "登录未完成，请回到 OC 重新发起；尚未改变连接或执行权限。",
+  sign_in_expired: "本次登录已过期，请重新发起。",
+  cancel_unconfirmed: "取消尚未得到官方确认。请求会过期；请勿把它当作已登录。",
+  logout_failed: "退出账户尚未确认，请检查网络后重试。",
+};
 const phaseNames = {
   unconfigured: "尚未建立或加入", ready: "连接可用", offline: "连接暂不可达",
   stopped: "本机运行已停止", "authorization-required": "需要完成授权", error: "需要处理",
@@ -30,7 +37,9 @@ function renderAccount(state) {
   $("account-open").disabled = accountBusy || waiting;
   $("account-cancel").hidden = !waiting;
   $("account-logout").hidden = !signedIn;
-  $("account-feedback").textContent = state.error?.message || (typeof state.error === "string" ? state.error : "");
+  $("account-feedback").textContent = typeof state.error === "string"
+    ? accountErrors[state.error] || `账户操作未完成（${state.error}）。`
+    : state.error?.message || "";
   $("account-feedback").dataset.error = String(state.phase === "error");
   clearTimeout(accountTimer);
   if (waiting) accountTimer = setTimeout(() => { void accountOperation("status"); }, 1200);

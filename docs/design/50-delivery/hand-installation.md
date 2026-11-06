@@ -11,7 +11,7 @@ owns: [hand-installation]
 # Hand 安装、升级与卸载
 
 新增的 [OC 桌面开发预览](../../../desktop/README.md) 把“在这里建立 OC / 加入已有 OC”整合为同一产品入口，
-内部继续调用本文的 Client、设备授权与 Host 生命周期。它不是要求用户在桌面应用之外再安装第二款
+内部继续调用本文的 Client、设备授权与 [Host](../glossary.md#host) 生命周期。它不是要求用户在桌面应用之外再安装第二款
 “机器助手”产品。现行生产无界面接入路径保留；桌面签名、真实安装与平台验收尚不能由模拟测试代替。
 
 桌面优先入口见[产品流程](../../briefs/oc-desktop-first-entry-product-design.md)：

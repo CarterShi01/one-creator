@@ -123,8 +123,8 @@ async function openWorkspace() {
 async function getAccountAuth() {
   if (accountAuth) return accountAuth;
   const config = await invoke("account-service");
-  if (!config.available) throw new Error(config.reason || "当前安装包没有获批的官方账户入口。");
-  accountOrigin = endpoint(config.officialOrigin);
+  accountOrigin = endpoint(config.available ? config.officialOrigin : require("./package.json").ocOfficialHome);
+  if (!testMode && new URL(accountOrigin).protocol !== "https:") throw new Error("官方账户入口必须使用 HTTPS。");
   accountAuth = createAccountAuth({
     officialOrigin: accountOrigin,
     session: session.fromPartition("persist:oc-workspace"),

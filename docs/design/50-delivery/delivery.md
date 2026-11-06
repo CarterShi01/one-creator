@@ -43,13 +43,15 @@ Kanboard → Prefect → Omnigent 自动执行是服务端
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
-Cockpit Next 当前以同一静态发布物交付桌面 Web 与可安装移动 Web（PWA）。新增
-[`desktop/`](../../../desktop/README.md) 提供独立的 Windows/macOS 桌面开发预览与统一建立/加入入口，
-内部复用 Deployment/Distribution，不改变 Website、Console、Workspace 的现有页面职责。
-它不是第二个业务 authority；未完成的签名、真实安装与平台验收不能由模拟测试代替。
+Cockpit Next 以同一静态发布物交付浏览器 Workspace、客户端内的低权限视图与可安装移动 Web（PWA）。
+[`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
+Deployment/Distribution，承接建立/加入、本机生命周期和账户入口。官网直接提供原生下载；
+`/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
+客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
+[交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
 Web 发布物采用 immutable release
-目录与原子 `current` symlink；Service Worker 只缓存静态 Shell，不缓存 `/api/*`。Capacitor/iOS、
-Tauri/Windows、原生签名与商店通道延期，不属于当前 release gate。`oc-next` 是候选通道；正式 `oc`
+目录与原子 `current` symlink；Service Worker 只缓存静态 Shell，不缓存 `/api/*`。
+Capacitor/iOS、商店通道不属于当前桌面开发预览。原生签名与 notarization 是正式发行门槛。`oc-next` 是候选通道；正式 `oc`
 切换仍要求 Founder 显式批准并预先验证 `oc-legacy` 回退入口。
 
 代码锚点：`distribution/plan/planner.py:1`、`distribution/render/renderer.py:1`、
