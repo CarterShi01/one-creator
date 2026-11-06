@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+import { HOME_STATE_SCHEMA } from "../dist/contract/home.js";
 import {
   ActivationSigner,
   InstanceActivationExchange,
@@ -384,13 +385,14 @@ test("v1 official state migrates only after its original checksum verifies", () 
     };
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/5");
+    assert.equal(migrated.schema, HOME_STATE_SCHEMA);
     assert.equal(migrated.revision, unsigned.revision + 1);
     assert.equal(migrated.instances[0].activationStatus, "free");
     assert.equal(migrated.instances[0].componentsRevision, 1);
     assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
     assert.deepEqual(migrated.activations, []);
     assert.deepEqual(migrated.claims, []);
+    assert.deepEqual(migrated.nativeGrants, []);
   } finally {
     context.close();
   }
@@ -416,12 +418,13 @@ test("v2 billing state migrates without changing checkout or activation facts", 
     const path = join(context.directory, "home-state.json");
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/5");
+    assert.equal(migrated.schema, HOME_STATE_SCHEMA);
     assert.equal(migrated.revision, current.revision + 1);
     assert.equal(migrated.checkouts[0].status, "completed");
     assert.equal(migrated.activations.length, 1);
     assert.deepEqual(migrated.claimChallenges, []);
     assert.deepEqual(migrated.claims, []);
+    assert.deepEqual(migrated.nativeGrants, []);
     assert.equal(migrated.instances[0].componentsRevision, 1);
     assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
   } finally {
@@ -434,19 +437,26 @@ test("v3 claim state migrates with a Component revision and unchanged ownership"
   try {
     const current = context.repository.read();
     const unsigned = {
-      ...current,
       schema: "contextoctopus.home-state/3",
+      revision: current.revision,
+      accounts: current.accounts,
+      sessions: current.sessions,
       instances: current.instances.map(({ componentsRevision, activationRequestDigests, ...row }) => row),
+      checkouts: current.checkouts,
+      billingEvents: current.billingEvents,
+      activations: current.activations,
+      claimChallenges: current.claimChallenges,
+      claims: current.claims,
     };
-    delete unsigned.checksum;
     const path = join(context.directory, "home-state.json");
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/5");
+    assert.equal(migrated.schema, HOME_STATE_SCHEMA);
     assert.equal(migrated.revision, current.revision + 1);
     assert.equal(migrated.instances[0].ownerAccountId, current.instances[0].ownerAccountId);
     assert.equal(migrated.instances[0].componentsRevision, 1);
     assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
+    assert.deepEqual(migrated.nativeGrants, []);
   } finally {
     context.close();
   }
@@ -457,18 +467,25 @@ test("v4 Component state migrates with an empty activation replay window", () =>
   try {
     const current = context.repository.read();
     const unsigned = {
-      ...current,
       schema: "contextoctopus.home-state/4",
+      revision: current.revision,
+      accounts: current.accounts,
+      sessions: current.sessions,
       instances: current.instances.map(({ activationRequestDigests, ...row }) => row),
+      checkouts: current.checkouts,
+      billingEvents: current.billingEvents,
+      activations: current.activations,
+      claimChallenges: current.claimChallenges,
+      claims: current.claims,
     };
-    delete unsigned.checksum;
     const path = join(context.directory, "home-state.json");
     writeFileSync(path, `${JSON.stringify({ ...unsigned, checksum: checksumOf(unsigned) }, null, 2)}\n`, { mode: 0o600 });
     const migrated = new FileHomeRepository(context.directory).read();
-    assert.equal(migrated.schema, "contextoctopus.home-state/5");
+    assert.equal(migrated.schema, HOME_STATE_SCHEMA);
     assert.equal(migrated.revision, current.revision + 1);
     assert.equal(migrated.instances[0].componentsRevision, current.instances[0].componentsRevision);
     assert.deepEqual(migrated.instances[0].activationRequestDigests, []);
+    assert.deepEqual(migrated.nativeGrants, []);
   } finally {
     context.close();
   }
@@ -493,4 +510,3 @@ test("Home mutations require JSON from a same-origin browser request", () => {
   });
   assert.equal(homeMutationRejection({ "content-type": "application/json" })?.status, 403);
 });
-

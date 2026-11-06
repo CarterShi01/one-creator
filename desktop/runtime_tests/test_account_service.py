@@ -21,7 +21,7 @@ class AccountServiceTests(unittest.TestCase):
 
     def test_local_public_account_origin_never_exposes_configuration_secrets(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve(strict=True)
             runtime._write_json(root / "config" / "instance.json", {
                 "environment": {"OC_OFFICIAL_HOME_ORIGIN": "https://account.example", "SECRET_KEY": "not-for-ui"},
                 "api_key": "also-private",
