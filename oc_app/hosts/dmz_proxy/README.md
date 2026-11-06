@@ -41,5 +41,5 @@ def xxx() -> dict:
 
 ## 部署
 
-- **过渡态(现)**:大脑机 `hermes-net`,agentgateway 经容器名(别名 `oc-idea-factory-top3`)直连 —— 见 `docker-compose.yml`。
+- **过渡态(现)**：Core 主机的共享工具网络中，agentgateway 经容器名（别名 `oc-idea-factory-top3`）直连 —— 见 `docker-compose.yml`。该共享 MCP runtime 的长期归属由后续瘦身阶段裁决，不与任何特定 Agent 绑定。
 - **目标态(安全正确)**:搬到 **L3 承载机独立盒**,egress-only 到北京、够不到核心内部。见 [`docs/l3-dmz-proxy-deployment-runbook.md`](../../../docs/l3-dmz-proxy-deployment-runbook.md)。**动网络栈 = 硬门⑦,创始人执行。**

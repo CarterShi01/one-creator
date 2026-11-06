@@ -71,7 +71,9 @@ def forbidden_path(name: str, rules: dict) -> bool:
 
 def forbidden_import(edge: str, rules: dict) -> bool:
     roots = rules["no_mock_roots"]
-    legacy = [module_name(p) for p in rules["legacy_dedicated_names"] if "*" not in p]
+    legacy = [module_name(p[:-3] if p.endswith("/**") else p)
+              for p in rules["legacy_dedicated_names"]
+              if "*" not in p or p.endswith("/**")]
     return (edge.split(".")[0] in roots
             or any(edge == old or edge.startswith(old + ".") for old in legacy))
 

@@ -8,5 +8,5 @@
   "verify": "verify",
   "restore": "restore",
   "coverage": "Independent explicit Notebook tree disaster recovery; no pull/rebase/push to live vault, no provider Home",
-  "exclusions": ["Notebook Hermes identity", "unselected files", "native external Git objects"]
+  "exclusions": ["external Agent identity", "unselected files", "native external Git objects"]
 }

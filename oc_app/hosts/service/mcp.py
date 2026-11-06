@@ -45,7 +45,7 @@ def build_mcp_surface(
     *,
     locale: str | None = None,
 ) -> McpSurface:
-    # One canonical OC Index serves all Hermes instances. Each client may
+    # One canonical OC Index serves all authorized Agents. Each client may
     # attenuate the exact capability surfaces it can see through
     # Contexture-Select, including individually promoted deep profiles.
     server = compiled.server(

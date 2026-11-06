@@ -118,7 +118,6 @@ def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
     mappings = (
         (credentials / "cc-token", credentials / "hands" / "claude-code"),
         (credentials / "codex-token", credentials / "hands" / "codex"),
-        (credentials / "hermes-token", credentials / "hands" / "hermes"),
     )
     for old, new in mappings:
         if not old.is_file() or old.is_symlink() or new.exists():
@@ -129,9 +128,9 @@ def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
     targets_path = target.root / "targets.json"
     try:
         targets = [item for item in json.loads(targets_path.read_text())
-                   if item in {"claude-code", "codex", "hermes"}]
+                   if item in {"claude-code", "codex"}]
     except (FileNotFoundError, ValueError):
-        targets = [item for item in ("claude-code", "codex", "hermes")
+        targets = [item for item in ("claude-code", "codex")
                    if (target.root / "installations" / item / "user.json").is_file()]
         if targets:
             atomic_private_write(targets_path, (json.dumps(targets) + "\n").encode())

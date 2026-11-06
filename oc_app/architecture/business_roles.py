@@ -97,7 +97,7 @@ BUSINESS_DOMAINS = (
         "schedule",
         "Schedule",
         "Own scheduled-work semantics, authorization, and provider-job ownership.",
-        "Schedule owns OC intent and access while Resident Hermes owns physical jobs, clock, and delivery.",
+        "Schedule owns OC intent and access while the connected external scheduler owns physical jobs, clock, and delivery.",
         "schedule/list-schedule",
     ),
     BusinessDomainSpec(

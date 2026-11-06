@@ -2,6 +2,25 @@
 
 Base: 2ac0b08a0a78beeb5dabfd48f5af50aca3e7dbd9. No commit/push/deployment.
 
+## Direct-dependency closure correction (2026-11-06, current)
+
+The independent render now owns thirteen declared services, not only the eight
+Hermes processes. LangBot and its plugin runtime, RSSHub and its poller, plus
+optional n8n are in the same Hermes-prefixed lifecycle and private bridge. Their
+container names, Core network and OC Storage mounts are removed. LangBot/RSSHub
+state is copied into the independent Hermes state root; n8n remains opt-in through
+`--enable-n8n`. Private preflight requires the migrated connector directories and
+transport credentials. `migrate.py --direct-component` applies the same absent-
+destination, stopped-writer, digest-reviewed, source-preserving copy rule.
+
+Older eight-service statements below are historical implementation evidence and
+must not be used as the current deployment contract.
+The current Agent materialization key is
+`c3dccc550a9f24ea46091ba2165939ffc75a9063651a5c011e131f692f438606`;
+the older key recorded below predates the final source-ownership layout.
+Current direct-dependency regression: 58/58 PASS; the standalone rendered
+thirteen-service Compose and both raw connector fragments pass Compose config.
+
 ## Six safety fixes (2026-11-05, latest validation)
 
 All six requested bugs are implemented in this worktree, only under hermes/.
@@ -152,9 +171,9 @@ From repository root, using a Python with PyYAML:
 - `python hermes/mock/operate.py verify --env-file /private/mock.env --confirm-runtime`.
 - `python hermes/mock/operate.py stop --env-file /private/mock.env --confirm-runtime`.
 
-Runtime commands have NOT been executed. Render uses absolute read-only Hermes
+Runtime commands in this historical handoff had not been executed. Render uses absolute read-only Hermes
 artifact mounts; no OC private modules, database, Contexture or team profile mounts.
-Eight containers: five roles, private conversation WebUI, metadata reporter and private facade.
+Current render declares thirteen services: the earlier eight plus five direct dependencies.
 External router/gateway/Omnigent remain unchanged. Mock bridge network is independent.
 Existing five native Homes must be owner-copied offline with original data retained.
 Do not run two Cron writers against the same Home. No automated deletion/migration.
@@ -265,11 +284,18 @@ Owner migration commands (run once per role, use absolute paths):
   python hermes/mock/migrate.py preflight --role cron --source-type state --source /old/cron-state --destination /new/mock/cron --manifest /private/cron-copy.json
   python hermes/mock/migrate.py copy --manifest /private/cron-copy.json --confirm-manifest-sha256 <preflight-digest> --writers-stopped
 
+Direct dependency state uses the same safety contract:
+
+  python hermes/mock/migrate.py preflight --direct-component langbot --source /old/langbot-data --destination /new/mock/langbot --manifest /private/langbot-copy.json
+  python hermes/mock/migrate.py preflight --direct-component rsshub-poller --source /old/rsshub-state --destination /new/mock/rsshub-poller --manifest /private/rsshub-copy.json
+
 Preflight creates only the new private manifest, not destination data. Copy requires
 the reviewed manifest digest and explicit stopped-writers assertion, creates absent
 destination exclusively and verifies source/destination hashes and permissions.
 Old data is never removed/moved/overwritten. Stale source, existing destination,
-symlink/hardlink/special file or incomplete prior copy fails closed. Failed copies
+escaping symlink, unknown special file or incomplete prior copy fails closed.
+Safe Home-relative/container-Home symlinks and internal hardlinks are preserved;
+manifested stopped-runtime Unix sockets are omitted rather than forged. Failed copies
 remain for owner inspection, never auto-cleaned. Live SQLite/cron/gateway writers
 must actually be stopped by owner; --writers-stopped is not process proof.
 Credential filenames/hashes are private manifest metadata; do not publish it.

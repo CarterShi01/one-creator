@@ -4,12 +4,12 @@ title: "OC 系统总览"
 status: current
 summary: "OC 用 Contexture 暴露业务能力，以 Kanboard、Omnigent、Prefect 分别承载 Task、Session 与自动尝试，并通过独立 Architecture MCP 披露全局结构。"
 canon: system
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-11-06"
 owns: [system-overview]
 acceptance_questions:
   - "OC App 与 Contexture 分别负责什么？"
   - "人、交互式 Agent 与自动化怎样访问同一组业务事实？"
-  - "Kanboard、Omnigent、Prefect 与 Resident Hermes 分别拥有什么？"
+  - "Kanboard、Omnigent、Prefect、OC Agent State 与外部 Agent 分别拥有什么？"
   - "Runtime MCP 与 Architecture MCP 为什么独立？"
   - "Task Context 怎样在不复制 Task 或 Session 状态的前提下跨会话提供材料？"
 ---
@@ -32,7 +32,7 @@ OC 把目标、项目、工作、知识和执行现场编译成当前接收者�
 | 交互式 Hand | Runtime MCP `/mcp` | OC Module API 裁决业务；Hand 只调用能力 |
 | 人类 Cockpit | Panel → Human HTTP `/v1/*` | Panel 组合页面，不复制业务真相 |
 | Task 自动化 | Prefect worker → Work / Task Sessions | Kanboard=Task/DAG，Omnigent=Session，Prefect=Flow Run |
-| Resident Hermes | Schedule、IM/Webhook | Hermes 持 Provider Home/cron；OC 持业务授权和稳定 ref |
+| 外部 Agent | Agent 发起的 OC MCP/HTTP/stream | Agent 持模型/Session/MCP；OC 持业务授权、状态与稳定 ref |
 
 Architecture MCP 是第五个、只读且独立的结构入口：它有 `one-creator-system` 与
 `one-creator-business` 两个根 Role，没有 Runtime Binding，也不提供实时健康或业务对象正文。
@@ -46,7 +46,7 @@ Prefect automation ── Module API ───┘          │
                                                ├─► Kanboard Task/DAG
                                                ├─► Omnigent Session
                                                ├─► Prefect Flow Run
-                                               └─► Storage / Notebook / Hermes
+                                               └─► Storage / Notebook / Agent State
 
 Architecture client ── Architecture MCP ──► unbound sourced Role model
 ```

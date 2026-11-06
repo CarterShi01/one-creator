@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 USER_ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 RESERVED_USER_IDS = frozenset(
     {
-        "_platform", "platform", "admin", "system", "root", "oc", "hermes",
+        "_platform", "platform", "admin", "system", "root", "oc",
         "founder", "anonymous", "public", "users", "all", "none", "null",
     }
 )

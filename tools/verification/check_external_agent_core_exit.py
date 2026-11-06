@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Fail closed when Hermes or its direct dependency closure re-enters OC Core."""
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+import re
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# These files are executable Core declarations or composition roots. Historical
+# prose, negative tests and the external Agent package are intentionally not
+# scanned as positive runtime declarations.
+ACTIVE_DECLARATIONS = (
+    ".env.example",
+    "ops/startup-catalog.yaml",
+    "ops/environments/core.yaml",
+    "ops/compose/stack.yml",
+    "oc_app/runtime/compose.yaml",
+    "tools/architecture/contracts/system/owners.yaml",
+    "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
+    "oc_app/modules/information/declaration_data/topology.yaml",
+    "oc_app/capabilities/schedule/domain.yaml",
+    "hands/adapters/agents.json",
+    "storage/core/oc-owned-resources.json",
+)
+
+ACTIVE_SOURCES = (
+    "oc_app/bootstrap/services.py",
+    "oc_app/bootstrap/optional_providers.py",
+    "oc_app/http_api/application.py",
+    "oc_app/http_api/routes.py",
+    "oc_app/modules/account/adapters/credentials.py",
+    "oc_app/modules/distribution/domain/policies.py",
+    "distribution/client/connection.py",
+    "distribution/client/state/migrate.py",
+    "distribution/cli/oc",
+    "ops/deploy/oc.py",
+    "ops/observe/doctor.py",
+)
+
+FORBIDDEN_PATHS = (
+    "oc_app/modules/assistant",
+    "oc_app/http_api/assistant.py",
+    "ops/deploy/provision_notebook.py",
+    "ops/deploy/provision_information.py",
+    "distribution/targets/hermes.yaml",
+    "distribution/apply/hermes_package_applier.py",
+    "distribution/cli/oc-hermes-mock",
+)
+
+REQUIRED_EXTERNAL_ASSETS = (
+    "hermes/README.md",
+    "hermes/docs/deployment.md",
+    "hermes/mock/.env.example",
+    "hermes/operations/startup-catalog.yaml",
+    "hermes/operations/deployed_units.yaml",
+    "hermes/operations/information-topology.yaml",
+    "hermes/architecture/owners.yaml",
+    "hermes/client/agent-adapter.json",
+    "hermes/providers/n8n/compose.yaml",
+    "hermes/instances/information/connectors/langbot/docker-compose.langbot.yml",
+    "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
+    "hermes/profiles/ambient-officer.md",
+    "hermes/profiles/info-interaction-officer.md",
+    "hermes/profiles/notebook-editor.md",
+    "hermes/compat/oc_app/http_api/assistant.py.archived",
+    "hermes/compat/team/profiles/ambient_officer.py.archived",
+    "hermes/compat/team/profiles/info_interaction_officer.py.archived",
+    "hermes/compat/team/profiles/notebook_editor.py.archived",
+)
+
+DIRECT_DEPENDENCY_ASSETS = (
+    "hermes/providers/n8n/compose.yaml",
+    "hermes/instances/information/connectors/langbot/docker-compose.langbot.yml",
+    "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
+)
+
+DEDICATED = re.compile(
+    r"(?i)(?:\bhermes\b|hermes[-_/]|provider\.hermes|OC_[A-Z0-9_]*HERMES|HERMES_[A-Z0-9_]+|"
+    r"OC_(?:TEAM|CRON|NOTEBOOK|INFORMATION)_TOKEN|"
+    r"team/(?:notebook-editor|info-interaction-officer|ambient-officer)|"
+    r"\bn8n\b|\blangbot\b|\brsshub(?:-poller)?\b)"
+)
+
+
+def _python_imports(path: Path) -> list[str]:
+    if path.suffix != ".py":
+        return []
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    errors: list[str] = []
+    for node in ast.walk(tree):
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""]
+        for name in names:
+            if name == "hermes" or name.startswith("hermes."):
+                errors.append(f"{path.relative_to(ROOT)}:{node.lineno}: imports external Agent package")
+    return errors
+
+
+def main() -> int:
+    errors: list[str] = []
+    for relative in ACTIVE_DECLARATIONS:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"missing active Core declaration: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        match = DEDICATED.search(text)
+        if match:
+            errors.append(f"{relative}: dedicated Agent declaration {match.group(0)!r}")
+
+    for relative in ACTIVE_SOURCES:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"missing active Core source: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        match = DEDICATED.search(text)
+        if match:
+            errors.append(f"{relative}: dedicated Agent branch {match.group(0)!r}")
+        errors.extend(_python_imports(path))
+
+    for relative in FORBIDDEN_PATHS:
+        if (ROOT / relative).exists():
+            errors.append(f"retired Core path still exists: {relative}")
+    for relative in REQUIRED_EXTERNAL_ASSETS:
+        if not (ROOT / relative).is_file():
+            errors.append(f"external Agent owner asset is missing: {relative}")
+    for relative in DIRECT_DEPENDENCY_ASSETS:
+        path = ROOT / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "HERMES_MOCK_STATE_ROOT" not in text:
+            errors.append(f"{relative}: direct dependency lacks independent Hermes state")
+        for forbidden in ("OC_STORAGE_ROOT", "one-creator_hermes-net", "container_name:"):
+            if forbidden in text:
+                errors.append(f"{relative}: direct dependency retains Core binding {forbidden!r}")
+
+    manifest = json.loads((ROOT / "deployment/product-source-manifest.json").read_text(encoding="utf-8"))
+    if "hermes" not in manifest.get("no_mock_roots", []):
+        errors.append("product source manifest no longer excludes the external Agent root")
+    required_legacy = {"oc_app/modules/assistant/**", "oc_app/http_api/assistant.py"}
+    if not required_legacy.issubset(set(manifest.get("legacy_dedicated_names", []))):
+        errors.append("product source manifest no longer rejects the retired Assistant facade")
+
+    if errors:
+        for error in errors:
+            print(f"FAIL {error}")
+        return 1
+    print(
+        "External Agent Core-exit gate: PASS "
+        f"({len(ACTIVE_DECLARATIONS)} declarations, {len(ACTIVE_SOURCES)} composition sources, "
+        f"{len(REQUIRED_EXTERNAL_ASSETS)} external-owner assets)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -7,45 +7,29 @@ One Creator 把人的项目管理与多机器 Agent 执行连接起来，同时�
 
 ## 产品定位与长期方向
 
-OC 是跨 Agent 的共享工作大脑，而不是另一个 Agent Runtime 或聊天软件。OC 负责项目、目标、团队、
-任务、文档、权限、审批、交付物和可审计的工作事实；外部 Agent 负责理解用户、日常沟通、长期记忆、
-主动工作、调度、Connector、事件响应和云电脑。用户可以像插拔配件一样连接 Agent，而不把供应商、
-协议或 Session 变成新的产品心智。
+OC 是跨人、跨 Agent、跨机器的业务事实与外环控制大脑，不是另一个 Agent Runtime、模型网关或
+MCP 托管平台。它拥有 Project、Work、Expert Team、Message、身份权限、Agent desired/observed state、
+自动化策略、运行回执与审计；Agent 拥有模型、内环推理、原生 Session、Workspace、MCP、Connector
+及其凭据。OC 维护状态和推进确定性 loop，但不替 Agent 执行工具或持有供应商私有状态。
 
-用户日常与 Muse、Grok Bot 等常驻 Agent 对话；常驻 Agent 通过现有 OC MCP 读取和更新权威业务对象，
-也可以要求 OC 把专业工作委托给 Claude Code、Codex 等 Code Agent。OC Web 和移动端是查看事实、
-管理工作、审阅成果、处理审批与异常的控制室。当前「消息」与「聊天」仍作为兼容界面保留；当外部
-常驻 Agent 完成真实接入和持续使用验证后，聊天将退出核心导航，消息将收敛为审批、阻塞、失败和
-重要变更组成的“待处理”工作面。
+外部 Agent 通过公开 OC MCP/HTTP 主动读取工作、领取 lease、报告进度和提交结果。OC Web 与移动端
+是查看事实、控制自动化、处理审批/阻塞/失败和审阅交付物的控制室。Agent 可以建立由自身发起的
+long-poll/SSE/WebSocket 通道接收 desired state；连接发起方和工具凭据仍归 Agent。
 
-### 三条独立平面
+### 极简产品边界
 
 ```text
-常驻 Agent ── OC MCP ────────→ OC 业务能力与工作事实
-Team 中的 Agent ── agentgateway ──→ Team Tools
-OC ── Omnigent ──────────────→ Claude Code / Codex / 其他 Code Agent
+Human ── Cockpit ───────────────→ OC 业务事实 / 治理 / 自动化外环
+Agent ── OC MCP/HTTP ───────────→ claim / heartbeat / observation / result
+Agent ── 自有模型、MCP、Connector ─→ 实际执行与工具证据
 ```
 
-- **OC MCP** 已经是常驻 Agent 操作 OC 的统一业务合同，不为每个供应商复制项目、任务和文档接口。
-- **agentgateway** 是 Team Tool 的统一入口，负责工具路由、鉴权、安全和可观测性；它不与常驻 Agent
-  Connector 合并，也不被其替代。
-- **Omnigent** 继续负责 OC 可直接控制的 Code Agent Host、Harness 和 Session，不负责运行 Muse、
-  Grok Bot 等供应商托管的个人常驻 Agent。
-- **能力发现** 依据安装 Manifest、运行时 identity/capabilities、health/readiness 和授权状态生成能力
-  快照；不能实时验证的供应商能力只标为声明，不伪装成可用。
-
-Hermes 是独立部署的外部常驻 Agent mock，继续承担日常对话、定时工作、信息、笔记和 Team 协作，
-不是“仅测试、等待下线”的临时服务。它以五个普通身份经公开 OC MCP 办事，不是 OC 产品内置助理，
-也不进入产品镜像、installer 或 Marketplace，不提供隐藏选装入口。Muse/Grok Bot 将来可以替换或与之
-并存；分离不等待这些供应商接入，不删除现有 Home、Session、任务或日程。
-
-**Hermes 专用源码和资产统一位于 [hermes/](hermes/README.md)**：原生运行、独立构建、客户端、私有 UI、
-迁移工具和兼容归档都由该目录拥有。产品不导入该目录；Hermes 运行也不导入 OC 私有模块，双方只通过
-公开 MCP 交互。源码迁移不下线 mock，也不迁移用户的实际 Home。产品通用边界测试和历史设计仍留原处。
-阶段一部署分离提交为 `1722e214`；阶段二源码布局与验证见
-[源码隔离说明](hermes/SOURCE-ISOLATION.md)。离线证据不等于部署或生产验收。部署 owner 的精确操作、验收与回滚见
-[Hermes 独立 mock 部署手册](docs/runbooks/hermes-mock-deployment.md)；旧方向研究仅作
-[历史背景](docs/research/resident-agent-first-product-direction-2026-10-27.md)。
+- **OC MCP/HTTP** 是任意 Agent 操作 OC 的统一业务合同，不为供应商复制 Project、Work、Team 接口。
+- **Agent control** 只保存注册、能力快照、desired/observed state、lease、command/ack 与回执；未 ack
+  的停止请求必须显示 requested/stale，不能伪装成已经强杀进程。
+- **Team Tool** 在 OC 中只保存用途、条件、证据与安全指引；实际 MCP endpoint、credential 和 Session
+  由各 Agent 自己管理。
+- **能力可用性** 来自显式注册、heartbeat 和有期限的 observation；无法实时验证的能力只标为声明。
 
 ## 当前模型
 
@@ -72,12 +56,14 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `automation/` | Prefect Task 自动化 flow 与生产组合 |
 | `hands/` | Omnigent Provider、Host/Harness/Session 清单和 Task-Session 关联 |
 | `cockpit/` | Panel BFF 与 Web 界面；Project 内展示 Task 看板和 DAG |
-| `hermes/` | 独立日常常驻 Agent mock 的运行、原生状态桥与部署入口；不拥有 OC 业务状态 |
-| `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发；不装配独立 Hermes mock |
+| `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发 |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |
 | `ops/` | Compose、环境声明、部署和观察工具 |
 | `substrate/` | Machine、推理路由和工具访问底座 |
 | `docs/` | 当前设计、ADR、runbook 和历史材料 |
+
+仓库中的外部 Agent mock、供应商兼容包和迁移档案不属于上述 Core；它们拥有独立构建、配置、状态、
+发布与回滚入口，Core 构建和部署不会发现、装配或管理它们。
 
 ## 自动任务
 
@@ -114,7 +100,6 @@ Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应
 
 ## 设计入口
 
-- [Hermes 独立 mock：部署、迁移、验收与回滚](docs/runbooks/hermes-mock-deployment.md)
 - [系统拓扑](docs/design/00-system/topology.md)
 - [工作模块](docs/design/20-modules/work.md)
 - [数据权威](docs/design/60-data/authorities.md)

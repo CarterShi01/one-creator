@@ -35,6 +35,8 @@ def tracked_files() -> set[str]:
 def tracked_descriptors(tracked: set[str]) -> set[str]:
     descriptors: set[str] = set()
     for path in tracked:
+        if path.startswith("hermes/"):
+            continue
         name = Path(path).name
         if (
             name.endswith((".service", ".timer"))
@@ -85,6 +87,9 @@ def main() -> int:
     assert payload.get("schema_version") == 1
     tracked = tracked_files()
     items = payload.get("items") or []
+    assert all(not str(item.get("path") or "").startswith("hermes/") for item in items), (
+        "independent Agent descriptors belong to their owner-local startup catalog"
+    )
     ids: set[str] = set()
     paths: set[str] = set()
     by_path: dict[str, dict] = {}

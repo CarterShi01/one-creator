@@ -25,7 +25,7 @@ def configure_project_api(api: object) -> None:
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
-ENGINES = frozenset({"cc", "codex", "hermes", "mcp", "client"})
+ENGINES = frozenset({"cc", "codex", "mcp", "client"})
 KINDS = frozenset({"hand", "architecture", "bootstrap", "client"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 

@@ -123,7 +123,7 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 test("every product surface resolves to one same-origin handbook journey", () => {
   const expected = new Map<string, string>([
     ["today.attention", "06-daily-loop.html"],
-    ["chat.conversation", "10-resident-assistant.html"],
+    ["chat.conversation", "10-agent-and-automation.html"],
     ["agent.runtime", "08-interactive-work.html"],
     ["agent.connections", "02-connect-machine.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],

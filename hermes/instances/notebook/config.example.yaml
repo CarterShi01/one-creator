@@ -11,7 +11,7 @@ mcp_servers:
     protocol: stateless
     headers:
       Authorization: "Bearer ${OC_TOKEN}"
-      Contexture-Select: "notebook,team/notebook-editor"
+      Contexture-Select: "notebook"
     connect_timeout: 20
     timeout: 120
     tools:

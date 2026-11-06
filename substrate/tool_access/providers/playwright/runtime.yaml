@@ -8,5 +8,5 @@ deploy: substrate/tool_access/providers/playwright/compose.yaml#playwright-mcp
 health: MCP initialize on http://playwright-mcp:8931/mcp
 state: stateless Chromium runtime
 secrets: []
-consumers: [resident-hermes, interactive-hands, agentgateway]
+consumers: [interactive-hands, agentgateway]
 owner: substrate/tool-access/providers/playwright

@@ -27,6 +27,6 @@ if __name__ == "__main__":
         assert Path(name).read_text() == content, name
     subprocess.run(["git","--no-pager","diff","--check","--","hermes","ops"],cwd=ROOT,check=True)
     mock=render()
-    assert len(mock["services"])==8
+    assert len(mock["services"])==13
     print(json.dumps({"core_artifacts_verified":len(artifacts),"mock_services":list(mock["services"]),
         "core_stack_sha256":hashlib.sha256(next(v for k,v in artifacts.items() if k.endswith("stack.yml")).encode()).hexdigest()}))

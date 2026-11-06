@@ -36,7 +36,7 @@ acceptance_questions:
 Deployment  安装和维护一套 ContextOctopus 服务端实例
      │ ready endpoint + connection bootstrap
      ▼
-Distribution  把 Claude Code / Codex / Hermes 等 Agent 接到该实例
+Distribution  把 Claude Code / Codex 等通用 Agent Client 接到该实例
 
 Operations  是仓库维护者管理具体环境的内部执行层，可被 Deployment 复用，
             但不是最终用户需要理解的产品概念。
@@ -47,9 +47,8 @@ Operations  是仓库维护者管理具体环境的内部执行层，可被 Depl
 - `distribution/` 保持现有边界：实例已经可用后，安装 OC Client/MCP bridge 和具体
   [Hand](../glossary.md#hand) adapter。
   它不创建服务端容器，也不接管实例数据。
-- Hermes 只可以作为 Distribution 连接的外部 Agent/Hand，不属于 Deployment runtime。Personal release
-  若声明 Hermes service 或 image 必须直接拒绝；这不是“暂缓默认安装”，而是避免基础服务依赖一个将被逐步
-  替代的 Agent 实现。
+- 供应商专用 Agent 由各自软件包连接，不属于 Distribution target 或 Deployment runtime。Personal release
+  若声明外部 Agent service 或 image 必须直接拒绝，避免基础服务依赖任一可替换 Agent 实现。
 - `ops/` 继续管理本仓库当前的开发/生产环境投影、source checkout 和复杂主机拓扑。现有
   `ops/deploy/oc.py` 是内部环境部署器，不直接暴露为个人用户的一键安装器。
 
@@ -164,7 +163,7 @@ Compose，确认 data format 相同后才停当前版本。上一版本启动和
 
 ## 当前实现边界
 
-仓库现有 Compose 是 source-built 的完整创始人环境，其中包括 Tailscale、Windows bridge、多 Hermes 实例、
+仓库现有 Compose 是 source-built 的 operator 环境，其中包括 Tailscale、Windows bridge、
 OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源和验证环境，但不是 Personal release。
 产品安装正式开放前必须完成独立的 Personal runtime selection、可发布镜像、release 签名、配置生成和
 端到端恢复演练；在这些 gate 完成前，CLI 必须明确报告 `release-not-available`，不得用当前 core 环境伪装

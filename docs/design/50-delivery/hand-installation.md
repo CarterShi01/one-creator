@@ -21,7 +21,7 @@ discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让
 
 普通 profile 仍只登记 `oc-app`。严格 Architecture/Brain profile 是另一份 release，只登记
 `oc-architecture`，bridge 显式使用 `--surface architecture` 并从独立私有路径读取 endpoint/token；它不含
-Runtime MCP、写能力声明或 lifecycle hook。Claude Code、Codex、Hermes 三种 target 分别发布并以同一
+Runtime MCP、写能力声明或 lifecycle hook。Claude Code、Codex 等通用 target 分别发布并以同一
 owned-file ledger 支持幂等安装、升级和卸载。
 
 用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
@@ -57,6 +57,6 @@ Project 元数据不属于 Hand adapter。普通 target leave 不碰 `.oc/projec
 卸载而删除。
 
 代码锚点：`distribution/apply/package_applier.py:1`、
-`distribution/apply/hermes_package_applier.py:1`、`distribution/apply/uninstall.py:1`、
+`distribution/apply/uninstall.py:1`、
 `distribution/client/mcp_bridge.py:1`、`distribution/client/managed_units.py:1`、
 `distribution/tests/selftest_uninstall.py:1`。

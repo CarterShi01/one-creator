@@ -60,7 +60,7 @@ def notebook_provider_contract() -> dict[str, object]:
         "fixed_role": "notebook-editor",
         "state_store": "provider.hermes-notebook.home",
         "business_write_via": "oc-app",
-        "allowed_role_refs": ["notebook", "team/notebook-editor"],
+        "allowed_role_refs": ["notebook"],
         "forbidden_authorities": ["direct-vault-filesystem", "git-sync", "oc-memory"],
     }
 

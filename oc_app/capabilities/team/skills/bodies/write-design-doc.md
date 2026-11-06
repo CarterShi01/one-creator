@@ -4,7 +4,7 @@ description: 当一次决策改变了系统现状(或现状漂移于代码)时,�
 version: 1.1.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [design-doc, architecture, records, integral, single-source-of-truth]
 ---
 

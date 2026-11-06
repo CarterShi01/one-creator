@@ -83,8 +83,8 @@ async def _selected_roots(url: str) -> tuple[str, str, bool]:
     )
 
 
-async def _notebook_ceiling(url: str) -> tuple[bool, bool, bool]:
-    """A broad client request is attenuated by the verified Notebook claim."""
+async def _notebook_ceiling(url: str) -> tuple[bool, bool]:
+    """A broad request is attenuated to the provider-neutral Notebook Role."""
     headers = {
         "Authorization": "Bearer notebook-token",
         "Contexture-Select": "notebook,team",
@@ -94,16 +94,13 @@ async def _notebook_ceiling(url: str) -> tuple[bool, bool, bool]:
             async with ClientSession(streams[0], streams[1]) as session:
                 await session.discover()
                 notebook = await session.call_tool("contexture_open", {"ref": "notebook"})
-                editor = await session.call_tool(
-                    "contexture_open", {"ref": "team/notebook-editor"}
-                )
                 architect = await session.call_tool(
                     "contexture_open", {"ref": "team/architect"}
                 )
     refusal = "".join(
         block.text for block in architect.content if getattr(block, "text", None)
     )
-    return not notebook.is_error, not editor.is_error, bool(
+    return not notebook.is_error, bool(
         architect.is_error and "outside this request's selected surface" in refusal
     )
 
@@ -145,10 +142,10 @@ def check() -> None:
                     "claims": {"credential_kind": "hand"},
                 },
                 "notebook-token": {
-                    "subject": "notebook-hermes", "scopes": ["oc:mcp"],
+                    "subject": "external-notebook-agent", "scopes": ["oc:mcp"],
                     "claims": {
                         "credential_kind": "hand",
-                        "contexture_select": ["notebook", "team/notebook-editor"],
+                        "contexture_select": ["notebook"],
                     },
                 },
             }),
@@ -188,8 +185,8 @@ def check() -> None:
             assert "(project):" not in instructions
             assert '"name": "team"' in roots and '"name": "project"' not in roots
             assert refused
-            notebook, editor, sibling_refused = asyncio.run(_notebook_ceiling(url))
-            assert notebook and editor and sibling_refused
+            notebook, sibling_refused = asyncio.run(_notebook_ceiling(url))
+            assert notebook and sibling_refused
         finally:
             process.terminate()
             try:

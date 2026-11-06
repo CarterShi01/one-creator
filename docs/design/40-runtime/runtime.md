@@ -2,16 +2,16 @@
 doc: design
 title: "运行时架构"
 status: current
-summary: "Kanboard、Omnigent、Prefect 与 Resident Provider 分别拥有 Task、Session、自动尝试和常驻执行；OC App 统一常驻能力投影而不接管宿主循环。"
+summary: "Kanboard、Omnigent、Prefect 与外部 Agent 分别拥有 Task、Session、自动尝试和执行内环；OC App 拥有业务事实与自动化外环。"
 canon: runtime
-last_reconciled: "2026-10-27"
+last_reconciled: "2026-11-06"
 owns: [runtime]
 acceptance_questions:
   - "Kanboard、Prefect、Omnigent 与 OC App 分别拥有哪些运行事实？"
   - "automatic Task 从 Ready 到 Done 经过哪些引用关系？"
   - "Task Context 为什么不进入 Session binding 或 automation attempt 表？"
   - "HITL 怎样阻塞 Task、暂停 Prefect 并由 Workbench 恢复？"
-  - "Resident Provider、Resident Hermes 对话与交互式 Omnigent Agent 的责任如何分开？"
+  - "OC Agent State、外部 Agent 内环与交互式 Omnigent Agent 的责任如何分开？"
 ---
 
 # 运行时架构
@@ -33,9 +33,9 @@ acceptance_questions:
 | Kanboard | Project Task、原生生命周期与唯一依赖 DAG |
 | Omnigent | Agent/Host/Harness/Session、Workbench、transcript、terminal、files、usage |
 | Prefect | 一个 automatic Task turn 的 Flow Run、retry、concurrency、pause/resume |
-| Resident Provider | 自身 Home、记忆、会话、调度、连接与常驻事件循环；Hermes 是当前首个实现 |
+| External Agent | 自身模型、Home、记忆、会话、MCP、连接与执行内环 |
 | OC Resident Domain | Provider、Automation Definition/Run、Connection 的统一合同、ref 路由和 freshness-qualified 投影 |
-| Cockpit | 人类业务页面、经 OC App 进入当前 Resident Hermes 的兼容助理入口，以及浏览器直达 Workbench 的入口 |
+| Cockpit | 人类业务页面、Agent 状态与自动化控制，以及浏览器直达 Workbench 的入口 |
 
 ## 2. 自动化链路
 
@@ -53,7 +53,7 @@ Project 集合保持为空，绝不退化为全量 inventory。未绑定 Session
 自动 Worker 的 enabled Project policy 是显式、可撤销的 service delegation；start/retry/continue 会重新读取
 policy、workspace、Task/Session binding，不能靠 Session 前缀或启动时快照维持权限。
 
-## 3. Resident Provider 与 Hermes 兼容面
+## 3. Agent State 与外部执行内环
 
 OC App 的 `resident` Domain 只拥有跨 Provider 的稳定业务合同与 Agent Reported 证据账，不拥有任何宿主的
 主聊天、云电脑、调度时钟或事件循环。`api-managed` Provider 由窄 Adapter 调用真实控制面；没有供应商 API
@@ -61,23 +61,18 @@ OC App 的 `resident` Domain 只拥有跨 Provider 的稳定业务合同与 Agen
 Automation Definition/Run 和 Connection 因而可被所有 Agent 用同一棵 Contexture 树查询，但原始状态仍由
 各 Provider 解释。Project、Task、Document 和 Information Event 等业务结果继续写入各自 owner。
 
-Hermes native Session、Schedule 与外部事件共享唯一 Resident Provider identity 与 Home。Cockpit「助理」
-通过 OC App 的窄 Assistant adapter 创建和继续普通 native Session；Hermes 拥有 transcript、run event、
-approval/clarification 与会话恢复。OC App 不复制 Session，Assistant adapter 只负责 principal 授权并传递 opaque
-`context_ref`，不预解析 Message 或执行现场。业务处理由 Session 内的 Agent 调用 OC MCP 完成。
-Assistant Session binding 同时记录 provider、Tenant 与 principal；list/get/continue/control 都按同一 owner
-过滤。SSE 每个事件前重新解析 live AccessContext，Capability/Membership 撤销会关闭现有流。
+外部 Agent 的 native Session、Schedule 与事件循环归其自身软件包。OC 不提供 Assistant relay，不创建或
+继续供应商 Session，不扫描 Provider Home，也不启动本地替代 Agent。Agent 使用普通 principal 主动调用
+OC MCP/HTTP，报告有界状态与结果；Cockpit 只展示 OC 拥有的业务事实和 freshness-qualified observation。
 
-通用交互式 Agent 仍在 Omnigent Workbench，automatic Task 仍由 Prefect 驱动 Omnigent Session。
-Omnigent 能问 OC 问题与 Cockpit 固定进入 Resident Hermes 不冲突：二者共享 OC App 门面，但属于不同的
-Session authority 和生命周期。故障时各线路明确返回 unavailable，不扫描 Provider Home、不导入私有包，
-也不启动本地替代 Agent。
+通用交互式 Agent 仍可在 Omnigent Workbench 工作，automatic Task 仍可由 Prefect 驱动 Omnigent Session。
+这两者是当前 Execution Adapter，不改变 OC 与任意外部 Agent 的公共边界。
 
 ## 4. 对话远程控制
 
 `hands/execution-control` 是现有 Hands 与 Automation Application 的 Agent 入口，不是新的运行时 owner。
-任何获授权 Hand 都可以在处理一条明确消息或一个明确既有现场时打开它；当前 Hermes Assistant 只是 Cockpit 与
-Mobile 的常驻入口。Role 卡明确禁止把当前对话本应完成的任务绕道投递给另一个 Session，也禁止用远程控制
+任何获授权 Hand 都可以在处理一条明确消息或一个明确既有现场时打开它。Role 卡明确禁止把当前对话本应完成
+的任务绕道投递给另一个 Session，也禁止用远程控制
 弥补当前会话缺失的本地能力。Message 只提供 owner typed refs，Runtime Center 不提供 Message resolver；
 Agent 先读 Message，再显式打开相应 owner Role 或 `hands/execution-control`。
 

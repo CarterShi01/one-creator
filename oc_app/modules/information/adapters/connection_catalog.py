@@ -60,7 +60,7 @@ class InformationConnectionCatalog:
             if toolset:
                 status = (tool_plane.get(toolset) or {}).get("status")
                 row["state"] = "connected" if status == "ready" else "unavailable"
-                row["evidence"] = f"Information Hermes tool plane: {status or 'unavailable'}"
+                row["evidence"] = f"External Information processor tool plane: {status or 'unavailable'}"
             elif presence:
                 installed = (self.repo / presence).is_file()
                 row["state"] = "declared" if installed else "unavailable"

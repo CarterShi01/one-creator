@@ -3,7 +3,6 @@ services:
     profiles:
     - n8n
     image: docker.n8n.io/n8nio/n8n:1.118.1
-    container_name: oc-n8n
     environment:
     - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
     - N8N_HOST=127.0.0.1
@@ -16,7 +15,7 @@ services:
     ports:
     - 127.0.0.1:5678:5678
     volumes:
-    - n8n-data:/home/node/.n8n
+    - ${HERMES_MOCK_STATE_ROOT:?Set independent Hermes state root}/n8n:/home/node/.n8n
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -25,6 +24,8 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-    - hermes-net
-volumes:
-  n8n-data: null
+    - hermes-mock
+networks:
+  hermes-mock:
+    external: true
+    name: ${HERMES_MOCK_DOCKER_NETWORK:-hermes-mock_mock}

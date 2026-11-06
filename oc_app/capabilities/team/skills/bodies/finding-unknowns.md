@@ -4,7 +4,7 @@ description: 开工前/进不熟领域时,按情境查该用哪句"抽未知"pro
 version: 1.0.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [methodology, planning, unknowns, clarification, prompting]
 ---
 

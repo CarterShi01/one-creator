@@ -64,5 +64,12 @@ def validate(env):
         validate_home_environment(home, expected=launch)
     if not (state/"conversation-reporting").is_dir():
         raise ValueError("owner-prepared conversation-reporting directory required")
+    for name in ("langbot", "rsshub-poller"):
+        path = state / name
+        if not path.is_dir() or path.is_symlink():
+            raise ValueError("owner-migrated direct-dependency state required: " + name)
+    if not env.get("LARK_APP_ID") or not env.get("LARK_APP_SECRET") or not env.get("LARK_NOTIFY_CHAT_ID"):
+        raise ValueError("independent LangBot transport credentials required")
     return {"ok": True, "roles": list(ROLES), "secrets_printed": False,
+            "direct_dependencies": ["langbot", "rsshub"],
             "native_home_changed": False, "provider_permissions": "requires public live verification"}

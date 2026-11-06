@@ -53,7 +53,8 @@ Object DB 只保存状态、来源、策略版本与回执，不复制长正文�
 ## 3. Notebook 保持独立 Authority
 
 Notebook 对外提供 metadata、search、read、capture、trash 和 Git sync，适配人的外部 Markdown/Git Vault。
-它在 Cockpit 中属于 Space 且只有一个入口；Notebook Hermes 是当前笔记路径上的动作，不是第二棵树。
+它在 Cockpit 中属于 Space 且只有一个入口；外部 Agent 可经公开 Notebook
+[Role](../glossary.md#role) 操作，不形成第二棵树。
 
 Notebook 与 Project Resource 不自动双写。需要沉淀时使用显式“复制/沉淀到 Project”动作并留下来源 ref。
 未来可以更换 adapter，让 Notebook 使用统一目录 renderer，但在完成 Vault/Git 恢复等价验证前不搬动权威。

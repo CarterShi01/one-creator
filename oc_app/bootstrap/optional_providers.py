@@ -8,7 +8,7 @@ orchestrator SDK merely to report that it is not installed.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 
@@ -20,62 +20,12 @@ def _now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-class UnavailableTeamCollaborator:
-    def descriptor(self) -> dict:
-        return {
-            "name": "external-team-collaborator",
-            "status": "unavailable",
-            "detail": "Connect an external Agent after this Instance is ready.",
-            "engine": "external",
-            "resident": False,
-        }
-
-    def availability(self) -> str:
-        return "unavailable"
-
-    def identity(self) -> dict:
-        raise OptionalProviderUnavailable("external Team collaborator is not connected")
-
-    def session(self, _task_id: str) -> None:
-        return None
-
-    def start_turn(self, **_command: object) -> dict:
-        raise OptionalProviderUnavailable("external Team collaborator is not connected")
-
-    def run(self, _run_id: str) -> dict:
-        raise OptionalProviderUnavailable("external Team collaborator is not connected")
-
-    def stop(self, _run_id: str) -> dict:
-        raise OptionalProviderUnavailable("external Team collaborator is not connected")
-
-    def hub(self, _command: dict) -> dict:
-        raise OptionalProviderUnavailable("optional skill hub is not connected")
-
 class UnavailableScheduleProvider:
     def _unavailable(self, *_args: object, **_kwargs: object):
         raise OptionalProviderUnavailable("scheduling is not enabled on this Instance")
 
     list_jobs = detail = runs = run_output = create = update = delete = _unavailable
     pause = resume = run_now = status = _unavailable
-
-
-class UnavailableAssistantProvider:
-    def capabilities(self) -> dict:
-        return {
-            "availability": "unavailable",
-            "reason": "Connect an external Agent from System after the Instance is ready.",
-            "features": {},
-        }
-
-    def _unavailable(self, *_args: object, **_kwargs: object):
-        raise OptionalProviderUnavailable("resident assistant is not enabled")
-
-    list_sessions = get_session = start_turn = get_run = stop = approve = _unavailable
-    clarify = message = _unavailable
-
-    def events(self, _run_id: str, *, cursor: str | None = None) -> Iterable[dict]:
-        del cursor
-        raise OptionalProviderUnavailable("resident assistant is not enabled")
 
 
 def unavailable_runtime_probe(
@@ -98,8 +48,6 @@ def unavailable_runtime_probe(
 
 __all__ = [
     "OptionalProviderUnavailable",
-    "UnavailableAssistantProvider",
     "UnavailableScheduleProvider",
-    "UnavailableTeamCollaborator",
     "unavailable_runtime_probe",
 ]

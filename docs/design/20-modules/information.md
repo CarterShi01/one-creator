@@ -2,7 +2,7 @@
 doc: design
 title: "Information：外部信息事件与送达"
 status: current
-summary: "Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。"
+summary: "Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；外部 Agent/连接器只提交 transport envelope。"
 canon_ref: modules
 last_reconciled: "2026-10-27"
 owns: [information]
@@ -25,16 +25,16 @@ ContentIngress 与 ContentOutgress 是 Information 内部的富化和送达阶�
 Information Adapter 直接协调 VLM、可选文章提取器和显式 ASR command；未执行的第三方 Skill 源码不作为
 provider 能力展示。事务 Outbox 位于同一 Module 的 adapter 边界。
 
-外部 IM、RSS 和 webhook connector 位于 `hermes/instances/information/connectors`。它们只提交带传输幂等键的
-envelope，不持有 OC token，也不创建业务事件。Information Hermes 持久化 envelope 后启动固定
-InfoInteractionOfficer Profile；Agent 首先经 Contexture 的 `information/ingest-event` 创建事件，再推进后续节点。
+外部 IM、RSS 和 webhook connector 由外部 Agent 或集成软件包拥有。它们只提交带传输幂等键的 envelope，
+不持有 Core 内部 token，也不创建业务事件。获授权 Agent 首先经 Contexture 的
+`information/ingest-event` 创建事件，再推进后续节点。
 
 外部回复只能由 Officer 调用 `information/queue-delivery` 建立意图。Information delivery worker claim Outbox，
-使用 delivery id 作为平台幂等键发送，并把平台 receipt 写回事件。Conversation Hermes 和普通 Hand 不持有这条
+使用 delivery id 作为平台幂等键发送，并把平台 receipt 写回事件。普通 Agent 不持有这条
 外部回复链路。
 
-`oc_app/modules/information/declaration_data/topology.yaml` 仍是 Hermes Information Adapter 的处理能力和下游
-连接来源；Resident Hermes Adapter 把它转换成 Provider Offer 与 Connection。Cockpit 的“系统 → 信息集成”
+`oc_app/modules/information/declaration_data/topology.yaml` 只声明 OC 拥有的处理阶段；Agent 通过公开报告
+合同提交 Provider Offer 与 Connection。Cockpit 的“系统 → 信息集成”
 只读取统一 Resident 投影，并按入站、应用/工具、出站分组；Information Event、Officer、Outbox 与 delivery
 receipt 仍完全属于本 Module，没有迁入 Resident。
 
@@ -44,4 +44,4 @@ Cockpit 的一级“消息”读取 Message Domain 中由确定性 Producer 上�
 三者共享秘书心智，但仍保持各自的事件、Session 和运行权威。
 
 代码锚点：`oc_app/modules/information/application/service.py:1`、
-`hermes/instances/information/service.py:1`、`oc_app/hosts/workers/information_delivery.py:1`。
+`oc_app/modules/resident/application/service.py:1`、`oc_app/hosts/workers/information_delivery.py:1`。

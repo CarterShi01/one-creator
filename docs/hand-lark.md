@@ -1,15 +1,19 @@
 ---
 doc: runbook
-title: "Lark / 飞书外部工具 —— Information Officer 经 AgentGatewayChannel 使用"
-status: current
-summary: "维护 lark-mcp leaf、AgentGateway 路由、用户令牌续期与真实调用证据。"
-last_reconciled: "2026-09-24"
+title: "历史：Lark / 飞书外部工具经 AgentGatewayChannel 使用"
+status: superseded
+summary: "记录已退出 Core 的 Information Officer 专用 Lark MCP binding；不得作为当前部署手册。"
+last_reconciled: "2026-11-06"
 ---
 
 # Lark / 飞书外部工具
 
+> 本文记录旧链路。`team/info-interaction-officer` Profile 已随 Hermes 迁出 Core，Core 不再声明
+> `lark` binding，也不把该 leaf 暴露为 Information Officer 的 typed Tool。外部 MCP runtime
+> 的最终退出将在后续瘦身波次处理；在此之前保留容器不等于保留这条产品调用链。
+
 飞书能力使用官方 `@larksuiteoapi/lark-mcp@0.5.1`。它是一个私有 leaf，不是 Hand 直接连接的
-MCP。当前产品链路为：
+MCP。旧产品链路为：
 
 ```text
 Hand → OC Contexture MCP → team/info-interaction-officer typed Tool
@@ -20,7 +24,7 @@ Hand → OC Contexture MCP → team/info-interaction-officer typed Tool
 原线程回复和可靠 Outbox 属于 Information 的 A 面：LangBot 长连接把传输信封交给 Information，
 `FeishuInformationDispatcher` 消费 Outbox。不要把 A 面改回 Hand 直连或让 `lark-mcp` 代替它。
 
-## 当前组成
+## 旧组成
 
 - leaf：`substrate/tool_access/providers/lark/compose.yaml`，容器 `oc-lark-mcp`。固定的 0.5.1
   镜像包含一处可审计兼容补丁：Streamable HTTP 请求未携带 Bearer 时，保留进程级

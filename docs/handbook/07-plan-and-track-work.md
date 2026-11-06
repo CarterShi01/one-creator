@@ -88,5 +88,5 @@ OC 的工作入口不是“先建卡”，而是先理解一句意图，再决�
 ## 下一步
 
 - **推荐**：计划为 manual 时进入[交互式 Agent](08-interactive-work.md)，为 automatic 时进入[自动执行](09-automatic-work.md)。
-- 仍需澄清的 L3 不应先提交半张 DAG；继续在[常驻助理](10-resident-assistant.md)形成有效预览，再确认 exact digest。
+- 仍需澄清的 L3 不应先提交半张 DAG；继续在[外部 Agent](10-agent-and-automation.md)形成有效预览，再确认 exact digest。
 - 工作完成并验收后，按[信息与知识](11-information-and-knowledge.md)选择唯一沉淀位置。

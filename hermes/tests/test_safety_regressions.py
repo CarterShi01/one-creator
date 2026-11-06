@@ -28,10 +28,14 @@ class SafetyTests(unittest.TestCase):
                 "HERMES_WEBUI_PASSWORD": "w" * 24, "HERMES_MOCK_UI_DIST": str(root / "ui"),
                 "HERMES_MOCK_ORIGIN": "http://localhost:8788", "HERMES_OC_BASE_URL": "https://oc.invalid",
                 "HERMES_OC_MCP_URL": "https://oc.invalid/mcp", "HERMES_MODEL_BASE_URL": "https://model.invalid/v1",
-                "CAPTURE_FILE": str(root / "captured.json"), "UID": "1234", "GID": "2345"}
+                "CAPTURE_FILE": str(root / "captured.json"), "UID": "1234", "GID": "2345",
+                "LARK_APP_ID": "fixture-app", "LARK_APP_SECRET": "fixture-secret",
+                "LARK_NOTIFY_CHAT_ID": "fixture-chat"}
             (root / "ui").mkdir()
             (root / "ui/index.html").write_text("fixture")
             (state / "conversation-reporting").mkdir()
+            (state / "langbot").mkdir()
+            (state / "rsshub-poller").mkdir()
             for role in migrate.ROLES:
                 home = state / role if role == "conversation" else state / role / "home"
                 home.mkdir(parents=True)
@@ -136,6 +140,41 @@ class SafetyTests(unittest.TestCase):
                     if role != "conversation":
                         with self.assertRaises(ValueError):
                             migrate.layout(target, role, "home")
+
+    def test_direct_dependency_copy_is_independent_and_preserves_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "legacy-langbot"
+            source.mkdir()
+            (source / "config.json").write_text('{"transport":"lark"}\n')
+            target = root / "langbot"
+            manifest = migrate.plan(source, target, direct_component="langbot")
+            result = migrate.copy(
+                manifest,
+                hashlib.sha256(migrate.canonical(manifest)).hexdigest(),
+                writers_stopped=True,
+            )
+            self.assertTrue(result["source_preserved"])
+            self.assertEqual(migrate.inventory(source), migrate.inventory(target))
+            with self.assertRaises(ValueError):
+                migrate.plan(source, root / "wrong", direct_component="langbot")
+
+    def test_copy_preserves_safe_symlinks_and_hardlink_topology(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "old"
+            source.mkdir()
+            original = source / "credential.json"
+            original.write_text("private fixture\n")
+            os.link(original, source / "credential-hardlink.json")
+            (source / "credential-link.json").symlink_to("credential.json")
+            target = root / "new"
+            manifest = migrate.plan(source, target)
+            migrate.copy(manifest, hashlib.sha256(migrate.canonical(manifest)).hexdigest(),
+                         writers_stopped=True)
+            self.assertTrue((target / "credential-link.json").is_symlink())
+            self.assertEqual(os.stat(target / "credential.json").st_ino,
+                             os.stat(target / "credential-hardlink.json").st_ino)
 
     def test_cron_main_never_reconciles_owner_jobs(self):
         import asyncio

@@ -13,7 +13,7 @@ from hermes.api.resource_agent_client import ResourceAgentClient
 _EVENT = re.compile(r"info_[a-f0-9]{24}")
 _INBOUND = re.compile(r"inbound_[a-f0-9]{24}")
 _TOOLS = ["oc-app", "web"]
-_PROFILE = Path(__file__).with_name("officer.md")
+_PROFILE = Path(__file__).parents[2] / "profiles" / "info-interaction-officer.md"
 _RUNTIME = """
 
 You are running inside the isolated Information Hermes instance. For an

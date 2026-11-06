@@ -12,7 +12,7 @@ class InformationRole(Role):
             name="information",
             description="Ingest, enrich, triage and deliver connector events; not document storage.",
             instructions=(
-                "This capability is operated by InfoInteractionOfficer in Information Hermes. "
+                "This capability is operated by an explicitly connected Information processor. "
                 "Every transport envelope enters ingest first; Information enrichment only adds evidence; "
                 "the Officer alone records triage and may then queue an Information Outbox delivery."
             ),

@@ -14,8 +14,8 @@
  * Four touch points: reading (a retrieval tool with citations), writing
  * (capture/deposit in the action plane, this file), noticing (governance
  * exceptions entering the message stream with zero contract change), and
- * browsing (a read-only raw-material tab), plus conversational management by
- * the dedicated Notebook Hermes through OC MCP.
+ * browsing (a read-only raw-material tab), plus management by any authorized
+ * external Agent through OC MCP.
  *
  * The browsing page overturns an earlier "it needs no page of its own"
  * decision. That reasoning was about editing, not browsing — the other three
@@ -106,7 +106,7 @@ export interface NoteCaptureResult {
   /** The path relative to the vault root, e.g. `inbox/<timestamp>-fleeting.md`. */
   relpath: string;
   bytes: number;
-  /** Stable notebook reference shared by raw browsing and Notebook Hermes. */
+  /** Stable notebook reference shared by raw browsing and external Agents. */
   ref: string;
 }
 
@@ -128,7 +128,7 @@ export function noteCaptureRejection(request: NoteCaptureRequest): string | null
  * `notebook://<relpath>` is the stable identity shared by capture and the
  * Cockpit's founder-gated Notebook surface. Navigation never grants authority:
  * the server decides whether the body may be read or mutated; conversational
- * edits use Notebook Hermes → OC MCP, while direct human edits remain in Obsidian.
+ * Agent edits use OC MCP, while direct human edits remain in Obsidian.
  */
 export function notebookRef(relpath: string): string {
   return `notebook://${relpath.replace(/^\/+/, "")}`;

@@ -45,7 +45,7 @@ class ProductCompositionTests(unittest.TestCase):
                 self.assertEqual(app.runtime_profile, profile)
                 self.assertEqual(app.resident_api.registrations, ())
                 self.assertIsNone(app.information_api.processor)
-                self.assertEqual(app.assistant_api.provider_id, "external-agent")
+                self.assertFalse(hasattr(app, "assistant_api"))
                 self.assertEqual(asyncio.run(app.resident_api.list_providers())["providers"], [])
                 self.assertFalse(app.relational.path.exists())
         self.assertFalse(any(n == "hermes" or n.startswith("hermes.") for n in sys.modules))

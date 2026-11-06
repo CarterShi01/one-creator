@@ -43,7 +43,7 @@ def _storage():
     try:
         import storage
     except ModuleNotFoundError:
-        # Hermes runs the read-only declaration/portfolio tools without the
+        # An external Agent may run the read-only declaration/portfolio tools without the
         # Storage implementation mounted.  The two runtime cross-checks below
         # then explicitly skip; declaration validation itself stays available.
         return None

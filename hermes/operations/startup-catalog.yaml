@@ -1,0 +1,11 @@
+schema_version: 1
+owner: hermes/mock-owner
+items:
+  - {id: conversation-hermes-runtime, path: hermes/instances/conversation/compose.yaml, kind: compose-fragment}
+  - {id: cron-hermes-runtime, path: hermes/instances/cron/compose.yaml, kind: compose-fragment}
+  - {id: team-hermes-runtime, path: hermes/instances/team/compose.yaml, kind: compose-project}
+  - {id: notebook-hermes-runtime, path: hermes/instances/notebook/compose.yaml, kind: compose-project}
+  - {id: information-hermes-runtime, path: hermes/instances/information/compose.yaml, kind: compose-project}
+  - {id: n8n-runtime, path: hermes/providers/n8n/compose.yaml, kind: compose-fragment}
+  - {id: langbot-runtime, path: hermes/instances/information/connectors/langbot/docker-compose.langbot.yml, kind: compose-overlay}
+  - {id: rsshub-runtime, path: hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml, kind: compose-overlay}

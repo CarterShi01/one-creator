@@ -31,10 +31,11 @@ Run one local mapping/contract check with:
 python3 hermes/instances/information/connectors/rsshub/selftest_rsshub.py
 ```
 
-Deploy only this connector with its compose file and the `rsshub` profile.
-It joins the Information Hermes network and can be rebuilt independently.
+The independent Hermes lifecycle deploys this connector with Information Hermes.
+It joins the private Hermes mock network and can be rebuilt independently.
 RSSHub binds port 1200 to localhost for health inspection and exposes no
-public ingress.
+public ingress. Poller state lives at `HERMES_MOCK_STATE_ROOT/rsshub-poller`,
+not under `OC_STORAGE_ROOT`; start/stop it only through `hermes/mock/operate.py`.
 
 Source quality still varies by route. Bilibili and Reddit are usually the
 least fragile; Douyin, X and Xiaohongshu commonly need cookies and maintenance.

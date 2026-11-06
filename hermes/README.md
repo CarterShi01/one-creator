@@ -34,7 +34,7 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 | `instances/conversation/` | 对话实例的客户端、compose、身份、Home 与 WebUI |
 | `resource_agents/` | Team、未来 Goal/Project 专属 API-only 实例共用的生命周期、MCP 就绪门禁、预算与运行回执机制 |
 | `instances/team/` | Team 实例的 compose、身份、能力入口和资源记录绑定；不保存 Team 业务规则 |
-| `instances/information/` | Information 实例的独立 Home、InfoInteractionOfficer 绑定、事件 Run 和 Contexture scope |
+| `instances/information/` | Information 实例的独立 Home、InfoInteractionOfficer Profile、事件 Run 和 Contexture scope |
 | `instances/cron/` | Cron 实例、Schedule Provider API、独立 Home/ticker 与 source-controlled system jobs |
 | `api/resource_agent_client.py` | 专属实例共用的 Session、Run、控制与日程传输 |
 | `integrations/skills_hub/` | 对 Hermes 原生 Skills Hub 的无模型、一次性工具桥 |
@@ -45,7 +45,8 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 | `build/source_manager.py` | Hermes 自有锁、checkout 和补丁物化，不调用 OC Ops |
 | `client/` | 显式选择的原生客户端安装、配置与独立生命周期入口 |
 | `ui/` | 独立私有 UI、package/lock、构建和边界测试；旧 UI 留作非执行归档 |
-| `compat/` | 已退出产品的适配器与非执行历史源码，不是默认运行依赖 |
+| `profiles/` | Hermes 专用 Ambient、Information、Notebook Profile；不进入 OC Team Profile catalog |
+| `compat/` | 已退出产品的 Assistant/HTTP/Team/部署适配器与非执行历史源码，不是默认运行依赖 |
 | `tests/integration/` | 显式双侧集成测试，不进入产品或 mock 默认运行包 |
 
 ## 不属于这里
@@ -53,22 +54,24 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 - 通用人工 Agent/Session 工作台与自动 Task 执行：属于 Omnigent + `hands/` + `automation/`；
 - OC 产品 UI 与 principal 授权：分别属于 `cockpit/` 和 `oc_app/`；本目录的 `ui/` 只提供 mock 私有交互；
 - 自动 Task 的 Prefect flow：`automation/`；Host/Harness/Session：`hands/`；
-- Role、Profile、Skill：OC App 的 Team domain；
+- Provider-neutral 的 Role/Skill 与业务协作事实属于 OC App Team domain；Hermes 的运行纪律和专用 Profile 属于本目录；
 - OC 数据与备份归 Storage；独立 mock Home、登录态、Session 和备份由 mock owner 管理，不进入产品 Catalog；
 - OC 全系统端口、网络、卷和服务装配：`ops/`；独立 mock 装配由本目录的 `mock/operate.py` 拥有；
-- Lark MCP、DERP 与 Router 等共享能力：`substrate/`；Happy 远程会话 relay：`hands/remote_access/`。
+- 仍有非 Hermes consumer 的共享能力暂由 `substrate/` 独立拥有；它们不是 Hermes 依赖闭包的一部分，是否退出 Core 由后续瘦身 ADR 裁决。Happy 远程会话 relay 属于 `hands/remote_access/`。
 
 ## 构建与部署
 
 **唯一独立生命周期入口为 [mock/operate.py](mock/operate.py)**，不是 core 的 up/apply/release。
-先读 [部署、迁移、验收与回滚手册](../docs/runbooks/hermes-mock-deployment.md)。`plan`、`render`、
+先读 [部署、迁移、验收与回滚手册](docs/deployment.md)。`plan`、`render`、
 `migration-plan` 不启动容器；`build/up/verify/stop` 必须显式 `--confirm-runtime`。
-`up` 要求独立 mode-0600 私有 env、五个已准备好的原生 Home、普通身份和 Provider 注册、独立 UI 制品。
+`up` 要求独立 mode-0600 私有 env、五个已准备好的原生 Home、普通身份和 Provider 注册、独立 UI 制品，
+以及迁移完成的 LangBot/RSSHub 状态与独立传输凭据。
 只解析该文件一次，不继承 shell 的模型/身份/Compose 覆盖；拒绝 ambient Docker 控制，固定本机 Unix socket。
 
-八个服务为五角色、上游 Conversation WebUI、conversation-reporter、mock-facade；独立网络，不挂载 OC
-私有源码/数据。Conversation Home 在 state 根的 conversation/，其余角色在各自 role/home/，保留
-receipts/ 与 workspaces/；详见手册布局。源锁和补丁固定不等于 OCI/apt/npm/pip 依赖全部可复现。
+独立装配共有十三个服务：五角色、上游 Conversation WebUI、conversation-reporter、mock-facade，
+以及 Hermes 单消费者的 LangBot 两服务、RSSHub 两服务和可选 n8n。它们只进入 Hermes 项目和独立网络，
+不挂载 OC 私有源码/数据；n8n 仅在显式 `--enable-n8n` 时启动。Conversation Home 在 state 根的
+conversation/，其余角色在各自 role/home/，直接依赖状态在 langbot/、rsshub-poller/、n8n/；详见手册。
 
 **启动不会自动 reconcile Cron，不会暂停或覆盖同名旧日程。** 日程变更是 owner 审查后的独立操作。
 原生 execution ledger 与 outbox 保存稳定 Run ID、每目标序号和回执，不能删除它们解决冲突；
@@ -81,5 +84,6 @@ python3 hermes/selftest_layout.py
 ```
 
 最新实现证据与限制见 [mock/INTEGRATION.md](mock/INTEGRATION.md) 顶部；旧条目是历史，不能覆盖最新修正。
-56 项 Hermes unittest 和阶段一 21/21 离线入口（含 94 项 unittest）是不同批次，不代表浏览器、
-原生运行、amd64/arm64 镜像和部署机实测通过；这些仍须按部署手册逐项验收。
+当前离线 owner runner 的九组检查与 58 项 mock regression 均通过；精确快照见
+[Stage 2 验证记录](tests/STAGE2-VERIFICATION.md)。它们不代表浏览器、原生模型、amd64/arm64
+镜像或部署机实测通过；这些仍须按部署手册逐项验收。

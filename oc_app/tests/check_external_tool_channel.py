@@ -75,10 +75,7 @@ def _check_declaration_ownership() -> None:
     assert set(WindowsVpsOperation.mcp_bindings).isdisjoint(CURATED_BINDINGS)
     assert set(CURATED_BINDINGS).issubset(bindings)
     assert set(HumanAgentCoIntent.mcp_bindings).issubset(bindings)
-    lark = next(binding for binding in bindings if binding.binding_id == "lark")
-    assert lark.role_ref == "team/info-interaction-officer"
-    assert lark.route == "/bindings/lark"
-    assert len(lark.load_contract()["tools"]) == 24
+    assert "lark" not in {binding.binding_id for binding in bindings}
     assert set(WindowsVpsOperation.mcp_bindings).issubset(bindings)
 
     cointent = HumanAgentCoIntent()
@@ -176,32 +173,6 @@ async def _check_channel() -> None:
     else:
         raise AssertionError("an MCP isError result was accepted as success")
     await protocol_rejection.close()
-
-    lark = bindings["lark"]
-    lark_rejection_session = _CallResultSession(lark.load_contract(), {
-        "content": [{
-            "type": "text",
-            "text": '{"errorMessage":"Current user_access_token is invalid or expired","instruction":""}',
-        }],
-        "isError": False,
-        "resultType": "tool",
-    })
-    lark_rejection = AgentGatewayChannel(
-        base_url="http://gateway", bindings=(lark,),
-        retry_floor=0.001, retry_ceiling=0.002,
-        session_factory=_factory({"lark": lark_rejection_session}),
-    )
-    await lark_rejection.open()
-    try:
-        await lark_rejection.call(
-            "lark", "calendar_v4_calendar_primary", {"useUAT": True}, read_only=False,
-        )
-    except ExternalToolError as failure:
-        assert failure.code == "upstream_error" and "invalid or expired" in failure.detail
-        assert lark_rejection_session.calls == 1
-    else:
-        raise AssertionError("a Lark API rejection was accepted as success")
-    await lark_rejection.close()
 
     first = _Session(context7.load_contract(), failure=ConnectionError("Bearer secret-value"))
     second = _Session(context7.load_contract())

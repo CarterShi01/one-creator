@@ -4,7 +4,7 @@ description: 当 security 角色要给一台机器、一个工作区或 OC 手�
 version: 1.0.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [security, credential-hygiene, claude-code, local-state, account-boundary]
 ---
 
@@ -31,15 +31,17 @@ security 角色处理 Claude Code 账号边界污染的本地卫生手艺。目�
 2. **盘点用户级 Claude 状态**:查 `~/.claude`、`~/.claude.json`、`~/.cache/claude-cli-nodejs`、shell 启动文件中的 `CLAUDE_CONFIG_DIR` / `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`。
 3. **隔离用户级登录态**:移动 `~/.claude`、`~/.claude.json`、Claude CLI cache。保留 `claude` binary/package,除非用户要求重装。
 4. **浏览器面审计**:查 Chrome/Chromium/Edge/Brave/Firefox/Playwright/OpenClaw profile。root-owned profile 只在授权后移动旧 profile;若服务自动重启生成空 profile,不要反复 kill,只验证新 profile 无旧 Claude token/cookie。
-5. **workspace 面审计**:在目标 repo 内搜索 Claude Code 状态目录和凭证路径。对 `one-creator`,重点是 Storage `provider.hermes.home/claude-code` 与 `provider.hermes.home/profiles/*/claude-code`。
-6. **隔离 workspace Claude Code 状态**:把旧 `claude-code` 状态目录移入 quarantine。保留源码、git、角色 profile 本身、skills、数据库、`config.yaml`、明确 router/API-key 配置。
+5. **workspace 面审计**:在目标 repo 内搜索 Claude Code 状态目录、显式 `CLAUDE_CONFIG_DIR` 与凭证路径；
+   外部 Agent 的私有 Home 由该 Agent 自己的恢复手册确定，OC Core 不猜测其目录。
+6. **隔离 workspace Claude Code 状态**:把确认属于目标账号的旧 `claude-code` 状态目录移入 quarantine。
+   保留源码、git、角色声明、skills、数据库、`config.yaml` 与明确的 router/API-key 配置。
 7. **验证**:确认目标位置没有活跃 `.credentials.json`、旧 `CLAUDE_CONFIG_DIR`、`CLAUDE_CODE_OAUTH_TOKEN`;`claude --version` 仍可用。如果当前 agent 运行中自动生成空 `~/.claude`,检查它是不是 skeleton,不要当旧账号残留。
 8. **报告影响**:列出移动路径、隔离路径、可能受影响的旧 per-role `CLAUDE_CONFIG_DIR` workmode/plugin 物化功能,以及没有受影响的源码/API key/Claude Code 安装。
 
 ## one-creator 解释口径
-`provider.hermes.home/profiles/<role>/claude-code` 是 per-role Claude Code config 物化目录,原意是隔离每个 role 的 settings/plugins/MCP/history,不是多套 Claude 账号。若其中出现 `.credentials.json` 或凭证软链,按账号绑定状态处理并隔离。
-
-在 plugin/resource 已声明式化后,这些目录应视作可再生成 cache。需要恢复 workmode 时,应从 `oc_app/capabilities/team` 的正式声明重新 materialize,且不得把真实凭证复制进 per-role 目录。
+OC Core 只声明 Role/Skill 用途和边界，不拥有 Agent 的 Claude Code Home、MCP 配置或登录态。若外部 Agent
+把 per-role 配置物化到自有 Home，应按该 Agent 的私有恢复合同审计；OC 的正式声明可用于重建业务指引，
+但不能被当作复制真实凭据的理由。
 
 ## 常用只读检查
 ```bash

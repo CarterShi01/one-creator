@@ -5,31 +5,29 @@ deployment, actual Home migration, production credentials or model execution.
 
 | Check | Result |
 | --- | --- |
-| Product source/import boundary | PASS; 774 product Python files, 72 external Python files, 217 production UI modules |
-| Product artifact negative/positive tests | 38/38 PASS |
+| Product source/import boundary | PASS; 760 product Python files, 75 external Python files, 217 production UI modules |
+| External-Agent Core-exit closure gate | PASS; 11 Core declarations, 11 composition sources, 18 external-owner assets |
+| Product artifact source gate | PASS; source boundary, contract, OC App and installer checks |
 | Product staging/deployment verification runner | 5/5 PASS; repo-less Application and catalog exercised |
-| OC/storage owned verification runner | 16/16 PASS, including a real Hermes-source-absent Application and public HTTP |
-| Product entrypoint runner | 7/7 commands PASS after correcting CRLF handling in the whitespace command |
+| OC/storage owned verification runner | 13/13 PASS; no Hermes imports, including a real Hermes-source-absent Application and public HTTP |
 | Core generated runtime | All six artifacts match |
-| Native mock regression | 56/56 PASS |
+| Native mock regression | 58/58 PASS; includes direct-dependency state copy, safe link topology and 13-service ownership |
 | Standalone source/build fixtures | 4/4 PASS; fresh locked upstream patches/native ledger and real SQL receiver separately PASS |
-| Independent UI | 9/9 tests, typecheck, build and six independent checks PASS; 16 archived files hash-validated |
-| Root E2E inventory | 4/4 offline tests PASS; 15 journeys/69 cases retained, 13/63 executable and 2/6 retired |
+| Hermes owner runner | 9/9 groups PASS, including public-MCP, reported outbox/domain and generator ownership |
+| Real-browser product journeys | 11/11 PASS in Chromium, including task lifecycle, project resources and mobile boundaries |
 
-The central serial run initially passed five of six groups; only its final Git
-whitespace command rejected CRLF as trailing whitespace. All functional commands
-had passed. The entire entrypoint runner was then rerun successfully with
-process-local CRLF recognition; real trailing-space/tab checks remain enabled.
-Source isolation and generated files were checked again after deleting one-shot
-archive/audit helpers. No import-boundary exemptions were added.
+The current snapshot replaces earlier intermediate Stage2 counts. Source
+isolation and generated files were checked after moving the remaining
+Assistant/HTTP/Team/Profile assets under Hermes ownership. No import-boundary
+exemptions were added.
 
 The public MCP rejection trace for a terminal Run transition is an expected
 negative case, not a failed test. Slow local HTTP startup used the explicit
 OC_TEST_STARTUP_TIMEOUT=180 override; the default timeout remains unchanged.
 
-Browser cases were collected, not executed. The local browser lacks
-libnspr4.so. Extended legacy test TypeScript diagnostics remain outside the
-passing product compile. No actual Docker image, multi-architecture runtime,
-UID/volume, HTTPS, ordinary live identity, real model or day-to-day scheduling
-acceptance is claimed. Those checks belong to the deployment owner; see the
-[deployment runbook](../../docs/runbooks/hermes-mock-deployment.md).
+The real-browser suite completed locally. Extended legacy test TypeScript
+diagnostics remain outside the passing product compile. No actual Docker image,
+multi-architecture runtime, UID/volume, HTTPS, ordinary live identity, real
+model or day-to-day scheduling acceptance is claimed by this offline receipt.
+Those checks belong to the deployment owner; see the
+[deployment runbook](../docs/deployment.md).

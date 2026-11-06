@@ -73,10 +73,7 @@ def main() -> None:
         }
         connections = {row["id"]: row for row in topology["connections"]}
         assert connections["oc-app"]["state"] == "connected"
-        assert connections["lark-ingress"]["state"] == "declared"
-        assert set(connections) == {
-            "lark-ingress", "feed-ingress", "oc-app", "web", "lark-outgress",
-        }
+        assert set(connections) == {"oc-app", "lark-outgress"}
         first = app.ingest(source="lark", source_event_id="om_1", payload={"text": "需要回复"})
         duplicate = app.ingest(source="lark", source_event_id="om_1", payload={"text": "需要回复"})
         assert first["created"] is True and duplicate["created"] is False
@@ -98,7 +95,7 @@ def main() -> None:
         )
         assert receipt["event"]["stage"] == "delivered"
         overview = app.overview()
-        assert overview["provider"] == "information-hermes"
+        assert overview["provider"] == "external-agent"
         assert overview["counts"]["delivered"] == 1
 
         second = app.ingest(source="rss", source_event_id="item_2", payload={"title": "只归档"})

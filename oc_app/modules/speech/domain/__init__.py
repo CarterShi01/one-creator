@@ -1,4 +1,4 @@
-"""Speech authorization without coupling to Resident Hermes internals."""
+"""Speech authorization without coupling to any external Agent internals."""
 
 from dataclasses import dataclass
 

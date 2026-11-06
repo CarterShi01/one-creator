@@ -201,7 +201,7 @@ def markdown(role_map: dict[str, Any]) -> str:
         "文档保留完整静态基线；Cockpit 使用可搜索、可展开的树和节点详情面板。Architecture 中出现的",
         "Runtime ref 只证明业务域投影仍与发布面相交，不赋予 Architecture MCP 调用能力。",
         "Role、Skill 与 Tool 的标准字段来自 `contexture.node-catalog/v1`；外层 "
-        "`oc.mcp-role-map/2` 只聚合两个 Application 的 endpoint、Host 命令面与 OC source extension。",
+        "`oc.mcp-role-map/2` 只聚合两个 [Application](../glossary.md#application) 的 endpoint、Host 命令面与 OC source extension。",
         "框架的 loopback Debug inspector 是开发工具，不是 Architecture MCP，也不会增加 Agent 可见内容。",
         "",
         "代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、",

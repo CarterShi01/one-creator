@@ -1,10 +1,10 @@
 ---
 doc: design
-title: "交互、自动执行与 Resident Hermes"
+title: "交互、自动执行与外部 Agent"
 status: current
 summary: "三条入口共享 OC 业务边界，自动链路由 Kanboard、Prefect、Omnigent 分段负责。"
 canon_ref: system
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-11-06"
 owns: [end-to-end-flows]
 ---
 
@@ -13,11 +13,11 @@ owns: [end-to-end-flows]
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
 [Task Context](../glossary.md#task-context)、
 [Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Role](../glossary.md#role)、
-[authority](../glossary.md#authority)。
+[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
 
 ## 交互式 Hand
 
-人在 Omnigent Workbench 或本地 Claude Code/Codex/Hermes 中工作；同一 Agent 可打开多个独立 Session，
+人在 Omnigent Workbench 或任意外部 Agent 中工作；同一 Agent 可打开多个独立 Session，
 也可把多个 Session 关联到同一 Task。Project/Resource、Team/Role、Notebook
 等业务操作调用 OC App；Goal、Area 与长期 Memory 只是 Project 的 tag/content，不拥有另一条调用链。
 Session、terminal、files 和 transcript 归 Omnigent。Hand 不是业务
@@ -36,18 +36,15 @@ read 专属上下文，并在完成前遵循该 Role 声明的 Publication。
 5. 上游 Task 的 `findings.md` 沿直接依赖编译到下游 `inherited.md`；elicitation 暂停 flow，失败把 Task 标
    blocked，只有交付物和验收证据齐全时才能标 done。
 
-## Resident Hermes
+## 外部 Agent
 
-Hermes 可由 IM/webhook、原生 cron 或 Cockpit 一级「聊天」唤醒。Cockpit 聊天创建和继续的是唯一
-Resident 的普通 native Session，session/transcript/live event 归 Hermes Home；OC App 只认证调用者、
-编译允许的入口上下文并提供 MCP 业务门面，不保存第二份 Conversation。
-
-Resident Hermes 的 Session 与 Omnigent 的交互式/automatic Session 是两类独立运行事实。前者服务常驻
-响应；后者服务通用 Workbench 和 automatic Task。Task 真相仍在 Kanboard，automatic 调度仍在 Prefect，
-进程常驻不产生第二业务控制面。
+常驻或按需 Agent 都从自身运行环境主动连接 OC。模型、Session、transcript、Workspace、MCP、Connector
+与凭据归 Agent；OC 只认证 principal，披露被授权的 Role，保存业务事实、desired/observed state、lease、
+command ack 与结果证据。低延迟通道也由 Agent 发起 long-poll/SSE/WebSocket，OC 不保存供应商 token 后反向调用。
 
 共同不变量：跨系统只保存 opaque ref，失败关闭，cache/snapshot/日志不冒充 authority。
 
 代码锚点：`oc_app/modules/work/application/service.py:1`、
 `oc_app/modules/project/adapters/openviking_resources.py:1`、`hands/task_sessions/application.py:1`、
-`automation/application.py:1`、`oc_app/modules/schedule/application/service.py:1`。
+`automation/application.py:1`、`oc_app/modules/schedule/application/service.py:1`、
+`oc_app/modules/resident/application/service.py:1`。

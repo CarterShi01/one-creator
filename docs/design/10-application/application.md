@@ -37,7 +37,7 @@ Capability / Human HTTP                入站翻译、schema、协议错误
                Domain                  实体、值对象、状态机、不变量、政策
                  │
                  ▼
-          outbound Port ◄── Adapter     Object DB、文件、Git、Kanboard、Hermes…
+          outbound Port ◄── Adapter     Object DB、文件、Git、Kanboard、外部 authority…
 ```
 
 外层可以依赖内层公开合同，内层不反向依赖协议或具体 I/O。一个模块访问另一个模块时，依赖目标的

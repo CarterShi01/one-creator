@@ -71,5 +71,5 @@ Project 库存、Team 全景、系统健康、所有 Session 历史和所有外�
 ## 下一步
 
 - **推荐**：有新工作时回到[选择工作方式](05-choose-a-work-mode.md)，再按[规划与跟踪](07-plan-and-track-work.md)形成最小工作形态。
-- 有已有现场：分别按[交互式工作](08-interactive-work.md)、[自动执行](09-automatic-work.md)或[常驻助理](10-resident-assistant.md)恢复原 identity。
+- 有已有现场：分别按[交互式工作](08-interactive-work.md)、[自动执行](09-automatic-work.md)或[外部 Agent 与自动化](10-agent-and-automation.md)恢复原 identity。
 - 工作已经完成：按[信息与知识](11-information-and-knowledge.md)只沉淀真正会改变后续工作的结论，然后回到“今天”。

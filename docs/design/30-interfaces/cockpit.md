@@ -2,9 +2,9 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；自动化与信息集成读取统一 Resident 投影，聊天兼容面仍进入 Hermes，工作台直连执行 origin。"
+summary: "Cockpit 业务页经 Panel 查询 OC App；自动化与 Agent 状态读取 OC 投影，工作台直连可选执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-10-27"
+last_reconciled: "2026-11-06"
 owns: [cockpit]
 ---
 
@@ -85,24 +85,17 @@ logout/401 同样清理，Panel 不缓存 Account self 授权投影。
 Panel 不再在 overview GET 中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
 另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
 `completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
-一级导航依次包含“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。“聊天”仍连接当前 Conversation
-Hermes 兼容面；“自动化”读取 Resident Provider 与 Automation Definition/Run，并只向 `api-managed` 且声明
-对应 action 的对象显示控制按钮。“系统 → 信息集成”读取同一 Resident Provider/Offer/Connection 投影，
-不再把 Information Hermes 或某个供应商品牌编码成页面结构。
+一级导航围绕“消息 / 自动化 / 工作台 / 空间 / 知识 / 系统”组织 OC 拥有的事实与治理动作。
+“自动化”读取 Provider 与 Automation Definition/Run，并只在公开合同支持时显示控制按钮；
+“系统 → 信息集成”读取 Provider/Offer/Connection 的 freshness-qualified 投影，不编码供应商品牌。
 
-Cockpit 有两个不冲突的 Agent 入口：
+Cockpit 不提供绑定特定 Agent 的聊天 relay。外部 Agent 从自己的客户端主动调用 OC MCP/HTTP；模型、Session、
+transcript、MCP 与凭据都留在 Agent。工作台的「运行中心」展示 OC 拥有的 Attempt/Binding/Observation，
+「执行现场」可由浏览器直连可选 Omnigent origin，用于 Session、terminal 和 files；这不使 Omnigent 成为
+Core Agent Runtime。
 
-- 「聊天」经 `Browser → Panel → OC App Assistant adapter → Resident Hermes`。这是同步 Resident
-  路径，固定使用唯一常驻 Hermes 的普通 native Session；与 Hermes WebUI 共用 Agent、Home、SOUL、
-  记忆和工具面。Hermes 拥有 session、transcript 与 live event，Panel 和 OC App 都不保存第二份对话事实。
-- 「工作台」包含「运行中心」与「执行现场」两个子页；执行现场仍由浏览器直连 Omnigent，用于任意交互式
-  Hand、Agent 切换、多 Session、terminal 和 files。Omnigent Session 也可以通过 OC MCP 询问和操作 OC，
-  但不因此成为 Cockpit 的常驻助理；产品导航与页面标题不外显 Provider 品牌名。
-
-Message 的“去聊天”只把 canonical `message://msg_<24hex>` 作为 opaque `context_ref` 交给 Resident Chat。
-Assistant adapter 不解析 Message，Runtime Center 也不把它翻译为 Site。Hermes 进入其 native Session 后，与 Codex、Claude
-等其他 Hand 一样主动调用 Runtime MCP `message` Role，再按 typed owner ref 打开所需业务域。
-点击聊天但未实际发送 turn 时，Provider transcript 不变。
+Message 只携带 typed owner refs。外部 Agent主动打开 `message` Role，再按 ref 打开所需业务域；Runtime Center
+不把 Message 翻译成供应商 Session，OC 也不创建或继续任何 native conversation。
 
 「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、普通 Code
 Agent、程序凭据、成员与权限；“信息集成”展示常驻 Provider 的 Offer 与 Connection。两者不合并成一张
@@ -118,17 +111,11 @@ Team 页面继续回答业务责任，两者不会因同一次 Windows 操作而
 Tenant Role、能力覆盖和 Project role。它仍位于既有“系统”Tab，不增加新的一级导航，也不改变“空间”、
 “知识”或 Message 的产品含义；按钮可见性只是体验，后端对 direct API 重新裁决。
 
-聊天请求由 OC App 认证 principal，并在服务端生成 Provider metadata；浏览器不能自由指定 profile、model、
-provider、toolsets 或 workspace。Cockpit 不建立 `oc-cockpit` profile、第二个 Agent 或本地 LLM。
-业务对象写入权威仍属 OC App，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
+Agent 请求由 OC App 认证 principal；业务对象写入权威仍属 OC App。Cockpit 不建立 Agent、model、toolset
+或 workspace，完整 Agent 能力不等于复制业务 [authority](../glossary.md#authority)。
 
-Panel 的 `/api/resident/*` 仅做构造式 DTO 白名单、跨 Provider 页面组合、ref 校验和审计转发；真实写入经
-Resident Application 路由到对应 Adapter。Hermes Adapter 继续落到既有 Schedule/Information authority，
-Agent-reported Provider 只显示宿主通过 OC MCP 记账的 freshness-qualified 事实。页面不从 Conversation
-Hermes、Operations 全景或 Provider Home 扫描组件库存。
-
-完整合同与迁移计划见
-[`cockpit-resident-hermes-assistant-detailed-design.md`](../../briefs/cockpit-resident-hermes-assistant-detailed-design.md)。
+Panel 的 `/api/resident/*` 兼容读面只做 DTO 白名单、跨 Provider 页面组合和 ref 校验；Agent-reported Provider
+只显示宿主通过 OC MCP 记账的 freshness-qualified 事实。页面不扫描 Agent Home 或供应商组件库存。
 
 Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。其他 Web 实现不作为故障逃生、未支持
 Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision 之间移动原子指针。
@@ -136,10 +123,9 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
 `cockpit/web-next/src/query/api-client.ts:1`、
 `cockpit/web-next/src/query/message.api.ts:1`、
-`cockpit/web-next/src/query/resident.api.ts:1`、
 `cockpit/web-next/src/surfaces/assistant/automation-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/assistant/information-connections.tsx:1`、
-`cockpit/web-next/src/surfaces/workbench/workbench-surface.tsx:1`、
+`cockpit/web-next/src/surfaces/workbench/center-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、
 `cockpit/web-next/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。

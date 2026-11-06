@@ -1,4 +1,4 @@
-"""Terminal Notebook role set and Contexture 0.13 deep-surface contract."""
+"""Provider-neutral Notebook Role and Contexture surface contract."""
 
 import os
 import tempfile
@@ -19,24 +19,18 @@ def main() -> int:
         compiled = compile_application(app)
     selected = SelectedGraph(
         compiled.index,
-        SurfaceSelection.only(("notebook", "team/notebook-editor")),
+        SurfaceSelection.only(("notebook",)),
     )
     refs = tuple(ref for ref, _ in selected.walk())
-    assert set(refs) >= {"notebook", "team/notebook-editor", "notebook/edit", "notebook/delete"}
-    assert all(
-        ref == "team/notebook-editor" or ref == "notebook" or ref.startswith("notebook/")
-        for ref in refs
-    )
-    assert {compiled.index.ref_of(node) for node in selected.roots} == {
-        "notebook", "team/notebook-editor",
-    }
-    assert selected.parent_of(compiled.index.find("team/notebook-editor")) is None
+    assert set(refs) >= {"notebook", "notebook/edit", "notebook/delete"}
+    assert all(ref == "notebook" or ref.startswith("notebook/") for ref in refs)
+    assert {compiled.index.ref_of(node) for node in selected.roots} == {"notebook"}
     notebook_principal = Principal(
-        subject="notebook-hermes",
-        claims={"contexture_select": ["notebook", "team/notebook-editor"]},
+        subject="external-notebook-agent",
+        claims={"contexture_select": ["notebook"]},
     )
     assert _principal_surface_ceiling(notebook_principal) == SurfaceSelection.only(
-        ("notebook", "team/notebook-editor")
+        ("notebook",)
     )
     assert _principal_surface_ceiling(Principal(subject="legacy-hand")).names is None
     assert "team/notebook-gardener" not in {ref for ref, _ in compiled.index.walk()}
@@ -47,7 +41,7 @@ def main() -> int:
         assert "outside" in str(error)
     else:
         raise AssertionError("Notebook deep surface disclosed an unrelated Team profile")
-    print("Notebook Contexture surface: exactly Authority + deep editor profile PASS")
+    print("Notebook Contexture surface: provider-neutral Authority only PASS")
     return 0
 
 

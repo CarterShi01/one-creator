@@ -29,7 +29,7 @@ schema 与调用翻译；业务语义属于同名 owner Module。
 ### Role
 
 Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 child Role、Skill 和 Tool。Role 不只表示人格或
-线上业务模块；Hands、Infrastructure 等经业务决策接受的稳定产品抽象也可以是 Role。Hermes、Distribution、
+线上业务模块；Hands、Infrastructure 等经业务决策接受的稳定产品抽象也可以是 Role。供应商 Agent、Distribution、
 External、Storage、Cockpit、Operations 等技术来源、交付或部署目录不会仅因存在而成为 Role；
 进程、任务、连接和数据库行等运行实例也只是 Tool 返回的数据或部署事实。
 
@@ -111,8 +111,8 @@ owner Module 在 `api/` 暴露的进程内业务合同：稳定的 Command、Que
 
 ### Adapter
 
-把入站协议翻译到 Module API，或把 Application Port 接到 Object DB、文件、Git、Kanboard、Prefect、
-Hermes 等具体技术的边缘实现。Adapter 翻译形状，不决定业务政策。
+把入站协议翻译到 Module API，或把 Application Port 接到 Object DB、文件、Git、Kanboard、Prefect
+等具体技术的边缘实现。Adapter 翻译形状，不决定业务政策。
 
 ### Host
 
@@ -126,7 +126,7 @@ owner Module 再根据它和业务对象执行授权。
 
 ### authority
 
-对一类事实有最终解释权的系统或 owner。OC 自有数据库/文件、Kanboard、Prefect、Notebook 或 Hermes
+对一类事实有最终解释权的系统或 owner。OC 自有数据库/文件、Kanboard、Prefect、Notebook 或外部 Agent
 都可分别成为 authority；cache、projection、observation 和 recovery evidence 不是第二 authority。
 
 ### projection
@@ -136,7 +136,7 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 ### Hand
 
-实际执行工作的 Agent runtime。Claude Code、Codex 和 Hermes 是平级、可替换的 Hand kind。
+实际执行工作的 Agent runtime。Claude Code、Codex 和其他外部 Agent 是平级、可替换的 Hand kind。
 
 ### Hands Plane
 

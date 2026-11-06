@@ -43,11 +43,11 @@ def _selftest():
         store = UsageStore(factory=runtime.relational)
         def fail():
             raise OSError('injected')
-        sweep = UsageSweep(store, adapters=(('gateway',fail),('hermes',lambda: {'x':1})))
+        sweep = UsageSweep(store, adapters=(('gateway',fail),('external-agent',lambda: {'x':1})))
         assert store.read_state() == (None,0.0)
         result = sweep.sweep()
-        assert set(result) == {'gateway','hermes'} and '__error__' in result['gateway']
-        assert result['hermes'] == {'x':1}
+        assert set(result) == {'gateway','external-agent'} and '__error__' in result['gateway']
+        assert result['external-agent'] == {'x':1}
         assert all(isinstance(v,dict) for v in result.values())
         assert store.write_state(result) == 'sql:usage:sweep'
         saved, at = sweep.read_state()

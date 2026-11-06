@@ -13,7 +13,6 @@ from .team import TeamHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
 from .distribution import DistributionHttpApplication
-from .assistant import AssistantHttpApplication
 from .speech import SpeechHttpApplication
 from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
@@ -60,8 +59,6 @@ class HttpApiApplication:
     hands_control_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
     distribution: DistributionHttpApplication
-    assistant: AssistantHttpApplication
-    notebook_assistant: AssistantHttpApplication
     speech: SpeechHttpApplication
     notifications: NotificationHttpApplication
     messages: MessageHttpApplication
@@ -79,10 +76,6 @@ class HttpApiApplication:
             return True
         if owner == "distribution":
             await self.distribution(scope, receive, send)
-            return True
-        if await self.assistant.try_handle(scope, receive, send):
-            return True
-        if await self.notebook_assistant.try_handle(scope, receive, send):
             return True
         if await self.speech.try_handle(scope, receive, send):
             return True
@@ -150,11 +143,6 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
                 getattr(channels, "access_resolver", None)
                 if getattr(channels, "_authorization_enforced", False) else None
             ),
-        ),
-        assistant=AssistantHttpApplication(human, channels.assistant_api),
-        notebook_assistant=AssistantHttpApplication(
-            human, channels.notebook_assistant_api,
-            route_prefix="/v1/notebook-assistant", display_name="Notebook Hermes",
         ),
         speech=SpeechHttpApplication(human, channels.speech_api),
         notifications=NotificationHttpApplication(human, channels.notification_api),

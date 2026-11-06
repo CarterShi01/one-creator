@@ -101,15 +101,8 @@ class CreateAcquisition(Tool):
         return _agent_projection(services(self).team_ops_api.create_acquisition(brief=brief, target_role=target_role, goal=goal, title=title, request_key=request_key))
 
 
-class StartAcquisition(Tool):
-    def __init__(self): super().__init__(name="start-capability-construction", description="Create one natural-language Team construction goal and start the dedicated collaborator on the same persistent record.")
-    async def invoke(self, brief: str, target_role: str = "", request_key: str = "") -> dict:
-        return _agent_projection(await services(self).team_ops_api.start_acquisition(
-            brief=brief, target_role=target_role, request_key=request_key))
-
-
 class ControlAcquisition(Tool):
-    def __init__(self): super().__init__(name="control-capability-construction", description="Pause or resume automatic preparation using the current record revision and controller generation.")
+    def __init__(self): super().__init__(name="control-capability-construction", description="Pause or resume the persistent construction record using its current revision and controller generation.")
     async def invoke(self, task_id: str, action: str, expected_revision: int,
                      controller_generation: int) -> dict:
         return _agent_projection(await services(self).team_ops_api.control_acquisition(

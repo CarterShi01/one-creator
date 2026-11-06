@@ -48,7 +48,7 @@
 
     { "source": "e2e/golden/automation.py", "current": "tools/verification/provider_journeys/automation.py", "classification": "provider-integration", "targets": ["J04"] },
     { "source": "e2e/golden/hand.py", "current": "tools/verification/provider_journeys/hand.py", "classification": "provider-integration", "targets": ["J03", "J04"] },
-    { "source": "e2e/golden/resident.py", "current": "tools/verification/provider_journeys/resident.py", "classification": "provider-integration", "targets": [], "retired_targets": ["J05"], "reason": "Retained diagnostic material; native terminal assertions are not absorbed by public-provider observations." },
+    { "source": "e2e/golden/resident.py", "current": "hermes/tests/integration/provider_journey.py", "classification": "external-provider-integration", "targets": [], "retired_targets": ["J05"], "reason": "Moved with the Hermes package as an explicit integration journey; native terminal assertions are not absorbed by public-provider observations or the OC product gate." },
     { "source": "e2e/capability/boundary.py", "current": "tools/verification/deployment_contract/boundary.py", "classification": "deployment-contract", "targets": [] },
     { "source": "e2e/capability/sweep.py", "current": "tools/verification/deployment_contract/sweep.py", "classification": "deployment-contract", "targets": [] }
   ],

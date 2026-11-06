@@ -1,0 +1,10 @@
+schema_version: 1
+owner: hermes/mock-owner
+deployed_units:
+  - {name: hermes-agent, owner_ref: hermes/instances/conversation, layer: compose, declared_in: hermes/instances/conversation/compose.yaml, critical: true}
+  - {name: cron-hermes, owner_ref: hermes/instances/cron, layer: compose, declared_in: hermes/instances/cron/compose.yaml, critical: true}
+  - {name: hermes-webui, owner_ref: hermes/operator-interface, layer: compose, declared_in: hermes/instances/conversation/compose.yaml, critical: true}
+  - {name: n8n, owner_ref: hermes/providers/n8n, layer: compose, declared_in: hermes/providers/n8n/compose.yaml, critical: false}
+  - {name: gateway-default, owner_ref: hermes/instances/conversation, layer: in-container, declared_in: hermes/instances/conversation/compose.yaml, critical: true}
+  - {name: hermes-native-cron, owner_ref: hermes/instances/cron, layer: in-container, declared_in: hermes/instances/cron/system_jobs/jobs.json, critical: true}
+  - {name: hermes-provider, owner_ref: hermes/instances/conversation, layer: compose, declared_in: hermes/instances/conversation/compose.yaml, critical: false}

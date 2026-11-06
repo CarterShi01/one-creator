@@ -1,4 +1,4 @@
-"""Schedule orchestration independent of Contexture and Hermes."""
+"""Schedule orchestration over an explicitly injected external scheduler port."""
 
 from __future__ import annotations
 

@@ -1012,7 +1012,7 @@ _client_credential() { # workload name; environment remains an explicit override
   local credentials="$HOME/.oc/client/credentials" selected=""
   case "$1" in
     claude-code|cc) selected="$credentials/hands/claude-code" ;;
-    codex|hermes|mcp) selected="$credentials/hands/$1" ;;
+    codex|mcp) selected="$credentials/hands/$1" ;;
     client-device) selected="$credentials/client-device" ;;
   esac
   if [ -n "$selected" ] && [ -s "$selected" ]; then cat "$selected"; return 0; fi
@@ -1694,7 +1694,7 @@ cmd_workspace() {
 }
 
 cmd_chat() {
-  echo "OC 产品不提供执行引擎聊天。请在所选外部 Agent 中使用共同 MCP；Hermes mock 请运行独立 oc-hermes-mock。" >&2
+  echo "OC 产品不提供执行引擎聊天。请在所选外部 Agent 中使用共同 MCP。" >&2
   return 64
 }
 

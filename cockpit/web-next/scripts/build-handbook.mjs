@@ -20,7 +20,7 @@ const JOURNEY_FILES = [
   "07-plan-and-track-work.md",
   "08-interactive-work.md",
   "09-automatic-work.md",
-  "10-resident-assistant.md",
+  "10-agent-and-automation.md",
   "11-information-and-knowledge.md",
   "12-team.md",
   "13-recovery.md",

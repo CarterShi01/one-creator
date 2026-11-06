@@ -167,7 +167,7 @@ class DiscoverySources:
 
     async def _resolve_hub(self, item: dict) -> dict:
         upstream = item.get("upstream_source")
-        if upstream not in {"official", "github", "skills-sh", "clawhub", "claude-marketplace", "lobehub", "hermes-index"}:
+        if upstream not in {"official", "github", "skills-sh", "clawhub", "claude-marketplace", "lobehub"}:
             raise ValueError("此 Hub 来源请使用公开链接导入")
         result = await self._hub({"operation": "fetch", "source": upstream,
                                   "identifier": item["locator"]})

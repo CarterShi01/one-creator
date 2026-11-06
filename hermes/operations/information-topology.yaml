@@ -1,0 +1,18 @@
+schema_version: 1
+owner: hermes/instances/information
+capabilities:
+  - id: transport-intake
+    source_ref: hermes/instances/information/inbound.py
+connections:
+  - id: lark-ingress
+    provider: LangBot
+    source_ref: hermes/instances/information/connectors/langbot/runtime.yaml
+  - id: feed-ingress
+    provider: RSSHub
+    source_ref: hermes/instances/information/connectors/rsshub/runtime.yaml
+  - id: oc-app
+    provider: OC MCP
+    source_ref: hermes/instances/information/config.example.yaml
+  - id: web
+    provider: Hermes Web
+    source_ref: hermes/instances/information/runtime.yaml

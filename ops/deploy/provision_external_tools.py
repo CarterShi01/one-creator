@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ops.deploy.provision_notebook import _render, _values  # noqa: E402
+from ops.deploy.env_file import render, values  # noqa: E402
 
 
 def _atomic_write(path: Path, payload: str, mode: int) -> None:
@@ -49,17 +49,17 @@ def provision(
     secret_factory: Callable[[], str] = lambda: secrets.token_hex(32),
 ) -> dict[str, object]:
     lines = env_file.read_text(encoding="utf-8").splitlines()
-    current = _values(lines)
+    current = values(lines)
     gateway_token = current.get("OC_GATEWAY_TOKEN") or secret_factory()
     if len(gateway_token) < 20 or any(character.isspace() for character in gateway_token):
         raise RuntimeError("OC_GATEWAY_TOKEN must be one non-whitespace secret of 20+ characters")
     if len(cointent_token) < 20 or any(character.isspace() for character in cointent_token):
         raise RuntimeError("COINTENT_MCP_TOKEN must be one non-whitespace secret of 20+ characters")
 
-    payload = _render(lines, {
+    payload = render(lines, {
         "OC_GATEWAY_TOKEN": gateway_token,
         "COINTENT_MCP_TOKEN": cointent_token,
-    })
+    }, heading="External tool gateway credentials (provisioned by ops).")
     _atomic_write(env_file, payload, env_file.stat().st_mode & 0o777)
     return {
         "env_file": os.fspath(env_file),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce the accepted Brain/Hands/Hermes/Substrate ownership boundary."""
+"""Enforce product ownership and the physically separate external-Agent matrix."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT_ROOT = REPO / "tools/architecture/contracts/system"
 OWNERS = CONTRACT_ROOT / "owners.yaml"
+EXTERNAL_AGENT_OWNERS = REPO / "hermes" / "architecture" / "owners.yaml"
 OWNER_SCHEMA = CONTRACT_ROOT / "owner-matrix.schema.json"
 RUNTIME_SCHEMA = CONTRACT_ROOT / "runtime-descriptor.schema.json"
 
@@ -46,14 +47,24 @@ def _validate_schema(document: dict, schema_path: Path, label: str,
 def main() -> int:
     errors: list[str] = []
     document = yaml.safe_load(OWNERS.read_text(encoding="utf-8")) or {}
+    external_document = yaml.safe_load(EXTERNAL_AGENT_OWNERS.read_text(encoding="utf-8")) or {}
     _validate_schema(document, OWNER_SCHEMA, "owners.yaml", errors)
+    _validate_schema(external_document, OWNER_SCHEMA, "hermes/architecture/owners.yaml", errors)
     rows = document.get("components") or []
+    external_rows = external_document.get("components") or []
 
     ids = [str(row.get("id") or "") for row in rows]
     if len(ids) != len(set(ids)):
         errors.append("owner matrix contains duplicate component ids")
+    external_ids = [str(row.get("id") or "") for row in external_rows]
+    if len(external_ids) != len(set(external_ids)):
+        errors.append("external Agent owner matrix contains duplicate component ids")
+    overlap = sorted(set(ids) & set(external_ids))
+    if overlap:
+        errors.append(f"core and external Agent owner matrices overlap: {overlap}")
     owner_by_id = {
-        str(row.get("id")): str(row.get("lifecycle_owner")) for row in rows
+        str(row.get("id")): str(row.get("lifecycle_owner"))
+        for row in [*rows, *external_rows]
     }
 
     runtime_ids: list[str] = []
@@ -78,7 +89,7 @@ def main() -> int:
     if len(runtime_ids) != len(set(runtime_ids)):
         errors.append("owner-local runtime descriptors contain duplicate ids")
 
-    for row in rows:
+    for row in [*rows, *external_rows]:
         component = str(row.get("id") or "<unknown>")
         if row.get("class") == "shared-substrate" and len(row.get("consumers") or []) < 2:
             errors.append(f"substrate component {component} has fewer than two active consumers")
@@ -161,8 +172,8 @@ def main() -> int:
         return 1
     print(
         "Vertical ownership gate: PASS "
-        f"({len(rows)} components, {len(runtime_ids)} runtime descriptors, "
-        "no external bucket, no platform provider files)"
+        f"({len(rows)} core components, {len(external_rows)} external Agent components, "
+        f"{len(runtime_ids)} runtime descriptors, no external bucket, no platform provider files)"
     )
     return 0
 

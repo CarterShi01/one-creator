@@ -29,8 +29,8 @@ export type GuideKey = "onboarding";
  * would corrupt what the badge means.
  *
  * The browser itself is read-only. Obsidian remains the primary direct editor;
- * Cockpit writes are conversational and pass through Notebook Hermes and the
- * OC MCP Notebook Authority rather than a public filesystem or rich editor.
+ * External Agents write through the OC MCP Notebook Authority rather than a
+ * public filesystem or rich editor.
  */
 export type LoreKey = "notebook" | "storage";
 

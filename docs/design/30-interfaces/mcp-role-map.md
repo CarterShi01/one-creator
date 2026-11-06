@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 82 / 63 / 358 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 79 / 62 / 333 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
@@ -47,7 +47,6 @@ owns: [mcp-role-map]
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
 │   ├── `team/area` — Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。
-│   ├── `team/ambient-officer` — 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产…
 │   ├── `team/automation-operator` — 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。
 │   ├── `team/architect` — 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。
 │   ├── `team/code-reviewer` — 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试
@@ -67,14 +66,12 @@ owns: [mcp-role-map]
 │   ├── `team/goal` — Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。
 │   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
 │   ├── `team/HumanAgentCoIntent` — 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。
-│   ├── `team/info-interaction-officer` — Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。
 │   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
 │   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
 │   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
-│   ├── `team/notebook-editor` — Notebook Hermes 的交互式 Vault 管理身份；经 OC MCP 搜索、读取、创建、精确编辑、移动与软删除 Obsidian Markdown 笔记。
 │   ├── `team/oc-revolution` — OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo…
 │   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
-│   ├── `team/personal-assistant` — 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份
+│   ├── `team/personal-assistant` — 个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色
 │   ├── `team/pm` — 产品经理:需求澄清、优先级、写清票;不实现
 │   ├── `team/project-learner` — Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议
 │   ├── `team/qa` — 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)
@@ -131,9 +128,8 @@ owns: [mcp-role-map]
 | `hands/execution-control` | Handle an explicit actionable Message and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 14 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 43 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 0 | 0 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
-| `team/ambient-officer` | 态势感知官:读创始人手写的物理世界声明文件 founder-ambient/ambient.local.md(人设/工作环境/人际/系统构建环境/投资),关联到他当下要做的事,产… | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
 | `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
@@ -153,14 +149,12 @@ owns: [mcp-role-map]
 | `team/goal` | Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
 | `team/HumanAgentCoIntent` | 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。 | 0 | 0 | 4 |
-| `team/info-interaction-officer` | Information Hermes 的固定决策 Profile：经 Information Role 处理 IM、信息流和 webhook。 | 0 | 0 | 24 |
 | `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
 | `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
 | `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
-| `team/notebook-editor` | Notebook Hermes 的交互式 Vault 管理身份；经 OC MCP 搜索、读取、创建、精确编辑、移动与软删除 Obsidian Markdown 笔记。 | 0 | 0 | 0 |
 | `team/oc-revolution` | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo… | 0 | 2 | 0 |
 | `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
-| `team/personal-assistant` | 个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份 | 0 | 0 | 0 |
+| `team/personal-assistant` | 个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色 | 0 | 0 | 0 |
 | `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 7 |
 | `team/project-learner` | Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议 | 0 | 0 | 0 |
 | `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 14 |
@@ -179,7 +173,7 @@ owns: [mcp-role-map]
 | `team/windows-vps-operation/computer-use` | 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。 | 0 | 0 | 9 |
 | `team/ops` | Internal Role for inspecting, developing, governing, and operating Team itself. | 5 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
-| `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 9 |
+| `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 8 |
 | `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 6 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
@@ -255,7 +249,7 @@ owns: [mcp-role-map]
 
 文档保留完整静态基线；Cockpit 使用可搜索、可展开的树和节点详情面板。Architecture 中出现的
 Runtime ref 只证明业务域投影仍与发布面相交，不赋予 Architecture MCP 调用能力。
-Role、Skill 与 Tool 的标准字段来自 `contexture.node-catalog/v1`；外层 `oc.mcp-role-map/2` 只聚合两个 Application 的 endpoint、Host 命令面与 OC source extension。
+Role、Skill 与 Tool 的标准字段来自 `contexture.node-catalog/v1`；外层 `oc.mcp-role-map/2` 只聚合两个 [Application](../glossary.md#application) 的 endpoint、Host 命令面与 OC source extension。
 框架的 loopback Debug inspector 是开发工具，不是 Architecture MCP，也不会增加 Agent 可见内容。
 
 代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、

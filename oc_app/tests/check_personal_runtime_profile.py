@@ -55,21 +55,14 @@ def main() -> int:
             assert services.operations_declarations.findings() == []
             assert services.hands_provider.capabilities().availability == "disabled"
             assert services.runtime_center_api.prefect_probe()["availability"] == "unavailable"
-            assert services.team_ops_api.collaborator.descriptor()["status"] == "unavailable"
+            assert not hasattr(services.team_ops_api, "collaborator")
             assert services.team_ops_api.executions.descriptors() == []
-            assert "hermes-hub" not in {
+            assert "skill-hub" not in {
                 row["id"] for row in services.team_ops_api.acquisition.sources.descriptors()
             }
             assert services.resident_api.registrations == ()
-            assert asyncio.run(services.assistant_api.capabilities()) == {
-                "ok": True,
-                "resident": False,
-                "capabilities": {
-                    "availability": "unavailable",
-                    "reason": "Connect an external Agent from System after the Instance is ready.",
-                    "features": {},
-                },
-            }
+            assert not hasattr(services, "assistant_api")
+            assert not hasattr(services, "notebook_assistant_api")
             result = asyncio.run(services.schedule_api.list_schedules())
             assert result["ok"] is False
             assert result["error"]["code"] == OptionalProviderUnavailable.code

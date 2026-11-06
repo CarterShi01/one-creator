@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Independent host watchdog for the current learning-observability loop.
-# It deliberately runs outside Hermes: a dead Provider clock must not silence
-# the monitor that reports the failure.
+# It deliberately runs outside every external Agent: a dead Provider clock must
+# not silence the monitor that reports the failure.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

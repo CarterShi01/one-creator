@@ -4,7 +4,7 @@ description: 当 security 角色要对一个 PR/功能做"OWASP 审"时,用本 s
 version: 1.0.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [security, owasp, asvs, threat-review, block-merge]
 ---
 

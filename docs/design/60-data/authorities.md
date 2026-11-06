@@ -63,8 +63,9 @@ Message 是通信 authority，不是被报告事实的 authority。`producer_id 
 Resident 的 Agent Reported 账本同样不是宿主执行状态 authority。Provider 与 reporter principal 通过部署配置
 绑定，宿主只经四个 report MCP Tool 追加有界观察；每个目标以单调 sequence 和 idempotency key 去重。查询投影
 必须携带 freshness，过期后显示 stale 而不是猜测实时状态。能力变化低频，允许由宿主按日对账并在变化时提前上报；
-凭据、执行输出和会话正文不得进入该账本。Hermes 等可管理 Provider 继续通过自身 Module API 实时投影，不回写
-这份观察账本形成双主。
+凭据、执行输出和会话正文不得进入该账本。具有公开管理 API 的 Provider 也只能经 provider-neutral
+[Adapter](../glossary.md#adapter)
+投影，不回写这份观察账本形成双主。
 
 `ExecutionSite` 是请求期投影，不对应 Object DB 表。远程控制可以保存
 metadata-only Audit receipt 和既有 Attempt 控制协调字段，但不得保存 Omnigent item 正文、完整 elicitation

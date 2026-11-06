@@ -41,9 +41,9 @@ Settings → Community plugins → 搜 "Obsidian Git" → 安装启用。建议�
   (commit → rebase pull → push),冲突 abort+报警。
 - `ops/deploy/reconcile_host_cron.py`:只负责在 OC host 注册每 15 分钟运行一次的 cron；
   不拥有同步规则。
-- Notebook Hermes 不挂载 Vault，只加载 `notebook,team/notebook-editor`，所有增删改查
-  都经过 OC MCP；Notebook Hand token 的同名 `contexture_select` claim 在服务器端限制
-  可见 surface，写完不会即时运行 Git。
+- 外部 Notebook Agent 不挂载 Vault，只通过 OC MCP 打开 provider-neutral 的 `notebook`
+  Role；编辑 Profile 和模型纪律由 Agent 自己持有，不再由 Core 的
+  `team/notebook-editor` surface 提供。写完不会即时运行 Git。
 - `docker-compose.yml`:SilverBullet 加 `SB_READ_ONLY=1`,常驻只读;`notebook.enjoyapier.cloud` 可看不可编辑。
 
 ## 冲突

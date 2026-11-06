@@ -149,7 +149,7 @@ export const CONSULT_ERRORS = [
   "verbatim_too_long",
   "busy",
   "timeout",
-  "hermes_failed",
+  "provider_failed",
 ] as const;
 
 /**

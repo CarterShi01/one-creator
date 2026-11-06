@@ -25,7 +25,7 @@ acceptance_questions:
 
 | 接口 | 调用者 | 合同 | 边界 |
 |---|---|---|---|
-| Runtime MCP | Claude Code、Codex、Hermes 等 Hand | Contexture gateway tools、Prompts、Resources | 可按 principal 调用 Runtime Capability |
+| Runtime MCP | 任意已授权外部 Agent | Contexture gateway tools、Prompts、Resources | 可按 principal 调用 Runtime Capability |
 | Architecture MCP | 架构决策 Agent | discover/open + Brain prompt | 只披露、无 Binding、不可执行 |
 | Human HTTP | Cockpit Panel、受控人工客户端 | 显式 `/v1/*` JSON routes | 直接映射 Module API，不提供任意 Tool RPC |
 | Cockpit | 浏览器中的人 | 页面、闭集动作、Workbench 入口、Role 图谱 | 业务经 Panel；Workbench 直连 Omnigent origin |

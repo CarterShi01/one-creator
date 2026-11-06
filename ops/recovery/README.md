@@ -310,7 +310,7 @@ Git 不管理 secret value、OAuth/session、TLS 私钥、真实数据库和个�
 
 1. 根目录 `.env` 可恢复，且 `python3 ops/deploy/oc.py readiness` 只报告变量齐备、不输出变量值；
 2. 若启用 DERP/Tailscale/OAuth/Lark 等 feature，相应证书、身份目录和 token 有独立备份；
-3. Hermes/Claude/Codex 等需要延续身份时，Provider Home 有备份；若允许重新登录，可以不保留旧登录态；
+3. 外部 Agent 需要延续身份时，其 owner-local Home 有独立备份；若允许重新登录，可以不保留旧登录态；
 4. `OC_STORAGE_ROOT`、`OC_NOTEBOOK_DIR`、`HANDS_WORKSPACE` 的去留已经人工决定。
 
 环境和 Compose 中新增恢复必需项时，应更新 `ops/environments/core.yaml` 或 owner fragment，让 readiness
@@ -341,8 +341,9 @@ python3 ops/deploy/oc.py preflight --offline
 bind mount 也全部保留。此宿主 tailnet DERP map 唯一的自建 DERP，以及承载
 `a-browser`/`a-win`/`a-cu` 的三个 Windows hand bridge，都是默认必需项目，不再是 optional。
 
-容器停止后，入口只移除 Compose 中带 `build` 的镜像、本仓 Hermes 基础镜像、未启用的 Happy Server
-镜像以及 dangling image；Happy 的 named volume 仍会保留。入口不会
+容器停止后，入口只移除本次 Core Compose 中带 `build` 的可再生成镜像、未启用的 Happy Server
+镜像以及 dangling image；外部 Agent 镜像、容器和 volume 不在 Core 清理范围。Happy 的 named volume
+仍会保留。入口不会
 执行 `docker system prune -a` 或 volume prune，也不会清理其他项目。若释放后仍未达到构建门槛，流程会
 停止并保持维护状态，不以删除身份目录、secret 或业务数据来换空间。构建和后续镜像拉取都以并行度 1
 执行；本地镜像按去重后的 build 定义逐个调用 Compose，避免 Bake 忽略全局并行参数后同时展开多组

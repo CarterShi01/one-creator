@@ -13,9 +13,10 @@ OC 有三条使用线路，但用户不应先理解系统拓扑再做选择。�
 | 需要追踪但不拆分 | 单 Task | “开始工作” | 可后补 | 是 |
 | 有独立产物、并行或交接边界 | Task DAG | 规划预览 | 按执行方式 | 是 |
 
-## 线路一：先问清楚（常驻助理）
+## 线路一：先问清楚（你选择的 Agent）
 
-助理适合跨 Project 的个人协助、信息处理、安排 schedule 和先把问题想清楚。它使用唯一 Resident Hermes，会话和实时事件由 Provider 保存；业务写入仍必须经过 OC App，并在真正 owner 页面可见。
+任意已授权 Agent 都可以帮助你跨 Project 澄清、整理和安排 schedule。模型、会话、MCP 和实时事件由
+Agent 保存；业务写入仍必须经过 OC App，并在真正 owner 页面可见。
 
 不要用助理充当通用开发终端，也不要因为它能调用工具就让它绕过 Project、Task 或审批边界。
 
@@ -49,4 +50,4 @@ OC 有三条使用线路，但用户不应先理解系统拓扑再做选择。�
 - **推荐**：先读[从一句意图到可验收工作](07-plan-and-track-work.md)，确认何时直接完成、何时需要 L1/L2/L3。
 - 已确定要实时协作：进入[交互式 Agent](08-interactive-work.md)。
 - 已确定目标和验收、准备后台运行：进入[自动执行](09-automatic-work.md)。
-- 目标仍含关键未知：进入[常驻助理](10-resident-assistant.md)，问清楚后回到同一 Project 预览。
+- 目标仍含关键未知：在你的 Agent 中问清楚，并按[外部 Agent 与自动化](10-agent-and-automation.md)回到同一 Project 预览。

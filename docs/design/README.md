@@ -78,10 +78,10 @@ Prefect ── Task Automation ─┘                    │
 | [`20-modules/modules.md`](20-modules/modules.md) | Owner Module 按事实权威切分；Message 拥有 principal 收件事实，Task、Session 与自动化 Attempt 仍由各自 owner 承重。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | 协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | 系统治理模块分别管理物理底座、内部运营投影、定时委托和交付能力；运行态归 Omnigent。 |
-| &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；连接器只把 transport envelope 交给 Information Hermes。 |
+| &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；外部 Agent/连接器只提交 transport envelope。 |
 | &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | 项目记忆、长期文档与 Task Context 收敛到 Project Resource；Notebook 保留外部 Markdown/Git Authority。 |
 | &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Message 拥有面向 principal 的可靠投递、生命周期和收件处置；Human HTTP 与 Runtime MCP 共用同一 Application。 |
-| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图，Adoption 负责受控采纳。 |
+| &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图；Source Reconciliation 把授权的 Agent 证据转成精确可审阅的 Owner 计划。 |
 | &nbsp;&nbsp;↳ [`20-modules/project-workspace-lifecycle.md`](20-modules/project-workspace-lifecycle.md) | Project Binding、WorkspaceInstance 与自动化路由分别表达目录授权、现场可用性和默认执行落点。 |
 | &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence. |
 | &nbsp;&nbsp;↳ [`20-modules/work.md`](20-modules/work.md) | 完整事项直接落成 Kanboard 原生 Task DAG，Root 是唯一汇点；Session 与自动尝试分别由 Omnigent、Prefect 承重。 |
@@ -92,7 +92,8 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit-floorplan-system-v1.md`](30-interfaces/cockpit-floorplan-system-v1.md) | Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；自动化与信息集成读取统一 Resident 投影，聊天兼容面仍进入 Hermes，工作台直连执行 origin。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；自动化与 Agent 状态读取 OC 投影，工作台直连可选执行 origin。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/contextoctopus-visual-system.md`](30-interfaces/contextoctopus-visual-system.md) | One brand language, two component systems, and three purpose-specific surfaces for Website, Console, and private Cockpit. |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |
@@ -102,7 +103,7 @@ Prefect ── Task Automation ─┘                    │
 
 | 文件 | 摘要 |
 |---|---|
-| [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与 Resident Provider 分别拥有 Task、Session、自动尝试和常驻执行；OC App 统一常驻能力投影而不接管宿主循环。 |
+| [`40-runtime/runtime.md`](40-runtime/runtime.md) | Kanboard、Omnigent、Prefect 与外部 Agent 分别拥有 Task、Session、自动尝试和执行内环；OC App 拥有业务事实与自动化外环。 |
 | &nbsp;&nbsp;↳ [`40-runtime/agent-adapters.md`](40-runtime/agent-adapters.md) | One Host, a shared adapter catalog, and Provider-owned sessions. |
 | &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | Provider 通过 owner-local Port/Adapter 接入；Resident 用稳定能力域统一 API-managed 与 Agent-reported 常驻 Agent。 |
 | &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | 中心 Automation Worker 按 Project Workspace 与默认 Agent 执行位驱动 Omnigent Session。 |

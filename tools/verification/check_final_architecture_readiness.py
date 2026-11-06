@@ -66,7 +66,7 @@ def main() -> int:
         if len(ports) != 1 or "8932:8932" not in ports[0]:
             failures.append(f"oc-app must publish the sole facade on 8932: {ports}")
         volumes = {str(value) for value in services["oc-app"].get("volumes") or []}
-        source_packages = {"automation", "distribution", "hands", "hermes", "storage", "substrate"}
+        source_packages = {"automation", "distribution", "hands", "storage", "substrate"}
         missing_mounts = sorted(
             f"./{name}:/one-creator/{name}:ro" for name in source_packages
             if f"./{name}:/one-creator/{name}:ro" not in volumes
@@ -95,7 +95,7 @@ def main() -> int:
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
-                                 "distribution", "hands", "hermes", "oc_app", "ops", "substrate",
+                                 "distribution", "hands", "oc_app", "ops", "substrate",
                                  "storage", "tools")
     ]
     for root in operational:

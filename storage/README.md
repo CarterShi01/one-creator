@@ -22,7 +22,7 @@ compile/inspect 不初始化 I/O，首次正文操作 not-ready。HTTP/MCP 仍�
   `MemorySearchRepository`、`search_work_memory` 与旧 `unsupported on local` 分支亦已移除。
 - Desk/Memory/Task/Project Desk、Project notes/resources 与 Goal Context 正文接线唯一 OV；
   后两者分别为 `content/projects/{slug}/{notes|resources}`、`content/goals/{slug}/context`。
-  其他 FS/SQL、native Project Git、Notebook 与 Hermes native Home 不变。正文授权与生命周期仍归原 owner。
+  其他 FS/SQL、native Project Git、Notebook 与外部 Agent native Home 不变。正文授权与生命周期仍归原 owner。
 - [layout](core/layout.yaml) 本期追加 OV home/coordination 两个 stores（当前 34）；
   下方 32-store 记录是历史基线，旧 ID/路径与 SQL checksum 保留。
   `desk.files`、`memory.global`、`project.memory`、`memory.task-context`、`project.notes`、
@@ -151,8 +151,7 @@ v2 的既有 store id 和物理 path 保持不变；新增 Provider 以独立 st
 - 需要枚举 scope 实例时用 `collection_path()`，不得从某个 Location 猜 `.parent`；
 - `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
-- Hermes provider Home 只能经 `provider_home()` 解析；其他 Provider store 只能用
-  `location(..., purpose="provider")` 显式解析；
+- Core 只解析 layout 明确声明的 Provider store；外部 Agent Home 由对应软件包拥有，不通过 Core Catalog 寻址；
 - Omnigent 的 PostgreSQL、artifact 与 immutable AgentSpec revision 分属
   `provider.omnigent.postgres`、`provider.omnigent.data`、`provider.omnigent.agents` 三个 custody；
   AgentSpec 目录不得由普通业务逻辑直接拼接或读取；
@@ -168,27 +167,14 @@ bash storage/storage-ops/run-selftests.sh
 
 以下迁移器合同只适用于仍保留的非正文 authority；七个旧正文 stores 不再使用迁向本地的 writer/CLI，
 只能通过 [OV operations](providers/openviking/operations.py) 在离线窗口只读源、fresh/copy 到 OV。
-其他迁移器按 authority scope 分开执行，普通 `--copy` 是不覆盖的在线 pre-copy；停写窗口使用
-`--final-copy --verify` 原子收敛，然后才允许 `--activate --cutover-check`。若 legacy Provider 大于
-可用空间，`migrate_provider.py --adopt --source-stopped --verify` 可在同一文件系统用 rename 零复制
-接管；排除项进入 Catalog 的 `recovery.legacy-provider` 隔离区，目标/隔离区非空或跨文件系统都会拒绝：
-
-```bash
-python3 storage/storage-ops/migrate_provider.py --help  # Hermes 原生 provider Home
-```
-
-观察期物理回滚使用同一 journal：`migrate_provider.py --rollback-adopt --source-stopped`。它要求 Provider
-自 adoption 后未发生 hash 漂移，零复制恢复原 legacy Home 与全部隔离项，并把 provider activation 留痕
-改为 `revoked`；不能与运行中的新旧栈并发执行。
-
-Provider 排除既支持顶层 OC/retired/cache，也支持必须保留父级登录配置时的精确 nested cache。目前声明
-`claude-code/plugins/cache`、`home/.cache`、`home/.npm`；排除物一律 quarantine，不在迁移中删除。
+其他 OC-owned 迁移器按 authority scope 分开执行，普通 `--copy` 是不覆盖的在线 pre-copy；停写窗口使用
+`--final-copy --verify` 原子收敛，然后才允许 `--activate --cutover-check`。外部 Agent Home 的 adoption、
+quarantine 与回滚工具已经迁到对应 Agent 的兼容归档，Core Storage 不再提供或调用它们。
 
 三条备份通道彼此独立：`backup_git.py` 负责 durable Git 的单向远端副本，`backup_snapshot.py`
-保留旧 Desk 恢复材料的 snapshot 与 Hermes provider 白名单 snapshot；旧 Desk snapshot 不是当前
+保留旧 Desk 恢复材料的 snapshot；外部 Agent 白名单 snapshot 由对应软件包管理。旧 Desk snapshot 不是当前
 OV 在线正文的备份。OV 备份/恢复见 [provider 运维合同](providers/openviking/README.md)。Snapshot 是 `snapshot.json + payload/`
 的可检查格式，创建后立即 checksum，自带空根 restore；普通通道发现 secret 文件名/内容即拒绝。Provider
-adoption 前可在停写窗口用 `--legacy-provider-home <absolute-path> --source-stopped` 建同一白名单快照。
 Git push 只有在 `ls-remote` 确认远端 ref 等于本地 HEAD 后才更新 `.git` 内的验证回执；Doctor 同时检查
 回执 HEAD/branch 与年龄，不把陈旧的本地 remote-tracking ref 当成近期离机备份。
 

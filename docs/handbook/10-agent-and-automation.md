@@ -1,0 +1,41 @@
+# 使用外部 Agent 与自动化
+
+OC 不内置聊天 Agent。你可以在自己选择的 Agent 中使用模型、会话、MCP、Connector 和工作目录；Agent
+通过公开 OC MCP/HTTP 读取 Project/Work/Team，领取工作并提交进度、结果和证据。换 Agent 不会复制业务事实。
+
+## 在 Agent 中工作
+
+1. 从“系统 → 接入与权限”给 Agent 建立普通 principal 和最小 scope；
+2. 在 Agent 自己的客户端配置 OC MCP，不把模型或外部 MCP credential 交给 OC；
+3. 打开目标 Project/Role，先读当前状态和约束，再执行；
+4. 跨 Session 的工作写入 Task/Context，完成后提交 findings、artifact 和 acceptance evidence；
+5. Agent 离线或切换时，OC 保留业务状态与 observation，不伪装成仍在线。
+
+OC 中的 Team Tool 只说明何时使用某类工具、预期证据和安全边界。真正的 MCP endpoint、credential、
+Session 和调用日志由 Agent 自己拥有。
+
+## 自动化
+
+“自动化”管理受治理的 schedule、RunIntent 和外环状态。OC 负责判断何时可运行、开放 claim、lease、
+retry、pause/resume、HITL 与完成条件；Agent 负责模型推理和实际工具调用。
+
+- 创建或修改 schedule 前先确认 owner、Project scope、输入、频率和停止条件；
+- `requested` 只表示 OC 已发布控制意图，收到 Agent ack/observation 前不能当作已经执行；
+- Agent 不可达时 Run 保持 queued/stale/blocked，并显示缺失证据；
+- 同一工作只允许一个有效 lease，避免两个 Agent 重复执行；
+- 结果必须回到对应 owner，不能只留在 Agent transcript。
+
+## 语音与通知
+
+语音转写、朗读和通知是 Cockpit 的输入输出辅助，不建立另一位 Agent，也不改变模型、工具或审批边界。
+转写只填入可编辑草稿；通知只指向 OC 中可恢复的业务对象。
+
+## 成功标准
+
+- Core 在没有任何特定 Agent、模型 key 或外部 MCP 时仍能启动和管理业务事实；
+- Agent 可以替换，Project/Task/审批/结果引用保持不变；
+- 自动化状态由 claim、ack、observation 和 receipt 支撑，不从进程名或聊天文本猜测；
+- 模型、Session、Workspace、MCP 和 Connector 始终留在 Agent 边界。
+
+下一步：需要实时做事时进入[交互式 Agent](08-interactive-work.md)；目标和验收已明确时进入
+[自动执行](09-automatic-work.md)；发生异常时按[诊断与恢复](13-recovery.md)逐层检查。

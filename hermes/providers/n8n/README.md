@@ -1,7 +1,7 @@
 # `n8n/` — Resident Hermes 边缘事件自动化 Provider
 
 > 7 类执行载体里的 **D「常驻/事件驱动」**——CC 做不了的那一类(CC 请求驱动+短命)。
-> 总表见 [`docs/super-team-map.md`](../../../docs/super-team-map.md)。命中对外/花钱 → L6 七类硬门(super-team-map §6.2)。
+> 历史总表见 [`super-team-map.md`](../../docs/legacy/super-team-map.md)。命中对外/花钱 → L6 七类硬门(super-team-map §6.2)。
 >
 > 生命周期归 Resident Hermes：当前只有 `resident-hermes` 一个真实消费者，因此不满足
 > Substrate 的多消费者准入条件。归属 Hermes 只表示谁维护这个可选 Provider，不把 n8n
@@ -34,8 +34,9 @@ n8n 执行的是**跨系统胶水**，由 Resident Hermes 中相应角色触发�
 - L6:n8n 流程命中对外/花钱,**插一个"等创始人 YES"节点**(飞书审批),不自动放行。
 
 ## 接法(已配,待你起服务)
-服务由 `hermes/providers/n8n/compose.yaml` 声明，经 Operations 生成进统一 stack；`profiles:[n8n]` 默认不起。
-- Resident Hermes 侧：① 内网触发 `http://n8n:5678/webhook/<path>`；② 将来若引入 n8n-MCP，也必须经现有工具访问边界接入。
+服务由 `hermes/providers/n8n/compose.yaml` 声明，只由独立 Hermes lifecycle 渲染；`profiles:[n8n]` 默认不起，
+只有 `hermes/mock/operate.py ... --enable-n8n` 才会启动，绝不进入 Core stack。
+- Hermes 侧：① 私有 mock 网络触发 `http://n8n:5678/webhook/<path>`；② 将来若引入 n8n-MCP，也由 Agent 自己持有连接。
 - 凭证:各第三方 key 存 n8n 自身**加密 store**(由 `N8N_ENCRYPTION_KEY` 加密,不进本 repo)。
 
 ### 起服务(⚠️ = L6"改正在跑的栈"硬门 → 由你执行)
@@ -43,7 +44,7 @@ n8n 执行的是**跨系统胶水**，由 Resident Hermes 中相应角色触发�
 # 1) 生成加密钥写入 root ./.env(gitignore;务必随 .env 备份,丢了存量凭证全失效)
 echo "N8N_ENCRYPTION_KEY=$(openssl rand -hex 24)" >> .env
 # 2) 起服务(profile 门控,不影响默认栈)
-docker compose --profile n8n up -d n8n
+python hermes/mock/operate.py up --env-file /private/mock.env --enable-n8n --confirm-runtime
 # 3) 配工作流:开 http://127.0.0.1:5678(VPS 经 SSH -L 5678:127.0.0.1:5678 转发)建首个 workflow
 # 4) 钉镜像 digest(去漂移):docker compose pull n8n → docker inspect 取 sha256 回填 compose 的 image:
 ```

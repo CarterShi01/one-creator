@@ -42,9 +42,6 @@ def main():
         ["storage/storage-ops/selftest_final_files_review.py"],
         ["storage/storage-ops/selftest_backup_snapshot.py"],
         ["-m", "oc_app.tests.check_application_root"],
-        ["-m", "unittest", "-v", "hermes.tests.integration.test_resident_public_mcp"],
-        ["-m", "hermes.tests.integration.check_reported_outbox"],
-        ["-m", "hermes.tests.integration.check_reported_domain"],
         ["-m", "oc_app.tests.check_product_without_external_agent"]]
     results = []
     for index, args in enumerate(cases):
@@ -62,7 +59,7 @@ def main():
         (evidence / "results.json").write_text(json.dumps(results, indent=2))
     summary = dict(passed=sum(row["exit"] == 0 for row in results),
                    failed=sum(row["exit"] != 0 for row in results),
-                   hermes_imports=edges, evidence=str(evidence), complete=len(results) == 16)
+                   hermes_imports=edges, evidence=str(evidence), complete=len(results) == 13)
     (evidence / "summary.json").write_text(json.dumps(summary, indent=2))
     print("STAGE2_OWNED_OUTCOME", json.dumps(summary), flush=True)
     return int(bool(edges) or summary["failed"] or not summary["complete"])

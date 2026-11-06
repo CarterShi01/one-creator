@@ -5,8 +5,8 @@
 # services, syncs `one-creator/cockpit/` to the Beijing deploy workspace, then
 # asks the Beijing machine to run its repo-managed release script as `deploy`.
 # Full serial verification is opt-in: pass --verify when it is explicitly wanted.
-# Product release only (cockpit/DEPLOY.md). Independent agent operations follow
-# hermes/mock/INTEGRATION.md; this entry never installs or manages that stack.
+# Product release only (cockpit/DEPLOY.md). This entry never installs or manages
+# an independent external Agent stack.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -122,7 +122,7 @@ case "${1:-}" in
   -h|--help)
     printf 'usage: %s [--verify]\n' "$0"
     printf '  --verify  run the full serial release verification before publishing\n'
-    printf '  Product operations: cockpit/DEPLOY.md; independent agent operations: hermes/mock/INTEGRATION.md\n'
+    printf '  Product operations: cockpit/DEPLOY.md; external Agent operations are owner-local.\n'
     printf '  Requires existing OC_RELEASE_VERIFY_TOKEN; explicit OC_COCKPIT_TOKEN is deprecated compatibility only.\n'
     exit 0
     ;;

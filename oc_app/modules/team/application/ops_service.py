@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +35,6 @@ class TeamOpsApplication:
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
     acquisition: TeamAcquisition | None = None
-    collaborator: object | None = None
     executions: object | None = None
     taskset_id: Callable[[], str] = lambda: "tset_" + secrets.token_hex(10)
     run_id: Callable[[], str] = lambda: "trun_" + secrets.token_hex(10)
@@ -46,147 +44,6 @@ class TeamOpsApplication:
         if self.acquisition is None:
             raise RuntimeError("Team discovery is not configured")
         return self.acquisition
-
-    def _collaborator(self):
-        if self.collaborator is None:
-            raise RuntimeError("Team Hermes is not configured")
-        return self.collaborator
-
-    def _execution(self):
-        if self.executions is None:
-            return None
-        return self.executions.select("team.collaborate", "team-construction")
-
-    def team_assistant_status(self) -> dict:
-        self._require_team_optimizer()
-        collaborator = self._collaborator()
-        descriptor = collaborator.descriptor()
-        if descriptor.get("status") == "configured":
-            try:
-                identity = collaborator.identity()
-                tool_plane = identity.get("tool_plane") or {}
-                oc_app_plane = tool_plane.get("oc-app") or {}
-                ready = oc_app_plane.get("status") == "ready"
-                descriptor = {**descriptor,
-                    "status": "configured" if ready else "unavailable",
-                    "detail": (descriptor.get("detail") if ready
-                               else "Team Hermes 已启动，但 OC App 工具面不可用"),
-                    "tool_plane": tool_plane,
-                    "execution_budget": identity.get("execution_budget")}
-            except Exception as error:
-                descriptor = {**descriptor, "status": "unavailable",
-                              "detail": str(error)[:300]}
-        return {"assistant": descriptor}
-
-    async def get_team_assistant_session(self, task_id: str) -> dict:
-        self._require_team_optimizer()
-        self._acquisition().get_acquisition(task_id)
-        value = await asyncio.to_thread(self._collaborator().session, task_id)
-        return {"session": value}
-
-    async def start_team_assistant_turn(self, *, task_id: str, message: str) -> dict:
-        self._require_team_optimizer()
-        task = self._acquisition().get_acquisition(task_id)["task"]
-        if not isinstance(message, str) or not message.strip() or len(message) > 4000:
-            raise ValueError("消息须为 1..4000 字符")
-        task = self._acquisition().add_requirement(
-            task_id=task_id, requirement=message.strip(),
-            expected_revision=task["revision"])["task"]
-        return await self._start_team_assistant_turn(task, message.strip())
-
-    async def _start_team_assistant_turn(self, task: dict, message: str) -> dict:
-        command = {"task_id": task["task_id"], "title": task["title"],
-                   "message": message,
-                   "controller_generation": task["controller_generation"]}
-        execution = self._execution()
-        if execution is None:
-            value = await asyncio.to_thread(self._collaborator().start_turn, **command)
-        else:
-            value = await asyncio.to_thread(execution.start, command)
-        self._acquisition().bind_assistant_run(
-            task_id=task["task_id"], run_id=str(value.get("run_id") or ""),
-            status=str(value.get("status") or "queued"),
-            controller_generation=task["controller_generation"],
-        )
-        return value
-
-    async def start_acquisition(self, *, brief: str, target_role: str = "",
-                                request_key: str = "") -> dict:
-        result = self._acquisition().create_acquisition(
-            brief=brief, target_role=target_role, request_key=request_key,
-        )
-        task = result["task"]
-        current = task.get("assistant") or {}
-        if not result.get("created") and current.get("active_run_id"):
-            return {**result, "assistant": current}
-        prompt = (
-            "从 team/ops 读取这项能力建设，先检查当前团队声明和历史采纳记录，再自动准备可审核的方案。"
-            "优先复用已有工具；把来源、适配和验证结果写回同一建设记录。"
-            "只有存在会改变结果的关键选择时再提问。"
-            f"\n\n建设目标：{task['brief']}"
-        )
-        try:
-            run = await self._start_team_assistant_turn(task, prompt)
-            return {**self._acquisition().get_acquisition(task["task_id"]),
-                    "created": result.get("created", True), "assistant": run}
-        except Exception as error:
-            failed = self._acquisition().bind_assistant_run(
-                task_id=task["task_id"], run_id="", status="failed", error=str(error),
-                controller_generation=task["controller_generation"],
-            )
-            return {**failed, "created": result.get("created", True),
-                    "assistant": {"status": "failed", "error": str(error)[:500]}}
-
-    async def get_team_assistant_run(self, *, task_id: str, run_id: str) -> dict:
-        self._require_team_optimizer()
-        task = self._acquisition().get_acquisition(task_id)["task"]
-        execution = self._execution()
-        value = await asyncio.to_thread(
-            execution.status if execution is not None else self._collaborator().run, run_id)
-        expected_session = "oc_team_" + task_id
-        metadata = value.get("metadata") or {}
-        if (metadata.get("team_task_id") not in {None, task_id}
-                or value.get("session_id") != expected_session):
-            raise PermissionError("Team Hermes run does not belong to this construction")
-        assistant = task.get("assistant") or {}
-        generation = metadata.get("controller_generation")
-        if generation is None and assistant.get("active_run_id") == run_id:
-            generation = assistant.get("controller_generation")
-        superseded = (assistant.get("active_run_id") != run_id
-                      or (generation is not None
-                          and int(generation) != int(task["controller_generation"])))
-        self._acquisition().bind_assistant_run(
-            task_id=task_id, run_id=run_id,
-            status=str(value.get("status") or "unknown"),
-            error=str(value.get("error") or ""),
-            controller_generation=generation,
-        )
-        return {"run": {**value, "superseded": superseded}}
-
-    async def control_team_assistant(self, *, task_id: str, run_id: str,
-                                     action: str, pending_id: str = "",
-                                     response: str = "", choice: str = "",
-                                     message: str = "", mode: str = "steer") -> dict:
-        observed = await self.get_team_assistant_run(task_id=task_id, run_id=run_id)
-        if observed["run"].get("superseded"):
-            raise ValueError("该 Team Hermes 运行已被新的建设要求取代")
-        current = self._acquisition().get_acquisition(task_id)["task"].get("assistant") or {}
-        if current.get("active_run_id") != run_id:
-            raise ValueError("该 Team Hermes 运行已不是当前建设运行")
-        client = self._collaborator()
-        if action == "stop":
-            execution = self._execution()
-            value = await asyncio.to_thread(
-                execution.cancel_run if execution is not None else client.stop, run_id)
-        elif action == "approve":
-            value = await asyncio.to_thread(client.approve, run_id, choice)
-        elif action == "clarify":
-            value = await asyncio.to_thread(client.clarify, run_id, pending_id, response)
-        elif action == "message":
-            value = await asyncio.to_thread(client.message, run_id, message, mode)
-        else:
-            raise ValueError("未知 Team Hermes 控制动作")
-        return {"run": value}
 
     def acquisition_sources(self) -> dict:
         result = self._acquisition().acquisition_sources()
@@ -210,21 +67,7 @@ class TeamOpsApplication:
         return self._acquisition().refine_goal(**command)
 
     async def control_acquisition(self, **command: object) -> dict:
-        result = self._acquisition().control(**command)
-        if command.get("action") != "resume" or not result.get("changed"):
-            return result
-        task = result["task"]
-        try:
-            run = await self._start_team_assistant_turn(
-                task, "读取最新建设记录和已保存要求，从有效产物继续准备；不要重复已有外部动作。")
-            return {**self._acquisition().get_acquisition(task["task_id"]),
-                    "changed": True, "assistant": run}
-        except Exception as error:
-            failed = self._acquisition().bind_assistant_run(
-                task_id=task["task_id"], run_id="", status="failed", error=str(error),
-                controller_generation=task["controller_generation"])
-            return {**failed, "changed": True,
-                    "assistant": {"status": "failed", "error": str(error)[:500]}}
+        return self._acquisition().control(**command)
 
     async def search_capabilities(self, *, task_id: str, query: str, sources: list[str], kind: str = "any") -> dict:
         return await self._acquisition().search_capabilities(task_id=task_id, query=query, sources=sources, kind=kind)

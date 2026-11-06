@@ -47,7 +47,7 @@ async def check(app_base: str) -> dict:
     names = {item["name"] for item in tools}
     assert names == GATEWAY_TOOLS, (sorted(names), sorted(GATEWAY_TOOLS))
     releases = {}
-    for hand, target in (("cc", "claude-code"), ("codex", "codex"), ("hermes", "hermes")):
+    for hand, target in (("cc", "claude-code"), ("codex", "codex")):
         remote = json.loads(get(f"{app_base}/bundle/{hand}/manifest"))
         local = json.loads((REPO / "distribution" / ".gen" / "releases"
                             / f"{target}.manifest.json").read_text())

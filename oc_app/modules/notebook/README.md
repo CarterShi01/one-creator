@@ -11,11 +11,11 @@ path-safe Markdown/Git adapter, and the Vault sync script. Content custody is
 selected explicitly through `OC_NOTEBOOK_DIR`; this source tree is never a
 fallback vault.
 
-The live Agent surface is a dedicated Notebook Hermes. It receives only the
-Contexture selection `notebook,team/notebook-editor`, has no direct Vault mount,
-and its Hand token carries the same server-enforced `contexture_select` ceiling.
-It must perform all reads and writes through OC MCP. Cockpit's peer “原文浏览”
-tab remains a read-only, on-demand view of the same Authority.
+Any authorized external Agent may open the public `notebook` Contexture Role.
+Its token carries a server-enforced selection ceiling, and every read/write goes
+through OC MCP; Core does not mount an Agent Home or publish a provider-specific
+Notebook Profile. Cockpit's peer “原文浏览” tab remains a read-only, on-demand view
+of the same Authority.
 
 The SilverBullet serving provider lives in `providers/silverbullet/`. Its index
 is derived and may be rebuilt; notebook content remains in the configured

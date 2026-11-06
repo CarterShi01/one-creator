@@ -2,7 +2,7 @@
 """mcp_call.py — minimal OC App (Contexture gateway) HTTP/JSON-RPC client.
 
 The e2e harness uses this to ACT and ASSERT over the SAME unified `:8932/mcp`
-wire a real Claude Code, Codex, or Hermes client uses — no in-process import of
+wire any authorized external Agent client uses — no in-process import of
 oc_app (the facade is a black box; we speak its wire). Zone-0 data ops only;
 this never invokes a model, so calling it is FREE.
 

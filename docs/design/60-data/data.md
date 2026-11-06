@@ -28,7 +28,7 @@ durability 和 recovery。把二者分开，才能在不改变业务语义的情
 | Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Audit、Task/Attempt 引用 binding |
 | Git 管理文本/文件 | 人可审查、增长无界、需要版本与合并 | Memory、项目声明、Team 运营文件 |
 | 普通受管目录 | 大文件或高频个人文件 | Desk |
-| Provider-native storage | 外部系统解释和升级的状态 | Hermes Home、Kanboard、Prefect、Notebook |
+| Provider-native storage | 外部系统解释和升级的状态 | Agent Home、Kanboard、Prefect、Notebook |
 
 ## 2. 非 authority 数据
 

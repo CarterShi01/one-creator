@@ -8,7 +8,7 @@ last_reconciled: "2026-10-29"
 owns: [distribution]
 acceptance_questions:
   - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
-  - "Claude Code、Codex 与 Hermes 怎样得到同一 OC App MCP 入口？"
+  - "不同外部 Agent 怎样得到同一 OC App MCP 入口？"
   - "安装事务如何认领文件并支持 reconcile、rollback 与 uninstall？"
   - "Project Binding ticket、manifest 与 receipt 分别承担什么？"
   - "为什么服务端 Task Automation 不随 Hand bootstrap 下发？"
@@ -23,7 +23,7 @@ acceptance_questions:
 ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
 接入该实例。两者可以出现在同一个引导流程中，但不共享 owned-state 或成功收据。
 
-Distribution 把 Claude Code、Codex、Hermes 等 Hand 连接到 OC App 的 live MCP endpoint。它只管理
+Distribution 把 Claude Code、Codex 等通用 Agent Client 连接到 OC App 的 live MCP endpoint。它只管理
 宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务
 Role、Profile、Task 状态或服务端执行器。Codex 直接写官方原生 MCP registry；OC 的五个 Contexture
 工具不依赖本地 plugin 或 marketplace。

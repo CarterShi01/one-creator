@@ -1,4 +1,4 @@
-"""Speech input/output capability surrounding, but not replacing, Hermes."""
+"""Independent speech input/output capability; never an Agent-session proxy."""
 
 from .adapters import (
     OpenAISpeechProvider, TokenHubSpeechProvider, speech_provider_from_environment,

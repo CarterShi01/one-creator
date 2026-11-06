@@ -4,7 +4,7 @@ title: "Host、Worker 与 Provider 集成"
 status: current
 summary: "Provider 通过 owner-local Port/Adapter 接入；Resident 用稳定能力域统一 API-managed 与 Agent-reported 常驻 Agent。"
 canon_ref: runtime
-last_reconciled: "2026-11-05"
+last_reconciled: "2026-11-06"
 owns: [service-hosts, workers, external-integrations]
 ---
 
@@ -25,26 +25,21 @@ Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider
 - Kanboard adapter 只管理 `<project>/_work` Task 与 dependency link。
 - Omnigent adapter 使用固定版本公开 API；Workbench 浏览器直连其 HTTPS origin。
 - Prefect flow 调用 Task Automation application，每个 Flow Run 只拥有一次尝试。
-- Hermes 是独立部署、继续承担日常工作的外部常驻 Agent mock，不进入产品 image/installer/Marketplace，
-  不作为隐藏选装。Conversation/Cron/Information/Notebook/Team 各以普通身份调用公开 OC MCP；
-  Information Event、任务、笔记等结果仍写回相应业务 owner，不经产品专用 Hermes Adapter 执行。
+- 任意外部 Agent 以普通 principal 主动调用公开 OC MCP/HTTP；Agent 专用 runtime、UI、client、connector、
+  Profile、Home、构建、部署与恢复不进入产品 image/installer/Marketplace，也不作为隐藏选装。
 - IM、RSS 和 webhook connector 只负责收发协议，不能调用 OC App domain API；Information Module 内部的
   ContentIngress 阶段富化材料，ContentOutgress 阶段通过事务 Outbox 交付。
 - Notebook、Storage 和内容 provider 均在各自 owner 边界转换错误与 scope。
 
 ### Resident Provider
 
-独立 Hermes 使用 `agent-reported` 注册，每角色 Provider 绑定普通 principal，offer ceiling 只声明
-对应 `native.<role>`。通过实际 discover/open 披露的 Provider、Definition、Run、Connection 四类 report
-上报有界原生证据；声明不授予权限，不使用 reserved principal、core 共享密钥或 OC 私有数据挂载。
-原生 Home、execution ledger、outbox、日程与完整会话仍归 Hermes；启动不自动 reconcile 日程。
-部署/迁移/回滚合同见 [独立 mock 手册](../../runbooks/hermes-mock-deployment.md)。阶段一部署隔离验证并
-推送 master 后，阶段二集中所有 Hermes 专用代码和资产到根 hermes/；当前独立 UI 仍暂存 Cockpit，
-不把“部署分离”写成“物理归档已完成”，也不以 Muse 接入作为分离前提。
+`agent-reported` Provider 绑定普通 principal，offer ceiling 只声明宿主真实支持的能力。Provider、Definition、
+Run、Connection 四类 report 只上报有界原生证据；声明不授予权限，不使用 reserved principal、Core 共享密钥
+或 OC 私有数据挂载。原生 Home、execution ledger、outbox、日程与完整会话仍归外部 Agent。
 
 Runtime Contexture 只发布一棵稳定的 `resident` 能力树：`providers` 管 Provider 声明、Offer 与新鲜度，
 `automations/definitions` 管无人值守意图，`automations/runs` 管具体执行证据，`connections` 管 Provider 可达的
-外部渠道和应用。Hermes、Muse、Grok Bot 是这棵树返回的 Provider 实例，不生成供应商专属 Role。
+外部渠道和应用。Provider 实例不生成供应商专属 Role。
 
 `api-managed` Provider 可以经窄 Adapter 执行其真实控制 API；`agent-reported` Provider 不要求供应商 API，
 由绑定的宿主 principal 通过同一 OC MCP 上报 Provider、Definition、Run 和 Connection 的有界事实。Report
@@ -108,4 +103,4 @@ OpenViking 是 core required project。部署声明、provider binding、源数�
 
 代码锚点：`oc_app/bootstrap/service.py`、`oc_app/bootstrap/services.py`、
 `storage/providers/openviking/operations.py`、`storage/providers/openviking/recovery.py`、
-`automation/prefect_flows.py`、`hermes/mock/operate.py`、`hermes/resident_sender.py`。
+`automation/prefect_flows.py`、`oc_app/modules/resident/application/service.py`。

@@ -2753,10 +2753,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.method === "GET" && acquisitionReads[path]) {
     try {
       const taskId = new URL(req.url ?? "/", "http://cockpit.local").searchParams.get("task_id");
-      const runId = url.searchParams.get("run_id");
-      const suffix = path.endsWith("/acquisition") || path.endsWith("/assistant/session") || path.endsWith("/learning-task")
-        ? `?task_id=${encodeURIComponent(taskId ?? "")}`
-        : path.endsWith("/assistant/run") ? `?task_id=${encodeURIComponent(taskId ?? "")}&run_id=${encodeURIComponent(runId ?? "")}` : "";
+      const suffix = path.endsWith("/acquisition")
+        ? `?task_id=${encodeURIComponent(taskId ?? "")}` : "";
       return send(res, 200, await fetchOcApp(acquisitionReads[path] + suffix, tunnelAs(principal)));
     } catch (error) {
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
@@ -2765,7 +2763,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   const teamOpsDirect: Record<string, string> = {
     "/api/team/ops/acquisitions": "/v1/team/ops/acquisitions",
-    "/api/team/ops/acquisitions/start": "/v1/team/ops/acquisitions/start",
     "/api/team/ops/acquisition/search": "/v1/team/ops/acquisition/search",
     "/api/team/ops/acquisition/import": "/v1/team/ops/acquisition/import",
     "/api/team/ops/acquisition/stage": "/v1/team/ops/acquisition/stage",
@@ -2787,7 +2784,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       const result = await postOcApp(teamOpsDirect[path], body, tunnelAs(principal));
       const created = new Set([
         "/api/team/ops/runs", "/api/team/ops/routines",
-        "/api/team/ops/acquisitions/start", "/api/team/ops/acquisition/change",
+        "/api/team/ops/acquisition/change",
         "/api/team/ops/acquisition/target-validation", "/api/team/ops/acquisition/submit",
       ]);
       return send(res, created.has(path) ? 201 : 200, result);

@@ -1,4 +1,4 @@
-> ⚠️ 历史调研档（2026-11-05 更新边界）：下文保留 2026-10-27 的研究原文，其中“等待 Muse 后再迁移”、Hermes 内置入口和退休条件不是当前执行计划。当前先完成阶段一产品部署隔离、验证并推送 master，再进行阶段二：全部 Hermes 专用代码及资产集中到根目录 hermes/（独立 UI 当前仍在 Cockpit，尚待迁移）。Hermes 独立 mock 继续承接日常工作，不因分离下线，也不限于测试；五个普通身份通过公开 OC MCP 接入。未来可以替换或多 Agent 并存，不强迁私人记忆或删除已有日程。操作以 [Hermes 独立 mock 部署手册](../runbooks/hermes-mock-deployment.md) 和 [现行集成边界](../design/40-runtime/integrations.md) 为准；离线验证不代表已经推送或部署。
+> ⚠️ 历史调研档（2026-11-06 更新边界）：下文保留 2026-10-27 的研究原文，其中“等待 Muse 后再迁移”、Hermes 内置入口和退休条件不是当前执行计划。Hermes 专用代码及资产已集中到根目录 `hermes/` 外部 Agent 包，不进入 Core 构建、部署或产品界面。未来可以替换或多 Agent 并存，不强迁私人记忆或删除已有日程。操作以 [Hermes 独立 mock 部署手册](../../hermes/docs/deployment.md) 和 [现行集成边界](../design/40-runtime/integrations.md) 为准；离线验证不代表已经推送或部署。
 
 # 常驻 Agent 优先的 OC 产品方向备忘录
 

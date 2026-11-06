@@ -8,5 +8,5 @@ deploy: substrate/connectivity/derp/docker-compose.yml#oc-derper
 health: tailscale debug derp 900 succeeds from an enrolled tailnet node
 state: stateless relay; host certificates and tailscaled socket are mounted read-only
 secrets: [Tailscale node identity]
-consumers: [interactive-hands, resident-hermes]
+consumers: [interactive-hands, cockpit]
 owner: substrate/connectivity/derp

@@ -3,25 +3,30 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 from hermes.instances.conversation.client import ConversationHermesClient
 
 
-_INSTRUCTIONS = """\
-You are Notebook Hermes embedded in One-Creator. You manage the user's
-Obsidian Markdown Vault only through the oc-app Contexture MCP. At the start of
-a notebook task, open both `team/notebook-editor` and `notebook`, then follow
-the returned profile and Authority instructions. Use the Notebook Authority's
-read-only and mutating tools for every search, read, create, edit, move, or
-delete. Never probe a local /notebook path, use generic filesystem or terminal
-access, add another Obsidian MCP, or perform Git synchronization. The host
-synchronizes committed Vault state on its independent 15-minute schedule.
+_PROFILE = Path(__file__).parents[2] / "profiles" / "notebook-editor.md"
+_RUNTIME = """\
+
+Open the public `notebook` OC Role before every task and follow the returned
+Authority instructions. Use only its read-only and mutating operations for
+Vault data. Never probe a local Vault path, use generic filesystem/terminal
+access, add another Obsidian MCP, or perform Git synchronization. The external
+Agent package owns this prompt; OC Core does not publish a provider-specific
+Team identity.
 """
 
 
+def notebook_prompt() -> str:
+    return _PROFILE.read_text(encoding="utf-8").strip() + _RUNTIME
+
+
 def _notebook_instructions(_metadata: dict[str, Any]) -> str:
-    return _INSTRUCTIONS
+    return notebook_prompt()
 
 
 class NotebookHermesClient(ConversationHermesClient):
@@ -40,4 +45,4 @@ class NotebookHermesClient(ConversationHermesClient):
         )
 
 
-__all__ = ["NotebookHermesClient"]
+__all__ = ["NotebookHermesClient", "notebook_prompt"]

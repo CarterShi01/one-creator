@@ -4,12 +4,11 @@ services:
   rsshub:
     profiles: ["rsshub"]
     image: diygod/rsshub:2026-06-20          # 钉 date-stamped 稳定 tag(非 latest,别漂移);非 chromium 重型变体
-    container_name: oc-rsshub
     restart: on-failure
     environment:
       - TZ=Asia/Shanghai
       - NODE_ENV=production
-      # 脆源 cookie(按需,引用根 .env;不配则对应 route 拿不到数据,成熟源 B站/Reddit 不需要)。
+      # 脆源 cookie（按需，只引用独立 Hermes 私有 env；不配则对应 route 不可用）。
       - DOUYIN_COOKIE=${DOUYIN_COOKIE:-}
       - BILIBILI_COOKIE=${BILIBILI_COOKIE:-}
       - TWITTER_AUTH_TOKEN=${TWITTER_AUTH_TOKEN:-}
@@ -24,25 +23,24 @@ services:
       retries: 20
       start_period: 45s
     networks:
-      - hermes-net
+      - hermes-mock
 
   rsshub-poller:
     profiles: ["rsshub"]
     image: python:3.12-slim                   # 轻量 python;启动时 pip 装 feedparser+PyYAML(glue-only,不自建镜像)
-    container_name: oc-rsshub-poller
     restart: on-failure
     depends_on:
       - rsshub
     environment:
       - TZ=Asia/Shanghai
-      - OC_INFORMATION_HERMES_URL=${OC_INFORMATION_HERMES_INTERNAL_URL:-http://information-hermes:8646}
-      - OC_INFORMATION_HERMES_KEY=${OC_INFORMATION_HERMES_KEY:?Set the Information Hermes connector key}
+      - OC_INFORMATION_HERMES_URL=${HERMES_INFORMATION_INTERNAL_URL:-http://information-hermes:8646}
+      - OC_INFORMATION_HERMES_KEY=${HERMES_INFORMATION_API_KEY:?Set the Information Hermes connector key}
       - RSSHUB_BASE=http://rsshub:1200         # RSSHub 基址(feeds.yaml 直接写全 URL 时仅作参考)
       - RSSHUB_STATE_DIR=/state
       - PIP_DISABLE_PIP_VERSION_CHECK=1
     volumes:
-      - ./hermes/instances/information/connectors/rsshub:/app:ro
-      - ${OC_STORAGE_ROOT:?OC storage root required}/providers/rsshub-poller:/state
+      - ${HERMES_PACKAGE_ROOT:?Set Hermes package root}/instances/information/connectors/rsshub:/app:ro
+      - ${HERMES_MOCK_STATE_ROOT:?Set independent Hermes state root}/rsshub-poller:/state
     working_dir: /app
     # 启动即装依赖再常驻轮询(默认 1800s);依赖少、装一次,容器重启才重装。
     command:
@@ -56,8 +54,8 @@ services:
       retries: 10
       start_period: 60s
     networks:
-      - hermes-net
+      - hermes-mock
 networks:
-  hermes-net:
+  hermes-mock:
     external: true
-    name: ${OC_INFORMATION_DOCKER_NETWORK:-one-creator_hermes-net}
+    name: ${HERMES_MOCK_DOCKER_NETWORK:-hermes-mock_mock}

@@ -35,7 +35,7 @@ last_reviewed: 2026-10-21
 | 7 | [从一句意图到可验收工作](07-plan-and-track-work.md) | 直接完成小事，或创建 Task / DAG |
 | 8 | [使用交互式 Agent](08-interactive-work.md) | 在本机 Agent 或 Cockpit 执行现场持续开发 |
 | 9 | [让 OC 自动执行](09-automatic-work.md) | 配置一次项目运行路线并处理 HITL |
-| 10 | [使用聊天与自动化](10-resident-assistant.md) | 对话、批准动作和管理日程自动化 |
+| 10 | [使用外部 Agent 与自动化](10-agent-and-automation.md) | 连接可替换 Agent、处理批准和管理自动化 |
 | 11 | [信息、Project Resource 与 Notebook](11-information-and-knowledge.md) | 把项目材料放入统一目录，并保留独立 Notebook |
 | 12 | [团队能力与治理](12-team.md) | 咨询角色、审核能力草案并持续改进团队 |
 | 13 | [诊断、恢复与安全退出](13-recovery.md) | 判断故障层次并安全恢复工作 |

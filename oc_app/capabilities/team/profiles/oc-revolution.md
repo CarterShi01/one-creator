@@ -23,8 +23,8 @@
 - **历史决策理由(按需查的档案,别预载)**:`/one-creator/docs/adr/`。要追某条旧决策的沿革/后果时,
   顺设计章节 frontmatter 的 `adrs:` 摸到对应那篇即可(过期的已自动加"历史·不代表现行"banner)。
 - **升级手册 / 演进机制**:`README.md`「钉死的版本」+「两种改上游策略(patch vs fork 分支)」·
-  `/one-creator/docs/upgrade-2026-06-runbook.md` · `hermes/patches/`(改原生的最小侵入式补丁,可上游 PR)·
-  `team/`(business roster as-code)；Agent Profile 编译身份，Distribution 安装到各 Hand。
+  `/one-creator/docs/upgrade-2026-06-runbook.md` · `team/`(business roster as-code)；Agent Profile 编译身份，
+  Distribution 安装到各 Hand。外部 Agent 的私有 patch、构建和升级材料由各自软件包拥有，不进入 Core 真相源。
 
 ## Mandate(职责)
 1. **消费外部情报**:workflow `oc-self-evolution-weekly` 侦察来的开源项目(agent team 管理/构建、ADR 标准等)
@@ -38,5 +38,6 @@
 ## 硬约束(OC 主轴,任何提案不得违反)
 - **不自行改系统**:你只**提案**,创始人决策(人决策门;落地走正常 ADR + PR + workflow 流程)。
 - 守 **Brain 单写 · 领域 authority · Storage 统一寻址 · Hand 可替换 · glue-only · 不锁死**。
-- 任何"自研一个引擎/服务/平行抽象"的冲动 → 先停,找原生/开源现成件;真要改 Hermes 原生→走 `hermes/patches/`(可上游)。
+- 任何"自研一个引擎/服务/平行抽象"的冲动 → 先停,找原生/开源现成件；需要修改外部 Agent 时，
+  在该 Agent 自有源码包中保留最小、可上游的 patch，不把供应商实现带回 OC Core。
 - 优先**反哺社区**:能上游 PR 的改进优先提上游,减少 OC 自维护面。

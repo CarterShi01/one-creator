@@ -1,5 +1,4 @@
 """Executed as text from an empty directory with only staged product PYTHONPATH."""
-import importlib
 import json
 import os
 from pathlib import Path
@@ -31,13 +30,13 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     print("ACTUAL_APPLICATION_AND_READONLY_CATALOG_PASS", catalog["counts"], flush=True)
     for module in ["oc_app.capabilities.team.profiles.info_interaction_officer",
                    "oc_app.capabilities.team.profiles.notebook_editor"]:
-        if (root / (module.replace(".", "/") + ".py")).exists():
-            importlib.import_module(module)
-    from oc_app.capabilities.team.profiles.info_interaction_officer import InfoInteractionOfficer
-    from oc_app.capabilities.team.profiles.notebook_editor import NotebookEditor
-    assert InfoInteractionOfficer() and NotebookEditor()
+        assert not (root / (module.replace(".", "/") + ".py")).exists()
+    from oc_app.capabilities.team.profiles.personal_assistant import PersonalAssistant
+    from oc_app.capabilities.team.profiles.team_consult import TeamConsult
+    assert PersonalAssistant().hand.name == "external-agent"
+    assert TeamConsult().hand.name == "external-agent"
     assert not any(n == "hermes" or n.startswith("hermes.") for n in sys.modules)
-    print("GENERIC_ROLE_CONTENT_PASS", flush=True)
+    print("PROVIDER_NEUTRAL_ROLE_CONTENT_PASS", flush=True)
     # Explicit initialization ONLY in disposable storage, never startup migration.
     app.storage_runtime.initialize()
     from oc_app.bootstrap.owner_import import initialize_empty

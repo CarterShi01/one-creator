@@ -41,7 +41,7 @@ for name in ['hermes.mock.operate','hermes.mock_runtime','hermes.mock_bootstrap'
     importlib.import_module(name)
 from hermes.mock_runtime import render, source_manifest, load_mock_locks
 from pathlib import Path
-assert len(render()['services']) == 8
+assert len(render()['services']) == 13
 locks = load_mock_locks()
 assert all(p.is_relative_to(Path.cwd()/'hermes') for l in locks
            for p in (l.checkout,l.build_path,l.source_file,*l.patches))

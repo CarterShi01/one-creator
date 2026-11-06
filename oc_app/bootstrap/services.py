@@ -63,8 +63,6 @@ from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from ..modules.assistant.adapters.session_bindings import SqlAssistantSessionBindings
-from ..modules.assistant.application import AssistantActor, ResidentAssistantApplication
 from ..modules.speech import SpeechActor, SpeechApplication, speech_provider_from_environment
 from ..modules.distribution.adapters import (
     MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
@@ -132,9 +130,7 @@ from ..platform.connectors.agent_gateway import (
     ExternalToolsProjection, ExternalToolStatusRegistry,
 )
 from .optional_providers import (
-    UnavailableAssistantProvider,
     UnavailableScheduleProvider,
-    UnavailableTeamCollaborator,
     unavailable_runtime_probe,
 )
 from .runtime_profile import selected_runtime_profile
@@ -301,7 +297,6 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        team_collaborator = UnavailableTeamCollaborator()
         team_executions = CapabilityExecutionRegistry()
         self.team_ops_api = TeamOpsApplication(
             catalog=team_catalog,
@@ -317,7 +312,6 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
-            collaborator=team_collaborator,
             executions=team_executions,
         )
         self.team_ops_api.acquisition = TeamAcquisition(
@@ -667,43 +661,14 @@ class ApplicationServices:
             resident_registrations, clock=self.clock, reports=self.resident_report_repository,
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
-        assistant_bindings = (
-            SqlAssistantSessionBindings(factory=self.relational)
-            if self._authorization_enforced else None
-        )
-        assistant_provider = UnavailableAssistantProvider()
-        notebook_assistant_provider = UnavailableAssistantProvider()
-        self.assistant_api = ResidentAssistantApplication(
-            assistant_provider,
-            actor=lambda: AssistantActor(
-                ref=self.caller().ref,
-                founder=self.caller().founder,
-                permissions=self.caller().permissions,
-                tenant_id=self.caller().tenant_id or self.tenant_id,
-            ),
-            bindings=assistant_bindings,
-            provider_id="external-agent",
-            clock=self.clock,
-        )
-        # Speech wraps the text boundary without configuring an Agent provider.
+        # Speech is an independent human input/output capability and does not
+        # proxy an external Agent Session through OC.
         self.speech_api = SpeechApplication(
             speech_provider_from_environment(),
             actor=lambda: SpeechActor(
                 ref=self.caller().ref,
                 permissions=self.caller().permissions,
             ),
-        )
-        self.notebook_assistant_api = ResidentAssistantApplication(
-            notebook_assistant_provider,
-            actor=lambda: AssistantActor(
-                ref=self.caller().ref,
-                founder=self.caller().founder,
-                permissions=self.caller().permissions,
-                tenant_id=self.caller().tenant_id or self.tenant_id,
-            ),
-            bindings=assistant_bindings,
-            provider_id="external-agent",
-            clock=self.clock,
         )
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)

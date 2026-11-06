@@ -138,8 +138,8 @@ facts:
   - fact: schedule
     owner_module: schedule
     authority_kind: external-authority
-    authority_location: Hermes provider job and output store
-    writer: schedule application through Hermes scheduler adapter
+    authority_location: explicitly connected external scheduler job and output store
+    writer: schedule application through the injected scheduler port
     readers: [cockpit-read-models]
     transaction: provider job mutation plus local ownership receipt
     cas/idempotency: provider job id and periodic run dedupe

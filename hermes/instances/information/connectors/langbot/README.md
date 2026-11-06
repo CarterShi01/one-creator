@@ -22,10 +22,11 @@ Bind the Lark bot to a transport-only pipeline with `one-creator/oc-forward`
 as its sole plugin. The listener prevents the default stages before any model
 call.
 
-The compose file starts LangBot and its plugin runtime without LangBot Box.
-Both join the Information Hermes network. Runtime state remains under `data/`;
+The independent Hermes render starts LangBot and its plugin runtime without
+LangBot Box. Both join the private Hermes mock network. Runtime state lives at
+`HERMES_MOCK_STATE_ROOT/langbot`, never in the repository or Core storage;
 there is no shared file inbox. The connector can be rebuilt independently of
-Conversation, Team, Cron and Information Hermes.
+Conversation, Team and Cron while retaining Information Hermes as its sole consumer.
 
 Configuration:
 
@@ -34,9 +35,10 @@ Configuration:
 - Optionally set `OC_INFORMATION_HERMES_INTERNAL_URL`; the default is
   `http://information-hermes:8646`.
 - Configure `group_id` in `oc-forward` to restrict accepted Feishu groups.
-- The overlay mounts the Hermes key and group ID as Compose secrets because
+- The Hermes lifecycle mounts the Hermes key and group ID as Compose secrets because
   Linux plugin subprocesses do not inherit runtime env.
-- Keep the LangBot LLM pipeline and Box disabled.
+- Keep the LangBot LLM pipeline and Box disabled. Start/stop it only through
+  `hermes/mock/operate.py`, not a Core Compose overlay.
 
 The Feishu adapter uses an outbound WebSocket connection, so it does not need
 a public webhook. Port 5300 is bound to localhost for the management UI.

@@ -89,7 +89,7 @@ def validate_instance_profile(home: Path) -> Path:
         raise RuntimeError("Notebook Hermes shared memory and user profile must stay disabled")
     validate_contexture_surface(
         ((value.get("mcp_servers") or {}).get("oc-app")),
-        selection="notebook,team/notebook-editor", instance="Notebook",
+        selection="notebook", instance="Notebook",
     )
     agent = value.get("agent") or {}
     if agent.get("tool_use_enforcement") is not True or agent.get("task_completion_guidance") is not True:

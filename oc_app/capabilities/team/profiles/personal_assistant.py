@@ -13,7 +13,7 @@ class PersonalAssistant(Profile):
     def __init__(self) -> None:
         super().__init__(
             name="personal-assistant",
-            description="个人助理:可显式调用的个人生产力查询角色；Resident Hermes 自身才是 Cockpit 日常问答的默认身份",
+            description="个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色",
             instructions=bodies.profile("personal-assistant"),
         )
 

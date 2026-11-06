@@ -1,0 +1,16 @@
+{
+  "schema": "oc.external-agent-adapter/1",
+  "owner": "hermes/client",
+  "agent": {
+    "id": "hermes",
+    "name": "hermes",
+    "label": "Hermes",
+    "strategy": "native",
+    "entrypoint": "hermes",
+    "harness": "hermes-native",
+    "harnesses": ["hermes", "hermes-native"],
+    "binary": "hermes",
+    "supports": ["skill", "mcp"],
+    "resume": "provider"
+  }
+}

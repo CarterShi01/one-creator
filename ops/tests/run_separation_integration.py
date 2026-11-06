@@ -14,8 +14,6 @@ def main():
         ["ops/generate_runtime.py"],
         ["ops/tests/selftest_deploy_plan.py"],
         ["ops/tests/selftest_startup_catalog.py"],
-        ["ops/tests/selftest_provision_information.py"],
-        ["ops/tests/selftest_provision_notebook.py"],
         ["ops/tests/selftest_provision_external_tools.py"],
         ["ops/tests/selftest_source_manager.py"],
         ["ops/tests/selftest_host_cron.py"],

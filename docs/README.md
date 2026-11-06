@@ -7,18 +7,13 @@
 
 | 文件 | 摘要 |
 |---|---|
-| [`bridge-setup-vps.md`](bridge-setup-vps.md) | VPS 这一端落地(夜间预备 + 晨间清单) |
-| [`claude-code.md`](claude-code.md) | 接 Claude Code(第一只手) |
 | [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。 |
 | [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | 每个 OS account 一次 curl bootstrap；之后 Codex 内通过 OC App MCP Prompt 使用 OC，Client、credential、Project Binding 与 Runner 均由 Agent 管理。 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
-| [`core-zone-firewall-baseline.local.md`](core-zone-firewall-baseline.local.md) | 核心私域各机器的云防火墙与 tailnet ACL 操作基线。 |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
-| [`hand-github-cli.md`](hand-github-cli.md) | GitHub CLI(`gh`)—— 共享态 repo-ops |
 | [`hand-lark.md`](hand-lark.md) | 维护 lark-mcp leaf、AgentGateway 路由、用户令牌续期与真实调用证据。 |
 | [`l3-dmz-proxy-deployment-runbook.md`](l3-dmz-proxy-deployment-runbook.md) | L3 承载机上部署 DMZ 消毒代理 + 网络单向隔离(创始人执行:需 root/网络权限) |
 | [`l3-host-tailnet-onboarding-runbook.md`](l3-host-tailnet-onboarding-runbook.md) | 接入 tailnet runbook(核心私域 · tailnet-only) |
-| [`notion-import.md`](notion-import.md) | 从 Notion 导入笔记 —— Hermes 脑遥控(MCP 那条腿) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 用自己的 OS 与模型账号，通过一次 OC Client bootstrap 接入唯一 OC App；以后只在 Agent 内使用 OC 命令。 |
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
 | [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 北京 Gateway 与 Panel 使用各自的 Tailscale sidecar 身份，分别最小访问核心机 OC App MCP 与 Human HTTP 单一门面。 |
@@ -29,15 +24,6 @@
 
 | 文件 | 摘要 |
 |---|---|
-| [`abstraction-layers-overview.md`](abstraction-layers-overview.md) | 一次执行怎么被组合出来:一个常驻实例 + 五条正交轴(接入模式/profile/workspace/手/router)+ WorkMode 交点 + 记忆两层横切 |
 | [`cc-codex-collab-standard.md`](cc-codex-collab-standard.md) | CC(Ubuntu)设计 ↔ Codex(Windows)执行,git 当总线、文档当契约 |
-| [`env-map.md`](env-map.md) | .env 地图 —— 哪个 .env、谁读、装什么 |
-| [`hermes-claude-code-pitfalls.md`](hermes-claude-code-pitfalls.md) | Hermes 环境特殊坑点 |
-| [`nesting-subagent-vs-profile.md`](nesting-subagent-vs-profile.md) | subagent vs profile / delegate vs Kanban |
-| [`orthogonal-layers-and-orchestration.md`](orthogonal-layers-and-orchestration.md) | 一份给'超级个体'的心智模型 |
-| [`role-team-setup.md`](role-team-setup.md) | 把 role-team 调研变成可跑的团队 |
-| [`super-team-map.md`](super-team-map.md) | 一人公司全景(L0–L6 · 权威整合版) |
 | [`team-references.md`](team-references.md) | Team / Reference 精选清单(权威 + 活跃,2026-06-08 调研) |
-| [`workflow-playbook.md`](workflow-playbook.md) | 一人 + Hermes agent 团队怎么把项目跑起来 |
-| [`workmode-pattern.md`](workmode-pattern.md) | WorkMode 模式 —— 一只手的多状态,按 Hermes profile/role 隔离 |
 <!-- DOC-INDEX:END -->

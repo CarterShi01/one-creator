@@ -2,14 +2,14 @@ schema_version: 1
 capabilities:
   - id: transport-intake
     label: 外部事件接入
-    description: 接收连接器提交的传输信封，持久化后再交给 Information Hermes。
+    description: 接收外部 Agent 提交的传输信封，持久化后交给显式配置的 Information processor。
     requires_processor: true
-    source_ref: hermes/instances/information/inbound.py
+    source_ref: oc_app/modules/information/application/service.py
   - id: officer-triage
     label: Officer 判断
     description: InfoInteractionOfficer 识别价值、优先级和下一步行动。
     requires_processor: true
-    source_ref: oc_app/capabilities/team/profiles/info-interaction-officer.md
+    source_ref: oc_app/modules/information/application/service.py
   - id: content-enrichment
     label: 内容富化
     description: 从网页、文章、视频和音频中提取可判断的正文与来源证据。
@@ -27,38 +27,14 @@ capabilities:
     source_ref: oc_app/modules/information/application/delivery.py
 
 connections:
-  - id: lark-ingress
-    label: 飞书群消息
-    group: inbound
-    kind: connector
-    provider: LangBot
-    description: 通过飞书长连接接收群消息并提交标准传输信封。
-    source_ref: hermes/instances/information/connectors/langbot/runtime.yaml
-    presence_path: hermes/instances/information/connectors/langbot/runtime.yaml
-  - id: feed-ingress
-    label: 新闻与订阅源
-    group: inbound
-    kind: connector
-    provider: RSSHub
-    description: 周期采集异构新闻、媒体和订阅源并提交标准传输信封。
-    source_ref: hermes/instances/information/connectors/rsshub/runtime.yaml
-    presence_path: hermes/instances/information/connectors/rsshub/runtime.yaml
   - id: oc-app
     label: OC App · Contexture
     group: agent
     kind: tool-plane
     provider: OC MCP
-    description: InfoInteractionOfficer 读取和操作 One-Creator 权威业务对象的唯一入口。
-    source_ref: hermes/instances/information/config.example.yaml
+    description: 外部 Information processor 读取和操作 One-Creator 权威业务对象的唯一入口。
+    source_ref: oc_app/hosts/service/mcp.py
     toolset: oc-app
-  - id: web
-    label: 公网检索
-    group: agent
-    kind: tool-plane
-    provider: Hermes Web
-    description: 为 Officer 提供公网检索与来源读取能力。
-    source_ref: hermes/instances/information/runtime.yaml
-    toolset: web
   - id: lark-outgress
     label: 飞书回复与通知
     group: outbound

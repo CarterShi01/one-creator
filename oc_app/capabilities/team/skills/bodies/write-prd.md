@@ -4,7 +4,7 @@ description: 当一个主要功能/初始计划要从零散需求/对话/发现�
 version: 1.0.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [prd, product, requirements, records, pm]
 ---
 

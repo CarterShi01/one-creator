@@ -41,10 +41,12 @@ def local_docker(command, folder):
     return [command[0], "--config", str(folder), "--host", "unix:///var/run/docker.sock", *command[1:]]
 
 
-def commands(action, compose, env_file, project):
+def commands(action, compose, env_file, project, *, enable_n8n=False):
     if not project.startswith("hermes-mock"):
         raise ValueError("mock project must start with hermes-mock; never use core project")
     prefix = ["docker", "compose", "--project-name", project, "--env-file", str(env_file), "-f", str(compose)]
+    if enable_n8n:
+        prefix.extend(("--profile", "n8n"))
     if action == "up":
         return [prefix + ["up", "-d", "--wait"]]
     if action == "stop":
@@ -59,6 +61,8 @@ def main():
     parser.add_argument("action", choices=("plan", "render", "build", "up", "stop", "verify", "migration-plan"))
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--project", default="hermes-mock")
+    parser.add_argument("--enable-n8n", action="store_true",
+                        help="include the optional Hermes-owned n8n service")
     parser.add_argument("--confirm-runtime", action="store_true")
     args = parser.parse_args()
     if args.action == "render":
@@ -116,7 +120,8 @@ def main():
         empty_env.touch(mode=0o600)
         docker_config = Path(folder) / "docker"
         docker_config.mkdir(mode=0o700)
-        for command in commands(args.action, compose, empty_env, args.project):
+        for command in commands(args.action, compose, empty_env, args.project,
+                                enable_n8n=args.enable_n8n):
             subprocess.run(local_docker(command, docker_config), check=True, cwd=ROOT, env=env)
     return 0
 

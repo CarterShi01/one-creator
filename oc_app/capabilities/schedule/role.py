@@ -12,7 +12,8 @@ class ScheduleRole(Role):
         super().__init__(
             name="schedule",
             description="Manage scheduled work and provider jobs.",
-            instructions="Hermes owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
+            instructions=("The connected external scheduler owns physical jobs and delivery; "
+                          "Schedule owns OC authorization and job ownership."),
             tools=[ListSchedule(), GetSchedule(), ScheduleRuns(), ScheduleRunOutput(),
                    CreateSchedule(), UpdateSchedule(), DeleteSchedule(), PauseSchedule(),
                    ResumeSchedule(), RunScheduleNow(), ScheduleStatus()],

@@ -11,7 +11,7 @@ from unittest.mock import patch
 import yaml
 
 from oc_app.capabilities.team.ops import TeamOps
-from oc_app.capabilities.team.acquisition_tools import StartAcquisition, _agent_projection
+from oc_app.capabilities.team.acquisition_tools import _agent_projection
 from oc_app.capabilities.team.role import Team
 from oc_app.modules.team.adapters.acquisition_filesystem import AcquisitionRepository
 from oc_app.tests.team_sql_fixture import initialize
@@ -238,8 +238,7 @@ async def check():
         # A direct public GitHub URL uses the same component protocol as a
         # GitHub search result. This is the mattpocock/skills acceptance shape:
         # first catalogue the pack, then pin only the selected Skill files.
-        real_sources = DiscoverySources(hermes=SimpleNamespace(
-            descriptor=lambda: {"status": "unavailable"}))
+        real_sources = DiscoverySources()
         real_service = TeamAcquisition(repository=repository, sources=real_sources,
             checkers=Checkers(), team=team_api, actor=actor,
             clock=lambda: "2026-09-05T00:00:00Z")
@@ -285,48 +284,24 @@ async def check():
             catalog=Catalog(), team=team_api, repository=None, provider=None,
             provider_root=Path(temp), actor=actor,
             clock=lambda: "2026-09-05T00:00:00Z",
-            acquisition=service, collaborator=collaborator,
+            acquisition=service,
         )
-        started = await operations.start_acquisition(
+        started = operations.create_acquisition(
             brief="Add source checking", request_key="start-once")
-        restarted = await operations.start_acquisition(
+        restarted = operations.create_acquisition(
             brief="Add source checking", request_key="start-once")
-        first_run = "run_" + "1" * 32
-        assert started["task"]["assistant"]["active_run_id"] == first_run
         assert restarted["task"]["task_id"] == started["task"]["task_id"]
-        assert collaborator.calls == 1
         paused = await operations.control_acquisition(
             task_id=started["task"]["task_id"], action="pause",
             expected_revision=restarted["task"]["revision"],
             controller_generation=restarted["task"]["controller_generation"])
-        assert paused["task"]["status"] == "paused" and collaborator.calls == 1
+        assert paused["task"]["status"] == "paused"
         resumed = await operations.control_acquisition(
             task_id=started["task"]["task_id"], action="resume",
             expected_revision=paused["task"]["revision"],
             controller_generation=paused["task"]["controller_generation"])
-        assert resumed["task"]["status"] == "active" and collaborator.calls == 2
-        second_run = "run_" + "2" * 32
-        stale = await operations.get_team_assistant_run(
-            task_id=started["task"]["task_id"], run_id=first_run)
-        assert stale["run"]["superseded"] is True
-        assert service.get_acquisition(started["task"]["task_id"])["task"][
-            "assistant"]["active_run_id"] == second_run
-        await operations.start_team_assistant_turn(
-            task_id=started["task"]["task_id"], message="Only reuse tools already connected")
-        continued = service.get_acquisition(started["task"]["task_id"])["task"]
-        assert continued["requirements"][-1]["text"] == "Only reuse tools already connected"
-        assert collaborator.calls == 3
-
-        # A non-Cockpit Hand reaches the same use case through Contexture and
-        # the dedicated collaborator continues the same Team-owned record.
-        external_hand = StartAcquisition()
-        external_hand.channels = SimpleNamespace(team_ops_api=operations)
-        external_started = await external_hand.invoke(
-            brief="从异构公开来源发现并引入一个能力",
-            request_key="external-hand-start")
-        assert external_started["task"]["created_by"] == "founder"
-        assert external_started["task"]["assistant"]["active_run_id"] == "run_" + "4" * 32
-        assert collaborator.calls == 4
+        assert resumed["task"]["status"] == "active"
+        assert not (resumed["task"].get("assistant") or {}).get("active_run_id")
 
         # Execution providers expose one generic durable-run contract and are
         # truthful about operations they cannot perform.
@@ -427,13 +402,9 @@ async def check():
                  "name": query, "description": "fixture", "url": "", "metadata": {}}]
     custom_sources.register(DiscoverySourceAdapter(
         "fixture-market", "Fixture market", search_fixture, None))
-    fixture_discovery = DiscoverySources(
-        hermes=type("FixtureHermes", (), {"descriptor": lambda self: {"status": "unavailable"}})(),
-        registry=custom_sources)
+    fixture_discovery = DiscoverySources(registry=custom_sources)
     assert (await fixture_discovery.search("fixture-market", "papers", "skill"))[0]["name"] == "papers"
-    class NoHermes:
-        def descriptor(self): return {"status": "unavailable"}
-    curated = await DiscoverySources(hermes=NoHermes()).search("team-curated", "agency", "role")
+    curated = await DiscoverySources().search("team-curated", "agency", "role")
     assert curated[0]["name"] == "agency-agents"
     assert curated[0]["url"] == "https://github.com/msitarzewski/agency-agents"
     for url in ["file:///etc/passwd", "http://localhost", "https://user:password@example.org/", "https://example.org:444/"]:

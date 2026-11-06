@@ -2,10 +2,9 @@
 """doctor.py — 系统漂移体检。对照 Infra core 声明查现实，红灯写 Message inbox。
 
 data-driven: 检查逻辑由 Machine、legacy placement 和 Deployed Unit 的 `doctor.check` 驱动。
-Phase 0 的 gateway 停摆 9 天,在此设计下 = doctor 首日一行红。
 
 check 类型:
-  container:<name>  host-cron:<pat>  gateway:<profile>  backup-age:<dir>:<小时>
+  container:<name>  host-cron:<pat>  backup-age:<dir>:<小时>
   port:<host>:<port>  path:<相对路径>  storage:cutover  declared(只声明不检)
 
 用法:
@@ -42,17 +41,6 @@ def check_host_cron(pat):
     rc, out = _sh("crontab -l 2>/dev/null")
     ok = pat in out
     return ok, f"crontab {'含' if ok else '缺'} '{pat}'"
-
-
-def check_gateway(profile):
-    rc, out = _sh("docker exec oc-hermes-agent hermes gateway list 2>/dev/null")
-    # 行形如 "  ✓ default (current) — PID 399" 或 "  ✗ default — not running"
-    # ★词边界匹配:profile 名后必须跟空白/(,否则查 dev 会误中 devops(review 修)
-    import re as _re
-    pat = _re.compile(r"[✓].*\b" + _re.escape(profile) + r"(\s|\(|$)")
-    running = any(pat.search(line) or (profile + " " in line and "PID" in line)
-                  for line in out.splitlines())
-    return running, f"gateway {profile} {'running' if running else 'NOT running'}"
 
 
 BACKUP_RECEIPT = os.path.join(".git", "oc-backup-last-success.json")
@@ -286,7 +274,7 @@ def run_check(check, timeout_s=None):
         return ("ok" if ok else "red"), detail
     dispatch = {
         "container": check_container, "host-cron": check_host_cron,
-        "gateway": check_gateway, "backup-age": check_backup_age,
+        "backup-age": check_backup_age,
         "port": check_port, "path": check_path, "storage": check_storage,
     }
     fn = dispatch.get(kind)

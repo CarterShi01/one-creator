@@ -15,7 +15,7 @@ const chapters = {
   planning: { file: "07-plan-and-track-work.html", title: "从一句意图到可验收工作" },
   interactive: { file: "08-interactive-work.html", title: "使用交互式 Agent" },
   automatic: { file: "09-automatic-work.html", title: "让 OC 自动执行" },
-  assistant: { file: "10-resident-assistant.html", title: "使用聊天与自动化" },
+  assistant: { file: "10-agent-and-automation.html", title: "使用外部 Agent 与自动化" },
   knowledge: { file: "11-information-and-knowledge.html", title: "信息、Project Resource 与 Notebook" },
   team: { file: "12-team.html", title: "团队能力与治理" },
   recovery: { file: "13-recovery.html", title: "诊断、恢复与安全退出" },

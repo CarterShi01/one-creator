@@ -18,7 +18,7 @@ def registered_schemas():
     from oc_app.platform.messaging.sqlite_store import schema_contributions as messaging_schemas
     from oc_app.modules.account.adapters.sql_store import schema_contributions as account_schemas
     from oc_app.modules.authorization.adapters import schema_contributions as authorization_schemas
-    from oc_app.modules.assistant.adapters import schema_contributions as assistant_schemas
+    from oc_app.bootstrap.retired_schemas import assistant_schema_contributions
     from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
     from oc_app.modules.schedule.adapters.ownership import schema_contributions as schedule_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
@@ -36,7 +36,7 @@ def registered_schemas():
     return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
             *account_schemas(), *schedule_schemas(), team[0], *usage_schemas(),
             *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
-            *authorization_schemas(), *assistant_schemas(), project_tree_schema_contribution(),
+            *authorization_schemas(), *assistant_schema_contributions(), project_tree_schema_contribution(),
             *team[1:], *resident_schemas(), *identity_schema_contributions(),
             *passwordless_schema_contributions(), *reconciliation_schemas())
 

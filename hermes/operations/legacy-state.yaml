@@ -1,0 +1,7 @@
+schema_version: 1
+owner: hermes/mock-owner
+preserve_only:
+  - id: usage-cursor
+    legacy_name: hermes-usage-state.json
+    disposition: retain-in-place-no-core-import
+    reason: Historical collector cursor is not OC business authority and must not be deleted during separation.

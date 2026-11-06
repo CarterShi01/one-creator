@@ -28,7 +28,7 @@ class CronInvalid(CronError):
 class CronAlreadyRunning(CronError):
     """This process is already running this job.
 
-    This only reflects this process: a run started by the Hermes scheduler or the webui is invisible
+    This only reflects this process: a run started by an external scheduler or its UI is invisible
     to this module.
     """
 

@@ -8,16 +8,15 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from provider_journeys import automation, hand, resident  # type: ignore
+    from provider_journeys import automation, hand  # type: ignore
     from provider_journeys.lib import Harness  # type: ignore
 else:
-    from . import automation, hand, resident
+    from . import automation, hand
     from .lib import Harness
 
 REGISTRY = {
     "hand": ("GJ01", "Omnigent Workbench", hand.run),
     "automation": ("GJ02", "Task Automation", automation.run),
-    "resident": ("GJ03", "Resident Hermes", resident.run),
 }
 
 
@@ -45,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
             raise
         except BaseException as exc:
             # Run every selected journey. One broken mode must not hide the
-            # state of the other two in the release receipt.
+            # state of the other product journeys in the release receipt.
             print(f"  journey {key} failed: {type(exc).__name__}: {exc}", file=sys.stderr)
     return harness.finish()
 

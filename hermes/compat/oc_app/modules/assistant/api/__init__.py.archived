@@ -1,0 +1,5 @@
+"""Non-executable retired assistant API package."""
+
+from .facade import AssistantAPI
+
+__all__ = ["AssistantAPI"]

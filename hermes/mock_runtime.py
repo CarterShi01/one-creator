@@ -4,10 +4,68 @@ import argparse
 import copy
 import json
 from pathlib import Path
+import sys
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 ROLES = ("conversation", "cron", "information", "notebook", "team")
+DIRECT_DEPENDENCIES = ("n8n", "langbot", "langbot_plugin_runtime", "rsshub", "rsshub-poller")
+
+
+def _environment_map(service):
+    environment = service.get("environment") or {}
+    if isinstance(environment, list):
+        environment = dict(item.split("=", 1) for item in environment)
+    return environment
+
+
+def _direct_dependency_services(root):
+    """Re-home Hermes-only connectors in the independent Hermes project."""
+    sources = (
+        root / "hermes/providers/n8n/compose.yaml",
+        root / "hermes/instances/information/connectors/langbot/docker-compose.langbot.yml",
+        root / "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
+    )
+    services = {}
+    for path in sources:
+        payload = yaml.safe_load(path.read_text()) or {}
+        services.update(copy.deepcopy(payload.get("services") or {}))
+
+    state = "${HERMES_MOCK_STATE_ROOT:?Set independent mock state root}"
+    langbot = root / "hermes/instances/information/connectors/langbot"
+    rsshub = root / "hermes/instances/information/connectors/rsshub"
+    for name, service in services.items():
+        service.pop("container_name", None)
+        if name != "n8n":
+            service.pop("profiles", None)
+        service["networks"] = ["mock"]
+        environment = _environment_map(service)
+        if "OC_INFORMATION_HERMES_URL" in environment:
+            environment["OC_INFORMATION_HERMES_URL"] = (
+                "${HERMES_INFORMATION_INTERNAL_URL:-http://information-hermes:8646}"
+            )
+        if "OC_INFORMATION_HERMES_KEY" in environment:
+            environment["OC_INFORMATION_HERMES_KEY"] = (
+                "${HERMES_INFORMATION_API_KEY:?Set Information Hermes connector key}"
+            )
+        service["environment"] = environment
+
+    services["n8n"]["volumes"] = [state + "/n8n:/home/node/.n8n"]
+    services["langbot"]["volumes"] = [
+        state + "/langbot:/app/data",
+        str(langbot / "plugins/oc-forward") + ":/app/data/plugins/oc-forward:ro",
+    ]
+    services["langbot_plugin_runtime"]["volumes"] = [
+        state + "/langbot/plugins:/app/data/plugins",
+        str(langbot / "plugins/oc-forward") + ":/app/data/plugins/oc-forward:ro",
+    ]
+    services["rsshub-poller"]["volumes"] = [
+        str(rsshub) + ":/app:ro",
+        state + "/rsshub-poller:/state",
+    ]
+    return services
 
 
 def render(root=ROOT):
@@ -109,8 +167,14 @@ def render(root=ROOT):
         "volumes": [str(root / "hermes") + ":/one-creator/hermes:ro",
             "${HERMES_MOCK_UI_DIST:?Set absolute dist-mock-hermes path}:/ui:ro"],
     }
+    services.update(_direct_dependency_services(root))
     return {"name": "${HERMES_MOCK_PROJECT:-hermes-mock}", "services": services,
-            "networks": {"mock": {"driver": "bridge"}}, "volumes": {"mock-agent-source": {}}}
+            "networks": {"mock": {"driver": "bridge"}},
+            "volumes": {"mock-agent-source": {}},
+            "secrets": {
+                "oc_information_hermes_key": {"environment": "HERMES_INFORMATION_API_KEY"},
+                "oc_lark_group": {"environment": "LARK_NOTIFY_CHAT_ID"},
+            }}
 
 
 def source_manifest(root=ROOT):

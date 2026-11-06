@@ -72,5 +72,5 @@
 - **推荐**：下一次登录从[“今天”](06-daily-loop.md)恢复工作，不重复首次设置。
 - 仍想亲自与 Agent 协作：继续读[交互式工作](08-interactive-work.md)。
 - 想把明确任务交给 OC：继续读[自动执行](09-automatic-work.md)。
-- 想先讨论、整理或安排周期工作：继续读[常驻助理](10-resident-assistant.md)。
+- 想先讨论、整理或安排周期工作：继续读[外部 Agent 与自动化](10-agent-and-automation.md)。
 - 找不到结果该放哪：读[信息、文件、记忆与知识](11-information-and-knowledge.md)。

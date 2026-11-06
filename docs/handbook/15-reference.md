@@ -5,7 +5,7 @@
 | 要做什么 | 页面 |
 | --- | --- |
 | 处理需要我的事项、恢复工作 | 今天 |
-| 与常驻助理对话 | 聊天 |
+| 与外部 Agent 协作 | Agent 自己的客户端；OC 中查看对应 Project/Work |
 | 管理用户 Schedule | 自动化 |
 | 查看 Information 能力与渠道 | 系统 → 信息集成 |
 | 恢复 Session、处理自动执行 | 工作台 → 运行中心 |
@@ -51,7 +51,7 @@
 | Machine | 账号已接入的一台真实机器 |
 | Session | 一次可恢复的 Agent 工作现场，由运行 Provider 持有 |
 | Attempt | 一次自动 Task 调度尝试，由 Prefect 持有 |
-| Resident Assistant | 长驻的 Hermes 助理，用于对话、事件和 Schedule |
+| External Agent | 用户选择的模型与执行内环；自有 Session、Workspace、MCP 和 Connector |
 | Notebook | 与 Obsidian 打通、由用户主动阅读和思考形成的独立笔记 |
 | Team | 组织可复用的角色、能力和协作资源，不是 Project 的替代品 |
 | Team Resource | Team 下的 Skill、规则或能力资料；不形成独立顶层对象 |
@@ -69,7 +69,7 @@
 | Task Context 的物理文件 | Project Resource；生命周期由 Work owner 管理 |
 | 自动调度、暂停、重试 | Prefect |
 | Agent、Host、Session、实时用量 | Omnigent 等 Hands Provider |
-| Resident Conversation 和 cron 现场 | Hermes Provider |
+| Agent Session、模型、MCP 与 scheduler 现场 | 对应外部 Agent Provider |
 | Notebook 正文 | Notebook owner |
 | Git 代码和仓库文档 | Project Git |
 

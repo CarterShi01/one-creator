@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import yaml
 from hermes.mock_bootstrap import prepare
-from hermes.mock_runtime import render, ROLES
+from hermes.mock_runtime import render, ROLES, DIRECT_DEPENDENCIES
 from hermes.instances.contexture_surface import validate_contexture_surface
 
 
@@ -14,7 +14,7 @@ class StartupTests(unittest.TestCase):
     def test_role_profiles_keep_valid_contexture_selection(self):
         selections = {"cron": "team,work,project/resource/read", "team": "team",
                       "information": "information,team,goal,project,work,notebook,memory",
-                      "notebook": "notebook,team/notebook-editor"}
+                      "notebook": "notebook"}
         with tempfile.TemporaryDirectory() as folder:
             for role, selection in selections.items():
                 home = Path(folder) / role
@@ -25,9 +25,9 @@ class StartupTests(unittest.TestCase):
                 validate_contexture_surface(value["mcp_servers"]["oc-app"],
                                            selection=selection, instance=role)
 
-    def test_eight_container_entrypoints_environment_and_mounts(self):
+    def test_agent_and_direct_dependency_entrypoints_environment_and_mounts(self):
         services = render()["services"]
-        self.assertEqual(len(services), 8)
+        self.assertEqual(len(services), 13)
         for role in ROLES:
             name = "hermes-agent" if role == "conversation" else role + "-hermes"
             service = services[name]
@@ -45,3 +45,10 @@ class StartupTests(unittest.TestCase):
         for name in ("conversation-reporter", "mock-facade"):
             self.assertTrue(services[name]["read_only"])
             self.assertEqual(services[name]["command"][0], "-m")
+        for name in DIRECT_DEPENDENCIES:
+            self.assertEqual(services[name]["networks"], ["mock"])
+            self.assertNotIn("container_name", services[name])
+        self.assertEqual(services["n8n"]["profiles"], ["n8n"])
+        self.assertNotIn("profiles", services["langbot"])
+        self.assertIn("/langbot:/app/data", services["langbot"]["volumes"][0])
+        self.assertIn("/rsshub-poller:/state", services["rsshub-poller"]["volumes"][1])

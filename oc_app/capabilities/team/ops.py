@@ -6,7 +6,7 @@ from oc_app.capabilities.access import services
 
 from .acquisition_tools import (
     AcquisitionSources, ListAcquisitions, GetAcquisition, CreateAcquisition,
-    StartAcquisition, ControlAcquisition, RefineCapabilityConstruction,
+    ControlAcquisition, RefineCapabilityConstruction,
     SearchCapabilities, ImportCapability, StageCapability, CheckCapability,
     PrepareCapabilityChange, RecordTargetValidation, SubmitCapabilityChange,
     CloseCapabilityConstruction,
@@ -41,7 +41,7 @@ class DevelopTeam(Skill):
             instructions=("Work from a pinned source or an explicit internal goal. Reuse native CLI, API or MCP "
                           "providers through thin typed adapters; add a wrapper only when it creates a stable boundary. "
                           "Choose structural, security and target-runtime evidence that fits the change instead of a "
-                          "universal Hermes gate. Provider output stays a candidate and never writes Contexture declarations."))
+                          "universal provider gate. Provider output stays a candidate and never writes Contexture declarations."))
 
 
 class GovernTeam(Skill):
@@ -209,7 +209,7 @@ class Discover(Role):
         super().__init__(name="discover", description="Find evidence-backed Team gaps and external capabilities.",
                          instructions="Collect evidence before choosing an operator or proposing a change.",
                          skills=[DiscoverTeam()], tools=[AcquisitionSources(), ListAcquisitions(),
-                             GetAcquisition(), CreateAcquisition(), StartAcquisition(),
+                             GetAcquisition(), CreateAcquisition(),
                              ControlAcquisition(), RefineCapabilityConstruction(),
                              SearchCapabilities(), ImportCapability()])
 

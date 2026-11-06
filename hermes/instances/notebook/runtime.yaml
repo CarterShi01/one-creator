@@ -13,7 +13,7 @@ owner: hermes/instances/notebook
 role: notebook-editor
 toolsets: [oc-app]
 required_toolsets: [oc-app]
-contexture_select: [notebook, team/notebook-editor]
+contexture_select: [notebook]
 execution:
   max_turns: 10
   max_output_tokens: 4096

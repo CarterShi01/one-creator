@@ -606,8 +606,8 @@ class ExecutionControlRole(Role):
                 "execution sites; not a general task-execution or delegation mechanism."
             ),
             instructions=(
-                "Any authorized Hand may use this Role. Resident Hermes is only the always-on "
-                "Mobile and Cockpit entry, not the exclusive controller. Open this Role only "
+                "Any authorized Hand may use this Role. An optional always-on external Agent is "
+                "not the exclusive controller. Open this Role only "
                 "after Message has supplied an explicit owner ref, or for a user request to inspect or control an "
                 "existing remote work site. When the current conversation is responsible for "
                 "doing the work, continue through its own tools and workflow: never offload "
@@ -640,8 +640,8 @@ class HandsRole(Role):
             instructions=(
                 "Omnigent owns Agent, Host, Harness and Session lifecycle truth. "
                 "OC only owns Host identity links and Task-to-Session relationships. "
-                "Any authorized Hand may use this Role; Resident Hermes is only the always-on "
-                "Mobile and Cockpit entry, not the exclusive controller. Use Session progress "
+                "Any authorized Hand may use this Role; an optional always-on external Agent is "
+                "not the exclusive controller. Use Session progress "
                 "and control tools only to handle an explicit actionable message or to inspect "
                 "and remotely operate an existing work site. They are not normal task tools: "
                 "when this conversation is responsible for doing the work, continue through "

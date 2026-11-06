@@ -409,81 +409,8 @@ def _environment_policy(plan: Plan, values: dict[str, str], required: set[str]) 
         invalid_credentials.append(
             "OC_MESSAGE_RECIPIENT_REF -> canonical principal:// reference"
         )
-    # Legacy mock credentials in a reused host env are not core dependencies.
-    # Only validate such a grant when an explicit consuming plan requires it.
-    team_token = values.get("OC_TEAM_TOKEN", "") if "OC_TEAM_TOKEN" in required else ""
-    if team_token:
-        try:
-            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
-        except (TypeError, ValueError):
-            token_entries = None
-        entry = token_entries.get(team_token) if isinstance(token_entries, dict) else None
-        claims = entry.get("claims") if isinstance(entry, dict) else None
-        scopes = entry.get("scopes") if isinstance(entry, dict) else None
-        permissions = claims.get("permissions") if isinstance(claims, dict) else None
-        if (
-            not isinstance(entry, dict)
-            or not isinstance(claims, dict)
-            or claims.get("credential_kind") != "hand"
-            or not isinstance(scopes, list)
-            or "oc:mcp" not in scopes
-            or not isinstance(permissions, list)
-            or "team.optimize" not in permissions
-        ):
-            invalid_credentials.append("OC_TEAM_TOKEN -> OC_APP_TOKENS_JSON Team Hand grant")
-    cron_token = values.get("OC_CRON_TOKEN", "") if "OC_CRON_TOKEN" in required else ""
-    if cron_token:
-        try:
-            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
-        except (TypeError, ValueError):
-            token_entries = None
-        entry = token_entries.get(cron_token) if isinstance(token_entries, dict) else None
-        claims = entry.get("claims") if isinstance(entry, dict) else None
-        scopes = entry.get("scopes") if isinstance(entry, dict) else None
-        permissions = claims.get("permissions") if isinstance(claims, dict) else None
-        if (not isinstance(entry, dict) or not isinstance(claims, dict)
-                or claims.get("credential_kind") != "hand"
-                or not isinstance(scopes, list) or "oc:mcp" not in scopes
-                or not isinstance(permissions, list) or "team.optimize" not in permissions):
-            invalid_credentials.append("OC_CRON_TOKEN -> OC_APP_TOKENS_JSON Cron Hand grant")
-    notebook_token = values.get("OC_NOTEBOOK_TOKEN", "") if "OC_NOTEBOOK_TOKEN" in required else ""
-    if notebook_token:
-        try:
-            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
-        except (TypeError, ValueError):
-            token_entries = None
-        entry = token_entries.get(notebook_token) if isinstance(token_entries, dict) else None
-        claims = entry.get("claims") if isinstance(entry, dict) else None
-        scopes = entry.get("scopes") if isinstance(entry, dict) else None
-        contexture_select = claims.get("contexture_select") if isinstance(claims, dict) else None
-        if (not isinstance(entry, dict) or not isinstance(claims, dict)
-                or claims.get("credential_kind") != "hand"
-                or not isinstance(scopes, list) or "oc:mcp" not in scopes
-                or contexture_select != ["notebook", "team/notebook-editor"]):
-            invalid_credentials.append(
-                "OC_NOTEBOOK_TOKEN -> OC_APP_TOKENS_JSON Notebook Hand grant"
-            )
-    information_token = values.get("OC_INFORMATION_TOKEN", "") if "OC_INFORMATION_TOKEN" in required else ""
-    if information_token:
-        try:
-            token_entries = json.loads(values.get("OC_APP_TOKENS_JSON", "{}"))
-        except (TypeError, ValueError):
-            token_entries = None
-        entry = token_entries.get(information_token) if isinstance(token_entries, dict) else None
-        claims = entry.get("claims") if isinstance(entry, dict) else None
-        scopes = entry.get("scopes") if isinstance(entry, dict) else None
-        permissions = claims.get("permissions") if isinstance(claims, dict) else None
-        contexture_select = claims.get("contexture_select") if isinstance(claims, dict) else None
-        if (not isinstance(entry, dict) or not isinstance(claims, dict)
-                or claims.get("credential_kind") != "hand"
-                or not isinstance(scopes, list) or "oc:mcp" not in scopes
-                or not isinstance(permissions, list) or "information.manage" not in permissions
-                or contexture_select != [
-                    "information", "team", "goal", "project", "work", "notebook", "memory"
-                ]):
-            invalid_credentials.append(
-                "OC_INFORMATION_TOKEN -> OC_APP_TOKENS_JSON Information Hand grant"
-            )
+    # A reused host env may still contain retired Agent credentials. Core does
+    # not interpret, validate or grant authority from provider-private tokens.
     producer_token = values.get("OC_MESSAGE_PRODUCER_TOKEN", "") if "OC_MESSAGE_PRODUCER_TOKEN" in required else ""
     if producer_token:
         try:
@@ -894,17 +821,10 @@ def _prepare_managed_paths(plan: Plan, env_file: Path) -> list[dict]:
     return evidence
 
 
-def _reconcile_cron_schedules(plan: Plan, env_file: Path) -> dict:
-    raise DeployError("Legacy Hermes migration disabled in core; use independent mock owner commands")
-
-
 def _post_apply(plan: Plan, env_file: Path) -> list[dict]:
     evidence: list[dict] = []
     for hook in plan.post_apply:
-        if hook == "cron-schedules":
-            evidence.append(_reconcile_cron_schedules(plan, env_file))
-            continue
-        elif hook == "host-cron":
+        if hook == "host-cron":
             _run([
                 sys.executable, str(ROOT / "ops" / "deploy" / "reconcile_host_cron.py"),
                 "--env-file", str(env_file),
@@ -1082,7 +1002,7 @@ def _build_and_up(plan: Plan, env_file: Path, wait_seconds: int) -> list[dict]:
 
     # BuildKit can consume all free space even though the tagged runtime images
     # themselves fit.  Release its reproducible cache before any container needs
-    # writable startup space (notably Hermes WebUI's source staging and uv cache).
+    # writable startup space for the selected OC runtimes.
     _run(["docker", "image", "prune", "--force"])
     evidence.append({
         "hook": "pre-up-prune", "scope": "dangling-images",

@@ -23,7 +23,6 @@ HAND_ALIASES = {
     "claude": "claude-code",
     "claude-code": "claude-code",
     "codex": "codex",
-    "hermes": "hermes",
     "mcp": "mcp",
     "generic-mcp": "mcp",
 }

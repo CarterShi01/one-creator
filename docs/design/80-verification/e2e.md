@@ -65,7 +65,7 @@ Cockpit Next ── /api ──► Panel ── authenticated /v1 ──► OC A
                                       ▼                                        ▼
                               OC authority/storage                     Provider authority
                                                                     Kanboard/Omnigent/Prefect/
-                                                                    Hermes/Notebook/...
+                                                                    External Agent/Notebook/...
 ```
 
 浏览器不得调用测试控制 API 来完成业务动作。环境编排器可以在浏览器打开前通过 owner adapter 或受限 fixture
@@ -75,7 +75,7 @@ Cockpit Next ── /api ──► Panel ── authenticated /v1 ──► OC A
 `contract` 中被替代的是系统外部的 Provider wire，而不是 OC 产品层：例如确定性 Kanboard server 要实现
 Kanboard JSON-RPC 合同，OC App 仍使用生产 `KanboardWorkStore`。Cockpit Next 使用生产构建与 preview server，
 避免开发模块加载行为掩盖真实页面资源问题。Prefect Server、部署、调度器、Automation Worker 与 Information
-Delivery Worker 使用仓库真实运行代码；确定性 Omnigent/Hermes wire 收到自动任务、Resident 批准动作或
+Delivery Worker 使用仓库真实运行代码；确定性 Execution/Agent wire 收到自动任务、批准动作或
 Information Officer 委派后，以运行时生成的 Hand 凭据从真实 MCP/Contexture publication 写入对应 owner，
 再由真实完成门或 Outbox receipt 裁决终态。未声明的外部调用必须 fail closed，防止测试意外访问开发机上的
 真实 Provider 或产生费用。
@@ -123,7 +123,7 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 | J15 | Resident 定时自动化 | Provider 身份 → 创建 → 立即运行 → 产物 → 暂停/恢复 → 修改/删除 | Cockpit 只使用统一 Resident 合同，任务仍由真实 Schedule Provider 承载，历史可读且删除后无幽灵排期 | contract |
 | J03 | 人工工作与 Task DAG | Task board → Work/Memory → Kanboard | Task、状态、依赖、Context 和归档一致 | contract/full |
 | J04 | 自动 Task、Session 与 HITL | Runtime policy → Prefect → Omnigent | attempt、binding、CAS 控制与交付闭合 | contract |
-| J05 | Resident 助理产生业务结果 | Assistant → Hermes → Notebook owner | 原生 Session 可恢复，批准后的 MCP 写入在 owner 页面可见 | contract |
+| J05 | 外部 Agent 产生业务结果 | Agent → OC MCP → Notebook owner | Agent 自有 Session 可恢复，批准后的写入在 owner 页面可见 | contract |
 | J06 | 信息分诊与知识 | Today → Officer → Outbox/Notebook/Memory | enrich、triage、delivery receipt、capture、正文和 promotion 可恢复 | contract |
 | J07 | 团队治理与能力演进 | Team → TeamOps → provider | Draft、taskset、run、promotion 和 learning 回执成立 | contract |
 | J08 | 个人 Desk 文件生命周期 | Files → Workspace/Storage | mkdir、upload/read、move、trash/restore 跨刷新成立 | contract/full |

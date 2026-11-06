@@ -16,9 +16,10 @@ Browser → gateway/ → panel/ → OC App /v1/* → Module API
 - `web-next/`：唯一 Cockpit Web 界面、UI contract 与系统 Persona Journey；
 - `release-remote.sh`、`docker-compose.yml`：北京部署入口。
 
-Cockpit Next 的一级入口为“消息 / 聊天 / 自动化 / 工作台 / 空间 / 知识 / 系统”。聊天连接 Conversation
-Hermes；自动化管理用户 Schedule。Information Hermes 与 InfoInteractionOfficer 的能力及下游连接位于
-“系统 → 信息集成”，机器、Agent、程序和成员准入位于“系统 → 接入与权限”。“知识 → 记忆”统一提供
+Cockpit Next 围绕“消息 / 自动化 / 工作台 / 空间 / 知识 / 系统”展示 OC 拥有的事实与治理。
+外部 Agent 在自己的客户端管理模型、Session、MCP 和 Connector；Cockpit 不提供供应商聊天 relay。
+Provider/Offer/Connection 的报告事实位于“系统 → 信息集成”，机器、Agent、程序和成员准入位于
+“系统 → 接入与权限”。“知识 → 记忆”统一提供
 “资料库 / 长期记忆 / 任务记录”三个三级工作视角。
 
 权威设计见 [`docs/design/30-interfaces/cockpit.md`](../docs/design/30-interfaces/cockpit.md)；运行拓扑见

@@ -35,7 +35,7 @@ OC 现在只有一套长期项目目录：Project Resource。原 Knowledge、Mem
 Notebook 继续通过 Obsidian Vault 管理，Cockpit 提供两种入口：
 
 - **笔记速览**：按需浏览索引和原始正文；
-- **笔记管理**：通过 Notebook Hermes 对话整理，不在浏览器中伪造第二个编辑器。
+- **笔记管理**：由已授权外部 Agent 经公开 Notebook Role 整理，不在浏览器或 Core 中伪造第二个编辑器。
 
 Notebook 与 Project Resource 的区分是来源和使用方式，不是文件后缀。需要让 Notebook 结论影响一个 Project 时，应带来源引用创建 Project 提升候选。
 

@@ -41,7 +41,7 @@ Mock 侧只复制本目录，再拒绝产品模块导入，验证独立 source p
 ## 四、部署交接
 
 部署机先拉取最终 master 并记录完整 commit，然后按
-[部署手册](../docs/runbooks/hermes-mock-deployment.md) 依次核对独立 source、UI、私有 env、五身份与
+[部署手册](docs/deployment.md) 依次核对独立 source、UI、私有 env、五身份与
 五角色 Home/state。新的 UI 构建位置为本目录的 ui/，不能继续调用 Cockpit 的旧 mock 构建脚本。
 core 不再包含 Hermes source locks，不能用产品 source-manager 的 prepare all 获取 mock 上游。
 

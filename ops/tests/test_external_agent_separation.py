@@ -102,12 +102,9 @@ class DeploySeparationTests(unittest.TestCase):
             with self.assertRaisesRegex(oc.DeployError, "unknown --image target"):
                 oc._image_targets(build_plan("core", []), Path("/not-read"), ("one-creator/hermes-agent:cc",))
 
-    def test_legacy_provision_no_access(self):
-        from pathlib import Path
-        from ops.deploy import provision_information, provision_notebook
-        for module in (provision_information, provision_notebook):
-            with self.assertRaisesRegex(RuntimeError, "Legacy provisioning disabled"):
-                module.provision(Path("/nonexistent/private-env-must-not-be-read"))
-        from ops.deploy.oc import _reconcile_cron_schedules, DeployError
-        with self.assertRaisesRegex(DeployError, "Legacy Hermes migration disabled"):
-            _reconcile_cron_schedules(build_plan("core", []), Path("/private-not-read"))
+    def test_provider_specific_provisioning_is_outside_core(self):
+        root = generate_runtime.ROOT
+        for name in ("provision_information.py", "provision_notebook.py"):
+            self.assertFalse((root / "ops/deploy" / name).exists())
+            self.assertTrue((root / "hermes/compat/ops" / name).is_file())
+        self.assertNotIn("cron-schedules", build_plan("core", []).post_apply)

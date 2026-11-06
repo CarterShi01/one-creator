@@ -20,7 +20,7 @@ owns: [external-source-supply]
 | 模式 | 适用对象 | 仓库保存 | 获取与验证 | 示例 |
 | --- | --- | --- | --- | --- |
 | 包依赖 | 有稳定语言包和公共 API 的库 | 直接依赖声明与 lockfile | 包管理器按锁解析；CI 构建与测试 | `contexture-mcp`、Python/npm 依赖 |
-| 固定源码 | 构建必须读取完整上游 tree，或 OC 维护窄 patch | `source.lock.yaml`、OC patch、构建 glue | `ops/source_manager.py` 按完整 commit 拉到 gitignored `vendor/`，验证 origin/HEAD/clean 后物化 | Hermes Agent/WebUI、Omnigent、Happy |
+| 固定源码 | 构建必须读取完整上游 tree，或 OC 维护窄 patch | `source.lock.yaml`、OC patch、构建 glue | `ops/source_manager.py` 按完整 commit 拉到 gitignored `vendor/`，验证 origin/HEAD/clean 后物化 | Omnigent、Happy；外部 Agent 在自有软件包中管理 |
 | 运行时工具 | 通过 CLI、HTTP、MCP 或容器调用的独立工具 | Port/[Adapter](../glossary.md#adapter)、协议、版本与部署声明 | 健康检查真实调用边界；业务代码不 import 私有实现 | ASR command、Provider API、独立服务 |
 | 研究引用 | 只用于比较、策展、provenance 或拒绝记录 | URL、commit/ref、license、采纳/拒绝摘要 | 人工 Review；不进入 build、runtime、install 或 capability manifest | Team source registry、ADR reference |
 

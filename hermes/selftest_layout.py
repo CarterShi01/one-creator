@@ -12,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = (
     "docker-compose.yml",
     "hermes/README.md",
+    "hermes/docs/deployment.md",
+    "hermes/mock/.env.example",
+    "hermes/profiles/info-interaction-officer.md",
+    "hermes/profiles/notebook-editor.md",
+    "hermes/architecture/owners.yaml",
+    "hermes/operations/startup-catalog.yaml",
+    "hermes/operations/deployed_units.yaml",
+    "hermes/operations/information-topology.yaml",
+    "hermes/client/agent-adapter.json",
     "hermes/build/agent/Dockerfile",
     "hermes/build/agent/source.lock.yaml",
     "hermes/build/webui/Dockerfile",
@@ -128,18 +137,20 @@ def main() -> int:
     if '"apply", "--check"' not in source_manager or "check=True" not in source_manager:
         failures.append("Resident Hermes patch drift does not fail source preparation closed")
 
-    personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(
-        encoding="utf-8"
-    )
-    if "Resident Hermes" not in personal or "显式" not in personal:
-        failures.append("personal-assistant profile still claims the default Resident identity")
+    personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(encoding="utf-8")
+    if "Hermes" in personal or "外部 Agent" not in personal:
+        failures.append("Core personal-assistant is not provider-neutral")
+    notebook = (ROOT / "hermes/profiles/notebook-editor.md").read_text(encoding="utf-8")
+    information = (ROOT / "hermes/profiles/info-interaction-officer.md").read_text(encoding="utf-8")
+    if "notebook" not in notebook.lower() or "Information" not in information:
+        failures.append("Hermes-owned Profile prompts are incomplete")
 
     if failures:
         for failure in failures:
             print(f"FAIL {failure}")
         return 1
 
-    print("PASS runtime ownership: Hermes, Automation, Hands, Substrate and module images are separated; infra/ is retired")
+    print("PASS runtime ownership: Hermes owns its dependency closure; Core is provider-neutral; infra/ is retired")
     return 0
 
 

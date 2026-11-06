@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import yaml
 from hermes.reported import EvidenceOutbox
 from hermes.mcp_client import MCPClient, MCPError
-from hermes.mock_runtime import ROOT, render, source_manifest
+from hermes.mock_runtime import ROOT, DIRECT_DEPENDENCIES, render, source_manifest
 from hermes.instances.cron import jobs
 from hermes.instances.cron.domain import CronInvalid
 from hermes.resident_sender import report
@@ -38,13 +38,14 @@ def expected(box, provider="hermes-mock-test"):
 class SeparationTests(unittest.TestCase):
     def test_render_isolated(self):
         payload = render()
-        self.assertEqual(len(payload["services"]), 8)
+        self.assertEqual(len(payload["services"]), 13)
         for name, service in payload["services"].items():
-            self.assertIn("hermes-mock/", service["image"])
+            if name not in DIRECT_DEPENDENCIES:
+                self.assertIn("hermes-mock/", service["image"])
             self.assertNotIn("container_name", service)
             self.assertEqual(service["networks"], ["mock"])
             self.assertTrue(all("oc_app" not in str(v) and "storage:" not in str(v) and
-                                "contexture" not in str(v) for v in service["volumes"]))
+                                "contexture" not in str(v) for v in service.get("volumes", [])))
             self.assertNotIn("oc-app", service.get("depends_on", {}))
 
     def test_core_not_required(self):

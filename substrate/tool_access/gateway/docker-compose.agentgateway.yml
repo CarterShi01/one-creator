@@ -6,8 +6,8 @@
 # 起(带 2 路测试后端,冒烟):
 #   docker compose -f substrate/tool_access/gateway/docker-compose.agentgateway.yml --profile test up -d
 # 冒烟验证:
-#   docker run --rm --network one-creator_oc-runtime-net --entrypoint /opt/hermes/.venv/bin/python \
-#     -v "$PWD/substrate/tool_access/gateway/smoketest_client.py:/c.py:ro" one-creator/hermes-agent:cc /c.py
+#   docker run --rm --network one-creator_oc-runtime-net --entrypoint python \
+#     -v "$PWD/substrate/tool_access/gateway/smoketest_client.py:/c.py:ro" one-creator/oc-app:0119 /c.py
 services:
   agentgateway:
     image: ghcr.io/agentgateway/agentgateway@sha256:c3ce7b75da90fef70239befcc1c3adc05152d7b9dd21fcb8351178026a2c4381
@@ -53,20 +53,20 @@ services:
 
   # ── 测试 2 路(--profile test)。生产时删掉,config.yaml 的 targets 换成真叶子。 ──
   agw-test-alpha:
-    image: one-creator/hermes-agent:cc
+    image: one-creator/oc-app:0119
     container_name: oc-agw-test-alpha
     profiles: [test]
-    entrypoint: ["/opt/hermes/.venv/bin/python", "/testsrv.py"]
+    entrypoint: ["python", "/testsrv.py"]
     environment: { SRV_TAG: alpha, SRV_PORT: "9000" }
     volumes: [ ./testsrv.py:/testsrv.py:ro ]
     networks: [oc-runtime-net]
     restart: unless-stopped
 
   agw-test-beta:
-    image: one-creator/hermes-agent:cc
+    image: one-creator/oc-app:0119
     container_name: oc-agw-test-beta
     profiles: [test]
-    entrypoint: ["/opt/hermes/.venv/bin/python", "/testsrv.py"]
+    entrypoint: ["python", "/testsrv.py"]
     environment: { SRV_TAG: beta, SRV_PORT: "9000" }
     volumes: [ ./testsrv.py:/testsrv.py:ro ]
     networks: [oc-runtime-net]

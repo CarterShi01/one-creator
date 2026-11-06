@@ -35,8 +35,9 @@ OcApplicationRuntime
 channels 同时交给 MCP 与 Human HTTP。两面看到的是同一组 Module API 实例，
 因此不存在“HTTP 写完但 MCP 还持有另一套内存状态”的对象图分叉。
 
-组合根只挂载 OC App 当前稳定的产品 facade。`hands/`、`hermes/`、`substrate/`、`storage/` 与 `ops/`
-分别保存执行面、常驻 Agent、共享底座、custody 与环境实现；它们不会因顶层目录存在而自动成为同名 Role。
+组合根只挂载 OC App 当前稳定的产品 facade。`hands/`、`substrate/`、`storage/` 与 `ops/`
+分别保存执行适配、共享底座、custody 与环境实现；仓库共置的外部 Agent 软件包不参与组合根，也不会因
+顶层目录存在而自动成为同名 Role。
 OC App 可以编译 `HandsRole` 和 Infrastructure facade，但具体 application/adapter 只在 bootstrap wiring
 处注入。owner-local `runtime.yaml` 不参与 Capability 编译。Architecture/Brain 使用独立的
 `compile_disclosure_application`，不进入 Runtime 组合根，也不持有 Channels 或执行 Binding。

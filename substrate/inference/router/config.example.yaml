@@ -2,17 +2,17 @@
 # cp 到 router/config.yaml(已 gitignore,放真实 key);本文件不含密钥,可入库。
 # Schema 已对照 router-for-me/CLIProxyAPI v7.1.39 核实。
 #
-# 可选路（webui 聊天框下拉可逐对话选;kanban 默认用 hermes-home/config.yaml 的 model.default):
+# 可选路（外部 Agent 自行选择；OC Core 不持有模型凭据或默认模型）:
 #   tc-code(腾讯)/ gpt-4o(OpenAI)/ brain-model(Anthropic 计量 sonnet)= API key 计费
 #   oauth-opus-4-6 / oauth-opus-4-8 = ❌ 已停用:2026-06-15 政策封堵订阅 OAuth token 当 API 后端,无法再实现
-# 所有 provider 凭证都在 router;大脑(hermes-home/.env)保持干净(env 消毒)。
+# 所有 provider 凭证都在 router；OC Core 环境保持干净。
 
 host: "0.0.0.0"          # 容器内监听;对外只在 compose 映射到 127.0.0.1
 port: 8317
 auth-dir: "/root/.cli-proxy-api"   # = ./router/auths(OAuth 凭证持久化)
 debug: false
 
-# 客户端鉴权:大脑发来的 Bearer key,必须 == hermes-home/config.yaml 的 model.api_key。
+# 客户端鉴权：调用方携带独立 Bearer key；不要复用 OC Core 凭据。
 api-keys:
   - "local-router-key"
 

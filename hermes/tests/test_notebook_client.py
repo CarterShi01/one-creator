@@ -36,9 +36,9 @@ class NotebookClientTest(TestCase):
         self.assertEqual(result["session_id"], "oc_notebook_" + "a" * 32)
         self.assertEqual(body["source"], "oc-notebook-cockpit")
         self.assertEqual(body["toolsets"], ["oc-app"])
-        self.assertIn("team/notebook-editor", body["instructions"])
+        self.assertIn("公开 OC `notebook` Role", body["instructions"])
         self.assertIn("`notebook`", body["instructions"])
-        self.assertIn("Never probe a local /notebook path", body["instructions"])
+        self.assertIn("Never probe a local Vault path", body["instructions"])
 
     def test_session_inventory_cannot_cross_instance(self):
         opener = _Opener([_Response(b'{"data":[{"id":"oc_notebook_a"},{"id":"oc_cockpit_b"}]}')])

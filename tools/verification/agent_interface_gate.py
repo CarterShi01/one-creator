@@ -38,7 +38,7 @@ def materialized_python_sources() -> list[str]:
 def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
-        # The 13 real-browser journeys are deliberately serial and include
+        # The real-browser journey suite is deliberately serial and includes
         # long-running Resident, Prefect, and Project Resource workflows. A
         # clean full run now exceeds 30 minutes, so the stage budget must cover
         # the suite instead of terminating the final journey mid-cleanup.
@@ -47,6 +47,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-architecture", [py, "tools/architecture/check_oc_app_architecture.py"], 60),
         ("oc-app-contracts", [py, "tools/architecture/check_oc_app_contracts.py"], 180),
         ("vertical-ownership", [py, "tools/architecture/check_vertical_ownership.py"], 60),
+        ("external-agent-core-exit", [py, "tools/verification/check_external_agent_core_exit.py"], 60),
         # This stage starts one isolated interpreter per owner-module contract.
         # A clean local run is currently ~200 seconds; retain isolation and
         # budget for slower CI hosts instead of misclassifying timeout as a
@@ -79,8 +80,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
         ("source-reconciliation-contract", [py, "-m", "oc_app.tests.check_reconciliation_contract"], 180),
         ("source-reconciliation-saga", [py, "-m", "oc_app.tests.check_reconciliation_saga"], 180),
-        ("oc-app-resident-assistant", [py, "-m", "oc_app.tests.check_assistant_domain"], 180),
-        ("oc-app-resident-assistant-http", [py, "-m", "oc_app.tests.check_assistant_http"], 180),
         ("single-facade-host", [py, "-m", "oc_app.tests.check_single_facade_host"], 180),
         ("public-gateway-surface", [py, "-m", "oc_app.tests.check_public_surface"], 60),
         ("account-credentials", [py, "-m", "oc_app.tests.check_account_credentials"], 180),

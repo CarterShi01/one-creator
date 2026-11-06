@@ -21,7 +21,7 @@ owns: [human-http]
 | Hands | Task Session list/get/start/attach/release |
 | Goal / Project / Intent | 方向、项目、绑定与规范图 |
 | Memory / Notebook / Desk | 按 owner scope 的知识和文件操作 |
-| Team / Resident / Schedule | 人类治理；Resident Provider/Automation/Run/Connection；Schedule 作为 Hermes 兼容面保留 |
+| Team / Agent State / Schedule | 人类治理；Provider/Automation/Run/Connection；Schedule 发布受治理触发意图 |
 | Operations / Storage / Audit | 声明诊断、健康与收据 |
 | Message | principal-scoped list/detail/read/snooze/acknowledge；不提供通用 publish |
 | Account / Authorization | `/self`、`/access`、成员邀请/状态、Tenant role、Capability 与 Project Membership 管理 |

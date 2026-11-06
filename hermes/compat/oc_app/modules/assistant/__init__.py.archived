@@ -1,0 +1,6 @@
+"""Non-executable retired OC-side assistant proxy source."""
+
+from .api import AssistantAPI
+from .application import AssistantActor, ResidentAssistantApplication
+
+__all__ = ["AssistantAPI", "AssistantActor", "ResidentAssistantApplication"]

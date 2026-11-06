@@ -6,22 +6,21 @@ owner fragments reference that same existing network. Generate artifacts with
 the Operations generator, not manual projection edits; undeclared service
 networks fail compilation (both list and mapping attachment syntax).
 
-The legacy `one-creator_hermes-net` is not deleted or migrated by core apply.
-Keep it and the old containers/volumes for independent-owner rollback. Core must
-not use orphan removal, volume removal, or legacy Hermes teardown. Any old
+Legacy external-Agent networks are not deleted or migrated by core apply.
+Keep old containers/volumes for independent-owner rollback. Core must
+not use orphan removal, volume removal, or external-Agent teardown. Any old
 deployment cutover is an explicit independent-owner action, not an automatic
 core post-apply hook. L3 bridge listeners still depend on the host's configured
 bridge address; validate host routing before deployment of a new network.
 
 Default core projects are `one-creator`, `agentgateway`, `windows-bridges`, and
-`openviking`; optional features are only `happy-relay` and `l3-bridges`. Hermes
-locks remain discoverable for compatibility, but core source/build selection
-does not acquire or build them. Legacy Notebook/Information provisioning fails
-closed without reading or rewriting the host environment.
+`openviking`; optional features are only `happy-relay` and `l3-bridges`. External Agent
+source locks, builds and provisioning are not Core inputs. Legacy Notebook/Information
+provisioning fails closed without reading or rewriting the host environment.
 
 # Operations — 系统运行与交付面
 
-`ops/` 负责把 `oc_app`、`hands`、`hermes`、`substrate`、`storage` 与 `cockpit` 各 owner 的运行声明
+`ops/` 负责把 `oc_app`、`hands`、`substrate`、`storage` 与 `cockpit` 各 Core owner 的运行声明
 装配到具体宿主，并提供统一部署、观测和恢复入口。它是 conductor，不是这些组件的 owner。
 
 ## 只负责四件事
@@ -50,11 +49,11 @@ ops/
 ```
 
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
-恢复合同。OC App、Work Automation、Hands、Hermes 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
+恢复合同。OC App、Work Automation、Hands 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
-Hermes 的 Conversation、Team、Notebook、Information 与 Cron 运行态由独立 mock owner 管理，
-不参与 core 项目、image build、选装 feature 或 post-apply。历史身份、Home 和容器保留，不自动清理。
-core 不再向 Cron Hermes 安装任务或迁移 conversation jobs；旧迁移入口 fail closed。
+外部 Agent 的 Conversation、Team、Notebook、Information 与 scheduler 运行态由对应软件包管理，
+不参与 Core 项目、image build、选装 feature 或 post-apply。历史身份、Home 和容器保留，不自动清理。
+Core 不向外部 Agent 安装任务或迁移 conversation jobs；旧迁移入口 fail closed。
 核心机的显式宿主任务仍通过 host-cron 管理，数据灾备保持独立审批合同。
 
 ## 操作入口
@@ -159,5 +158,5 @@ run 永不自动停/起全栈，回执要求人工恢复写者；run ID 不是�
 host-cron 只新增显式 opt-in 的已发布 run **verify-only** 行；未配置不安装数据备份 cron，
 不把每晚定时运行等同于停写窗口审批。细节与配置见 [恢复合同](recovery/README.md)。
 
-详细分阶段计划见
-[`docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md`](../docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md)。
+Hermes 外部 Agent 包的独立部署与回滚入口见 [`hermes/docs/deployment.md`](../hermes/docs/deployment.md)；
+该入口不属于 Core apply。

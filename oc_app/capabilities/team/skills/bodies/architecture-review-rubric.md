@@ -4,7 +4,7 @@ description: 当 architect 角色要评审一个设计/选型/接口契约(自�
 version: 1.0.0
 license: MIT
 metadata:
-  hermes:
+  oc:
     tags: [architecture, design-review, adr, reversibility, glue-only]
 ---
 
@@ -27,7 +27,7 @@ architect 评审设计/选型/契约的**结构化 rubric**。把 OC 架构信�
 5. **复杂度预算**:这复杂度**值吗**?有没有更简单的解?自研的部分证明了"找不到现成件"吗?(接维度 8)
 6. **可观测性**:出事看得见吗(日志/指标/健康探针)?failure 是显式的还是静默的?
 7. **一致性**:和现有架构/约定/`docs/design/` 现状一致吗?引入新范式有没有理由(还是该复用既有)?
-8. **glue-only(OC 总纲)**:能用开源/原生(Hermes/CC/社区)就别自研;"自研一个模块"的冲动先停下找现成件——选型走 PoC 不走 PPT(拿真实样例调用/截图定,不靠宣传页)。
+8. **glue-only(OC 总纲)**:能用开源/Agent 原生/社区实现就别自研;"自研一个模块"的冲动先停下找现成件——选型走 PoC 不走 PPT(拿真实样例调用/截图定,不靠宣传页)。
 9. **收敛产 ADR**:评审结论 → `write-adr-from-decision` 出 ADR(MADR + AgDR frontmatter),ADR 的"为什么"挂产品锚点(`prd_ref`),并回链看板卡;现状变化同步 `write-design-doc`。
 
 ## 纪律
