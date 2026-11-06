@@ -2,7 +2,7 @@
 doc: design
 title: "Hand 安装、升级与卸载"
 status: current
-summary: "一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。"
+summary: "同一个 OC 应用承接下载、建立/加入和账户入口；内部复用可重复的 Client/Hand 安装事务，无界面 bootstrap 保留为高级入口。"
 canon_ref: delivery
 last_reconciled: "2026-11-06"
 owns: [hand-installation]
@@ -13,6 +13,12 @@ owns: [hand-installation]
 新增的 [OC 桌面开发预览](../../../desktop/README.md) 把“在这里建立 OC / 加入已有 OC”整合为同一产品入口，
 内部继续调用本文的 Client、设备授权与 Host 生命周期。它不是要求用户在桌面应用之外再安装第二款
 “机器助手”产品。现行生产无界面接入路径保留；桌面签名、真实安装与平台验收尚不能由模拟测试代替。
+
+桌面优先入口见[产品流程](../../briefs/oc-desktop-first-entry-product-design.md)：
+官网直接下载 → 打开同一个 OC → 建立或加入 → 按需在系统浏览器确认账户 → 回到应用。
+账户、方案与组件设置由客户端打开同一个低权限 `/account` 页面；浏览器保留恢复入口，
+旧 `/console`、`/app` 仅兼容跳转。Workspace 的 `/cockpit` 及业务深链接不变。
+账户登录、机器接入、Agent 注册与受管执行是四个独立授权面；退出账户不停止机器或撤销 Agent。
 
 术语索引：[Contexture](../glossary.md#contexture)。
 

@@ -1,11 +1,14 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { resolve } from "node:path";
+import { desktopDownloads } from "./scripts/desktop-downloads.mjs";
 
-function inlineWebsiteStyles(base) {
+function inlineWebsiteStyles() {
+  let base;
   return {
     name: "contextoctopus-inline-website-styles",
     apply: "build",
     enforce: "post",
+    configResolved(config) { base = config.base; },
     generateBundle(_options, bundle) {
       const styles = Object.entries(bundle).filter(
         ([fileName, output]) => output.type === "asset" && fileName.endsWith(".css"),
@@ -39,15 +42,38 @@ function inlineWebsiteStyles(base) {
   };
 }
 
-export default defineConfig(() => {
-  const base = process.env.VITE_BASE_PATH || "/";
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, import.meta.dirname, ""), ...process.env };
+  if (env.OC_DOWNLOADS_REQUIRED !== undefined && !["0", "1"].includes(env.OC_DOWNLOADS_REQUIRED)) {
+    throw new Error("OC_DOWNLOADS_REQUIRED must be 0 or 1");
+  }
+  const base = env.VITE_BASE_PATH || "/";
   if (base !== "./" && (!base.startsWith("/") || !base.endsWith("/"))) {
     throw new Error('VITE_BASE_PATH must be "./" or start and end with /');
+  }
+  const socialImage = new URL(env.VITE_SOCIAL_IMAGE_URL || "https://contextoctopus.com/social-card.png");
+  if (socialImage.protocol !== "https:" || socialImage.username || socialImage.password) {
+    throw new Error("VITE_SOCIAL_IMAGE_URL must be a public HTTPS URL without credentials");
   }
 
   return {
     base,
-    plugins: [inlineWebsiteStyles(base)],
+    plugins: [
+      {
+        name: "oc-public-social-card",
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html) => html.replaceAll("%VITE_SOCIAL_IMAGE_URL%",
+            socialImage.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;")),
+        },
+      },
+      desktopDownloads({
+        artifactDirectory: env.OC_DOWNLOAD_ARTIFACT_DIR
+          ? resolve(import.meta.dirname, env.OC_DOWNLOAD_ARTIFACT_DIR) : undefined,
+        required: env.OC_DOWNLOADS_REQUIRED === "1",
+      }),
+      inlineWebsiteStyles(),
+    ],
     build: {
       modulePreload: { polyfill: false },
       sourcemap: true,

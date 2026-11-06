@@ -89,8 +89,10 @@ curl --fail --silent --show-error --location --max-time 20 https://contextoctopu
 curl --fail --silent --show-error --location --max-time 20 https://www.contextoctopus.com/ >/dev/null
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/start >/dev/null
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/privacy.html >/dev/null
-app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/console)"
+app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/account)"
+native_auth="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/desktop-auth)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://contextoctopus.com/?v=map&kind=projects')"
 grep -Fq 'name="oc-build-revision"' <<<"$app"
+grep -Fq 'name="oc-build-revision"' <<<"$native_auth"
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 printf 'edge smoke passed: https://contextoctopus.com/\n'

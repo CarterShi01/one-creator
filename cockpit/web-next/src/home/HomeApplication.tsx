@@ -10,7 +10,7 @@ import type {
   HomeView,
 } from "@oc/contract/home";
 import { admissionApi, homeApi, homeQueries } from "@/query";
-import { CONSOLE_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE } from "@/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE } from "@/platform/product-entry";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
 import { BrandMark } from "@/ui/primitives";
 
@@ -33,7 +33,7 @@ const placementCopy: Readonly<Record<HomePlacement, {
   recommended_cloud: {
     ordinal: "02",
     title: "New cloud server",
-    description: "Create an always-on Workspace with a supported cloud provider.",
+    description: "Run the same OC on a supported server. Resident Agents can keep working when your laptop is closed.",
     note: "You own the cloud account and bill",
     badge: "Always on",
     bestFor: "Remote access · persistent Agents",
@@ -78,7 +78,7 @@ const workspaceStatusCopy: Readonly<Record<HomeInstanceView["status"], {
     heading: PRODUCT_PROMISE,
     signal: "Ready",
     note: "Healthy",
-    summary: "Your official Console found the private Workspace linked to this account. Working data stays there.",
+    summary: "This OC is linked to your account. Projects and Agent history stay in its private Workspace.",
   },
   offline: {
     action: "Try Workspace",
@@ -86,7 +86,7 @@ const workspaceStatusCopy: Readonly<Record<HomeInstanceView["status"], {
     heading: "Your Workspace may still be reachable.",
     signal: "Offline",
     note: "No recent health signal",
-    summary: "Console cannot see a current health signal. This does not mean your private working data is lost.",
+    summary: "No recent health signal. This does not mean your private working data is lost.",
   },
   needs_attention: {
     action: "Review Workspace",
@@ -94,7 +94,7 @@ const workspaceStatusCopy: Readonly<Record<HomeInstanceView["status"], {
     heading: "Your Workspace needs attention.",
     signal: "Needs attention",
     note: "Open the private recovery surface",
-    summary: "Open the private Workspace to review the issue without sending working data to Console.",
+    summary: "Open the private Workspace to review the issue. Working data stays private.",
   },
 };
 
@@ -104,9 +104,9 @@ function ProductHeader({ home }: {
   const primary = home.instances.find((instance) => instance.id === home.primary_instance_id)
     ?? home.instances[0] ?? null;
   return <header className="co-home-header">
-    <a className="co-home-brand" href={CONSOLE_HOME_PATH} aria-label={`${PRODUCT_NAME} Console home`} title="Console home">
+    <a className="co-home-brand" href={ACCOUNT_HOME_PATH} aria-label={`${PRODUCT_NAME} Account settings`} title="Account settings">
       <BrandMark />
-      <span><strong>{PRODUCT_NAME}</strong><small>Console</small></span>
+      <span><strong>{PRODUCT_NAME}</strong><small>Account</small></span>
     </a>
     <p className="co-home-promise">{PRODUCT_PROMISE}</p>
     {primary ? <a className="co-home-workspace-link" href={`/api/home/cockpits/${encodeURIComponent(primary.id)}/open`} title="Open your private work surface">Workspace</a> : null}
@@ -121,8 +121,8 @@ function CustodyStrip() {
   return <aside className="co-custody-strip" aria-label="Data custody boundary">
     <span>PRIVATE BY DESIGN</span>
     <div>
-      <strong>Console knows the account</strong>
-      <p>Placement, plan, backups, versions, and migration.</p>
+      <strong>Account settings know the connection</strong>
+      <p>Identity, linked OC installations, plan, and enabled components.</p>
     </div>
     <i aria-hidden="true">→</i>
     <div>
@@ -134,6 +134,7 @@ function CustodyStrip() {
 }
 
 function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string | null }) {
+  const nativeSurface = new URLSearchParams(window.location.search).get("surface") === "desktop";
   const entry = useMemo(() => {
     const current = new URL(window.location.href);
     const error = current.searchParams.get("auth_error");
@@ -146,9 +147,6 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
         : `/api/auth/start?return_to=${encodeURIComponent(`${current.pathname}${current.search}${current.hash}`)}`,
     };
   }, [serverLoginUrl]);
-  useEffect(() => {
-    if (!entry.error && entry.loginUrl) window.location.replace(entry.loginUrl);
-  }, [entry]);
   const copy = entry.error === "cancelled"
     ? {
         title: "Sign-in was cancelled.",
@@ -167,10 +165,11 @@ function OfficialAdmission({ serverLoginUrl }: { readonly serverLoginUrl: string
     <section>
       <span>CONTEXTOCTOPUS / ACCOUNT</span>
       <BrandMark className="co-home-admission__mark" />
-      <h1>{entry.error ? copy.title : entry.loginUrl ? "Taking you to secure sign-in…" : "Account sign-in is unavailable."}</h1>
-      <p>Use Google or your email to sign in or create an account. One account connects this Console to every private Workspace you own.</p>
-      {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : entry.loginUrl ? <p role="status">Redirecting to our identity provider.</p> : <p role="alert">The official identity provider is not configured.</p>}
-      {entry.loginUrl ? <a href={entry.loginUrl}>Continue securely</a> : <a href="/">Return to product site</a>}
+      <h1>{entry.error ? copy.title : nativeSurface ? "Sign in from your OC app." : "Your account. Your OC."}</h1>
+      <p>{nativeSurface ? "Return to the app to sign in securely in your system browser. Your private Workspace remains independent of this account session." : "Use Google or your email to sign in or create an account. Download and open OC first; sign in when you need to connect your account."}</p>
+      {entry.error ? <p className="co-home-admission__error" role="alert">{copy.detail}</p> : !entry.loginUrl && !nativeSurface ? <p role="alert">The official identity provider is not configured.</p> : null}
+      {nativeSurface ? <a href="contextoctopus://account">Return to OC app</a> : entry.loginUrl ? <a href={entry.loginUrl}>Continue securely</a> : null}
+      <a href="/#downloads">Download OC</a>
     </section>
   </main>;
 }
@@ -205,7 +204,7 @@ function ClaimReview({ home, code, onFinished }: {
           <p>Review the machine you just installed. Connecting shares identity, plan, and health status—not your working data.</p>
         </div>
         {preview.isPending ? <div className="co-claim-status" role="status"><strong>Checking proof of possession…</strong><p>Verifying the one-time code and Workspace key.</p></div>
-          : preview.isError ? <div className="co-claim-status" role="alert"><strong>This claim is not available.</strong><p>{preview.error.message}</p><button type="button" onClick={onFinished}>Return to Console</button></div>
+          : preview.isError ? <div className="co-claim-status" role="alert"><strong>This claim is not available.</strong><p>{preview.error.message}</p><button type="button" onClick={onFinished}>Return to Account</button></div>
             : <div className="co-claim-confirm">
               <span>REVIEW BEFORE CONNECTING</span>
               <dl>
@@ -261,7 +260,7 @@ function PlacementDecision({ onBack }: { readonly onBack?: (() => void) | undefi
   }, []);
   const choose = (placement: HomePlacement) => {
     const target = new URL(window.location.href);
-    target.searchParams.set("intent", "create-cockpit");
+    target.searchParams.set("advanced", "server");
     target.searchParams.set("placement", placement);
     window.history.pushState({ contextOctopusSetup: placement }, "", `${target.pathname}${target.search}`);
     setSelected(placement);
@@ -279,15 +278,15 @@ function PlacementDecision({ onBack }: { readonly onBack?: (() => void) | undefi
     <header className="co-home-onboarding__intro">
       <div>
         <span>SET UP YOUR WORKSPACE</span>
-        <h1 id="placement-title">Where should your Workspace run?</h1>
+        <h1 id="placement-title">Advanced server installation.</h1>
       </div>
       <p>Your Workspace stores the actual work. Pick a location you control—you can add another one later.</p>
     </header>
     <div className="co-placement-grid">
-      {(Object.keys(placementCopy) as HomePlacement[]).map((placement) => {
+      {(["recommended_cloud", "existing_server"] as const).map((placement) => {
         const copy = placementCopy[placement];
         const offer = offers.data?.options.find((candidate) => candidate.placement === placement);
-        return <article key={placement} className={placement === "local" ? "co-placement-card co-placement-card--recommended" : "co-placement-card"}>
+        return <article key={placement} className="co-placement-card">
           <div className="co-placement-card__icon" data-placement={placement} aria-hidden="true"><i /><i /><i /></div>
           <span>{copy.badge}</span>
           <h2>{copy.title}</h2>
@@ -300,7 +299,7 @@ function PlacementDecision({ onBack }: { readonly onBack?: (() => void) | undefi
       })}
     </div>
     {onBack ? <button className="co-placement-back" type="button" onClick={onBack}>Back to Your Workspace</button> : null}
-    <p className="co-home-decision__gate" role="status"><strong>Same private product, wherever it runs.</strong> Your plan and components do not change with placement.</p>
+    <p className="co-home-decision__gate" role="status"><strong>For a personal computer, install the OC app.</strong> These existing unattended server installers are an advanced option, not a second product.</p>
     {offers.isError ? <p className="co-upgrade-error" role="alert">Installation options could not be reached. Check your connection and try again.</p> : null}
   </section>;
 }
@@ -357,7 +356,7 @@ function InstallationGuide({ option, onBack }: {
         {option.command ? <pre className="co-installation-command"><code>{option.command}</code></pre> : null}
         {option.status === "available" && option.command ? <button className="co-installation-primary" type="button" onClick={() => void copyCommand()}>{copyState === "copied" ? "Copied—run it in your terminal" : "Copy install command"}</button> : null}
         {option.status === "available" && option.action_url ? <a className="co-installation-primary" href={option.action_url} rel="noreferrer">Open cloud provider <span aria-hidden="true">↗</span></a> : null}
-        <p className="co-installation-feedback" aria-live="polite">{copyState === "copied" ? "Command copied. Return here from the secure link shown by the installer." : copyState === "failed" ? "Copy was blocked. Select the command above and copy it manually." : "No cloud password, provider token, or working data passes through Console."}</p>
+        <p className="co-installation-feedback" aria-live="polite">{copyState === "copied" ? "Command copied. Return here from the secure link shown by the installer." : copyState === "failed" ? "Copy was blocked. Select the command above and copy it manually." : "No cloud password, provider token, or working data passes through Account settings."}</p>
       </aside>
     </div>
   </section>;
@@ -400,7 +399,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
       targetPlanId: plan.id,
       catalogVersion,
       idempotencyKey: crypto.randomUUID(),
-      returnTo: CONSOLE_HOME_PATH,
+      returnTo: ACCOUNT_HOME_PATH,
     }),
     onSuccess: setCheckout,
   });
@@ -464,7 +463,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
         <ol className="co-upgrade-progress" aria-label="Upgrade progress">
           <li data-complete="true">Purchased</li><li data-complete="true">Activated</li><li data-complete="true">Ready</li>
         </ol>
-        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Console</button>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Account</button>
       </div> : activationPhase === "activating" ? <div className="co-upgrade-result" role="status">
         <strong aria-hidden="true">↻</strong>
         <h2 id="upgrade-title">Personal Pro is purchased.</h2>
@@ -472,7 +471,7 @@ function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
         <ol className="co-upgrade-progress" aria-label="Upgrade progress">
           <li data-complete="true">Purchased</li><li data-current="true">Activating</li><li>Ready</li>
         </ol>
-        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Console</button>
+        <button className="co-upgrade-primary" type="button" onClick={onClose}>Return to Account</button>
       </div> : <>
         <div className="co-upgrade-copy">
           <span>{checkout ? "FINAL CONFIRMATION" : "ONE WORKSPACE · ONE PLAN"}</span>
@@ -581,11 +580,10 @@ function ComponentsSheet({ instance, catalog, onClose }: {
   </dialog>;
 }
 
-function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit }: {
+function InstallationSettings({ instance, catalog, billingEnabled = false }: {
   readonly instance: HomeInstanceView;
   readonly catalog: HomeCatalogView | undefined;
   readonly billingEnabled?: boolean;
-  readonly onAddCockpit?: () => void;
 }) {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [componentsOpen, setComponentsOpen] = useState(false);
@@ -593,17 +591,16 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
     catalog?.components.find((component) => component.id === id)?.name ?? id
   ));
   const status = workspaceStatusCopy[instance.status];
-  const ready = instance.status === "ready";
   const cockpitEntry = `/api/home/cockpits/${encodeURIComponent(instance.id)}/open`;
   return <>
-    <section className="co-console-hero" aria-labelledby="ready-title">
-      <div className="co-console-hero__copy">
-        <span>YOUR PRIVATE WORKSPACE</span>
-        <h1 id="ready-title">{ready ? `${instance.name} is ready.` : status.heading}</h1>
+    <section className="co-account-installation" aria-labelledby="installation-name">
+      <div>
+        <span>SELECTED OC</span>
+        <h2 id="installation-name">{instance.name}</h2>
         <p>{status.summary}</p>
         <div className="co-home-actions">
           <a className="co-home-primary-action" href={cockpitEntry}>{status.action} <span aria-hidden="true">→</span></a>
-          {onAddCockpit ? <button type="button" onClick={onAddCockpit}>Add another</button> : null}
+          <a href="contextoctopus://open">Open OC app</a>
         </div>
       </div>
       <aside className="co-console-signal" data-state={instance.status}>
@@ -626,7 +623,7 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
       </article>
       <article>
         <span>COMPONENTS</span><h2>{components.length} enabled</h2>
-        <p>{components.join(" · ")}</p><button type="button" onClick={() => setComponentsOpen(true)}>Manage components</button>
+        <p>{components.join(" · ")}</p><button type="button" onClick={() => setComponentsOpen(true)} disabled={!catalog}>Manage components</button>
       </article>
     </section>
     {upgradeOpen ? <UpgradeSheet
@@ -639,60 +636,70 @@ function ReadyInstance({ instance, catalog, billingEnabled = false, onAddCockpit
   </>;
 }
 
-function HomeBody({ home, catalog }: {
+function HomeBody({ home, catalog, catalogError, retryCatalog }: {
   readonly home: HomeView;
   readonly catalog: HomeCatalogView | undefined;
+  readonly catalogError: Error | null;
+  readonly retryCatalog: () => void;
 }) {
   const primary = home.instances.find((instance) => instance.id === home.primary_instance_id)
     ?? home.instances[0] ?? null;
-  const [creatingCockpit, setCreatingCockpit] = useState(
-    () => new URLSearchParams(window.location.search).get("intent") === "create-cockpit",
-  );
-  useEffect(() => {
-    const reflectLocation = () => setCreatingCockpit(
-      new URLSearchParams(window.location.search).get("intent") === "create-cockpit",
-    );
-    window.addEventListener("popstate", reflectLocation);
-    return () => window.removeEventListener("popstate", reflectLocation);
-  }, []);
-  const showCockpits = () => {
-    if (window.history.state?.contextOctopusConsoleView === "create-cockpit") {
-      window.history.back();
-      return;
-    }
-    window.history.replaceState(null, "", CONSOLE_HOME_PATH);
-    setCreatingCockpit(false);
-  };
-  const startCockpit = () => {
-    window.history.pushState(
-      { contextOctopusConsoleView: "create-cockpit" },
-      "",
-      `${CONSOLE_HOME_PATH}?intent=create-cockpit`,
-    );
-    setCreatingCockpit(true);
-  };
+  const [selectedId, setSelectedId] = useState(primary?.id);
+  const selected = home.instances.find((instance) => instance.id === selectedId) ?? primary;
+  const advanced = new URLSearchParams(window.location.search).get("advanced") === "server";
   return <div className="co-home-frame">
-    <a className="co-home-skip" href="#co-home-main">Skip to your Workspaces</a>
+    <a className="co-home-skip" href="#co-home-main">Skip to account settings</a>
     <ProductHeader home={home} />
     <main id="co-home-main">
-      {creatingCockpit || !primary
-        ? <PlacementDecision onBack={primary ? showCockpits : undefined} />
-        : <ReadyInstance
-            instance={primary}
-            catalog={catalog}
-            billingEnabled={home.billing_mode === "preview"}
-            onAddCockpit={startCockpit}
-          />}
+      <header className="co-account-heading">
+        <div><span>YOUR OC / YOUR ACCOUNT</span><h1>Account &amp; settings</h1>
+          <p>One place for your identity, linked OC installations, and plan. Your work stays in Workspace.</p></div>
+        <a href="contextoctopus://account">Open in OC app <span aria-hidden="true">↗</span></a>
+      </header>
+      {advanced ? <PlacementDecision onBack={() => window.location.assign(ACCOUNT_HOME_PATH)} /> : <div className="co-account-layout">
+        <aside className="co-account-profile">
+          <span>ACCOUNT</span>
+          <h2>{home.account.display_name || home.account.email}</h2>
+          <p>{home.account.email}</p>
+          <hr />
+          <span>YOUR OC INSTALLATIONS</span>
+          {home.instances.length ? <ul aria-label="Your OC installations">{home.instances.map((instance) => <li key={instance.id}>
+            <button type="button" aria-pressed={selected?.id === instance.id} onClick={() => setSelectedId(instance.id)}>
+              <strong>{instance.name}</strong><small>{workspaceStatusCopy[instance.status].signal} · {planName(catalog, instance.plan_id)}</small>
+            </button>
+          </li>)}</ul> : <p>No OC linked yet. Start in the app, then confirm ownership here when prompted.</p>}
+          <a href="/#downloads">Download OC</a>
+          <p className="co-account-boundary">Each entry is a separate OC, not another machine in the same network. Signing in does not connect machines or grant Agent execution.</p>
+        </aside>
+        <section className="co-account-content" aria-label="OC settings">
+          {catalogError ? <div className="co-account-notice" role="alert">
+            <strong>Plan and component settings could not be loaded.</strong>
+            <p>{catalogError.message} Your private Workspace is not affected.</p>
+            <button type="button" onClick={retryCatalog}>Retry settings</button>
+          </div> : null}
+          {selected ? <InstallationSettings key={selected.id} instance={selected} catalog={catalog} billingEnabled={home.billing_mode === "preview"} />
+            : <section className="co-account-start">
+              <span>START WITH THE APP</span>
+              <h2>One app. Your OC.</h2>
+              <p>Download OC, open it, then choose where to begin. No terminal or browser port to find.</p>
+              <ol>
+                <li><strong>Download and open OC</strong><p>The same app for Windows and Mac.</p></li>
+                <li><strong>Start here or join your OC</strong><p>Start one Brain, or connect to its reachable address. Never a silent second copy.</p></li>
+                <li><strong>Connect Agents when you are ready</strong><p>Each machine and its execution permissions are approved separately.</p></li>
+              </ol>
+              <a className="co-home-primary-action" href="/#downloads">Download OC <span aria-hidden="true">↓</span></a>
+              <a href="contextoctopus://open">Already installed? Open OC</a>
+            </section>}
+          <details className="co-account-advanced"><summary>Advanced: unattended server installation</summary>
+            <p>The same OC can run on a server you control. Keep the desktop app as your entry point; supported command-line installation remains available for headless environments.</p>
+            <a href={`${ACCOUNT_HOME_PATH}?advanced=server`}>Review server installation options</a>
+          </details>
+          <p className="co-account-billing-note">Local use starts free. {home.billing_mode === "preview" ? "Plan upgrades are a preview: no card, subscription, or charge." : "Plan availability is shown for the selected OC."}</p>
+        </section>
+      </div>}
       <CustodyStrip />
-      {!creatingCockpit && home.instances.length > 1 ? <section className="co-other-instances" aria-labelledby="other-instances-title">
-        <span>OTHER WORKSPACES</span><h2 id="other-instances-title">Continue elsewhere</h2>
-        <ul>{home.instances.filter((instance) => instance.id !== primary?.id).map((instance) => <li key={instance.id}>
-          <div><strong>{instance.name}</strong><small>{placementCopy[instance.placement].title} · {workspaceStatusCopy[instance.status].signal}</small></div>
-          <a href={instance.cockpit_path} rel="noreferrer">{workspaceStatusCopy[instance.status].compactAction} <span aria-hidden="true">→</span></a>
-        </li>)}</ul>
-      </section> : null}
     </main>
-    <footer className="co-home-footer"><span>ContextOctopus Console</span><a href="/handbook/">Handbook</a><a href="/privacy.html">Privacy</a></footer>
+    <footer className="co-home-footer"><span>ContextOctopus · Account settings</span><a href="/handbook/">Handbook</a><a href="/privacy.html">Privacy</a></footer>
   </div>;
 }
 
@@ -700,14 +707,14 @@ export function HomeApplication() {
   const [pendingClaim, setPendingClaim] = useState(pendingClaimCode);
   const session = useQuery(homeQueries.current());
   const catalog = useQuery(homeQueries.catalog());
-  useEffect(() => { document.title = `Console · ${PRODUCT_NAME}`; }, []);
+  useEffect(() => { document.title = `Account · ${PRODUCT_NAME}`; }, []);
 
-  if (session.isPending) return <main className="co-home-recovery" aria-busy="true"><span>CONTEXTOCTOPUS / CONSOLE</span><h1>Opening your Console…</h1><p>Checking your account and private Workspaces.</p></main>;
-  if (session.isError) return <main className="co-home-recovery"><span>CONSOLE / CONNECTION</span><h1>Console could not be reached.</h1><p>{session.error.message}</p><button type="button" onClick={() => void session.refetch()}>Try again</button></main>;
+  if (session.isPending) return <main className="co-home-recovery" aria-busy="true"><span>CONTEXTOCTOPUS / ACCOUNT</span><h1>Opening account settings…</h1><p>Checking your account and linked OC installations.</p></main>;
+  if (session.isError) return <main className="co-home-recovery"><span>ACCOUNT / CONNECTION</span><h1>Account settings could not be reached.</h1><p>{session.error.message}</p><p>Your private Workspace remains independent of this account connection.</p><button type="button" onClick={() => void session.refetch()}>Try again</button></main>;
   if (session.data.kind === "anonymous") return <OfficialAdmission serverLoginUrl={session.data.loginUrl} />;
   if (pendingClaim) return <ClaimReview home={session.data.home} code={pendingClaim} onFinished={() => {
     try { sessionStorage.removeItem("contextoctopus.pendingClaim"); } catch { /* storage is optional */ }
     setPendingClaim(null);
   }} />;
-  return <HomeBody home={session.data.home} catalog={catalog.data} />;
+  return <HomeBody home={session.data.home} catalog={catalog.data} catalogError={catalog.error} retryCatalog={() => void catalog.refetch()} />;
 }

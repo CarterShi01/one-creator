@@ -1,6 +1,6 @@
 import { BrandMark } from "@/ui/primitives";
 import { NavigationIcon } from "@/ui/enterprise";
-import { CONSOLE_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "@/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "@/platform/product-entry";
 import { AccountMenu } from "./AccountMenu";
 import "./system-top-bar.css";
 
@@ -20,7 +20,7 @@ export function SystemTopBar({ navigationExpanded, online, accountEmail, account
     <button className="oc-system-top-bar__navigation-toggle" type="button" aria-label={navigationExpanded ? "收起业务导航" : "展开业务导航"} aria-expanded={navigationExpanded} onClick={onToggleNavigation}><NavigationIcon name="menu" /></button>
     <p className="oc-system-top-bar__promise">{PRODUCT_PROMISE}</p>
     <div className="oc-system-top-bar__status" data-online={online || undefined}><NavigationIcon name="online" /><span>{online ? "已连接" : "离线"}</span></div>
-    <a className="oc-system-top-bar__console" href={CONSOLE_HOME_PATH} title="Manage installations, backups, versions, and plans">Console</a>
-    <AccountMenu email={accountEmail || accountName} managementHref={CONSOLE_HOME_PATH} managementLabel="Open Console" handbookHref={handbookHref} onLogout={onLogout} />
+    <a className="oc-system-top-bar__console" href="contextoctopus://open" title="Continue in the installed OC application">Open OC app</a>
+    <AccountMenu email={accountEmail || accountName} managementHref={ACCOUNT_HOME_PATH} managementLabel="Account & settings" handbookHref={handbookHref} onLogout={onLogout} />
   </header>;
 }

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "product": "OC",
+  "version": "0.1.0",
+  "channel": "dev-preview",
+  "label": "DEV PREVIEW",
+  "releaseNotes": [
+    "One OC application: establish on this computer or join an existing OC.",
+    "Unsigned developer preview. Not a stable release; operating-system security warnings are expected.",
+    "Account sign-in, private Workspace access, and permission to execute are separate steps."
+  ],
+  "artifacts": [
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "filename": "OC-0.1.0-win-x64.exe",
+      "size": 122547040,
+      "sha256": "1703d9964b89a40636d8908760f2bb08e8c5fb1aa2e82d38f15729a3f4368610",
+      "contentType": "application/vnd.microsoft.portable-executable",
+      "signing": "unsigned"
+    },
+    {
+      "platform": "macos",
+      "arch": "arm64",
+      "filename": "OC-0.1.0-mac-arm64.dmg",
+      "size": 135524587,
+      "sha256": "ec60e8e788da1829196ac05ea176da122b6568d5ceddedbaae8fc454ee606a29",
+      "contentType": "application/x-apple-diskimage",
+      "signing": "unsigned"
+    },
+    {
+      "platform": "macos",
+      "arch": "x64",
+      "filename": "OC-0.1.0-mac-x64.dmg",
+      "size": 140147571,
+      "sha256": "1f94e7ef10af90b3acf52943a3efc6a369e220b6e560c88506aad1fbce1a922d",
+      "contentType": "application/x-apple-diskimage",
+      "signing": "unsigned"
+    }
+  ]
+}

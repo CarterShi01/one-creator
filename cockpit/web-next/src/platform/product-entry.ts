@@ -1,6 +1,7 @@
 export const PRODUCT_NAME = "ContextOctopus";
 export const PRODUCT_PROMISE = "Keep the work. Change the agent.";
 export const PRODUCT_MARK = "CO";
-export const CONSOLE_HOME_PATH = "/console";
+export const PRODUCT_WEBSITE_URL = "https://contextoctopus.com";
+export const ACCOUNT_HOME_PATH = "/account";
 export const WORKSPACE_NAME = "Workspace";
 export const WORKSPACE_HOME_PATH = "/cockpit";

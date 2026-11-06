@@ -4,7 +4,9 @@ body { margin: 0; }
 .shell { min-height: 100vh; display: grid; grid-template-columns: minmax(270px, 36%) 1fr; }
 .intro { padding: 48px 36px; background: linear-gradient(160deg, #152b36, #122027 60%, #141e29); border-right: 1px solid #2d3f4a; display: flex; flex-direction: column; align-items: flex-start; }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: 2px; margin-bottom: 65px; }
-.mark { background: #8ce2bf; color: #10251c; padding: 11px 8px; border-radius: 12px; font-size: 19px; font-weight: 800; letter-spacing: -1px; }
+.mark { width: 44px; height: 44px; flex-shrink: 0; padding: 4px; fill: none; stroke: #98dde2; stroke-width: 1.6; stroke-linecap: round; }
+.mark-core { fill: #087985; }
+.mark-pulse { fill: #ff6652; stroke: #ff6652; }
 .eyebrow { color: #83bcae; font-size: 11px; font-weight: 700; letter-spacing: 1.8px; }
 h1 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.45; letter-spacing: -.8px; margin: 12px 0; }
 p { color: #acbdcc; line-height: 1.8; margin: 10px 0 18px; font-size: 14px; }
@@ -12,6 +14,12 @@ p { color: #acbdcc; line-height: 1.8; margin: 10px 0 18px; font-size: 14px; }
 .principles li { display: flex; align-items: center; gap: 13px; margin: 19px 0; }
 .principles span { color: #7dbaaa; font-size: 11px; border: 1px solid #34574e; border-radius: 50%; padding: 7px; }
 .local-note { margin-top: auto; padding-top: 40px; font-size: 12px; color: #92aab6; line-height: 1.9; }
+.account-card { width: 100%; margin-top: 28px; padding-top: 24px; border-top: 1px solid #34505b; }
+.account-card h2 { font-size: 17px; overflow-wrap: anywhere; }
+.account-card p { margin: 8px 0 14px; font-size: 12px; overflow-wrap: anywhere; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-actions button { padding: 9px 12px; font-size: 12px; }
+#account-feedback[data-error="true"] { color: #f0c5bf; }
 main { padding: 42px clamp(24px, 4vw, 58px); min-width: 0; }
 .heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
 h2 { font-size: 24px; margin: 15px 0 6px; }

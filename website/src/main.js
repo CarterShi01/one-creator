@@ -1,157 +1,85 @@
-const config = {
-  primaryLabel: import.meta.env.VITE_PRIMARY_LABEL || "Get started",
-  primaryUrl: import.meta.env.VITE_PRIMARY_URL || "/console?intent=create-cockpit",
-  consoleUrl: import.meta.env.VITE_CONSOLE_URL || "/console",
-  canonicalUrl: import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com",
-};
+import { platformHint, renderDownloads } from "./download-view.js";
+import { wireInstanceForm } from "./workspace-url.js";
+import release from "../downloads/release.json";
 
-function configureLink(selector, href) {
-  document.querySelectorAll(selector).forEach((link) => {
-    link.href = href;
-    link.removeAttribute("target");
-    link.removeAttribute("rel");
-  });
-}
-
-configureLink("[data-primary-link]", config.primaryUrl);
-configureLink("[data-console-link]", config.consoleUrl);
-
-document.querySelectorAll("[data-primary-label]").forEach((label) => {
-  label.textContent = config.primaryLabel;
-});
-document.querySelector("[data-canonical]").href = `${config.canonicalUrl.replace(/\/$/, "")}/`;
+const canonicalUrl = import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com";
+document.querySelector("[data-canonical]").href = `${canonicalUrl.replace(/\/$/, "")}/`;
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
+document.querySelector("[data-platform-hint]").textContent =
+  platformHint(navigator.userAgentData?.platform || navigator.platform, navigator.userAgent);
 
 async function reflectAccountState() {
   try {
-    const sessionResponse = await fetch("/api/me", {
-      credentials: "same-origin",
-      headers: { accept: "application/json" },
-    });
-    if (!sessionResponse.ok) return;
-    const session = await sessionResponse.json();
-    if (session.authed !== true) return;
-
-    const response = await fetch("/api/home", {
-      credentials: "same-origin",
-      headers: { accept: "application/json" },
-    });
+    const response = await fetch("/api/me", { credentials: "same-origin", headers: { accept: "application/json" } });
     if (!response.ok) return;
-    const home = await response.json();
-    document.querySelectorAll("[data-signed-out-link]").forEach((link) => {
-      link.hidden = true;
-    });
-    document.querySelectorAll("[data-account-menu], [data-console-account-link]").forEach((element) => {
-      element.hidden = false;
-    });
-    document.querySelectorAll("[data-console-link]").forEach((link) => {
-      link.textContent = "Console";
-    });
-    const accountEmail = home.account?.email || "Account";
-    document.querySelectorAll("[data-account-name]").forEach((label) => {
-      label.textContent = accountEmail;
-    });
-    document.querySelectorAll("[data-account-meta]").forEach((label) => {
-      label.textContent = "Account";
-    });
-    document.querySelectorAll("[data-account-email]").forEach((label) => {
-      label.textContent = accountEmail;
-    });
-    document.querySelectorAll("[data-account-summary]").forEach((summary) => {
-      summary.setAttribute("aria-label", `${accountEmail} account menu`);
-    });
-    document.querySelectorAll("[data-account-avatar]").forEach((avatar) => {
-      avatar.textContent = accountEmail.trim().slice(0, 1).toUpperCase() || "A";
-    });
-    document.querySelectorAll("[data-account-note]").forEach((note) => {
-      note.textContent = `Signed in as ${accountEmail}. Continue in Console.`;
-    });
-
-    const instances = Array.isArray(home.instances) ? home.instances : [];
-    const primary = instances.find((instance) => instance.id === home.primary_instance_id)
-      ?? instances[0] ?? null;
-    const primaryUrl = primary ? config.consoleUrl : config.primaryUrl;
-    const primaryLabel = primary ? "Open Console" : "Set up Workspace";
-    configureLink("[data-primary-link]", primaryUrl);
-    document.querySelectorAll("[data-primary-label]").forEach((label) => {
-      label.textContent = primaryLabel;
+    const session = await response.json();
+    if (session.authed !== true) return;
+    // Account status is secondary. It never changes or hides the download actions.
+    document.querySelectorAll("[data-account-label]").forEach((label) => {
+      label.textContent = "My account";
     });
   } catch {
-    // The public website remains useful while account status is unavailable.
+    // Download and direct Workspace access do not depend on official account availability.
+  }
+}
+
+async function refreshDownloads() {
+  const status = document.querySelector("[data-download-status]");
+  try {
+    const response = await fetch("/downloads/catalog.json", { credentials: "omit", cache: "no-store",
+      headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("Catalog unavailable");
+    const catalog = await response.json();
+    if (catalog.schemaVersion !== release.schemaVersion || catalog.product !== release.product || catalog.version !== release.version ||
+        catalog.channel !== release.channel || catalog.label !== release.label ||
+        !Array.isArray(catalog.artifacts) || catalog.artifacts.length !== 3 ||
+        catalog.artifacts.some((artifact, index) => Object.entries(release.artifacts[index]).some(([key, value]) => artifact[key] !== value) ||
+          typeof artifact.available !== "boolean" ||
+          (artifact.available ? artifact.url !== `/downloads/oc/${catalog.version}/${artifact.filename}` :
+            artifact.url !== null || !["artifact-missing", "artifact-invalid"].includes(artifact.unavailableReason)))) {
+      throw new Error("Invalid release catalog");
+    }
+    document.querySelector("[data-download-grid]").innerHTML = renderDownloads(catalog);
+    const available = catalog.artifacts.filter((artifact) => artifact.available).length;
+    status.textContent = available === 3 ? "All three installers verified · direct downloads · no sign-in." :
+      available ? "Some installers are unavailable. Only verified files can be downloaded." :
+        "Installers are unavailable on this host. No download has been published.";
+  } catch {
+    document.querySelectorAll("[data-native-download]").forEach((link) => {
+      const notice = document.createElement("span");
+      notice.className = "download-unavailable";
+      notice.textContent = "Download unavailable";
+      link.replaceWith(notice);
+    });
+    status.textContent = "Cannot verify the public release catalog. Downloads are unavailable; please try again later.";
   }
 }
 
 void reflectAccountState();
+void refreshDownloads();
+wireInstanceForm(document);
 
-const header = document.querySelector("[data-header]");
 const nav = document.querySelector("[data-nav]");
 const navToggle = document.querySelector("[data-nav-toggle]");
-const accountMenu = document.querySelector("[data-account-menu]");
-const accountMenuButton = document.querySelector("[data-account-summary]");
-const accountPopover = document.querySelector("[data-account-popover]");
-
-function closeAccountMenu({ restoreFocus = false } = {}) {
-  if (!accountPopover || !accountMenuButton) return;
-  accountPopover.hidden = true;
-  accountMenuButton.setAttribute("aria-expanded", "false");
-  if (restoreFocus) accountMenuButton.focus();
-}
-
-accountMenuButton?.addEventListener("click", () => {
-  const open = accountMenuButton.getAttribute("aria-expanded") === "true";
-  accountMenuButton.setAttribute("aria-expanded", String(!open));
-  accountPopover.hidden = open;
-});
-
-function closeNavigation() {
+function closeNavigation({ restoreFocus = false } = {}) {
+  const wasOpen = navToggle.getAttribute("aria-expanded") === "true";
   navToggle.setAttribute("aria-expanded", "false");
   navToggle.setAttribute("aria-label", "Open navigation");
   nav.dataset.open = "false";
+  if (restoreFocus && wasOpen) navToggle.focus();
 }
-
 navToggle.addEventListener("click", () => {
   const open = navToggle.getAttribute("aria-expanded") === "true";
   navToggle.setAttribute("aria-expanded", String(!open));
   navToggle.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
   nav.dataset.open = String(!open);
 });
-
 nav.addEventListener("click", (event) => {
   if (event.target instanceof HTMLAnchorElement) closeNavigation();
 });
-
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    if (accountMenuButton?.getAttribute("aria-expanded") === "true") {
-      closeAccountMenu({ restoreFocus: true });
-      return;
-    }
-    closeNavigation();
-    navToggle.focus();
-  }
+  if (event.key === "Escape") closeNavigation({ restoreFocus: true });
 });
-
 document.addEventListener("pointerdown", (event) => {
-  if (accountMenuButton?.getAttribute("aria-expanded") === "true" && !accountMenu?.contains(event.target)) {
-    closeAccountMenu();
-  }
+  if (!nav.contains(event.target) && !navToggle.contains(event.target)) closeNavigation();
 });
-
-const onScroll = () => header.toggleAttribute("data-scrolled", window.scrollY > 18);
-onScroll();
-window.addEventListener("scroll", onScroll, { passive: true });
-
-const agents = [...document.querySelectorAll("[data-agent]")];
-const activeAgent = document.querySelector("[data-active-agent]");
-
-function showAgent(index) {
-  agents.forEach((agent, current) => {
-    const selected = current === index;
-    agent.classList.toggle("is-active", selected);
-    agent.setAttribute("aria-pressed", String(selected));
-    agent.querySelector("small").textContent = selected ? "Working" : "Ready";
-  });
-  activeAgent.textContent = agents[index].dataset.agent;
-}
-
-agents.forEach((agent, index) => agent.addEventListener("click", () => showAgent(index)));

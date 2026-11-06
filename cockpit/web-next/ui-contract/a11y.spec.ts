@@ -22,7 +22,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "official Console", path: "/console", readyText: "My private brain is ready." },
+    { name: "Account settings", path: "/account", readyText: "Account & settings" },
     { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
     { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
@@ -85,8 +85,8 @@ for (const viewport of [
   test(`${viewport.name} placement installation guide has no critical or serious axe violations`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await mockEmptyHome(page);
-    await page.goto("/console");
-    await page.getByRole("button", { name: "Choose This computer" }).click();
+    await page.goto("/account?advanced=server");
+    await page.getByRole("button", { name: "Choose Existing server" }).click();
     await expect(page.getByRole("heading", { name: "Install your private Workspace." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {
@@ -104,7 +104,7 @@ for (const viewport of [
   test(`${viewport.name} Component settings have no critical or serious axe violations`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto("/console");
-    await page.getByRole("button", { name: "Manage" }).click();
+    await page.getByRole("button", { name: "Manage components" }).click();
     await expect(page.getByRole("dialog", { name: "Keep only what you use." })).toBeVisible();
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => {

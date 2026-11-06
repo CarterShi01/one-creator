@@ -106,7 +106,7 @@ test("proof-of-possession claim binds one official Account and exchanges identit
     const keys = keyPair();
     const { challenge, claim } = register(context, keys);
     assert.match(claim.human_code, /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
-    assert.equal(claim.claim_path, `/console#claim=${claim.human_code}`);
+    assert.equal(claim.claim_path, `/account#claim=${claim.human_code}`);
     const disk = readFileSync(join(context.directory, "home-state.json"), "utf8");
     assert.equal(disk.includes(challenge.nonce), false);
     assert.equal(disk.includes(claim.claim_secret), false);
@@ -219,4 +219,3 @@ test("claim rejects wrong proof, wrong Account, replay, and expiry without leaki
     expired.close();
   }
 });
-

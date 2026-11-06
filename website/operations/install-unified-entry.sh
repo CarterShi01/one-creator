@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make the Website the public root while retaining Console, private Cockpit,
+# Make the Website the public root while retaining Account, private Workspace,
 # existing deep-link and API routes. Installation is exact-backup and fail-safe.
 set -euo pipefail
 
@@ -70,13 +70,15 @@ rollback_on_smoke_failure() {
 trap rollback_on_smoke_failure ERR
 
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
-app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/console)"
+app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)"
+native_auth="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/desktop-auth)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
 
 grep -Fq 'Keep the work.' <<<"$homepage"
 grep -Fq 'name="oc-build-revision"' <<<"$app"
+grep -Fq 'name="oc-build-revision"' <<<"$native_auth"
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
 ROLLBACK_REQUIRED=0
 trap - ERR
-printf 'unified entry smoke passed: https://oc.enjoyapier.cloud/ -> /console\n'
+printf 'unified entry smoke passed: public downloads + /account + /desktop-auth\n'

@@ -13,10 +13,12 @@ server {
     include /etc/nginx/oc-machine-routes.conf;
 
     # Account, Plan, Component and Instance management stay in official Home.
-    location = /console { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
-    location = /console/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
-    location = /app { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
-    location = /app/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
+    location = /account { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
+    location = /account/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
+    location = /console { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
+    location = /console/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
+    location = /app { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
+    location = /app/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }
 
     location /api/ {
         resolver 127.0.0.11 valid=10s ipv6=off;

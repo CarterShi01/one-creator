@@ -8,6 +8,14 @@ process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => { input += chunk; });
 process.stdin.on("end", () => {
   const request = JSON.parse(input);
+  if (request.action === "account-service") {
+    const origin = process.env.OC_DESKTOP_FIXTURE_OFFICIAL_ORIGIN;
+    process.stdout.write(JSON.stringify({ ok: true, result: origin
+      ? { available: true, officialOrigin: origin }
+      : { available: false, reason: "此开发预览未配置官方账户入口。私有 OC 仍可使用。" },
+    }));
+    return;
+  }
   if (request.action === "status" && process.env.OC_DESKTOP_FIXTURE_STATUS_FAIL === "1") {
     process.stdout.write("invalid backend result");
     process.exitCode = 1;

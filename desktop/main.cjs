@@ -1,10 +1,12 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, session } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { endpoint, externalUrl, request, trustedSender, productState } = require("./lib/policy.cjs");
 const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
+const { createAccountAuth } = require("./lib/account-auth.cjs");
+const { appLink } = require("./lib/app-link.cjs");
 
 const documentPath = path.join(__dirname, "ui", "index.html");
 const iconPath = path.join(__dirname, "assets", "oc.png");
@@ -15,6 +17,10 @@ if (data.custom) app.setPath("userData", path.join(data.root, "browser-profile")
 if (testMode && process.env.OC_DESKTOP_TEST_STATE) app.setPath("userData", process.env.OC_DESKTOP_TEST_STATE);
 let window;
 let workspace;
+let accountWindow;
+let accountAuth;
+let accountOrigin;
+let pendingAppLink = process.argv.find((argument) => argument.startsWith("contextoctopus:"));
 let tray;
 let busy = false;
 let quitting = false;
@@ -76,11 +82,16 @@ async function openWorkspace() {
     workspace.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     workspace.webContents.session.setPermissionCheckHandler(() => false);
     workspace.webContents.setWindowOpenHandler(({ url }) => {
-      void confirmExternal(url).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+      void openLink(url).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
       return { action: "deny" };
     });
     const guardNavigation = (event, url, _inPlace, isMainFrame = true) => {
       if (!isMainFrame) return;
+      if (url.startsWith("contextoctopus:")) {
+        event.preventDefault();
+        void handleAppLink(url).catch((error) => dialog.showErrorBox("无法打开 OC", error.message));
+        return;
+      }
       let target;
       try { target = externalUrl(url); }
       catch (error) {
@@ -104,7 +115,97 @@ async function openWorkspace() {
   }
   if (created) await workspace.loadURL(`${origin}/cockpit`);
   window.hide();
+  if (accountWindow && !accountWindow.isDestroyed()) accountWindow.hide();
   workspace.show();
+  return { opened: true };
+}
+
+async function getAccountAuth() {
+  if (accountAuth) return accountAuth;
+  const config = await invoke("account-service");
+  if (!config.available) throw new Error(config.reason || "当前安装包没有获批的官方账户入口。");
+  accountOrigin = endpoint(config.officialOrigin);
+  accountAuth = createAccountAuth({
+    officialOrigin: accountOrigin,
+    session: session.fromPartition("persist:oc-workspace"),
+    openBrowser: (url) => shell.openExternal(url),
+  });
+  return accountAuth;
+}
+
+async function openAccount() {
+  const auth = await getAccountAuth();
+  const state = await auth.getState();
+  if (state.phase !== "signed_in") {
+    showWindow();
+    const result = state.phase === "waiting" ? state : await auth.begin();
+    window.webContents.send("oc:account-state", result);
+    return result;
+  }
+  if (!accountWindow || accountWindow.isDestroyed()) {
+    let launchingWorkspace = false;
+    let privateOrigin = null;
+    accountWindow = new BrowserWindow({
+      width: 1280, height: 900, show: false, icon: iconPath, title: "OC · 账户与设置",
+      webPreferences: {
+        nodeIntegration: false, contextIsolation: true, sandbox: true,
+        partition: "persist:oc-workspace", webSecurity: true, allowRunningInsecureContent: false,
+      },
+    });
+    accountWindow.setMenuBarVisibility(false);
+    accountWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    accountWindow.webContents.session.setPermissionCheckHandler(() => false);
+    accountWindow.webContents.setWindowOpenHandler(({ url }) => {
+      void openLink(url).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+      return { action: "deny" };
+    });
+    const guard = (event, raw, _inPlace, isMainFrame = true) => {
+      if (!isMainFrame) return;
+      let target;
+      try { target = new URL(externalUrl(raw)); }
+      catch {
+        event.preventDefault();
+        void openLink(raw).catch((error) => dialog.showErrorBox("链接已阻止", error.message));
+        return;
+      }
+      if (target.origin === accountOrigin
+          && /^\/api\/home\/cockpits\/[^/]+\/open$/.test(target.pathname)) {
+        launchingWorkspace = true;
+      } else if (target.origin !== accountOrigin && launchingWorkspace) {
+        privateOrigin = target.origin;
+        launchingWorkspace = false;
+      }
+      if (target.origin !== accountOrigin && target.origin !== privateOrigin) {
+        event.preventDefault();
+        void confirmExternal(raw).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+      }
+    };
+    accountWindow.webContents.on("will-navigate", guard);
+    accountWindow.webContents.on("will-redirect", guard);
+    accountWindow.webContents.on("will-attach-webview", (event) => event.preventDefault());
+    accountWindow.webContents.on("did-fail-load", (_event, code, _description, _url, isMainFrame) => {
+      if (isMainFrame && code !== -3) dialog.showErrorBox("账户服务暂不可达", "你的私有 OC 和本机连接没有改变。可通过 OC 菜单返回本机运行窗口。");
+    });
+    accountWindow.on("close", (event) => { void closeWindow(event); });
+  }
+  await accountWindow.loadURL(`${accountOrigin}/account?surface=desktop`);
+  window.hide();
+  if (workspace && !workspace.isDestroyed()) workspace.hide();
+  accountWindow.show();
+  accountWindow.focus();
+  return state;
+}
+
+async function openLink(raw) {
+  if (typeof raw === "string" && raw.startsWith("contextoctopus:")) return handleAppLink(raw);
+  return confirmExternal(raw);
+}
+
+async function handleAppLink(raw) {
+  const action = appLink(raw);
+  if (!window || window.isDestroyed()) { pendingAppLink = raw; return; }
+  if (action === "account") return openAccount();
+  resumeWindow();
   return { opened: true };
 }
 
@@ -120,12 +221,18 @@ async function confirmExternal(raw) {
 
 function showWindow() {
   if (workspace && !workspace.isDestroyed()) workspace.hide();
+  if (accountWindow && !accountWindow.isDestroyed()) accountWindow.hide();
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
 }
 
 function resumeWindow() {
+  if (accountWindow && !accountWindow.isDestroyed() && accountWindow.isVisible()) {
+    if (accountWindow.isMinimized()) accountWindow.restore();
+    accountWindow.focus();
+    return;
+  }
   if (window.isVisible() || !workspace || workspace.isDestroyed()) {
     showWindow();
     return;
@@ -144,12 +251,14 @@ function background() {
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开 OC", click: resumeWindow },
       { label: "接入与本机运行", click: showWindow },
+      { label: "账户与设置", click: () => { void openAccount().catch((error) => dialog.showErrorBox("账户暂不可用", error.message)); } },
       { label: "退出 OC…", click: () => { showWindow(); window.close(); } },
     ]));
     tray.on("click", resumeWindow);
   }
   window.hide();
   if (workspace && !workspace.isDestroyed()) workspace.hide();
+  if (accountWindow && !accountWindow.isDestroyed()) accountWindow.hide();
 }
 
 async function closeWindow(event) {
@@ -209,7 +318,15 @@ async function closeWindow(event) {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => { if (window) resumeWindow(); });
+  app.on("second-instance", (_event, argv) => {
+    const link = argv.find((argument) => argument.startsWith("contextoctopus:"));
+    if (link) void handleAppLink(link).catch((error) => dialog.showErrorBox("无效的应用链接", error.message));
+    else if (window) resumeWindow();
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    void handleAppLink(url).catch((error) => dialog.showErrorBox("无效的应用链接", error.message));
+  });
   app.on("activate", () => { if (window) resumeWindow(); });
   app.on("before-quit", (event) => {
     if (!quitting && !testMode && window && !window.isDestroyed()) {
@@ -219,6 +336,7 @@ else {
     }
   });
   app.whenReady().then(() => {
+    if (app.isPackaged && !app.isDefaultProtocolClient("contextoctopus")) app.setAsDefaultProtocolClient("contextoctopus");
     window = new BrowserWindow({
       width: 1100, height: 850, minWidth: 760, minHeight: 640,
       title: "OC", icon: iconPath, backgroundColor: "#101720",
@@ -231,6 +349,7 @@ else {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: "OC", submenu: [
         { label: "打开接入窗口", click: showWindow },
+        { label: "账户与设置", click: () => { void openAccount().catch((error) => dialog.showErrorBox("账户暂不可用", error.message)); } },
         { label: "退出…", accelerator: "CmdOrCtrl+Q", click: () => window.close() },
       ] },
       { label: "编辑", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
@@ -252,6 +371,18 @@ else {
       return result;
     });
     ipcMain.handle("oc:workspace", async (event) => { authorize(event); return openWorkspace(); });
+    ipcMain.handle("oc:account", async (event, action) => {
+      authorize(event);
+      if (!["status", "signin", "open", "cancel", "logout"].includes(action)) throw new Error("不支持的账户操作。");
+      if (action === "open") return openAccount();
+      const auth = await getAccountAuth();
+      if (action === "status") return auth.getState();
+      if (action === "signin") return auth.begin();
+      if (action === "cancel") return auth.cancel();
+      const result = await auth.logout();
+      if (accountWindow && !accountWindow.isDestroyed()) accountWindow.destroy();
+      return result;
+    });
     ipcMain.handle("oc:external", async (event, value) => { authorize(event); return confirmExternal(value); });
     ipcMain.handle("oc:select-file", async (event, kind) => {
       authorize(event);
@@ -259,7 +390,14 @@ else {
       const selected = await dialog.showOpenDialog(window, { properties: ["openFile"] });
       return selected.canceled ? null : selected.filePaths[0];
     });
-    return window.loadFile(documentPath);
+    return window.loadFile(documentPath).then(async () => {
+      if (pendingAppLink) {
+        const link = pendingAppLink;
+        pendingAppLink = null;
+        try { await handleAppLink(link); }
+        catch (error) { dialog.showErrorBox("无法打开 OC", error.message); }
+      }
+    });
   }).catch((error) => {
     dialog.showErrorBox("OC 启动失败", error.message);
     quitting = true;

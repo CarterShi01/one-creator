@@ -11,6 +11,7 @@ import { CATALOG_VERSION, COMPONENT_IDS, DEFAULT_COMPONENTS } from "./catalog.js
 import { publicKeyThumbprint } from "./activation.js";
 import { HomeDomainError } from "./errors.js";
 import { normalizeCockpitLocation } from "./handoff.js";
+import { appendHomeSession } from "./session.js";
 import type {
   HomeRepository,
   OfficialAccountRecord,
@@ -107,7 +108,7 @@ export class HomeService {
     if (!Number.isSafeInteger(ttlSec) || ttlSec < 60 || ttlSec > 31 * 24 * 3600) {
       throw new Error("invalid official session lifetime");
     }
-    const token = `home1.${this.random(32).toString("base64url")}`;
+    let token = "";
     const now = timestamp(this.clock);
     let account: OfficialAccountRecord | null = null;
     this.repository.update((state) => {
@@ -137,12 +138,7 @@ export class HomeService {
         };
         state.accounts.push(account);
       }
-      state.sessions.push({
-        digest: digest(token),
-        accountId: account!.id,
-        createdAt: now,
-        expiresAt: new Date(this.clock() + ttlSec * 1_000).toISOString(),
-      });
+      token = appendHomeSession(state, account!.id, ttlSec, this.clock, this.random);
     });
     if (!account) throw new Error("official Account was not persisted");
     return { token, account: accountView(account) };
@@ -321,4 +317,3 @@ export class HomeService {
     };
   }
 }
-

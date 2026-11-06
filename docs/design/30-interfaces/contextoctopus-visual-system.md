@@ -2,9 +2,9 @@
 doc: design
 title: "ContextOctopus Visual System"
 status: current
-summary: "One brand language, two component systems, and three purpose-specific surfaces for Website, Console, and private Cockpit."
+summary: "One brand language for a download-first Website, the OC desktop app with Account settings, and private browser Workspace."
 canon_ref: interfaces
-last_reconciled: "2026-11-04"
+last_reconciled: "2026-11-06"
 owns: []
 ---
 
@@ -19,15 +19,16 @@ component library.
 
 ```text
 shared brand contract
-  ├── public Website kit       marketing, explanation, conversion
+  ├── public Website kit       explanation, direct Windows/Mac downloads
   └── product UI kit
-        ├── official Console   account, Plan, deployment, Cockpit links
+        ├── OC desktop app     installation, connection, local execution
+        │     └── Account      identity, Plan, components, ownership
         └── private Cockpit    projects, work, expert teams, Agent context
 ```
 
 The three surfaces share the mark, semantic color roles, product vocabulary,
 type roles, spacing rhythm, focus treatment, and the Context Trace signature.
-The Website keeps its dependency-free HTML/CSS components. Console and Cockpit
+The Website keeps its dependency-free HTML/CSS components. Account and Cockpit
 may share low-level React product primitives because they ship in the same Web
 application, but they do not share page layouts.
 
@@ -35,8 +36,10 @@ This boundary is deliberate:
 
 - Website must stay fast, independently deployable, and expressive enough to
   explain the product.
-- Console is a calm, low-density bridge between an Account and its private
-  Cockpits.
+- OC is one installed product. Its native host manages the local lifecycle;
+  an unprivileged Account view reuses official identity/Plan authorities.
+  `/account` is also a browser recovery fallback; `/console` and `/app` are
+  compatibility redirects, not separate product destinations.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 
@@ -104,37 +107,39 @@ behavior do not.
 ### 3.4 Shared identity asset
 
 The canonical mark has a central context node, eight outward paths, and one
-Pulse endpoint. Website may render it in open space; Console and Cockpit place
+Pulse endpoint. Website may render it in open space; Account and Cockpit place
 the same geometry in their product chrome. `CO` remains an accessible text
 fallback, not a competing logo.
 
 ## 4. Surface expression
 
-| Property | Website | Official Console | Private Cockpit |
+| Property | Website | OC app / Account settings | Private Cockpit |
 |---|---|---|---|
-| Primary job | understand and start | manage Account and Cockpit links | perform and inspect work |
+| Primary job | understand and download | establish/join OC; manage identity and settings | perform and inspect work |
 | Density | low, editorial | low–medium | high |
 | Dominant type | expressive display | product display | product UI/CJK |
-| Signature | Agent-to-record Trace | Account-to-Cockpit custody Trace | current route and live context Trace |
+| Signature | one app / one Brain Trace | Account-to-OC custody Trace | current route and live context Trace |
 | Pulse use | primary CTA and mark | mark or one activation moment | mark only; operations use semantic status colors |
 | Navigation | small public header | Account header and task actions | stable product shell and business tree |
 | Component ownership | Website kit | product UI kit | product UI kit + floorplans |
 
 The transition must feel like entering progressively deeper layers of the same
-product: public promise → official control plane → private work plane. It must
-not feel like three cloned pages, or three unrelated companies.
+product: download → open OC → establish or join → authorize → work.
+Account sign-in opens the system browser and returns to the native app; it
+never enables machine execution. Browser Workspace remains directly usable.
+It must not feel like several products, or require a Console detour.
 
 The exact promise `Keep the work. Change the agent.` is a cross-surface brand
-contract. Website uses it as the public thesis; Console repeats it as the ready
-Cockpit thesis. Dense Cockpit chrome does not repeat marketing copy, but uses
-the same mark, color roles and named `Console` transition. A brand mark always
+contract. Website uses it as the public thesis; Account uses it in restrained
+chrome. Dense Cockpit chrome uses the same mark, color roles and named
+`Account & settings` and `Open OC app` transitions. A brand mark always
 returns to the current surface home; it never hides a cross-surface transition.
 
 ## 5. Code boundary
 
 ### Reuse
 
-Console and Cockpit should reuse only stable product foundations:
+Account and Cockpit should reuse only stable product foundations:
 
 - brand mark and product name;
 - semantic tokens and focus behavior;
@@ -146,10 +151,10 @@ Console and Cockpit should reuse only stable product foundations:
 
 - Website hero, pricing, story, and marketing navigation components do not
   enter the product bundle.
-- Console placement, Plan, and Cockpit-link layouts do not become Cockpit
+- Account identity, Plan, and OC-installation layouts do not become Cockpit
   floorplans.
 - Cockpit tables, trees, boards, graph views, and runtime instruments do not
-  enter Website or Console merely to look consistent.
+  enter Website or Account merely to look consistent.
 - No package may depend on another surface's page CSS.
 
 The token contract may be represented in more than one independently shipped
@@ -171,8 +176,11 @@ CSS artifact, but automated verification must detect drift in the shared roles.
   application without turning the application into a marketing page.
 - [Tailscale's device Web interface](https://tailscale.com/docs/features/client/device-web-interface)
   coexists with its official Admin Console and is separately deployed on a
-  user's device, a useful precedent for ContextOctopus Console and private
-  Cockpit.
+  user's device, evidence for retaining private local operation independently
+  of official account availability, not for retaining a required OC Console.
+- [Codex authentication](https://developers.openai.com/codex/auth/) provides
+  the desktop/CLI-to-system-browser-to-client sign-in precedent. OC reuses its
+  own account authority, with explicit confirmation and a PKCE-bound return.
 
 These products are evidence for the boundary, not visual templates to copy.
 
@@ -180,9 +188,9 @@ These products are evidence for the boundary, not visual templates to copy.
 
 1. **Identity and foundation** — use one mark geometry; reconcile Canvas, Trace,
    Rule, and product font roles; preserve surface density.
-2. **Product primitives** — consolidate only repeated Console/Cockpit controls
+2. **Product primitives** — consolidate only repeated Account/Cockpit controls
    that have the same behavior and accessibility contract.
-3. **Context Trace** — make the Website handoff, Console custody boundary, and
+3. **Context Trace** — make the Website handoff, Account custody boundary, and
    Cockpit active-context treatment recognizable variants of one signature.
 4. **Drift gate** — verify shared color roles, mark geometry, focus visibility,
    narrow-screen layout, and reduced-motion behavior in CI.

@@ -43,13 +43,13 @@ MAX_RESPONSE = 256 * 1024
 SCHEMA = "oc.desktop-state/1"
 ACTIONS = frozenset({
     "status", "doctor", "create", "join", "start", "stop", "disconnect",
-    "connect-agent", "enable-execution", "disable-execution", "prepare-uninstall",
+    "connect-agent", "enable-execution", "disable-execution", "prepare-uninstall", "account-service",
 })
 PHASES = frozenset({
     "unconfigured", "ready", "offline", "stopped", "authorization-required", "error",
 })
 FIELDS = {
-    "status": set(), "doctor": set(), "start": set(), "stop": set(),
+    "status": set(), "doctor": set(), "start": set(), "stop": set(), "account-service": set(),
     "disable-execution": set(), "disconnect": {"confirm", "confirmed"},
     "prepare-uninstall": {"confirmed"},
     "enable-execution": {"confirm", "confirmed", "providerUrl", "machineRef"},
@@ -542,7 +542,7 @@ class Effects:
             return None
         parsed = urlsplit(url)
         origin = endpoint_origin(f"{parsed.scheme}://{parsed.netloc}")
-        if parsed.path != "/console" or parsed.query or not re.fullmatch(r"claim=[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", parsed.fragment):
+        if parsed.path not in {"/account", "/console"} or parsed.query or not re.fullmatch(r"claim=[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", parsed.fragment):
             fail("invalid_response", "Owner continuation URL did not match the existing safe claim contract.")
         return {"verificationUrl": origin + parsed.path + "#" + parsed.fragment,
                 "expiresAt": plan.get("expires_at")}
@@ -930,6 +930,21 @@ class Effects:
                                and k not in values and (not supplied or k not in sources)})
                 break
         return values
+
+    def account_service(self, instance_root):
+        origin = self._release_inputs({}).get("officialHome")
+        config_path = instance_root / "config" / "instance.json" if instance_root else None
+        if config_path and config_path.exists():
+            config = _json(_private_read(config_path, 1024 * 1024))
+            if not isinstance(config, dict) or not isinstance(config.get("environment"), dict):
+                fail("configuration_invalid", "The installed public account configuration is invalid.")
+            origin = config["environment"].get("OC_OFFICIAL_HOME_ORIGIN") or origin
+        if not origin:
+            return {"available": False, "reason": "This developer build has no approved official account origin. Configure a signed Personal release or use the existing browser account flow."}
+        normalized = endpoint_origin(origin)
+        if not normalized.startswith("https://"):
+            fail("official_home_invalid", "The official account service must be a public HTTPS origin.")
+        return {"available": True, "officialOrigin": normalized}
 
     @staticmethod
     def _cosign(values):
@@ -1381,6 +1396,8 @@ def _handle(action, inputs, root, effects):
         return _prepare_uninstall(state, root, effects)
     if action == "status":
         return _snapshot(state, effects)
+    if action == "account-service":
+        return effects.account_service(Path(state["instanceRoot"]) if state["mode"] == "create" else None)
     if action == "doctor":
         result = _snapshot(state, effects)
         if state["mode"] == "join":

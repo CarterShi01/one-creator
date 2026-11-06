@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 
@@ -6,7 +6,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, cockpitInstaller, cockpitReleaser, assetNames] = await Promise.all([
+const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, cockpitInstaller, cockpitReleaser, appNginx, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/start.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
@@ -21,6 +21,7 @@ const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, ed
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
   readFile(new URL("../cockpit/operations/install-cockpit-next-nginx.sh", root), "utf8"),
   readFile(new URL("../cockpit/release-remote.sh", root), "utf8"),
+  readFile(new URL("../cockpit/operations/oc-cockpit-next-app.conf", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
 ]);
 
@@ -40,33 +41,46 @@ assert(!index.includes('rel="stylesheet"'), "homepage retains a render-blocking 
 assert(!index.includes('rel="manifest"'), "public website competes with the Cockpit PWA manifest");
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
 assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
-assert(index.includes('href="/console"'), "homepage has no no-JavaScript Console sign-in action");
-assert(index.includes('href="/console?intent=create-cockpit"'), "homepage has no account-first get-started action");
-assert(index.includes('>Sign in</a>'), "homepage does not name the returning-user intent");
-assert(start.includes('href="/console"'), "legacy get-started document cannot reach Console sign in");
-assert(!index.includes('href="/cockpit"'), "public website bypasses Console and enters a private Cockpit directly");
-assert(start.includes('href="/cockpit"'), "legacy get-started document cannot reach the invited private Cockpit");
+assert(index.includes('href="/account"'), "homepage has no secondary browser Account fallback");
+assert(index.includes('href="#downloads"'), "homepage has no download-first primary action");
+assert(!index.includes('href="/console') && !index.includes("create-cockpit"), "homepage retains the retired Console placement funnel");
+assert(start.includes('href="/account"'), "legacy get-started document cannot reach Account recovery");
+assert(start.includes('href="/#downloads"'), "legacy get-started document cannot reach public downloads");
+assert(!index.includes('href="/cockpit"'), "public website guesses a private Workspace instead of asking for its endpoint");
 assert(start.includes('name="robots" content="noindex"'), "transactional get-started page is indexable");
 assert(start.includes('data-instance-form'), "get-started page cannot open an existing instance");
+assert(index.includes('data-instance-form'), "homepage cannot directly open an existing Workspace");
 assert(index.includes('<main id="main" tabindex="-1">'), "homepage skip link has no focusable target");
 assert(privacy.includes('id="main" class="legal-main shell" tabindex="-1"'), "privacy skip link has no focusable target");
-assert(index.includes('>Explore in Console'), "homepage Expert Teams story has no Console continuation");
+assert(index.includes("installed OC application"), "homepage has no recognizable installed OC window");
 assert(index.includes('href="/privacy.html"'), "homepage privacy link is not canonical");
 assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains a legacy absolute app action");
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
 const publicSessionIndex = homeScript.indexOf("/api/me");
-const protectedHomeIndex = homeScript.indexOf("/api/home");
 assert(publicSessionIndex >= 0, "homepage does not check its public login-state projection first");
 assert(homeScript.includes("authed"), "homepage ignores the public authenticated-state projection");
-assert(protectedHomeIndex > publicSessionIndex, "homepage can query protected Account state before public login state");
-assert(index.includes("data-account-menu"), "homepage has no authenticated Account menu");
-assert(index.includes("data-console-account-link"), "homepage has no authenticated Console handoff");
-assert(homeScript.includes("account menu"), "homepage Account affordance has no accessible identity name");
-assert(homeScript.includes("Open Console"), "homepage cannot continue an existing Account into Console");
-assert(homeScript.includes("Set up Workspace"), "homepage cannot continue an Account without a Workspace");
-assert(index.includes("You choose where Workspace runs"), "homepage does not explain the private deployment choice");
+assert(!homeScript.includes("/api/home"), "homepage fetches protected Account management unnecessarily");
+assert(index.includes("data-account-label"), "homepage has no secondary account-state label");
+assert(homeScript.includes("My account"), "homepage does not reflect authenticated account status");
+assert(!homeScript.includes("Open Console") && !homeScript.includes("Set up Workspace"), "authentication can replace the download CTA");
+assert(index.includes("No sign-in to download"), "homepage gates acquisition on an account");
+assert(index.includes("DEV PREVIEW") && index.includes("unsigned"), "homepage conceals preview or signature status");
+const catalog = JSON.parse(await readFile(new URL("dist/downloads/catalog.json", root), "utf8"));
+assert(catalog.schemaVersion === 1 && catalog.product === "OC" && catalog.channel === "dev-preview", "invalid public catalog identity");
+assert(catalog.artifacts.length === 3, "public catalog must name all three native platforms");
+for (const artifact of catalog.artifacts) {
+  assert(artifact.signing === "unsigned", "preview signature status is not explicit");
+  if (artifact.available) {
+    assert(artifact.url === `/downloads/oc/${catalog.version}/${artifact.filename}`, "native link is not a same-origin immutable file");
+    const { size } = await stat(new URL(`dist${artifact.url}`, root));
+    assert(size === artifact.size, "published native file has wrong size");
+    assert(index.includes(`href="${artifact.url}"`), "verified native installer has no no-JavaScript link");
+  } else {
+    assert(artifact.url === null && ["artifact-missing", "artifact-invalid"].includes(artifact.unavailableReason), "missing installer is advertised as available");
+  }
+}
 assert(!index.includes("mailto:"), "homepage advertises an unverified email route");
 assert(!index.includes("infinite"), "homepage includes an unpausable automatic animation");
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
@@ -79,9 +93,18 @@ assert(manifest.icons?.every((icon) => !icon.src.startsWith("/")), "website mani
 
 assert(nginx.includes("location = / {"), "unified edge does not own the exact public root");
 assert(nginx.includes("location = /app {"), "unified edge does not retire the legacy application route");
-assert(nginx.includes("return 308 /console$is_args$args;"), "legacy application route does not preserve query state into Console");
+assert(nginx.includes("return 308 /account$is_args$args;"), "legacy application route does not preserve query state into Account");
 assert(nginx.includes("location = /start {"), "unified edge does not own the legacy get-started route");
-assert(nginx.includes("return 308 /console?intent=create-cockpit;"), "legacy get-started route does not enter account-first Console setup");
+assert(nginx.includes('return 308 "/#downloads";'), "legacy get-started route does not enter public download guidance");
+assert(nginx.includes("location = /account {") && nginx.includes("location = /desktop-auth {"), "public edge does not route account/native approval to the application");
+assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "native-auth API no longer reaches the existing Panel authority");
+assert(!nginx.includes("location /api/native-auth/"), "website overrides the existing Panel API authority");
+assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
+for (const artifact of catalog.artifacts) {
+  const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
+  assert(nginx.includes(`location = ${url} {`) && nginx.includes(`alias /var/www/contextoctopus/current${url};`), "native installer has no exact static public route");
+  assert(nginx.includes(`filename="${artifact.filename}"`), "native download is not an attachment");
+}
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
@@ -94,10 +117,10 @@ assert(canonicalNginx.includes("include /etc/nginx/snippets/oc-cockpit-next-app.
 assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unified.conf;"), "canonical host does not include the public entry");
 assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the website/Cockpit asset collision");
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
-assert(edgeBootstrap.includes("https://contextoctopus.com/console"), "canonical bootstrap does not smoke the Console entry");
+assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("https://contextoctopus.com/desktop-auth"), "canonical bootstrap does not smoke Account and native sign-in");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
-assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), "service worker and unified edge disagree on application-root query keys");
+assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), `service worker and unified edge disagree on application-root query keys: ${edgeQueryKeys.filter((key) => !serviceWorker.includes(`"${key}"`)).join(", ")}`);
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("contextoctopus-unified.last-good.conf"), "installer does not snapshot the immediate last-known-good route snippet");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");

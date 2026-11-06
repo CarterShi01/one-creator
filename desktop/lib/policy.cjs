@@ -5,7 +5,7 @@ const { fileURLToPath } = require("node:url");
 const ACTIONS = new Set([
   "status", "doctor", "create", "join", "start", "stop", "disconnect",
   "connect-agent", "enable-execution", "disable-execution",
-  "prepare-uninstall",
+  "prepare-uninstall", "account-service",
 ]);
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

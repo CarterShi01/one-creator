@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-client";
-import { CONSOLE_HOME_PATH, PRODUCT_MARK } from "@/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_MARK, PRODUCT_WEBSITE_URL } from "@/platform/product-entry";
 import "./device-setup.css";
 
 const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude" } as const;
@@ -14,11 +14,16 @@ function requestFromLocation(): string {
 function SetupInstructions() {
   return <main className="oc-device-setup oc-device-setup--instructions">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={CONSOLE_HOME_PATH}>{PRODUCT_MARK}</a>
-      <header><span>连接开发机</span><h1>让当前 Agent 接入 OC</h1></header>
-      <p>回到已经安装并登录的 Pi、Codex 或 Claude，把下面这句话发给它。Agent 会安装 OC，并给你一个浏览器连接链接。</p>
-      <blockquote>请按照 https://oc.enjoyapier.cloud/setup 把当前 Agent 和这台机器接入 OC。</blockquote>
-      <p className="oc-device-setup__note">浏览器确认后，把页面显示的一次性验证码发回 Agent。不要把任何登录凭据发给 Agent。</p>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
+      <header><span>同一个 OC · 每台电脑各自授权</span><h1>把这台电脑接入 OC</h1></header>
+      <p>安装并打开 OC，选择「加入已有 OC」，填写这份 OC 可访问的地址。再在应用内选择本机 Agent；是否接受工作委托另行确认。</p>
+      <a className="oc-device-setup__login" href="contextoctopus://open">打开 OC 应用</a>
+      <p><a href={`${PRODUCT_WEBSITE_URL}/#downloads`}>还没安装？下载 Windows / Mac 版</a></p>
+      <details><summary>高级：通过现有 Agent 的命令行接入</summary>
+        <p>已经使用 OC CLI 的开发者仍可沿用设备授权流程。在当前 Agent 中执行以下指令：</p>
+        <blockquote>请按照 {window.location.origin}/setup 把当前 Agent 和这台机器接入 OC。</blockquote>
+        <p>核对浏览器请求后，把一次性验证码交回刚才的 Agent。不要分享账户密码或登录凭据。</p>
+      </details>
     </section>
   </main>;
 }
@@ -28,7 +33,7 @@ function ConnectionLogin() {
   const loginUrl = admissionApi.loginUrl(returnTo);
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={CONSOLE_HOME_PATH}>{PRODUCT_MARK}</a>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
       <header><span>连接开发机</span><h1>登录并继续</h1></header>
       <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱。Agent 不会接触你的登录凭据。</p>
       <a className="oc-device-setup__login" href={loginUrl}>登录并继续</a>
@@ -70,7 +75,7 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
 
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={CONSOLE_HOME_PATH}>{PRODUCT_MARK}</a>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
       {authorizationCode ? <>
         <header><span>连接已允许</span><h1>复制一次性验证码</h1></header>
         <p>把下面的验证码粘贴回刚才的 Agent。验证码只能使用一次。</p>

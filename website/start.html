@@ -6,86 +6,29 @@
     <meta name="theme-color" content="#f3f6f8" />
     <meta name="color-scheme" content="light" />
     <meta name="robots" content="noindex" />
-    <meta name="description" content="Choose where your private ContextOctopus Workspace will run." />
+    <meta name="description" content="Download the OC application or open an existing OC in your browser." />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
-    <title>Get started · ContextOctopus</title>
+    <title>Start with OC · ContextOctopus</title>
   </head>
-  <body class="entry-body">
-    <a class="skip-link" href="#main">Skip to setup</a>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="entry-header">
-      <a class="brand" href="/" aria-label="ContextOctopus home">
-        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-          <circle cx="20" cy="20" r="7.5" />
-          <path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9" />
-          <circle class="brand-signal" cx="32.2" cy="7.8" r="2" />
-        </svg>
-        <span>ContextOctopus</span>
-      </a>
-      <p>Already have access? <a href="/console">Sign in</a></p>
+      <a class="brand" href="/" aria-label="ContextOctopus home"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="7.5" /><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9" /><circle class="brand-signal" cx="32.2" cy="7.8" r="2" /></svg><span>ContextOctopus</span></a>
+      <a href="/account">Account &amp; recovery</a>
     </header>
-
-    <main id="main" class="entry-shell" tabindex="-1">
-      <aside class="entry-spine" aria-label="Setup progress">
-        <p class="utility-label">YOUR PRIVATE WORKSPACE</p>
-        <ol>
-          <li class="is-current"><span>1</span><div><strong>Choose a place</strong><small>Local or your cloud</small></div></li>
-          <li><span>2</span><div><strong>Install</strong><small>One signed release</small></div></li>
-          <li><span>3</span><div><strong>Claim as Owner</strong><small>Use the same identity</small></div></li>
-          <li><span>4</span><div><strong>Start working</strong><small>Land on Today</small></div></li>
-        </ol>
-        <p class="entry-privacy"><strong>Your work stays with you.</strong> ContextOctopus does not upload your projects, work, or expert knowledge to this website.</p>
-      </aside>
-
-      <section class="entry-main" aria-labelledby="entry-title">
-        <p class="eyebrow"><span aria-hidden="true"></span>Get started</p>
-        <h1 id="entry-title">Where should<br />ContextOctopus live?</h1>
-        <p class="entry-lede">Choose the machine that will hold your private work system. The product and data format stay the same whichever path you choose.</p>
-
-        <div class="placement-grid">
-          <article class="placement-card placement-card--recommended">
-            <div><span class="placement-icon" aria-hidden="true">⌂</span><span class="placement-badge">Recommended first</span></div>
-            <h2>This computer</h2>
-            <p>Best for trying ContextOctopus with agents already running on your Mac, Windows PC, or Linux machine.</p>
-            <dl><div><dt>Data</dt><dd>Stays here</dd></div><div><dt>Cost</dt><dd>Free</dd></div></dl>
-            <span class="placement-status">Personal installer · private preview</span>
-          </article>
-
-          <article class="placement-card">
-            <div><span class="placement-icon" aria-hidden="true">☁</span></div>
-            <h2>New cloud server</h2>
-            <p>Create a small, always-on server through a recommended provider. You pay the provider directly.</p>
-            <dl><div><dt>Data</dt><dd>Your cloud</dd></div><div><dt>Cost</dt><dd>Provider bill</dd></div></dl>
-            <span class="placement-status">One-click setup · coming next</span>
-          </article>
-
-          <article class="placement-card">
-            <div><span class="placement-icon" aria-hidden="true">↗</span></div>
-            <h2>Existing server</h2>
-            <p>Use a Linux server you already run for agents or other tools. ContextOctopus checks for conflicts first.</p>
-            <dl><div><dt>Data</dt><dd>Your server</dd></div><div><dt>Cost</dt><dd>No new host</dd></div></dl>
-            <a href="#open-instance">Open an installed Workspace<span aria-hidden="true">↓</span></a>
-          </article>
-        </div>
-
-        <section class="preview-callout" aria-labelledby="preview-title">
-          <div><p class="utility-label">AVAILABLE NOW</p><h2 id="preview-title">Joining the private preview?</h2><p>Sign in once, then review the Workspace and access prepared for you.</p></div>
-          <a class="button button-primary" href="/cockpit">Accept an invite<span aria-hidden="true">↗</span></a>
-        </section>
-
-        <section id="open-instance" class="instance-opener" aria-labelledby="instance-title">
-          <div><p class="utility-label">ALREADY INSTALLED</p><h2 id="instance-title">Open your Workspace</h2><p>Enter the address shown when installation completed. This page does not store the address.</p></div>
-          <form data-instance-form novalidate>
-            <label for="instance-url">Instance address</label>
-            <div><input id="instance-url" name="instance-url" type="url" inputmode="url" autocomplete="url" placeholder="https://octopus.example.com" required /><button type="submit">Continue</button></div>
-            <p class="instance-error" data-instance-error role="alert" hidden></p>
-          </form>
-        </section>
-
-        <p class="entry-note">The public Personal installer is not released yet. The choices above define the final flow without pretending an unavailable installation succeeded.</p>
+    <main id="main" class="entry-main" tabindex="-1">
+      <p class="eyebrow"><span aria-hidden="true"></span>One application. Your context.</p>
+      <h1 class="entry-title">Start with OC.</h1>
+      <p>Download the Windows or Mac application, then establish OC here or connect to an existing installation. No placement wizard or account is required to download.</p>
+      <div class="hero-actions"><a class="button button-primary" href="/#downloads">Download OC <span aria-hidden="true">↓</span></a><a class="text-link" href="/handbook/">Advanced server setup <span aria-hidden="true">↗</span></a></div>
+      <p>v0.1.0 · unsigned DEV PREVIEW · not a stable release.</p>
+      <section id="browser-access" class="browser-section" aria-labelledby="browser-title">
+        <div><h2 id="browser-title">Already have an OC?</h2><p>Enter its address to open the existing browser Workspace directly. We do not store the address. Your OC handles access.</p></div>
+        <form class="instance-form" data-instance-form novalidate><label for="instance-url">Your OC address</label><p id="instance-help">Use your installation's HTTPS origin, or localhost HTTP.</p><div class="instance-input-row"><input id="instance-url" name="instance-url" type="url" inputmode="url" autocomplete="url" placeholder="https://octopus.example.com" aria-describedby="instance-help instance-error" required /><button class="button button-primary" type="submit">Open Workspace <span aria-hidden="true">↗</span></button></div><p id="instance-error" class="instance-error" data-instance-error role="alert" hidden></p></form>
       </section>
+      <p>Uninstalled the application? <a class="text-link" href="/account">Account &amp; recovery ↗</a> remains available in your browser.</p>
     </main>
-
     <script type="module" src="/src/start.js"></script>
   </body>
 </html>

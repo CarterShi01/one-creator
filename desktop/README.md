@@ -5,7 +5,9 @@ Agent connection and authorized execution are capabilities, not separate apps.
 
 This directory implements the installed Windows/macOS host and a shared
 headless control facade. It reuses Deployment, Distribution and the existing
-Workspace. It does not replace Agent runtimes or modify Website/Console routes.
+Workspace. It does not replace Agent runtimes. The Website now starts with
+direct native downloads; `/account` is the canonical shared Account/settings
+view, while `/console` and `/app` remain compatibility redirects.
 
 ## Status and honest boundaries
 
@@ -34,6 +36,28 @@ Design and acceptance:
 - [Detailed design](../docs/briefs/oc-unified-desktop-design.md)
 - [Implementation and acceptance](../docs/briefs/oc-unified-desktop-implementation.md)
 - [Executed evidence and remaining release gates](../docs/evidence/2026-11-06-unified-oc-desktop.md)
+- [Desktop-first acquisition and account design](../docs/briefs/oc-desktop-first-entry-product-design.md)
+- [Phase 2 implementation](../docs/briefs/oc-desktop-first-entry-implementation.md)
+
+## Account and browser access
+
+The native account control opens the system browser, asks for explicit approval,
+and returns through a short-lived PKCE-bound loopback callback. The main process
+sets the official HttpOnly session cookie; neither tokens nor verifiers are
+available to the local UI. Account and Workspace share an unprivileged browser
+partition with host-only cookies so existing official-to-private SSO can reuse
+the account session. Neither remote view has native IPC or Node access.
+
+The account origin comes from approved bundled `officialHome` metadata or the
+existing local installation's public official-origin setting, never an Agent
+credential or an arbitrary remote page. Developer builds without this metadata
+show an explicit unavailable account state; an already usable private OC is not
+blocked. Account logout does not disconnect machines or stop authorized Agents.
+
+`contextoctopus://open` and `contextoctopus://account` open the installed app.
+All query parameters, fragments, other actions, and authority-changing links
+are rejected. Opening a public link cannot switch the Brain, enroll a machine,
+or enable execution. Desktop installation registers the same scheme on both OSes.
 
 ## Develop
 
@@ -56,7 +80,7 @@ Packaged apps ignore that override.
 The local onboarding window is privileged only through a closed IPC API. The
 existing Workspace opens separately with no preload, no Node integration,
 context isolation and sandboxing. It never gets product-management IPC.
-Only one of the connection window and Workspace is shown at a time. A verified
+Only one of the connection window, Account settings, and Workspace is shown at a time. A verified
 ready connection opens Workspace on relaunch; a stopped, installed local OC is
 started through the existing lifecycle first. Failures leave the local recovery
 window visible instead of opening a blank remote page.

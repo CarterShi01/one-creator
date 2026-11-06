@@ -4,6 +4,9 @@ const $ = (id) => document.getElementById(id);
 let busy = false;
 let verificationUrl = null;
 let localInstallReady = false;
+let accountBusy = false;
+let accountTimer;
+let accountPhase = "signed_out";
 const phaseNames = {
   unconfigured: "尚未建立或加入", ready: "连接可用", offline: "连接暂不可达",
   stopped: "本机运行已停止", "authorization-required": "需要完成授权", error: "需要处理",
@@ -12,6 +15,43 @@ const phaseNames = {
 function feedback(message, error = false) {
   $("feedback").textContent = message;
   $("feedback").dataset.error = String(error);
+}
+
+function renderAccount(state) {
+  const previous = accountPhase;
+  accountPhase = state.phase;
+  const waiting = state.phase === "waiting";
+  const signedIn = state.phase === "signed_in";
+  $("account-name").textContent = signedIn ? (state.account?.display_name || state.account?.email || "已登录 OC") : "你的 OC 账户";
+  $("account-state").textContent = waiting ? "已打开系统浏览器。确认后会自动回到 OC；连接和执行权限不会因此改变。"
+    : signedIn ? (state.account?.email || "账户已连接；私有项目仍在你的 OC 中。")
+      : "不必先登录才能下载和打开 OC。需要关联身份或方案时，再安全登录。";
+  $("account-open").textContent = signedIn ? "账户与方案" : "在浏览器中登录";
+  $("account-open").disabled = accountBusy || waiting;
+  $("account-cancel").hidden = !waiting;
+  $("account-logout").hidden = !signedIn;
+  $("account-feedback").textContent = state.error?.message || (typeof state.error === "string" ? state.error : "");
+  $("account-feedback").dataset.error = String(state.phase === "error");
+  clearTimeout(accountTimer);
+  if (waiting) accountTimer = setTimeout(() => { void accountOperation("status"); }, 1200);
+  if (previous === "waiting" && signedIn) void accountOperation("open");
+}
+
+async function accountOperation(action) {
+  if (accountBusy) return;
+  accountBusy = true;
+  $("account-open").disabled = true;
+  try {
+    const state = await window.oc.account(action);
+    accountBusy = false;
+    renderAccount(state);
+  } catch (error) {
+    accountBusy = false;
+    clearTimeout(accountTimer);
+    $("account-feedback").textContent = error.message || "账户服务暂不可用；你的私有 OC 连接未改变。";
+    $("account-feedback").dataset.error = "true";
+    $("account-open").disabled = false;
+  }
 }
 
 function updateCreateControls() {
@@ -92,6 +132,7 @@ async function operation(label, task) {
     busy = false;
     document.querySelectorAll("button, input, select").forEach((control) => { control.disabled = false; });
     updateCreateControls();
+    $("account-open").disabled = accountBusy || accountPhase === "waiting";
   }
 }
 
@@ -142,6 +183,12 @@ $("join-form").onsubmit = (event) => {
   }));
 };
 $("workspace").onclick = () => operation("打开 OC 界面", () => window.oc.openWorkspace());
+$("account-open").onclick = () => accountOperation("open");
+window.oc.onAccountState((state) => renderAccount(state));
+$("account-cancel").onclick = () => accountOperation("cancel");
+$("account-logout").onclick = () => {
+  if (window.confirm("退出官方账户？这不会撤销机器授权、停止 Agent 或断开私有 OC。")) void accountOperation("logout");
+};
 $("start").onclick = () => operation("启动本机 OC", () => invoke("start", { confirmed: true }));
 $("stop").onclick = () => {
   if (!window.confirm("这台电脑承载主脑。停止后，已连接的机器将暂时无法访问。项目数据不会删除。")) return;

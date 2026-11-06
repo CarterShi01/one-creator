@@ -10,8 +10,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "test:edge": "node scripts/test-edge.mjs",
     "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
-    "verify": "VITE_BASE_PATH=/contextoctopus/ VITE_SOCIAL_IMAGE_URL=https://contextoctopus.com/social-card.png npm run build && npm run check:unified"
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "5.2.8",

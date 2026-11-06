@@ -353,7 +353,8 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         self.assertEqual(compose["services"]["panel"]["environment"]["OC_IDENTITY_PROVIDER"], "home_handoff")
         self.assertEqual(compose["services"]["panel"]["environment"]["OC_PANEL_PUBLIC_URL"], private)
         nginx = (ROOT / "deployment" / "personal" / "nginx.conf.template").read_text()
-        self.assertIn("location = /console { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }", nginx)
+        for path in ["/account", "/console", "/app"]:
+            self.assertIn("location = " + path + " { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }", nginx)
         self.assertIn("include /etc/nginx/oc-machine-routes.conf;", nginx)
         shared = (ROOT / "deployment" / "personal" / "oc-app-proxy.conf").read_text()
         self.assertIn("proxy_set_header Host oc-app:8932;", shared)

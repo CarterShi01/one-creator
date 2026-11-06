@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { PRODUCT_WEBSITE_URL } from "@/platform/product-entry";
 import "./account-menu.css";
 
 export function AccountMenu({
@@ -46,7 +47,7 @@ export function AccountMenu({
     {open ? <div className="oc-account-menu__popover" id={popoverId}>
       <header><span>Signed in as</span><strong>{email || label}</strong></header>
       {managementHref && managementLabel ? <a href={managementHref}>{managementLabel}</a> : null}
-      <a href="/">Product site</a>
+      <a href={PRODUCT_WEBSITE_URL}>Product site</a>
       <a href={handbookHref}>Help &amp; docs</a>
       <button type="button" onClick={onLogout}>Sign out</button>
     </div> : null}

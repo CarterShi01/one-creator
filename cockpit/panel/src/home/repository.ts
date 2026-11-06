@@ -128,8 +128,23 @@ export interface OfficialClaimRecord {
   readonly exchangedAt: string | null;
 }
 
+export interface OfficialNativeGrantRecord {
+  readonly id: string;
+  readonly state: string;
+  readonly redirectUri: string;
+  readonly challenge: string;
+  readonly cancelDigest: string;
+  readonly codeDigest: string | null;
+  readonly accountId: string | null;
+  readonly status: "pending" | "approved" | "consumed" | "cancelled";
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly codeExpiresAt: string | null;
+  readonly sessionDigest: string | null;
+}
+
 export interface OfficialHomeState {
-  readonly schema: "contextoctopus.home-state/5";
+  readonly schema: "contextoctopus.home-state/6";
   readonly revision: number;
   readonly accounts: readonly OfficialAccountRecord[];
   readonly sessions: readonly OfficialSessionRecord[];
@@ -139,6 +154,7 @@ export interface OfficialHomeState {
   readonly activations: readonly OfficialActivationRecord[];
   readonly claimChallenges: readonly OfficialClaimChallengeRecord[];
   readonly claims: readonly OfficialClaimRecord[];
+  readonly nativeGrants: readonly OfficialNativeGrantRecord[];
   readonly checksum: string;
 }
 
@@ -151,4 +167,3 @@ export interface HomeRepository {
   read(): OfficialHomeState;
   update<Result>(mutation: (state: MutableOfficialHomeState) => Result): Result;
 }
-

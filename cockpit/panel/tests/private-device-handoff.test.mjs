@@ -50,5 +50,5 @@ test("private device login does not authorize an unowned instance or caller-sele
   assert.throws(() => service.issue(account.id, "another-instance", start.searchParams.get("nonce")),
     (error) => error.code === "instance_not_found");
   const issued = service.issue(account.id, instance.id, start.searchParams.get("nonce"));
-  assert.equal(client.complete(issued.token, start.searchParams.get("state")).returnTo, "/console");
+  assert.equal(client.complete(issued.token, start.searchParams.get("state")).returnTo, "/account");
 });

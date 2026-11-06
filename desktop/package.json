@@ -1,13 +1,23 @@
 {
   "name": "@one-creator/desktop",
   "productName": "OC",
-  "version": "0.1.0",
+  "protocols": [
+    {
+      "name": "Open OC",
+      "schemes": [
+        "contextoctopus"
+      ]
+    }
+  ],
+  "version": "0.2.0",
   "private": true,
   "description": "One OC product: establish here or join an existing OC.",
   "author": "One Creator",
   "license": "UNLICENSED",
   "main": "main.cjs",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "electron .",
     "icon:generate": "node scripts/render-icon.cjs",
@@ -30,14 +40,32 @@
     "appId": "org.onecreator.oc",
     "productName": "OC",
     "asar": true,
-    "directories": { "output": "dist" },
-    "files": ["main.cjs", "preload.cjs", "lib/**", "ui/**", "assets/**", "package.json"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "lib/**",
+      "ui/**",
+      "assets/**",
+      "package.json"
+    ],
     "icon": "assets/oc.png",
-    "extraResources": [{ "from": "build/runtime", "to": "runtime" }],
+    "extraResources": [
+      {
+        "from": "build/runtime",
+        "to": "runtime"
+      }
+    ],
     "beforePack": "./scripts/release-gate.cjs",
     "afterSign": "./scripts/verify-signed-resources.cjs",
     "artifactName": "OC-${version}-${os}-${arch}.${ext}",
-    "win": { "target": ["nsis"] },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
     "nsis": {
       "include": "installer/lifecycle.nsh",
       "oneClick": false,
@@ -46,7 +74,10 @@
       "deleteAppDataOnUninstall": false
     },
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "category": "public.app-category.productivity",
       "hardenedRuntime": true
     }

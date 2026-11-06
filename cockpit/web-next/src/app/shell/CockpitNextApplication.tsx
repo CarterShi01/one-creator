@@ -89,8 +89,8 @@ function SurfaceWorkspace({ route, active, enabledComponents }: {
       : requiredComponent === "projects" ? "Projects" : requiredComponent === "work" ? "Work" : "Core";
     return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
       <span>COMPONENT HIDDEN</span><h1>{componentName} is hidden in this Workspace.</h1>
-      <p>Your data is still present. Enable the Component in Console to restore its navigation and return here.</p>
-      <a href="/console">Manage Components in Console</a>
+      <p>Your data is still present. Enable the Component in Account settings to restore its navigation and return here.</p>
+      <a href="/account">Manage Components in Account settings</a>
     </main>;
   }
   const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");

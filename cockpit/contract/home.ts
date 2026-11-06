@@ -2,7 +2,8 @@ export const HOME_STATE_SCHEMA_V1 = "contextoctopus.home-state/1";
 export const HOME_STATE_SCHEMA_V2 = "contextoctopus.home-state/2";
 export const HOME_STATE_SCHEMA_V3 = "contextoctopus.home-state/3";
 export const HOME_STATE_SCHEMA_V4 = "contextoctopus.home-state/4";
-export const HOME_STATE_SCHEMA = "contextoctopus.home-state/5";
+export const HOME_STATE_SCHEMA_V5 = "contextoctopus.home-state/5";
+export const HOME_STATE_SCHEMA = "contextoctopus.home-state/6";
 export const HOME_API_SCHEMA = "contextoctopus.home/1";
 export const HOME_CATALOG_SCHEMA = "contextoctopus.catalog/1";
 export const HOME_INSTALL_OPTIONS_SCHEMA = "contextoctopus.install-options/1";
@@ -146,4 +147,3 @@ export interface HomeView {
   readonly catalog_version: number;
   readonly billing_mode: "disabled" | "preview";
 }
-

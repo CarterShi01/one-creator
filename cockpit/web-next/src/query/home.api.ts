@@ -58,8 +58,8 @@ export const homeApi = {
     }
     if (!response.ok) throw new Error(
       response.status === 404
-        ? "Official Console is not enabled on this release."
-        : `Official Console returned HTTP ${response.status}.`,
+        ? "Official Account settings are not enabled on this release."
+        : `Account settings returned HTTP ${response.status}.`,
     );
     return { kind: "ready", home: body as unknown as HomeView };
   },

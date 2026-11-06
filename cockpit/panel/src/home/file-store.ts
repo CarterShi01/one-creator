@@ -20,6 +20,7 @@ import {
   HOME_STATE_SCHEMA_V2,
   HOME_STATE_SCHEMA_V3,
   HOME_STATE_SCHEMA_V4,
+  HOME_STATE_SCHEMA_V5,
   type HomeComponentId,
   type HomePlanId,
 } from "../../../contract/home.js";
@@ -63,6 +64,7 @@ function initialState(): OfficialHomeState {
     activations: [],
     claimChallenges: [],
     claims: [],
+    nativeGrants: [],
   });
 }
 
@@ -127,6 +129,7 @@ function migrateV1(document: Record<string, unknown>): OfficialHomeState {
     activations: [],
     claimChallenges: [],
     claims: [],
+    nativeGrants: [],
   });
 }
 
@@ -168,6 +171,7 @@ function migrateV2(document: Record<string, unknown>): OfficialHomeState {
     })),
     claimChallenges: [],
     claims: [],
+    nativeGrants: [],
   } as unknown as Omit<OfficialHomeState, "checksum">);
 }
 
@@ -204,6 +208,7 @@ function migrateV3(document: Record<string, unknown>): OfficialHomeState {
   return withChecksum({
     ...unsigned,
     schema: HOME_STATE_SCHEMA,
+    nativeGrants: [],
     revision: Number(document.revision) + 1,
     instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
       ...instance,
@@ -246,11 +251,33 @@ function migrateV4(document: Record<string, unknown>): OfficialHomeState {
   return withChecksum({
     ...unsigned,
     schema: HOME_STATE_SCHEMA,
+    nativeGrants: [],
     revision: Number(document.revision) + 1,
     instances: (document.instances as Record<string, unknown>[]).map((instance) => ({
       ...instance,
       activationRequestDigests: [],
     })),
+  } as unknown as Omit<OfficialHomeState, "checksum">);
+}
+
+function migrateV5(document: Record<string, unknown>): OfficialHomeState {
+  const expected = [
+    "accounts", "activations", "billingEvents", "checkouts", "checksum",
+    "claimChallenges", "claims", "instances", "revision", "schema", "sessions",
+  ];
+  if (JSON.stringify(Object.keys(document).sort()) !== JSON.stringify(expected)
+      || !Number.isSafeInteger(document.revision) || Number(document.revision) < 0) {
+    throw new Error("invalid Home v5 state fields");
+  }
+  const { checksum, ...unsigned } = document;
+  if (typeof checksum !== "string" || checksumValue(unsigned) !== checksum) {
+    throw new Error("Home state checksum mismatch");
+  }
+  return withChecksum({
+    ...unsigned,
+    schema: HOME_STATE_SCHEMA,
+    revision: Number(document.revision) + 1,
+    nativeGrants: [],
   } as unknown as Omit<OfficialHomeState, "checksum">);
 }
 
@@ -261,7 +288,7 @@ function validate(document: unknown): OfficialHomeState {
   const row = document as Record<string, unknown>;
   const expected = [
     "accounts", "activations", "billingEvents", "checkouts", "checksum",
-    "claimChallenges", "claims", "instances", "revision", "schema", "sessions",
+    "claimChallenges", "claims", "instances", "nativeGrants", "revision", "schema", "sessions",
   ];
   if (JSON.stringify(Object.keys(row).sort()) !== JSON.stringify(expected)
       || row.schema !== HOME_STATE_SCHEMA
@@ -269,7 +296,8 @@ function validate(document: unknown): OfficialHomeState {
       || !Array.isArray(row.accounts) || !Array.isArray(row.sessions)
       || !Array.isArray(row.instances) || !Array.isArray(row.checkouts)
       || !Array.isArray(row.billingEvents) || !Array.isArray(row.activations)
-      || !Array.isArray(row.claimChallenges) || !Array.isArray(row.claims)) {
+      || !Array.isArray(row.claimChallenges) || !Array.isArray(row.claims)
+      || !Array.isArray(row.nativeGrants) || row.nativeGrants.length > 1024) {
     throw new Error("invalid Home state fields");
   }
 
@@ -306,6 +334,42 @@ function validate(document: unknown): OfficialHomeState {
       throw new Error("invalid Home session relation");
     }
     sessionDigests.add(session.digest);
+  }
+
+  const grantIds = new Set<string>();
+  for (const grant of row.nativeGrants as Record<string, unknown>[]) {
+    requireString(grant.id, "native grant id", 64);
+    requireString(grant.state, "native state", 128);
+    requireString(grant.redirectUri, "native redirect", 160);
+    requireString(grant.challenge, "native challenge", 64);
+    requireString(grant.cancelDigest, "native cancellation", 64);
+    requireNullableString(grant.codeDigest, "native code", 64);
+    requireNullableString(grant.accountId, "native account", 96);
+    requireNullableString(grant.sessionDigest, "native session", 64);
+    requireTimestamp(grant.createdAt, "native createdAt");
+    requireTimestamp(grant.expiresAt, "native expiresAt");
+    requireNullableTimestamp(grant.codeExpiresAt, "native codeExpiresAt");
+    if (grantIds.has(grant.id) || !/^[A-Za-z0-9_-]{32,64}$/.test(grant.id)
+        || !/^[A-Za-z0-9_-]{43,128}$/.test(grant.state)
+        || !/^[A-Za-z0-9_-]{43}$/.test(grant.challenge)
+        || !/^[a-f0-9]{64}$/.test(grant.cancelDigest)
+        || !/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/oc-account\/callback$/.test(grant.redirectUri)
+        || Number(new URL(grant.redirectUri).port) > 65535
+        || !["pending", "approved", "consumed", "cancelled"].includes(String(grant.status))
+        || (grant.codeDigest !== null && !/^[a-f0-9]{64}$/.test(String(grant.codeDigest)))
+        || (grant.sessionDigest !== null && !/^[a-f0-9]{64}$/.test(String(grant.sessionDigest)))
+        || (grant.accountId !== null && !accountIds.has(String(grant.accountId)))
+        || (grant.status === "approved" && (!grant.accountId || !grant.codeDigest || !grant.codeExpiresAt))
+        || (grant.status === "pending" && (grant.accountId !== null || grant.codeDigest !== null
+          || grant.codeExpiresAt !== null || grant.sessionDigest !== null))
+        || (grant.status === "consumed" && (!grant.accountId || !grant.codeDigest
+          || !grant.codeExpiresAt || !grant.sessionDigest))
+        || (grant.codeExpiresAt !== null && (Date.parse(String(grant.codeExpiresAt)) > Date.parse(grant.expiresAt)
+          || Date.parse(String(grant.codeExpiresAt)) <= Date.parse(grant.createdAt)))
+        || Date.parse(grant.createdAt) >= Date.parse(grant.expiresAt)) {
+      throw new Error("invalid Home native grant relation");
+    }
+    grantIds.add(grant.id);
   }
 
   const instanceIds = new Set<string>();
@@ -542,6 +606,7 @@ function validate(document: unknown): OfficialHomeState {
     activations: row.activations,
     claimChallenges: row.claimChallenges,
     claims: row.claims,
+    nativeGrants: row.nativeGrants,
   } as unknown as Omit<OfficialHomeState, "checksum">;
   if (!/^[a-f0-9]{64}$/.test(row.checksum) || checksumOf(unsigned) !== row.checksum) {
     throw new Error("Home state checksum mismatch");
@@ -550,6 +615,10 @@ function validate(document: unknown): OfficialHomeState {
 }
 
 function loadState(document: unknown): { readonly state: OfficialHomeState; readonly migrated: boolean } {
+  if (document && typeof document === "object" && !Array.isArray(document)
+      && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V5) {
+    return { state: validate(migrateV5(document as Record<string, unknown>)), migrated: true };
+  }
   if (document && typeof document === "object" && !Array.isArray(document)
       && (document as Record<string, unknown>).schema === HOME_STATE_SCHEMA_V1) {
     return { state: validate(migrateV1(document as Record<string, unknown>)), migrated: true };
@@ -621,12 +690,13 @@ export class FileHomeRepository implements HomeRepository {
     const material = [
       this.state.accounts, this.state.sessions, this.state.instances, this.state.checkouts,
       this.state.billingEvents, this.state.activations, this.state.claimChallenges, this.state.claims,
+      this.state.nativeGrants,
     ];
     if (this.state.revision !== 0 || material.some((items) => items.length > 0)) {
       throw new Error("Home restore target must be a new empty state directory");
     }
     const restored = validate(structuredClone(state));
-    if (restored.sessions.length !== 0) {
+    if (restored.sessions.length !== 0 || restored.nativeGrants.length !== 0) {
       throw new Error("Home restore cannot reinstate browser sessions");
     }
     this.write(restored);
@@ -661,4 +731,4 @@ export class FileHomeRepository implements HomeRepository {
   }
 }
 
-export { checksumOf, validate as validateHomeState };
+export { checksumOf, validate as validateHomeState, loadState as loadHomeState };

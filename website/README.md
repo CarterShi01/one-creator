@@ -1,161 +1,175 @@
 # ContextOctopus website
 
-Public English marketing website for ContextOctopus. This package is
-independently deployable and does not import or modify the signed-in Cockpit.
+The public, English download-first entry for **one OC desktop application**.
+Dependency-free HTML/CSS/JavaScript with Vite and existing bundled fonts; no
+application imports, analytics, embedded password form, or payment collection.
+An authenticated website session changes only the secondary Account label.
+Downloads never become “Open Console.”
 
-## Local development
+## Develop and verify
 
-```bash
-npm install
-cp .env.example .env.local
+```powershell
+npm ci --ignore-scripts
+Copy-Item .env.example .env.local
 npm run dev
+npm test
+npm run verify
+npm run test:browser
 ```
 
-Production build:
+`verify` is cross-platform: it builds under `/contextoctopus/`, runs focused Node
+tests, checks the unified entry, and checks shared brand tokens/mark. Browser
+tests use the **already installed** `desktop/node_modules/playwright`; no new
+browser framework is added. They start and stop their own local Vite servers.
+Screenshots are saved under `website/test-results/website/`.
+Optional `npm run test:edge` uses an **already installed** local
+`nginxinc/nginx-unprivileged` image (or `OC_WEBSITE_NGINX_IMAGE`) to verify actual
+unified/recovery static-file ranges/headers and account/native-auth routing.
+It never pulls an image, deploys, or connects to a real Panel. Its local
+loopback-only container and project-local fixture files are removed afterward.
 
-```bash
+The public website does not declare an installable manifest. The existing
+Workspace owns its PWA; `site.webmanifest` is a compatibility asset only.
+Privacy remains `/privacy.html` with `noindex`. Styles are bundled inline;
+scripts/fonts are same-origin assets and no credentials enter a public bundle.
+
+## Real download delivery
+
+`downloads/release.json` is the canonical desktop **download descriptor**.
+It pins the supplied 0.1.0 Windows x64, Mac Apple Silicon (arm64), and Mac Intel
+(x64) files, exact sizes, SHA-256, native MIME types, unsigned status, channel,
+and release notes. Do not edit `desktop/package.json` to publish a catalog.
+
+`scripts/desktop-downloads.mjs` verifies each regular, nonsymlink file using
+streaming SHA-256 and exact byte size **before advertising it**. Files resolve
+only from a trusted build-time directory, never a request parameter. Requests
+are an exact whitelist, not a filesystem browser or URL proxy. There is no
+GitHub Actions URL, redirect, token, or login requirement.
+
+The same validated publication supplies:
+
+1. Server-rendered, usable-without-JavaScript download cards.
+2. `GET /downloads/catalog.json` (`no-store`).
+3. `GET` / `HEAD /downloads/oc/0.1.0/<filename>` with native Content-Type,
+   attachment filename, exact Content-Length, nosniff, immutable caching,
+   digest ETag, Last-Modified, conditional requests, and single byte ranges
+   (`206`; invalid/multi ranges return `416`).
+4. Build output at `dist/downloads/catalog.json` and
+   `dist/downloads/oc/0.1.0/<filename>`. `closeBundle` copies the real bytes,
+   verifies the staged copy again, then renames it. **Do not commit binaries.**
+
+Dev middleware serves verified source files. Preview middleware revalidates
+the **built** files and catalog, not `desktop/dist`, so preview exercises the
+actual static publication. Changed/missing files fail closed, never HTML or an
+authentication redirect. After replacing local artifacts, restart Vite.
+
+### Public catalog schema (v1)
+
+```json
+{
+  "schemaVersion": 1,
+  "product": "OC",
+  "version": "0.1.0",
+  "channel": "dev-preview",
+  "label": "DEV PREVIEW",
+  "releaseNotes": ["human-readable release notes"],
+  "artifacts": [{
+    "platform": "windows | macos",
+    "arch": "x64 | arm64",
+    "filename": "OC-0.1.0-win-x64.exe",
+    "size": 122547040,
+    "sha256": "64 lowercase hex characters",
+    "contentType": "native file MIME type",
+    "signing": "unsigned",
+    "available": true,
+    "url": "/downloads/oc/0.1.0/OC-0.1.0-win-x64.exe"
+  }]
+}
+```
+
+There are always exactly three entries, ordered Windows x64, Mac arm64, Mac
+x64. An unavailable entry has `available: false`, `url: null`, and
+`unavailableReason: "artifact-missing" | "artifact-invalid"`; expected metadata
+is retained and labeled as expected, not as a verified downloadable file.
+No local filesystem paths are disclosed. All three are **unsigned DEV PREVIEW,
+not stable**; macOS files are not notarized. The website explains OS warnings
+without recommending disabling system-wide protections. Safari's `Intel` user
+agent is **never** used to guess the Mac chip.
+
+### Required publication vs. source-only CI
+
+Without artifacts, `npm run build` succeeds with explicit unavailable cards
+and catalog entries. Node tests always cover missing/corrupt files and required
+publication rejection. Positive byte tests run only when all supplied artifacts
+exist; skips are reported, not called successful native validation.
+
+A genuine publication build must require the files:
+
+```powershell
+$env:OC_DOWNLOADS_REQUIRED = "1"
+$env:VITE_BASE_PATH = "/contextoctopus/"
+$env:VITE_SOCIAL_IMAGE_URL = "https://contextoctopus.com/social-card.png"
 npm run build
+npm run check:unified
 npm run preview
 ```
 
-The complete shared-origin release gate uses the production asset namespace:
+`OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../desktop/dist`, relative to `website/`.
+No new installer is invented and no existing binary's preview identity changes.
+The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 
-```bash
-npm run verify
-```
-
-The generated site is entirely static. `dist/` is disposable build output and
-must not be committed.
-
-The public website deliberately does not declare an installable Web Manifest.
-Cockpit owns the product PWA at `/manifest.webmanifest`; the website's scoped
-Manifest file remains only as a compatibility asset for older releases.
-
-## Configuration
-
-All public destinations are configured at build time:
+## Configuration and routes
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_PRIMARY_LABEL` | Primary action copy, for example `Get started` or `Join the personal alpha` |
-| `VITE_PRIMARY_URL` | New-user destination; defaults to `/console?intent=create-cockpit` |
-| `VITE_CONSOLE_URL` | Returning-account destination; defaults to `/console` |
-| `VITE_CANONICAL_URL` | Client-side canonical-link origin for standalone builds |
-| `VITE_BASE_PATH` | Asset base: `/contextoctopus/` for the unified product or `./` for a relocatable disaster-recovery build |
-| `VITE_SOCIAL_IMAGE_URL` | Absolute share-card URL; defaults to the reachable `.cloud` fallback during filing |
+| `VITE_CANONICAL_URL` | Canonical product origin; defaults to `https://contextoctopus.com` |
+| `VITE_SOCIAL_IMAGE_URL` | Absolute share-card URL; set the reachable canonical or disaster-recovery host |
+| `VITE_BASE_PATH` | `/contextoctopus/` shared asset namespace, `/` isolated hosting, or `./` recovery |
+| `OC_DOWNLOAD_ARTIFACT_DIR` | Trusted local installer directory, server/build-only |
+| `OC_DOWNLOADS_REQUIRED` | `1`: fail publication unless all three files verify; otherwise explicit unavailable |
 
-Vite embeds these values in the public bundle. Never put credentials or
-private service URLs in this file.
+`VITE_PRIMARY_URL`, `VITE_PRIMARY_LABEL`, and `VITE_CONSOLE_URL` are retired:
+configuration cannot redirect acquisition into an account/placement funnel.
+`/account` is a secondary account, plan, claim and recovery fallback.
+`start.html` is a noindex compatibility document pointing to public downloads
+and the direct existing-Workspace form, not a placement wizard.
 
-The build inlines the single small shared stylesheet into both HTML documents.
-This removes one render-blocking round trip on a high-latency public edge. The
-website CSP therefore permits inline styles, while scripts remain restricted to
-same-origin files. Hashed JavaScript and font assets retain immutable caching.
+The direct browser form accepts an HTTPS **origin**, or loopback HTTP
+(`localhost`, `127.0.0.1`, `[::1]`), and navigates to that origin's `/cockpit`.
+It rejects credentials, queries, fragments and paths; does not store or send
+the address to Home; and does not infer a Workspace from website login.
 
-## Launch checklist
+### Static hosting and disaster recovery
 
-- Confirm every advertised integration against the current product release.
-- Choose the honest primary action based on onboarding readiness.
-- Add a verified public contact route before open commercial enrollment.
-- Review the privacy notice and product terms with counsel before a commercial
-  launch.
-- Point `contextoctopus.com` to the static `dist/` output and keep the product
-  at the configured app URL.
+No deploy, publication, remote membership change, or production command is
+performed by build or tests. Existing `operations/` rollback backups
+remain intact. Release output is entirely static; production needs no Node
+process. A static edge must map **same-origin** `/downloads/catalog.json` and
+`/downloads/oc/0.1.0/*` to `dist/downloads/`, returning actual native files with
+attachment/native MIME types, Content-Length/ranges, nosniff and immutable
+cache headers; the catalog must not be cached immutable. Missing download paths
+must return 404, never an SPA fallback, auth gateway, or proxy success.
 
-## Production deployment
+The checked-in unified edge routes `/account` and `/desktop-auth` internally to
+the application document (preserving query), `/api/native-auth/*` through the
+existing Panel `/api/` proxy, legacy `/app` to `/account` (preserving query), and
+legacy `/start` to `/#downloads`. `/console` compatibility stays application-owned.
+Download routes are an exact static whitelist with a fail-closed unknown-file
+route, in both unified and disaster-recovery snippets. The static publisher now
+defaults to required-artifact mode. **No installer/publisher has been run.**
+Do not assume a website build edits a running edge. Preserve legacy query/hash
+claim continuity in the application; do not convert fragments into server query
+parameters. `contextoctopus://open` is an optional, user-clicked installed-app
+shortcut; it carries no endpoint, credentials, query, hash, or execution consent.
 
-The current production shape is deliberately small: public-edge Nginx serves
-immutable Website assets, while the application build serves the official
-Console at `/console` and the private workspace at `/cockpit`. No Website Node
-process runs in production. The three surfaces share one product origin and
-route contract, not one responsibility or data boundary.
+For disaster recovery, `VITE_BASE_PATH=./` keeps asset links relocatable. Download
+URLs deliberately remain canonical same-origin `/downloads/...`; the recovery
+host must publish that root namespace alongside the relocated website. `/api`,
+`/account`, `/cockpit`, and `/handbook/` remain application-owned. No-JavaScript
+download cards and public catalog links still work independently of Home.
 
-For the existing public-edge host:
-
-```bash
-# Build and publish a new release. On the current shared origin its assets use
-# /contextoctopus/ so they cannot collide with Cockpit's /assets/ namespace.
-./operations/deploy-static.sh
-
-# Run once after DNS and the filing gate allow public TLS. This installs the
-# canonical website + Cockpit route composition and obtains the root + www
-# certificate.
-./operations/bootstrap-edge.sh
-```
-
-For the canonical cutover, publish the same site immediately before bootstrap
-with `VITE_SOCIAL_IMAGE_URL=https://contextoctopus.com/social-card.png`. The
-canonical document URL is already stable; this variable only keeps share-card
-fetches reachable while canonical TLS is blocked.
-
-Set `CONTEXTOCTOPUS_DEPLOY_HOST` when the SSH alias differs from
-`beijing-idea-factory`. The publisher retains prior releases under
-`/var/www/contextoctopus/releases/`; rollback is an explicit repoint of
-`/var/www/contextoctopus/current` followed by public smoke checks. It never
-prunes releases or changes another Nginx site.
-
-Production acceptance checks:
-
-```bash
-curl -fsSIL https://contextoctopus.com/
-curl -fsSIL https://www.contextoctopus.com/
-curl -fsS https://contextoctopus.com/privacy.html >/dev/null
-```
-
-### Unified product entry on the current origin
-
-While the canonical domain is blocked by its filing gate, the complete product
-uses `https://oc.enjoyapier.cloud` as one public origin:
-
-- `/` is the public ContextOctopus website;
-- `/console` is the official Account, Plan, Component and Cockpit-management
-  entry;
-- `/cockpit` is the private workspace entry;
-- `/app` is a legacy redirect to `/console`;
-- existing `/?v=...`, `/m`, `/setup`, `/handbook`, and `/api` routes remain
-  Cockpit-owned;
-- `/contextoctopus/` remains a transition alias and static asset namespace.
-
-Install the checked-in, reversible composition only after publishing a Website
-release and an application release that understands `/console` and `/cockpit`:
-
-```bash
-./operations/deploy-static.sh
-./operations/install-unified-entry.sh
-```
-
-The installer takes one exact pre-unification Nginx backup, validates the full
-host configuration before reload, and runs public website/app/deep-link smoke
-checks. Roll back the route composition without rebuilding either product:
-
-```bash
-./operations/rollback-unified-entry.sh
-```
-
-The current product decision, user journeys, security boundary, and rollout
-sequence are recorded in
-[`../docs/briefs/contextoctopus-website-console-cockpit-design.md`](../docs/briefs/contextoctopus-website-console-cockpit-design.md).
-The older unified-Web document remains implementation history, not the current
-route contract.
-
-### Temporary Cockpit-origin fallback
-
-The older fallback-only mode remains available for disaster recovery or a
-pre-unification environment. It publishes the website below the existing
-Cockpit origin without changing Cockpit's root or APIs:
-
-```bash
-VITE_BASE_PATH=./ ./operations/deploy-static.sh
-./operations/install-fallback-path.sh
-```
-
-This exposes only `https://oc.enjoyapier.cloud/contextoctopus/`. It is a legacy
-transition mechanism, not the current information architecture. The fallback
-installer keeps one exact pre-change Nginx backup and restores it if validation
-fails. The relative build also remains coherent if the canonical HTTP origin is
-intermittently reachable while filing is pending. Once the canonical domain is
-available—or the marketing and signed-in product are deliberately unified—the
-temporary include should be removed and a root-base release published again.
-
-The implementation and acceptance criteria are recorded in
-[`../docs/research/contextoctopus-website-v1-plan.md`](../docs/research/contextoctopus-website-v1-plan.md).
+Existing deployment installers retain their exact prior-config and last-good
+backups, nginx validation, non-pruning releases, and rollback semantics. This
+change does not run them. Review hosting identity, product
+terms, and verified support/legal contact before commercial launch. Preview
+support remains the invitation channel; no unverified email is advertised.

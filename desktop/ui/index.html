@@ -11,7 +11,10 @@
 <body>
   <div class="shell">
     <aside class="intro">
-      <div class="brand"><span class="mark" aria-hidden="true">OC</span><strong>ONE CREATOR</strong></div>
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle class="mark-core" cx="20" cy="20" r="7.5" /><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9" /><circle class="mark-pulse" cx="32.2" cy="7.8" r="2" /></svg>
+        <strong>ContextOctopus</strong>
+      </div>
       <p class="eyebrow">YOUR CONTEXT. YOUR CHOICE.</p>
       <h1>同一个 OC，<br>接续你的工作。</h1>
       <p>在这里开始，或把这台电脑接入已有 OC。你的项目不因更换 Agent 或电脑而失忆。</p>
@@ -20,7 +23,18 @@
         <li><span>02</span>按需接入，不默认接管电脑</li>
         <li><span>03</span>连接中断，不另建一份主脑</li>
       </ol>
-      <div class="local-note">本页只管理安装、连接与本机运行。<br>业务界面和最终授权仍属于你连接的 OC。</div>
+      <section class="account-card" aria-label="账户与设置">
+        <span class="eyebrow">ACCOUNT &amp; SETTINGS</span>
+        <h2 id="account-name">你的 OC 账户</h2>
+        <p id="account-state">先建立或加入 OC；需要关联身份时，再安全登录。</p>
+        <div class="account-actions">
+          <button type="button" id="account-open" class="secondary">账户与方案</button>
+          <button type="button" id="account-cancel" class="quiet" hidden>取消登录</button>
+          <button type="button" id="account-logout" class="quiet" hidden>退出账户</button>
+        </div>
+        <p id="account-feedback" role="status" aria-live="polite"></p>
+      </section>
+      <div class="local-note">账户、连接与执行权限各自独立。<br>退出账户不会撤销 Agent 或停止已连接的 OC。</div>
     </aside>
     <main>
       <header class="heading"><span class="eyebrow">SET UP YOUR OC</span><button id="refresh" class="quiet" type="button">重新检查</button></header>

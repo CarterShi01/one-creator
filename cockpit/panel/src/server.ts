@@ -41,6 +41,8 @@ import { HomeDomainError } from "./home/errors.js";
 import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
+import { handleNativeAuth, NativeAuthService } from "./home/native-auth.js";
+import { existingHomeHandoffLogin, homeHandoffLoginPage } from "./home/handoff-login.js";
 import { HomeService } from "./home/service.js";
 import {
   IdentityHandoffSigner,
@@ -147,6 +149,7 @@ const PRIVATE_IDENTITY = config.handoffIdentity
   ? new HomeHandoffIdentityClient(config.handoffIdentity) : null;
 const HOME_REPOSITORY = config.home ? new FileHomeRepository(config.home.stateDir) : null;
 const HOME = HOME_REPOSITORY ? new HomeService(HOME_REPOSITORY) : null;
+const NATIVE_AUTH = HOME_REPOSITORY ? new NativeAuthService(HOME_REPOSITORY) : null;
 const HOME_CLAIMS = HOME_REPOSITORY && config.home
   ? new InstanceClaimService(HOME_REPOSITORY, config.home.claimHashSecretBase64)
   : null;
@@ -507,7 +510,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return sendOidc(res, OIDC.token(new URLSearchParams(await readTextBody(req))));
   }
 
+  if (NATIVE_AUTH && HOME && config.home && await handleNativeAuth(req, res, url, {
+    service: NATIVE_AUTH, home: HOME, officialOrigin: new URL(config.home.handoff.issuer).origin,
+    ttlSec: config.login.ttlSec, secure: config.login.cookieSecure,
+  })) return;
+
   if (req.method === "GET" && path === "/api/auth/start") {
+    if (HOME && HOME_IDENTITY_HANDOFF) {
+      try {
+        const resumed = existingHomeHandoffLogin(url.searchParams.get("return_to"),
+          cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE), HOME, HOME_IDENTITY_HANDOFF);
+        if (resumed) {
+          res.writeHead(303, { location: resumed, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+          res.end();
+          return;
+        }
+      } catch (error) { return sendHomeError(res, error); }
+    }
     const target = IDENTITY?.begin(url.searchParams.get("return_to"))
       ?? PRIVATE_IDENTITY?.begin(url.searchParams.get("return_to"));
     if (!target) return send(res, 503, { error: "identity_provider_not_configured" });
@@ -556,7 +575,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
     }
     if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
-    let returnTo = "/console";
+    let returnTo = "/account";
     try {
       if (url.searchParams.has("error")) throw new Error("identity_authorization_failed");
       const completed = await IDENTITY.complete(
@@ -659,7 +678,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!account) {
       return send(res, 401, {
         error: "official_session_required",
-        login_url: IDENTITY ? identityLoginUrl("/console") : null,
+        login_url: IDENTITY ? identityLoginUrl("/account") : null,
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
@@ -738,9 +757,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const account = HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE));
     if (!account) {
       if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
-      const target = IDENTITY.begin(`${url.pathname}${url.search}`);
-      res.writeHead(302, { location: target, "cache-control": "no-store" });
-      res.end();
+      try {
+        const page = homeHandoffLoginPage(`${url.pathname}${url.search}`);
+        res.writeHead(200, page.headers);
+        res.end(page.body);
+      } catch (error) { return sendHomeError(res, error); }
       return;
     }
     const instanceId = url.searchParams.get("instance_id") ?? "";

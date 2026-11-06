@@ -29,37 +29,41 @@ test("M1 probe verifies bundle, API, principal and canonical release", async ({ 
   await expect(page.getByText("founder:e2e")).toBeVisible();
   await expect(page.getByText("通过", { exact: true })).toHaveCount(5);
   await expect(page.getByText("唯一 Cockpit Web 产物")).toBeVisible();
-  await expect(page.getByRole("link", { name: "进入主界面" })).toHaveAttribute("href", "/console");
+  await expect(page.getByRole("link", { name: "进入主界面" })).toHaveAttribute("href", "/account");
   expect(consoleErrors).toEqual([]);
 });
 
-test("official Console gives one clear continuation into a private Workspace", async ({ page }) => {
-  await page.goto("/console");
-  await expect(page.getByRole("heading", { level: 1, name: "My private brain is ready." })).toBeVisible();
+test("Account settings preserve private Workspace access without a Console dashboard", async ({ page }) => {
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { level: 1, name: "Account & settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My private brain", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Workspace", exact: true })).toHaveAttribute(
     "href", "/api/home/cockpits/private-beijing-01/open",
   );
-  await expect(page.getByRole("link", { name: "ContextOctopus Console home" })).toHaveAttribute("href", "/console");
+  await expect(page.getByRole("link", { name: "ContextOctopus Account settings" })).toHaveAttribute("href", "/account");
   await expect(page.getByRole("button", { name: /builder@example.com account menu/ })).toBeVisible();
   await expect(page.getByLabel("Data custody boundary")).toContainText("Your working data stays on your machine.");
   await expect(page.getByText("Keep the work. Change the agent.", { exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("Console · ContextOctopus");
+  await expect(page.getByRole("link", { name: "Open in OC app" })).toHaveAttribute("href", "contextoctopus://account");
+  await expect(page).toHaveTitle("Account · ContextOctopus");
 });
 
-test("product site, Console, and Workspace use named cross-surface navigation", async ({ page }) => {
-  await page.goto("/console");
+test("Workspace keeps browser use and offers native and Account entry points", async ({ page }) => {
+  await page.goto("/account");
   await page.getByRole("link", { name: "Workspace", exact: true }).evaluate((link) => link.setAttribute("href", "/cockpit"));
   await page.getByRole("link", { name: "Workspace", exact: true }).click();
   await expect(page).toHaveURL(/\/cockpit$/);
   await expect(page.getByRole("link", { name: "ContextOctopus Workspace home" })).toHaveAttribute("href", "/cockpit");
-  const consoleLink = page.getByRole("link", { name: "Console", exact: true });
-  await expect(consoleLink).toHaveAttribute("href", "/console");
-  await consoleLink.click();
-  await expect(page).toHaveURL(/\/console$/);
+  await expect(page.getByRole("link", { name: "Open OC app", exact: true })).toHaveAttribute("href", "contextoctopus://open");
+  await page.getByRole("button", { name: /account menu/ }).click();
+  const accountLink = page.getByRole("link", { name: "Account & settings", exact: true });
+  await expect(accountLink).toHaveAttribute("href", "/account");
+  await accountLink.click();
+  await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("button", { name: /builder@example.com account menu/ })).toBeVisible();
 });
 
-test("Console names the safe next action from the private Workspace signal", async ({ page }) => {
+test("Account settings preserve safe private Workspace health actions", async ({ page }) => {
   let status = "offline";
   await page.unroute("**/api/home");
   await page.route("**/api/home", (route) => route.fulfill({ json: {
@@ -87,17 +91,17 @@ test("Console names the safe next action from the private Workspace signal", asy
   await expect(page.getByRole("link", { name: /Continue setup/ })).toHaveAttribute(
     "href", "/api/home/cockpits/private-beijing-01/open",
   );
-  await expect(page.getByRole("heading", { name: "Link your private Workspace." })).toBeVisible();
+  await expect(page.getByText("The private machine is waiting for this Account to confirm ownership.")).toBeVisible();
 
   status = "needs_attention";
   await page.reload();
   await expect(page.getByRole("link", { name: /Review Workspace/ })).toHaveAttribute(
     "href", "/api/home/cockpits/private-beijing-01/open",
   );
-  await expect(page.getByRole("heading", { name: "Your Workspace needs attention." })).toBeVisible();
+  await expect(page.getByText("Open the private Workspace to review the issue. Working data stays private.")).toBeVisible();
 });
 
-test("mobile Console keeps the data-custody explanation in reading order", async ({ page }) => {
+test("mobile Account settings keep the data-custody explanation in reading order", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/console");
 
@@ -115,28 +119,26 @@ test("mobile Console keeps the data-custody explanation in reading order", async
   );
 });
 
-test("legacy application entry converges on Console and preserves safe intent", async ({ page }) => {
+test("legacy application entry preserves intent without resurrecting the deployment funnel", async ({ page }) => {
   await page.goto("/app?intent=create-cockpit#source=legacy");
-  await expect(page).toHaveURL(/\/console\?intent=create-cockpit#source=legacy$/);
-  await expect(page.getByRole("heading", { name: "Where should your Workspace run?" })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\?intent=create-cockpit#source=legacy$/);
+  await expect(page.getByRole("heading", { name: "Account & settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Advanced server installation." })).toHaveCount(0);
 });
 
-test("an existing Account can add a Workspace without leaving Console", async ({ page }) => {
-  await page.goto("/console");
-  await page.getByRole("button", { name: "Add another" }).click();
-  await expect(page).toHaveURL(/\/console\?intent=create-cockpit$/);
-  await expect(page.getByRole("heading", { name: "Where should your Workspace run?" })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/\/console$/);
-  await expect(page.getByRole("link", { name: "Open Workspace", exact: true })).toBeVisible();
-  await page.goForward();
-  await expect(page.getByRole("heading", { name: "Where should your Workspace run?" })).toBeVisible();
+test("server installation is a deliberate advanced path rather than default acquisition", async ({ page }) => {
+  await page.goto("/account");
+  await page.getByText("Advanced: unattended server installation", { exact: true }).click();
+  await page.getByRole("link", { name: "Review server installation options" }).click();
+  await expect(page).toHaveURL(/\/account\?advanced=server$/);
+  await expect(page.getByRole("heading", { name: "Advanced server installation." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose This computer" })).toHaveCount(0);
   await page.getByRole("button", { name: "Back to Your Workspace" }).click();
-  await expect(page).toHaveURL(/\/console$/);
+  await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("link", { name: "Open Workspace", exact: true })).toBeVisible();
 });
 
-test("official Console explains an expired sign-in and starts a clean retry", async ({ page }) => {
+test("Account explains an expired sign-in and starts a clean retry", async ({ page }) => {
   await page.unroute("**/api/home");
   await page.route("**/api/home", (route) => route.fulfill({
     status: 401,
@@ -150,7 +152,7 @@ test("official Console explains an expired sign-in and starts a clean retry", as
   await expect(page.getByRole("alert")).toHaveText("Start a fresh secure sign-in to continue.");
   await expect(page.getByText(/Google or your email/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue securely" })).toHaveAttribute(
-    "href", "/api/auth/start?return_to=%2Fconsole",
+    "href", "/api/auth/start?return_to=%2Faccount",
   );
 });
 
@@ -165,16 +167,19 @@ test("secure Account flow preserves the exact Workspace setup intent", async ({ 
   }));
   await page.goto("/console?intent=create-cockpit&auth_error=cancelled");
   await expect(page.getByRole("link", { name: "Continue securely" })).toHaveAttribute(
-    "href", "/api/auth/start?return_to=%2Fconsole%3Fintent%3Dcreate-cockpit",
+    "href", "/api/auth/start?return_to=%2Faccount%3Fintent%3Dcreate-cockpit",
   );
 });
 
-test("a new Account chooses placement once and gets one trusted installation path", async ({ page }) => {
+test("a new Account starts in the same desktop app before choosing any placement", async ({ page }) => {
   await mockEmptyHome(page);
   await page.goto("/console");
-  await expect(page.getByRole("heading", { name: "Where should your Workspace run?" })).toBeVisible();
-  await expect(page.getByText(/Same private product, wherever it runs/)).toBeVisible();
-
+  await expect(page.getByRole("heading", { name: "One app. Your OC." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download OC" }).first()).toHaveAttribute("href", "/#downloads");
+  await expect(page.getByRole("link", { name: "Already installed? Open OC" })).toHaveAttribute("href", "contextoctopus://open");
+  await expect(page.getByRole("button", { name: /Choose/ })).toHaveCount(0);
+  await page.getByText("Advanced: unattended server installation", { exact: true }).click();
+  await page.getByRole("link", { name: "Review server installation options" }).click();
   await page.getByRole("button", { name: "Choose New cloud server" }).click();
   await expect(page.getByRole("heading", { name: "Install your private Workspace." })).toBeVisible();
   await expect(page.getByText("You own the cloud account and bill")).toBeVisible();
@@ -184,11 +189,11 @@ test("a new Account chooses placement once and gets one trusted installation pat
   await expect(page.getByText(/No cloud password/)).toBeVisible();
   await page.getByRole("button", { name: "Change location" }).click();
 
-  await page.getByRole("button", { name: "Choose This computer" }).click();
+  await page.getByRole("button", { name: "Choose Existing server" }).click();
   await expect(page.getByRole("heading", { name: "Install your private Workspace." })).toBeVisible();
   await expect(page.getByText("Run the installer", { exact: true })).toBeVisible();
   await expect(page.getByText(/No cloud password/)).toBeVisible();
-  await expect(page.getByText("contextoctopus-installer install --target local")).toBeVisible();
+  await expect(page.getByText("contextoctopus-installer install --target existing-server")).toBeVisible();
 });
 
 test("preview upgrade confirms one Instance and reaches signed activation without a charge", async ({ page }) => {
@@ -203,7 +208,7 @@ test("preview upgrade confirms one Instance and reaches signed activation withou
   await dialog.getByRole("button", { name: "Complete preview purchase" }).click();
   await expect(page.getByRole("heading", { name: "Personal Pro is purchased." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Personal Pro is ready." })).toBeVisible();
-  await page.getByRole("button", { name: "Return to Console" }).click();
+  await page.getByRole("button", { name: "Return to Account" }).click();
   await expect(page.getByText("Personal Pro", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Explore Personal Pro" })).toHaveCount(0);
 });
@@ -212,19 +217,19 @@ test("one-time Workspace claim stays out of request URLs and needs one ownership
   const requestedUrls: string[] = [];
   page.on("request", (request) => requestedUrls.push(request.url()));
   await page.goto("/console#claim=ABCD-EFGH");
-  await expect(page).toHaveURL(/\/console$/);
+  await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Connect this Workspace." })).toBeVisible();
   await expect(page.getByText("New private brain").first()).toBeVisible();
   await expect(page.getByText("abababababababab…").first()).toBeVisible();
   expect(requestedUrls.some((url) => url.includes("ABCD-EFGH"))).toBe(false);
   await page.getByRole("button", { name: /Connect Workspace/ }).click();
-  await expect(page.getByRole("heading", { name: "My private brain is ready." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Account & settings" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("contextoctopus.pendingClaim"))).toBe(null);
 });
 
 test("Component preferences focus navigation without deleting or bundling Plan", async ({ page }) => {
   await page.goto("/console");
-  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByRole("button", { name: "Manage components" }).click();
   const dialog = page.getByRole("dialog", { name: "Keep only what you use." });
   await expect(dialog.getByLabel("Core")).toBeChecked();
   await expect(dialog.getByLabel("Core")).toBeDisabled();
@@ -244,12 +249,12 @@ test("Component preferences focus navigation without deleting or bundling Plan",
 
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("heading", { name: "Work is hidden in this Workspace." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Manage Components in Console" })).toHaveAttribute("href", "/console");
+  await expect(page.getByRole("link", { name: "Manage Components in Account settings" })).toHaveAttribute("href", "/account");
 });
 
 test("Space routes to Expert Teams when Projects is hidden", async ({ page }) => {
   await page.goto("/console");
-  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByRole("button", { name: "Manage components" }).click();
   const dialog = page.getByRole("dialog", { name: "Keep only what you use." });
   await dialog.getByLabel("Projects").uncheck();
   await dialog.getByLabel("Work").uncheck();

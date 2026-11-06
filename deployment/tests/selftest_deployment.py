@@ -2374,7 +2374,7 @@ def main() -> int:
             )
             assert owner_plan["schema"] == OWNER_IDENTITY_PLAN_SCHEMA
             assert owner_plan["login_url"] == (
-                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole"
+                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fcockpit"
             )
             assert owner_plan["authentication_authority"] == "workos"
             assert owner_plan["local_password_created"] is False

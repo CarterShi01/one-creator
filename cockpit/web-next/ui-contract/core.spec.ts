@@ -17,14 +17,14 @@ import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, prov
 import { mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
-import { CONSOLE_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../src/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../src/platform/product-entry";
 
-test("the product entry keeps Console and private Workspace distinct", () => {
+test("the product entry keeps account settings and private Workspace distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
-  expect(CONSOLE_HOME_PATH).toBe("/console");
+  expect(ACCOUNT_HOME_PATH).toBe("/account");
   expect(WORKSPACE_NAME).toBe("Workspace");
   expect(WORKSPACE_HOME_PATH).toBe("/cockpit");
-  expect(canonicalizeRoute(CONSOLE_HOME_PATH).href).toBe(CONSOLE_HOME_PATH);
+  expect(canonicalizeRoute(ACCOUNT_HOME_PATH).href).toBe(ACCOUNT_HOME_PATH);
   expect(canonicalizeRoute(WORKSPACE_HOME_PATH).href).toBe(WORKSPACE_HOME_PATH);
 });
 

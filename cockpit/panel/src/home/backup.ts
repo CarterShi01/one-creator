@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import type { OfficialHomeState } from "./repository.js";
-import { checksumOf, FileHomeRepository, validateHomeState } from "./file-store.js";
+import { checksumOf, FileHomeRepository, loadHomeState, validateHomeState } from "./file-store.js";
 
 export const HOME_BACKUP_SCHEMA = "contextoctopus.home-backup/1";
 
@@ -52,7 +52,8 @@ export function createHomeBackup(
     ...unsignedState,
     revision: current.revision + 1,
     sessions: [],
-    checksum: checksumOf({ ...unsignedState, revision: current.revision + 1, sessions: [] }),
+    nativeGrants: [],
+    checksum: checksumOf({ ...unsignedState, revision: current.revision + 1, sessions: [], nativeGrants: [] }),
   });
   const createdAt = new Date(clock()).toISOString();
   if (!Number.isFinite(Date.parse(createdAt))) throw new Error("Home backup clock is invalid");
@@ -82,8 +83,16 @@ export function verifyHomeBackup(document: unknown): HomeBackup {
       || typeof row.backup_checksum !== "string" || !/^[a-f0-9]{64}$/.test(row.backup_checksum)) {
     throw new Error("Home backup fields are invalid");
   }
-  const state = validateHomeState(row.state);
-  if (state.sessions.length !== 0 || state.checksum !== row.state_checksum
+  const rawState = row.state as Record<string, unknown> | null;
+  const rawUnsigned = {
+    schema: row.schema, created_at: row.created_at, source_revision: row.source_revision,
+    state: row.state, state_checksum: row.state_checksum,
+  };
+  if (digest(rawUnsigned) !== row.backup_checksum || rawState?.checksum !== row.state_checksum) {
+    throw new Error("Home backup checksum mismatch");
+  }
+  const state = loadHomeState(row.state).state;
+  if (state.sessions.length !== 0 || state.nativeGrants.length !== 0
       || state.revision <= Number(row.source_revision)) {
     throw new Error("Home backup state is invalid");
   }
@@ -94,8 +103,8 @@ export function verifyHomeBackup(document: unknown): HomeBackup {
     state,
     state_checksum: row.state_checksum,
   } as Omit<HomeBackup, "backup_checksum">;
-  if (digest(unsigned) !== row.backup_checksum) throw new Error("Home backup checksum mismatch");
-  return { ...unsigned, backup_checksum: row.backup_checksum };
+  const normalized = { ...unsigned, state_checksum: state.checksum };
+  return { ...normalized, backup_checksum: digest(normalized) };
 }
 
 function requirePrivateFile(path: string): void {

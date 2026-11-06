@@ -410,7 +410,10 @@ def pair_instance(
             or not registered["claim_secret"].startswith("claim1.") \
             or len(registered["claim_secret"]) > 128 \
             or not _HUMAN_CODE.fullmatch(registered["human_code"]) \
-            or registered["claim_path"] != "/console#claim=" + registered["human_code"]:
+            or registered["claim_path"] not in {
+                "/account#claim=" + registered["human_code"],
+                "/console#claim=" + registered["human_code"],
+            }:
         raise PairingError("official Home claim response is invalid")
     local_claim = {
         "schema": PAIRING_SCHEMA,
@@ -647,4 +650,3 @@ def refresh_activation(
         "offline_grace_until": verified["offline_grace_until"],
         "cache_path": str(cache_path),
     }
-

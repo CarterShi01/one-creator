@@ -13,6 +13,60 @@
 }
 
 .co-home-frame * { box-sizing: border-box; }
+.co-account-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 44px 0 32px; border-bottom: 1px solid var(--co-rule); }
+.co-account-heading span, .co-account-profile > span, .co-account-installation > div > span, .co-account-start > span { color: var(--co-signal); font: 700 10px/1.5 var(--oc-font-data); letter-spacing: .12em; }
+.co-account-heading h1 { margin: 10px 0 12px; font: 560 clamp(30px, 4vw, 46px)/1.1 var(--oc-font-display); letter-spacing: -.04em; }
+.co-account-heading p { max-width: 640px; margin: 0; color: var(--co-graphite); line-height: 1.6; }
+.co-account-heading > a { flex-shrink: 0; padding: 12px 16px; border: 1px solid var(--co-rule); border-radius: var(--oc-radius-medium); color: var(--co-ink); text-decoration: none; font-size: 13px; font-weight: 600; }
+.co-account-layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 36px; padding: 36px 0; }
+.co-account-profile { align-self: start; padding: 24px 20px; border: 1px solid var(--co-rule); border-radius: var(--oc-radius-medium); background: var(--co-paper); overflow-wrap: anywhere; }
+.co-account-profile h2 { margin: 12px 0 6px; font: 600 18px/1.3 var(--oc-font-display); }
+.co-account-profile p { color: var(--co-graphite); font-size: 13px; line-height: 1.6; }
+.co-account-profile hr { margin: 26px 0; border: 0; border-top: 1px solid var(--co-rule); }
+.co-account-profile ul { margin: 16px -10px 24px; padding: 0; list-style: none; }
+.co-account-profile li button { display: grid; width: 100%; gap: 5px; margin: 5px 0; padding: 12px 10px; border: 1px solid transparent; border-radius: var(--oc-radius-medium); color: var(--co-ink); background: transparent; text-align: left; cursor: pointer; }
+.co-account-profile li button[aria-pressed="true"] { border-color: var(--co-rule); background: var(--co-canvas); }
+.co-account-profile li small { color: var(--co-graphite); }
+.co-account-profile > a, .co-account-content a:not(.co-home-primary-action) { color: var(--co-depth); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+.co-account-profile .co-account-boundary { margin-top: 24px; font-size: 11px; }
+.co-account-content { min-width: 0; }
+.co-account-installation { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; align-items: start; padding-bottom: 28px; border-bottom: 1px solid var(--co-rule); }
+.co-account-installation h2 { margin: 12px 0; font: 600 30px/1.2 var(--oc-font-display); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.co-account-installation > div > p { color: var(--co-graphite); font-size: 14px; line-height: 1.7; }
+.co-account-installation .co-home-actions { gap: 18px; margin-top: 24px; }
+.co-account-installation .co-home-primary-action { gap: 18px; }
+.co-account-installation .co-console-signal { padding: 24px; box-shadow: none; background: var(--co-paper); }
+.co-account-installation .co-console-signal strong { margin-top: 18px; font-size: 24px; }
+.co-account-content .co-console-settings article { min-height: 220px; padding-right: 22px; }
+.co-account-content .co-console-settings article + article { padding-left: 22px; }
+.co-account-advanced { padding: 22px 0; border-bottom: 1px solid var(--co-rule); }
+.co-account-advanced summary { color: var(--co-graphite); font-size: 13px; cursor: pointer; }
+.co-account-advanced p, .co-account-billing-note { color: var(--co-graphite); font-size: 12px; line-height: 1.7; }
+.co-account-notice { margin-bottom: 24px; padding: 20px; border: 1px solid var(--oc-color-attention); border-radius: var(--oc-radius-medium); }
+.co-account-notice p { font-size: 13px; line-height: 1.6; }
+.co-account-notice button { padding: 8px 12px; cursor: pointer; }
+.co-account-start { padding: 20px 0 32px; }
+.co-account-start h2 { margin: 14px 0; font: 560 38px/1.1 var(--oc-font-display); letter-spacing: -.035em; }
+.co-account-start p { color: var(--co-graphite); font-size: 14px; line-height: 1.7; }
+.co-account-start ol { display: grid; gap: 18px; padding-left: 22px; margin: 28px 0; }
+.co-account-start li { padding-left: 8px; }
+.co-account-start li p { margin: 6px 0 0; }
+.co-account-start > .co-home-primary-action { margin: 0 22px 16px 0; }
+@media (max-width: 1100px) {
+  .co-account-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }
+  .co-account-installation { grid-template-columns: 1fr; }
+  .co-account-installation .co-console-signal { grid-template-columns: 1fr 1fr; gap: 12px 24px; align-items: center; }
+  .co-account-installation .co-console-signal strong { margin-top: 0; }
+  .co-account-installation .co-console-signal p { margin: 0; }
+}
+@media (max-width: 680px) {
+  .co-account-heading { align-items: start; flex-direction: column; padding-top: 28px; }
+  .co-account-layout { grid-template-columns: 1fr; }
+  .co-account-profile { padding: 20px; }
+  .co-account-profile ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .co-account-profile li { flex: 1 1 180px; }
+  .co-account-content .co-console-settings article + article { padding-left: 0; }
+}
 .co-home-frame a:focus-visible,
 .co-home-frame button:focus-visible { outline: 3px solid var(--co-depth); outline-offset: 3px; }
 .co-home-skip { position: fixed; z-index: 20; top: 12px; left: 12px; padding: 12px 16px; color: #fff; background: var(--co-ink); text-decoration: none; transform: translateY(-180%); }
