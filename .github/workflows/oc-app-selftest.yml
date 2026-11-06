@@ -88,7 +88,7 @@ jobs:
             sleep 1
           done
           test "$(curl --silent --output /dev/null --write-out '%{redirect_url}' http://127.0.0.1:18080/app)" = \
-            "https://oc.example.com/app"
+            "https://oc.example.com/console"
       - name: Storage custody boundary and selftests
         run: |
           uv run python storage/storage-ops/check_path_boundary.py
