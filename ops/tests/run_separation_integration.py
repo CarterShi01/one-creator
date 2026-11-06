@@ -24,7 +24,7 @@ def main():
         ["ops/tests/selftest_kanboard_recovery.py"],
         ["ops/tests/selftest_recovery.py"],
         ["ops/tests/selftest_final_recovery_review.py"],
-        ["-m", "unittest", "ops.tests.test_hermes_separation"],
+        ["-m", "unittest", "ops.tests.test_external_agent_separation"],
         ["ops/generate_runtime.py", "--check"],
     ]
     results = []

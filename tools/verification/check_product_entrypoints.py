@@ -14,7 +14,7 @@ FILES = [
     "oc_app/modules/distribution/application/ports.py",
     "oc_app/modules/distribution/application/service.py",
     "oc_app/tests/test_distribution_entrypoints.py",
-    "oc_app/tests/check_distribution_facade.py", "oc_app/tests/check_resident_hermes_topology.py",
+    "oc_app/tests/check_distribution_facade.py", "oc_app/tests/check_product_topology.py",
 ]
 
 
@@ -27,11 +27,14 @@ def main():
         ["bash", "-n", "tools/release-cockpit.sh"],
         [py, "-m", "unittest", "-v", "oc_app.tests.test_distribution_entrypoints",
          "tools.verification.test_release_product_entrypoint"],
-        [py, "-m", "oc_app.tests.check_resident_hermes_topology"],
-        [py, "tools/verification/hermes_artifact_gate.py", "--source"],
+        [py, "-m", "oc_app.tests.check_product_topology"],
+        [py, "tools/verification/product_artifact_gate.py", "--source"],
         [py, "-m", "oc_app.tests.check_public_surface"],
         [py, "-m", "oc_app.tests.check_distribution_facade"],
-        ["git", "--no-pager", "-c", "core.autocrlf=false", "diff", "--check", "--", *FILES],
+        # Accept Windows CRLF without suppressing actual trailing spaces/tabs.
+        ["git", "--no-pager", "-c", "core.autocrlf=false", "-c",
+         "core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol",
+         "diff", "--check", "--", *FILES],
     ]
     results = []
     for command in commands:

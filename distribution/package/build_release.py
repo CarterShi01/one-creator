@@ -27,8 +27,7 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
     servers, digest, _ = resolve(mcp_manifest, TARGET_HAND[target], profile=profile)
     plan = compile_plan(target, servers, digest)
     tree = render(plan, target)
-    applier = (DIST / "apply" / ("hermes_package_applier.py" if target == "hermes"
-                                  else "package_applier.py"))
+    applier = DIST / "apply" / "package_applier.py"
     applier_body = applier.read_bytes()
     migration = (DIST / "apply" / "claude_code_v1_migration.py") if target == "claude-code" else None
     migration_body = migration.read_bytes() if migration else b""

@@ -17,7 +17,7 @@ from oc_app.modules.team.adapters.sql_state import (
     KINDS, SqlDraftRepository, SqlTeamOpsRepository, SqlAcquisitionRepository,
     SqlLearningRepository, SqlSuggestions, TeamSession)
 from oc_app.modules.team.adapters.sql_usage import UsageStore
-from oc_app.modules.team.adapters import gateway_usage, hermes_usage, otel_usage
+from oc_app.modules.team.adapters import gateway_usage, otel_usage
 from oc_app.modules.team.application import TeamApplication, TeamActor
 from storage import FileStore, StorageRuntime
 from storage.relational import SqlStorageError
@@ -106,7 +106,7 @@ class Tests(unittest.TestCase):
         with old.relational.read() as c:
             before = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         current = storage_runtime(self.root/'old.db')
-        self.assertEqual(current.upgrade()['registered'],12)
+        self.assertEqual(current.upgrade()['registered'], len(schemas) - boundary)
         with current.relational.read() as c:
             after = dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)
@@ -185,8 +185,9 @@ class Tests(unittest.TestCase):
             rows = c.execute('SELECT source,event_key FROM oc_usage_event ORDER BY event_key').fetchall()
         self.assertEqual([r['event_key'] for r in rows],['1','2'])
         self.assertTrue(rows[0]['source'].startswith('legacy:frozen:'))
-        self.assertEqual(hermes_usage.scrape(store=store,source='hermes:fixture',
-            entries_loader=lambda: {'dev':{'skill':{'use_count':6,'view_count':0}}}),{})
+        self.assertEqual(store.counters(source='hermes:fixture',
+            observed=store.cursor('hermes:fixture'), current={'dev/skill':6},
+            kind='skill',hand='external-fixture'),{})
         self.assertEqual(store.usage_counts(),{'skill':6})
         # Same runtime metadata is a distinct invocation, never content-hash merged.
         self.assertTrue(store.record('skill',kind='skill',ts=3601,user='test-owner',count=3))

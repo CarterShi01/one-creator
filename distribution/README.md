@@ -21,11 +21,11 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 不是安装失败；产品不会自动安装 Hermes、创建原生聊天会话或启动 Provider。
 常驻运行由所选外部 Provider 独立承担，普通 MCP Agent 使用相同授权、scope 与 approval 规则。
 
-默认 target 枚举和 bundle catalog 不包含 Hermes。历史 Hermes descriptor、applier 和 credentials
-兼容代码保留；仅显式 `--target hermes` 构建 mock 引导配置，不包含 Hermes engine。
-独立 mock 可用 `distribution/cli/oc-hermes-mock` 调用源码树内的独立 operate 入口；不进入产品 compose，
-不修改或删除旧 Home/credentials。专用服务需显式创建 `ReleaseCatalog(..., include_mock=True)`
-才能提供旧 Hermes 引导 artifact，默认产品 catalog 不提供它。
+产品 target、renderer、bundle catalog 均不包含外部 mock 的专用分支或 opt-in registry。
+历史 descriptor、applier、原始 archive 和独立 CLI 已物理迁入
+[独立客户端](../hermes/client/README.md)，不再从产品构建/发布。
+旧 credentials、engine 标识和安装元数据仍兼容读取；产品卸载器拒绝外部历史 target，
+不猜测、修改或删除其 Home。独立 mock 不进入产品 compose。
 
 ## 无任务的开发机器接入
 
@@ -114,7 +114,7 @@ Omnigent 登录与 OC Client 凭据保持分离，应选与 Cockpit 同一个 Pr
 
 | 引导物 | 为什么必须静态 |
 | --- | --- |
-| MCP server 注册(`.mcp.json` / Codex registry / Hermes overrides / 通用注册描述) | Hand 经 Client bridge 无环境变量地连 oc_app；Hermes 用受管直连 |
+| MCP server 注册(`.mcp.json` / Codex registry / 通用注册描述) | Hand 经 Client bridge 无环境变量地连 oc_app |
 | Claude plugin 清单 | Claude Code 从 skills-dir 发现 MCP 声明所需 |
 
 agent 接口内容(profiles、commands、skills、operation filter、披露)**全部 live**,不再进包。
@@ -124,7 +124,7 @@ agent 接口内容(profiles、commands、skills、operation filter、披露)**�
 ```text
 cli/         curl bootstrap 与 Agent/hook 调用的 Client primitives
 client/      Connection/credential/managed-unit state、SessionInventory、Project Binding/Adoption
-targets/     CC/Codex/Hermes 引导描述符:mcp_registration · lifecycle · project_context · install/uninstall
+targets/     CC/Codex 引导描述符:mcp_registration · lifecycle · project_context · install/uninstall
 resolve/     读 capability manifest → 唯一的 oc-app MCP server
 plan/        target policy → 无文件 bytes 的 InstallationPlan(仅 MCP 注册 + lifecycle + conformance)
 render/      InstallationPlan → target-native 引导 RenderedTree(bytes)
@@ -143,8 +143,6 @@ rendered-tree digest,避免 renderer 变化被误记成上游业务变化。
 - **Claude Code**:`.claude-plugin/plugin.json` + `.mcp.json`(Client stdio bridge)；命令与能力 live 走 MCP;
 - **Codex**:`oc sync` 通过官方 `codex mcp add` 注册 Client stdio bridge；本地 plugin/marketplace
   不再是 MCP 可用性的前置条件；
-- **Hermes**:home 级 `config.overrides.yaml` 注册 oc-app(合并进 `config.yaml`,保留用户 key、
-  权威设 `mcp_servers`),用户 config/session/memory 分离。
 - **其他 stdio MCP Agent**:领取中立注册描述；宿主只把 `command` 与 `args` 转成自己的配置格式。
 
 Client 统一拥有 `~/.oc/client/` 下的 credential、checkpoint、outbox、transaction 与 migration receipt；

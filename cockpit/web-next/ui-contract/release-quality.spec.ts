@@ -5,7 +5,7 @@ import {
   mockM5Api,
   mockM6KnowledgeSystemApi,
   mockM6TodayApi,
-  mockM7AssistantApi,
+  mockReportedAutomationApi,
   mockM8OperationsApi,
   mockM9WorkbenchApi,
   mockProbeApi,
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
-  await mockM7AssistantApi(page);
+  await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
 });

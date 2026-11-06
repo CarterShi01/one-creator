@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 function agentCenterWithRuntime(runtime: typeof m9RuntimeCenterFixture) {
   return { ...structuredClone(m9AgentCenterFixture), observed_at: runtime.observed_at, runtime };
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
-  await mockM7AssistantApi(page);
+  await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
 });
@@ -503,7 +503,7 @@ test("M6 Messages separates external information and records Message disposition
   await views.getByRole("link", { name: "外部消息" }).click();
   await expect(page).toHaveURL(/today_view=external/);
   await expect(page.getByRole("heading", { level: 1, name: "外部消息" })).toBeVisible();
-  await expect(page.getByText("Information Hermes · InfoInteractionOfficer")).toBeVisible();
+  await expect(page.getByText("external-information · InfoInteractionOfficer")).toBeVisible();
   await page.getByRole("button", { name: /外部信息摘要等待确认/ }).click();
   await expect(page).toHaveURL(/msg=info_fixture/);
   await expect(page.getByRole("button", { name: "交给 Officer 处理" })).toBeVisible();
@@ -530,10 +530,10 @@ test("legacy Project Resources and Notebook retrieve original bodies on demand",
   await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
   await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
-  await page.getByRole("button", { name: "用 Notebook Hermes" }).click();
+  await page.getByRole("button", { name: "外部 Agent 能力" }).click();
   await expect(page).toHaveURL(/notebook=agent/);
-  await expect(page.getByRole("heading", { name: "Notebook Hermes" })).toBeVisible();
-  await expect(page.getByText("仅经 OC MCP · notebook ↔ team/notebook-editor · 15 分钟 Git 同步")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
+  await expect(page.getByText("此处只展示 Provider 上报事实", { exact: false })).toBeVisible();
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true }).click();
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
   const inbox = page.getByRole("treeitem", { name: /inbox.*1/ });
@@ -599,317 +599,48 @@ test("Notebook and Project Resources preserve 390px list-to-reader navigation", 
   expect(layout.width, JSON.stringify(layout.offenders)).toBeLessThanOrEqual(layout.client);
 });
 
-test("M7 Chat restores a Session deep link and completes one cursor-bound SSE turn", async ({ page }) => {
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  await expect(page.getByText("已有回答保留在原生 Session。")).toBeVisible();
-  await expect(page.getByText("INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
-  await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await composer.fill("请给出当前判断");
-  await composer.press("Enter");
-  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
-  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
-  await page.getByText("推理过程", { exact: true }).click();
-  await expect(page.getByText("先从 OC 的 Contexture 入口发现与任务相关的权威上下文。")).toBeVisible();
-  const trace = page.locator("[aria-label='执行轨迹']");
-  await expect(trace.getByText("3 步 · 1250 tokens", { exact: true })).toBeVisible();
-  await expect(trace.getByText("发现 OC 能力入口", { exact: true })).toBeVisible();
-  await expect(trace.getByText("打开 OC 上下文", { exact: true })).toBeVisible();
-  await expect(trace.getByText("读取或执行 OC 能力", { exact: true })).toBeVisible();
-  const discover = trace.locator("details").filter({ hasText: "发现 OC 能力入口" });
-  await discover.locator("summary").click();
-  await expect(discover.getByText("mcp_oc_app_contexture_discover · tool-discover", { exact: true })).toBeVisible();
-  await expect(discover.getByText("112 字符 · 已截断", { exact: true })).toBeVisible();
-  await expect(discover.getByText("840 字符 · 已截断", { exact: true })).toBeVisible();
-  const liveOrder = await page.locator(".oc-m7-turn-timeline > *").evaluateAll((nodes) => nodes.map((node) => {
-    if (node.classList.contains("oc-m7-reasoning")) return "reasoning";
-    if (node.classList.contains("oc-m7-message")) return `message:${node.querySelector("p")?.textContent ?? ""}`;
-    return `tool:${node.querySelector(".oc-m7-tool summary strong")?.textContent ?? ""}`;
-  }));
-  expect(liveOrder).toEqual([
-    "reasoning",
-    "message:先验证流式链路，",
-    "tool:发现 OC 能力入口",
-    "tool:打开 OC 上下文",
-    "tool:读取或执行 OC 能力",
-    "message:再触发自动化。",
-  ]);
-  await expect(page.getByText("interrupted, not complete")).toHaveCount(0);
-
-  await page.reload();
-  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
-  const restoredOrder = await page.locator(".oc-m7-transcript > .oc-m7-message, .oc-m7-transcript > .oc-m7-reasoning, .oc-m7-transcript > .oc-m7-execution-trace").evaluateAll((nodes) => nodes.map((node) => {
-    if (node.classList.contains("oc-m7-reasoning")) return "reasoning";
-    if (node.classList.contains("oc-m7-message")) return `message:${node.querySelector("p")?.textContent ?? ""}`;
-    return `tool:${node.querySelector(".oc-m7-tool summary strong")?.textContent ?? ""}`;
-  }));
-  expect(restoredOrder).toEqual([
-    "message:请给出当前判断",
-    "reasoning",
-    "message:先验证流式链路，",
-    "tool:发现 OC 能力入口",
-    "tool:打开 OC 上下文",
-    "tool:读取或执行 OC 能力",
-    "message:再触发自动化。",
-  ]);
-  const restoredDiscover = page.getByLabel("历史执行步骤").first();
-  await restoredDiscover.locator("summary").click();
-  await expect(restoredDiscover.getByText("project → tasks", { exact: true })).toBeVisible();
-});
-
-test("M7 mobile speech fills an editable draft without bypassing Hermes and plays a completed reply", async ({ page }) => {
-  await page.addInitScript(() => {
-    class FixtureMediaRecorder {
-      static isTypeSupported() { return true; }
-      state = "inactive";
-      mimeType: string;
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(_stream: MediaStream, options?: { mimeType?: string }) { this.mimeType = options?.mimeType ?? "audio/mp4"; }
-      start() { this.state = "recording"; }
-      stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["voice"], { type: this.mimeType }) }); this.onstop?.(); }
-    }
-    class FixtureAudio {
-      onended: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(_url: string) {}
-      play() { return Promise.resolve(); }
-      pause() {}
-    }
-    class FixtureAudioContext {
-      decodeAudioData() {
-        return Promise.resolve({
-          numberOfChannels: 1,
-          sampleRate: 48_000,
-          getChannelData: () => new Float32Array([0, 0.25, -0.25, 0]),
-        });
-      }
-      close() { return Promise.resolve(); }
-    }
-    Object.defineProperty(window, "MediaRecorder", { configurable: true, value: FixtureMediaRecorder });
-    Object.defineProperty(window, "Audio", { configurable: true, value: FixtureAudio });
-    Object.defineProperty(window, "AudioContext", { configurable: true, value: FixtureAudioContext });
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
-  });
-  let hermesTurns = 0;
-  let synthesis = 0;
-  page.on("request", (request) => {
-    if (request.url().endsWith("/api/assistant/turns")) hermesTurns += 1;
-    if (request.url().endsWith("/api/speech/synthesis")) synthesis += 1;
-  });
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  await page.getByLabel("语音识别与播报语言").selectOption("zh");
-  await page.getByRole("button", { name: "● 语音" }).click();
-  await expect(page.getByText(/录音 0:00/)).toBeVisible();
-  await page.getByRole("button", { name: "停止录音" }).click();
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await expect(composer).toHaveValue("来自语音的可编辑文字");
-  expect(hermesTurns).toBe(0);
-  const speak = page.getByRole("button", { name: "AI 播报这条 Hermes 回复" }).first();
-  await speak.click();
-  await expect(page.getByRole("button", { name: "暂停这条 Hermes 回复" }).first()).toBeVisible();
-  expect(synthesis).toBe(1);
-});
-
-test("Mobile Next searches and switches recent chats, starts fresh, and plays an OC reply", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    class FixtureAudio {
-      onended: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(_url: string) {}
-      play() { return Promise.resolve(); }
-      pause() {}
-    }
-    Object.defineProperty(window, "Audio", { configurable: true, value: FixtureAudio });
-  });
-  let synthesis = 0;
-  page.on("request", (request) => {
-    if (request.url().endsWith("/api/speech/synthesis")) synthesis += 1;
-  });
-  await page.goto("/m/chat");
-  await expect(page.getByRole("heading", { level: 1, name: "M7 验证会话" })).toBeVisible();
-  await expect(page.getByText("INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
-  await expect(page.getByText("INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER")).toHaveCount(0);
-  const speak = page.getByRole("button", { name: "播报这条 OC 回复" }).first();
-  await speak.click();
-  await expect(page.getByRole("button", { name: "暂停这条 OC 回复" }).first()).toBeVisible();
-  expect(synthesis).toBe(1);
-
-  await page.getByRole("button", { name: "打开最近聊天" }).click();
-  const recent = page.getByRole("dialog", { name: "最近聊天" });
-  await expect(recent).toBeVisible();
-  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-mobile-recent-chats.png", fullPage: true });
-  await expect(recent.getByRole("button", { name: /M7 验证会话/ })).toHaveAttribute("aria-current", "true");
-  await recent.getByRole("searchbox", { name: "搜索最近聊天" }).fill("假期");
-  await expect(recent.getByRole("button", { name: /假期前的最后工作/ })).toBeVisible();
-  await expect(recent.getByRole("button", { name: /M7 验证会话/ })).toHaveCount(0);
-  await recent.getByRole("button", { name: /假期前的最后工作/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "假期前的最后工作" })).toBeVisible();
-  await expect(page.getByText("移动端最近聊天还需要补齐。")).toBeVisible();
-
-  await page.getByRole("button", { name: "新建对话" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "新对话" })).toBeVisible();
-  await expect(page.getByText("开始一段新对话")).toBeVisible();
-  await expect(page.getByText("移动端最近聊天还需要补齐。")).toHaveCount(0);
-  await page.waitForTimeout(50);
-  await expect(page.getByRole("heading", { level: 1, name: "新对话" })).toBeVisible();
-  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-mobile-new-chat.png", fullPage: true });
-
-  const overflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, height: document.documentElement.scrollHeight, viewport: window.innerHeight }));
-  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
-  expect(overflow.height).toBeLessThanOrEqual(overflow.viewport);
-});
-
-test("M7 Chat reconciles a tool-interleaved persisted turn without repeating its final reply", async ({ page }) => {
-  let turnStarted = false;
-  const initialMessages = [
-    { id: 1, role: "user", content: "现在我有多少个项目" },
-    { id: 2, role: "assistant", content: "目前是 4 个。" },
-  ];
-  const completedMessages = [
-    ...initialMessages,
-    { id: 3, role: "user", content: "这些项目都运行在哪些机器上" },
-    { id: 4, role: "assistant", content: "我先确认部署配置。", tool_calls: [{ id: "call-a", function: { name: "mcp_oc_app_contexture_open", arguments: "{}" } }] },
-    { id: 5, role: "tool", tool_call_id: "call-a", content: "部署资料" },
-    { id: 6, role: "assistant", content: "结论：目前运行在核心机和北京节点。" },
-  ];
-  await page.unroute("**/api/assistant/sessions/session-m7");
-  await page.unroute("**/api/assistant/turns");
-  await page.unroute("**/api/assistant/runs/run-m7/events*");
-  await page.unroute("**/api/assistant/runs/run-m7");
-  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? completedMessages : initialMessages } } }) }));
-  await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });
-  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: [
-    { event: "message.delta", event_id: "run-m7:1", seq: 1, delta: "结论：目前运行在核心机和北京节点。" },
-    { event: "run.completed", event_id: "run-m7:2", seq: 2, output: "结论：目前运行在核心机和北京节点。" },
-  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
-  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:2" }) }));
-
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await composer.fill("这些项目都运行在哪些机器上");
-  await composer.press("Enter");
-  await expect(page.getByText("结论：目前运行在核心机和北京节点。", { exact: true })).toHaveCount(1);
-  await expect(page.getByText("这些项目都运行在哪些机器上", { exact: true })).toHaveCount(1);
-});
-
-test("M7 Automation reads bodies on demand and returns an action receipt", async ({ page }) => {
+test("reported Automation reads intent without offering native start control", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/api/resident/")) writes.push(request.url()); });
   await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
   await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=resident-automation/);
   await page.getByText("任务意图", { exact: true }).click();
   await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
-  await page.locator(".oc-m7-run-history > div > button").click();
-  await expect(page.getByText("运行结论：M6 已完成，开始 M7。")).toBeVisible();
-  await page.getByRole("button", { name: "立即运行" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认自动化动作" })).toBeVisible();
-  await page.getByRole("button", { name: "确认立即运行" }).click();
-  await expect(page.getByText(/receipt resident-start/)).toBeVisible();
+  for (const name of ["立即运行", "暂停", "恢复", "暂停排期", "恢复排期", "设置", "编辑", "删除"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
+  expect(writes).toEqual([]);
 });
 
-test("M6 Information catalog shows the full inbound, agent, processing and outbound chain", async ({ page }) => {
+test("Automation with no Provider cannot create or imply an execution host", async ({ page }) => {
+  await page.route("**/api/resident/automations", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00Z", providers: [], automations: [], partial: false, sources: [] } }));
+  await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
+  await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "立即运行", exact: true })).toHaveCount(0);
+});
+
+test("Information catalog retains inbound, application and outbound reports from a generic Provider", async ({ page }) => {
   await page.goto("/cockpit?v=onboarding&system=integrations");
-  await expect(page).toHaveURL(/v=onboarding&system=integrations/);
   for (const group of ["Provider 能力", "入站连接", "应用与工具连接", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
   await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
   await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /OC App · Contexture/ }).click();
   await expect(page).toHaveURL(/capability=resident-connection/);
-  await expect(page.getByText("Hermes", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("External Agent", { exact: true }).last()).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Hermes", { exact: true }).last()).toBeVisible();
+  await expect(page.getByText("External Agent", { exact: true }).last()).toBeVisible();
   await page.goBack();
   await expect(page).not.toHaveURL(/capability=/);
 });
 
-test("M7 Chat keeps the composer usable at 390px", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await expect(composer).toBeVisible();
-  await composer.fill("移动端问题");
-  await composer.press("Enter");
-  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
-  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-});
-
-test("M7 mobile Chat creates a new Session and restores its canonical deep link", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=chat");
-  await page.getByRole("button", { name: "＋ 新会话" }).click();
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await expect(composer).toBeVisible();
-  await composer.fill("开启一条新会话");
-  await composer.press("Enter");
-  await expect(page).toHaveURL(/assistant_session=session-m7/);
-  await expect(page.getByText("先验证流式链路，", { exact: true })).toBeVisible();
-  await expect(page.getByText("再触发自动化。", { exact: true })).toBeVisible();
-});
-
-test("M7 interrupted SSE remains running/unknown and offers cursor reconnect", async ({ page }) => {
-  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: "" }));
-  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }));
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" });
-  await composer.fill("制造一次断流"); await composer.press("Enter");
-  await expect(page.getByRole("alert").getByText("运行状态没有被伪装为完成")).toBeVisible();
-  await expect(page.getByRole("button", { name: "重连事件流" })).toBeVisible();
-  await expect(page.getByText("interrupted, not complete")).toBeVisible();
-});
-
-test("M7 approval, clarification and steer responses return to the owned active run", async ({ page }) => {
-  let approval = ""; let clarification = ""; let steer = "";
-  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", body: [
-    { event: "approval.requested", event_id: "approval-evt", payload: { approval_id: "approval-1", summary: "允许读取一份私域材料", choices: ["once", "deny"] } },
-    { event: "clarify.requested", event_id: "clarify-evt", payload: { clarification_id: "clarify-1", question: "选择分析范围", choices: ["本周", "本月"] } },
-  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
-  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: "clarify-evt" }) }));
-  await page.route("**/api/assistant/runs/run-m7/approval", async (route) => { approval = route.request().postDataJSON().choice; return route.fulfill({ contentType: "application/json", body: "{}" }); });
-  await page.route("**/api/assistant/runs/run-m7/clarification", async (route) => { clarification = route.request().postDataJSON().response; return route.fulfill({ contentType: "application/json", body: "{}" }); });
-  await page.route("**/api/assistant/runs/run-m7/messages", async (route) => { const body = route.request().postDataJSON(); steer = `${body.mode}:${body.message}`; return route.fulfill({ contentType: "application/json", body: "{}" }); });
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  const composer = page.getByRole("textbox", { name: "给 Resident Hermes 发消息" }); await composer.fill("需要交互"); await composer.press("Enter");
-  await page.getByRole("button", { name: "仅这次" }).click();
-  await page.getByRole("button", { name: "本周" }).click();
-  await page.getByLabel("补充方式").selectOption("steer"); await composer.fill("调整当前方向"); await composer.press("Enter");
-  await expect.poll(() => approval).toBe("once"); await expect.poll(() => clarification).toBe("本周"); await expect.poll(() => steer).toBe("steer:调整当前方向");
-});
-
-test("M7 long Session progressively reveals a bounded 200-message window", async ({ page }) => {
-  const messages = Array.from({ length: 1000 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", content: `历史消息 ${index + 1}` }));
-  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { session: { id: "session-m7", messages } } }) }));
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(200);
-  const started = Date.now();
-  await page.getByRole("button", { name: "显示更早的 200 条" }).click();
-  await expect(page.locator(".oc-m7-transcript > article")).toHaveCount(400);
-  // Keep the DOM window bounded and its expansion interactive even on the
-  // shared verification host, where CPU load is intentionally not isolated.
-  expect(Date.now() - started).toBeLessThan(5000);
-});
-
-test("M7 Automation create validates required fields and exposes its audit receipt", async ({ page }) => {
-  await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
-  await page.getByRole("button", { name: "＋ 安排任务" }).click();
-  const create = page.locator(".oc-m7-automation-form");
-  await create.getByLabel("任务名称 *").fill("周复盘");
-  await create.getByLabel("每周一 09:30").check();
-  await create.getByLabel("希望它完成什么 *").fill("总结本周判断与证据。");
-  await create.getByRole("button", { name: "创建自动化" }).click();
-  await expect(page.getByText(/receipt resident-create/)).toBeVisible();
-  await expect(page.locator(".oc-m7-job-index > button").filter({ hasText: "周复盘" })).toBeVisible();
-});
-
-test("M7 API authentication failure refreshes the principal instead of preserving a false session", async ({ page }) => {
+test("Provider API authentication failure refreshes the principal instead of preserving false access", async ({ page }) => {
   let probes = 0;
   let loginReturn = "";
   await page.unroute("**/api/me");
-  await page.route("**/api/me", (route) => { probes += 1; return route.fulfill({ contentType: "application/json", body: JSON.stringify(probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null }) }); });
-  await page.unroute("**/api/assistant/sessions");
-  await page.route("**/api/assistant/sessions", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "authentication_required" }) }));
+  await page.route("**/api/me", (route) => { probes += 1; return route.fulfill({ json: probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null } }); });
+  await page.unroute("**/api/resident/connections");
+  await page.route("**/api/resident/connections", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
   await page.route("**/api/auth/start?*", (route) => {
     loginReturn = new URL(route.request().url()).searchParams.get("return_to") ?? "";
     return route.fulfill({ contentType: "text/html", body: "<h1>Identity provider</h1>" });
@@ -933,13 +664,11 @@ test("M8 Team directory keeps Role scope and capability sections in one workspac
   await expect(sections.getByRole("link", { name: /MCP/ })).toBeVisible();
   await expect(sections.getByRole("link", { name: /Tools/ })).toBeVisible();
   await expect(page).not.toHaveURL(/obj=/);
-
   await sections.getByRole("link", { name: /Tools/ }).click();
   await page.getByRole("tree", { name: "Team Role 目录" }).getByRole("treeitem").first().click();
   await expect(page).toHaveURL(/\?v=map&kind=team$/);
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
-
   await page.goto("/cockpit?v=map&kind=team&team_view=tools");
   await expect(page).toHaveURL(/\?v=map&kind=team$/);
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
@@ -957,13 +686,11 @@ test("M8 Team deep-links Skill procedures and Tool contracts from their Role", a
   await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
   await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
   await expect(page.getByText("要读取的回执 id。", { exact: true })).toBeVisible();
-
   await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /MCP/ }).click();
   await page.getByRole("button", { name: /brain-mcp/ }).click();
   await expect(page).toHaveURL(/team_view=mcp&team_item=team-resource%3Abrain-mcp/);
   await expect(page.getByRole("heading", { level: 3, name: "brain-mcp" })).toBeVisible();
   await expect(page.getByText("这是 Role 使用的 MCP server/connection")).toBeVisible();
-
   await page.goto("/cockpit?v=map&kind=team&obj=skill%3Asource-grounding");
   await expect(page).toHaveURL(/team_view=skills&team_item=skill%3Asource-grounding/);
   await expect(page.getByRole("heading", { level: 3, name: "source-grounding" })).toBeVisible();
@@ -1042,8 +769,7 @@ test("M8 Team source ingestion is retired in favor of Agent Knowledge", async ({
   await expect(page.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
 });
 
-test("M8 Team capability construction starts from one goal and restores its Team Hermes run", async ({ page }) => {
-  let runPolled = false;
+test("Team capability construction persists a record without starting a fixed Agent", async ({ page }) => {
   const task = {
     task_id: "ta_bbbbbbbbbbbbbbbbbbbbbbbb", title: "帮 Researcher 补上资料核验能力",
     brief: "帮 Researcher 补上资料核验能力，优先使用已有工具。", goal: "introduce",
@@ -1052,19 +778,15 @@ test("M8 Team capability construction starts from one goal and restores its Team
     revision: 2, controller_generation: 1, candidate_count: 0, candidates: [], changes: [],
     validations: [], draft_ids: [], drafts: [], delivery_receipts: [], searches: [], events: [],
     steps: [{ id: "inspect", applicable: true, status: "current" }, { id: "prepare", applicable: true, status: "pending" }, { id: "validate", applicable: true, status: "pending" }, { id: "review", applicable: true, status: "pending" }, { id: "effective", applicable: true, status: "pending" }],
-    assistant: { active_run_id: "run_99999999999999999999999999999999", status: "running", error: "" },
   };
-  await page.route("**/api/team/ops/acquisitions/start", async (route) => {
-    const body = route.request().postDataJSON();
-    expect(body).toMatchObject({ brief: task.brief, target_role: "architect" });
-    expect(body.request_key).toBeTruthy();
-    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ task, created: true, assistant: { run_id: task.assistant.active_run_id, status: "running" } }) });
+  const starts: string[] = [];
+  page.on("request", (request) => { if (/\/api\/team\/ops\/(assistant\/|acquisitions\/start)/.test(request.url())) starts.push(request.url()); });
+  await page.route("**/api/team/ops/acquisitions", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { tasks: [] } });
+    expect(route.request().postDataJSON()).toEqual({ brief: task.brief, target_role: "architect", goal: "introduce", title: task.brief });
+    return route.fulfill({ status: 201, json: { task, created: true } });
   });
-  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: runPolled ? { ...task, pending_action: "已保存首个检查结果" } : task }) }));
-  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", lifecycle: "persistent", resident: false, mode: "capability-collaboration", tool_plane: { "oc-app": { status: "ready", tool_count: 3 } }, execution_budget: { day: "2026-09-05", active: 1, max_active: 2, interactive_reserve: 1, starts: { interactive: 1, background: 0 }, daily_start_limit: 16, confirmed_tokens: 1200, daily_confirmed_token_limit: 250000 } } }) }));
-  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: { id: "oc_team_" + task.task_id, messages: [{ role: "system", content: "INTERNAL_TEAM_SYSTEM_PROMPT" }, { role: "user", content: task.brief }, { role: "tool", content: "INTERNAL_TEAM_TOOL_RESULT" }, { role: "assistant", content: "" }, { role: "assistant", content: "我会先检查现有声明和历史采纳记录。" }] } }) }));
-  await page.route("**/api/team/ops/assistant/run?**", (route) => { runPolled = true; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ run: { run_id: task.assistant.active_run_id, status: "running" } }) }); });
-
+  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ json: { task } }));
   await page.goto("/cockpit?v=map&kind=team&lens=build");
   await expect(page.getByRole("heading", { name: "告诉团队，你希望它接下来会什么" })).toBeVisible();
   await expect(page.getByLabel("标题")).toHaveCount(0);
@@ -1072,14 +794,14 @@ test("M8 Team capability construction starts from one goal and restores its Team
   await page.getByLabel("建设目标").fill(task.brief);
   await page.getByLabel("影响对象").selectOption("architect");
   await page.getByRole("button", { name: "开始准备 →" }).click();
-  await expect(page).toHaveURL(/team_task=ta_bbbbbbbbbbbbbbbbbbbbbbbb/);
-  await expect(page.getByRole("heading", { name: "团队助手" })).toBeVisible();
-  await expect(page.getByText("我会先检查现有声明和历史采纳记录。")).toBeVisible();
-  await expect(page.getByText("INTERNAL_TEAM_SYSTEM_PROMPT")).toHaveCount(0);
-  await expect(page.getByText("INTERNAL_TEAM_TOOL_RESULT")).toHaveCount(0);
-  await expect(page.getByText("已保存首个检查结果")).toBeVisible();
+  await expect(page).toHaveURL(/team_task=ta_bbbbbbbbbbbbbbbbbbbb/);
+  await expect(page.getByRole("complementary", { name: "团队 Agent 协作" })).toContainText(task.task_id);
+  await expect(page.getByText("执行会话属于外部 Provider。", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "能力建设进度" })).toContainText("准备方案");
-  await expect(page.getByText("无需先选择 Provider 或填写接入参数")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("complementary", { name: "团队 Agent 协作" })).toContainText(task.task_id);
+  expect(starts).toEqual([]);
 });
 
 test("M8 Team catalogues a public Skill pack and pins one selected component", async ({ page }) => {
@@ -1098,7 +820,7 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
     goal: "introduce", target_role: "", status: "waiting_input", stage: "discover",
     pending_action: "选择要固定的 Skill", updated_at: "2026-09-05T00:00:00Z", revision: 4,
     controller_generation: 1, candidate_count: 1, candidates: [candidate], changes: [], validations: [],
-    draft_ids: [], drafts: [], delivery_receipts: [], searches: [], events: [], assistant: { status: "completed" },
+    draft_ids: [], drafts: [], delivery_receipts: [], searches: [], events: [],
     steps: [{ id: "inspect", applicable: true, status: "done" }, { id: "prepare", applicable: true, status: "current" }, { id: "validate", applicable: true, status: "pending" }, { id: "review", applicable: true, status: "pending" }, { id: "effective", applicable: true, status: "pending" }],
   };
   let selected = "";
@@ -1107,9 +829,6 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
     selected = route.request().postDataJSON().component_id;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: { ...task, candidates: [{ ...candidate, status: "staged", kind: "skill", selected_component: components[7], components: [], files: [{ path: "SKILL.md", bytes: 120, preview: "Test first" }] }] } }) });
   });
-  await page.route("**/api/team/ops/assistant/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistant: { status: "configured", detail: "独立 Team Hermes 协作环境", engine: "hermes", instance_id: "team", resource_kind: "team", lifecycle: "persistent", api_only: true, resident: false, mode: "capability-collaboration" } }) }));
-  await page.route("**/api/team/ops/assistant/session?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ session: null }) }));
-
   await page.goto("/cockpit?v=map&kind=team&lens=build&team_task=ta_cccccccccccccccccccccccc");
   await expect(page.getByText("包含 10 个 Skill")).toBeVisible();
   await page.getByRole("textbox", { name: "查找包内 Skill" }).fill("tdd");

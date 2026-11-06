@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM7AssistantApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
-  await mockM7AssistantApi(page);
+  await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
   await page.route("**/api/device-authorizations/ABCD-EFGH", (route) => route.fulfill({ json: {
@@ -35,7 +35,7 @@ for (const viewport of [
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },
     { name: "M6 connection diagnosis", path: "/cockpit?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
-    { name: "M7 Chat", path: "/cockpit?v=chat&assistant_session=session-m7", readyText: "已有回答保留在原生 Session。" },
+    { name: "generic Provider observations", path: "/assistant", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
     { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "定时自动化" },
     { name: "M8 Team directory", path: "/cockpit?v=map&kind=team", readyText: "2 / 2 Roles" },

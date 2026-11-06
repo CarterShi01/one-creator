@@ -209,7 +209,7 @@ export async function assembleAuthorityReadSet(
       };
     }),
     scheduler: scheduleDoc == null ? undefined : {
-      provider: String(rawScheduler.provider ?? "hermes-cron"),
+      provider: String(rawScheduler.provider ?? "unknown"),
       instance_id: String(rawScheduler.instance_id ?? "cron"),
       lifecycle: String(rawScheduler.lifecycle ?? "persistent"),
       state: (["ready", "degraded", "unavailable"].includes(String(rawScheduler.state))

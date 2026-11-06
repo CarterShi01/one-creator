@@ -6,15 +6,8 @@ Hermes Kanban or application-state authority crosses this boundary.
 """
 from __future__ import annotations
 
-import os
-import sys
-from pathlib import Path
-
-_source = os.environ.get("OC_HERMES_SRC", "")
-_vendor = Path(__file__).resolve().parents[2] / "vendor" / "hermes-agent"
-for candidate in (_source, str(_vendor)):
-    if candidate and os.path.isdir(candidate) and candidate not in sys.path:
-        sys.path.insert(0, candidate)
+# The upstream package must be installed explicitly in the native environment.
+# No repository discovery, environment path injection or fallback to OC vendor.
 
 _jobs = None
 _scheduler = None

@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateInventory } from "./validate-inventory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(readFileSync(resolve(root, "e2e/coverage-manifest.json"), "utf8"));
+const coverageAccounting = validateInventory(manifest);
 const [action = "check", ...argv] = process.argv.slice(2);
 const actions = new Set(["check", "release", "review"]);
 if (!actions.has(action)) throw new Error(`unknown E2E action: ${action}`);
@@ -95,7 +97,7 @@ if (feature) {
     return [capability.id];
   }));
   if (!directIds.length) {
-    const plan = { schema_version: "oc.e2e-plan/1", action, print_only: printOnly, state: "no-product-impact", changed_paths: changedPaths, capabilities: [], phases: [], reasons: {} };
+    const plan = { schema_version: "oc.e2e-plan/1", action, print_only: printOnly, state: "no-product-impact", changed_paths: changedPaths, capabilities: [], phases: [], reasons: {}, coverage_accounting: coverageAccounting };
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     process.exit(0);
   }
@@ -141,6 +143,8 @@ const plan = {
   capability_titles: Object.fromEntries(capabilityIds.map((id) => [id, byId(id)?.title ?? id])),
   reasons,
   data_policy: action === "review" ? "retain-until-review" : "ephemeral",
+  coverage_accounting: coverageAccounting,
+  retired_native_obligations: unique(capabilityIds.flatMap((id) => byId(id)?.retired_journeys ?? [])),
   phases,
 };
 process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);

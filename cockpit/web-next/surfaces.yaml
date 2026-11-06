@@ -22,13 +22,13 @@ surfaces:
     status: complete
 
   - id: chat.conversation
-    title: 聊天
+    title: 外部 Agent
     canonical_route: "/?v=chat"
     legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
     route_params: [v, assistant_session, assistant_target]
-    floorplan: F8-conversation
-    reads: [assistant.capabilities, assistant.sessions, assistant.session, assistant.run, assistant.events]
-    actions: [assistant.turn, assistant.message, assistant.stop, assistant.approve, assistant.clarify]
+    floorplan: F5-dense-operations
+    reads: [resident.providers, resident.connections]
+    actions: []
     priority: 40
     migration: migrate
     status: complete
@@ -242,9 +242,9 @@ surfaces:
     canonical_route: "/?v=notebook&notebook=source"
     legacy_match: "v=memory&knowledge=notebook|v=notebook"
     route_params: [v, notebook, notebook_session, note]
-    floorplan: F8-conversation
+    floorplan: F3-index-reader
     reads: [notebook.list-metadata, notebook.search, notebook.read]
-    actions: [notebook.manage]
+    actions: [notebook.capture]
     priority: 23
     migration: migrate
     status: complete

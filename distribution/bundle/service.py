@@ -24,10 +24,6 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "client": ("client", "distribution"),
     "omnigent-runtime": ("omnigent-runtime", "distribution"),
 }
-MOCK_TARGETS: Mapping[str, tuple[str, str]] = {
-    "hermes": ("hermes", "distribution"),
-    "hermes-architecture": ("hermes-architecture", "distribution"),
-}
 
 
 class ReleaseNotFound(LookupError):
@@ -60,9 +56,9 @@ class Release:
 class ReleaseCatalog:
     """Resolve immutable release files beneath two fixed, configured roots."""
 
-    def __init__(self, distribution_releases: Path, *, include_mock: bool = False) -> None:
+    def __init__(self, distribution_releases: Path) -> None:
         self.distribution_releases = distribution_releases.resolve()
-        self.targets = {**TARGETS, **(MOCK_TARGETS if include_mock else {})}
+        self.targets = dict(TARGETS)
 
     @classmethod
     def repository_default(cls) -> "ReleaseCatalog":

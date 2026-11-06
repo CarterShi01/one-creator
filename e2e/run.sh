@@ -24,6 +24,11 @@ if (p.state === "no-product-impact") { console.log("没有检测到需要 E2E �
 console.log(`E2E ${p.action} 计划`);
 const title=(id)=>p.capability_titles?.[id] ?? id;
 console.log(`功能：${p.capabilities.map(title).join("、")}`);
+if (p.coverage_accounting) {
+  const a=p.coverage_accounting;
+  console.log(`覆盖账目（非通过结果）：${a.runnable_journeys}/${a.total_journeys} 条可执行旅程；${a.retired_native_journeys} 条原生旅程、${a.retired_native_cases} 个 Case 已独立迁出，仍保留在总义务中。`);
+}
+if (p.retired_native_obligations?.length) console.log(`本次相关原生退役义务（不执行、不计通过）：${p.retired_native_obligations.join("、")}`);
 for (const [id, reasons] of Object.entries(p.reasons)) console.log(`  - ${title(id)}：${reasons.join("；")}`);
 for (const phase of p.phases) console.log(`验证阶段：${phase.journeys.length} 条完整用户旅程`);
 console.log(`数据：${p.data_policy === "retain-until-review" ? "线上验收后保留，等待明确 cleanup" : "自动清理"}`);

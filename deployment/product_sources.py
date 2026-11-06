@@ -63,11 +63,25 @@ def matches(name: str, pattern: str) -> bool:
     return False
 
 
+def forbidden_path(name: str, rules: dict) -> bool:
+    parts = PurePosixPath(name.lower()).parts
+    return (any(part in rules["no_mock_roots"] for part in parts)
+            or any(matches(name, p) for p in rules["legacy_dedicated_names"]))
+
+
+def forbidden_import(edge: str, rules: dict) -> bool:
+    roots = rules["no_mock_roots"]
+    legacy = [module_name(p) for p in rules["legacy_dedicated_names"] if "*" not in p]
+    return (edge.split(".")[0] in roots
+            or any(edge == old or edge.startswith(old + ".") for old in legacy))
+
+
 def violations(name: str, data: bytes, rules: dict) -> list[str]:
     """History/docstrings and generic optional ports are NOT blanket-banned."""
     errors = []
     dedicated = set(rules["dedicated_identifiers"])
-    excluded = {module_name(p) for p in rules["exclude"] if "*" not in p}
+    if forbidden_path(name, rules):
+        errors.append("dedicated implementation outside product boundary")
     if name.endswith(".py"):
         try:
             tree = ast.parse(data, filename=name)
@@ -86,7 +100,7 @@ def violations(name: str, data: bytes, rules: dict) -> list[str]:
                     base = ".".join(package[:len(package) - node.level + 1] + ([base] if base else []))
                 imports = [base, *[base + "." + a.name for a in node.names]]
             for edge in imports:
-                if edge.split(".")[0] == "hermes" or edge in excluded:
+                if forbidden_import(edge, rules):
                     errors.append(f"L{node.lineno}: forbidden import {edge}")
             if isinstance(node, ast.Call):
                 function = node.func
@@ -100,7 +114,7 @@ def violations(name: str, data: bytes, rules: dict) -> list[str]:
                             reviewed = rules.get("reviewed_dynamic_imports", {}).get(name, [])
                             if not isinstance(arg, ast.Name) or arg.id not in reviewed:
                                 errors.append(f"L{node.lineno}: unreviewed dynamic import")
-                        elif arg.value.split(".")[0] == "hermes" or arg.value in excluded:
+                        elif forbidden_import(arg.value, rules):
                             errors.append(f"L{node.lineno}: forbidden dynamic import")
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if node.value in dedicated:
@@ -133,6 +147,12 @@ def select(root: Path, payload: str) -> tuple[dict, dict[str, bytes]]:
     for part in [root, *root.parents]:
         if part.is_symlink():
             raise ProductBoundaryError("source root symlink boundary")
+    for name in rules["required_roots"][payload]:
+        directory = root / name
+        if not directory.is_dir() or directory.is_symlink():
+            raise ProductBoundaryError(f"missing required product root: {name}")
+    for name in rules["required_files"][payload]:
+        regular(root, name)
     scan_roots = set()
     for pattern in patterns:
         prefix = pattern.split("*", 1)[0]
@@ -154,6 +174,9 @@ def select(root: Path, payload: str) -> tuple[dict, dict[str, bytes]]:
     errors = []
     for name in sorted(names):
         if any(matches(name, pattern) for pattern in rules["exclude"]):
+            continue
+        if forbidden_path(name, rules):
+            errors.append(f"dedicated source path must be moved: {name}")
             continue
         path = regular(root, name)
         data = path.read_bytes()

@@ -109,7 +109,7 @@ class P3aTests(unittest.TestCase):
         # Account v1 is followed by Team consolidation, the existing owners,
         # Assistant/Authorization bindings, Project Tree, Team consolidation,
         # and the append-only Resident report ledger.
-        self.assertEqual(current.upgrade()['registered'],14)
+        self.assertEqual(current.upgrade()['registered'], len(schemas) - boundary)
         with current.relational.read() as c:
             after=dict(c.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
         self.assertEqual({k:after[k] for k in before},before)
@@ -228,7 +228,6 @@ class P3aTests(unittest.TestCase):
         self.assertIsNone(asyncio.run(sv.verify(session)))
 
     def test_schedule_import_permissions_adoption_and_isolation(self):
-        from oc_app.modules.schedule.adapters.adopt_system_jobs import adopt
         path=self.root/'ownership.json'; path.write_text(json.dumps({'schema_version':1,'own':{'cron:job-a':'owner-a'}}))
         factory=self.store.factory
         p=imp.plan(dataset='schedule',sources={'ownership':str(path)},factory=factory)
@@ -241,12 +240,8 @@ class P3aTests(unittest.TestCase):
         path.write_text('broken legacy source ignored by runtime')
         ownership.claim('job-b','owner-b')
         self.assertEqual(ownership.owner_of('job-a'),'owner-a')
-        manifest=self.root/'jobs.json';manifest.write_text('{"jobs":[{"name":"system"}]}')
-        class Provider:
-            @staticmethod
-            def list_jobs():return [{'name':'system','id':'system-job'}]
-        self.assertEqual(adopt(ownership=ownership,manifest=manifest,provider=Provider)['claimed'],['system-job'])
-        self.assertEqual(adopt(ownership=ownership,manifest=manifest,provider=Provider)['unchanged'],['system-job'])
+        ownership.claim('system-job','system:cron')
+        self.assertEqual(ownership.owner_of('system-job'),'system:cron')
         self.assertEqual(path.read_text(),'broken legacy source ignored by runtime')
 
     def test_cli_dry_apply_verify_activate_and_permissions(self):

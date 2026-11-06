@@ -49,8 +49,9 @@ jobs:
           uv pip install PyYAML
           .venv/bin/python ops/source_manager.py prepare --id contexture
           uv sync --frozen
-          uv run python tools/verification/test_hermes_artifact_gate.py
-          uv run python tools/verification/hermes_artifact_gate.py --source
+          uv run python tools/verification/test_product_artifact_gate.py
+          uv run python tools/verification/product_source_boundary.py
+          uv run python tools/verification/product_artifact_gate.py --source
           uv run python deployment/tests/check_product_staging.py --contexture-source vendor/contexture --receipts-directory dist/trusted-product-receipts
           uv run python deployment/personal_image.py
           uv run python ops/tests/selftest_kanboard_recovery.py
@@ -155,7 +156,7 @@ jobs:
               if [[ "$kind" == oc-app || "$kind" == installer ]]; then
                 receipt_args=(--expected-receipts "dist/trusted-product-receipts/$kind.json")
               fi
-              uv run python tools/verification/hermes_artifact_gate.py \
+              uv run python tools/verification/product_artifact_gate.py \
                 --image "$image" --kind "$kind" --platform "$platform" \
                 "${receipt_args[@]}" \
                 --report "dist/artifact-gates/${kind}-${platform#linux/}.json"

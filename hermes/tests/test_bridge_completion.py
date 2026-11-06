@@ -55,21 +55,21 @@ class BridgeTests(unittest.TestCase):
                 self.assertEqual((home/"sessions.db").read_bytes(),b"existing-private-data")
 
     def test_source_materialization_normalizes_without_mutating_lock(self):
-        from ops import source_manager
+        from hermes.build import source_manager
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);lockfile=root/"input.patch";lockfile.write_bytes(b"patch\r\n")
             lock=SimpleNamespace(id="fixture",patches=(lockfile,),build_path=root/"build/result",commit="a"*40,
-                materialization_key="fixture",checkout=root/"checkout")
+                materialization_key="fixture",checkout=root/"checkout",root=root)
             calls=[]
             def run(*args):
                 calls.append(args)
                 if args[1]=="clone":Path(args[-1]).mkdir()
                 if "apply" in args:self.assertEqual(Path(args[-1]).read_bytes(),b"patch\n")
-            with patch.multiple(source_manager,ROOT=root,BUILD_ROOT=root/"build"), patch.object(source_manager,"validate_checkout"),patch.object(source_manager,"_run",run):
+            with patch.object(source_manager,"validate_checkout"),patch.object(source_manager,"_run",run):
                 self.assertEqual(source_manager.materialize(lock),lock.build_path)
             self.assertEqual(lockfile.read_bytes(),b"patch\r\n")
-            self.assertTrue((lock.build_path/".oc-source.json").is_file())
+            self.assertTrue((lock.build_path/".hermes-source.json").is_file())
 
     def test_four_reports_match_actual_resident_schema(self):
         import ast

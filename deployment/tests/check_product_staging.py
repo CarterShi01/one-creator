@@ -9,6 +9,7 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from deployment.product_sources import stage, select
+from deployment.product_sources import stage, select, policy
 from ops import source_manager
 
 
@@ -52,8 +53,26 @@ def main():
         source = source_manager.materialize(clean)
         print("CLEAN_CONTEXTURE", lock.commit, source, flush=True)
         print("CONTEXTURE_TYPES", sorted({p.suffix for p in (source / "contexture").rglob("*") if p.is_file()}), flush=True)
+        # A disposable source workspace has no external runtime at all. Selection,
+        # receipt generation and the real application probe must still work.
+        workspace = Path(temporary) / "workspace-without-external"
+        workspace.mkdir()
+        external = workspace / "hermes"
+        external.mkdir()
+        (external / "__init__.py").write_text("raise AssertionError('external runtime imported')\n")
+        shutil.rmtree(external)
+        for kind in ("oc-app", "installer"):
+            for folder in policy()["required_roots"][kind]:
+                (workspace / folder).mkdir(parents=True, exist_ok=True)
+            for name, data in select(ROOT, kind)[1].items():
+                target = workspace / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+        assert not external.exists()
         destination = args.destination or Path(temporary) / "product"
-        receipt = stage(ROOT, "oc-app", destination, source / "contexture")
+        receipt = stage(workspace, "oc-app", destination, source / "contexture")
+        assert not any(name.startswith("hermes/") for name in receipt["files"])
+        print("NO_MOCK_SOURCE_WORKSPACE_HERMES_ZERO_PASS", flush=True)
         print("STAGED", len(receipt["files"]), destination, flush=True)
         for name in receipt["files"]:
             if name.endswith((".py", ".pyi")):
@@ -67,7 +86,7 @@ def main():
                      "docs/reference/team-sources/sources.yaml"]:
             assert name in receipt["files"], name
         sys.path.insert(0, str(ROOT / "tools/verification"))
-        from hermes_artifact_gate import inspect_files
+        from product_artifact_gate import inspect_files
         def verify_payload(expected):
             files = {p.relative_to(destination).as_posix(): p.read_bytes()
                      for p in destination.rglob("*") if p.is_file()}
@@ -81,14 +100,13 @@ def main():
         if result.returncode:
             return result.returncode
         installer = Path(temporary) / "installer"
-        installer_receipt = stage(ROOT, "installer", installer)
+        installer_receipt = stage(workspace, "installer", installer)
         if args.receipts_directory:
             args.receipts_directory.mkdir(parents=True, exist_ok=True)
             app_receipt = {"product-files-oc-app.json": receipt}
             (args.receipts_directory / "oc-app.json").write_text(json.dumps(app_receipt, sort_keys=True) + "\n")
             (args.receipts_directory / "installer.json").write_text(json.dumps({
                 **app_receipt, "product-files-installer.json": installer_receipt}, sort_keys=True) + "\n")
-        import shutil
         shutil.copytree(installer, destination, dirs_exist_ok=True)
         verify_payload({"product-files-oc-app.json": receipt,
                 "product-files-installer.json": installer_receipt})
@@ -108,7 +126,7 @@ def main():
                 "deployment/tests/selftest_release_host.py",
                 "deployment/tests/selftest_public_oci.py",
                 "deployment/marketplace/digitalocean/verify_contract.py",
-                "tools/verification/test_hermes_artifact_gate.py",
+                "tools/verification/test_product_artifact_gate.py",
                 "deployment/personal_image.py",
             ]
             for name in tests:
@@ -118,7 +136,8 @@ def main():
                     return result.returncode
             for command in [
                 ["bash", "-n", "deployment/marketplace/digitalocean/scripts/verify-packer-template.sh"],
-                [sys.executable, "-B", "tools/verification/hermes_artifact_gate.py", "--source"],
+                [sys.executable, "-B", "tools/verification/product_source_boundary.py"],
+                [sys.executable, "-B", "tools/verification/product_artifact_gate.py", "--source"],
                 ["git", "--no-pager", "diff", "--check", "--", "deployment", ".dockerignore", ".github", "tools/verification"],
             ]:
                 print("RUN_FINAL_GATE", command, flush=True)

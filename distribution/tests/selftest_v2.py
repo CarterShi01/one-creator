@@ -76,17 +76,6 @@ def main():
                     registration["schema"]=="oc.native-mcp-registration/1")
                 chk("Codex Hand payload needs no plugin or marketplace",
                     paths=={"mcp-registration.json"})
-            if target=="hermes":
-                hermes_mcp=yaml.safe_load(_body(tree,"config.overrides.yaml"))["mcp_servers"]["oc-app"]
-                chk("Hermes registers oc_app at a base config over authenticated HTTP",
-                    hermes_mcp["url"]=="${OC_APP_BASE_URL}/mcp"
-                    and hermes_mcp["headers"]=={"Authorization":"Bearer ${OC_TOKEN}"}
-                    and hermes_mcp["tools"]=={"prompts":False,"resources":False})
-                chk("Hermes does not turn OC Prompts or Resources into model Tools",
-                    hermes_mcp["tools"]=={"prompts":False,"resources":False})
-                chk("Hermes registration is not per-profile",
-                    not any(p.startswith("profiles/") for p in paths))
-
             architecture_servers,architecture_digest,_=resolve(
                 manifest,hand,profile="architecture")
             architecture_plan=compile_plan(target,architecture_servers,architecture_digest)
@@ -99,9 +88,7 @@ def main():
             rendered=b"\n".join(item.body for item in architecture_tree.files).decode(
                 "utf-8", "replace")
             chk(f"{target}: Architecture profile has no Runtime registration or lifecycle",
-                '"oc-app"' not in rendered and '"--surface"' in rendered
-                if target in {"claude-code","codex"}
-                else "oc-app:" not in rendered and "OC_TOKEN}" not in rendered)
+                '"oc-app"' not in rendered and '"--surface"' in rendered)
             chk(f"{target}: Architecture profile carries no execution lifecycle hooks",
                 not any("hooks/hooks.json" in item.path for item in architecture_tree.files))
             root=base/target;state=base/f"{target}.state.json";root.mkdir()
@@ -203,26 +190,10 @@ def main():
         chk("upgrade prunes stale owned file only",not (repo_less/removed["path"]).exists()
             and (repo_less/"user-owned.txt").read_text()=="keep\n")
 
-        # Hermes' adapter preserves Provider user state and merges only declared
-        # config keys. It shares the same no-op and rollback semantics.
-        build("hermes",out,manifest);hermes_unpack=base/"hermes-unpack"
-        unpack(out/"hermes.tar.gz",hermes_unpack)
-        hermes_root=base/"hermes-home"
-        hermes_root.mkdir(parents=True)
-        (hermes_root/"config.yaml").write_text(
-            "provider: preserved\ncustom:\n  local: true\n"
-            "mcp_servers:\n  stale-control-plane:\n    url: http://retired.invalid/mcp\n")
-        (hermes_root/"local.txt").write_text("user-owned\n")
-        hermes_state=base/"hermes-state.json"
-        first=run_applier(hermes_unpack,hermes_root,hermes_state,"--native-mode","skip","--adopt").stdout.strip()
-        config=yaml.safe_load((hermes_root/"config.yaml").read_text())
-        chk("Hermes apply preserves config and local state",first=="applied"
-            and config["provider"]=="preserved" and config["custom"]["local"] is True
-            and (hermes_root/"local.txt").read_text()=="user-owned\n")
-        chk("Hermes MCP registrations are authoritative",
-            set(config["mcp_servers"]) == {"oc-app"})
-        chk("Hermes package no-op",run_applier(hermes_unpack,hermes_root,hermes_state,
-            "--native-mode","skip","--adopt").stdout.strip()=="noop")
+        # An unknown external target must fail before producing any bytes.
+        try: render(plan, "external-fixture")
+        except ValueError: chk("unknown renderer target rejected", True)
+        else: raise AssertionError("unknown target silently rendered")
     print("Distribution bootstrap selftest: all green")
 
 def _body(tree,path):

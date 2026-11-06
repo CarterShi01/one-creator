@@ -62,9 +62,8 @@ def _selftest(document):
     red("SQLite 不能声明 Git versioning",
         lambda p: store(p, "oc.object-db")["backend"].update(versioning="git"),
         "sqlite backend must be relational and unversioned")
-    red("provider-native 必须由 provider 管版本",
-        lambda p: store(p, "provider.hermes.home")["backend"].update(versioning="none"),
-        "provider-native format requires provider versioning")
+    # Native provider Homes are intentionally absent from the product Catalog.
+    # Their native-format/versioning contracts belong to provider integration.
 
     print("\nlayout validator selftest: %d 过 · %d 败" % (
         sum(checks), len(checks) - sum(checks)))

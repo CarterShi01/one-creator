@@ -65,7 +65,7 @@ bash e2e/pack-remote-source.sh HEAD \
 `npm run report:bundle` 是 Cockpit Next 生产构建门：总 gzip、最大 JS 和最大 CSS 分别受
 `cockpit/web-next/bundle-budget.json` 约束。预算保护页面体验，但不替代 Full 的真人功能闭环。
 
-live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包括 J03、J08、J10、J11、J12、J13。
+live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包括 J03、J08、J10、J11、J12。
 `review` 对没有 live-qualified Journey 的功能会在创建任何线上数据前失败，不会静默 skip 或产生 0-test 假绿。
 
 不要把真实值写进 shell history、仓库文件或 CI artifact。成功与失败证据都写到 gitignored 的
@@ -80,6 +80,27 @@ live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包
 - `tools/verification/deployment_contract/`：部署态 MCP 能力/边界检查，不称作 E2E；
 - `coverage-manifest.json`：用户 capability、Journey、Case、风险与变更影响路径。
 - `migration-manifest.json`：旧测试不变量到 J01–J10 的退役账本。
+
+## 原生 UI 独立迁出与离线清单验收
+
+J05/J13 已标记 `retired-native` / `moved-independent`，不再是产品可执行 Journey。
+原始路径分别记在 coverage 的 `original_spec`，真实归档为
+`hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt` 与
+`hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt`。
+归档仅供溯源，不能作为 browser、native 或模型测试通过证据。
+
+两条 Journey 的 C040–C043、C120–C121 全部保留在 `retired_journeys`；
+计划会输出可执行数与含退役义务的总数，不能用移除旧 spec 抬高通过率。
+J02/J14 的公共 Provider 观察面不是原生会话、流式事件或对话控制的等价替代。
+通用 Task/HITL、知识审批、Team 审批与跨机执行继续由 J03/J04/J06/J07/J11/J12 等负责。
+`resident-assistant` / `conversation-control` 保留旧 feature ID 兼容调用方，
+但仅选择其当前通用产品旅程，并显式列出相关原生退役义务。
+
+离线入口：`node cockpit/web-next/scripts/check-system-e2e.mjs` 检查可执行 spec，
+`node e2e/validate-inventory.mjs` 校验归档路径与退役账目，
+`node --test e2e/inventory.test.mjs` 验证防误选和负向合同。
+`bash e2e/run.sh check --all --plan` 只展示计划；Playwright 的 `test --list`
+只收集测试，均不是测试执行通过。不得为清单收口改写 backend coverage fixtures。
 
 详细定义、断言和退役门见
 [`docs/design/80-verification/e2e.md`](../docs/design/80-verification/e2e.md)。

@@ -25,13 +25,13 @@ test("desktop passes an opaque Message ref to the current chat without resolving
   assert.match(today, /去聊天/);
 });
 
-test("mobile chat carries the opaque context ref on starts and active-run messages", async () => {
-  const chat = await source("src/mobile-next/MobileResidentChatSurface.tsx");
-  assert.match(chat, /assistantApi\.start\(message, sessionId \|\| undefined, contextRef\)/);
-  assert.match(chat, /assistantApi\.message\(turn\.runId, message, "queue", contextRef\)/);
-  assert.match(chat, /const contextRef = pending\?\.ref \|\| undefined/);
-  assert.match(chat, /当前现场/);
-  assert.doesNotMatch(chat, /setActiveContext|clearPending\(\); const next/);
+test("mobile product displays external providers without sending private messages", async () => {
+  const entry = await source("src/mobile-next/MobileNextApplication.tsx");
+  assert.match(entry, /ProviderSurface/);
+  assert.doesNotMatch(entry, /MobileResidentChatSurface|assistantApi|streamAssistantEvents/);
+  const provider = await source("src/surfaces/agent/provider-surface.tsx");
+  assert.match(provider, /residentApi/);
+  assert.doesNotMatch(provider, /context_ref|assistantApi|\/assistant\/turns/);
 });
 
 test("mobile and desktop create the same Omnigent project Session", async () => {

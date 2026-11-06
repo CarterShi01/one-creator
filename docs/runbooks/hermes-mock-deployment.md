@@ -1,6 +1,6 @@
 # Hermes 独立 mock：部署、迁移、验收与回滚
 
-更新：2026-11-05。操作 owner：独立 Hermes 部署机的维护者；OC 的身份/Provider 注册由有权的
+更新：2026-11-06。操作 owner：独立 Hermes 部署机的维护者；OC 的身份/Provider 注册由有权的
 OC owner 在公开管理合同中完成。本文命令是交接步骤，不表示本次已执行部署、迁移或真实模型调用。
 
 ## 1. 目标与发布顺序
@@ -11,8 +11,8 @@ OC 提供共享工作事实与公开 MCP；Hermes 拥有原生会话、私人记
 
 1. **阶段一：** 产品部署隔离、离线门禁完成后，由发布 owner 推送 master；产品镜像、installer、
 Marketplace 与 core 启停均不包含 Hermes，也不把它留作隐藏选项。
-2. **阶段二：** 在阶段一推送后，将所有 Hermes 专用代码和资产集中到根目录 hermes/，包括目前尚在
-Cockpit 的独立 mock UI，完成后更新本文构建路径。不是停止服务，也不是重写业务。
+2. **阶段二：** 专用源码、客户端、UI、构建和兼容归档统一在根目录 hermes/。UI 不再从 Cockpit
+构建，mock source 不再由 core Ops 获取。源码布局见 [隔离说明](../../hermes/SOURCE-ISOLATION.md)。
 3. **部署验收：** 在获准的部署机完成镜像、浏览器、原生运行、普通身份和恢复验证后，才能记录实际上线。
 离线绿、代码推送、容器 healthy 和生产真实闭环是不同证据，不能相互代替。
 
@@ -24,9 +24,11 @@ Cockpit 的独立 mock UI，完成后更新本文构建路径。不是停止服�
 
 命令均从经审核的仓库 checkout 根运行，部署目标为支持本机 Docker Unix socket 的 Linux 主机。
 需要可用 Python 及 PyYAML、python-dotenv 等运行依赖、Docker/Compose、对本机 socket 的授权；
-先核 [项目依赖](../../pyproject.toml)，不要在运行命令时临时复用 OC 产品进程的环境。
+不要在运行命令时临时复用 OC 产品进程的环境。独立源码的 owner 入口仅使用 Hermes 自有代码。
 
-- 必须保留 checkout 中的根 hermes/（运行时只读挂载），不能只有产品镜像或一个脱离源码的 Compose。
+- 必须保留根 hermes/（运行时只读挂载）；可从审核后的 checkout 单独复制此目录，但不能只有产品
+镜像或一个脱离源码的 Compose。构建 checkout 和物化输出分别在 hermes/vendor/ 与 hermes/.gen/，
+不使用 OC 的 vendor/ 或 .gen/。源码/补丁内容键保持一致，物理路径变更不是数据迁移。
 - 上游 source 必须由 [mock 锁清单](../../hermes/mock/locks.yaml) 选择的两个 source lock 获取、校验和
 应用补丁；`plan` 输出 commit、materialization key、build path。不要直接用未打补丁的 upstream image。
 - 当前锁定 Agent commit 为 `29112bef099274229cadff79cdff7bf7b99c4b77`，materialization key 为
@@ -144,15 +146,14 @@ ledger、删除 outbox 或变更序号来“排空队列”；本地文件锁只
 
 ## 5. 独立 UI、构建与启动的精确入口
 
-当前阶段一 UI 源仍在 [独立前端目录](../../cockpit/web-next/mock-hermes/)，构建脚本来自
-[前端 package](../../cockpit/web-next/package.json)，[Vite 配置](../../cockpit/web-next/vite.mock-hermes.config.ts)
-输出 dist-mock-hermes/。这是独立制品，不是发布 OC Cockpit；阶段二迁入根 hermes/ 后须更新路径和验证。
-使用满足 package engines 的 Node（至少 20.19.0，并满足锁定依赖要求）和锁文件，在获准构建机执行：
+UI 源、package、锁和 Vite 配置都在 [独立前端目录](../../hermes/ui/README.md)，输出该目录内的
+dist/。将 HERMES_MOCK_UI_DIST 指向实际绝对 hermes/ui/dist 目录，不从 Cockpit 导入源码或发布 OC 产品 UI。使用满足 package engines 的 Node
+（至少 22.12.0）和锁文件，在获准构建机执行：
 
 ```bash
-cd cockpit/web-next
+cd hermes/ui
 npm ci
-VITE_API_BASE=/api npm run build:mock-hermes
+npm run build
 cd ../..
 python hermes/mock/operate.py plan
 python hermes/mock/operate.py render

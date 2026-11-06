@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("product entrypoints do not import native conversations", () => {
@@ -28,9 +28,11 @@ test("product Panel does not relay private assistant HTTP or SSE", () => {
   assert.match(source, /\/v1\/resident\/connections/);
 });
 test("mock has an explicit separate artifact", () => {
-  assert.match(read("../vite.mock-hermes.config.ts"), /dist-mock-hermes/);
-  assert.match(read("../mock-hermes/main.tsx"), /streamNativeEvents/);
-  assert.doesNotMatch(read("../mock-hermes/main.tsx"), /@\/|ChatSurface|notebookAssistant|speech|context_ref/);
-  assert.match(read("../mock-hermes/transport.ts"), /\/api\/assistant\//);
+  for (const path of ["../mock-hermes", "../vite.mock-hermes.config.ts",
+    "../src/query/assistant.api.ts", "../src/mobile-next/MobileResidentChatSurface.tsx",
+    "../../panel/src/assistant.ts"]) {
+    assert.equal(existsSync(new URL(path, import.meta.url)), false, path);
+  }
+  assert.doesNotMatch(read("../package.json"), /build:mock|hermes/);
   assert.doesNotMatch(read("../vite.config.ts"), /mock-hermes|ChatSurface/);
 });

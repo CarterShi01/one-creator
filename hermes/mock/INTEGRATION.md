@@ -131,7 +131,7 @@ not counted as a verified diff-check result. No container was started or built.
 - hermes/instances/cron/system_jobs/scripts/cron-runtime-audit.py
 - hermes/instances/cron/system_jobs/scripts/idea-top3-message.sh
 - hermes/instances/information/client.py; hermes/instances/information/officer.md
-- hermes/tests/test_separation.py; ops/tests/test_hermes_separation.py
+- hermes/tests/test_separation.py; ops/tests/test_external_agent_separation.py
 - ops/environments/core.yaml; ops/deploy/oc.py
 - ops/source_manager.py; ops/generate_runtime.py; ops/compose/stack.yml (generated)
 - ops/deploy/provision_information.py; ops/deploy/provision_notebook.py

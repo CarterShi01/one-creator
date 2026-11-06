@@ -63,7 +63,7 @@ def main():
         and uninstall.MARK_END == "<!-- END OC PROJECT -->")
 
     # ── 2. every shipped descriptor declares its runtime paths ──
-    for name, document in target_loader.all_targets(include_mock=True).items():
+    for name, document in target_loader.all_targets().items():
         chk(f"{name}: descriptor declares runtime paths",
             bool((document.get("uninstall") or {}).get("runtime_paths")))
 
@@ -152,6 +152,17 @@ def main():
         # ── 8. removal is idempotent and refuses without a ledger ──
         again = run("--state", state, "--install-root", install_root, ok=False)
         chk("a second leave refuses instead of guessing", again.returncode != 0)
+
+        # A retained external-engine ledger is not permission to probe Home or
+        # reclaim runtime state, even when the caller supplies explicit roots.
+        external_home = home / "external-home"
+        sentinel = touch(external_home / "sessions.db", "user state")
+        external = ledger(home, "external-fixture", ["sessions.db"], [])
+        refused = run("--state", external, "--install-root", external_home,
+                      "--yes", ok=False)
+        chk("external engine removal is refused without deleting Home",
+            refused.returncode != 0 and sentinel.read_text() == "user state"
+            and external.is_file())
 
     print("Distribution uninstall selftest: all green")
 

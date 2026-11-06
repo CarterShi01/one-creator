@@ -47,7 +47,7 @@ REQUIRED = (
     "ops/compose/stack.yml",
     "ops/deploy/up.sh",
     "ops/deploy/oc.py",
-    "ops/source_manager.py",
+    "hermes/build/source_manager.py",
     "ops/observe/doctor.py",
 )
 
@@ -113,19 +113,19 @@ def main() -> int:
 
     deploy = (ROOT / "ops/deploy/up.sh").read_text(encoding="utf-8")
     managed_deploy = (ROOT / "ops/deploy/oc.py").read_text(encoding="utf-8")
-    source_manager = (ROOT / "ops/source_manager.py").read_text(encoding="utf-8")
+    source_manager = (ROOT / "hermes/build/source_manager.py").read_text(encoding="utf-8")
     agent_lock = (ROOT / "hermes/build/agent/source.lock.yaml").read_text(encoding="utf-8")
     if "ops/deploy/oc.py apply --confirm-apply" not in deploy:
         failures.append("up.sh does not delegate to the managed deployment entry")
     if "source_manager.materialize" not in managed_deploy:
-        failures.append("managed deployment does not materialize locked Hermes sources")
+        failures.append("managed deployment does not materialize locked core sources")
     if "29112bef099274229cadff79cdff7bf7b99c4b77" not in agent_lock:
         failures.append("Hermes Agent source lock is not v0.21.0")
     if "hermes/patches/agent/0001-api-server-run-metadata.patch" not in agent_lock:
         failures.append("Hermes source lock is missing the OC run ownership receipt extension")
     if "hermes/patches/agent/0002-api-server-structured-run-events.patch" not in agent_lock:
         failures.append("Hermes source lock is missing ordered replayable Tool trace events")
-    if '"apply", "--check"' not in source_manager or "CalledProcessError" not in source_manager:
+    if '"apply", "--check"' not in source_manager or "check=True" not in source_manager:
         failures.append("Resident Hermes patch drift does not fail source preparation closed")
 
     personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(

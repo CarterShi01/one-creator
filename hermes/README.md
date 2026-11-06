@@ -18,15 +18,15 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 不成为 OC 业务数据库。独立 mock UI/facade 与上游 WebUI 使用同一个 Conversation Home；
 不借用 OC Cookie，也不创建第二个对话 Agent。
 
-阶段一完成部署隔离、验证并推送 master 后，阶段二才集中全部 Hermes 专用代码和资产到根目录
-hermes/。当前独立 UI 仍从 [Cockpit 前端工程](../cockpit/web-next/package.json) 的
-`build:mock-hermes` 构建；这是待迁移的物理位置，不是 OC 产品内置 UI，也不是阶段二已经完成。
-本树的离线测试证据不代表已提交、推送、部署或生产验收。
+阶段一部署分离提交为 `1722e214`。阶段二已将专用执行、适配器、客户端、UI、构建和兼容归档集中
+到本目录；独立 UI 使用 [自己的 package 与锁](ui/package.json)，不从 Cockpit 导入源码。
+本目录可独立复制后执行源码/构建验证；运行时只经公开 MCP 与 OC 连接。详见
+[源码隔离说明](SOURCE-ISOLATION.md)。离线验证不代表镜像构建、部署或生产验收。
 
 ## 当前内容
 
 | 路径 | 所有权 |
-|---|---|
+| --- | --- |
 | `build/agent/` | Hermes Agent overlay image；在 pinned upstream base 上安装 Claude Code 和 Provider 运行工具 |
 | `build/webui/` | Hermes WebUI overlay image 与 WebUI upstream patch |
 | `provider_service.py` | metadata-only Provider API；解释原生 usage，避免 OC App 扫描 Provider Home |
@@ -42,14 +42,19 @@ hermes/。当前独立 UI 仍从 [Cockpit 前端工程](../cockpit/web-next/pack
 | `mock/migrate.py`、`mock/preflight.py` | owner 的只复制迁移、角色布局和私有启动配置门禁 |
 | `mock/facade.py` | 独立 origin、登录和同源原生对话代理；不复用 OC Cookie |
 | `resident_sender.py`、`reporting.py` | 公开 Resident 四类元数据 report、持久 outbox 和精确回执 |
+| `build/source_manager.py` | Hermes 自有锁、checkout 和补丁物化，不调用 OC Ops |
+| `client/` | 显式选择的原生客户端安装、配置与独立生命周期入口 |
+| `ui/` | 独立私有 UI、package/lock、构建和边界测试；旧 UI 留作非执行归档 |
+| `compat/` | 已退出产品的适配器与非执行历史源码，不是默认运行依赖 |
+| `tests/integration/` | 显式双侧集成测试，不进入产品或 mock 默认运行包 |
 
 ## 不属于这里
 
 - 通用人工 Agent/Session 工作台与自动 Task 执行：属于 Omnigent + `hands/` + `automation/`；
-- OC 产品 UI 与 principal 授权：分别属于 `cockpit/` 和 `oc_app/`；Hermes 独立 UI 暂存 Cockpit，阶段二迁入本目录；
+- OC 产品 UI 与 principal 授权：分别属于 `cockpit/` 和 `oc_app/`；本目录的 `ui/` 只提供 mock 私有交互；
 - 自动 Task 的 Prefect flow：`automation/`；Host/Harness/Session：`hands/`；
 - Role、Profile、Skill：OC App 的 Team domain；
-- Provider Home、登录态、session 与备份：Storage custody；
+- OC 数据与备份归 Storage；独立 mock Home、登录态、Session 和备份由 mock owner 管理，不进入产品 Catalog；
 - OC 全系统端口、网络、卷和服务装配：`ops/`；独立 mock 装配由本目录的 `mock/operate.py` 拥有；
 - Lark MCP、DERP 与 Router 等共享能力：`substrate/`；Happy 远程会话 relay：`hands/remote_access/`。
 

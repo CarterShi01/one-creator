@@ -17,7 +17,6 @@
     },
     { "id": "J02", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/direction/project-materials.spec.ts", "absorbs": ["legacy:create", "legacy:deep-interaction"] },
     { "id": "J04", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts", "absorbs": ["provider:automation", "legacy:runtime-center", "legacy:task-sessions"] },
-    { "id": "J05", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts", "absorbs": ["provider:resident", "legacy:assistant"] },
     { "id": "J06", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/information/triage-lifecycle.spec.ts", "absorbs": ["legacy:cross-module-navigation", "legacy:performance-surfaces"] },
     { "id": "J07", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts", "absorbs": ["legacy:team-panorama"] },
     { "id": "J08", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/workspace/project-resources.spec.ts", "absorbs": ["next:project-resources"] },
@@ -32,18 +31,24 @@
       "absorbs": ["legacy:partner-account", "legacy:system-navigation", "legacy:workbench-sso"]
     }
   ],
+  "retired_journeys": [
+    { "id": "J05", "state": "retired-native", "disposition": "moved-independent", "archive": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt", "unabsorbed": ["provider:resident", "legacy:assistant"], "reason": "Archive only; native assertions have no equivalent runnable product E2E." },
+    { "id": "J13", "state": "retired-native", "disposition": "moved-independent", "archive": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt", "reason": "Archive only; generic remote execution remains in J04/J11/J12, not equivalent native conversation coverage." }
+  ],
   "migration_inventory": [
+    { "source": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts", "current": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J05"] },
+    { "source": "cockpit/web-next/e2e-system/journeys/assistant/conversation-context-control.spec.ts", "current": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J13"] },
     { "source": "cockpit/web-next/e2e/a11y.spec.ts", "current": "cockpit/web-next/ui-contract/a11y.spec.ts", "classification": "ui-contract", "targets": [] },
     { "source": "cockpit/web-next/e2e/core.spec.ts", "current": "cockpit/web-next/ui-contract/core.spec.ts", "classification": "ui-contract", "targets": [] },
     { "source": "cockpit/web-next/e2e/fixtures.ts", "current": "cockpit/web-next/ui-contract/fixtures.ts", "classification": "ui-contract-fixture", "targets": [] },
     { "source": "cockpit/web-next/e2e/layout.spec.ts", "current": "cockpit/web-next/ui-contract/layout.spec.ts", "classification": "ui-contract", "targets": [] },
     { "source": "cockpit/web-next/e2e/public-release.spec.ts", "current": "cockpit/web-next/ui-contract/public-release.spec.ts", "classification": "release-contract", "targets": [] },
     { "source": "cockpit/web-next/e2e/release-quality.spec.ts", "current": "cockpit/web-next/ui-contract/release-quality.spec.ts", "classification": "release-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/smoke.spec.ts", "current": "cockpit/web-next/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["J01", "J02", "J03", "J04", "J05", "J06", "J07", "J08", "J09", "J10"] },
+    { "source": "cockpit/web-next/e2e/smoke.spec.ts", "current": "cockpit/web-next/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["J01", "J02", "J03", "J04", "J06", "J07", "J08", "J09", "J10"], "retired_targets": ["J05"] },
 
     { "source": "e2e/golden/automation.py", "current": "tools/verification/provider_journeys/automation.py", "classification": "provider-integration", "targets": ["J04"] },
     { "source": "e2e/golden/hand.py", "current": "tools/verification/provider_journeys/hand.py", "classification": "provider-integration", "targets": ["J03", "J04"] },
-    { "source": "e2e/golden/resident.py", "current": "tools/verification/provider_journeys/resident.py", "classification": "provider-integration", "targets": ["J05"] },
+    { "source": "e2e/golden/resident.py", "current": "tools/verification/provider_journeys/resident.py", "classification": "provider-integration", "targets": [], "retired_targets": ["J05"], "reason": "Retained diagnostic material; native terminal assertions are not absorbed by public-provider observations." },
     { "source": "e2e/capability/boundary.py", "current": "tools/verification/deployment_contract/boundary.py", "classification": "deployment-contract", "targets": [] },
     { "source": "e2e/capability/sweep.py", "current": "tools/verification/deployment_contract/sweep.py", "classification": "deployment-contract", "targets": [] }
   ],
@@ -58,7 +63,7 @@
       "id": "provider-integration",
       "path": "tools/verification/provider_journeys",
       "state": "migration-inventory",
-      "reason": "direct Provider probes retained for diagnostics until J04 and J05 absorb their terminal assertions"
+      "reason": "Direct Provider probes retained for diagnostics; J04 covers generic automation, while J05 native terminal assertions remain explicitly retired and unabsorbed."
     },
     {
       "id": "deployment-contract",

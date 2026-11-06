@@ -114,33 +114,15 @@ def render(root=ROOT):
 
 
 def source_manifest(root=ROOT):
-    # Same files/patch hashes and IDs as source_manager: retain core lock discovery
-    # for packaging users, but mock commands select only these two sources.
+    # Stable patch identity; source preparation is owned entirely by Hermes.
     return [{"id": lock.id, "commit": lock.commit, "key": lock.materialization_key,
              "build_path": str(lock.build_path.relative_to(root))}
             for lock in load_mock_locks(root)]
 
 
 def load_mock_locks(root=ROOT):
-    from ops.source_manager import SourceLock, COMMIT
-    declaration = yaml.safe_load((root / "hermes/mock/locks.yaml").read_text())
-    locks = []
-    for relative in declaration["source_locks"]:
-        path = (root / relative).resolve()
-        if not path.is_relative_to(root.resolve()):
-            raise ValueError("source lock escapes mock source tree")
-        payload = yaml.safe_load(path.read_text())
-        checkout = (root / payload["checkout"]).resolve()
-        patches = tuple((root / patch).resolve() for patch in payload.get("patches", []))
-        if (payload.get("schema_version") != 1 or not COMMIT.fullmatch(payload["commit"])
-                or not checkout.is_relative_to((root / "vendor").resolve())
-                or any(not patch.is_relative_to(root.resolve()) or not patch.is_file() for patch in patches)):
-            raise ValueError("invalid mock source lock")
-        locks.append(SourceLock(payload["id"], payload["repository"], payload["commit"],
-                                checkout, patches, path))
-    if {lock.id for lock in locks} != {"hermes-agent", "hermes-webui"} or len(locks) != 2:
-        raise ValueError("mock source selection must contain exactly both Hermes sources")
-    return locks
+    from hermes.build.source_manager import load_locks
+    return load_locks(Path(root) / "hermes")
 
 
 def main():

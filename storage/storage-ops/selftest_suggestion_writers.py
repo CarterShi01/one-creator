@@ -7,7 +7,6 @@ import os
 import tempfile
 from pathlib import Path
 
-from storage import paths as storage_paths
 from oc_app.modules.project.application import suggestions as project_suggestions
 from oc_app.modules.team.adapters import suggestion_projection as team_suggestions
 from oc_app.modules.team.adapters.sql_state import SqlSuggestions

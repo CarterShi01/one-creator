@@ -8,7 +8,9 @@ COPY cockpit/panel/package.json cockpit/panel/package-lock.json ./panel/
 RUN cd panel && npm ci --ignore-scripts
 COPY cockpit/contract ./contract
 COPY cockpit/shared ./shared
-COPY cockpit/panel ./panel
+COPY cockpit/panel/tsconfig.json ./panel/
+COPY cockpit/panel/src ./panel/src
+COPY cockpit/panel/resources/role-map ./panel/resources/role-map
 RUN cd panel && npm run build
 
 FROM ${NODE_IMAGE} AS runtime

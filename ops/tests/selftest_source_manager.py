@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 import yaml
 
@@ -37,6 +38,24 @@ def commit_fixture(path: Path) -> str:
 
 
 def main() -> int:
+    # Exercise the real CLI selection without invoking Git or materialization.
+    # Compare against declared core locks, never a fixed source count.
+    core_locks = sources.load_locks("core")
+    assert core_locks
+    assert all("hermes" not in lock.id.lower() for lock in core_locks)
+    assert all("hermes" not in path.relative_to(ROOT).as_posix().lower()
+               for lock in core_locks
+               for path in (lock.source_file, lock.checkout, lock.build_path, *lock.patches))
+    with (
+        mock.patch.object(sys, "argv", ["source_manager.py", "prepare", "--environment", "core"]),
+        mock.patch.object(sources, "fetch_checkout") as fetch,
+        mock.patch.object(sources, "materialize", side_effect=lambda lock: lock.build_path) as materialize,
+        mock.patch.object(sources, "_run", side_effect=AssertionError("real Git is forbidden")),
+    ):
+        assert sources.main() == 0
+    assert fetch.call_args_list == [mock.call(lock) for lock in core_locks]
+    assert materialize.call_args_list == [mock.call(lock) for lock in core_locks]
+
     original = (sources.ROOT, sources.ENVIRONMENTS, sources.BUILD_ROOT)
     with tempfile.TemporaryDirectory(prefix="oc-source-selftest-", dir="/tmp") as raw:
         root = Path(raw)

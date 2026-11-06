@@ -65,10 +65,9 @@ def validate_uninstall(target: str, section: dict) -> list[dict]:
     return entries
 
 
-def all_targets(*, include_mock: bool = False) -> dict[str, dict[str, object]]:
-    """Product defaults exclude mock-native adapters; explicit load remains compatible."""
-    return {path.stem: load(path.stem) for path in sorted(ROOT.glob("*.yaml"))
-            if include_mock or path.stem != "hermes"}
+def all_targets() -> dict[str, dict[str, object]]:
+    """Enumerate only descriptors physically owned by this product."""
+    return {path.stem: load(path.stem) for path in sorted(ROOT.glob("*.yaml"))}
 
 
 __all__ = ["CAPABILITIES", "UNINSTALL_ROOTS", "all_targets", "load", "validate_uninstall"]

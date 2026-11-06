@@ -26,7 +26,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-architecture-profile-") as directory:
         base = Path(directory)
         releases = base / "releases"
-        for target in ("claude-code", "codex", "hermes"):
+        for target in ("claude-code", "codex"):
             release = build(target, releases, manifest, profile="architecture")
             archive = releases / release["tar"]
             unpacked = base / f"unpacked-{target}"
@@ -44,8 +44,6 @@ def main() -> int:
                 sys.executable, str(unpacked / "apply.py"),
                 "--root", str(root), "--state", str(state),
             ]
-            if target == "hermes":
-                command.extend(("--native-mode", "skip", "--adopt"))
             subprocess.run(command, check=True, capture_output=True, text=True)
             assert state.is_file()
             rendered = "\n".join(
@@ -65,18 +63,13 @@ def main() -> int:
                 "--yes", "--json",
             ], check=True, capture_output=True, text=True)
             remaining = [str(path.relative_to(root)) for path in root.rglob("*") if path.is_file()]
-            if target == "hermes":
-                assert remaining == ["config.yaml"]
-                assert "oc-architecture" not in (root / "config.yaml").read_text()
-            else:
-                assert not remaining, (target, remaining)
-        # Compatibility install/uninstall is explicit, never a product default.
-        catalog = ReleaseCatalog(releases, include_mock=True)
-        for target in ("claude-code", "codex", "hermes"):
+            assert not remaining, (target, remaining)
+        catalog = ReleaseCatalog(releases)
+        for target in ("claude-code", "codex"):
             release = catalog.resolve(f"{target}-architecture")
             assert release.target == f"{target}-architecture"
             assert release.artifact_bytes()
-    print("Distribution Architecture profile: three targets install isolated MCP and uninstall cleanly")
+    print("Distribution Architecture profile: product targets install isolated MCP and uninstall cleanly")
     return 0
 
 

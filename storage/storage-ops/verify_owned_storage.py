@@ -26,18 +26,18 @@ from verify_oc_files_batch import CHECKS as FILE_CHECKS, CONTENT_CHECKS
 REPO = Path(__file__).resolve().parents[2]
 SOURCE_ROOTS = ("storage", "oc_app", "automation", "hands/control", "hands/task_sessions",
                 "ops", "distribution", "tools/verification", "goal", "project", "workitem",
-                "substrate", "brain-mcp", "capability", "context", "runner", "hermes/api")
+                "substrate", "brain-mcp", "capability", "context", "runner")
 SOURCE_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".toml", ".sh", ".ps1", ".md"}
 PRUNE = {"providers", "vendor", "upstream", "__pycache__", "node_modules", "oc-storage"}
 TEAM_CHECKS = (
     "check_team_drafts", "check_team_ops", "check_team_acquisition", "check_team_learning",
     "check_team_domain", "check_team_assignment", "check_team_selectors", "check_operational_hosts",
-    "check_hermes_provider_boundary", "check_resident_hermes_topology",
+    "check_product_topology",
 )
 ACCOUNT_CHECKS = (
     "check_account_domain_policies", "check_account_permissions", "check_account_credentials",
     "check_account_device_authorizations", "check_account_domain", "check_account_recovery", "check_schedule_domain",
-    "check_schedule_transport", "check_account_http_session", "check_single_facade_host",
+    "check_account_http_session", "check_single_facade_host",
 )
 
 
@@ -48,8 +48,7 @@ def snapshot(root=REPO):
     Documentation evidence is intentionally outside this *source* digest.
     Metadata catches edit-and-revert as well as persistent content changes.
     """
-    paths = [root / name for name in ("pyproject.toml", "hermes/__init__.py",
-             "hermes/provider_contract.py", "hermes/provider_service.py")]
+    paths = [root / "pyproject.toml"]
     for name in SOURCE_ROOTS:
         if not (root / name).exists():
             continue
@@ -105,7 +104,7 @@ def cases(tier="full"):
         add("TeamUsage", "-m", "oc_app.tests." + name)
     for filename in ("selftest_team_usage.py", "selftest_suggestion_writers.py"):
         add("TeamUsage", "storage/storage-ops/" + filename)
-    for name in ("usage", "gateway_usage", "hermes_usage", "otel_usage", "usage_sweep"):
+    for name in ("usage", "gateway_usage", "otel_usage", "usage_sweep"):
         add("TeamUsage", "-m", "oc_app.modules.team.adapters." + name, "--selftest")
     for name in ACCOUNT_CHECKS:
         add("Account/HTTP", "-m", "oc_app.tests." + name)

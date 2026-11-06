@@ -39,9 +39,11 @@ Hermes 是独立部署的外部常驻 Agent mock，继续承担日常对话、�
 也不进入产品镜像、installer 或 Marketplace，不提供隐藏选装入口。Muse/Grok Bot 将来可以替换或与之
 并存；分离不等待这些供应商接入，不删除现有 Home、Session、任务或日程。
 
-实施顺序为：**阶段一先完成产品部署隔离、验证并推送 master；阶段二再把所有 Hermes 专用代码和资产
-集中到根目录 hermes/，包括当前尚在 Cockpit 的独立 mock UI。** 阶段二不表示下线或重新实现 Hermes。
-当前独立工作树的离线证据不等于已推送、已部署或生产验收完成。部署 owner 的精确操作、验收与回滚见
+**Hermes 专用源码和资产统一位于 [hermes/](hermes/README.md)**：原生运行、独立构建、客户端、私有 UI、
+迁移工具和兼容归档都由该目录拥有。产品不导入该目录；Hermes 运行也不导入 OC 私有模块，双方只通过
+公开 MCP 交互。源码迁移不下线 mock，也不迁移用户的实际 Home。产品通用边界测试和历史设计仍留原处。
+阶段一部署分离提交为 `1722e214`；阶段二源码布局与验证见
+[源码隔离说明](hermes/SOURCE-ISOLATION.md)。离线证据不等于部署或生产验收。部署 owner 的精确操作、验收与回滚见
 [Hermes 独立 mock 部署手册](docs/runbooks/hermes-mock-deployment.md)；旧方向研究仅作
 [历史背景](docs/research/resident-agent-first-product-direction-2026-10-27.md)。
 

@@ -4,7 +4,7 @@ import {
   mockM5Api,
   mockM6KnowledgeSystemApi,
   mockM6TodayApi,
-  mockM7AssistantApi,
+  mockReportedAutomationApi,
   mockM8OperationsApi,
   mockM9WorkbenchApi,
   mockProbeApi,
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
-  await mockM7AssistantApi(page);
+  await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
 });
@@ -29,7 +29,7 @@ async function capture(page: Page, name: string) {
 test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=chat");
-  await expect(page.getByRole("heading", { name: "Resident Hermes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
 
   const topbar = page.locator(".oc-system-top-bar");
   const navigation = page.locator(".oc-context-shell__navigation");
@@ -294,20 +294,21 @@ test("mobile Team keeps the selected Role page in the reading flow", async ({ pa
   await capture(page, "team-role-mobile");
 });
 
-test("Chat has no false level-three navigation and keeps its session index in content", async ({ page }) => {
+test("Provider observations stay in the workspace without a native session index", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=chat&assistant_session=session-m7");
-  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /聊天/ })).toHaveAttribute("aria-current", "page");
+  await page.goto("/assistant");
+  const observations = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
+  await expect(observations).toBeVisible();
   await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
-  const index = page.locator(".oc-m7-session-index");
+  await expect(page.locator(".oc-m7-session-index")).toHaveCount(0);
+  await expect(observations.getByRole("textbox")).toHaveCount(0);
   const workspace = page.locator(".oc-context-shell__workspace");
-  const [indexBox, workspaceBox] = await Promise.all([index.boundingBox(), workspace.boundingBox()]);
-  expect(indexBox).not.toBeNull();
+  const [providerBox, workspaceBox] = await Promise.all([observations.boundingBox(), workspace.boundingBox()]);
+  expect(providerBox).not.toBeNull();
   expect(workspaceBox).not.toBeNull();
-  expect(indexBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
-  expect(Math.round(indexBox!.width)).toBeGreaterThanOrEqual(287);
-  expect(Math.round(indexBox!.width)).toBeLessThanOrEqual(289);
-  await capture(page, "assistant-desktop");
+  expect(providerBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
+  expect(providerBox!.x + providerBox!.width).toBeLessThanOrEqual(workspaceBox!.x + workspaceBox!.width + 1);
+  await capture(page, "provider-observations-desktop");
 });
 
 test("compact shell opens the same business tree as a modal sheet", async ({ page }) => {

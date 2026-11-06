@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import yaml
 
 from model.rendered_tree import RenderedFile, RenderedTree
 
-TARGET_HAND = {"claude-code": "claude-code", "codex": "codex", "hermes": "hermes"}
+TARGET_HAND = {"claude-code": "claude-code", "codex": "codex"}
 
 
 def render(plan, target: str | None = None) -> RenderedTree:
@@ -45,11 +44,8 @@ def render(plan, target: str | None = None) -> RenderedTree:
             _json({"schema": "oc.native-mcp-registration/1", "servers": codex_mcp}),
             "distribution://mcp",
         ))
-    else:  # hermes: register oc_app at a base config, not per-profile
-        hermes_mcp = {ref.split("/")[-1]: _hermes_server_config(server)
-                      for ref, server in server_map.items()}
-        files.append(RenderedFile("config.overrides.yaml", _yaml({"mcp_servers": hermes_mcp}),
-                                  "distribution://mcp"))
+    else:
+        raise ValueError(f"unknown Distribution target: {target}")
     final_files = _merge(files)
     effective_digest = "sha256:" + hashlib.sha256(json.dumps({
         "plan": plan.release_digest,
@@ -118,15 +114,6 @@ def _server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None
     return {"command": parts[0] if parts else "", "args": parts[1:]}
 
 
-def _hermes_server_config(server: dict) -> dict:
-    """Keep OC's human/application MCP planes out of Hermes' model tools."""
-
-    config = _server_config(server)
-    if server["ref"] in {"mcp-server://oc-app", "mcp-server://oc-architecture"}:
-        config["tools"] = {"prompts": False, "resources": False}
-    return config
-
-
 def _codex_server_config(server: dict, *, client_bridge: tuple[str, ...] | None = None) -> dict:
     if server["ref"] in {"mcp-server://oc-app", "mcp-server://oc-architecture"} and client_bridge:
         return {"command": client_bridge[0], "args": list(client_bridge[1:])}
@@ -162,10 +149,6 @@ def _client_bridge(server: dict, hand: str) -> tuple[str, ...]:
 
 def _json(value: object) -> bytes:
     return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
-
-
-def _yaml(value: object) -> bytes:
-    return yaml.safe_dump(value, allow_unicode=True, sort_keys=False).encode()
 
 
 __all__ = ["TARGET_HAND", "render"]

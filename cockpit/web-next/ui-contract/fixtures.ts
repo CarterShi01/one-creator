@@ -34,16 +34,16 @@ export async function mockHomeApi(page: Page) {
       if (activationPolls >= 3) activationStatus = "ready";
     }
     return route.fulfill({ json: {
-    schema: "contextoctopus.home/1",
-    account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
-    instances: [{
-      id: "private-beijing-01", name: "My private brain", placement: "existing_server",
-      status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
-      enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
-    }],
-    primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
-    catalog_version: 1, billing_mode: "preview",
+      schema: "contextoctopus.home/1",
+      account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
+      instances: [{
+        id: "private-beijing-01", name: "My private brain", placement: "existing_server",
+        status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
+        last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
+        enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
+      }],
+      primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
+      catalog_version: 1, billing_mode: "preview",
     } });
   });
   await page.route("**/api/home/catalog", (route) => route.fulfill({ json: {
@@ -174,9 +174,9 @@ export const m5SpacePageFixture = {
     portal: {
       stats: { roles: 4, resources: 5, by_kind: [{ kind: "skill", count: 4 }, { kind: "mcp", count: 1 }], marketplaces: 1, pending_drafts: 1 },
       roster: [
-        { name: "area", division: "project", hand: "hermes", is_orchestrator: false, does: "约束长期责任域项目。", resources: [{ kind: "skill", names: ["manage-area-project"] }], resource_count: 1 },
+        { name: "area", division: "project", hand: "mcp", is_orchestrator: false, does: "约束长期责任域项目。", resources: [{ kind: "skill", names: ["manage-area-project"] }], resource_count: 1 },
         { name: "architect", division: "product", hand: "codex", is_orchestrator: true, does: "约束系统边界并审阅演进证据。", resources: [{ kind: "skill", names: ["architecture-review", "source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 3 },
-        { name: "goal", division: "project", hand: "hermes", is_orchestrator: false, does: "约束有限结果项目。", resources: [{ kind: "skill", names: ["manage-goal-project"] }], resource_count: 1 },
+        { name: "goal", division: "project", hand: "mcp", is_orchestrator: false, does: "约束有限结果项目。", resources: [{ kind: "skill", names: ["manage-goal-project"] }], resource_count: 1 },
         { name: "operator", division: "engineering", hand: "claude-code", is_orchestrator: false, does: "维护运行链路与恢复路径。", resources: [{ kind: "skill", names: ["source-grounding"] }, { kind: "mcp", names: ["brain-mcp"] }], resource_count: 2 },
       ],
       resources: [
@@ -189,9 +189,9 @@ export const m5SpacePageFixture = {
       drafts: [{ draft_id: "draft-m8", kind: "team_resource", status: "candidate", source: "evolution-run", created_at: "2026-09-04T13:00:00+08:00", created_by: "founder", title: "收紧 source-grounding 边界", reason: "跨来源读取缺少拒绝态证据。", effect: "加入 fail-closed 评测。", targets: [{ object_ref: "team-resource:source-grounding" }] }],
       health: [{ kind: "orphan", name: "unused-tool", detail: "声明存在但没有 Role 消费。", severity: "high" }, { kind: "thin_role", name: "operator", detail: "只有两项能力绑定。", severity: "info" }],
       ops: {
-        providers: [{ name: "hermes-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "prefect", scheduler_available: true, adopt_exposed: false }],
-        runs: [{ run_id: "run-m8", provider: "hermes-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
-        routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "hermes-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
+        providers: [{ name: "external-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "prefect", scheduler_available: true, adopt_exposed: false }],
+        runs: [{ run_id: "run-m8", provider: "external-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
+        routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "external-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
         tasksets: [{ taskset_id: "taskset-m8", skill: "source-grounding", reviewed: true, reviewed_by: "founder", reviewed_at: "2026-09-03T10:00:00+08:00", note: "8 条 fail-closed 评测", n_sessions: 4, task_count: 8 }],
         stats: { candidates: 1, active_routines: 1, reviewed_tasksets: 1 },
       },
@@ -199,7 +199,7 @@ export const m5SpacePageFixture = {
   },
   infra: [
     { category: "机器", items: [{ name: "core-host", ref: "infra://machine/core-host", title: "Core Host", description: "私域 Authority 与数据承重节点。", layer: "host", platform: "linux", status: "active", declared_in: "substrate/machines/core.yaml", recover_how: "按 core recovery runbook 重建。", presence: true, health: "ok", critical: true, freshness: "20s", expectations: [{ name: "docker-ready", severity: "critical", state: "ok", detail: "daemon reachable", source: "declared" }], impacted_capabilities: ["account", "assistant", "team"] }] },
-    { category: "机制", items: [{ name: "assistant-stream", ref: "infra://mechanism/assistant-stream", title: "Assistant Stream", description: "Hermes SSE 事件通道。", domain: "路由调用", layer: "compose", status: "active", declared_in: "ops/compose/stack.yml", recover_how: "restart hermes-agent and panel relay", presence: true, health: "red", critical: true, freshness: "unknown", expectations: [{ name: "sse-ready", severity: "critical", state: "red", detail: "last probe timed out", source: "declared" }], impacted_capabilities: ["assistant.chat", "assistant.events"] }, { name: "unwatched-worker", ref: "infra://mechanism/unwatched-worker", title: "Unwatched Worker", description: "后台清理任务。", domain: "调度编排", layer: "in-container", status: "active", declared_in: "ops/startup-catalog.yaml", presence: true, health: "unknown", critical: false, expectations: [], impacted_capabilities: ["retention"] }] },
+    { category: "机制", items: [{ name: "assistant-stream", ref: "infra://mechanism/assistant-stream", title: "Assistant Stream", description: "外部 Provider 事件通道。", domain: "路由调用", layer: "compose", status: "active", declared_in: "ops/compose/stack.yml", recover_how: "核对外部 Provider 与 Panel 的观测连接", presence: true, health: "red", critical: true, freshness: "unknown", expectations: [{ name: "sse-ready", severity: "critical", state: "red", detail: "last probe timed out", source: "declared" }], impacted_capabilities: ["assistant.chat", "assistant.events"] }, { name: "unwatched-worker", ref: "infra://mechanism/unwatched-worker", title: "Unwatched Worker", description: "后台清理任务。", domain: "调度编排", layer: "in-container", status: "active", declared_in: "ops/startup-catalog.yaml", presence: true, health: "unknown", critical: false, expectations: [], impacted_capabilities: ["retention"] }] },
     { category: "手", items: [{ name: "beijing-hand", ref: "infra://hand/beijing-hand", title: "Beijing Hand", description: "公网发布席位。", layer: "remote-node", engine: "codex", machine_ref: "infra://machine/beijing", status: "active", declared_in: "account admission", presence: true, health: "skip", critical: false, expectations: [], impacted_capabilities: ["deploy"] }] },
     { category: "账号", items: [{ name: "archive-account", ref: "infra://account/archive", title: "Archive Account", description: "离线归档额度。", layer: "data-store", status: "planned", declared_in: "storage/catalog", presence: false, health: "unknown", critical: true, expectations: [], impacted_capabilities: ["archive"] }] },
   ],
@@ -327,7 +327,7 @@ export async function mockM5Api(page: Page) {
 const m8RoleMapFixtureSource = {
   content_digest: "m8-role-map-digest",
   surfaces: [
-    { id: "runtime", label: "运行面", server_ref: "resident://hermes", endpoint: "/mcp", execution: "runtime", gateway_tools: ["oc.invoke"], prompts: ["/team"], counts: { role: 3, skill: 3, tool: 2 }, roots: [{ ref: "team", name: "Team", description: "组织能力运行根。", instructions: "所有写入经 Authority。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "runtime", source: "oc_app/capabilities/team" }], roles: [{ ref: "team/architect", name: "architect", description: "约束系统边界。", instructions: "只基于声明事实。", uses: ["system"], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/architect.yaml" }], roles: [], skills: [{ ref: "team/architect/skills/architecture-review", name: "architecture-review", kind: "skill", description: "审阅架构证据。", instructions: "# 架构审阅\n\n## 流程\n\n1. 读取证据。\n2. 核对边界。", uses: [] }, { ref: "team/architect/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/architect/tools/records", name: "records.read", kind: "tool", description: "读取回执。", uses: [], read_only: true, input_schema: { type: "object", properties: { receipt_id: { type: "string", description: "要读取的回执 id。" }, include_evidence: { type: "boolean", default: false } }, required: ["receipt_id"] } }] }, { ref: "team/operator", name: "operator", description: "维护运行链路。", instructions: "遵循恢复声明。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/operator.yaml" }], roles: [], skills: [{ ref: "team/operator/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/operator/tools/health", name: "health.read", kind: "tool", description: "读取健康。", uses: [], read_only: true, input_schema: { type: "object", properties: {} } }] }], skills: [], tools: [] }] },
+    { id: "runtime", label: "运行面", server_ref: "resident://external-fixture", endpoint: "/mcp", execution: "runtime", gateway_tools: ["oc.invoke"], prompts: ["/team"], counts: { role: 3, skill: 3, tool: 2 }, roots: [{ ref: "team", name: "Team", description: "组织能力运行根。", instructions: "所有写入经 Authority。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "runtime", source: "oc_app/capabilities/team" }], roles: [{ ref: "team/architect", name: "architect", description: "约束系统边界。", instructions: "只基于声明事实。", uses: ["system"], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/architect.yaml" }], roles: [], skills: [{ ref: "team/architect/skills/architecture-review", name: "architecture-review", kind: "skill", description: "审阅架构证据。", instructions: "# 架构审阅\n\n## 流程\n\n1. 读取证据。\n2. 核对边界。", uses: [] }, { ref: "team/architect/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/architect/tools/records", name: "records.read", kind: "tool", description: "读取回执。", uses: [], read_only: true, input_schema: { type: "object", properties: { receipt_id: { type: "string", description: "要读取的回执 id。" }, include_evidence: { type: "boolean", default: false } }, required: ["receipt_id"] } }] }, { ref: "team/operator", name: "operator", description: "维护运行链路。", instructions: "遵循恢复声明。", uses: [], sources: [{ key: "team", owner: "one-creator", classification: "role", source: "profiles/operator.yaml" }], roles: [], skills: [{ ref: "team/operator/skills/source-grounding", name: "source-grounding", kind: "skill", description: "绑定来源。", instructions: "# 来源绑定\n\n## 执行流程\n\n1. 找到一手来源。\n2. 把结论绑定到证据。", uses: [] }], tools: [{ ref: "team/operator/tools/health", name: "health.read", kind: "tool", description: "读取健康。", uses: [], read_only: true, input_schema: { type: "object", properties: {} } }] }], skills: [], tools: [] }] },
     { id: "architecture", label: "架构面", server_ref: "architecture://oc", endpoint: "/architecture/mcp", execution: "disclosure-only", gateway_tools: ["architecture.describe"], prompts: ["/architecture"], counts: { role: 2, skill: 1, tool: 1 }, roots: [{ ref: "system", name: "System", description: "产品系统结构根。", instructions: "只披露，不执行。", uses: [], sources: [{ key: "architecture", owner: "one-creator-system", classification: "declared", source: "oc_app/modules/operations" }], roles: [{ ref: "system/account", name: "Account Authority", description: "拥有身份与会话真相。", instructions: "密码只存 scrypt hash。", uses: [], sources: [{ key: "account", owner: "account", classification: "authority", source: "oc_app/modules/account" }], roles: [], skills: [{ ref: "system/account/skills/session", name: "session-policy", kind: "skill", description: "会话纪元策略。", instructions: "# 会话策略\n\n1. 先核对账户状态。\n2. 再核对会话纪元。", uses: [] }], tools: [{ ref: "system/account/tools/epoch", name: "session-epoch", kind: "tool", description: "读取会话纪元。", uses: [], read_only: true }] }], skills: [], tools: [] }] },
   ],
 };
@@ -396,7 +396,7 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({
         tasks: [], recommendations: [],
         sources: [{ id: "resident-assistant", label: "聊天 Tab 历史 Session", status: "ready" }],
-        scheduler: { name: "hermes-team-ops", status: "configured", resident: false },
+        scheduler: { name: "external-team-ops", status: "configured", resident: false },
       }) });
       return;
     }
@@ -538,23 +538,23 @@ export async function mockM6TodayApi(page: Page) {
   let disposition: Record<string, unknown> | null = null;
   await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
   await page.route("**/api/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
-  await page.route("**/api/resident/connections", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/api/resident/connections", (route) => route.fulfill({ json: {
     schema: "oc.resident-connections-page/1", observed_at: "2026-09-06T09:30:00+08:00", partial: false, sources: [],
-    providers: [{ ref: "resident-provider://hermes", kind: "hermes", display_name: "Hermes", state: "ready", control_mode: "api-managed", offers: ["automation.schedule", "connection.inbound", "connection.application", "connection.outbound"], supported_actions: ["read", "manage-automations"], observed_at: "2026-09-06T09:30:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }],
+    providers: [{ ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "ready", control_mode: "agent-reported", offers: ["connection.inbound", "connection.application", "connection.outbound"], supported_actions: ["read"], observed_at: "2026-09-06T09:30:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }],
     connections: [
-      { ref: "resident-connection://hermes/lark-ingress", provider_ref: "resident-provider://hermes", name: "飞书群消息", kind: "connector", direction: "inbound", state: "declared", description: "通过飞书长连接接收群消息。", implementation: "LangBot", evidence: "本地声明存在；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "api-managed", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://hermes/feed-ingress", provider_ref: "resident-provider://hermes", name: "新闻与订阅源", kind: "connector", direction: "inbound", state: "declared", description: "周期采集异构新闻和订阅源。", implementation: "RSSHub", evidence: "本地声明存在；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "api-managed", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://hermes/oc-app", provider_ref: "resident-provider://hermes", name: "OC App · Contexture", kind: "tool-plane", direction: "internal", state: "connected", description: "访问 One-Creator 权威业务对象。", implementation: "OC MCP", evidence: "Resident tool plane: ready", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "api-managed", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://hermes/lark-outgress", provider_ref: "resident-provider://hermes", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "本地声明存在；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "api-managed", supported_actions: ["read"], freshness: { state: "fresh" } },
+      { ref: "resident-connection://external-fixture/lark-ingress", provider_ref: "resident-provider://external-fixture", name: "飞书群消息", kind: "connector", direction: "inbound", state: "declared", description: "通过飞书长连接接收群消息。", implementation: "LangBot", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
+      { ref: "resident-connection://external-fixture/feed-ingress", provider_ref: "resident-provider://external-fixture", name: "新闻与订阅源", kind: "connector", direction: "inbound", state: "declared", description: "周期采集异构新闻和订阅源。", implementation: "RSSHub", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
+      { ref: "resident-connection://external-fixture/oc-app", provider_ref: "resident-provider://external-fixture", name: "OC App · Contexture", kind: "tool-plane", direction: "internal", state: "connected", description: "访问 One-Creator 权威业务对象。", implementation: "OC MCP", evidence: "外部上报", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
+      { ref: "resident-connection://external-fixture/lark-outgress", provider_ref: "resident-provider://external-fixture", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
     ],
-  }) }));
+  } }));
   await page.route("**/api/information", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ok: true, schema: "oc.information-overview/1", observed_at: "2026-09-06T09:30:00+08:00",
-    owner: "information", provider: "information-hermes", officer: "info-interaction-officer",
+    owner: "information", provider: "external-information", officer: "info-interaction-officer",
     stages: ["received", "enriched", "triaged", "actioned", "delivered", "archived", "failed"],
     counts: { received: 0, enriched: 0, triaged: 1, actioned: 0, delivered: 0, archived: 0, failed: 0 },
     events: [{ schema: "oc.information-event/1", event_id: "info_fixture", source: "lark", source_event_id: "om_fixture", kind: "message", stage: "triaged", priority: "p1", occurred_at: "2026-09-06T09:25:00+08:00", received_at: "2026-09-06T09:25:02+08:00", updated_at: "2026-09-06T09:26:00+08:00", payload: { text: "请核对今天的外部信息摘要" }, triage: { decision: "digest", summary: "外部信息摘要等待确认", action_ref: "", decided_by: "info-interaction-officer" }, history: [{ stage: "received", at: "2026-09-06T09:25:02+08:00" }, { stage: "triaged", at: "2026-09-06T09:26:00+08:00" }] }],
-    processor: { status: "configured", detail: "独立 Information Hermes 环境", instance_id: "information", role: "info-interaction-officer" },
+    processor: { status: "configured", detail: "由获准外部 Agent 处理，Information 保留权威事件", instance_id: "information", role: "info-interaction-officer" },
     source: { ok: true, state: "ready" },
   }) }));
   await page.route("**/api/information/process", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, event_id: "info_fixture", run: { run_id: "run_information_fixture", status: "queued" } }) }));
@@ -614,7 +614,9 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
     windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
     connect_command: "oc connect --server https://runtime.example.test",
-    provider_url: "https://runtime.example.test/", can_open_workbench: true, sso_enabled: true,
+    provider_url: "https://runtime.example.test/",
+    can_open_workbench: true,
+    sso_enabled: true,
     managed_agent_launchers: [
       { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
       { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
@@ -668,46 +670,11 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   }) }));
 }
 
-export async function mockM7AssistantApi(page: Page) {
-  let turnStarted = false;
-  const provider = { ref: "resident-provider://hermes", kind: "hermes", display_name: "Hermes", state: "ready", control_mode: "api-managed", offers: ["automation.schedule"], supported_actions: ["read", "manage-automations"], observed_at: "2026-09-04T12:00:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } };
-  const jobs = [{ ref: "resident-automation://hermes/daily-review", provider_ref: provider.ref, name: "每日复盘", state: "enabled", enabled: true, trigger: { type: "schedule", expression: "0 21 * * *", display: "每天 21:00" }, instruction_available: true, next_run_at: "2026-09-04T21:00:00+08:00", last_run_at: "2026-09-03T21:00:00+08:00", last_status: "completed", revision: "rev-daily", control_mode: "api-managed", supported_actions: ["read", "update", "pause", "resume", "delete", "start-run"], observed_at: "2026-09-04T12:00:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }];
-  const completedMessages = [
-    { id: 1, role: "user", content: "请给出当前判断" },
-    { id: 2, role: "assistant", content: "先验证流式链路，", reasoning_content: "先从 OC 的 Contexture 入口发现与任务相关的权威上下文。", tool_calls: [{ id: "tool-discover", call_id: "tool-discover", function: { name: "mcp_oc_app_contexture_discover", arguments: JSON.stringify({ query: "当前系统有什么任务" }) } }] },
-    { id: 3, role: "tool", tool_call_id: "tool-discover", tool_name: "mcp_oc_app_contexture_discover", content: "project → tasks" },
-    { id: 4, role: "assistant", content: "", tool_calls: [{ id: "tool-open", call_id: "tool-open", function: { name: "mcp_oc_app_contexture_open", arguments: JSON.stringify({ ref: "project://one-creator/tasks" }) } }] },
-    { id: 5, role: "tool", tool_call_id: "tool-open", tool_name: "mcp_oc_app_contexture_open", content: "task index" },
-    { id: 6, role: "assistant", content: "", tool_calls: [{ id: "tool-invoke", call_id: "tool-invoke", function: { name: "mcp_oc_app_contexture_invoke_read_only", arguments: JSON.stringify({ ref: "task://active" }) } }] },
-    { id: 7, role: "tool", tool_call_id: "tool-invoke", tool_name: "mcp_oc_app_contexture_invoke_read_only", content: "evidence-bound" },
-    { id: 8, role: "assistant", content: "再触发自动化。" },
-  ];
-  await page.route("**/api/speech/capabilities", (route) => route.fulfill({ json: { ok: true, configured: true, provider: "fake", transcription_model: "fake-stt", tts_model: "fake-tts", default_voice: "test", max_audio_bytes: 10485760, max_text_chars: 4096, media_types: ["audio/mp4", "audio/webm"] } }));
-  await page.route("**/api/speech/transcriptions?*", (route) => route.fulfill({ json: { ok: true, text: "来自语音的可编辑文字", language: "zh" } }));
-  await page.route("**/api/speech/synthesis", (route) => route.fulfill({ status: 200, contentType: "audio/aac", body: "fixture-audio" }));
-  await page.route("**/api/assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [{ id: "session-m7", title: "M7 验证会话", preview: "核对流式回复和来源", updated_at: "2026-09-04T12:00:00+08:00" }, { id: "session-before-holiday", title: "假期前的最后工作", preview: "继续完成移动端体验", updated_at: "2026-08-21T18:30:00+08:00" }] } }) }));
-  await page.route("**/api/notebook-assistant/sessions", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, sessions: { object: "list", data: [] } }) }));
-  await page.route("**/api/assistant/sessions/session-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-m7", messages: turnStarted ? completedMessages : [{ role: "system", content: "INTERNAL_SYSTEM_PROMPT_MUST_NOT_RENDER_AS_USER" }, { role: "user", content: "已有问题" }, { role: "tool", content: "INTERNAL_CONTEXTURE_RESULT_MUST_NOT_RENDER_AS_USER" }, { role: "assistant", content: "已有回答保留在原生 Session。" }] } } }) }));
-  await page.route("**/api/assistant/sessions/session-before-holiday", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, session: { session: { id: "session-before-holiday", messages: [{ role: "user", content: "假期前做到哪里了？" }, { role: "assistant", content: "移动端最近聊天还需要补齐。" }] } } }) }));
-  await page.route("**/api/assistant/turns", async (route) => { turnStarted = true; return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "running", last_event_id: null }) }); });
-  await page.route("**/api/assistant/runs/run-m7/events*", (route) => route.fulfill({ contentType: "text/event-stream", headers: { "cache-control": "no-store", "x-accel-buffering": "no" }, body: [
-    { event: "reasoning.available", event_id: "run-m7:1", payload: { text: "先从 OC 的 Contexture 入口发现与任务相关的权威上下文。" } },
-    { event: "message.delta", event_id: "run-m7:2", payload: { delta: "先验证流式链路，" } },
-    { event: "tool.started", event_id: "run-m7:3", payload: { toolCallId: "tool-discover", name: "mcp_oc_app_contexture_discover", arguments: { query: "当前系统有什么任务" }, arguments_chars: 112, arguments_truncated: true } },
-    { event: "tool.completed", event_id: "run-m7:4", payload: { toolCallId: "tool-discover", name: "mcp_oc_app_contexture_discover", status: "completed", output: "project → tasks", output_chars: 840, output_truncated: true } },
-    { event: "tool.started", event_id: "run-m7:5", payload: { call_id: "tool-open", name: "mcp_oc_app_contexture_open", arguments: { ref: "project://one-creator/tasks" } } },
-    { event: "tool.done", event_id: "run-m7:6", payload: { call_id: "tool-open", name: "mcp_oc_app_contexture_open", status: "completed", output: "task index" } },
-    { event: "tool.started", event_id: "run-m7:7", payload: { tool_call_id: "tool-invoke", name: "mcp_oc_app_contexture_invoke_read_only", arguments: { ref: "task://active" } } },
-    { event: "tool.completed", event_id: "run-m7:8", payload: { tool_call_id: "tool-invoke", name: "mcp_oc_app_contexture_invoke_read_only", status: "completed", output: "evidence-bound" } },
-    { event: "message.delta", event_id: "run-m7:9", payload: { delta: "再触发自动化。" } },
-    { event: "usage.final", event_id: "run-m7:10", payload: { total_tokens: 1250 } },
-    { event: "run.completed", event_id: "run-m7:11", payload: { output: "先验证流式链路，再触发自动化。" } },
-  ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") }));
-  await page.route("**/api/assistant/runs/run-m7", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, run_id: "run-m7", session_id: "session-m7", status: "completed", last_event_id: "run-m7:11" }) }));
-  await page.route("**/api/assistant/runs/run-m7/*", (route) => route.request().url().includes("/events") ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) }));
-  await page.route("**/api/resident/automations", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00+08:00", providers: [provider], automations: jobs, partial: false, sources: [] } }));
-  await page.route("**/api/resident/automation?*", (route) => { const ref = new URL(route.request().url()).searchParams.get("ref"); const job = jobs.find((item) => item.ref === ref) ?? jobs[0]!; return route.fulfill({ json: { ...job, instruction: job.name === "每日复盘" ? "复盘今日事实、判断和下一步。" : "总结本周判断与证据。", instruction_kind: "agent", context_refs: ["project://one-creator"], output_policy: { mode: "local" }, runtime_overrides: { skills: ["reflection"] }, last_error: null } }); });
-  await page.route("**/api/resident/automation-runs?*", (route) => route.fulfill({ json: { schema: "oc.resident-runs/1", automation_ref: jobs[0]!.ref, runs: [{ ref: "resident-run://hermes/daily-review/2026-09-03_210000.md", automation_ref: jobs[0]!.ref, provider_ref: provider.ref, state: "succeeded", observed_at: 1788430800, summary: "", size: 640, usage: { total_tokens: 1250, model: "codex" }, output_available: true, outputs: [{ ref: "primary", kind: "text" }], supported_actions: ["read-output"], freshness: { state: "fresh" } }], total: 1, next_cursor: null } }));
-  await page.route("**/api/resident/automation-run-output?*", (route) => route.fulfill({ json: { run_ref: "resident-run://hermes/daily-review/2026-09-03_210000.md", content: "运行结论：M6 已完成，开始 M7。", truncated: false, usage: { total_tokens: 1250 } } }));
-  await page.route("**/api/resident/automation/action", async (route) => { const body = route.request().postDataJSON() as { action: string; name?: string; schedule?: string }; let ref = jobs[0]!.ref; if (body.action === "create") { ref = "resident-automation://hermes/new-job"; jobs.push({ ...jobs[0]!, ref, name: body.name || "新自动化", trigger: { type: "schedule", expression: body.schedule || "@daily", display: body.schedule || "@daily" }, revision: "rev-new" }); } return route.fulfill({ json: { ok: true, state: body.action === "start" ? "running" : null, automation_ref: ref, audit: { state: "recorded", receipt_id: `resident-${body.action}`, ref: { label: "resident receipt", href: "records://resident" } } } }); });
+export async function mockReportedAutomationApi(page: Page) {
+  const provider = { ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "degraded", control_mode: "agent-reported", offers: ["automation.schedule"], supported_actions: ["read"], observed_at: "2026-09-04T12:00:00+08:00", freshness: { state: "stale", ttl_seconds: 60 } };
+  const job = { ref: "resident-automation://external-fixture/daily-review", provider_ref: provider.ref, name: "每日复盘", state: "enabled", enabled: true, trigger: { type: "schedule", expression: "0 21 * * *", display: "每天 21:00" }, instruction_available: true, next_run_at: null, last_run_at: "2026-09-03T21:00:00+08:00", last_status: "completed", revision: "rev-reported", control_mode: "agent-reported", supported_actions: ["read"], observed_at: provider.observed_at, freshness: provider.freshness };
+  await page.route("**/api/resident/automations", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: provider.observed_at, providers: [provider], automations: [job], partial: true, sources: [] } }));
+  await page.route("**/api/resident/automation?*", (route) => route.fulfill({ json: { ...job, instruction: "复盘今日事实、判断和下一步。", instruction_kind: "agent", context_refs: ["project://one-creator"], output_policy: { mode: "local" }, runtime_overrides: {}, last_error: null } }));
+  await page.route("**/api/resident/automation-runs?*", (route) => route.fulfill({ json: { schema: "oc.resident-runs/1", automation_ref: job.ref, runs: [], total: 0, next_cursor: null } }));
+  await page.route("**/api/resident/automation/action", (route) => route.fulfill({ status: 405, json: { error: "reported_read_only" } }));
 }

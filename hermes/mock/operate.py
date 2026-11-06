@@ -83,7 +83,7 @@ def main():
         parser.error("runtime operations require --confirm-runtime")
     if args.action == "build":
         env = controlled_environment({}, args.project)
-        from ops import source_manager
+        from hermes.build import source_manager
         for lock in load_mock_locks():
             if lock.id not in {"hermes-agent", "hermes-webui"}:
                 continue

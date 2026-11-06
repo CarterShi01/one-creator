@@ -82,56 +82,14 @@ def codex(temp: Path) -> None:
     print("✓ Codex: package apply/noop + native MCP registry")
 
 
-def hermes(temp: Path) -> None:
-    if not shutil.which("docker"):
-        raise RuntimeError("Docker is required for the Hermes native install gate")
-    package = unpack("hermes", temp)
-    home = temp / "hermes-home"
-    state_dir = temp / "hermes-state"
-    home.mkdir(); state_dir.mkdir()
-    # The image runs as its own unprivileged user; only this isolated canary tree is shared.
-    home.chmod(0o777); state_dir.chmod(0o777)
-    image = os.environ.get("OC_HERMES_TEST_IMAGE", "one-creator/hermes-agent:cc")
-    command = [
-        "docker", "run", "--rm",
-        "-v", f"{package}:/package:ro", "-v", f"{home}:/canary-home:rw",
-        "-v", f"{state_dir}:/canary-state:rw",
-        "-e", "HERMES_HOME=/canary-home",
-        "-e", "OC_HERMES_BIN=/opt/hermes/.venv/bin/hermes",
-        "--entrypoint", "/opt/hermes/.venv/bin/python",
-        image, "/package/apply.py",
-        "--root", "/canary-home", "--state", "/canary-state/user.json",
-        "--adopt", "--native-mode", "auto",
-    ]
-    try:
-        assert run(command).stdout.strip() == "applied"
-        assert run(command).stdout.strip() == "noop"
-        import yaml
-        config = yaml.safe_load((home / "config.yaml").read_text(encoding="utf-8"))
-        assert set(config["mcp_servers"]) == {"oc-app"}
-        assert config["mcp_servers"]["oc-app"]["url"] == "${OC_APP_BASE_URL}/mcp"
-        assert config["mcp_servers"]["oc-app"]["tools"] == {
-            "prompts": False, "resources": False,
-        }
-        print("✓ Hermes: package apply/noop + base oc_app MCP registration")
-    finally:
-        # Native Hermes writes as its container UID. Return only the isolated
-        # canary tree to the invoking user so TemporaryDirectory can remove it.
-        run(["docker", "run", "--rm", "--user", "0",
-             "-v", f"{home}:/canary-home:rw", "-v", f"{state_dir}:/canary-state:rw",
-             "--entrypoint", "/bin/chown", image, "-R", f"{os.getuid()}:{os.getgid()}",
-             "/canary-home", "/canary-state"])
-
-
 def main() -> int:
-    for target in ("claude-code", "codex", "hermes"):
+    for target in ("claude-code", "codex"):
         if not (RELEASES / f"{target}.tar.gz").is_file():
             raise RuntimeError(f"missing package: {target}")
     with tempfile.TemporaryDirectory(prefix="oc-native-install-") as directory:
         temp = Path(directory)
         claude_code(temp)
         codex(temp)
-        hermes(temp)
     print("Native target installation gate: all green")
     return 0
 

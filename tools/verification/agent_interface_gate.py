@@ -87,7 +87,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),
         ("distribution-entrypoints", [py, "-m", "unittest", "oc_app.tests.test_distribution_entrypoints"], 60),
         ("product-release-entrypoint", [py, "-m", "unittest", "tools.verification.test_release_product_entrypoint"], 60),
-        ("resident-hermes-topology", [py, "-m", "oc_app.tests.check_resident_hermes_topology"], 180),
+        ("product-topology", [py, "-m", "oc_app.tests.check_product_topology"], 180),
         ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
         ("client-release-freshness", [py, "distribution/package/build_client.py", "--check"], 300),

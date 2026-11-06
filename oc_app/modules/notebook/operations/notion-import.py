@@ -2,7 +2,7 @@
 """Export shared Notion databases to plain markdown.
 
 Talks to the Notion API directly, taking NOTION_TOKEN from the process
-environment or else from the managed Hermes provider home's `.env`. Each
+environment only. Each
 database row becomes markdown: frontmatter, converted body blocks, internal
 links rewritten as [[wikilinks]], and downloaded images. Output lands in a
 staging area, one folder per database plus an index.md and a top-level README.
@@ -18,14 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 TOKEN = os.environ.get("NOTION_TOKEN")
 if not TOKEN:
-    import storage
-    storage.root(required=True)
-    provider_env = storage.provider_home("hermes").path / ".env"
-    for line in provider_env.read_text().splitlines():
-        if line.startswith("NOTION_TOKEN="):
-            TOKEN = line.split("=", 1)[1].strip().strip('"').strip("'")
-if not TOKEN:
-    sys.exit("NOTION_TOKEN 未在进程环境或受管 Hermes Provider Home .env 找到")
+    sys.exit("NOTION_TOKEN 必须由进程环境显式提供")
 
 OUT = ROOT / "notebook/imported-notion"   # staging area under the notebook tree
 ASSETS = OUT / "_assets"

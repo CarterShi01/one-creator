@@ -2,8 +2,6 @@
   "schema": "oc.deployment-plan/1",
   "environment": "core",
   "source_locks": [
-    "hermes/build/agent/source.lock.yaml",
-    "hermes/build/webui/source.lock.yaml",
     "hands/providers/omnigent/source.lock.yaml",
     "hands/remote_access/happy/source.lock.yaml",
     "oc_app/runtime/contexture.source.lock.yaml"

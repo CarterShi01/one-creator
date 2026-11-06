@@ -25,14 +25,14 @@ def main():
     sys.path.insert(0, str(ROOT))
     from ops.source_manager import load_locks
     lock = next(item for item in load_locks("core") if item.id == "contexture")
-    for name, path in (("vendor", lock.checkout), ("materialized", materialized), ("sibling", ROOT.parent / "contexture-mcp")):
+    for name, path in (("vendor", lock.checkout), ("materialized", materialized)):
         head = subprocess.check_output(["git", "--no-pager", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
         print("SOURCE_HEAD", name, head, flush=True)
         assert head == lock.commit, (name, head, lock.commit)
     env["PYTHONPATH"] = str(materialized) + os.pathsep + str(ROOT)
-    commands = [["storage/storage-ops/selftest_layout.py"], ["-m", "unittest", "-v", "oc_app.tests.test_product_provider_separation"], ["-m", "unittest", "-v", "oc_app.tests.test_resident_public_mcp"], ["oc_app/tests/check_resident_domain.py"], ["oc_app/tests/check_resident_surface.py"], ["oc_app/tests/check_resident_reports.py"], ["ops/generate_runtime.py", "--check"]]
+    commands = [["storage/storage-ops/selftest_layout.py"], ["-m", "unittest", "-v", "oc_app.tests.test_product_provider_separation"], ["-m", "unittest", "-v", "oc_app.tests.test_resident_public_mcp"], ["oc_app/tests/check_resident_surface.py"], ["oc_app/tests/check_resident_reports.py"], ["ops/generate_runtime.py", "--check"]]
     commands += [["ops/tests/" + name + ".py"] for name in ("selftest_deploy_plan", "selftest_startup_catalog", "selftest_provision_information", "selftest_provision_notebook", "selftest_provision_external_tools", "selftest_source_manager", "selftest_host_cron", "selftest_agentgateway_optional_secrets", "selftest_openviking_recovery_dispatch", "selftest_kanboard_recovery", "selftest_recovery", "selftest_final_recovery_review")]
-    commands += [["-m", "unittest", "-v", "ops.tests.test_hermes_separation"], ["ops/generate_runtime.py", "--check"]]
+    commands += [["-m", "unittest", "-v", "ops.tests.test_external_agent_separation"], ["ops/generate_runtime.py", "--check"]]
     results = []
     for index, args in enumerate(commands, 1):
         path = ROOT / args[0]

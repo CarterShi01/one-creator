@@ -15,11 +15,6 @@ actions:
   - { id: account.set-permissions, surface: system.connections, kind: write, method: POST, endpoint: /api/members/permissions, authority: account-authorization, risk: critical, migration: migrate }
   - { id: account.set-role, surface: system.connections, kind: write, method: POST, endpoint: /api/members/role, authority: tenant-authorization, risk: critical, migration: migrate }
 
-  - { id: assistant.turn, surface: chat.conversation, kind: write, method: POST, endpoint: /api/assistant/turns, authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.message, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/messages", authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.stop, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/stop", authority: resident-hermes, risk: medium, migration: migrate }
-  - { id: assistant.approve, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/approval", authority: resident-hermes, risk: high, migration: migrate }
-  - { id: assistant.clarify, surface: chat.conversation, kind: write, method: POST, endpoint: "/api/assistant/runs/{runId}/clarification", authority: resident-hermes, risk: medium, migration: migrate }
 
   - { id: message.read, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/read", authority: message, risk: low, migration: migrate }
   - { id: message.snooze, surface: today.attention, kind: write, method: POST, endpoint: "/api/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
@@ -67,7 +62,6 @@ actions:
   - { id: project.resources.restore, surface: space.project.content, kind: write, method: POST, endpoint: "/api/projects/{project}/resources/restore", authority: project-module, risk: high, migration: migrate }
 
   - { id: notebook.capture, surface: shared.capture, kind: write, method: POST, endpoint: /api/notebook/capture, authority: notebook-owner, risk: medium, migration: migrate }
-  - { id: notebook.manage, surface: notebook, kind: write, method: POST, endpoint: /api/notebook-assistant/turns, authority: notebook-hermes, risk: high, migration: migrate, note: "Conversational CRUD is executed by the constrained Notebook Hermes through OC MCP." }
   - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: /api/intent, authority: intent-owner, risk: high, migration: migrate }
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: /api/records/retry, authority: records-owner, risk: high, migration: migrate }
 

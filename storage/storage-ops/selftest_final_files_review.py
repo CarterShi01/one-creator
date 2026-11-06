@@ -175,7 +175,7 @@ class FilesReview(unittest.TestCase):
     def test_real_public_http_composition_frozen_and_multisource(self):
         from oc_app.tests.team_sql_fixture import fixture
         from oc_app.bootstrap.operations import build_team_operations
-        from oc_app.modules.team.adapters import hermes_usage, otel_usage
+        from oc_app.modules.team.adapters import otel_usage
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 assert self.path == '/v1/usage/skills'
@@ -192,16 +192,13 @@ class FilesReview(unittest.TestCase):
                     os.environ['OC_USAGE_HERMES_SOURCE'] = 'instance-b'
                     b = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
                     os.environ['OC_HERMES_PROVIDER_URL'] = 'http://127.0.0.1:1'
-                    self.assertEqual(dict(a.usage_sweep.adapters)['hermes'](), {'base/skill':4})
-                    self.assertEqual(dict(b.usage_sweep.adapters)['hermes'](), {'base/skill':4})
-                    self.assertEqual(dict(a.usage_sweep.adapters)['hermes'](), {})
-                self.assertEqual(a.usage.usage_counts(), {'skill':8})
+                    self.assertNotIn('hermes', dict(a.usage_sweep.adapters))
+                    self.assertNotIn('hermes', dict(b.usage_sweep.adapters))
                 with patch.dict(os.environ, {}, clear=True):
                     missing = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    self.assertIn('__error__', dict(missing.usage_sweep.adapters)['hermes']())
+                    self.assertNotIn('hermes', dict(missing.usage_sweep.adapters))
                     with self.assertRaises(ValueError): missing.run_otel_ingest([])
                 with self.assertRaises(ValueError): otel_usage.ingest({}, store=a.usage)
-                self.assertIn('__error__', hermes_usage.scrape(store=a.usage))
         finally:
             server.shutdown(); thread.join(10); server.server_close()
             self.assertFalse(thread.is_alive())

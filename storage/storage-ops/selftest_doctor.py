@@ -17,7 +17,7 @@ SNAPSHOT = Path(__file__).with_name("backup_snapshot.py")
 BACKUP_GIT = Path(__file__).with_name("backup_git.py")
 sys.path.insert(0, str(REPO))
 from storage import (FileStore, MEMORY_WORK_SCOPE, OC_CORE_SCOPE,  # noqa: E402
-                     PROVIDER_HERMES_SCOPE, activate_scope)
+                     activate_scope)
 from storage.api import StorageCatalog  # noqa: E402
 
 
@@ -63,17 +63,7 @@ def main():
         files = FileStore(catalog.location("desk.files", purpose="recovery").path)
         files.write("readme.txt", b"archived desk fixture")
 
-        home = catalog.provider_home("hermes").path
-        for directory in ("cron", "memories", "profiles", "sessions", "scripts",
-                          "skills", "plugins", "workflows"):
-            (home / directory).mkdir(parents=True)
-        (home / "config.yaml").write_text("model: safe\n", encoding="utf-8")
-        (home / "SOUL.md").write_text("resident\n", encoding="utf-8")
-        (home / "cron/jobs.json").write_text('{"jobs": []}\n', encoding="utf-8")
-        (home / "memories/MEMORY.md").write_text("private\n", encoding="utf-8")
-        (home / "memories/USER.md").write_text("user\n", encoding="utf-8")
-
-        for scope in (MEMORY_WORK_SCOPE, OC_CORE_SCOPE, PROVIDER_HERMES_SCOPE):
+        for scope in (MEMORY_WORK_SCOPE, OC_CORE_SCOPE):
             activate_scope(scope, mode="migrated", source_digest="sha256:test-" + scope,
                            value=catalog)
 
@@ -89,14 +79,9 @@ def main():
         desk_backup, desk_payload = run_json(
             SNAPSHOT, "--storage-root", root, "--channel", "desk", "--principal", "carter",
             "--output", backups / "desk/one", "--create")
-        provider_backup, provider_payload = run_json(
-            SNAPSHOT, "--storage-root", root, "--channel", "provider", "--source-stopped",
-            "--output", backups / "provider/one", "--create")
-        check("doctor fixture 两条 snapshot 先各自自证",
-              desk_backup.returncode == 0 and provider_backup.returncode == 0
-              and desk_payload.get("verify", {}).get("ok")
-              and provider_payload.get("verify", {}).get("ok"),
-              {"desk": desk_payload, "provider": provider_payload})
+        check("doctor fixture Desk snapshot 自证",
+              desk_backup.returncode == 0 and desk_payload.get("verify", {}).get("ok"),
+              desk_payload)
 
         # The backup root may include a full repository/application snapshot.
         # Files inside that payload are ordinary business data even if their

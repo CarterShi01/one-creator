@@ -1,0 +1,32 @@
+"""Historical provider Home snapshot recipe; not a product entrypoint.
+
+Use only with an explicitly reviewed legacy Catalog. The generic product
+Catalog deliberately has no native provider Home declarations.
+"""
+from contextlib import nullcontext
+from hermes.compat.storage.provider_home import verify_hermes_contract
+from storage.snapshot import SnapshotError, create_snapshot, restore_snapshot, verify_snapshot
+
+PROVIDER_SELECTIONS = (
+    "config.yaml", "SOUL.md", "cron/jobs.json", "memories/MEMORY.md",
+    "memories/USER.md", "scripts", "skills", "plugins", "workflows",
+)
+PROVIDER_EMPTY_DIRECTORIES = ("profiles", "sessions")
+
+def create_provider_snapshot(source, snapshot, *, source_stopped=False):
+    if not source_stopped:
+        raise SnapshotError("provider snapshot requires explicit stopped source")
+    contract = verify_hermes_contract(source)
+    if not contract["ok"]:
+        raise SnapshotError("provider source contract failed: %s" % contract["errors"][:3])
+    return create_snapshot(source, snapshot, channel="provider",
+        selections=PROVIDER_SELECTIONS, empty_directories=PROVIDER_EMPTY_DIRECTORIES,
+        allow_symlinks=True, scan_secrets=True, exclude=())
+
+def restore_provider_snapshot(snapshot, target):
+    result = restore_snapshot(snapshot, target)
+    verified = verify_snapshot(snapshot)
+    contract = verify_hermes_contract(target)
+    if not verified["ok"] or not contract["ok"]:
+        raise SnapshotError("restored provider verification failed")
+    return {"restore": result, "verify": verified, "contract": contract}

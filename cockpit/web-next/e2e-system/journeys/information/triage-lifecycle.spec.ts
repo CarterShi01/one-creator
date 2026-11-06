@@ -3,7 +3,7 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
 
-test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", journey({
+test("J06 Founder 复核 Information owner、未接入处理器与知识读取沉淀", journey({
   id: "J06", area: "information", risk: "high", cases: ["C050", "C051", "C052", "C053", "C054", "C055"], smoke: true,
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
@@ -13,10 +13,10 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
   let informationEventId = "";
   observeTransport(page, transport);
   try {
-    await test.step("C051 把一条真实外部事件交给 Information Officer", async () => {
+    await test.step("C051 未接入外部处理器时保留 Information 权威事件", async () => {
       const eventTitle = "系统 E2E：请 Officer 核验这条外部请求";
       await enter(page, "/?today_view=external", "外部消息");
-      await expect(page.getByText("独立 Information Hermes 环境", { exact: false })).toBeVisible();
+      await expect(page.getByText("External Information processor is not connected", { exact: false })).toBeVisible();
       await page.getByRole("button", { name: new RegExp(eventTitle) }).click();
       await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
       await expect(page.getByText("system-e2e-connector", { exact: true })).toBeVisible();
@@ -29,41 +29,31 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
       expect(pipelineBox!.width).toBeLessThanOrEqual(primaryBox!.width + 1);
       expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(detailBox!.x + 1);
 
-      const delegated = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/information/process");
-      await page.getByRole("button", { name: "交给 Officer 处理" }).click();
-      const response = await delegated;
-      expect(response.status()).toBe(201);
-      const payload = await response.json() as { event_id?: string; run?: { run_id?: string; status?: string; information_event_id?: string } };
-      expect(payload.event_id).toMatch(/^info_/);
-      informationEventId = String(payload.event_id);
-      expect(payload.run).toMatchObject({
-        run_id: "run_51515151515151515151515151515151", status: "queued", information_event_id: payload.event_id,
-      });
-      await expect(page.getByRole("status")).toContainText("Officer 已接收 · run_51515151515151515151515151515151");
+      const response = await page.context().request.get("/api/information");
+      expect(response.ok()).toBeTruthy();
+      const payload = await response.json() as { owner: string; processor: { status: string }; events: { event_id: string; payload: { text?: string } }[] };
+      expect(payload.owner).toBe("information");
+      expect(payload.processor.status).toBe("unavailable");
+      informationEventId = payload.events.find((event) => event.payload.text === eventTitle)?.event_id ?? "";
+      expect(informationEventId).toMatch(/^info_/);
+      await expect(page.getByRole("button", { name: "正在交给 Officer" })).toBeDisabled();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C051", step: "information-officer-delegated", visible: "外部事件详情展示来源与阶段，显式委派后显示可追踪的 Officer run ID",
-        authority: { event_id: payload.event_id, processor: "information-hermes", run_id: payload.run?.run_id, run_status: "queued" }, founder_review: "委派前是否知道 Officer 会做什么，委派后的运行身份与下一步是否足够清楚",
+        case_id: "C051", step: "information-owner-without-processor", visible: "Information 保留权威事件；外部处理器未接入时不能伪造委派或 run。",
+        authority: { event_id: informationEventId, owner: payload.owner, processor_status: payload.processor.status }, founder_review: "权威事件与外部执行者是否明确分离",
       });
     });
 
-    await test.step("C055 Officer 完成富化、判断、Outbox 送达与回执", async () => {
-      await expect.poll(async () => {
-        await page.reload();
-        return page.locator("aside.oc-m6-information-state").textContent();
-      }, { timeout: 60_000, intervals: [500, 1_000, 2_000] }).toContain("P1 · 送达");
+    await test.step("C055 刷新保留原始事件且不伪造送达", async () => {
+      await page.reload();
       const detail = page.locator("aside.oc-m6-information-state");
-      await expect(detail).toContainText("Officer 已核验：这是需要回复的系统 E2E 请求");
       await expect(detail).toContainText("系统 E2E：请 Officer 核验这条外部请求");
-      await expect(detail).toContainText("reply");
-      await expect(detail.getByText("送达状态", { exact: true })).toBeVisible();
-      await expect(detail.getByText("delivered", { exact: true })).toBeVisible();
-      await expect(detail).toContainText("feishu://message/om_system_e2e_delivered");
-      await expect(detail.getByRole("button", { name: "交给 Officer 处理" })).toHaveCount(0);
+      await expect(detail.getByRole("button", { name: "正在交给 Officer" })).toBeDisabled();
+      await expect(detail).not.toContainText("feishu://message/om_system_e2e_delivered");
+      await expect(page.getByText("Officer 已接收", { exact: false })).toHaveCount(0);
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C055", step: "officer-outbox-delivered", visible: "同一外部事件展示富化正文、Officer reply 判断、送达状态与 Feishu receipt，且不能重复委派",
-        authority: { event_id: informationEventId, stages: ["received", "enriched", "triaged", "actioned", "delivered"], delivery_id: "delivery_system_e2e_officer", receipt_ref: "feishu://message/om_system_e2e_delivered", transport: "transactional Outbox worker" },
-        founder_review: "一条外部消息是否能从收取连续走到送达；判断、正文、Outbox 与平台回执是否形成可信证据链",
+        case_id: "C055", step: "unprocessed-event-survives-refresh", visible: "未处理原文刷新后仍可读，没有虚构外部 Agent 运行或送达回执。",
+        authority: { event_id: informationEventId, owner: "information", delivery_claimed: false },
+        founder_review: "未接入状态是否不会被展示为已执行成功",
       });
     });
 
@@ -174,7 +164,7 @@ test("J06 Founder 完成信息分诊、Officer 委派与知识读取沉淀", jou
 
     expect(transport.filter((item) => item.method === "POST"
       && item.path === "/api/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/information/process" && item.status === 201)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/information/process")).toHaveLength(0);
     expect(transport.filter((item) => item.method === "GET" && item.path === "/api/information" && item.status === 200).length).toBeGreaterThanOrEqual(2);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/api/notebook/capture" && item.status === 201)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST"

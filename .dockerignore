@@ -22,6 +22,9 @@ hermes-home
 # context and does not consult this root ignore file.
 hermes
 founder-ambient
+# Dedicated external UI/build/test roots never belong in the product context.
+**/mock-hermes
+**/vite.mock-hermes.config.*
 **/.hermes
 ../oc-notebook-vault
 oc-notebook-vault

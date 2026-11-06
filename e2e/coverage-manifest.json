@@ -1,6 +1,41 @@
 {
   "schema_version": "oc.system-e2e-coverage/4",
   "measurement": "User-reachable business obligations, not source lines. The public E2E product selects user capabilities; every selected Case still reruns its containing Journey. Isolated evidence is a fast protocol preflight; Agent/Hand semantics pass only with metered real-agent live evidence.",
+  "retirement_policy": "Retired native obligations remain in the accounting denominator, never in passed or runnable coverage. Archive text is provenance, not an executable test. Public-provider observations are not equivalent native behavior evidence.",
+  "retired_journeys": [
+    {
+      "id": "J05",
+      "state": "retired-native",
+      "disposition": "moved-independent",
+      "risk": "critical",
+      "title": "Resident assistant to durable business result",
+      "original_spec": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts",
+      "archive": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt",
+      "reason": "Dedicated native UI moved to independent Hermes; archived assertions are not runnable coverage or a passing test.",
+      "related_public_journeys": ["J02", "J04", "J14"],
+      "cases": [
+        { "id": "C040", "title": "create and recover one native Resident Session", "state": "retired-native" },
+        { "id": "C041", "title": "stream ordered reasoning, tool and reply events", "state": "retired-native" },
+        { "id": "C042", "title": "approval, clarification, queue, steer and stop bind to the active run", "state": "retired-native" },
+        { "id": "C043", "title": "assistant business write is visible on its owner page", "state": "retired-native" }
+      ]
+    },
+    {
+      "id": "J13",
+      "state": "retired-native",
+      "disposition": "moved-independent",
+      "risk": "critical",
+      "title": "Conversation-first execution control",
+      "original_spec": "cockpit/web-next/e2e-system/journeys/assistant/conversation-context-control.spec.ts",
+      "archive": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt",
+      "reason": "Native conversation execution target handoff moved independently; generic remote Task/Session journeys do not prove this behavior.",
+      "related_public_journeys": ["J04", "J11", "J12", "J14"],
+      "cases": [
+        { "id": "C120", "title": "execution context enters the shared Resident conversation", "state": "retired-native" },
+        { "id": "C121", "title": "the shared Resident turn carries the execution target", "state": "retired-native" }
+      ]
+    }
+  ],
   "capabilities": [
     {
       "id": "account-access",
@@ -39,24 +74,28 @@
     },
     {
       "id": "scheduled-work",
-      "title": "Cron Hermes 定时任务",
+      "title": "公共 Provider 自动化观察与无接入边界",
       "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
     {
       "id": "resident-assistant",
-      "title": "Resident 助理连续工作",
-      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**"],
-      "journeys": ["J05"],
-      "review_journeys": []
+      "title": "外部 Agent 公共 Provider 观察与项目上下文",
+      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/platform/provider-*.ts"],
+      "journeys": ["J02", "J14"],
+      "review_journeys": [],
+      "retired_journeys": ["J05"],
+      "coverage_note": "Public-provider observations do not replace native Session, streaming, approval or business-write assertions. J05 remains in retired_journeys, not passed coverage."
     },
     {
       "id": "conversation-control",
-      "title": "通过对话控制执行现场",
-      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"],
-      "journeys": ["J05", "J13"],
-      "review_journeys": ["J13"],
+      "title": "公共 Provider 接入与通用执行现场控制",
+      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"],
+      "journeys": ["J04", "J11", "J12", "J14"],
+      "review_journeys": ["J11", "J12"],
+      "retired_journeys": ["J05", "J13"],
+      "coverage_note": "Generic Task/HITL, remote Session placement and mobile provider observations remain runnable; native conversation-first execution control moved independently and is not equivalent coverage.",
       "depends_on": ["automation-control"]
     },
     {
@@ -109,6 +148,7 @@
       "id": "J02",
       "area": "direction",
       "title": "Direction to project material lifecycle",
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--direction--project-materials.spec.ts.txt", "note": "C015 now checks public-provider context without writes; it no longer proves native approved Project creation. Archived native assertions are not passed coverage." },
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
@@ -119,7 +159,7 @@
         { "id": "C012", "title": "project document policy survives reload", "state": "covered" },
         { "id": "C013", "title": "project intent graph and on-demand node body survive reload", "state": "covered" },
         { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" },
-        { "id": "C015", "title": "Agent drafts a goal-tagged Project and writes it only after Founder approval", "state": "covered" }
+        { "id": "C015", "title": "public Provider observation preserves Project context without native chat or Authority writes", "state": "covered" }
       ],
       "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
     },
@@ -158,36 +198,21 @@
       "paths": ["automation/**", "hands/task_sessions/**", "cockpit/panel/src/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"]
     },
     {
-      "id": "J05",
-      "area": "assistant",
-      "title": "Resident assistant to durable business result",
-      "risk": "critical",
-      "modes": ["contract"],
-      "evidence": "contract",
-      "spec": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts",
-      "cases": [
-        { "id": "C040", "title": "create and recover one native Resident Session", "state": "covered" },
-        { "id": "C041", "title": "stream ordered reasoning, tool and reply events", "state": "covered" },
-        { "id": "C042", "title": "approval, clarification, queue, steer and stop bind to the active run", "state": "covered" },
-        { "id": "C043", "title": "assistant business write is visible on its owner page", "state": "covered" }
-      ],
-      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**"]
-    },
-    {
       "id": "J06",
       "area": "information",
       "title": "Information triage and knowledge lifecycle",
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--information--triage-lifecycle.spec.ts.txt", "note": "C051/C055 now check an unconnected processor and no false delivery; they do not prove Officer execution or Outbox delivery. Generic knowledge approval remains in C053." },
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/information/triage-lifecycle.spec.ts",
       "cases": [
         { "id": "C050", "title": "mark and restore personal triage", "state": "covered" },
-        { "id": "C051", "title": "hand an external event to Information Officer and receive a run identity", "state": "covered" },
+        { "id": "C051", "title": "unconnected external processor preserves the Information authority event", "state": "covered" },
         { "id": "C052", "title": "capture and read Notebook source body", "state": "covered" },
         { "id": "C053", "title": "approve a project knowledge promotion", "state": "covered" },
         { "id": "C054", "title": "browse and read a Notebook authority body on demand", "state": "covered" },
-        { "id": "C055", "title": "Officer completes enrichment, triage, action and Outbox delivery", "state": "covered" }
+        { "id": "C055", "title": "unconnected processor performs no enrichment or delivery and retains its authority event", "state": "covered" }
       ],
       "paths": ["oc_app/modules/information/**", "oc_app/modules/notebook/**", "oc_app/modules/project/application/knowledge_promotion.py", "cockpit/web-next/src/surfaces/today/**", "cockpit/web-next/src/surfaces/knowledge/**"]
     },
@@ -292,49 +317,37 @@
       "paths": ["automation/**", "hands/task_sessions/**", "hands/providers/omnigent/**", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/src/surfaces/workbench/**"]
     },
     {
-      "id": "J13",
-      "area": "assistant",
-      "title": "Conversation-first execution control",
-      "risk": "critical",
-      "modes": ["contract", "full"],
-      "evidence": "deployed",
-      "spec": "cockpit/web-next/e2e-system/journeys/assistant/conversation-context-control.spec.ts",
-      "cases": [
-        { "id": "C120", "title": "execution context enters the shared Resident conversation", "state": "covered" },
-        { "id": "C121", "title": "the shared Resident turn carries the execution target", "state": "covered" }
-      ],
-      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/assistant.ts", "cockpit/web-next/src/surfaces/assistant/**", "cockpit/web-next/src/surfaces/today/**"]
-    },
-    {
       "id": "J14",
       "area": "mobile",
-      "title": "Mobile message and shared Project Session control",
+      "title": "Mobile messages, public Provider observations and work navigation",
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--mobile--mobile-control.spec.ts.txt", "note": "C131-C133 now check public-provider observations and absence of native controls, not native message, Session or speech execution." },
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/mobile/mobile-control.spec.ts",
       "cases": [
         { "id": "C130", "title": "mobile admission exposes only the current command surfaces", "state": "covered" },
-        { "id": "C131", "title": "Message context survives reload and reaches Resident unchanged", "state": "covered" },
-        { "id": "C132", "title": "mobile creates and controls a shared Project Session without a Task", "state": "covered" },
-        { "id": "C133", "title": "unavailable speech fails closed while text control remains usable", "state": "covered" }
+        { "id": "C131", "title": "mobile Agent entry only observes external Provider facts without native turns", "state": "covered" },
+        { "id": "C132", "title": "Provider observations survive reload and link to public admission without creating a Session", "state": "covered" },
+        { "id": "C133", "title": "native send, stop and speech controls are absent while work navigation remains available", "state": "covered" }
       ],
       "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/assistant/speech-controls.ts"]
     },
     {
       "id": "J15",
       "area": "automation",
-      "title": "Cron Hermes schedule lifecycle",
+      "title": "Public Provider automation empty-state and execution boundary",
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--automation--cron-lifecycle.spec.ts.txt", "note": "C140-C144 now check no connected Provider and no native schedule controls. They do not prove the archived native scheduler CRUD/run lifecycle." },
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "cockpit/web-next/e2e-system/journeys/automation/cron-lifecycle.spec.ts",
       "cases": [
-        { "id": "C140", "title": "read the persistent scheduler identity and ticker state", "state": "covered" },
-        { "id": "C141", "title": "create a self-contained schedule and read its body on demand", "state": "covered" },
-        { "id": "C142", "title": "run now and inspect one complete output", "state": "covered" },
-        { "id": "C143", "title": "pause and resume with persistent state", "state": "covered" },
-        { "id": "C144", "title": "update then delete the schedule without a ghost trigger", "state": "covered" }
+        { "id": "C140", "title": "public Provider and automation lists truthfully report empty", "state": "covered" },
+        { "id": "C141", "title": "schedule creation is disabled without a connected Provider", "state": "covered" },
+        { "id": "C142", "title": "no native run control or mutation is offered", "state": "covered" },
+        { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
+        { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
       "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/assistant/automation-surface.tsx"]
     }

@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 if __name__ == "__main__":
     suite = unittest.TestSuite()
-    for name in ("hermes.tests.test_separation", "ops.tests.test_hermes_separation",
+    for name in ("hermes.tests.test_separation", "ops.tests.test_external_agent_separation",
                  "hermes.tests.test_information_inbound", "hermes.tests.test_notebook_client",
                  "hermes.tests.test_assistant_client", "hermes.tests.test_bridge_completion",
                  "hermes.tests.test_report_delivery", "hermes.tests.test_mock_startup",

@@ -4,6 +4,7 @@ import json
 import sys
 import unittest
 import os
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -50,19 +51,29 @@ cmd_bootstrap
                 self.assertNotEqual(subprocess.run([*command, "--check"], cwd=root,
                     capture_output=True, text=True).returncode, 0)
 
-    def test_independent_cli_uses_actual_operator_not_core_or_docker_exec(self):
-        root = Path(__file__).resolve().parents[2]
-        cli = root / "distribution/cli/oc-hermes-mock"
-        env = {**os.environ, "HERMES_MOCK_PYTHON": sys.executable}
-        plan = json.loads(subprocess.check_output(["bash", str(cli), "plan"], env=env, text=True))
-        self.assertEqual(plan["project"], "hermes-mock")
-        self.assertEqual(len(plan["services"]), 8)
-        self.assertIn("mock-facade", plan["services"])
-        self.assertIn("hermes-agent", plan["services"])
-        result = subprocess.run(["bash", str(cli), "up"], env=env, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--confirm-runtime", result.stderr)
-        self.assertNotIn("docker exec", cli.read_text())
+    def test_product_contains_no_dedicated_cli_or_archive(self):
+        dist = Path(__file__).resolve().parents[1]
+        self.assertFalse((dist / "cli/oc-hermes-mock").exists())
+        self.assertFalse((dist / "apply/hermes_package_applier.py").exists())
+        self.assertFalse(list((dist / ".gen/releases").glob("hermes*")))
+
+    def test_all_shipped_releases_exclude_dedicated_sources(self):
+        releases = Path(__file__).resolve().parents[1] / ".gen/releases"
+        archives = sorted(releases.glob("*.tar.gz"))
+        self.assertTrue(archives)
+        for archive in archives:
+            with self.subTest(archive=archive.name), tarfile.open(archive) as bundle:
+                for member in bundle.getmembers():
+                    parts = Path(member.name).parts
+                    self.assertFalse(any(part.lower() == "hermes" for part in parts), member.name)
+                    self.assertNotIn("hermes_package_applier.py", parts)
+                    if not member.isfile() or not member.name.endswith((".py", ".js", ".mjs")):
+                        continue
+                    stream = bundle.extractfile(member)
+                    self.assertIsNotNone(stream)
+                    text = stream.read().decode("utf-8")
+                    import re
+                    self.assertIsNone(re.search(r"(?m)^\s*(?:from\s+hermes(?:\.|\s)|import\s+hermes(?:\.|\s|$))", text), member.name)
 
     def test_catalog_defaults_and_explicit_mock(self):
         def rows(*args):
@@ -70,22 +81,24 @@ cmd_bootstrap
                 "list", *args], capture_output=True, text=True, check=True)
             return {row["agent"] for row in json.loads(result.stdout)["adapters"]}
         self.assertNotIn("hermes", rows())
-        self.assertIn("hermes", rows("--include-mock"))
+        self.assertTrue({"codex", "claude"} <= rows())
         command = [sys.executable, "-m", "distribution.client.agent_catalog", "resolve", "hermes"]
         self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
-        self.assertEqual(subprocess.check_output([*command, "--include-mock"], text=True).strip(), "hermes")
+        self.assertNotEqual(subprocess.run([*command, "--include-mock"], capture_output=True).returncode, 0)
 
     def test_defaults_exclude_mock(self):
         self.assertNotIn("hermes", all_targets())
         self.assertNotIn("hermes", TARGETS)
         self.assertNotIn("hermes-architecture", TARGETS)
-        self.assertEqual(load("hermes")["target"], "hermes")
-        self.assertIn("hermes", all_targets(include_mock=True))
+        with self.assertRaises(ValueError):
+            load("hermes")
+        self.assertEqual(set(all_targets()), {"claude-code", "codex"})
         with TemporaryDirectory() as root:
             catalog = ReleaseCatalog(Path(root))
             with self.assertRaises(ReleaseNotFound):
                 catalog.resolve("hermes")
-            self.assertIn("hermes", ReleaseCatalog(Path(root), include_mock=True).targets)
+            with self.assertRaises(TypeError):
+                ReleaseCatalog(Path(root), include_mock=True)
 
     def test_client_payload_has_no_native_mock(self):
         payload = sources()

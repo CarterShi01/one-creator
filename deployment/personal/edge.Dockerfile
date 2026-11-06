@@ -9,7 +9,10 @@ COPY cockpit/web-next/package.json cockpit/web-next/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY cockpit/frontend-core /src/frontend-core
 COPY cockpit/contract /src/contract
-COPY cockpit/web-next ./
+COPY cockpit/web-next/index.html cockpit/web-next/tsconfig.json cockpit/web-next/tsconfig.app.json cockpit/web-next/tsconfig.node.json cockpit/web-next/vite.config.ts ./
+COPY cockpit/web-next/src ./src
+COPY cockpit/web-next/public ./public
+COPY cockpit/web-next/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
 COPY docs/handbook /src/handbook
 ARG SOURCE_REVISION=unknown
 ENV VITE_APP_CHANNEL=personal \
