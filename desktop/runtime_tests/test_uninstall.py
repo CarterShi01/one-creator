@@ -70,6 +70,7 @@ class UninstallTests(unittest.TestCase):
         self.assertTrue(self.call("enable-execution", confirmed=True)["ok"])
         before = self.saved()
         config = self.root / "instance" / "private-config"
+        config.parent.chmod(0o700)
         runtime._private_write(config, b"PRIVATE-USER-CONFIG")
         self.effects.calls.clear()
         result = self.call(confirmed=True)
