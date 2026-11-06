@@ -146,6 +146,10 @@ def render(root=ROOT):
                 env["OC_TOKEN"] = "${HERMES_CONVERSATION_OC_TOKEN:?Set ordinary conversation identity}"
                 env["HERMES_MODEL_API_KEY"] = "${HERMES_MODEL_API_KEY:?Set mock model key}"
                 env["HERMES_HOME"] = "/home/hermeswebui/.hermes"
+                # Upstream initializes its virtualenv in the writable layer on
+                # first boot.  A locked cold image can legitimately take more
+                # than the old 150-second health window on this host.
+                service.setdefault("healthcheck", {})["start_period"] = "300s"
                 service["depends_on"] = {"hermes-agent": {"condition": "service_healthy"}}
             service["environment"] = env
             services[name] = service

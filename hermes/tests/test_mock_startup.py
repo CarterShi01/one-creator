@@ -94,6 +94,7 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(services["hermes-webui"]["depends_on"],
                          {"hermes-agent": {"condition": "service_healthy"}})
         self.assertEqual(services["hermes-agent"]["healthcheck"]["start_period"], "120s")
+        self.assertEqual(services["hermes-webui"]["healthcheck"]["start_period"], "300s")
         for name in ("conversation-reporter", "mock-facade"):
             self.assertTrue(services[name]["read_only"])
             self.assertEqual(services[name]["command"][0], "-m")
