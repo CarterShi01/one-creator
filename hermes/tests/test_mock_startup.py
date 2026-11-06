@@ -15,7 +15,7 @@ from hermes.reported import EvidenceOutbox, migrate_legacy_instance
 class StartupTests(unittest.TestCase):
     def test_role_profiles_keep_valid_contexture_selection(self):
         selections = {"cron": "team,work,project/resource/read", "team": "team",
-                      "information": "information,team,goal,project,work,notebook,memory",
+                      "information": "information,team,project,work,notebook",
                       "notebook": "notebook"}
         with tempfile.TemporaryDirectory() as folder:
             for role, selection in selections.items():

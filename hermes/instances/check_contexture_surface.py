@@ -12,8 +12,8 @@ from hermes.instances.contexture_surface import validate_contexture_surface
 
 SELECTIONS = {
     "team": "team",
-    "cron": "team,work",
-    "information": "information,team,goal,project,work,notebook,memory",
+    "cron": "team,work,project/resource/read",
+    "information": "information,team,project,work,notebook",
 }
 
 
