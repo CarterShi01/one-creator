@@ -92,8 +92,9 @@ try {
   await page.screenshot({ path: resolve(screenshots, "wide.png"), fullPage: true });
   await page.screenshot({ path: resolve(screenshots, "wide-first-fold.png") });
   await page.locator(".download-integrity summary").first().click();
-  assert.match(await page.locator(".download-integrity").first().innerText(), /122,547,040 bytes/);
-  assert.match(await page.locator(".download-integrity").first().innerText(), /1703d9964/);
+  const integrity = await page.locator(".download-integrity").first().innerText();
+  assert(integrity.includes(`${catalog.artifacts[0].size.toLocaleString("en-US")} bytes`));
+  assert(integrity.includes(catalog.artifacts[0].sha256));
   await page.locator("#instance-url").fill("http://remote.example.test");
   await page.locator("[data-instance-form] button").click();
   assert.match(await page.locator("[data-instance-error]").innerText(), /Use HTTPS/);

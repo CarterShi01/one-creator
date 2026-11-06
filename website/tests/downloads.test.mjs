@@ -46,9 +46,9 @@ test("source-only CI: missing and corrupt files fail closed and required publica
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.deepEqual(await response.json(), corrupt.catalog);
-      for (const path of ["/downloads/oc/0.1.0/" + release.artifacts[0].filename,
+      for (const path of [`/downloads/oc/${release.version}/` + release.artifacts[0].filename,
         "/downloads/unknown.exe", "/downloads/%2e%2e/package.json", "/downloads%2fsecret",
-        "/downloads/oc/0.1.0/%4fC-0.1.0-win-x64.exe"]) {
+        `/downloads/oc/${release.version}/%4fC-${release.version}-win-x64.exe`]) {
         const unavailable = await fetch(origin + path);
         assert.equal(unavailable.status, 404, path);
         assert.doesNotMatch(unavailable.headers.get("content-type") || "", /html/);
@@ -115,6 +115,6 @@ test("real supplied artifacts: full HTTP bytes, digest, ranges and immutable hea
 test("release descriptor and client expose the same pinned metadata", async () => {
   const descriptor = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
   assert.deepEqual(descriptor, release);
-  assert.equal(release.artifacts.reduce((sum, item) => sum + item.size, 0), 398219198);
+  assert.equal(release.artifacts.reduce((sum, item) => sum + item.size, 0), 398240700);
   assert.deepEqual(release.artifacts.map(({ platform, arch }) => `${platform}:${arch}`), ["windows:x64", "macos:arm64", "macos:x64"]);
 });

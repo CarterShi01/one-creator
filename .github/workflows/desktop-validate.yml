@@ -157,9 +157,4 @@ jobs:
           name: oc-desktop-${{ matrix.os }}-developer-evidence
           path: |
             desktop/test-results/
-            desktop/dist/*unpacked/
-            desktop/dist/mac*/OC.app/
-            desktop/dist/OC-*.exe
-            desktop/dist/OC-*.dmg
-            desktop/dist/OC-*.zip
           if-no-files-found: warn

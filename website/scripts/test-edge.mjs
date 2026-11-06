@@ -95,7 +95,7 @@ http {
       assert.equal(head.headers.get("content-length"), String(artifact.size));
     }
     assert.equal((await fetch(origin + "/downloads/not-published.exe")).status, 404);
-    assert.equal((await fetch(origin + "/downloads/oc/0.1.0/unknown.dmg")).status, 404);
+    assert.equal((await fetch(origin + `/downloads/oc/${catalog.version}/unknown.dmg`)).status, 404);
   }
   for (const route of ["/account?advanced=server", "/desktop-auth?request=opaque-test-id"]) {
     const response = await fetch(origins[0] + route);

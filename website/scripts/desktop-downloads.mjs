@@ -12,7 +12,8 @@ const nativePrefix = `/downloads/oc/${release.version}/`;
 
 function validateRelease() {
   if (release.schemaVersion !== 1 || release.product !== "OC" ||
-      release.version !== "0.1.0" || release.channel !== "dev-preview" || release.label !== "DEV PREVIEW" ||
+      typeof release.version !== "string" || !/^\d+\.\d+\.\d+$/.test(release.version) ||
+      release.channel !== "dev-preview" || release.label !== "DEV PREVIEW" ||
       !Array.isArray(release.releaseNotes) || release.releaseNotes.some((note) => typeof note !== "string") ||
       release.artifacts.length !== 3) throw new Error("Invalid OC desktop release descriptor");
   const platforms = new Set();
@@ -181,7 +182,8 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
     },
     async transformIndexHtml(html) {
       if (!html.includes("<!-- OC_DOWNLOADS -->")) return html;
-      return html.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog));
+      return html.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog))
+        .replaceAll("%OC_DESKTOP_VERSION%", release.version);
     },
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: "downloads/catalog.json",

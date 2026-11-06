@@ -69,6 +69,7 @@ assert(index.includes("No sign-in to download"), "homepage gates acquisition on 
 assert(index.includes("DEV PREVIEW") && index.includes("unsigned"), "homepage conceals preview or signature status");
 const catalog = JSON.parse(await readFile(new URL("dist/downloads/catalog.json", root), "utf8"));
 assert(catalog.schemaVersion === 1 && catalog.product === "OC" && catalog.channel === "dev-preview", "invalid public catalog identity");
+assert(!index.includes("%OC_DESKTOP_VERSION%") && index.includes(`v${catalog.version}`), "homepage version does not come from the validated download descriptor");
 assert(catalog.artifacts.length === 3, "public catalog must name all three native platforms");
 for (const artifact of catalog.artifacts) {
   assert(artifact.signing === "unsigned", "preview signature status is not explicit");
