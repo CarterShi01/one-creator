@@ -12,7 +12,9 @@ Workspace. It does not replace Agent runtimes or modify Website/Console routes.
 This is a developer implementation, not a signed production distribution.
 Missing release metadata, Docker, authorization or execution prerequisites are
 errors/pending states, not success. A UI fixture is not a real machine admission.
-Native macOS CI configuration is not evidence that a Mac run has passed.
+Native macOS CI configuration alone is not evidence that a Mac run has passed.
+The executed acceptance record now links a successful Windows/Intel Mac/Apple
+Silicon run, including actual installer lifecycle tests.
 
 - Establishing locally needs the existing signed Personal release. After the
   prerequisite check, guided indexing-provider fields generate the canonical
@@ -156,3 +158,34 @@ acceptance gates, not silently waived by those tests.
 - Missing/offline state never creates a new local brain.
 - Uninstall does not automatically delete application data, projects or Agent
   state. Credential revocation and runtime ownership follow existing ledgers.
+
+## Installed lifecycle
+
+The local `--oc-state-root=<absolute-directory>` launch option selects explicit
+product metadata and its browser profile. Defaults remain `~/.oc/product`.
+The renderer cannot supply this option or change the native operation scope.
+It is used for disposable packaged-app checks; normal Agent credentials retain
+the existing per-machine Client authority.
+
+Before removing OC on macOS, use **卸载前准备**. The same strictly confirmed
+`prepare-uninstall` operation stops only owned local execution and, on a joined
+machine, revokes that machine's own connection. A local brain is stopped but its
+role, private configuration, receipts and data are retained for reinstallation.
+Failure or unknown revocation is not reported as safe removal.
+
+Windows NSIS invokes this operation before deleting application files and blocks
+unsafe removal. Version replacement/reinstallation skips credential revocation;
+it must not accidentally turn an update into leaving the OC network.
+
+Native lifecycle verification is deliberately restricted to disposable CI:
+
+```text
+npm --prefix desktop run test:packaged
+CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix desktop run build:upgrade-fixture
+CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix desktop run test:lifecycle
+```
+
+The lifecycle job installs the real native artifact, launches the bundled app
+without a backend, replaces it with a different version, verifies retained data,
+checks refusal of unsafe removal, and removes only its own installation. Do not
+set the CI guard on a shared workstation to run system installer tests.

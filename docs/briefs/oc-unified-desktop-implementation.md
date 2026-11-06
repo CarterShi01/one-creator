@@ -161,7 +161,9 @@ Native acceptance must include:
 
 ## Known external blockers at baseline
 
-- No macOS host is available in this Windows session.
+- No local macOS host is available in this Windows session. Native Intel and
+  Apple Silicon acceptance was subsequently executed through the same private
+  repository's isolated CI; see the [executed record](../evidence/2026-11-06-unified-oc-desktop.md).
 - Approved desktop release inputs have not been staged. The repository release
   list was empty, but a separate official release host is a different authority;
   its absence is not inferred from that list.
