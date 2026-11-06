@@ -17,10 +17,10 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["chat.conversation", "F8-conversation", ["v", "assistant_session", "assistant_target"]],
+  ["chat.conversation", "F5-dense-operations", ["v", "assistant_target"]],
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "session", "run", "binding"]],
+  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
   ["agent.automation.projects", "F5-dense-operations", ["v", "agent_view", "automation_view", "project"]],
   ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "automation_view", "job"]],
   ["agent.execution", "F9-embedded-workbench", ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"]],
@@ -35,7 +35,7 @@ const surfaces = [
   ["space.team.learning", "F5-dense-operations", ["v", "kind", "team_area"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
-  ["notebook", "F8-conversation", ["v", "notebook", "notebook_session", "note"]],
+  ["notebook", "F3-index-reader", ["v", "notebook", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],

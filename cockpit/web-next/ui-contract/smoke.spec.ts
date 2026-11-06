@@ -531,7 +531,7 @@ test("legacy Project Resources and Notebook retrieve original bodies on demand",
   expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
   await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
   await page.getByRole("button", { name: "外部 Agent 能力" }).click();
-  await expect(page).toHaveURL(/notebook=agent/);
+  await expect(page).toHaveURL(/v=chat/);
   await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
   await expect(page.getByText("此处只展示 Provider 上报事实", { exact: false })).toBeVisible();
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true }).click();

@@ -49,6 +49,8 @@ related_to: ["0008", "0125", "0141", "0142", "0143", "0148"]
 - 在临时 source workspace 物理删除 `hermes/` 后，OC Application、目录、HTTP、MCP、产品 staging 和
   Personal release 门禁仍通过。
 - Core Python/TypeScript 无 Hermes import、动态 import、source path、bundle signature 或专属路由。
+- Cockpit 不再注册 `assistant_session`、`notebook_session` 或 `notebook=agent`；Notebook 只把不透明业务上下文
+  交给通用外部 Agent 观察面，不在 Core 内恢复或索引 provider-private Session。
 - Core 生成 Compose、启动目录、owner matrix、deployed units、env、Distribution 和产品 tar/image 中
   Hermes 文件数为零；旧 Assistant routes 返回不存在，而不是 unavailable relay。
 - `hermes/` 自己的 source/layout、client、native instances、mock startup 和 integration tests 在不导入

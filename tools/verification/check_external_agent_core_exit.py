@@ -42,6 +42,14 @@ ACTIVE_SOURCES = (
     "ops/observe/doctor.py",
 )
 
+RETIRED_NATIVE_SESSION_SOURCES = (
+    "cockpit/frontend-core/src/route.ts",
+    "cockpit/frontend-core/src/surface.ts",
+    "cockpit/web-next/public/sw.js",
+    "cockpit/web-next/src/surfaces/knowledge/knowledge-surface.tsx",
+    "cockpit/web-next/surfaces.yaml",
+)
+
 FORBIDDEN_PATHS = (
     "oc_app/modules/assistant",
     "oc_app/http_api/assistant.py",
@@ -86,6 +94,8 @@ DEDICATED = re.compile(
     r"\bn8n\b|\blangbot\b|\brsshub(?:-poller)?\b)"
 )
 
+RETIRED_NATIVE_SESSION = re.compile(r"\b(?:assistant_session|notebook_session)\b|notebook=agent")
+
 
 def _python_imports(path: Path) -> list[str]:
     if path.suffix != ".py":
@@ -126,6 +136,15 @@ def main() -> int:
         if match:
             errors.append(f"{relative}: dedicated Agent branch {match.group(0)!r}")
         errors.extend(_python_imports(path))
+
+    for relative in RETIRED_NATIVE_SESSION_SOURCES:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"missing active Cockpit source: {relative}")
+            continue
+        match = RETIRED_NATIVE_SESSION.search(path.read_text(encoding="utf-8"))
+        if match:
+            errors.append(f"{relative}: retired Core-native Agent session route {match.group(0)!r}")
 
     for relative in FORBIDDEN_PATHS:
         if (ROOT / relative).exists():

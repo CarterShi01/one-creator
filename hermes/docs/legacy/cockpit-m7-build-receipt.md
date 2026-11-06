@@ -1,5 +1,8 @@
 # M7 Assistant + Automation release receipt
 
+> Historical evidence only. This receipt describes the retired Hermes-backed
+> native Assistant surface and is not a current OC Core product or route contract.
+
 - Candidate and public release completed: 2026-09-04 (Asia/Shanghai).
 - Public revision: `m7-20260904a` at <https://oc-next.enjoyapier.cloud/>.
 - Scope: Assistant Chat/Session, Automation Job/run history and Capabilities discovery.

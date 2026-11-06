@@ -25,7 +25,7 @@ surfaces:
     title: 外部 Agent
     canonical_route: "/?v=chat"
     legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
-    route_params: [v, assistant_session, assistant_target]
+    route_params: [v, assistant_target]
     floorplan: F5-dense-operations
     reads: [resident.providers, resident.connections]
     actions: []
@@ -241,7 +241,7 @@ surfaces:
     title: 笔记
     canonical_route: "/?v=notebook&notebook=source"
     legacy_match: "v=memory&knowledge=notebook|v=notebook"
-    route_params: [v, notebook, notebook_session, note]
+    route_params: [v, notebook, note]
     floorplan: F3-index-reader
     reads: [notebook.list-metadata, notebook.search, notebook.read]
     actions: [notebook.capture]
