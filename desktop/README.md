@@ -130,6 +130,43 @@ On Intel macOS, if `cryptography` must build from source, keep
 CPython's separately bundled `libssl.3.dylib`. The frozen self-check validates
 the real cryptographic binding rather than accepting a successful compilation.
 
+### Resource-only Mac developer archives
+
+When only the JavaScript, UI, version, or bundle metadata changes, the existing
+`scripts/package-validated-mac.cjs` can reuse the exact native payload from the
+successful two-architecture hardware run `42246580152`. This is a separate
+developer ZIP packaging path, not a claim of a new Mac execution or a substitute
+for signed/notarized production release.
+
+Run in an isolated Linux workspace with the locked desktop dependencies,
+`unzip`, Python 3, and access to the committed source repository:
+
+```sh
+node desktop/scripts/package-validated-mac.cjs x64 \
+  /inputs/OC-0.2.0-mac-x64.zip /outputs/x64 /source-repository
+node desktop/scripts/package-validated-mac.cjs arm64 \
+  /inputs/OC-0.2.0-mac-arm64.zip /outputs/arm64 /source-repository
+```
+
+The script pins the input archive hashes and native source revision. It refuses
+dirty application sources, changed native inputs, new application dependencies,
+wrong CPUs, and production mode. It uses electron-builder's custom distribution
+support, rebuilding the ASAR from current sources instead of carrying the old
+application archive forward.
+
+Before publishing a ZIP it verifies:
+
+- every frozen-runtime file, symlink, permission, and byte digest is unchanged;
+- all Mach-O executable bytes and permissions match the hardware-tested input;
+- the current ASAR files, version, public account origin, and header integrity;
+- the actual `CFBundleURLTypes` registration in the generated plist;
+- ZIP CRC, executable permissions, and native framework symlinks.
+
+Each archive has a `.provenance.json` recording its source revision, acceptance
+baseline, hashes, unchanged native inventories, and `freshMacExecution: false`.
+Unzip it and move `OC.app` to Applications; unsigned preview warnings still
+apply. A native-source change must return to the real Mac build/acceptance path.
+
 The native facade also supports headless product operations using the same
 stdin JSON protocol as the desktop. It is not a second branded machine app.
 An example fresh status request is:

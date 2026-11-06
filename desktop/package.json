@@ -2,15 +2,7 @@
   "name": "@one-creator/desktop",
   "productName": "OC",
   "ocOfficialHome": "https://oc.enjoyapier.cloud",
-  "protocols": [
-    {
-      "name": "Open OC",
-      "schemes": [
-        "contextoctopus"
-      ]
-    }
-  ],
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "One OC product: establish here or join an existing OC.",
   "author": "One Creator",
@@ -40,6 +32,14 @@
   "build": {
     "appId": "org.onecreator.oc",
     "productName": "OC",
+    "protocols": [
+      {
+        "name": "Open OC",
+        "schemes": [
+          "contextoctopus"
+        ]
+      }
+    ],
     "asar": true,
     "directories": {
       "output": "dist"

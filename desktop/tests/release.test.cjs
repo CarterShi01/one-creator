@@ -8,6 +8,14 @@ const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 
+test("the effective installer configuration registers the OC scheme on both platforms", () => {
+  const config = require("../electron-builder.config.cjs");
+  assert.deepEqual(config.protocols, [{ name: "Open OC", schemes: ["contextoctopus"] }]);
+  assert.equal(Object.hasOwn(require("../package.json"), "protocols"), false);
+  const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
+  assert.doesNotMatch(main, /setAsDefaultProtocolClient/);
+});
+
 test("developer builds are not mislabeled as production releases", async () => {
   const previous = process.env.OC_DESKTOP_RELEASE;
   try {
