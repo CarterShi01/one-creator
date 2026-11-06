@@ -216,6 +216,12 @@ def main() -> int:
         errors.append("Account lost the legacy Assistant permission no-op migration")
     if 'RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})' not in authorization_capabilities:
         errors.append("Authorization lost the legacy Assistant capability no-op migration")
+    if "Speech can record browser audio" in (ROOT / "cockpit/web-next/README.md").read_text(encoding="utf-8"):
+        errors.append("Cockpit README still advertises Core-native Speech")
+    if "语音转写、朗读和通知是 Cockpit 的输入输出辅助" in (
+        ROOT / "docs/handbook/10-agent-and-automation.md"
+    ).read_text(encoding="utf-8"):
+        errors.append("product handbook still advertises Core-native Speech")
 
     manifest = json.loads((ROOT / "deployment/product-source-manifest.json").read_text(encoding="utf-8"))
     if "hermes" not in manifest.get("no_mock_roots", []):
