@@ -336,7 +336,6 @@ else {
     }
   });
   app.whenReady().then(() => {
-    if (app.isPackaged && !app.isDefaultProtocolClient("contextoctopus")) app.setAsDefaultProtocolClient("contextoctopus");
     window = new BrowserWindow({
       width: 1100, height: 850, minWidth: 760, minHeight: 640,
       title: "OC", icon: iconPath, backgroundColor: "#101720",

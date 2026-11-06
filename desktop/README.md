@@ -62,6 +62,8 @@ disconnect machines or stop authorized Agents.
 All query parameters, fragments, other actions, and authority-changing links
 are rejected. Opening a public link cannot switch the Brain, enroll a machine,
 or enable execution. Desktop installation registers the same scheme on both OSes.
+Registration belongs to the installer/bundle metadata, not each app launch, so
+an unpacked preview or packaged smoke test does not overwrite the user's handler.
 
 ## Develop
 
