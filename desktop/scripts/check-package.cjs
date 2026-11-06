@@ -16,7 +16,7 @@ if (process.versions.electron) {
 const root = path.resolve(__dirname, "..");
 const runtime = path.join(root, "build", "runtime", "oc-runtime", process.platform === "win32" ? "oc-runtime.exe" : "oc-runtime");
 if (!fs.existsSync(runtime)) throw new Error("Bundled runtime is missing; build it before checking the package.");
-const stateRoot = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "oc-package-check-"));
+const stateRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "oc-package-check-")));
 try {
   const closure = spawnSync(runtime, ["--check-bundle"], { encoding: "utf8", timeout: 30000, windowsHide: true });
   if (closure.error || closure.status !== 0) throw new Error("Frozen native dependency/resource validation failed.");
@@ -28,7 +28,14 @@ try {
     input: JSON.stringify({ action: "status", input: {}, stateRoot }),
     encoding: "utf8", timeout: 30000, windowsHide: true,
   });
-  if (result.error || result.status !== 0) throw new Error("Bundled runtime failed its isolated status probe.");
+  if (result.error || result.status !== 0) {
+    let detail = result.error?.code || `exit ${result.status}`;
+    try {
+      const failed = JSON.parse(result.stdout);
+      if (failed.ok === false && typeof failed.error?.message === "string") detail += `: ${failed.error.code}: ${failed.error.message}`;
+    } catch { detail += ": response was not JSON"; }
+    throw new Error(`Bundled runtime failed its isolated status probe (${detail}).`);
+  }
   const response = JSON.parse(result.stdout);
   if (response.ok !== true || (response.result.state ?? response.result).phase !== "unconfigured") {
     throw new Error("Bundled runtime returned an invalid fresh-install status.");

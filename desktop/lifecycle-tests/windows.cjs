@@ -55,18 +55,21 @@ async function main() {
     checkMarker(work);
   };
   install(initial);
+  console.log("Lifecycle stage: initial packaged launch");
   const originalVersion = await firstWindow(executable, work);
 
   putReplacementFixture(work);
   install(initial);
   checkReplacementFixture(work);
   removeReplacementFixture(work);
+  console.log("Lifecycle stage: same-version reinstall packaged launch");
   assert.equal(await firstWindow(executable, work), originalVersion, "Same-version reinstall changed app version.");
 
   putReplacementFixture(work);
   install(upgrade);
   checkReplacementFixture(work);
   removeReplacementFixture(work);
+  console.log("Lifecycle stage: upgraded packaged launch");
   const upgradedVersion = await firstWindow(executable, work, { prepare: true });
   assert.notEqual(upgradedVersion, originalVersion, "Provide a genuinely versioned upgrade artifact.");
 

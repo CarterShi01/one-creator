@@ -44,7 +44,7 @@ function native(file, args, { env = process.env, expectFailure = false, timeout 
 }
 
 function fixture() {
-  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "oc-native-lifecycle-"));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "oc-native-lifecycle-")));
   const stateRoot = path.join(root, "isolated-product");
   fs.mkdirSync(stateRoot, { mode: 0o700 });
   const marker = path.join(stateRoot, "user-data-marker");
@@ -94,7 +94,12 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
     assert(identity.argv.includes(`--oc-state-root=${work.stateRoot}`),
       "The actual app must receive the explicit isolated local state root.");
     const page = await app.firstWindow({ timeout: 60000 });
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入", { timeout: 60000 });
+    try {
+      await expect(page.locator("#phase")).toHaveText("尚未建立或加入", { timeout: 60000 });
+    } catch (error) {
+      const detail = await page.locator("#feedback").textContent();
+      throw new Error(`Packaged ${identity.version} first-window failure: ${detail || error.message}`);
+    }
     await expect(page.locator("#choose-create")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     const state = await page.evaluate(() => window.oc.invoke("status", {}));
