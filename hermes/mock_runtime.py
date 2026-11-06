@@ -128,6 +128,10 @@ def render(root=ROOT):
                     # second gateway from the foreground keepalive command.
                     service["entrypoint"] = ["/opt/hermes/.venv/bin/python"]
                     service["command"] = ["/one-creator/hermes/mock_bootstrap.py", "conversation"]
+                    # The migrated Home loads a large native tool inventory on
+                    # a cold start.  Keep Compose from declaring the gateway
+                    # dead seconds before its first successful health probe.
+                    service.setdefault("healthcheck", {})["start_period"] = "120s"
                     env["HERMES_GATEWAY_BOOTSTRAP_STATE"] = "stopped"
             else:
                 service["volumes"] = ["${HERMES_MOCK_STATE_ROOT:?Set independent mock state root}/conversation:/home/hermeswebui/.hermes",

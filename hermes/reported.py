@@ -15,6 +15,65 @@ KINDS = frozenset({"capability", "definition", "run", "connection"})
 IDENTIFIER = re.compile(r"[A-Za-z0-9_.:/-]{1,256}\Z")
 
 
+def migrate_legacy_instance(
+    path: Path,
+    provider: str,
+    legacy_instance: str,
+    instance: str,
+) -> bool:
+    """Rebind an undelivered legacy outbox without losing queued evidence."""
+    if not all(IDENTIFIER.fullmatch(value) for value in
+               (provider, legacy_instance, instance)):
+        raise ValueError("invalid provider identity")
+    path = Path(path)
+    if not path.exists():
+        return False
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("legacy outbox must be a regular file")
+    db = sqlite3.connect(path, timeout=10)
+    try:
+        db.execute("PRAGMA synchronous=FULL")
+        db.execute("BEGIN IMMEDIATE")
+        tables = {row[0] for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        if not {"identity", "evidence", "snapshots"}.issubset(tables):
+            raise ValueError("legacy outbox schema is incomplete")
+        identities = db.execute("SELECT provider,instance FROM identity").fetchall()
+        if identities == [(provider, instance)]:
+            db.rollback()
+            return False
+        if identities != [(provider, legacy_instance)]:
+            raise ValueError("outbox belongs to a different provider instance")
+        if db.execute("SELECT COUNT(*) FROM evidence WHERE acknowledged!=0").fetchone()[0]:
+            raise ValueError("delivered legacy evidence cannot be rebound")
+        for table in ("receiver", "wire_reports"):
+            if table in tables and db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]:
+                raise ValueError("delivery-bound legacy evidence cannot be rebound")
+        rows = db.execute("SELECT sequence,payload FROM evidence ORDER BY sequence").fetchall()
+        for sequence, raw in rows:
+            payload = json.loads(raw)
+            if (not isinstance(payload, dict) or payload.get("provider") != provider
+                    or payload.get("instance") != legacy_instance):
+                raise ValueError("legacy evidence identity does not match outbox")
+            payload["instance"] = instance
+            normalized = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+            db.execute("UPDATE evidence SET payload=?,digest=? WHERE sequence=?",
+                       (normalized, hashlib.sha256(normalized.encode()).hexdigest(), sequence))
+        if db.execute("SELECT COUNT(*) FROM snapshots WHERE sequence NOT IN "
+                      "(SELECT sequence FROM evidence)").fetchone()[0]:
+            raise ValueError("legacy snapshot references missing evidence")
+        db.execute("UPDATE snapshots SET digest=(SELECT digest FROM evidence "
+                   "WHERE evidence.sequence=snapshots.sequence)")
+        db.execute("UPDATE identity SET instance=?", (instance,))
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 class EvidenceOutbox:
     @contextmanager
     def delivery_lock(self):

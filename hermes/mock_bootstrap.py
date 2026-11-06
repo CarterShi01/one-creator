@@ -49,6 +49,12 @@ def prepare(role, home):
     if os.environ.get("HERMES_MOCK_ISOLATED_ENV") == "1" and not (home / "config.yaml").is_file():
         raise RuntimeError("migrated mock Home config missing; refusing fresh configuration")
     home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if role in CONTEXTURE_SELECTIONS:
+        from hermes.reported import migrate_legacy_instance
+        migrate_legacy_instance(
+            home.parent / "receipts/provider-evidence.sqlite3",
+            "hermes-mock", "resource", role,
+        )
     path = home / "config.yaml"
     if not path.exists():
         template = Path(__file__).parent / "instances" / role / "config.example.yaml"
