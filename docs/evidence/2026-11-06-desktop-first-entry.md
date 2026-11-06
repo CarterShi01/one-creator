@@ -4,6 +4,9 @@ Date: 2026-11-06.
 
 ## Completion update — 2026-11-07
 
+Both phases' code and developer-preview delivery were merged into remote
+`master` at `5cc6f0c4`. Public production services were not automatically deployed.
+
 The developer-preview deliverables are now complete at v0.2.1 using current
 application source `bfec18913575da8f53bdb047d04568fb7187aaca`.
 The earlier hosted-CI blocker below is retained as history, not used to claim a
