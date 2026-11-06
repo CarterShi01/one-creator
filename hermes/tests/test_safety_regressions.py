@@ -176,6 +176,28 @@ class SafetyTests(unittest.TestCase):
             self.assertEqual(os.stat(target / "credential.json").st_ino,
                              os.stat(target / "credential-hardlink.json").st_ino)
 
+    def test_copy_accepts_virtualenv_link_chain_but_rejects_lexical_escape(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "old"
+            bin_dir = source / ".venv/bin"
+            bin_dir.mkdir(parents=True)
+            (bin_dir / "python").symlink_to("/usr/bin/python3")
+            (bin_dir / "python3").symlink_to("python")
+            target = root / "new"
+            manifest = migrate.plan(source, target)
+            migrate.copy(manifest, hashlib.sha256(migrate.canonical(manifest)).hexdigest(),
+                         writers_stopped=True)
+            self.assertEqual(os.readlink(target / ".venv/bin/python"), "/usr/bin/python3")
+            self.assertEqual(os.readlink(target / ".venv/bin/python3"), "python")
+            self.assertEqual(migrate.inventory(source), migrate.inventory(target))
+
+            escaped = root / "escaped"
+            escaped.mkdir()
+            (escaped / "link").symlink_to("../outside")
+            with self.assertRaisesRegex(ValueError, "symlink escapes"):
+                migrate.plan(escaped, root / "refused")
+
     def test_cron_main_never_reconciles_owner_jobs(self):
         import asyncio
         import signal
