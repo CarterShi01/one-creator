@@ -102,7 +102,7 @@ def violations(name: str, data: bytes, rules: dict) -> list[str]:
                     base = ".".join(package[:len(package) - node.level + 1] + ([base] if base else []))
                 imports = [base, *[base + "." + a.name for a in node.names]]
             for edge in imports:
-                if forbidden_import(edge, rules):
+                if forbidden_import(edge, rules) or edge.split(".")[0] in rules.get("payload_forbidden_import_roots", ()):
                     errors.append(f"L{node.lineno}: forbidden import {edge}")
             if isinstance(node, ast.Call):
                 function = node.func
@@ -116,7 +116,8 @@ def violations(name: str, data: bytes, rules: dict) -> list[str]:
                             reviewed = rules.get("reviewed_dynamic_imports", {}).get(name, [])
                             if not isinstance(arg, ast.Name) or arg.id not in reviewed:
                                 errors.append(f"L{node.lineno}: unreviewed dynamic import")
-                        elif forbidden_import(arg.value, rules):
+                        elif (forbidden_import(arg.value, rules)
+                              or arg.value.split(".")[0] in rules.get("payload_forbidden_import_roots", ())):
                             errors.append(f"L{node.lineno}: forbidden dynamic import")
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 if node.value in dedicated:

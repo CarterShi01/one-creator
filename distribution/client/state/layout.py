@@ -47,11 +47,12 @@ class ClientLayout:
         return self
 
 
-def atomic_private_write(path: Path, body: bytes) -> None:
+def atomic_private_write(path: Path, body: bytes, *, private_parent: bool = True) -> None:
     """Replace one Client-owned state file with mode 0600."""
 
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
+    if private_parent:
+        os.chmod(path.parent, 0o700)
     temporary = path.with_name(f".{path.name}.tmp-{os.getpid()}")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:

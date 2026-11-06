@@ -42,7 +42,7 @@ need() {
 safe_path() {
   local value="$1" label="$2"
   [[ "$value" == /* && "$value" != / ]] || die "$label must be an absolute non-root path"
-  [[ "$value" != *$'\n'* && "$value" != *$'\r'* && "$value" != *:* ]] || \
+  [[ "$value" != *$'\n'* && "$value" != *$'\r'* && "$value" != *:* && "$value" != *,* ]] || \
     die "$label contains unsupported characters"
 }
 
@@ -79,6 +79,10 @@ instance_root_supplied=0
 declare -a original=("$@")
 declare -a readonly_paths=()
 declare -a writable_paths=()
+product_bridge=''
+product_workdir=''
+product_observe=0
+product_existing=0
 
 for ((index = 0; index < ${#original[@]}; index++)); do
   argument="${original[$index]}"
@@ -109,6 +113,17 @@ for ((index = 0; index < ${#original[@]}; index++)); do
       writable_paths+=("${original[$index]}")
       ;;
     --release-destination=*) writable_paths+=("${argument#*=}") ;;
+    --product-bridge)
+      ((++index < ${#original[@]})) || die "--product-bridge requires a value"
+      product_bridge="${original[$index]}"
+      readonly_paths+=("$product_bridge")
+      ;;
+    --product-observe) product_observe=1 ;;
+    --product-existing) product_existing=1 ;;
+    --product-workdir)
+      ((++index < ${#original[@]})) || die "--product-workdir requires a value"
+      product_workdir="${original[$index]}"
+      ;;
   esac
 done
 
@@ -118,18 +133,42 @@ case "$target" in
   *) die "unsupported deployment target: $target" ;;
 esac
 safe_path "$instance_root" "instance root"
-prepare_owned_directory "$instance_root" "$host_uid" "$host_gid"
+instance_mount="$instance_root"
+mount_mode=''
+pull_policy=always
+if (( product_observe == 1 || product_existing == 1 )); then
+  [[ -n "$product_bridge" ]] || die "observing an instance requires the owned product bridge"
+  pull_policy=never
+  if (( product_observe == 1 )); then
+    while [[ ! -d "$instance_mount" && "$instance_mount" != / ]]; do
+      instance_mount="$(dirname -- "$instance_mount")"
+    done
+    [[ -d "$instance_mount" && ! -L "$instance_mount" ]] || die "instance observation parent is unsafe"
+    mount_mode=',readonly'
+  else
+    [[ -d "$instance_root" && ! -L "$instance_root" ]] || die "instance is not installed"
+  fi
+else
+  prepare_owned_directory "$instance_root" "$host_uid" "$host_gid"
+fi
 
 declare -a run=(
-  run --rm --init --pull always --network host --read-only
+  run --rm --init --pull "$pull_policy" --network host --read-only
   --security-opt no-new-privileges --cap-drop ALL
   --tmpfs /tmp:rw,noexec,nosuid,size=256m,mode=1777
   --user "$host_uid:$host_gid" --group-add "$socket_gid"
   --env HOME=/tmp/contextoctopus-home
   --mount "type=bind,src=$CONTEXTOCTOPUS_DOCKER_SOCKET,dst=$CONTEXTOCTOPUS_DOCKER_SOCKET"
-  --mount "type=bind,src=$instance_root,dst=$instance_root"
+  --mount "type=bind,src=$instance_mount,dst=$instance_mount$mount_mode"
 )
 [[ -t 0 && -t 1 ]] && run+=(-it) || run+=(-i)
+
+if [[ -n "$product_workdir" ]]; then
+  [[ -n "$product_bridge" ]] || die "product workdir requires the owned product bridge"
+  safe_path "$product_workdir" "product workdir"
+  prepare_owned_directory "$product_workdir" "$host_uid" "$host_gid"
+  run+=(--mount "type=bind,src=$product_workdir,dst=$product_workdir")
+fi
 
 declare -A mounted_readonly=()
 for value in "${readonly_paths[@]}"; do
@@ -155,6 +194,13 @@ done
 
 if (( instance_root_supplied == 0 )); then
   original+=(--instance-root "$instance_root")
+fi
+
+if [[ -n "$product_bridge" ]]; then
+  [[ "${original[0]:-}" == product-rpc && -f "$product_bridge" && ! -L "$product_bridge" ]] || \
+    die "product bridge requires the explicit product-rpc entry and an owned file"
+  run+=(--entrypoint python)
+  exec docker "${run[@]}" "$CONTEXTOCTOPUS_INSTALLER_IMAGE" -B "$product_bridge" --deployment-worker
 fi
 
 exec docker "${run[@]}" "$CONTEXTOCTOPUS_INSTALLER_IMAGE" "${original[@]}"

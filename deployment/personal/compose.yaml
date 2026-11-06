@@ -36,6 +36,7 @@ services:
     image: ${CONTEXTOCTOPUS_PANEL_IMAGE:?digest-pinned Personal Panel image required}
     environment:
       OC_APP_BASE_URL: http://oc-app:8932
+      OC_PANEL_PUBLIC_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
       OC_PANEL_HOST: 0.0.0.0
       OC_PANEL_PORT: "8787"
       OC_SESSION_TTL_SEC: "43200"
@@ -91,9 +92,10 @@ services:
       OC_APP_PORT: "8932"
       OC_APP_AUTH_ISSUER: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
       OC_APP_AUTH_RESOURCE: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/mcp
+      OC_APP_PUBLIC_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
       OC_APP_ALLOWED_HOSTS: 127.0.0.1:8932,oc-app:8932,${OC_APP_ALLOWED_HOSTS:?explicit public hosts required}
       OC_APP_ALLOWED_ORIGINS: ${OC_APP_ALLOWED_ORIGINS:-}
-      OC_DEVICE_VERIFICATION_URL: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}/link
+      OC_DEVICE_VERIFICATION_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/link
       CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
       CONTEXTOCTOPUS_CONFIG_ROOT: /var/lib/contextoctopus/config
       OC_PLAN_ENFORCED: "1"

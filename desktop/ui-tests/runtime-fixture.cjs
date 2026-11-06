@@ -1,0 +1,58 @@
+"use strict";
+
+// Explicit test transport. It is never packaged or selected by a packaged app.
+const fs = require("node:fs");
+const path = require("node:path");
+let input = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { input += chunk; });
+process.stdin.on("end", () => {
+  const request = JSON.parse(input);
+  if (request.action === "status" && process.env.OC_DESKTOP_FIXTURE_STATUS_FAIL === "1") {
+    process.stdout.write("invalid backend result");
+    process.exitCode = 1;
+    return;
+  }
+  fs.mkdirSync(request.stateRoot, { recursive: true });
+  const file = path.join(request.stateRoot, "fixture.json");
+  let state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8"))
+    : { mode: null, endpoint: null, phase: "unconfigured", history: [] };
+  state.history.push(request.action);
+  if (request.action === "doctor") {
+    const ready = process.env.OC_DESKTOP_FIXTURE_DOCTOR_FAIL !== "1";
+    process.stdout.write(JSON.stringify({
+      ok: true, result: { ...state, doctor: {
+        host_ready: ready,
+        checks: ready ? [] : [{ status: "fail", summary: "Docker 运行环境未就绪", remediation: "准备完成后重新检查。" }],
+      } },
+    }));
+    return;
+  }
+  if (request.action === "disable-execution" && process.env.OC_DESKTOP_FIXTURE_STOP_FAIL === "1") {
+    process.stdout.write(JSON.stringify({ ok: false, error: { code: "stop_unconfirmed", message: "无法确认本机执行已停止" } }));
+    process.exitCode = 1;
+    return;
+  }
+  if (request.action === "create") {
+    if (process.env.OC_DESKTOP_FIXTURE_OWNER_REQUIRED === "1") {
+      state = {
+        ...state, mode: "create", endpoint: "http://127.0.0.1:8787",
+        phase: "authorization-required", local: { installed: true, ready: true },
+        authorization: { verificationUrl: "https://home.example/console#claim=2222-3333" },
+      };
+      fs.writeFileSync(file, JSON.stringify(state));
+      process.stdout.write(JSON.stringify({ ok: true, result: state }));
+      return;
+    }
+    process.stdout.write(JSON.stringify({ ok: false, error: { code: "prerequisite_missing", message: "测试环境缺少签名发行；未建立本地主脑。" } }));
+    process.exitCode = 1;
+    return;
+  }
+  if (request.action === "join") {
+    state = { ...state, mode: "join", endpoint: request.input.endpoint, phase: "authorization-required" };
+  }
+  if (request.action === "connect-agent") state.phase = "ready";
+  if (request.action === "disconnect") state = { mode: null, endpoint: null, phase: "unconfigured", history: state.history };
+  fs.writeFileSync(file, JSON.stringify(state));
+  process.stdout.write(JSON.stringify({ ok: true, result: state }));
+});

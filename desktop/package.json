@@ -1,0 +1,54 @@
+{
+  "name": "@one-creator/desktop",
+  "productName": "OC",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One OC product: establish here or join an existing OC.",
+  "author": "One Creator",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "electron .",
+    "icon:generate": "node scripts/render-icon.cjs",
+    "test": "node --check main.cjs && node --check preload.cjs && node --check ui/app.js && node --test tests/*.test.cjs",
+    "test:ui": "playwright test",
+    "test:packaged": "node scripts/test-packaged.cjs",
+    "build:upgrade-fixture": "node scripts/build-upgrade-fixture.cjs",
+    "test:lifecycle": "node scripts/test-lifecycle.cjs",
+    "runtime:build": "node scripts/build-runtime.cjs",
+    "build": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs --dir",
+    "dist": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs",
+    "dist:check": "node scripts/check-package.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0-alpha-2026-07-19",
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.onecreator.oc",
+    "productName": "OC",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "lib/**", "ui/**", "assets/**", "package.json"],
+    "icon": "assets/oc.png",
+    "extraResources": [{ "from": "build/runtime", "to": "runtime" }],
+    "beforePack": "./scripts/release-gate.cjs",
+    "afterSign": "./scripts/verify-signed-resources.cjs",
+    "artifactName": "OC-${version}-${os}-${arch}.${ext}",
+    "win": { "target": ["nsis"] },
+    "nsis": {
+      "include": "installer/lifecycle.nsh",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true
+    }
+  }
+}

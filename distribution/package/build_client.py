@@ -23,6 +23,9 @@ def sources() -> dict[str, bytes]:
         DIST / "client", DIST / "__init__.py",
         REPO / "hands" / "__init__.py", REPO / "hands" / "adapters",
     ))
+    # This adapter belongs only to the owned native/WSL pyz, which explicitly
+    # supplies desktop.runtime. The ordinary Client remains repo-less.
+    payload.pop("distribution/client/product_rpc.py", None)
     return payload
 
 

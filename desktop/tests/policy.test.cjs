@@ -1,0 +1,60 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { endpoint, externalUrl, request, trustedSender, productState } = require("../lib/policy.cjs");
+const path = require("node:path");
+
+test("OC endpoints require HTTPS remotely and never accept embedded credentials", () => {
+  for (const value of ["https://oc.example", "https://oc.example:8443/", "http://127.0.0.1:8787", "http://localhost:8787", "http://[::1]:8787"]) {
+    assert.ok(endpoint(value));
+  }
+  for (const value of [
+    "http://oc.example", "file:///C:/Windows", "javascript:alert(1)",
+    "https://a:b@oc.example", "https://oc.example?token=secret",
+    "https://oc.example/#secret", "https://oc.example/cockpit",
+    "http://127.0.0.1.evil.example", "https://oc.example\\@evil.example",
+    "https://oc.example\n",
+  ]) assert.throws(() => endpoint(value), value);
+});
+
+test("browser links cannot invoke arbitrary protocols", () => {
+  assert.equal(externalUrl("https://login.example/authorize?code=once"), "https://login.example/authorize?code=once");
+  for (const value of ["cmd:whoami", "file:///etc/passwd", "https://a:b@host", "http://remote.example"]) {
+    assert.throws(() => externalUrl(value));
+  }
+});
+
+test("closed action set and explicit mutation consent", () => {
+  assert.deepEqual(request({ action: "status" }), { action: "status", input: {} });
+  assert.throws(() => request({ action: "spawn", input: {} }));
+  for (const action of ["create", "join", "disconnect", "enable-execution", "prepare-uninstall"]) {
+    assert.throws(() => request({ action, input: { endpoint: "https://oc.example" } }));
+  }
+  assert.throws(() => request({ action: "status", input: { command: "anything" } }));
+  assert.throws(() => request({ action: "status", stateRoot: "other-user" }));
+  assert.throws(() => request({ action: "status", input: { payload: "x".repeat(40000) } }));
+  assert.equal(request({ action: "join", input: { endpoint: "https://oc.example", confirmed: true } }).action, "join");
+  assert.throws(() => request({ action: "prepare-uninstall", input: { confirmed: true, isUpdated: true } }));
+  assert.equal(request({ action: "prepare-uninstall", input: { confirmed: true } }).action, "prepare-uninstall");
+});
+
+test("only the exact local main frame gets product IPC", () => {
+  const contents = { mainFrame: { url: "file:///trusted/index.html" } };
+  assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, contents.mainFrame.url), true);
+  assert.equal(trustedSender({ sender: contents, senderFrame: { url: contents.mainFrame.url } }, contents, contents.mainFrame.url), false);
+  assert.equal(trustedSender({ sender: {}, senderFrame: contents.mainFrame }, contents, contents.mainFrame.url), false);
+  assert.equal(trustedSender({ sender: contents, senderFrame: contents.mainFrame }, contents, "https://oc.example"), false);
+});
+
+test("local explicit state selection isolates packaged lifecycle checks without changing defaults", () => {
+  const home = path.resolve("test-home");
+  const selected = path.resolve("isolated-product");
+  assert.deepEqual(productState([], home), { root: path.join(home, ".oc", "product"), custom: false });
+  assert.deepEqual(productState([`--oc-state-root=${selected}`], home), { root: selected, custom: true });
+  assert.throws(() => productState(["--oc-state-root=relative"], home));
+  assert.throws(() => productState([`--oc-state-root=${home}`], home));
+  assert.throws(() => productState([`--oc-state-root=${home}${path.sep}.`], home));
+  assert.throws(() => productState([`--oc-state-root=${path.parse(home).root}`], home));
+  assert.throws(() => productState([`--oc-state-root=${selected}`, `--oc-state-root=${selected}`], home));
+});

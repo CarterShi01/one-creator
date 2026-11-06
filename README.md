@@ -56,6 +56,7 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `automation/` | Prefect Task 自动化 flow 与生产组合 |
 | `hands/` | Omnigent Provider、Host/Harness/Session 清单和 Task-Session 关联 |
 | `cockpit/` | Panel BFF 与 Web 界面；Project 内展示 Task 看板和 DAG |
+| `desktop/` | OC Windows/macOS 桌面交付与统一建立/加入入口；复用 Deployment、Distribution 和现有 Workspace，当前为开发预览 |
 | `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发 |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |
 | `ops/` | Compose、环境声明、部署和观察工具 |

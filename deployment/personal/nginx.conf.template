@@ -10,6 +10,8 @@ server {
         return 200 "ok\n";
     }
 
+    include /etc/nginx/oc-machine-routes.conf;
+
     # Account, Plan, Component and Instance management stay in official Home.
     location = /console { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
     location = /console/ { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/console; }
@@ -23,7 +25,9 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
@@ -34,18 +38,9 @@ server {
     # Distribution connects an external Agent to this existing private MCP
     # surface; it does not add a resident Agent service to the deployment.
     location /mcp {
-        resolver 127.0.0.11 valid=10s ipv6=off;
-        set $oc_app_backend http://oc-app:8932;
-        proxy_pass $oc_app_backend;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        include /etc/nginx/oc-app-proxy.conf;
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
-        proxy_buffering off;
-        add_header Cache-Control "no-store" always;
     }
 
     location /assets/ {

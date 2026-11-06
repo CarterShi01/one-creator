@@ -4,7 +4,7 @@ title: "交付与分发架构"
 status: current
 summary: "Deployment 维护私有实例；Distribution 只安装 Hand 连接 OC App 所需的静态引导物，服务端自动化不下发到客户端。"
 canon: delivery
-last_reconciled: "2026-10-29"
+last_reconciled: "2026-11-06"
 owns: [distribution]
 acceptance_questions:
   - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
@@ -43,7 +43,11 @@ Kanboard → Prefect → Omnigent 自动执行是服务端
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
-Cockpit Next 当前以同一静态发布物交付桌面 Web 与可安装移动 Web（PWA）。发布物采用 immutable release
+Cockpit Next 当前以同一静态发布物交付桌面 Web 与可安装移动 Web（PWA）。新增
+[`desktop/`](../../../desktop/README.md) 提供独立的 Windows/macOS 桌面开发预览与统一建立/加入入口，
+内部复用 Deployment/Distribution，不改变 Website、Console、Workspace 的现有页面职责。
+它不是第二个业务 authority；未完成的签名、真实安装与平台验收不能由模拟测试代替。
+Web 发布物采用 immutable release
 目录与原子 `current` symlink；Service Worker 只缓存静态 Shell，不缓存 `/api/*`。Capacitor/iOS、
 Tauri/Windows、原生签名与商店通道延期，不属于当前 release gate。`oc-next` 是候选通道；正式 `oc`
 切换仍要求 Founder 显式批准并预先验证 `oc-legacy` 回退入口。

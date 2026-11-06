@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [string]$Command = "bootstrap",
@@ -17,19 +17,22 @@ $script:DefaultAgent = "__OC_DEFAULT_AGENT__"
 $script:BinHome = Join-Path $HOME ".oc\bin"
 $script:InstalledScript = Join-Path $script:BinHome "oc.ps1"
 
-function Write-Utf8File([string]$Path, [string]$Value) {
+function Write-Utf8File([string]$Path, [string]$Value, [bool]$WithBom = $false) {
     $parent = Split-Path -Parent $Path
     if ($parent) { [IO.Directory]::CreateDirectory($parent) | Out-Null }
-    $encoding = New-Object Text.UTF8Encoding -ArgumentList $false
+    $encoding = New-Object Text.UTF8Encoding -ArgumentList $WithBom
     [IO.File]::WriteAllText($Path, $Value, $encoding)
 }
 
 function Install-OcWindowsFacade {
     [IO.Directory]::CreateDirectory($script:BinHome) | Out-Null
     $client = New-Object Net.WebClient
+    $client.Encoding = New-Object Text.UTF8Encoding -ArgumentList $false
     try { $source = $client.DownloadString($script:OcSourceUrl) } finally { $client.Dispose() }
+    $source = $source.TrimStart([char]0xFEFF)
     if (-not $source.StartsWith("[CmdletBinding()]")) { throw "OC Windows launcher format is invalid" }
-    Write-Utf8File $script:InstalledScript $source
+    # Windows PowerShell 5 interprets BOM-less scripts as ANSI.
+    Write-Utf8File $script:InstalledScript $source $true
     $cmd = "@echo off`r`npowershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File `"%~dp0oc.ps1`" %*`r`n"
     Write-Utf8File (Join-Path $script:BinHome "oc.cmd") $cmd
 }
@@ -53,6 +56,44 @@ function Invoke-WslOc([string[]]$Arguments) {
     Invoke-WslBash 'exec "$HOME/.local/bin/oc" "$@"' $Arguments
 }
 
+function ConvertTo-OcWslPath([string]$Path) {
+    $previousEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = New-Object Text.UTF8Encoding -ArgumentList $false
+        $converted = (& wsl.exe --exec wslpath -a -u $Path | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $converted.StartsWith("/")) {
+            throw "The owned OC product bridge cannot be addressed inside WSL."
+        }
+        return $converted
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
+}
+
+function Invoke-ProductRpc([string]$BridgePath) {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+        throw "The existing OC product bridge requires WSL."
+    }
+    & wsl.exe --exec python3 -c "import sys; raise SystemExit(sys.version_info < (3,10))"
+    if ($LASTEXITCODE -ne 0) { throw "The existing WSL distribution requires Python 3.10 or newer for the owned OC bridge." }
+    if (-not [IO.Path]::IsPathRooted($BridgePath) -or -not (Test-Path -LiteralPath $BridgePath -PathType Leaf)) {
+        throw "The owned OC product bridge resource is unavailable."
+    }
+    $request = [Console]::In.ReadToEnd()
+    if ([Text.Encoding]::UTF8.GetByteCount($request) -gt 65536) {
+        throw "OC product request exceeded its size limit."
+    }
+    $wslPath = ConvertTo-OcWslPath $BridgePath
+    $previousEncoding = $OutputEncoding
+    try {
+        $OutputEncoding = New-Object Text.UTF8Encoding -ArgumentList $false
+        $request | & wsl.exe --exec python3 -B $wslPath
+        $script:ProductExitCode = $LASTEXITCODE
+    } finally {
+        $OutputEncoding = $previousEncoding
+    }
+}
+
 function Get-HostSpec {
     switch ($script:DefaultAgent) {
         "claude" { return [PSCustomObject]@{ Agent = "claude"; Hand = "cc"; Label = "Claude" } }
@@ -69,7 +110,7 @@ function Get-WslBridgeArgs([string]$Hand) {
 function Install-ClaudeBridge {
     $configPath = Join-Path $HOME ".claude.json"
     $config = if (Test-Path $configPath) {
-        Get-Content -Raw $configPath | ConvertFrom-Json
+        Get-Content -Raw -Encoding UTF8 $configPath | ConvertFrom-Json
     } else {
         [PSCustomObject]@{}
     }
@@ -106,7 +147,7 @@ function Test-ClaudeBridge {
     $configPath = Join-Path $HOME ".claude.json"
     if (-not (Test-Path $configPath)) { return $false }
     try {
-        $config = Get-Content -Raw $configPath | ConvertFrom-Json
+        $config = Get-Content -Raw -Encoding UTF8 $configPath | ConvertFrom-Json
         $bridge = $config.mcpServers."oc-app"
         return ([string]$bridge.command -eq "wsl.exe" -and
             ([string[]]$bridge.args -contains 'exec "$HOME/.local/bin/oc" mcp proxy --hand claude-code'))
@@ -116,7 +157,7 @@ function Test-ClaudeBridge {
 function Remove-ClaudeBridge {
     $configPath = Join-Path $HOME ".claude.json"
     if (-not (Test-ClaudeBridge)) { return }
-    $config = Get-Content -Raw $configPath | ConvertFrom-Json
+    $config = Get-Content -Raw -Encoding UTF8 $configPath | ConvertFrom-Json
     $servers = $config.PSObject.Properties["mcpServers"].Value
     if ($null -eq $servers) { return }
     $prior = $servers.PSObject.Properties["oc-app"]
@@ -134,7 +175,7 @@ function Get-CodexManagedBlock {
 
 function Install-CodexBridge {
     $configPath = Join-Path $HOME ".codex\config.toml"
-    $source = if (Test-Path $configPath) { Get-Content -Raw $configPath } else { "" }
+    $source = if (Test-Path $configPath) { Get-Content -Raw -Encoding UTF8 $configPath } else { "" }
     $normalized = $source.Replace("`r`n", "`n")
     $block = Get-CodexManagedBlock
     if ($normalized.Contains($block)) { return }
@@ -157,14 +198,14 @@ function Test-CodexBridge {
     $configPath = Join-Path $HOME ".codex\config.toml"
     if (-not (Test-Path $configPath)) { return $false }
     try {
-        return (Get-Content -Raw $configPath).Replace("`r`n", "`n").Contains((Get-CodexManagedBlock))
+        return (Get-Content -Raw -Encoding UTF8 $configPath).Replace("`r`n", "`n").Contains((Get-CodexManagedBlock))
     } catch { return $false }
 }
 
 function Remove-CodexBridge {
     $configPath = Join-Path $HOME ".codex\config.toml"
     if (-not (Test-CodexBridge)) { return }
-    $source = (Get-Content -Raw $configPath).Replace("`r`n", "`n")
+    $source = (Get-Content -Raw -Encoding UTF8 $configPath).Replace("`r`n", "`n")
     $updated = $source.Replace((Get-CodexManagedBlock), "").TrimEnd() + "`n"
     $temporary = "$configPath.oc-new"
     Write-Utf8File $temporary $updated
@@ -192,7 +233,7 @@ function Test-GenericBridgeContract {
     $path = Get-GenericRegistrationPath
     if (-not (Test-Path $path)) { return $false }
     try {
-        $transport = (Get-Content -Raw $path | ConvertFrom-Json).transport
+        $transport = (Get-Content -Raw -Encoding UTF8 $path | ConvertFrom-Json).transport
         return ([string]$transport.command -eq "wsl.exe" -and
             ([string[]]$transport.args -contains 'exec "$HOME/.local/bin/oc" mcp proxy --hand mcp'))
     } catch { return $false }
@@ -261,6 +302,10 @@ if (-not $PSCommandPath) {
 }
 
 switch ($Command.ToLowerInvariant()) {
+    "product-rpc" {
+        Invoke-ProductRpc ([string]($CommandArgs | Select-Object -First 1))
+        exit $script:ProductExitCode
+    }
     "bootstrap" { Start-OcBootstrap }
     "join" { Complete-OcBootstrap ([string]($CommandArgs | Select-Object -First 1)) }
     "sync" {

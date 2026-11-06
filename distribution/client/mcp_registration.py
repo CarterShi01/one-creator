@@ -70,14 +70,15 @@ def _issue(registry: ConnectionRegistry, pending: Path) -> dict:
     return saved
 
 
-def register(*, layout: ClientLayout | None = None, command: str | None = None) -> dict:
+def register(*, layout: ClientLayout | None = None, command: str | None = None,
+             arguments: list[str] | None = None, previous_transport: dict | None = None) -> dict:
     selected = layout or ClientLayout.resolve()
     registry = ConnectionRegistry(selected)
     # Check enrollment before creating anything or using an ambient credential.
     registry.token("client-device", allow_legacy=False, allow_environment=False)
     transport = {
         "type": "stdio", "command": command or str(Path.home() / ".local/bin/oc"),
-        "args": ["mcp", "proxy", "--hand", "mcp"],
+        "args": arguments if arguments is not None else ["mcp", "proxy", "--hand", "mcp"],
     }
     declaration = {"schema": "oc.host-mcp-registration/1", "name": "oc-app", "transport": transport}
     with credential_lock(selected):
@@ -91,8 +92,12 @@ def register(*, layout: ClientLayout | None = None, command: str | None = None) 
                 or not isinstance(index.get("credentials"), dict)
                 or not isinstance(targets, list) or not all(isinstance(t, str) for t in targets)):
             raise RuntimeError("Invalid Client index or targets; refusing to replace existing state")
+        replace_contract = False
         if contract.exists() and _read(contract) != declaration:
-            raise RuntimeError("Existing MCP declaration differs; refusing to overwrite it")
+            existing_contract = _read(contract)
+            if previous_transport is None or existing_contract.get("transport") != previous_transport:
+                raise RuntimeError("Existing MCP declaration differs; refusing to overwrite it")
+            replace_contract = True
         rows = index["credentials"]
         credential = registry.credential_path("mcp")
         existing = rows.get("mcp")
@@ -112,7 +117,7 @@ def register(*, layout: ClientLayout | None = None, command: str | None = None) 
             _write(index_path, index)
         if "mcp" not in targets:
             _write(targets_path, [*targets, "mcp"])
-        if not contract.exists():
+        if not contract.exists() or replace_contract:
             _write(contract, declaration)
         pending.unlink(missing_ok=True)
     return declaration

@@ -13,6 +13,10 @@ COPY cockpit/web-next/index.html cockpit/web-next/tsconfig.json cockpit/web-next
 COPY cockpit/web-next/src ./src
 COPY cockpit/web-next/public ./public
 COPY cockpit/web-next/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
+COPY cockpit/gateway/src/public-surface.generated.ts /src/public-surface.generated.ts
+COPY deployment/personal/generate-machine-routes.mjs /src/generate-machine-routes.mjs
+RUN node /src/generate-machine-routes.mjs \
+    --surface /src/public-surface.generated.ts --output /src/oc-machine-routes.conf
 COPY docs/handbook /src/handbook
 ARG SOURCE_REVISION=unknown
 ENV VITE_APP_CHANNEL=personal \
@@ -33,6 +37,8 @@ LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 ENV NGINX_ENVSUBST_FILTER=^OC_OFFICIAL_HOME_ORIGIN$
 COPY --from=build /src/web-next/dist /usr/share/nginx/html
+COPY --from=build /src/oc-machine-routes.conf /etc/nginx/oc-machine-routes.conf
+COPY deployment/personal/oc-app-proxy.conf /etc/nginx/oc-app-proxy.conf
 COPY deployment/personal/nginx.conf.template /etc/nginx/templates/default.conf.template
 USER 101:101
 EXPOSE 8080

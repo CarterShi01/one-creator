@@ -1,0 +1,154 @@
+# OC desktop and unified machine entry
+
+OC is one product. Establish an OC here, or join an existing OC. UI access,
+Agent connection and authorized execution are capabilities, not separate apps.
+
+This directory implements the installed Windows/macOS host and a shared
+headless control facade. It reuses Deployment, Distribution and the existing
+Workspace. It does not replace Agent runtimes or modify Website/Console routes.
+
+## Status and honest boundaries
+
+This is a developer implementation, not a signed production distribution.
+Missing release metadata, Docker, authorization or execution prerequisites are
+errors/pending states, not success. A UI fixture is not a real machine admission.
+Native macOS CI configuration is not evidence that a Mac run has passed.
+
+- Establishing locally needs the existing signed Personal release. After the
+  prerequisite check, guided indexing-provider fields generate the canonical
+  private configuration; ordinary users do not author JSON. An existing private
+  configuration file remains an advanced alternative.
+- Agent connection uses the existing device authorization flow and per-target
+  configuration. Windows execution/connection retains the existing WSL boundary.
+- A usable UI connection does not authorize an Agent or prove real execution.
+- Migrating a brain remains governed by existing backup/restore/cutover
+  procedures. There is no automatic failover or multi-master sync.
+- Official identity and the deployed Workspace's existing login remain in force.
+  This implementation does not add a local-authentication bypass.
+
+Design and acceptance:
+
+- [Research](../docs/research/oc-unified-desktop-delivery-2026-11-06.md)
+- [Detailed design](../docs/briefs/oc-unified-desktop-design.md)
+- [Implementation and acceptance](../docs/briefs/oc-unified-desktop-implementation.md)
+- [Executed evidence and remaining release gates](../docs/evidence/2026-11-06-unified-oc-desktop.md)
+
+## Develop
+
+Node.js 22+ and Python 3.12 are development prerequisites. The installed package
+bundles the Python facade and does not depend on system Python.
+
+From the repository root:
+
+```text
+npm ci --prefix desktop
+npm --prefix desktop test
+python3 -m unittest discover -s desktop/runtime_tests -v
+npm --prefix desktop run test:ui
+npm --prefix desktop start
+```
+
+`OC_DESKTOP_PYTHON` can select an explicit development Python executable.
+Packaged apps ignore that override.
+
+The local onboarding window is privileged only through a closed IPC API. The
+existing Workspace opens separately with no preload, no Node integration,
+context isolation and sandboxing. It never gets product-management IPC.
+Only one of the connection window and Workspace is shown at a time. A verified
+ready connection opens Workspace on relaunch; a stopped, installed local OC is
+started through the existing lifecycle first. Failures leave the local recovery
+window visible instead of opening a blank remote page.
+
+## Build on the target operating system
+
+Create an isolated Python environment and install `requirements-build.txt`.
+`build_runtime.py` uses `desktop/.venv` if present, otherwise the invoking Python.
+
+Windows:
+
+```powershell
+python3 -m venv desktop\.venv
+desktop\.venv\Scripts\python.exe -m pip install -r desktop\requirements-build.txt
+npm --prefix desktop run build
+npm --prefix desktop run dist:check
+npm --prefix desktop run dist
+```
+
+macOS:
+
+```sh
+python3 -m venv desktop/.venv
+desktop/.venv/bin/python -m pip install -r desktop/requirements-build.txt
+npm --prefix desktop run build
+npm --prefix desktop run dist:check
+npm --prefix desktop run dist
+```
+
+`build` creates an unpacked native developer application. `dist` creates the
+platform installer (NSIS on Windows, DMG/ZIP on macOS). Builds are native; do not
+call a cross-compiled or configured target a passed native acceptance run.
+Artifacts are under `desktop/dist`; the native facade is under
+`desktop/build/runtime/oc-runtime`.
+`dist:check` executes the frozen dependency/resource closure and reads the
+packaged OC icon through Electron; it does not merely check that files exist.
+These checks use isolated temporary state, not the user's installed OC.
+
+The native facade also supports headless product operations using the same
+stdin JSON protocol as the desktop. It is not a second branded machine app.
+An example fresh status request is:
+
+```json
+{"action":"status","input":{},"stateRoot":"<absolute private state directory>"}
+```
+
+The default desktop and headless state root is the same `~/.oc/product`; existing
+client credentials remain in `~/.oc/client`. The selected state root must be private and stable. Never point a test at a
+real installation or copy client credentials between machines.
+
+## Distribution gates
+
+`OC_DESKTOP_RELEASE=1` enables the production packaging gate. It requires a
+signing identity and approved Personal release metadata; macOS also requires
+Apple signing/notarization configuration. Do not supply fake identities.
+Stage approved public assets in the ignored `desktop/release-inputs/` directory:
+`personal-release.json` and `tools/cosign.exe` (Windows) or `tools/cosign` (macOS).
+Include the verifier's upstream license as `tools/COSIGN-LICENSE`.
+The build copies only these named assets beside the facade. Do not put signing
+credentials in this directory; signing credentials remain in the native build
+environment.
+
+The metadata is placed beside the facade as `personal-release.json`, with an
+approved HTTPS `releaseUrl`; existing signature verification still applies.
+Production also bundles the approved native Cosign executable under `tools/`;
+its SHA-256 must match `cosignSha256` in that metadata. A missing verifier is a
+packaging failure, not a prerequisite silently transferred to a novice user.
+Windows also requires `installerImage` (the approved Personal installer OCI
+digest) and `installerVersion`. The approved HTTPS `officialHome` origin supplies
+the existing account/owner flow without asking a novice for another server URL.
+Production metadata accepts only these five
+public fields. Private configuration, credentials and machine-specific paths
+must never be shipped in it; advanced development inputs remain local requests.
+The verifier digest must describe its final OS-signed bytes. A post-signing hook
+rechecks the packaged verifier and aborts if the platform signer changed it;
+do not repair that failure by disabling verification or editing a sealed app.
+
+The native runtime includes Python and dependency notices under
+`third-party-notices/`. Electron/Chromium notices remain in the application
+distribution. The checked-in OC icon can be regenerated from its owned SVG with
+`npm --prefix desktop run icon:generate`; no remote assets or fonts are fetched.
+
+The CI workflow runs unit tests, isolated Electron journeys and native developer
+builds on Windows x64, macOS Intel x64 and macOS Apple Silicon. Signing, real server installation, real device approval,
+provider execution, upgrade and data-preserving uninstall are additional release
+acceptance gates, not silently waived by those tests.
+
+## Quit and recovery
+
+- Closing an unconfigured app does not leave a background product service.
+- A configured app offers cancel, visible background operation, or stop/quit.
+- Stopping the brain warns about connected machines.
+- A joined machine cannot stop the remote brain.
+- Stop failure keeps the app visible and reports the failure.
+- Missing/offline state never creates a new local brain.
+- Uninstall does not automatically delete application data, projects or Agent
+  state. Credential revocation and runtime ownership follow existing ledgers.

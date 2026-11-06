@@ -4,11 +4,15 @@ title: "Hand 安装、升级与卸载"
 status: current
 summary: "一次 curl bootstrap 安装并登录 OC Client、注册已检测 Hand；之后本机生命周期全部由 Agent 内命令驱动，安装仍是可重复事务。"
 canon_ref: delivery
-last_reconciled: "2026-08-29"
+last_reconciled: "2026-11-06"
 owns: [hand-installation]
 ---
 
 # Hand 安装、升级与卸载
+
+新增的 [OC 桌面开发预览](../../../desktop/README.md) 把“在这里建立 OC / 加入已有 OC”整合为同一产品入口，
+内部继续调用本文的 Client、设备授权与 Host 生命周期。它不是要求用户在桌面应用之外再安装第二款
+“机器助手”产品。现行生产无界面接入路径保留；桌面签名、真实安装与平台验收尚不能由模拟测试代替。
 
 术语索引：[Contexture](../glossary.md#contexture)。
 
@@ -24,7 +28,7 @@ discover/open/invoke 获取能力。目标原生 command 或 plugin 只负责让
 Runtime MCP、写能力声明或 lifecycle hook。Claude Code、Codex 等通用 target 分别发布并以同一
 owned-file ledger 支持幂等安装、升级和卸载。
 
-用户可见流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
+现行生产无界面接入流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
 安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter。
 Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装执行 daemon 或 Session 探针。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。

@@ -350,6 +350,7 @@ class HostLifecycle:
     #: Builds the OC MCP environment installer for this Host, so `leave` can
     #: take OC's own drop-in with it instead of orphaning a credential copy.
     agent_mcp: Callable[[], object] | None = None
+    activation_observer: Callable[[str], None] | None = None
 
     def _binary(self, *, required: bool = True) -> str | None:
         selected = self.binary_override or shutil.which("omnigent") or shutil.which("omni")
@@ -674,6 +675,8 @@ class HostLifecycle:
         if non_interactive:
             command.append("--non-interactive")
         self._call(command)
+        if self.activation_observer is not None:
+            self.activation_observer(selected)
         self._set_activation("enabled")
         if machine is None:
             return
