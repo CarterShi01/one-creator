@@ -25,6 +25,30 @@ class StartupTests(unittest.TestCase):
                 validate_contexture_surface(value["mcp_servers"]["oc-app"],
                                            selection=selection, instance=role)
 
+    def test_migrated_public_mcp_profile_is_normalized_without_losing_user_config(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / "config.yaml").write_text(yaml.safe_dump({
+                "user_setting": {"preserve": True},
+                "mcp_servers": {"oc-app": {
+                    "url": "https://legacy.invalid/mcp",
+                    "protocol": "sse",
+                    "headers": {"Contexture-Select": "notebook,team/notebook-editor"},
+                    "tools": {"include": ["legacy_tool"], "resources": True, "prompts": True},
+                }},
+            }))
+            with patch.dict(os.environ, {
+                    "OC_NOTEBOOK_MODEL": "offline",
+                    "OC_NOTEBOOK_MODEL_BASE_URL": "https://router.invalid/v1",
+                    "OC_MCP_URL": "https://oc.invalid/mcp",
+                    "OC_TOKEN": "ordinary-role-token",
+            }):
+                prepare("notebook", home)
+            value = yaml.safe_load((home / "config.yaml").read_text())
+            self.assertEqual(value["user_setting"], {"preserve": True})
+            validate_contexture_surface(value["mcp_servers"]["oc-app"],
+                                       selection="notebook", instance="notebook")
+
     def test_agent_and_direct_dependency_entrypoints_environment_and_mounts(self):
         services = render()["services"]
         self.assertEqual(len(services), 13)
