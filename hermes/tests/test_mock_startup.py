@@ -32,6 +32,7 @@ class StartupTests(unittest.TestCase):
             name = "hermes-agent" if role == "conversation" else role + "-hermes"
             service = services[name]
             env = service["environment"]
+            self.assertEqual(service["user"], "${UID:-1000}:${GID:-1000}")
             self.assertEqual(service["command"], ["/one-creator/hermes/mock_bootstrap.py", role])
             self.assertEqual(service["entrypoint"], ["/opt/hermes/.venv/bin/python"])
             self.assertIn("/one-creator", env["PYTHONPATH"])
