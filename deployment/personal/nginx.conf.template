@@ -51,6 +51,37 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable" always;
     }
 
+    location = /cockpit {
+        if ($arg_surface = desktop) { rewrite ^ /_oc_desktop/index.html last; }
+        try_files /index.html =404;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+    }
+
+    location = /cockpit/ { return 308 /cockpit$is_args$args; }
+
+    location = /_oc_desktop/index.html {
+        try_files $uri =404;
+        error_page 404 = @desktop_ui_unavailable;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+    }
+
+    location ^~ /_oc_desktop/assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location ^~ /_oc_desktop/ {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+    }
+
+    location @desktop_ui_unavailable {
+        default_type text/plain;
+        add_header Cache-Control "no-store" always;
+        return 503 "OC desktop UI is not deployed. Deploy the desktop frontend artifact for this OC.\n";
+    }
+
     location = /sw.js {
         try_files $uri =404;
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;

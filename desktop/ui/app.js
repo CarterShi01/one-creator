@@ -1,5 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
+document.body.dataset.platform = window.oc.platform;
 let busy = false;
 let verificationUrl = null;
 let guideUrl = null;
@@ -73,6 +74,8 @@ function render(result) {
   $("phase").dataset.phase = state.phase;
   $("connection-control").title = `最近检查：${new Date().toLocaleTimeString()}。可达性不代表 Agent 执行权限。`;
   $("role-label").textContent = state.mode === "create" ? "主 OC · 本机" : state.mode === "join" ? "连接态 OC" : "尚未选择 OC";
+  $("connection-location").textContent = state.endpoint || "选择主 OC";
+  $("connection-location").title = state.endpoint || "启动自己的 OC，或连接已有 OC。";
   const configured = Boolean(state.mode);
   configurationReady = configured;
   $("first-run").hidden = configured;
@@ -144,6 +147,9 @@ $("choose-create").onclick = () => {
 };
 $("choose-join").onclick = () => choose("join");
 $("connection-control").onclick = showConnection;
+$("application-menu").onclick = async () => {
+  try { await window.oc.openMenu(); } catch (error) { feedback(error.message, true); }
+};
 $("connection-nav").onclick = showConnection;
 $("agent-nav").onclick = async () => { await showConnection(); $("agent-instructions").scrollIntoView({ block: "start" }); };
 $("workspace-nav").onclick = () => operation("打开 Workspace", () => window.oc.openWorkspace());

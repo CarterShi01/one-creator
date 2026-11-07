@@ -2,7 +2,7 @@ name: OC desktop native validation
 
 on:
   push:
-    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*"]
+    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
   pull_request:
     paths:
       - "desktop/**"
@@ -12,6 +12,8 @@ on:
       - "cockpit/contract/**"
       - "cockpit/web-next/**"
       - "cockpit/frontend-core/**"
+      - "cockpit/desktop/**"
+      - "cockpit/workspace/**"
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
   workflow_dispatch:
@@ -42,6 +44,8 @@ jobs:
           python -X utf8 -m distribution.tests.selftest_agent_enrollment
       - name: Pinned nginx syntax with no network or published ports
         run: node deployment/tests/check_personal_nginx.mjs
+      - name: Independent desktop and Web static artifacts
+        run: node deployment/tests/check_desktop_frontend.mjs
   entry-web:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -52,7 +56,9 @@ jobs:
           node-version: "22"
       - name: Restore locked frontend and website dependencies
         run: |
+          npm ci --prefix cockpit/workspace --no-audit --no-fund
           npm ci --prefix cockpit/web-next --no-audit --no-fund
+          npm ci --prefix cockpit/desktop --no-audit --no-fund
           npm ci --prefix website --no-audit --no-fund
           npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
           cd cockpit/web-next
@@ -61,6 +67,8 @@ jobs:
         run: |
           npm --prefix cockpit/web-next run build
           npm --prefix cockpit/web-next run lint
+          npm --prefix cockpit/desktop run build
+          npm --prefix cockpit/desktop run lint
           npm --prefix website run verify
           npm --prefix website run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
@@ -79,6 +87,7 @@ jobs:
           path: |
             cockpit/web-next/test-results/
             cockpit/web-next/dist/
+            cockpit/desktop/dist/
             cockpit/web-next/output/desktop-workspace/
             website/test-results/
   native:
@@ -105,7 +114,13 @@ jobs:
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
           npm ci --prefix desktop --no-audit --no-fund
+          npm ci --prefix cockpit/workspace --no-audit --no-fund
           npm ci --prefix cockpit/web-next --no-audit --no-fund
+          npm ci --prefix cockpit/desktop --no-audit --no-fund
+      - name: Complete client frontend build
+        run: |
+          npm --prefix cockpit/desktop run build
+          npm --prefix cockpit/desktop run lint
       - name: Runtime and orchestration invariants
         run: |
           python -m unittest discover -s desktop/runtime_tests -v

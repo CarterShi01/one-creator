@@ -2,11 +2,15 @@
 FROM node:24-alpine AS build
 WORKDIR /src/web-next
 
+COPY workspace/package.json workspace/package-lock.json /src/workspace/
+COPY desktop/package.json desktop/package-lock.json /src/desktop/
 COPY web-next/package.json web-next/package-lock.json ./
-RUN npm ci
+RUN cd /src/workspace && npm ci && cd /src/desktop && npm ci && cd /src/web-next && npm ci
 
 COPY frontend-core/ /src/frontend-core/
 COPY contract/ /src/contract/
+COPY workspace/ /src/workspace/
+COPY desktop/ /src/desktop/
 COPY web-next/ ./
 COPY --from=handbook / /src/handbook/
 ARG VITE_APP_CHANNEL=next

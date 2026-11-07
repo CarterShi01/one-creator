@@ -105,7 +105,7 @@ content. The top-right control shows role/reachability and opens native settings
 The shared frontend loads with `surface=desktop`, supplying the complete OC
 business navigation and bottom account footer without a second Web product bar.
 Remote content uses full-width `WebContentsView` with no preload or native IPC
-below the 56px titlebar. The native utility sidebar is hidden while remote
+below the 48px titlebar. The native utility sidebar is hidden while remote
 content is displayed.
 A verified ready connection opens Workspace on relaunch; a stopped, installed local OC is
 started through the existing lifecycle first. Failures leave the local recovery
@@ -123,6 +123,14 @@ signed handoff/callback or credentials.
 
 The shared desktop/browser architecture is described in
 [desktop workspace design](../docs/briefs/oc-desktop-workspace-design.md).
+The current client-first architecture and interaction inventory is in
+[client-first interaction design](../docs/briefs/oc-client-first-interaction-design.md).
+The complete React client is independently owned by `cockpit/desktop`, not the
+Web package; shared feature/auth/query code belongs to `cockpit/workspace`.
+The host keeps the selected OC origin and private authentication unchanged.
+Desktop HTML/assets and Web HTML/assets can publish independently.
+Windows native controls share the titlebar; the visible OC button keeps all
+application menus accessible. macOS retains native traffic lights and system menus.
 `npm run test:workspace` exercises the actual Electron-hosted shared frontend,
 using the existing Web fixtures and checking complete navigation and view
 isolation. It is separate from the native controller's `test:ui` fixture suite.

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const sourceUrl = (path) => new URL(path.replace(/^\.\.\/src\/(?:surfaces|query)\//, (prefix) => prefix.replace("../src/", "../../workspace/src/")), import.meta.url);
+const read = (path) => readFileSync(sourceUrl(path), "utf8");
 test("product entrypoints do not import native conversations", () => {
   for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
     "../src/surfaces/knowledge/knowledge-surface.tsx",
@@ -21,7 +22,7 @@ test("product entrypoints do not import native conversations", () => {
   assert.match(notebook, /notebookProviderHref/);
   assert.doesNotMatch(notebook, /ProviderSurface|notebookAssistantHref/);
   assert.doesNotMatch(read("../src/query/index.ts"), /assistant\.api|assistant\.queries/);
-  assert.equal(existsSync(new URL("../src/surfaces/assistant", import.meta.url)), false);
+  assert.equal(existsSync(sourceUrl("../src/surfaces/assistant")), false);
   assert.doesNotMatch(read("../src/query/index.ts"), /speech\.api|speechApi/);
 });
 test("Provider surface reads common observations, never controls native engines", () => {
@@ -42,7 +43,7 @@ test("mock has an explicit separate artifact", () => {
     "../src/query/assistant.api.ts", "../src/mobile-next/MobileResidentChatSurface.tsx",
     "../../panel/src/assistant.ts", "../../panel/src/speech.ts", "../../../oc_app/http_api/speech.py",
     "../../../oc_app/modules/speech"]) {
-    assert.equal(existsSync(new URL(path, import.meta.url)), false, path);
+    assert.equal(existsSync(sourceUrl(path)), false, path);
   }
   assert.doesNotMatch(read("../package.json"), /build:mock|hermes/);
   assert.doesNotMatch(read("../vite.config.ts"), /mock-hermes|ChatSurface/);

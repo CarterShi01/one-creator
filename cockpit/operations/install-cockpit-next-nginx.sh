@@ -5,6 +5,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SITE_SOURCE="$HERE/cockpit-canonical-next.nginx.conf"
 APP_SOURCE="$HERE/oc-cockpit-next-app.conf"
+DESKTOP_MAP_SOURCE="$HERE/oc-cockpit-desktop-map.conf"
 SETUP_SOURCE="$HERE/oc-device-setup.conf"
 RELEASE_SOURCE="${OC_RELEASE_NGINX_SOURCE:-$HERE/../../deployment/release-host/oc.enjoyapier.cloud.nginx.conf}"
 SITE="/etc/nginx/sites-available/oc-cockpit"
@@ -18,9 +19,11 @@ ALPINE_IMAGE="${OC_DEPLOY_ALPINE_IMAGE:-alpine:3.20}"
 
 [ -f "$SITE_SOURCE" ] || { echo "missing $SITE_SOURCE" >&2; exit 1; }
 [ -f "$APP_SOURCE" ] || { echo "missing $APP_SOURCE" >&2; exit 1; }
+[ -f "$DESKTOP_MAP_SOURCE" ] || { echo "missing $DESKTOP_MAP_SOURCE" >&2; exit 1; }
 [ -f "$SETUP_SOURCE" ] || { echo "missing $SETUP_SOURCE" >&2; exit 1; }
 [ -f "$RELEASE_SOURCE" ] || { echo "missing $RELEASE_SOURCE" >&2; exit 1; }
 [ -f "$STATIC_ROOT/index.html" ] || { echo "publish Cockpit Next before installing nginx" >&2; exit 1; }
+[ -f "/var/www/oc-cockpit-desktop/current/index.html" ] || { echo "publish standalone Cockpit Desktop before installing nginx" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 1; }
 
 host_root() {
@@ -33,6 +36,7 @@ install_config() {
   docker run --rm \
     -v "$SITE_SOURCE:/wrapper:ro" \
     -v "$APP_SOURCE:/app-snippet:ro" \
+    -v "$DESKTOP_MAP_SOURCE:/desktop-map:ro" \
     -v "$SETUP_SOURCE:/setup-snippet:ro" \
     -v "$RELEASE_SOURCE:/release-snippet:ro" \
     -v /etc/nginx:/etc/nginx \
@@ -42,6 +46,7 @@ install_config() {
     "$ALPINE_IMAGE" sh -ec '
       install -D -m 0644 /wrapper /etc/nginx/sites-available/oc-cockpit
       install -D -m 0644 /app-snippet /etc/nginx/snippets/oc-cockpit-next-app.conf
+      install -D -m 0644 /desktop-map /etc/nginx/snippets/oc-cockpit-desktop-map.conf
       install -D -m 0644 /setup-snippet /etc/nginx/snippets/oc-device-setup.conf
       install -D -m 0644 /release-snippet "$RELEASE_ENTRY"
       anchor="include /etc/nginx/snippets/oc-cockpit-next-app.conf;"

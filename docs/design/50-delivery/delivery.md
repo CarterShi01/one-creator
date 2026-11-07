@@ -44,7 +44,9 @@ Agent 执行接入时可明确确认并安装/复用 Provider Host，承接本�
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
-Cockpit Next 以同一静态发布物交付浏览器 Workspace、客户端内的低权限视图与可安装移动 Web（PWA）。
+`cockpit/desktop` 是完整客户端前端主入口，`cockpit/web-next` 是浏览器/mobile/Account/setup 适配。
+两者共用 `cockpit/workspace` 内核，分别构建与发布；`/cockpit?surface=desktop` 在同一 OC origin
+选择独立客户端发布物及 `/_oc_desktop/` 资源，普通 `/cockpit` 使用 Web/PWA 发布物。
 [`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
 Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不调用 Agent 安装或 Host
 激活；只提供交给 Agent 执行的指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
@@ -54,8 +56,9 @@ Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账�
 单独显示，不占据业务工作面的第二条侧栏。全宽隔离视图不获得 native IPC。
 客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
 [交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
-Web 发布物采用 immutable release
-目录与原子 `current` symlink；Service Worker 只缓存静态 Shell，不缓存 `/api/*`。
+客户端与 Web 各自使用 immutable release 和原子 `current` 指针；客户端发布可以不构建或替换 Web，
+并保留已打开页面依赖的旧哈希资源。客户端没有 Web Service Worker，Web Worker 也不接管客户端请求；
+Web Service Worker 不缓存 `/api/*`。客户端发布物缺失必须明确失败，不用旧 Web 冒充完整客户端。
 Capacitor/iOS、商店通道不属于当前桌面开发预览。原生签名与 notarization 是正式发行门槛。`oc-next` 是候选通道；正式 `oc`
 切换仍要求 Founder 显式批准并预先验证 `oc-legacy` 回退入口。
 

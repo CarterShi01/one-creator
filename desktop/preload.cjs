@@ -3,6 +3,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("oc", Object.freeze({
+  platform: process.platform,
+  openMenu: () => ipcRenderer.invoke("oc:menu"),
   invoke: (action, input = {}) => ipcRenderer.invoke("oc:invoke", { action, input }),
   openWorkspace: () => ipcRenderer.invoke("oc:workspace"),
   showConnection: () => ipcRenderer.invoke("oc:surface", "connection"),

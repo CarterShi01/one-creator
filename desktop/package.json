@@ -2,7 +2,7 @@
   "name": "@one-creator/desktop",
   "productName": "OC",
   "ocOfficialHome": "https://oc.enjoyapier.cloud",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "One OC product: establish here or join an existing OC.",
   "author": "One Creator",

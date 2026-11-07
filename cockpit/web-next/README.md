@@ -1,9 +1,13 @@
 # Cockpit Web
 
-Canonical React/PatternFly application for Cockpit.
+Browser/mobile/public Account and setup adapter for the shared Cockpit Workspace kernel.
+The complete Desktop business client is independently built in `../desktop` and may
+release first; this Web adapter can lag without owning Desktop source or runtime.
 
 ```bash
-npm install
+npm --prefix ../workspace ci
+npm --prefix ../desktop ci
+npm ci
 npm run verify
 npm run dev
 ```
@@ -18,22 +22,25 @@ Workbench Surfaces are native Next journeys. No catalogued product Surface now d
 
 The same build is an installable mobile Web application. Its service worker caches only static shell assets and never
 Authority `/api` responses; offline state is explicit. The mobile Shell exposes Messages, Agent observations, Workbench, Space and
-a focused More sheet for Knowledge/System. Desktop containers load the same product build with the presentation contract below.
+a focused More sheet for Knowledge/System. Desktop containers load the independent
+`../desktop/dist` artifact on the same OC origin; this Web build retains a compatibility
+desktop-hint wrapper for existing browser journeys. The service worker never caches or
+handles `surface=desktop` requests or `/_oc_desktop/` HTML/assets.
 
 ## Desktop Workspace presentation
 
 `/cockpit?surface=desktop` selects a presentation-only shell; it does not grant authorization,
 Node, preload or native IPC access. Browser `/cockpit` keeps the existing SystemTopBar/mobile sheets.
-`src/app/workspace/useWorkspaceController.ts`, `workspace-route.tsx` and `SurfaceWorkspace.tsx`
+`../workspace/src/app/workspace/useWorkspaceController.ts`, `workspace-route.tsx` and `SurfaceWorkspace.tsx`
 share route/focus, principal-scoped component availability, lifecycle and the actual domain surfaces.
-`app/shell/DesktopWorkspaceShell.tsx` composes the shared navigation model with a compact work header,
+`../desktop/src/app/shell/DesktopWorkspaceShell.tsx` composes the shared navigation model with a compact work header,
 persisted sidebar collapse, an upward account popover and a registered-destination Ctrl/Cmd+K palette.
 No product API or entity controller is copied into either shell.
 Desktop surface composition passes `showBrowserPushSetup={false}` to Messages: browser/phone Web Push
 enrollment is not mounted or queried in the unprivileged desktop view. Browser and Mobile Next retain
 their existing per-device opt-in; the shared Messages queries and disposition mutations are unchanged.
 
-`platform/presentation.ts` exports `readWorkspacePresentation(href)`, document-stable
+`../workspace/src/platform/presentation.ts` exports `readWorkspacePresentation(href)`, document-stable
 `getWorkspacePresentation()` and `withWorkspacePresentation(href, presentation?, baseHref?)`.
 The latter retains the desktop hint only on same-origin Workspace URLs. Pure frontend-core route
 canonicalization/patching also retains the exact `surface=desktop` value across object tabs and reloads.
@@ -63,3 +70,11 @@ facts; Cockpit does not proxy a supplier Agent conversation inventory.
 Architecture rules are enforced by `scripts/check-architecture.mjs`; the route and action control plane is validated by
 `scripts/validate-migration.mjs`. Historical route aliases are golden-tested against the pure TypeScript package at
 `../frontend-core`. `npm run check:migration` validates the checked-in route and action metadata.
+
+`@/…` now resolves **only** to `../workspace/src` in Vite, TypeScript and Storybook.
+Web-local source uses relative imports. `@cockpit/workspace` exports the shared gated
+application; its `shell` prop injects either Web's browser/mobile chrome or Desktop's
+compatibility shell. Neither the shared kernel nor the Desktop build imports Web.
+Storybook adapter fixtures live in `.storybook/stories` and render kernel UI/floorplans.
+Clean builds install kernel and Desktop dependencies before this package; the Dockerfile
+does so explicitly. Versions remain pinned and Vite dedupes React/React Query singletons.

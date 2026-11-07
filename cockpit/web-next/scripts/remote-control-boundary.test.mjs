@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const source = async (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+const source = async (path) => readFile(new URL(path.startsWith("src/surfaces/")
+  ? `../../workspace/${path}` : `../${path}`, import.meta.url), "utf8");
 
 test("mobile execution messages keep chat and expose only the validated human-wait site", async () => {
   const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");

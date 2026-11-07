@@ -41,6 +41,7 @@ test("actual desktop hosts all shared business navigation without a second shell
     await mockWorkspace(remote);
     await app.context().unroute(initialDocument);
     await remote.reload();
+    await expect(remote.locator('meta[name="oc-frontend-surface"]')).toHaveAttribute("content", "desktop");
     await expect(remote.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
     const navigation = remote.getByRole("navigation", { name: "业务导航" });
     for (const label of ["消息", "外部 Agent", "Agent", "空间", "系统"]) {
@@ -68,6 +69,19 @@ test("actual desktop hosts all shared business navigation without a second shell
     await remote.goto(`${baseURL}/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&surface=desktop`);
     await expect(remote.getByRole("navigation", { name: "项目页面" })).toBeVisible();
     await expect(remote.getByRole("navigation", { name: "项目页面" }).getByRole("link")).toHaveText(["概况", "内容", "工作"]);
+    const directory = remote.locator("#project-directory-panel");
+    const directoryTrigger = remote.getByRole("button", { name: "项目目录", exact: true });
+    await expect(directoryTrigger).toBeVisible();
+    await expect(directory).toBeHidden();
+    const focusedWidth = (await remote.locator(".oc-project-main").boundingBox())?.width;
+    await directoryTrigger.click();
+    await expect(directory).toBeVisible();
+    const browsingWidth = (await remote.locator(".oc-project-main").boundingBox())?.width;
+    if (!focusedWidth || !browsingWidth) throw new Error("Both project layout states must have measurable content bounds.");
+    expect(focusedWidth - browsingWidth).toBeGreaterThanOrEqual(200);
+    await directory.getByRole("button", { name: "关闭项目目录", exact: true }).click();
+    await expect(directory).toBeHidden();
+    await expect(directoryTrigger).toBeFocused();
     await navigation.getByRole("link", { name: "系统", exact: true }).click();
     for (const label of ["接入与权限", "信息集成", "健康", "基础设施"]) {
       await expect(navigation.getByRole("link", { name: label, exact: true })).toBeVisible();
@@ -84,7 +98,7 @@ test("actual desktop hosts all shared business navigation without a second shell
       const host = BrowserWindow.getAllWindows()[0];
       return { size: host.getContentSize(), views: host.contentView.children.map((view) => view.getBounds()) };
     });
-    expect(viewBounds.views[0]).toEqual({ x: 0, y: 56, width: viewBounds.size[0], height: viewBounds.size[1] - 56 });
+    expect(viewBounds.views[0]).toEqual({ x: 0, y: 48, width: viewBounds.size[0], height: viewBounds.size[1] - 48 });
     await remote.screenshot({ path: info.outputPath("full-desktop-workspace.png"), fullPage: true });
     await remote.getByRole("button", { name: /builder@example.com account menu/ }).click();
     await expect(remote.getByRole("link", { name: /账户|Account/ }).filter({ hasText: /设置|settings|方案/ }).first())

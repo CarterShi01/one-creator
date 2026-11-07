@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.ui-contract.config.ts", "playwright.system.config.ts"]
+  "include": ["vite.config.ts", "playwright.ui-contract.config.ts", "playwright.system.config.ts", "playwright.desktop.config.ts"]
 }

@@ -3,6 +3,10 @@
 .git
 .venv
 node_modules
+**/node_modules
+**/*.tsbuildinfo
+**/.env
+**/.env.local
 vendor
 # The automation image imports only these pinned Omnigent Python sources to
 # reuse the official auth_tokens.json lock/refresh implementation.
@@ -36,3 +40,7 @@ external/inference
 e2e/report
 .gen/*.tmp
 *.log
+cockpit/desktop/dist
+cockpit/desktop/output
+cockpit/web-next/dist
+cockpit/web-next/output

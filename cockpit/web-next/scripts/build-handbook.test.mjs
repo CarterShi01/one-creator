@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import test from "node:test";
 import { buildHandbook, DEFAULT_SOURCE_DIR, renderMarkdown, rewriteMarkdownHref } from "./build-handbook.mjs";
@@ -24,7 +23,8 @@ test("renders Markdown without executing raw HTML and requires one H1", () => {
 });
 
 test("builds the complete authoritative handbook as linked static HTML", async (context) => {
-  const temporary = await mkdtemp(resolve(tmpdir(), "oc-handbook-test-"));
+  const temporary = resolve("output", "handbook-tests", `complete-${process.pid}`);
+  await mkdir(temporary, { recursive: true });
   context.after(async () => rm(temporary, { recursive: true, force: true }));
   const outputDir = resolve(temporary, "output");
   const result = await buildHandbook({ outputDir, revision: "handbook-test-r1" });
@@ -57,7 +57,8 @@ test("builds the complete authoritative handbook as linked static HTML", async (
 });
 
 test("fails the build when an authoritative chapter links to a missing page", async (context) => {
-  const temporary = await mkdtemp(resolve(tmpdir(), "oc-handbook-broken-test-"));
+  const temporary = resolve("output", "handbook-tests", `broken-${process.pid}`);
+  await mkdir(temporary, { recursive: true });
   context.after(async () => rm(temporary, { recursive: true, force: true }));
   const sourceDir = resolve(temporary, "source");
   await cp(DEFAULT_SOURCE_DIR, sourceDir, { recursive: true });

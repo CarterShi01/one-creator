@@ -1,7 +1,7 @@
 "use strict";
 
 const SIDEBAR = 224;
-const HEADER = 56;
+const HEADER = 48;
 function contentBounds(width, height) {
   if (![width, height].every((value) => Number.isSafeInteger(value) && value > 0)) {
     throw new Error("Invalid native content dimensions");

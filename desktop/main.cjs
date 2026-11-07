@@ -7,7 +7,7 @@ const { endpoint, externalUrl, request, trustedSender, productState } = require(
 const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
 const { createAccountAuth } = require("./lib/account-auth.cjs");
 const { appLink } = require("./lib/app-link.cjs");
-const { contentBounds } = require("./lib/layout.cjs");
+const { contentBounds, HEADER } = require("./lib/layout.cjs");
 const { navigationState, navigateView } = require("./lib/view-navigation.cjs");
 
 const documentPath = path.join(__dirname, "ui", "index.html");
@@ -343,6 +343,11 @@ else {
     window = new BrowserWindow({
       width: 1360, height: 940, minWidth: 900, minHeight: 640,
       title: "OC", icon: iconPath, backgroundColor: "#f3f6f8",
+      ...(process.platform === "win32" ? {
+        titleBarStyle: "hidden",
+        titleBarOverlay: { color: "#f7f9fa", symbolColor: "#18242d", height: HEADER },
+        autoHideMenuBar: true,
+      } : process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {}),
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"), nodeIntegration: false,
         contextIsolation: true, sandbox: true, webSecurity: true,
@@ -393,6 +398,13 @@ else {
       return result;
     });
     ipcMain.handle("oc:workspace", async (event) => { authorize(event); return openWorkspace(); });
+    ipcMain.handle("oc:menu", async (event) => {
+      authorize(event);
+      const menu = Menu.getApplicationMenu();
+      if (!menu) throw new Error("应用菜单尚未就绪。");
+      menu.popup({ window });
+      return { opened: true };
+    });
     ipcMain.handle("oc:history", async (event, action) => {
       authorize(event);
       const result = navigateView(activeContents(), action);

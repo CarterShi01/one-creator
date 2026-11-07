@@ -27,12 +27,16 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@": fileURLToPath(new URL("../workspace/src", import.meta.url)),
+      "@cockpit/workspace": fileURLToPath(new URL("../workspace/src/index.ts", import.meta.url)),
+      "@cockpit/desktop": fileURLToPath(new URL("../desktop/src/index.ts", import.meta.url)),
       "@oc/contract": fileURLToPath(new URL("../contract", import.meta.url)),
       "@cockpit/frontend-core": fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)),
     },
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
   },
   server: {
+    fs: { allow: [".."] },
     proxy: apiProxy,
   },
   preview: { proxy: apiProxy },

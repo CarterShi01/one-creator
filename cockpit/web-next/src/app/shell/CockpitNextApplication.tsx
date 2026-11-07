@@ -1,22 +1,21 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { WorkspaceApplication, type WorkspaceShellProps } from "@cockpit/workspace";
 import { F0ContextShell } from "@/floorplans";
-import { PreferencesProvider, WorkspaceUiProvider, selectContextNavCollapsed, usePreferences } from "@/state";
-import { SystemTopBar } from "@/app/chrome/SystemTopBar";
+import { selectContextNavCollapsed, usePreferences } from "@/state";
+import { SystemTopBar } from "../chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { DESKTOP_CONNECTION_HREF, getWorkspacePresentation } from "@/platform/presentation";
-import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
+import { getWorkspacePresentation } from "@/platform/presentation";
+import { readCompatibilityReturn } from "../../mobile-next/mobile-compat";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
-import { useWorkspaceController } from "@/app/workspace/useWorkspaceController";
 import { WorkspaceLink as AppLink, currentWorkspaceHref as currentHref, navigateWorkspace as navigate } from "@/app/workspace/workspace-route";
-import { DesktopWorkspaceShell } from "./DesktopWorkspaceShell";
+import { DesktopWorkspaceShell } from "@cockpit/desktop";
 
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
+export { AdmissionGate } from "@cockpit/workspace";
 
 function MobileSheet({ label, onClose, children }: { readonly label: string; readonly onClose: () => void; readonly children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -45,7 +44,7 @@ function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRe
   </nav>;
 }
 
-function BrowserWorkspaceShell({ principal, onLogout, controller }: { readonly principal: PrincipalProbe; readonly onLogout: () => void; readonly controller: ReturnType<typeof useWorkspaceController> }) {
+function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
   const { surface, active, enabledComponents, branches, online } = controller;
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -97,77 +96,6 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: { readonly p
   </>;
 }
 
-function ApplicationShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
-  const controller = useWorkspaceController();
-  return getWorkspacePresentation() === "desktop"
-    ? <DesktopWorkspaceShell principal={principal} onLogout={onLogout} controller={controller} />
-    : <BrowserWorkspaceShell principal={principal} onLogout={onLogout} controller={controller} />;
-}
-
-export function AdmissionGate() {
-  const entry = useMemo(() => {
-    const current = new URL(window.location.href);
-    const error = current.searchParams.get("auth_error");
-    current.searchParams.delete("auth_error");
-    const returnTo = `${current.pathname}${current.search}${current.hash}`;
-    return { error, loginUrl: admissionApi.loginUrl(returnTo) };
-  }, []);
-  useEffect(() => {
-    if (!entry.error) window.location.replace(entry.loginUrl);
-  }, [entry]);
-  const message = entry.error === "identity_not_linked"
-    ? "身份已经验证，但此邮箱尚未获准进入这个 ContextOctopus 实例。请联系实例 Owner。"
-    : entry.error === "cancelled"
-      ? "你已取消登录；没有任何内容发生变化。"
-      : entry.error === "sign_in_expired"
-        ? "本次登录请求已经过期，请重新开始。"
-        : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
-  return <main className="oc-admission-gate"><section>
-    <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
-    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
-    <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
-  </section></main>;
-}
-
 export function CockpitNextApplication() {
-  const principal = useQuery(probeQueries.principal());
-  const refetchPrincipal = principal.refetch;
-  const priorAccess = useRef<string | null>(null);
-  const accessKey = principal.data?.principal
-    ? `${principal.data.principal.id}:${principal.data.principal.permission_revision ?? 0}:${principal.data.principal.access_revision ?? 0}`
-    : "anonymous";
-  useEffect(() => {
-    // A full-page boot has no previous identity to invalidate. Waiting for the
-    // principal probe prevents the pending state from becoming a false
-    // `anonymous -> account` transition that resets newly mounted queries.
-    if (principal.isPending) return;
-    if (priorAccess.current !== null && priorAccess.current !== accessKey) {
-      // Reset (and therefore refetch) active principal-scoped queries only for
-      // a real in-document login or live permission-revision transition.
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
-    }
-    priorAccess.current = accessKey;
-  }, [accessKey, principal.isPending]);
-  useLayoutEffect(() => {
-    const refreshPrincipal = () => {
-      // Coalesce simultaneous 401s without resetting the query that produced
-      // them. Resetting business queries here would immediately replay each
-      // unauthorized request and continuously cancel the principal probe.
-      void refetchPrincipal({ cancelRefetch: false });
-    };
-    const refreshAll = () => {
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
-      refreshPrincipal();
-    };
-    const resume = () => { if (document.visibilityState === "visible") refreshAll(); };
-    window.addEventListener("cockpit-authentication-required", refreshPrincipal);
-    window.addEventListener("cockpit-platform-resume", refreshAll);
-    document.addEventListener("visibilitychange", resume);
-    return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
-  }, [refetchPrincipal]);
-  if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getWorkspacePresentation() === "desktop" ? <a href={DESKTOP_CONNECTION_HREF} target="_blank" rel="noopener noreferrer">连接设置</a> : null}</main>;
-  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
-  const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
-  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
+  return <WorkspaceApplication shell={getWorkspacePresentation() === "desktop" ? DesktopWorkspaceShell : BrowserWorkspaceShell} />;
 }

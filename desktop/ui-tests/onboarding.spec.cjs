@@ -20,6 +20,30 @@ async function fillIndex(page) {
   await page.locator("#index-dimension").fill("1536");
 }
 
+test("integrated native chrome keeps every application menu behind the visible OC trigger", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("native-chrome"));
+  try {
+    const chrome = await app.evaluate(({ Menu, BrowserWindow }) => {
+      const menu = Menu.getApplicationMenu();
+      const window = BrowserWindow.getAllWindows()[0];
+      globalThis.nativeMenuRequests = [];
+      menu.popup = (options) => globalThis.nativeMenuRequests.push(options.window.id);
+      return { labels: menu.items.map((item) => item.label), autoHide: window.isMenuBarAutoHide(),
+        platform: process.platform, id: window.id };
+    });
+    expect(chrome.labels).toEqual(["OC", "编辑", "工作面"]);
+    if (chrome.platform === "win32") expect(chrome.autoHide).toBe(true);
+    await expect(page.getByRole("button", { name: "应用菜单", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "应用菜单", exact: true }).click();
+    expect(await app.evaluate(() => globalThis.nativeMenuRequests)).toEqual([chrome.id]);
+    expect(await page.evaluate(() => window.oc.platform)).toBe(chrome.platform);
+    const header = await page.locator(".app-header").boundingBox();
+    const connection = await page.locator("#connection-control").boundingBox();
+    expect(header.height).toBe(48);
+    expect(connection.x + connection.width).toBeLessThanOrEqual(header.width - (chrome.platform === "win32" ? 138 : 0));
+  } finally { await app.close(); }
+});
+
 test("viewer joins without Agent enrollment and keeps native chrome around the isolated Workspace", async ({}, info) => {
   const server = http.createServer((_request, response) => {
     response.setHeader("content-type", "text/html");
@@ -65,7 +89,8 @@ test("viewer joins without Agent enrollment and keeps native chrome around the i
       return { windows: BrowserWindow.getAllWindows().length, child: child.getBounds(), size: host.getContentSize() };
     });
     expect(bounds.windows).toBe(1);
-    expect(bounds.child).toEqual({ x: 0, y: 56, width: bounds.size[0], height: bounds.size[1] - 56 });
+    expect(bounds.child).toEqual({ x: 0, y: 48, width: bounds.size[0], height: bounds.size[1] - 48 });
+    await expect(page.locator("#connection-location")).toHaveText(origin);
     await remote.goto(`${origin}/cockpit?surface=desktop&v=agent`);
     await expect(page.locator("#view-back")).toBeEnabled();
     expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-back").enabled)).toBe(true);
@@ -90,7 +115,7 @@ test("viewer joins without Agent enrollment and keeps native chrome around the i
     expect(accountPosition.x).toBeLessThan(224);
     expect(accountPosition.y).toBeGreaterThan(300);
     expect(accountPosition.y + accountPosition.height).toBeLessThanOrEqual(700);
-    expect(statusPosition.y).toBeLessThan(56);
+    expect(statusPosition.y).toBeLessThan(48);
     expect(statusPosition.x).toBeGreaterThan(500);
     await page.locator("#workspace-nav").click();
     await expect(remote).toHaveURL(`${origin}/cockpit?surface=desktop&v=agent`);

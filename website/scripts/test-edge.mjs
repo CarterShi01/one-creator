@@ -23,7 +23,10 @@ let processHandle;
 let output = "";
 try {
   await mkdir(resolve(scratch, "app"), { recursive: true });
+  await mkdir(resolve(scratch, "desktop", "assets"), { recursive: true });
   await writeFile(resolve(scratch, "app", "index.html"), '<meta name="oc-build-revision" content="route-fixture"><h1>Application route fixture</h1>');
+  await writeFile(resolve(scratch, "desktop", "index.html"), '<meta name="oc-frontend-surface" content="desktop"><h1>Independent client route fixture</h1>');
+  await writeFile(resolve(scratch, "desktop", "assets", "client.js"), 'export const client = "independent";');
   await writeFile(resolve(scratch, "oc-device-setup.conf"), "# Not exercised by this public-edge route check.\n");
   await writeFile(resolve(scratch, "nginx.conf"), `
 pid /workspace/nginx.pid;
@@ -31,6 +34,7 @@ error_log stderr;
 events { }
 http {
     include /etc/nginx/mime.types;
+    include /etc/nginx/snippets/oc-cockpit-desktop-map.conf;
     client_body_temp_path /workspace/client_body;
     proxy_temp_path /workspace/proxy;
     fastcgi_temp_path /workspace/fastcgi;
@@ -53,8 +57,10 @@ http {
     "--publish", "127.0.0.1::8080", "--publish", "127.0.0.1::8081",
     ...mount(scratch, "/workspace", false),
     ...mount(resolve(scratch, "app"), "/var/www/oc-cockpit-next/current"),
+    ...mount(resolve(scratch, "desktop"), "/var/www/oc-cockpit-desktop/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus/current"),
     ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
+    ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
     ...mount(resolve(scratch, "oc-device-setup.conf"), "/etc/nginx/snippets/oc-device-setup.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.fallback.nginx.conf"), "/etc/nginx/snippets/contextoctopus-fallback.conf"),
@@ -102,6 +108,20 @@ http {
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Application route fixture/);
   }
+  for (const origin of origins) {
+    const desktop = await fetch(origin + "/cockpit?surface=desktop");
+    assert.equal(desktop.status, 200);
+    assert.match(await desktop.text(), /Independent client route fixture/);
+    assert.match(desktop.headers.get("cache-control"), /no-store/);
+    const web = await fetch(origin + "/cockpit");
+    assert.equal(web.status, 200);
+    assert.match(await web.text(), /Application route fixture/);
+    const asset = await fetch(origin + "/_oc_desktop/assets/client.js");
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers.get("cache-control"), /immutable/);
+    assert.match(await asset.text(), /independent/);
+    assert.equal((await fetch(origin + "/_oc_desktop/assets/missing.js")).status, 404);
+  }
   const legacy = await fetch(origins[0] + "/app?claim=test", { redirect: "manual" });
   assert.equal(legacy.status, 308);
   assert(legacy.headers.get("location").endsWith("/account?claim=test"));
@@ -110,6 +130,10 @@ http {
   assert(start.headers.get("location").endsWith("/#downloads"));
   // With no Panel in this isolated container, reaching its proxy must be a 502, not SPA success.
   assert.equal((await fetch(origins[0] + "/api/native-auth/request?request=opaque-test-id")).status, 502);
+  await rm(resolve(scratch, "desktop", "index.html"));
+  const missingClient = await fetch(origins[0] + "/cockpit?surface=desktop");
+  assert.equal(missingClient.status, 503);
+  assert.match(await missingClient.text(), /desktop UI is not deployed/);
   console.log("✓ Isolated Nginx: unified/recovery exact native bytes/ranges/headers; Account/native approval SPA routes; legacy redirects; Panel API proxy (no SPA fallback)");
 } catch (error) {
   console.error(output);

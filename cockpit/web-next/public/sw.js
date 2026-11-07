@@ -21,6 +21,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request; const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (url.searchParams.get("surface") === "desktop"
+      || url.pathname === "/_oc_desktop" || url.pathname.startsWith("/_oc_desktop/")) return;
   const publicRoot = request.mode === "navigate" && url.pathname === "/"
     && ![...url.searchParams.keys()].some((key) => APP_ROOT_QUERY_KEYS.has(key));
   if (publicRoot || url.pathname === "/privacy.html" || url.pathname.startsWith("/contextoctopus/")) return;

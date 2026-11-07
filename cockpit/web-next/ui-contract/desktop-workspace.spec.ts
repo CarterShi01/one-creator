@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import axe from "axe-core";
 import { canonicalizeRoute, formatRoute, patchRoute, resolveSurface } from "../../frontend-core/src/index";
-import { DESKTOP_ACCOUNT_HREF, DESKTOP_CONNECTION_HREF, readWorkspacePresentation, withWorkspacePresentation } from "../src/platform/presentation";
+import { DESKTOP_ACCOUNT_HREF, DESKTOP_CONNECTION_HREF, readWorkspacePresentation, withWorkspacePresentation } from "../../workspace/src/platform/presentation";
 import {
   m5SpacePageFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi,
   mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi,
@@ -45,19 +45,104 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
+  const ids = ["today", "chat", "agent", "space", "system", "agent-runtime", "agent-connections", "agent-knowledge", "agent-automation", "projects", "team", "notebook", "architecture", "team-roles", "team-build", "team-governance", "team-learning", "connections", "integrations", "health", "infrastructure"];
+  const found = new Set<string>();
+  const collect = async () => {
+    for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
+      const id = await destination.getAttribute("data-navigation-id");
+      if (!id) throw new Error("Visible destinations must retain their registered navigation identity.");
+      found.add(id);
+      await expect(destination).toHaveAttribute("href", /surface=desktop/);
+    }
+  };
+  await collect();
   await navigation.getByRole("button", { name: "展开空间", exact: true }).click();
   await navigation.getByRole("button", { name: "展开团队", exact: true }).click();
+  await collect();
   await navigation.getByRole("button", { name: "展开系统", exact: true }).click();
-  const ids = ["today", "chat", "agent", "space", "system", "agent-runtime", "agent-connections", "agent-knowledge", "agent-automation", "projects", "team", "notebook", "architecture", "team-roles", "team-build", "team-governance", "team-learning", "connections", "integrations", "health", "infrastructure"];
-  for (const id of ids) {
-    const destination = navigation.locator(`[data-navigation-id="${id}"]`);
-    await expect(destination).toBeVisible();
-    await expect(destination).toHaveAttribute("href", /surface=desktop/);
-  }
-  await expect(navigation.locator("[data-navigation-id]")).toHaveCount(ids.length);
+  await collect();
+  expect([...found].sort()).toEqual([...ids].sort());
+  await expect(navigation.getByRole("link", { name: "Agent 与连接", exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "团队", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-desktop-header]")).not.toContainText(/BUILD|MILESTONE|LOCAL|M[0-9]/);
   await expect(navigation).not.toContainText(/BUILD|LOCAL/);
   expect(await page.evaluate(() => "oc" in window)).toBe(false);
+});
+
+test("desktop category preview keeps one branch open without changing the current work", async ({ page }) => {
+  await page.goto(desktop("/cockpit?v=agent"));
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  const before = page.url();
+  await navigation.getByRole("button", { name: "展开空间", exact: true }).click();
+  await expect(page).toHaveURL(before);
+  await expect(page.getByRole("heading", { name: "运行中心", exact: true, level: 1 })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "项目", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "知识同步", exact: true })).toHaveCount(0);
+  await navigation.getByRole("button", { name: "展开系统", exact: true }).click();
+  await expect(navigation.getByRole("link", { name: "项目", exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "健康", exact: true })).toBeVisible();
+  await navigation.getByRole("link", { name: "健康", exact: true }).click();
+  await expect(page).toHaveURL(/system=health.*surface=desktop/);
+});
+
+test("domain navigation remains available when the sidebar or its branch is collapsed", async ({ page }) => {
+  await page.goto(desktop("/cockpit?v=agent"));
+  const navigation = page.getByRole("navigation", { name: "业务导航" });
+  const views = page.getByRole("navigation", { name: "Agent 工作视角" });
+  await expect(views).toBeHidden();
+  await navigation.getByRole("button", { name: "收起Agent", exact: true }).click();
+  await expect(views).toBeVisible();
+  await expect(views.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
+  await views.getByRole("link", { name: "知识同步", exact: true }).click();
+  await expect(navigation.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
+  await expect(views).toBeHidden();
+  await page.locator("[data-desktop-collapse]").click();
+  await expect(views).toBeVisible();
+  await views.getByRole("link", { name: "自动化", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "自动化类型" }).getByRole("link")).toHaveText(["项目自动执行", "定时任务"]);
+});
+
+test("wide project directory is optional and releases at least 200 pixels without losing entity tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(desktop("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work"));
+  const panel = page.locator("#project-directory-panel");
+  const trigger = page.locator("[data-desktop-project-directory-trigger]");
+  await expect(panel).toBeHidden();
+  const focused = (await page.locator(".oc-project-main").boundingBox())?.width;
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("tree", { name: "项目目录" })).toBeVisible();
+  const browsing = (await page.locator(".oc-project-main").boundingBox())?.width;
+  if (!focused || !browsing) throw new Error("Project work must have measurable bounds in both modes.");
+  expect(focused - browsing).toBeGreaterThanOrEqual(200);
+  await panel.getByRole("button", { name: "关闭项目目录", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link")).toHaveText(["概况", "内容", "工作"]);
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容", exact: true }).click();
+  await expect(page).toHaveURL(/ptab=content.*surface=desktop/);
+  await expect(panel).toBeHidden();
+  await screenshot(page, "1440-focused-project-content");
+});
+
+test("narrow project chooser is modal and restores context and focus on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 664 });
+  await page.goto(desktop("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305"));
+  const before = page.url();
+  const trigger = page.locator("[data-desktop-project-directory-trigger]");
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "项目目录", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("searchbox", { name: "查找项目" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await screenshot(page, "900-project-chooser");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(before);
+  await expect(page.locator(".oc-project-main")).toBeInViewport();
+  expect(await page.locator(".oc-project-main").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
 test("desktop Messages omits browser Push enrollment while retaining the actual disposition mutation", async ({ page }) => {
@@ -138,8 +223,8 @@ for (const scenario of scenarios.filter((item) => ["messages", "agent-runtime", 
     await page.setViewportSize({ width: 900, height: 664 });
     await page.goto(desktop(scenario.path));
     await expect(page.getByText(scenario.text).filter({ visible: true }).first()).toBeVisible();
-    await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(224);
-    await expect.poll(async () => (await page.locator("[data-desktop-header]").boundingBox())?.height).toBe(48);
+    await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(216);
+    await expect.poll(async () => (await page.locator("[data-desktop-header]").boundingBox())?.height).toBe(40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await expect(page.locator("[data-desktop-account]")).toBeInViewport();
     await screenshot(page, `900-${scenario.name}`);
@@ -266,7 +351,7 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
   await page.locator("[data-desktop-collapse]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");
-  await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(64);
+  await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(56);
   await screenshot(page, "collapsed");
   await page.reload();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");

@@ -1,16 +1,23 @@
 :root { color-scheme: light; font: 14px "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; color: #18242d; background: #f3f6f8; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-.app-header { position: fixed; inset: 0 0 auto; height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 18px; border-bottom: 1px solid #dde5ea; background: #f7f9fa; z-index: 2; }
-.brand { display: flex; width: 74px; align-items: center; gap: 8px; font-size: 15px; letter-spacing: -.4px; }
-.mark { width: 28px; height: 28px; flex-shrink: 0; fill: none; stroke: #087985; stroke-width: 1.6; stroke-linecap: round; }
+.app-header { position: fixed; inset: 0 0 auto; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #dde5ea; background: #f7f9fa; z-index: 2; }
+.app-header { -webkit-app-region: drag; }
+.app-header button { -webkit-app-region: no-drag; }
+body[data-platform="win32"] .app-header { padding-right: 156px; }
+body[data-platform="darwin"] .app-header { padding-left: 88px; }
+button.brand { display: flex; width: 64px; height: 32px; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 4px; color: #18242d; background: transparent; font-size: 14px; letter-spacing: -.4px; }
+.mark { width: 24px; height: 24px; flex-shrink: 0; fill: none; stroke: #087985; stroke-width: 1.6; stroke-linecap: round; }
 .mark-core { fill: #e7f3f4; }
 .mark-pulse { fill: #ff6652; stroke: #ff6652; }
-.header-promise { flex: 1; color: #5f6f7a; font-size: 12px; }
-.connection-control { display: flex; gap: 10px; align-items: center; background: #fff; color: #18242d; border-color: #dde5ea; min-height: 34px; padding: 6px 12px; font-size: 12px; }
+.header-promise { flex: 1; min-width: 0; color: #5f6f7a; font-size: 12px; }
+body[data-surface="workspace"] .header-promise, body[data-surface="account"] .header-promise { visibility: hidden; }
+.connection-control { display: flex; gap: 10px; align-items: center; background: #fff; color: #18242d; border-color: #dde5ea; min-height: 36px; padding: 4px 10px; font-size: 12px; }
+.connection-summary { display: grid; min-width: 0; gap: 2px; text-align: left; }
+.connection-summary small { max-width: 240px; overflow: hidden; color: #5f6f7a; font-size: 10px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .history-controls { display: flex; align-items: center; gap: 4px; }
 .history-controls button { min-width: 32px; height: 32px; padding: 4px 9px; border: 0; }
-.sidebar { position: fixed; top: 56px; bottom: 0; left: 0; width: 224px; display: flex; flex-direction: column; padding: 24px 16px 16px; background: #f7f9fa; border-right: 1px solid #dde5ea; overflow: auto; }
+.sidebar { position: fixed; top: 48px; bottom: 0; left: 0; width: 224px; display: flex; flex-direction: column; padding: 24px 16px 16px; background: #f7f9fa; border-right: 1px solid #dde5ea; overflow: auto; }
 body[data-surface="workspace"] .sidebar, body[data-surface="account"] .sidebar { display: none; }
 .sidebar nav { display: grid; gap: 8px; }
 .nav-button { width: 100%; text-align: left; color: #5f6f7a; background: transparent; border: 1px solid transparent; }
@@ -22,7 +29,7 @@ body[data-surface="workspace"] .sidebar, body[data-surface="account"] .sidebar {
 .account-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .account-actions button { padding: 8px 10px; font-size: 12px; }
 #account-feedback[data-error="true"] { color: #b4232d; }
-main { margin: 56px 0 0 224px; padding: 28px clamp(24px, 4vw, 56px); min-width: 0; }
+main { margin: 48px 0 0 224px; padding: 28px clamp(24px, 4vw, 56px); min-width: 0; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 30px; }
 .eyebrow { color: #5f6f7a; font-size: 11px; font-weight: 600; letter-spacing: 1px; }
 h1 { font-size: clamp(24px, 2.4vw, 30px); margin: 12px 0; line-height: 1.4; letter-spacing: -.6px; }

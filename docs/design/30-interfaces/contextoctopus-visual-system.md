@@ -2,7 +2,7 @@
 doc: design
 title: "ContextOctopus Visual System"
 status: current
-summary: "One brand language for a download-first Website, shared business Workspace with distinct browser/desktop shells, and a thin native OC host."
+summary: "One brand language, a complete client-first frontend, independent Web compatibility, shared Workspace features, and thin native OC chrome."
 canon_ref: interfaces
 last_reconciled: "2026-11-07"
 owns: []
@@ -22,8 +22,8 @@ shared brand contract
   ├── public Website kit       explanation, direct Windows/Mac downloads
   └── product UI kit
         ├── shared workspace  one route/nav/controller/entity implementation
-        │     ├── browser     Web/mobile shell
-        │     └── desktop     focused sidebar, bottom account, keyboard navigation
+        │     ├── desktop     complete primary client; independent artifact
+        │     └── browser     Web/mobile compatibility; may release later
         └── native OC host    titlebar, connection, local Brain lifecycle
 ```
 
@@ -53,8 +53,15 @@ This boundary is deliberate:
   typography and decoration must not enter its daily work surface.
 
 Implementation anchors: `website/src/styles.css:1`,
-`cockpit/web-next/src/design/styles/tokens.css:1`, and
-`cockpit/web-next/src/design/tokens.ts:1`.
+`cockpit/workspace/src/design/styles/tokens.css:1`, and
+`cockpit/workspace/src/design/tokens.ts:1`.
+
+Desktop navigation keeps the five existing domains and reveals one current or
+previewed branch at a time. Duplicate domain tabs give way to the visible sidebar
+but return when that navigation is collapsed. Object sections and their views
+remain distinct. A 40px product path bar and compact utility/account footer leave
+more room for work beneath the 48px native titlebar. Project directories are
+optional docked/temporary context, not a permanent second global sidebar.
 
 ## 2. Product-specific direction
 
