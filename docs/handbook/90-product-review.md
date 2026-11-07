@@ -167,7 +167,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 
 建议 Founder 先走下面这条短路径判断产品方向，再进入后续 P2：
 
-1. 用邀请链接激活用户，确认激活后不是回到旧深链，而是进入“今天”的首次使用进度；
+1. 用 Owner 预授权邮箱通过 WorkOS 首次登录，确认激活后恢复原深链，并能进入“今天”的首次使用进度；
 2. 在进度中进入接机，完成后直接继续到 Project；
 3. 打开一个 Project，确认“开始工作”是唯一的新工作入口，“继续已有现场 / 配置自动执行”不会与它争抢语义；
 4. 分别打开一个主入口和两个已有工作快捷方式，确认 Project 已预填，且取消/返回后仍回到同一 Project；
@@ -285,7 +285,7 @@ Founder Review：
 | Handbook 段 | 现有 Journey | 需要新增或扩展的 Case |
 | --- | --- | --- |
 | 账号激活与恢复 | J01 | UI contract 已覆盖 bootstrap/reset；J01 的“账号 ID”定位、bootstrap/reset 与真实双浏览器 system E2E 待 Founder review 后一起固化 |
-| 接机与程序授权 | J09、J10、J11 | 接机后连续 CTA；断点恢复 |
+| Agent 接入、通知与受管机器 | J09、J10、J11 | 一句引导语按 connected/notified/managed 分流；三项状态独立验收；断点恢复 |
 | Project 与材料 | J02 | Project readiness；Workspace 连续绑定；H15 方向治理待补 |
 | 规划与人工 Task | J03 | Start Work 三分支；Task 一键进入现场；H16 已有本地与线上候选证据，待 Founder review 后固化 system Case |
 | 自动执行 | J04、J12 | Project 内向导；默认路线少一步 |
@@ -302,9 +302,9 @@ Founder Review：
 
 | Handbook | 用户闭环 | 当前自动证据 | Founder 最短判断 | Review 后固化 |
 | --- | --- | --- | --- | --- |
-| 00 从这里开始 | 账号 → Machine → Project → Workspace → 首件工作 → 今天 | H01/H03/H04/H05/H08 UI contract | 用全新 Partner 从邀请开始，不借助内部 ID 完成一次 manual Task，再从“今天”恢复 | J01 + J02 + J03 跨 Journey 首次闭环 |
-| 01 账号 | 邀请、登录、深链、退出、恢复 | J01；H02/H10 UI/Account contract | 两浏览器完成邀请、错误登录、深链恢复、退出、改密和旧会话撤销 | 扩展 J01 bootstrap/reset 双浏览器 Case |
-| 02 接入机器 | Agent 引导、设备批准、readiness、撤销 | J09/C083；H03 UI contract；J11 real-agent | 新机器按页面一句话完成接入，确认成功页只给 Project 下一步；撤销后不可调用 | 扩展 J09 接机完成/断点恢复；J11 保留真实 Agent 证明 |
+| 00 从这里开始 | 账号 → Agent MCP → 可选通知/受管机器 → Project → 首件工作 → 今天 | H01/H03/H04/H05/H08 UI contract | 用全新 Partner 登录，接入一个办公 Agent 和一个代码 Agent，分别完成未受管与受管工作，再从“今天”恢复 | J01 + J02 + J03 跨 Journey 首次闭环 |
+| 01 账号 | 邮箱预授权、WorkOS 登录、深链、退出、恢复 | J01；H02/H10 UI/Account contract | 两浏览器完成预授权、错误登录、深链恢复、退出和旧会话撤销 | 扩展 J01 bootstrap/identity recovery 双浏览器 Case |
+| 02 接入 Agent 和机器 | 一句引导语、MCP OAuth、通知授权、可选设备批准、三档验收、撤销 | J09/C083；H03 UI contract；J11 real-agent | WorkBuddy/千问/Grok/搭子按目录停在真实档位；代码 Agent 分别走 MCP-only 与 managed，撤销后对应能力独立失效 | 扩展 J09 三档分流与断点恢复；J11 保留真实 Agent 证明 |
 | 03 方向 | Area → Goal → Focus → Project 方向链 | J02/C010；Today focus 只读 contract；H15 gap | 当前只判断既有方向链是否可读；新建 Goal、调整 Focus 与 Area Owner 治理待实现后再验收 | 扩展 J02 Goal/Focus 写入、Area Owner-only 预算与返回路径 |
 | 04 Project | 打开/创建/接管、Workspace、材料策略 | J02/C011–C012；H04/H09 UI contract | 新 Partner 无需分配即可打开团队 Project；创建与接管各走一次，刷新后目标、目录和文档策略仍唯一 | 扩展 J02 shared-team 可见性与 readiness/Workspace 连续绑定 |
 | 05 选择工作方式 | 同一意图选择问清楚/现场/自动 | H05/H06/H13 UI contract | 同一句意图依次走三条线，再比较“现场直接完成/启用跟踪”，确认不重复输入且不制造多余 Task | 扩展 J03/J04/J05 的统一 Start Work 起点 |
@@ -312,11 +312,11 @@ Founder Review：
 | 07 规划与 Task | 直接完成、Root Task、DAG、Context、验收 | J03/C020–C025；H13 UI/Hands contract；H16 Panel 35/35、浏览器主路径 5/5、线上发布合同 2/2 | 用同一 Project 比较直接 Session、L1 单 Task 与 Resident L2/L3；确认前刷新且零 Task，确认后只出现一张完整 DAG | J03 加入 direct Project Session、统一 composer、planning digest/receipt commit 与默认路线 |
 | 08 交互式工作 | 本机 Agent/Cockpit 启动、绑定、恢复、结束 | J03；J11 real-agent；H08/H13 UI contract | 从 Project 直接开始一次，再从 Task 开始一次；退出、重登、分别恢复，最后释放而不丢 Task | 扩展 J03；J11 保留真实 Session/模型/用量证明 |
 | 09 自动执行 | Project 路线、automatic Task、HITL、接管/归还、验收 | J04；J12 real-agent；H09 UI contract | 在 Project 内三步配置，执行一次 HITL 与接管归还；人工不能绕过自动验收 | 扩展 J04 新向导；J12 保留跨机真实完成证明 |
-| 10 Resident | 对话、批准、讨论转工作、Schedule、停止/恢复 | J05/C040–C043；H05 clarify contract | 从 Project 草稿进入对话，批准一次有后果动作，转成唯一 Project work 并恢复 Session | 扩展 J05 clarification handoff 与单写入 Case |
+| 10 外部 Agent 与自动化 | MCP 读取、Message 提醒、状态回写、Schedule、切换 Agent | J05/C040–C043；H05 clarify contract | 用 notified Agent 接收测试 Message，经 MCP 读取并确认；Provider 成功不得直接完成业务对象 | 扩展 J05 notification handoff、disposition 与单写入 Case |
 | 11 信息与知识 | 分诊、Notebook/Desk、Task Context、知识晋级 | J06 + J08；H11 partial UI contract | 当前验证用途选择与 Notebook 单写；其余目的地等 owner workflow 补齐后再逐项验证 provenance/receipt | 扩展 J06 destination chooser 与各 owner 单写；J08 保留 Desk 生命周期 |
 | 12 Team | 能力全景、咨询、draft 审核、能力演进 | J07/C060–C064 | 从真实能力缺口进入 Team draft，拒绝一次、批准一次，确认都保留 receipt | 扩展 J07 从结果选择器进入 draft 的连续路径 |
-| 13 恢复 | 登录、Machine、Workspace、Session、自动 Task、CAS、来源不可达 | J01/J04/J10；fail-closed UI contract | 逐个断开来源，确认“未知/不可达”不冒充空或成功，恢复后回到原对象 | 扩展 J10 深链原位恢复与 CAS Case |
-| 14 Owner | 首建、邀请、能力权限、停用、重置、凭据台账 | J01 + J09；H02/H10 Account/UI contract | 空库首建，再完成邀请、收权、改密、停用、撤销凭据；新成员自动看到团队 Project，其他成员不受影响 | J01/J09 增加首建、shared-team、恢复和按账号撤销 |
+| 13 恢复 | 登录、MCP、通知、Machine、Workspace、Session、自动 Task、CAS、来源不可达 | J01/J04/J10；fail-closed UI contract | 分别断开 MCP、通知 Adapter 和 Session Provider，确认故障不越层、不丢 Message，恢复后回到原对象 | 扩展 J10 三档连接原位恢复与 CAS Case |
+| 14 Owner | 首建、邮箱预授权、能力权限、停用、会话与 MCP/通知凭据台账 | J01 + J09；H02/H10 Account/UI contract | 空库首建，再完成成员授权、收权、停用及 MCP/通知独立撤销；其他成员不受影响 | J01/J09 增加首建、shared-team、通知授权和按账号撤销 |
 | 15 速查 | 页面、命令、术语和 authority 与真实产品一致 | migration inventory、route fixtures、Help link contract | 从当前页面帮助进入对应旅程章节，再经章末下一步或索引抽查入口和术语，不出现第二套用户心智模型 | 将词汇/入口断言加入各 Journey，不单建功能字典测试 |
 
 Founder Review 记录时每章只能选择：`符合`、`有摩擦`、`错误`、`未演练`。自动测试通过不能代填前两项；`未演练` 不能视为接受。

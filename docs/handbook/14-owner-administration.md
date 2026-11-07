@@ -74,9 +74,17 @@ python -m deployment.contextoctopus owner-identity \
 
 需要独立的 `architecture.use` 权限，不因为拥有普通程序访问就自动开放。
 
+## 外部 Agent 通知授权
+
+Agent → OC 的 MCP OAuth 与 OC → Provider 的通知授权必须分开管理。只有目标明确支持 `notified`、成员同意并且供应商侧权限已建立时，才为该 principal 配置通知；不要把 WorkBuddy access token、Grok webhook secret 或百度搭子 API key 写入 Git、聊天或 MCP 配置。
+
+默认 OC 产品不加载供应商通知 Adapter。部署者必须先安装经过审核的可选扩展，再从私有密钥环境建立通知 route；仅在页面或供应商后台点过授权不能让通知自动生效。
+
+每条通知 route 应绑定一个 principal、一个 Provider 和最低优先级。撤销通知不能顺带删除 Agent 的 MCP 权限；撤销 MCP 后也要按风险决定是否同时撤销供应商授权。千问办公没有实时唤醒合同，未部署并验证企业 Hook bridge 时必须保持 `connected`。
+
 ## 定期检查
 
-每月至少检查：待激活账号、Tenant 角色、Project 成员关系、长期未使用凭据、异常 last seen、已离职成员、权限 override、未归属 Project 工作和不可解释的活动 Session。审计用于追责和恢复，不作为第二业务状态源。
+每月至少检查：待激活账号、Tenant 角色、Project 成员关系、长期未使用凭据、Agent 通知授权、异常 last seen、已离职成员、权限 override、未归属 Project 工作和不可解释的活动 Session。审计用于追责和恢复，不作为第二业务状态源。
 
 ## 完成标准
 
@@ -87,6 +95,6 @@ python -m deployment.contextoctopus owner-identity \
 
 ## 下一步
 
-- **推荐**：新成员收到通知后从[首次登录](01-account.md)开始，再[接入自己的机器](02-connect-machine.md)；Owner 不代替成员完成这两步。
+- **推荐**：新成员收到通知后从[首次登录](01-account.md)开始，再[接入自己的 Agent；需要代码现场时再接入机器](02-connect-machine.md)。Owner 不代替成员完成授权。
 - 完成管理动作后回到[“今天”](06-daily-loop.md)，账号台账不应成为日常工作首页。
 - 若本次动作源于泄露或离职，按[诊断、恢复与安全退出](13-recovery.md)复核机器、程序凭据和未完成交接。

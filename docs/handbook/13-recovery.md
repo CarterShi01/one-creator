@@ -21,6 +21,14 @@
 
 打开“系统 → 接入与权限 → 机器与 Agent”，选择目标机器的“诊断”。根据 binary missing、needs auth、version too low 或连接失败分别处理。Agent 厂商登录只在目标机器完成。
 
+### MCP 已连接但没有收到提醒
+
+先核对目标是否支持 `notified`。Grok 等 `connected` 目标不会被 OC 主动联系；千问办公即使配置企业 Hook，也要等下一次 Session 或用户提示。目标支持通知时，再检查是否完成单独的供应商授权、通知 route 是否属于当前 principal，以及测试 Message 是否达到最低优先级。不要重新授权 MCP 来掩盖通知侧故障，原 Message 仍可通过 MCP 或“今天”读取。
+
+### 收到提醒但无法恢复 Session
+
+`notified` 不包含 Session 控制。WorkBuddy、Grok Bot 和百度搭子收到提醒后应回到 OC MCP 读取 Message，而不是出现在“机器与 Agent”的受管 Session 列表。只有明确启用 `managed` 的 Claude Code、Codex、Pi 或 Copilot 才检查 Host、受控启动入口和 Session ref。
+
 ### Project 找不到 Workspace
 
 在真实仓库根目录重新启动 OC Agent，让 Client 报告当前 Project 和绑定 receipt，并刷新 Workspace 观察。绑定已撤销时由 Agent 重新走显式绑定；固定路由不会在 Cockpit 中靠手填绝对路径恢复。
@@ -58,7 +66,8 @@ CAS/revision 冲突表示对象已被其他会话修改。回读最新状态，�
 | --- | --- | --- |
 | 退出当前浏览器 | 顶栏退出 | Project、Task、Session 历史 |
 | 离开一台机器 | Agent 中预览 `/oc leave` 后确认 | 远端仓库和 OC 业务对象 |
-| 撤销程序访问 | 程序访问台账撤销 | 账号和机器接入 |
+| 撤销 Agent MCP | 对应 OAuth/程序访问台账撤销 | 账号、Project 和业务成果 |
+| 撤销 Agent 通知 | 撤销供应商授权或通知 route | Agent 的 MCP 连接和 OC Message |
 | 停用成员 | Owner 停用并撤销会话 | 业务审计和已有成果 |
 | 结束 Session | 运行中心结束现场 | Task Context 和 Provider 历史引用 |
 

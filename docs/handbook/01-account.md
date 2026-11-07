@@ -55,6 +55,6 @@ OC 是邀请制的单组织协作系统。账号定义“谁在使用”，Proje
 
 ## 下一步
 
-- **推荐**：第一次使用继续[接入第一台机器和 Agent](02-connect-machine.md)。
+- **推荐**：第一次使用继续[接入 Agent；需要代码现场时再接入机器](02-connect-machine.md)。
 - 已有可用机器且只是加入团队工作：直接[打开现有 Project](04-project.md)。
 - 你是部署安装者且系统还没有 Owner：按 [Owner 管理](14-owner-administration.md)建立首个账号，再回到本章验证登录闭环。
