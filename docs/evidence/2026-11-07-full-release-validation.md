@@ -1,8 +1,10 @@
 # OC major-version validation: first full-system checkpoint
 
-Date: 2026-11-07  
-OC base: `7389247b2820d557e3424a4d7b14257be0a1f54c` (`origin/master`)  
-Contexture base: `27f20868fe74ed4ebe7807c2f5f65572301c8745` (`origin/master`)  
+Date: 2026-11-07
+
+OC base: `7389247b2820d557e3424a4d7b14257be0a1f54c` (`origin/master`)
+
+Contexture base: `27f20868fe74ed4ebe7807c2f5f65572301c8745` (`origin/master`)
 Validation branch: `codex/full-release-validation-20261107`
 
 ## Decision

@@ -1,6 +1,7 @@
 # OC desktop acquisition and native test lab
 
-Date: 2026-11-07  
+Date: 2026-11-07
+
 Status: research and validation design; not a production native-release claim.
 
 ## Decision
