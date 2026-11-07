@@ -377,3 +377,23 @@ Chromium and unattended native operations, so it does not claim visible Edge or
 Safari chrome, NSIS/Finder interaction, SmartScreen/Gatekeeper prompts,
 permissions, accessibility, video, or upgrade UX. Those remain separate
 interactive release gates.
+
+### Interactive OS-security acceptance
+
+`OC interactive native acceptance` is the protected, human-visible fourth lane.
+It targets only dedicated self-hosted Windows 11, Intel Mac and Apple Silicon Mac
+runners with active desktop sessions and a reviewed `~/.oc-interactive-lab.json`
+marker. Candidate provenance and bytes are verified before approval and again on
+each machine; preflight also requires all three candidate-bound deterministic
+public-native receipts. Dirty/shared/headless labs fail before a browser opens.
+
+The job prepares a bounded evidence workspace and waits while an operator uses
+Edge/`winapp ui` or Safari/XCUIAutomation to execute download, quarantine,
+visible install/security, first-window copy and accessibility review, relaunch,
+separate-snapshot upgrade and uninstall. `interactive:capture-download` rehashes
+the one browser file and reads Mark-of-the-Web/quarantine instead of accepting a
+handwritten download claim. `interactive:finalize` hashes the exact screenshots,
+video, traces and receipts; the waiting job independently verifies them. This
+orchestration does not fabricate automation output and cannot reset a
+cloud/hypervisor snapshot. Provisioning and the full procedure are in
+[`docs/runbooks/oc-desktop-interactive-acceptance.md`](../docs/runbooks/oc-desktop-interactive-acceptance.md).

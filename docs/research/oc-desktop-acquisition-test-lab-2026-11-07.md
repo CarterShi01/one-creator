@@ -170,6 +170,23 @@ Safari chrome, NSIS/Finder interaction, SmartScreen/Gatekeeper prompts,
 permissions, accessibility, video, upgrade UX, or human comprehension. The
 interactive lab above therefore remains a non-substitutable fourth layer.
 
+That fourth layer now has a source-validated orchestration and evidence contract,
+not a claimed machine result. `OC interactive native acceptance` verifies the
+same candidate provenance before protected Environment approval, then targets
+the exact self-hosted labels above. Preflight also requires the successful
+deterministic native workflow and verifies its three platform receipts share this
+candidate source/run/version/descriptor. Each runner must prove it is a clean active
+desktop lab with a persistent disposable-machine marker; Windows additionally
+requires the current reviewed `winapp` CLI and Mac requires Xcode. A human/tool
+session has up to two hours to provide candidate-bound screenshots, MP4, UI trace,
+security log, browser receipt, quarantine receipt and cleanup receipt. The
+native download collector generates the browser and quarantine receipts only
+after rehashing the single Edge/Safari file against the sealed candidate. The
+finalizer hashes every file and refuses incomplete UX/accessibility/upgrade
+claims or mutated evidence. This workflow remains unexecuted until the three labs
+and a version-coherent candidate exist; it does not provision hardware or pretend
+that a template is a passed journey.
+
 ## Current release blockers observed on 2026-11-07
 
 - `https://oc.enjoyapier.cloud/` still presents the retired Console/sign-in

@@ -1,0 +1,244 @@
+name: OC interactive native acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Successful signed-candidate workflow run ID
+        required: true
+        type: string
+      public_native_run_id:
+        description: Successful public-native workflow run for this candidate
+        required: true
+        type: string
+      source_sha:
+        description: Exact 40-character master source SHA used by the candidate
+        required: true
+        type: string
+      version:
+        description: Exact candidate desktop version
+        required: true
+        type: string
+      candidate_public_origin:
+        description: Canonical origin embedded when the candidate website was built
+        required: true
+        type: string
+      origin:
+        description: Isolated HTTPS origin serving that exact candidate
+        required: true
+        type: string
+      allowed_hosts:
+        description: Comma-separated explicit acquisition host allowlist
+        required: true
+        type: string
+      wait_seconds:
+        description: Human evidence window in seconds (60-7200)
+        required: true
+        default: "5400"
+        type: string
+      confirmation:
+        description: Enter RUN-INTERACTIVE-CANDIDATE; real native UI and OS security are exercised
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: interactive-native-${{ inputs.candidate_run_id }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require exact master source, public origin and explicit human-lab confirmation
+        env:
+          OC_INTERACTIVE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_INTERACTIVE_CONFIRMATION: ${{ inputs.confirmation }}
+          OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
+          OC_INTERACTIVE_WAIT_SECONDS: ${{ inputs.wait_seconds }}
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            const { stagingAllowedHosts, stagingOrigin } = await import("./website/scripts/check-staging-candidate.mjs");
+            assert(/^[a-f0-9]{40}$/.test(process.env.OC_INTERACTIVE_SOURCE_SHA), "Source SHA must be 40 lowercase hex characters.");
+            assert.equal(process.env.OC_INTERACTIVE_CONFIRMATION, "RUN-INTERACTIVE-CANDIDATE", "Interactive confirmation differs.");
+            const wait = Number(process.env.OC_INTERACTIVE_WAIT_SECONDS);
+            assert(Number.isSafeInteger(wait) && wait >= 60 && wait <= 7200, "Evidence wait must be 60-7200 seconds.");
+            const origin = stagingOrigin(process.env.OC_PUBLIC_ORIGIN);
+            stagingAllowedHosts(process.env.OC_PUBLIC_ALLOWED_HOSTS, origin);
+          '
+          test "$(git rev-parse HEAD)" = "$OC_INTERACTIVE_SOURCE_SHA"
+          git merge-base --is-ancestor "$OC_INTERACTIVE_SOURCE_SHA" origin/master
+      - name: Require a successful candidate workflow run from the same master source
+        uses: actions/github-script@v7
+        env:
+          OC_INTERACTIVE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_INTERACTIVE_SOURCE_SHA: ${{ inputs.source_sha }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const assert = require("node:assert/strict");
+            const runId = Number(process.env.OC_INTERACTIVE_RUN_ID);
+            assert(Number.isSafeInteger(runId) && runId > 0, "Candidate run ID must be a positive integer.");
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId,
+            });
+            const { data: workflow } = await github.rest.actions.getWorkflow({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "desktop-release-candidate.yml",
+            });
+            assert.equal(run.workflow_id, workflow.id, "Artifact run used another workflow.");
+            assert.equal(run.event, "workflow_dispatch", "Candidate was not an explicit release dispatch.");
+            assert.equal(run.head_branch, "master", "Candidate run did not execute from master.");
+            assert.equal(run.head_sha, process.env.OC_INTERACTIVE_SOURCE_SHA, "Candidate run source SHA changed.");
+            assert.equal(run.status, "completed", "Candidate workflow has not completed.");
+            assert.equal(run.conclusion, "success", "Candidate workflow did not succeed.");
+      - uses: actions/download-artifact@v4
+        with:
+          name: oc-desktop-release-candidate-${{ inputs.version }}-${{ inputs.source_sha }}
+          path: candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.candidate_run_id }}
+      - name: Require the successful deterministic native workflow
+        uses: actions/github-script@v7
+        env:
+          OC_PUBLIC_NATIVE_RUN_ID: ${{ inputs.public_native_run_id }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const assert = require("node:assert/strict");
+            const runId = Number(process.env.OC_PUBLIC_NATIVE_RUN_ID);
+            assert(Number.isSafeInteger(runId) && runId > 0, "Public-native run ID must be a positive integer.");
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId,
+            });
+            const { data: workflow } = await github.rest.actions.getWorkflow({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "public-native-acquisition-validate.yml",
+            });
+            assert.equal(run.workflow_id, workflow.id, "Native evidence run used another workflow.");
+            assert.equal(run.event, "workflow_dispatch", "Native evidence was not an explicit dispatch.");
+            assert.equal(run.head_branch, "master", "Native evidence workflow did not run from master.");
+            assert.equal(run.status, "completed", "Native evidence workflow has not completed.");
+            assert.equal(run.conclusion, "success", "Native evidence workflow did not succeed.");
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: public-native-${{ inputs.candidate_run_id }}-*
+          path: public-native-evidence
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.public_native_run_id }}
+      - name: Bind all three deterministic native receipts to this candidate
+        env:
+          OC_PUBLIC_NATIVE_EVIDENCE_ROOT: ${{ github.workspace }}/public-native-evidence
+          OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_PUBLIC_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
+        run: node desktop/scripts/check-public-native-evidence.cjs
+      - name: Verify the sealed publication before interactive-machine approval
+        env:
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
+        run: npm --prefix website run verify:release-candidate
+
+  interactive:
+    needs: verify
+    environment: oc-desktop-interactive
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows:x64
+            slug: windows-x64
+            labels: '["self-hosted","oc-ui","windows-11","x64"]'
+          - target: macos:x64
+            slug: macos-x64
+            labels: '["self-hosted","oc-ui","macos","x64"]'
+          - target: macos:arm64
+            slug: macos-arm64
+            labels: '["self-hosted","oc-ui","macos","arm64"]'
+    runs-on: ${{ fromJSON(matrix.labels) }}
+    timeout-minutes: 120
+    env:
+      CI: "true"
+      OC_INTERACTIVE_LAB_CI: human-visible-only
+      OC_PUBLIC_TARGET: ${{ matrix.target }}
+      OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+      OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+      OC_PUBLIC_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+      OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
+      OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
+      OC_PUBLICATION_MANIFEST: ${{ github.workspace }}/candidate/test-results/release-candidate/publication.json
+      OC_INTERACTIVE_DOWNLOAD_DIR: ${{ runner.temp }}/oc-interactive-download-${{ inputs.candidate_run_id }}
+      OC_INTERACTIVE_EVIDENCE_ROOT: ${{ runner.temp }}/oc-interactive-evidence-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
+      OC_INTERACTIVE_WAIT_SECONDS: ${{ inputs.wait_seconds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: oc-desktop-release-candidate-${{ inputs.version }}-${{ inputs.source_sha }}
+          path: candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.candidate_run_id }}
+      - name: Reverify candidate bytes on the interactive machine
+        env:
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
+        run: npm --prefix website run verify:release-candidate
+      - name: Create one empty browser download directory
+        run: |
+          node -e "require('node:fs').mkdirSync(process.env.OC_INTERACTIVE_DOWNLOAD_DIR, { recursive: false })"
+      - name: Refuse a shared, dirty, headless or mismatched lab
+        run: node desktop/scripts/check-interactive-lab.cjs
+      - name: Print the operator handoff paths
+        run: |
+          node -e "console.log('Origin:', process.env.OC_PUBLIC_ORIGIN, '\nBrowser download directory:', process.env.OC_INTERACTIVE_DOWNLOAD_DIR, '\nEvidence workspace:', process.env.OC_INTERACTIVE_EVIDENCE_ROOT, '\nRepository checkout:', process.cwd())"
+      - name: Prepare the candidate-bound human evidence workspace
+        run: node desktop/scripts/interactive-acceptance-evidence.cjs prepare
+      - name: Wait for the visible Edge/Safari, installer, first-use, upgrade and uninstall journey
+        run: node desktop/scripts/interactive-acceptance-evidence.cjs wait
+      - name: Remind the operator that infrastructure reset remains mandatory
+        if: always()
+        run: |
+          node -e "console.log('RESET REQUIRED: restore this dedicated lab to its reviewed clean snapshot before reuse.')"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interactive-native-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
+          path: ${{ runner.temp }}/oc-interactive-evidence-${{ inputs.candidate_run_id }}-${{ matrix.slug }}/
+          if-no-files-found: warn
+          retention-days: 30

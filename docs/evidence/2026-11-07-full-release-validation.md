@@ -62,11 +62,12 @@ product and deployment boundaries:
 | Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
 | Public website unit, build, browser and edge checks | Passed after the fixes below; 29 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, signed candidate assembly/sealing/staging plan and transactional remote install, missing artifact, ranges and fail-closed production/recovery/staging routes |
-| Native Node contracts | Passed: 38/38 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing, sealed candidate identity and browser-to-native handoff contracts |
+| Native Node contracts | Passed: 43/43 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing, sealed candidate identity, browser-to-native handoff and interactive evidence integrity contracts |
 | Personal candidate trust verifier | Passed: 2/2 focused Python contracts; clean direct entry resolves repository modules | Exact signed Personal release/version receipt and fail-closed signature/version behavior |
 | Signed desktop candidate producer | Implemented and source/contract-validated; native signed run still pending | One preflight plus Windows x64, Mac x64 and Mac arm64 signed/notarized bytes feed one derived publishable website bundle without deployment |
 | Artifact-first staging bridge | Implemented and source/contract-validated; host run still pending | Closed manifest binds every deployable publication byte to source/run/version; protected staging refuses known production targets and requires three complete browser downloads |
 | Public-download native bridge | Implemented and source-validated; native run still pending | Exact candidate run/source/version/descriptor is reverified before browser bytes feed signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
+| Interactive native acceptance gate | Implemented and source/contract-validated; labs and human runs pending | Protected self-hosted Windows 11/Intel Mac/Apple Silicon lanes reject dirty/headless machines and require digest-bound Edge/Safari, OS-security, first-use, accessibility, upgrade and uninstall evidence |
 | Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
 | Browser client UI contract | 91/92 in the 25.8-minute serial run; the one mobile execution deep link passed alone in 22.7 seconds | Full desktop/mobile product surface regression; first timeout remains a cold-start margin warning |
@@ -166,6 +167,17 @@ current candidate.
     temporary isolated root. Its stable staging Nginx contract is noindex,
     physical-file fail-closed and regression-tested in the isolated edge
     container. No staging infrastructure was created or mutated in this audit.
+13. The human OS-security lane existed only as a research checklist, so a release
+    could not distinguish a real Edge/Safari, NSIS/Finder, SmartScreen/Gatekeeper
+    and copy/accessibility review from an informal screenshot. The new protected
+    workflow first requires all three candidate-bound deterministic native
+    receipts and checks their exact descriptor and per-platform artifact identity,
+    then binds three labeled interactive labs to that sealed candidate, rejects
+    shared/dirty/headless machines, machine-generates the download/quarantine
+    receipts from the sole Edge/Safari file, and requires 13 digest-inventoried
+    artifacts plus explicit fresh-install and separate-snapshot upgrade claims.
+    Its mutation and incomplete-claim failures pass locally; no real lab journey
+    is claimed by this implementation.
 
 ## Interaction audit follow-up
 
