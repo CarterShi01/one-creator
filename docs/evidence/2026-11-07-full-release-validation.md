@@ -4,6 +4,8 @@ Date: 2026-11-07
 
 OC base: `7389247b2820d557e3424a4d7b14257be0a1f54c` (`origin/master`)
 
+Validated merged master: `0738275908402ed0645654af0c4b0f2814942a74`
+
 Contexture base: `27f20868fe74ed4ebe7807c2f5f65572301c8745` (`origin/master`)
 Validation branch: `codex/full-release-validation-20261107`
 
@@ -81,7 +83,8 @@ product and deployment boundaries:
 | Full system journeys | Passed with load caveat | 10/11 passed in the first overloaded run; isolated J04 C030-C033 then passed in 4.0 minutes (4.7 minutes total) |
 | Declared E2E plan | 13/15 runnable paths passed | Two former native paths have intentionally moved to the independent native suite |
 | Live public acquisition gate | **Failed closed, as intended** | Production catalog returned HTML rather than the approved JSON/native release contract |
-| Local real-Electron UI | Environment-blocked before application code | The host has no X server or `DISPLAY`; the existing Playwright container has Xvfb but not Electron's GTK closure. Windows/macOS CI remains the native authority |
+| Local real-Electron UI | Passed: 11/11 runnable native-shell journeys; 1 actual-package journey explicitly skipped | A temporary unprivileged Xvfb display exercised the real Electron binary, native menu, create/join boundaries, Account browser callback, HttpOnly session isolation, app-link timing and real-Python viewer; the skipped journey still requires an installed Windows/macOS package |
+| Local complete Workspace integration | Passed: 1/1 | The actual desktop frontend hosted every shared business route without a second shell or native privileges |
 
 The J04 first-run failure was a 90-second readiness timeout while the host was
 running the full UI suite and roughly two dozen services. It was not relabeled a
@@ -93,10 +96,14 @@ inside a 15-second element expectation on a loaded deployment/test host. This is
 a performance and test-stability risk, not evidence of a deterministic broken
 route.
 
-The attempted local Electron run failed consistently before the app loaded with
-Chromium's explicit `Missing X server or $DISPLAY` error. An isolated local
-Playwright image supplied Xvfb, but lacked `libgtk-3.so.0`; no host packages were
-installed and no product test was turned green by weakening the environment.
+The first direct local Electron attempt stopped before application code with
+Chromium's explicit `Missing X server or $DISPLAY` error. The host was left
+unchanged: an unprivileged, temporary Xvfb assembled from official Ubuntu
+packages then supplied only the missing display boundary. The unchanged real
+Electron suite passed all 11 runnable journeys in 44.5 seconds, and the complete
+desktop Workspace integration passed in 41.2 seconds. The one skipped Electron
+test is intentionally guarded by `OC_DESKTOP_PACKAGED=1`; it requires the actual
+installed Windows/macOS candidate and was not relabeled as a local pass.
 
 GitHub-hosted validation is currently unavailable as new evidence. Current
 Actions runs are rejected before step one because the repository account has a
