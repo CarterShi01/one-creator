@@ -6,5 +6,10 @@ const production = process.env.OC_DESKTOP_RELEASE === "1";
 module.exports = {
   ...base,
   forceCodeSigning: production,
-  mac: { ...base.mac, notarize: production },
+  afterPack: production ? "./scripts/seal-release-verifier.cjs" : undefined,
+  mac: {
+    ...base.mac,
+    notarize: production,
+    signIgnore: production ? ["/Resources/runtime/oc-runtime/tools/cosign$"] : undefined,
+  },
 };

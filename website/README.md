@@ -199,6 +199,22 @@ npm run preview
 No new installer is invented and no existing binary's release identity changes.
 The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 
+### Signed candidate assembly
+
+The manual `OC signed desktop release candidate` workflow builds and verifies the
+three production artifacts on their native architectures before the website sees
+them. `scripts/assemble-release-candidate.mjs` accepts only those exact regular,
+nonsymlink files, requires their version to equal `desktop/package.json`, rejects
+missing or extra directory entries, and derives size and SHA-256 from unchanged
+bytes. It replaces the checked-in developer-preview descriptor only inside the
+ephemeral workflow checkout, emits `release-candidate` signing states, regenerates
+the exact Nginx routes, and requires all three downloads during the final build.
+
+The resulting artifact contains `dist/`, the derived descriptor, edge configs and
+test receipts. It is a candidate for staging review, not an automatic publication
+or stable promotion. The repository descriptor remains an honest unsigned preview
+until a separately approved release change deliberately advances it.
+
 ## Configuration and routes
 
 | Variable | Purpose |

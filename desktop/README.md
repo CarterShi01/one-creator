@@ -256,9 +256,22 @@ the existing account/owner flow without asking a novice for another server URL.
 Production metadata accepts only these five
 public fields. Private configuration, credentials and machine-specific paths
 must never be shipped in it; advanced development inputs remain local requests.
-The verifier digest must describe its final OS-signed bytes. A post-signing hook
-rechecks the packaged verifier and aborts if the platform signer changed it;
-do not repair that failure by disabling verification or editing a sealed app.
+The verifier digest must describe its final OS-signed bytes. Production packaging
+therefore seals the packaged verifier before the outer application signature:
+Windows records the copied verifier after Authenticode processing; macOS signs the
+inner verifier with the selected Developer ID identity, records that digest, and
+excludes only that exact path from the later recursive signer. The existing
+`afterSign` hook rechecks the final bytes. Do not repair a mismatch by disabling
+verification or editing a sealed app.
+
+`scripts/prepare-release-inputs.cjs` is the only automated input preparer. It
+downloads the exact Cosign v3.1.4 asset and license from Sigstore's immutable
+release, enforces checked-in SHA-256 values, and accepts only the versioned
+Personal archive path, digest-pinned installer image and approved public origins.
+The Linux x64 asset is used only by the candidate trust preflight; Windows and
+macOS builds embed their matching native asset. `verify_personal_release.py`
+then performs the existing bounded acquisition and fixed GitHub Actions identity
+verification once before any signed native jobs are allocated.
 
 The native runtime includes Python and dependency notices under
 `third-party-notices/`. Electron/Chromium notices remain in the application
@@ -269,6 +282,16 @@ The CI workflow runs unit tests, isolated Electron journeys and native developer
 builds on Windows x64, macOS Intel x64 and macOS Apple Silicon. Signing, real server installation, real device approval,
 provider execution, upgrade and data-preserving uninstall are additional release
 acceptance gates, not silently waived by those tests.
+
+The manual `OC signed desktop release candidate` workflow is the production
+candidate producer. It accepts one source-coherent version and immutable Personal
+release coordinates, requires Windows certificate secrets plus macOS Developer ID
+and notarization secrets, and builds on `windows-2022`, `macos-15-intel` and
+`macos-15`. Each lane verifies its final signer state and sealed runtime before
+uploading exactly one installer/archive. A Linux assembly job derives the website
+descriptor and exact edge routes from those three bytes, runs source/browser/edge
+checks with required downloads, and uploads one publishable website candidate.
+It does not deploy, promote `stable`, or substitute for the interactive OS journey.
 
 ## Quit and recovery
 

@@ -112,6 +112,22 @@ artifact URL or the build directory:
 
 ## Implemented bridge
 
+The new `OC signed desktop release candidate` workflow now supplies the upstream
+artifact producer that the acquisition layers previously lacked. Before native
+capacity is allocated, it rejects a source-version split or mutable Personal
+coordinates and verifies the exact signed Personal release on Linux with a
+hash-pinned Cosign binary. It then creates Authenticode Windows x64 and Developer
+ID/notarized Intel and Apple Silicon Mac artifacts on matching hosted runners.
+The embedded verifier manifest is sealed to the final OS-signed verifier bytes,
+not the unsigned upstream digest. A final Linux job derives one descriptor and
+publishable website bundle from the unchanged three artifacts. The workflow does
+not deploy or promote stable.
+
+This producer is source- and contract-validated in the current branch, but it has
+not produced release evidence: Actions capacity is blocked and the signing and
+notarization authorities are external secrets. Its existence closes a code-path
+gap, not the release gate.
+
 `website/scripts/test-public-acquisition.mjs` now makes the deployed first page
 and actual browser download a release truth source. It compares production with
 the checked-in `website/downloads/release.json`, rejects login/redirect/HTML
@@ -148,11 +164,12 @@ interactive lab above therefore remains a non-substitutable fourth layer.
   journey from the validation environment.
 - GitHub Actions jobs are currently rejected before their first step because of
   the account billing/spending state. The latest `master` native matrix has not
-  executed; adding the `master` trigger does not manufacture evidence.
+  executed; adding the `master` trigger or candidate producer does not manufacture
+  signed/notarized evidence.
 
-Do not deploy around these blockers. Produce a signed/notarized version-coherent
-candidate, restore CI capacity, pass all four layers, then cut over the website
-and immediately rerun public acquisition against the live origin.
+Do not deploy around these blockers. Restore CI capacity and signing authority,
+run the version-coherent candidate workflow, pass all four layers, then cut over
+the website and immediately rerun public acquisition against the live origin.
 
 ## Official references
 

@@ -43,10 +43,15 @@ test("Linux guidance is visible and honest, without fabricating a fourth native 
   assert.match(index, /No OC desktop is required/);
   assert.match(index, /Documentation is guidance, not a downloadable or verified release/);
   assert.match(index, /data-agent-instruction-copy/);
-  assert.match(index, /data-source-release-note/);
-  assert.match(index, /installers predate the Agent-led setup/);
-  assert.match(index, /updated flow is in current source, not a newly published native download/);
-  assert.match(index, /produced and verified on each native platform before publication/);
+  if (release.channel === "stable") assert.doesNotMatch(index, /data-source-release-note/);
+  else {
+    assert.match(index, /data-source-release-note/);
+    if (release.channel === "dev-preview") {
+      assert.match(index, /installers predate the Agent-led setup/);
+      assert.match(index, /updated flow is in current source, not a newly published native download/);
+      assert.match(index, /produced and verified on each native platform before publication/);
+    } else assert.match(index, /published for native acceptance/);
+  }
   assert.doesNotMatch(index, /href="[^"]*(?:\.AppImage|\.deb|\.rpm|linux[^"]*\.tar)/i);
   assert.equal(release.artifacts.length, 3);
 });

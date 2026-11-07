@@ -6,24 +6,39 @@ import { releasePresentation, signingPresentation, validateReleaseDescriptor } f
 import { transformReleaseHtml } from "../scripts/desktop-downloads.mjs";
 import { renderDownloadRoutes, replaceDownloadRoutes } from "../scripts/sync-download-edge.mjs";
 
-const preview = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
+const current = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 const pageTemplates = ["../index.html", "../start.html"];
 
-function signedRelease(channel = "stable") {
-  const version = channel === "release-candidate" ? "1.0.0-rc.1" : "1.0.0";
+function releaseFixture(channel) {
+  const version = channel === "dev-preview" ? "1.0.0-dev.1"
+    : channel === "release-candidate" ? "1.0.0-rc.1" : "1.0.0";
   return {
-    ...structuredClone(preview),
+    ...structuredClone(current),
     version,
     channel,
-    label: channel === "stable" ? "CURRENT RELEASE" : "RELEASE CANDIDATE",
-    artifacts: preview.artifacts.map((artifact) => ({
+    label: channel === "dev-preview" ? "DEV PREVIEW"
+      : channel === "stable" ? "CURRENT RELEASE" : "RELEASE CANDIDATE",
+    artifacts: current.artifacts.map((artifact) => ({
       ...artifact,
       filename: artifact.platform === "windows"
         ? `OC-${version}-win-x64.exe` : `OC-${version}-mac-${artifact.arch}.zip`,
-      signing: artifact.platform === "windows" ? "authenticode" : "developer-id-notarized",
+      signing: channel === "dev-preview" ? "unsigned"
+        : artifact.platform === "windows" ? "authenticode" : "developer-id-notarized",
     })),
   };
 }
+
+const preview = releaseFixture("dev-preview");
+const signedRelease = (channel = "stable") => releaseFixture(channel);
+
+test("the active descriptor matches its declared presentation and signing state", () => {
+  assert.equal(validateReleaseDescriptor(current), current);
+  const presentation = releasePresentation(current);
+  assert.equal(presentation.label, current.label);
+  assert.equal(current.artifacts.every((artifact) => artifact.signing === "unsigned"), current.channel === "dev-preview");
+  if (current.channel === "stable") assert.equal(presentation.sourceNoteHtml, "");
+  else assert.match(presentation.sourceNoteHtml, new RegExp(`v${current.version.replaceAll(".", "\\.")}`));
+});
 
 test("release contract preserves the honest unsigned preview state", () => {
   assert.equal(validateReleaseDescriptor(preview), preview);

@@ -16,6 +16,7 @@ on:
       - "cockpit/workspace/**"
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
+      - ".github/workflows/desktop-release-candidate.yml"
   workflow_dispatch:
 
 permissions:

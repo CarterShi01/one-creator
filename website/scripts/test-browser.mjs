@@ -84,8 +84,14 @@ try {
   assert.equal(await page.locator("[data-download-cta]").count(), 3);
   assert.equal(await page.locator("[data-native-download]").count(), available ? 3 : 0);
   assert.equal(await page.locator(".desktop-window").isVisible(), true);
-  assert.match(await page.locator("[data-source-release-note]").innerText(),
-    new RegExp(`Published v${catalog.version.replaceAll(".", "\\.")} installers predate the Agent-led setup`));
+  const sourceReleaseNote = page.locator("[data-source-release-note]");
+  if (catalog.channel === "stable") assert.equal(await sourceReleaseNote.count(), 0);
+  else {
+    assert.equal(await sourceReleaseNote.count(), 1);
+    const note = await sourceReleaseNote.innerText();
+    assert(note.includes(`v${catalog.version}`));
+    assert.match(note, catalog.channel === "dev-preview" ? /installers predate the Agent-led setup/ : /published for native acceptance/);
+  }
   assert.equal(await page.locator("text=Open Console").count(), 0);
   assert(await page.locator("[data-download-cta]").first().evaluate((element) => {
     const box = element.getBoundingClientRect();

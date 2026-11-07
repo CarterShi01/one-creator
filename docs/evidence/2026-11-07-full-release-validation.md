@@ -61,8 +61,10 @@ product and deployment boundaries:
 | Independent desktop frontend build/lint | Passed | 3,871 modules, 151 mapped sources, no Web-only modules, `/_oc_desktop/` base |
 | Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
-| Public website unit, build, browser and edge checks | Passed after the fixes below; 19 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, missing artifact, ranges and fail-closed routes |
-| Native Node contracts | Passed: 30/30 | Electron IPC, origin trust, packaging, layout, version coherence and browser-to-native handoff contracts |
+| Public website unit, build, browser and edge checks | Passed after the fixes below; 23 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, signed candidate assembly, missing artifact, ranges and fail-closed routes |
+| Native Node contracts | Passed: 36/36 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing and browser-to-native handoff contracts |
+| Personal candidate trust verifier | Passed: 2/2 focused Python contracts; clean direct entry resolves repository modules | Exact signed Personal release/version receipt and fail-closed signature/version behavior |
+| Signed desktop candidate producer | Implemented and source/contract-validated; native signed run still pending | One preflight plus Windows x64, Mac x64 and Mac arm64 signed/notarized bytes feed one derived publishable website bundle without deployment |
 | Public-download native bridge | Implemented and source-validated; native run still pending | Browser bytes are independently verified before signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
 | Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
@@ -70,7 +72,7 @@ product and deployment boundaries:
 | Critical/serious Axe audit | 61/62 in the 13.4-minute two-worker run; the one mobile Workspace claim passed alone in 20.7 seconds | Desktop/mobile routes, dialogs, claim, setup and responsive surfaces have no detected critical/serious Axe violations |
 | Interaction follow-up contracts | Passed: 11/11 focused UI journeys and 9/9 focused Axe scenarios | Semantic tree expansion, one-tab-stop keyboard navigation, 44 px Mobile Next controls and all four shared-tree consumers |
 | Agent-led setup / external-agent separation / adapters | Passed: 17 / 8 / 25 | Product wording and authority do not reintroduce desktop-owned Agent installation |
-| Runtime contracts | Passed: 82; 2 Windows-only skips on Linux | Runtime and platform behavior available in this validation environment |
+| Runtime contracts | Passed: 84; 2 Windows-only skips on Linux | Runtime and platform behavior available in this validation environment, including the new Personal candidate verifier |
 | Enrollment and Web Core contracts | Passed: 20 and 16 + 17 | Machine enrollment and common Web behavior |
 | Full system journeys | Passed with load caveat | 10/11 passed in the first overloaded run; isolated J04 C030-C033 then passed in 4.0 minutes (4.7 minutes total) |
 | Declared E2E plan | 13/15 runnable paths passed | Two former native paths have intentionally moved to the independent native suite |
@@ -138,6 +140,16 @@ current candidate.
     native install, real packaged first window, data-preserving removal and
     structured evidence. It remains unexecuted while Actions capacity and a
     version-coherent signed public candidate are absent.
+11. No production workflow connected signed Windows and notarized dual-architecture
+    Mac builds to one byte-derived website candidate. In addition, the embedded
+    Cosign digest described upstream bytes even though platform signing can change
+    executable bytes, which would make the installed verifier reject itself. A
+    guarded candidate workflow now verifies the immutable Personal release once,
+    prepares hash-pinned native verifiers, seals each manifest to final OS-signed
+    verifier bytes, rechecks native signer/notarization state, and assembles exact
+    descriptor/routes/publication output from the three unchanged artifacts. The
+    workflow deliberately stops at an evidence artifact and remains unexecuted
+    until Actions capacity and external signing authorities are available.
 
 ## Interaction audit follow-up
 
@@ -222,8 +234,10 @@ Edge/Safari, SmartScreen/Gatekeeper prompts, accessibility or human wording.
 
 - Restore GitHub Actions billing/capacity and run the current master native
   matrix, including the newly primary complete desktop frontend.
-- Produce one version-coherent signed Windows and signed/notarized macOS
-  candidate. Do not publish source `0.4.1` behind a descriptor claiming `0.2.1`.
+- Execute the new candidate workflow with the approved signing/notarization
+  authorities and retain one version-coherent Windows plus dual-architecture Mac
+  evidence bundle. Do not publish source `0.4.1` behind a descriptor claiming
+  `0.2.1`.
 - Provision the three clean interactive OS lanes and execute the public website
   through install, first run, Agent-led connection, relaunch, upgrade and
   data-preserving uninstall.

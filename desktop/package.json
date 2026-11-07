@@ -21,6 +21,7 @@
     "build:upgrade-fixture": "node scripts/build-upgrade-fixture.cjs",
     "test:lifecycle": "node scripts/test-lifecycle.cjs",
     "test:public-native": "node scripts/test-public-native-acquisition.cjs",
+    "verify:release-artifact": "node scripts/verify-release-artifact.cjs",
     "runtime:build": "node scripts/build-runtime.cjs",
     "build": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs --dir",
     "dist": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs",

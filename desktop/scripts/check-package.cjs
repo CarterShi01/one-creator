@@ -77,7 +77,9 @@ try {
     ], { env, encoding: "utf8", windowsHide: true, timeout: 30000, shell: false });
     if (icon.error || icon.status !== 0) throw new Error("Native packaged icon check failed.");
   }
-  console.log("Bundled native runtime and desktop executable verified (unsigned developer build).");
+  console.log(process.env.OC_DESKTOP_RELEASE === "1"
+    ? "Bundled production runtime and signed desktop executable verified."
+    : "Bundled native runtime and desktop executable verified (unsigned developer build).");
 } finally {
   // Only this exact, newly created check directory is owned by this script.
   fs.rmSync(stateRoot, { recursive: true });
