@@ -1,7 +1,7 @@
 # 外部桌面 Agent 接入 OC：MCP OAuth 第一阶段实施说明
 
 日期：2026-11-07  
-状态：实施基线（Muse 不在本阶段范围）
+状态：已在 master 实施（Muse 与第二阶段 Agent 控制面不在本阶段范围）
 
 ## 1. 结论
 
@@ -107,3 +107,13 @@ Account 新增三类记录：OAuth client、一次性 authorization code、可�
 7. 自动验证 DCR、错误 redirect、PKCE、授权码防重放、resource 绑定、refresh 轮换、revoke、MCP 调用与 migration 升级。
 
 完成定义：四个平台只需知道一个 OC HTTPS `/mcp` URL，即可通过标准发现和浏览器登录获得受限访问；删除任一平台模板不会影响 Core，关闭/撤销 Account 权限能立即阻止其继续访问。
+
+## 8. 已落地证据
+
+- `account.v5` 已作为历史 migration 前缀之后的纯追加 migration，旧 checksum 未改写。
+- Account 已实现 DCR、一次性 PKCE code、resource-bound access token、refresh rotation、revoke 与 Account epoch 撤权。
+- OC App 已实现授权服务器/受保护资源发现、浏览器 consent、token/revoke，并复用现有 `oc_session` 与 Cockpit 登录回跳。
+- `oauth_mcp` 在 Host 与 HTTP 路由两层均为 MCP-only；不能读取 Account、Distribution 或普通人类 REST。
+- Personal edge 与 Gateway 已公开标准发现/授权路径；Gateway 无效 Bearer 会由 OC App 返回带 `resource_metadata` 的标准 401。
+- `integrations/desktop-agents/` 已提供 WorkBuddy、千问办公、Grok/Grok Bot 与百度搭子的 Core 外配置样例。
+- 自动检查覆盖跨 client/resource 拒绝、错误 PKCE、code replay、摘要持久化、refresh replay、Account epoch、MCP 真调用、Gateway cookie 收窄、migration upgrade、Storage custody、产品分离与 Personal Nginx/restore。
