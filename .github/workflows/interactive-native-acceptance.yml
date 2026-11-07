@@ -194,8 +194,8 @@ jobs:
       OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
       OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
       OC_PUBLICATION_MANIFEST: ${{ github.workspace }}/candidate/test-results/release-candidate/publication.json
-      OC_INTERACTIVE_DOWNLOAD_DIR: ${{ runner.temp }}/oc-interactive-download-${{ inputs.candidate_run_id }}
-      OC_INTERACTIVE_EVIDENCE_ROOT: ${{ runner.temp }}/oc-interactive-evidence-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
+      OC_INTERACTIVE_DOWNLOAD_DIR: ${{ github.workspace }}/.oc-interactive-download-${{ inputs.candidate_run_id }}
+      OC_INTERACTIVE_EVIDENCE_ROOT: ${{ github.workspace }}/.oc-interactive-evidence-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
       OC_INTERACTIVE_WAIT_SECONDS: ${{ inputs.wait_seconds }}
     steps:
       - uses: actions/checkout@v4
@@ -239,6 +239,6 @@ jobs:
         if: always()
         with:
           name: interactive-native-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
-          path: ${{ runner.temp }}/oc-interactive-evidence-${{ inputs.candidate_run_id }}-${{ matrix.slug }}/
+          path: ${{ env.OC_INTERACTIVE_EVIDENCE_ROOT }}/
           if-no-files-found: warn
           retention-days: 30

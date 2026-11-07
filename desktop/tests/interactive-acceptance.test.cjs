@@ -175,4 +175,6 @@ test("interactive workflow targets three protected human-visible native labs", (
   assert.match(workflow, /check-public-native-evidence\.cjs/);
   assert.match(workflow, /OC_PUBLIC_RELEASE_DESCRIPTOR: \$\{\{ github\.workspace \}\}\/candidate\/downloads\/release\.json/);
   assert.match(workflow, /stagingOrigin/);
+  assert.doesNotMatch(workflow, /runner\.temp/,
+    "Job-level interactive paths must use a context accepted before runner allocation.");
 });
