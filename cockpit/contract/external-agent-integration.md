@@ -18,6 +18,9 @@ and native UI stay outside Core.
   Live MCP endpoint, credential, proxy Session and health worker belong to the Agent.
 - Distribution publishes generic OC clients. Supplier-specific Agent packages, images, UI, Homes and
   migration tools use their own release and rollback boundary.
+- Remote desktop Agents discover the OC instance's OAuth authority from `/mcp`, use Authorization
+  Code + PKCE and receive an `oc:mcp` resource-bound credential. OAuth client/code/refresh records
+  are Account identity-boundary facts, not Agent presence, heartbeat or runtime state.
 
 ## Environment and artifacts
 

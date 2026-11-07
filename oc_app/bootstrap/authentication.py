@@ -90,7 +90,10 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
             raise RuntimeError('session authentication requires an explicit Account SQL store')
         verifiers.append(AccountSessionTokenVerifier(session_secret, account_store, project_api=project_api))
     if credentials_configured(store=account_store):
-        verifiers.append(AccountCredentialTokenVerifier(store=account_store, project_api=project_api))
+        verifiers.append(AccountCredentialTokenVerifier(
+            store=account_store, project_api=project_api,
+            expected_resource=resource,
+        ))
     if migration_verifier is not None:
         verifiers.append(migration_verifier)
     if not verifiers:

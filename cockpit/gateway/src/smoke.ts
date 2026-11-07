@@ -32,6 +32,10 @@ function authOf(rawPath: string): string | null {
 }
 
 chk("放行 /mcp", upstreamPathOf("/mcp") === "/mcp");
+chk("放行 OAuth 授权服务器发现",
+  authOf("/.well-known/oauth-authorization-server") === "anonymous");
+chk("放行 OAuth 动态客户端注册", authOf("/oauth/register") === "anonymous");
+chk("放行 OAuth 浏览器授权", authOf("/oauth/authorize") === "anonymous");
 chk("拒绝已退役的 /cockpit/snapshot",
   upstreamPathOf("/cockpit/snapshot?refresh=1") === null);
 chk("放行 /bundle/cc", upstreamPathOf("/bundle/cc") === "/bundle/cc");
@@ -286,6 +290,21 @@ chk("有 user 时手名由 user 派生(可读,且仍不含明文 token)",
   chk("★ 无身份时不发 principal 头(伪造的也已被剥掉)",
     received["x-oc-principal"] === undefined, received["x-oc-principal"]);
 
+  const oauthGateway = createServer((req, res) => {
+    void proxy(
+      req, res, "/oauth/authorize", { hand: "anonymous", user: "" },
+      gwCfg, gwCfg.appUrl, { preserveCookie: true },
+    );
+  });
+  await new Promise<void>((r) => oauthGateway.listen(0, "127.0.0.1", r));
+  const oauthPort = (oauthGateway.address() as { port: number }).port;
+  await fetch(`http://127.0.0.1:${oauthPort}/oauth/authorize`, {
+    headers: { cookie: "other=drop-me; oc_session=signed-account-session; third=drop-too" },
+  });
+  chk("★ OAuth authorize 只转发 OC Account session cookie",
+    received["cookie"] === "oc_session=signed-account-session", received["cookie"]);
+
+  await new Promise<void>((r) => oauthGateway.close(() => r()));
   await new Promise<void>((r) => gw2.close(() => r()));
   await new Promise<void>((r) => gw.close(() => r()));
   await new Promise<void>((r) => upstream.close(() => r()));

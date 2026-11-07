@@ -4,7 +4,7 @@ title: "Contexture MCP 接口"
 status: current
 summary: "Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。"
 canon_ref: interfaces
-last_reconciled: "2026-11-04"
+last_reconciled: "2026-11-07"
 owns: [mcp]
 ---
 
@@ -85,10 +85,14 @@ Runtime 根 `message` 以 `list-messages/get-message/mark-message-read/snooze-me
 
 ## 5. 认证与披露
 
-streamable-http MCP 使用 Bearer 认证。Contexture 控制“当前披露哪些描述”，owner Module 控制“当前
-身份能否读取或修改对象”。read-only 网关不能调用写 Tool；bootstrap credential 不能进入 `/mcp`。
+streamable-http MCP 使用 Bearer 认证。外部桌面 Agent 可以通过 RFC 9728/RFC 8414 发现同一 OC
+实例的 OAuth authority，以 Authorization Code + PKCE `S256` 取得 resource-bound 的短期
+`oauth_mcp` credential；已有本机 Hand 仍可使用 Account 签发的兼容 credential。Contexture 控制“当前
+披露哪些描述”，owner Module 控制“当前身份能否读取或修改对象”。read-only 网关不能调用写 Tool；
+bootstrap credential 不能进入 `/mcp`。
 
-Runtime Hand credential 必须同时是 `credential_kind=hand` 和 `oc:mcp`；Architecture credential 必须同时是
+Runtime credential 必须是 `credential_kind=hand|oauth_mcp` 且含 `oc:mcp`；OAuth credential 只能进入
+MCP，不能进入 Account 或人类 REST surface。Architecture credential 必须同时是
 `credential_kind=architecture` 和 `oc:architecture`。任一有效凭据进入另一 endpoint 都返回 403，缺失或无效
 凭据返回 401。Architecture 同样渐进加载，冷启动只显示两个架构根；进入系统责任后才会在更深层看到具体
 Provider，进入业务根则看到业务域摘要和代表性 Runtime ref。健康、连接、队列和实例留在 owner Module、

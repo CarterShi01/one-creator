@@ -63,7 +63,7 @@ class ServiceHost:
             principal = await self.authenticate(web_request(scope))
             kind = str(principal.claims.get("credential_kind") or "") if principal else ""
             if principal is not None and (
-                kind != "hand" or "oc:mcp" not in principal.scopes
+                kind not in {"hand", "oauth_mcp"} or "oc:mcp" not in principal.scopes
             ):
                 await send_json(send, 403, {"error": "hand_credential_required"})
                 return

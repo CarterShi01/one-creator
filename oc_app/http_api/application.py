@@ -12,6 +12,7 @@ from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
 from .work import WorkHttpQuery
 from .account import AccountHttpApplication
+from .oauth import OAUTH_PATHS, OAuthHttpApplication
 from .distribution import DistributionHttpApplication
 from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
@@ -42,6 +43,8 @@ def path_owner(path: str) -> str | None:
     Shared with the public-surface contract so a gateway entry is proven to
     reach a real App handler by the same rule the App routes with.
     """
+    if path in OAUTH_PATHS:
+        return "oauth"
     if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
         return "account"
     if path in _DISTRIBUTION_PATHS or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
@@ -57,6 +60,7 @@ class HttpApiApplication:
     module_routes: ModuleRouteHttpApplication
     hands_control_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
+    oauth: OAuthHttpApplication
     distribution: DistributionHttpApplication
     notifications: NotificationHttpApplication
     messages: MessageHttpApplication
@@ -64,6 +68,8 @@ class HttpApiApplication:
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
+        if await self.oauth.try_handle(scope, receive, send):
+            return True
         if await self.message_commands.try_handle(scope, receive, send):
             return True
         if await self.module_queries.try_handle(scope, send):
@@ -104,11 +110,14 @@ def build_module_route_api(
 
 
 def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiApplication:
+    non_mcp = CredentialKindAuthenticator(
+        authenticate, denied=frozenset({"oauth_mcp"}),
+    )
     human = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"bootstrap", "client"}),
+        authenticate, denied=frozenset({"bootstrap", "client", "oauth_mcp"}),
     )
     hands_control = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"bootstrap"}),
+        authenticate, denied=frozenset({"bootstrap", "oauth_mcp"}),
     )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
@@ -133,8 +142,14 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
             session_secret=channels.account_session_secret,
             session_ttl=channels.account_session_ttl,
         ),
+        oauth=OAuthHttpApplication(
+            authenticate=authenticate,
+            store=channels.account_oauth,
+            issuer=authenticate.auth.issuer if authenticate.auth is not None else "",
+            resource=authenticate.auth.resource if authenticate.auth is not None else "",
+        ),
         distribution=DistributionHttpApplication(
-            authenticate, channels.distribution_api,
+            non_mcp, channels.distribution_api,
             access_resolver=(
                 getattr(channels, "access_resolver", None)
                 if getattr(channels, "_authorization_enforced", False) else None
@@ -143,7 +158,7 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         notifications=NotificationHttpApplication(human, channels.notification_api),
         messages=MessageHttpApplication(human, channels.message_api),
         message_commands=MessageCommandHttpApplication(
-            authenticate, channels.idea_top3_message_sink,
+            non_mcp, channels.idea_top3_message_sink,
         ),
     )
 

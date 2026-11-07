@@ -72,17 +72,18 @@ class PreflightTests(unittest.TestCase):
         tables.update(team_created - team_dropped)
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", usage_sql))
         self.assertEqual(declared, tables)
-        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 6
+        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 9
         # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
         # cutover marker; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 44)
-        self.assertEqual(len(declared), 44)
+        self.assertEqual(len(tables), 47)
+        self.assertEqual(len(declared), 47)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")
         self.assertEqual(set(account["schema_or_format"]), {
             "oc_account_authority", "oc_account_user", "oc_account_identity",
             "oc_account_identity_claim", "oc_account_credential", "oc_account_device",
+            "oc_account_oauth_client", "oc_account_oauth_code", "oc_account_oauth_refresh",
         })
         self.assertEqual(account["owner"], "account")
         self.assertEqual(account["sensitivity"], "identity-metadata-and-credential-digests")
@@ -90,6 +91,7 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(account["resource_ids"], ["store:oc.object-db"])
         for access in ("readers", "writers"):
             self.assertIn("oc_app/modules/account/adapters/users.py", account[access])
+            self.assertIn("oc_app/modules/account/adapters/oauth.py", account[access])
 
     def test_notification_owner_registration_and_whole_db_backup(self):
         row = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.notifications")

@@ -492,7 +492,7 @@ class PersonalRestoreCandidate:
             "OC_ACCOUNT_SESSION_TTL_SECONDS": "43200",
             "OC_APP_HOST": "0.0.0.0",
             "OC_APP_PORT": "8932",
-            "OC_APP_AUTH_ISSUER": official,
+            "OC_APP_AUTH_ISSUER": private,
             "OC_APP_AUTH_RESOURCE": private + "/mcp",
             "OC_APP_ALLOWED_HOSTS": "127.0.0.1:8932,oc-app:8932",
             "OC_APP_ALLOWED_ORIGINS": "",

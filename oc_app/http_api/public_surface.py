@@ -42,6 +42,16 @@ _INSTALLER = "unauthenticated installer download before any credential exists"
 #: Entrances served by applications other than the ApiRoute tables.
 NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
     PublicPath("/mcp", "Contexture MCP endpoint for every connected Agent"),
+    PublicPath("/.well-known/oauth-protected-resource",
+               "RFC 9728 root protected-resource discovery", auth="anonymous"),
+    PublicPath("/.well-known/oauth-protected-resource/mcp",
+               "RFC 9728 MCP protected-resource discovery", auth="anonymous"),
+    PublicPath("/.well-known/oauth-authorization-server",
+               "RFC 8414 OAuth authorization-server discovery", auth="anonymous"),
+    PublicPath("/oauth/register", "OAuth dynamic client registration", auth="anonymous"),
+    PublicPath("/oauth/authorize", "OAuth browser authorization and consent", auth="anonymous"),
+    PublicPath("/oauth/token", "OAuth PKCE and refresh token exchange", auth="anonymous"),
+    PublicPath("/oauth/revoke", "OAuth token revocation", auth="anonymous"),
     PublicPath("/oc", _INSTALLER, auth="anonymous"),
     PublicPath("/oc.ps1", _INSTALLER, auth="anonymous"),
     PublicPath("/oc-codex.ps1", _INSTALLER, auth="anonymous"),

@@ -35,6 +35,7 @@ from ..modules.account.domain import AccountActor, PERMISSION_IDS
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
+from ..modules.account.adapters import oauth as account_oauth
 from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
 from ..modules.authorization.application import AuthorizationService
@@ -337,6 +338,7 @@ class ApplicationServices:
             access_authorize=self._authorize_project_access,
         )
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
+        self.account_oauth = self.account_store.adapter(account_oauth)
         self.audit_api = AuditApplication(
             ObjectDbReceiptRepository(factory=self.relational),
             actor=lambda: AuditActor(self.caller().ref, self.caller().permissions),

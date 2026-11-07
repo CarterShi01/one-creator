@@ -264,6 +264,9 @@ class AccountHttpApplication:
         if principal is None:
             await _json(send, 401, {"error": "unauthorized"})
             return
+        if principal.claims.get("credential_kind") == "oauth_mcp":
+            await _json(send, 403, {"error": "mcp_only_credential"})
+            return
         account = self.account_api.get_account(principal.subject)
         if account is None:
             await _json(send, 401, {"error": "unauthorized"})

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "one-creator": {
+      "type": "streamable-http",
+      "url": "https://YOUR_OC_ORIGIN/mcp",
+      "authentication": "oauth"
+    }
+  }
+}

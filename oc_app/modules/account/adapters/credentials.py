@@ -26,8 +26,9 @@ def configure_project_api(api: object) -> None:
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 ENGINES = frozenset({"cc", "codex", "mcp", "client"})
-KINDS = frozenset({"hand", "architecture", "bootstrap", "client"})
+KINDS = frozenset({"hand", "architecture", "bootstrap", "client", "oauth_mcp"})
 MAX_BOOTSTRAP_TTL = 60 * 60
+MAX_OAUTH_TTL = 24 * 60 * 60
 
 
 def path() -> Path:
@@ -83,7 +84,10 @@ def _active(row: dict, now: datetime | None = None) -> bool:
 
 def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
           ttl_seconds: int | None = None, projects: list[str] | tuple[str, ...] | None = None,
-          machine_ref: str | None = None, selected: Path | None = None) -> dict:
+          machine_ref: str | None = None, oauth_client_id: str | None = None,
+          oauth_resource: str | None = None,
+          oauth_scopes: list[str] | tuple[str, ...] | None = None,
+          selected: Path | None = None) -> dict:
     name, who, adapter, credential_kind = str(label).strip(), str(owner).strip(), str(engine).lower(), str(kind).lower()
     if not LABEL.fullmatch(name): raise ValueError("invalid_label")
     if adapter not in ENGINES: raise ValueError("invalid_engine")
@@ -99,6 +103,14 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
     if credential_kind == "bootstrap":
         ttl = int(ttl_seconds or 900)
         if ttl < 60 or ttl > MAX_BOOTSTRAP_TTL: raise ValueError("invalid_bootstrap_ttl")
+    elif credential_kind == "oauth_mcp":
+        ttl = int(ttl_seconds or 3600)
+        if ttl < 60 or ttl > MAX_OAUTH_TTL: raise ValueError("invalid_oauth_ttl")
+        if not str(oauth_client_id or "").strip(): raise ValueError("oauth_client_id_required")
+        if not str(oauth_resource or "").strip(): raise ValueError("oauth_resource_required")
+        if tuple(oauth_scopes or ()) != ("oc:mcp",): raise ValueError("invalid_oauth_scopes")
+    elif any(value is not None for value in (oauth_client_id, oauth_resource, oauth_scopes)):
+        raise ValueError("oauth_metadata_requires_oauth_credential")
     if projects:
         raise ValueError("credential project claims are retired; Authorization resolves scope live")
     selected_projects: list[str] = []
@@ -117,6 +129,13 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
                "revoked": False}
         if machine:
             row["machine_ref"] = machine
+        if credential_kind == "oauth_mcp":
+            row.update({
+                "oauth_client_id": str(oauth_client_id),
+                "oauth_resource": str(oauth_resource),
+                "oauth_scopes": list(oauth_scopes or ()),
+                "oauth_account_epoch": int(account.get("session_epoch", 1)),
+            })
         rows.append(row)
         _save(rows, target)
     return {"ok": True, "label": name, "engine": adapter, "kind": credential_kind,
@@ -176,7 +195,8 @@ def public_admission(*, selected: Path | None = None) -> dict:
                            for row in _load(selected) if _active(row)]}
 
 
-def verify(token: str, *, selected: Path | None = None, project_api=None) -> Principal | None:
+def verify(token: str, *, selected: Path | None = None, project_api=None,
+           expected_resource: str | None = None) -> Principal | None:
     digest = _hash(str(token or ""))
     row = next((item for item in _load(selected) if item.get("hash") == digest), None)
     if row is None or not _active(row):
@@ -188,26 +208,38 @@ def verify(token: str, *, selected: Path | None = None, project_api=None) -> Pri
     scopes = set()
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
+    if kind == "oauth_mcp":
+        if not expected_resource or row.get("oauth_resource") != expected_resource:
+            return None
+        if row.get("oauth_scopes") != ["oc:mcp"] or not row.get("oauth_client_id"):
+            return None
+        if row.get("oauth_account_epoch") != account.get("session_epoch"):
+            return None
+        scopes.add("oc:mcp")
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "client": scopes.add("client:manage")
     # A machine Client has exactly the infrastructure capability needed by its
     # dedicated Host-link route.  It still has no oc:mcp scope and cannot enter
     # human business routes; bootstrap credentials remain capability-free.
-    return Principal(subject=owner, client_id=f"oc-{kind}-{row.get('label')}",
+    client_id = (str(row.get("oauth_client_id")) if kind == "oauth_mcp"
+                 else f"oc-{kind}-{row.get('label')}")
+    return Principal(subject=owner, client_id=client_id,
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
                      "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
                      "account_epoch": int(account.get("session_epoch", 1))})
 
 
 class AccountCredentialTokenVerifier:
-    def __init__(self, *, store, project_api=None):
+    def __init__(self, *, store, project_api=None, expected_resource: str | None = None):
         self.store = store
         self.project_api = store.projects(project_api)
+        self.expected_resource = expected_resource
 
     async def verify(self, token: str) -> Principal | None:
         # Storage failure propagates: a later migration verifier must not bypass it.
         with self.store.authentication_read():
-            return verify(token, project_api=self.project_api)
+            return verify(token, project_api=self.project_api,
+                          expected_resource=self.expected_resource)
 
     def owns(self, token: str) -> bool:
         """A revoked provisioned token is a tombstone, not a legacy fallback."""
