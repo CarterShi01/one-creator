@@ -1,0 +1,59 @@
+name: OC public acquisition validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Approved public HTTPS origin to validate
+        required: true
+        default: https://oc.enjoyapier.cloud
+        type: string
+      full_download:
+        description: Browser-download and hash every complete installer
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-acquisition-${{ inputs.origin }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deployed-entry:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [windows:x64, macos:arm64, macos:x64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            website/package-lock.json
+      - name: Restore locked browser and website dependencies
+        run: |
+          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+          npm ci --prefix website --no-audit --no-fund
+          cd desktop
+          npx playwright install --with-deps chromium
+      - name: Start at the deployed first page and acquire the approved native artifact
+        env:
+          OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_TARGET: ${{ matrix.target }}
+          OC_PUBLIC_ACQUISITION_FULL: ${{ inputs.full_download && '1' || '0' }}
+        run: npm --prefix website run test:public-acquisition
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-acquisition-${{ strategy.job-index }}
+          path: website/test-results/public-acquisition/
+          if-no-files-found: error
+          retention-days: 30

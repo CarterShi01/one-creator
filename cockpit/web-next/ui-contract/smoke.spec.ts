@@ -567,9 +567,10 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(agents.getByRole("button", { name: /Pi/ })).toBeVisible();
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
-  await expect(page.getByText("请按照 https://oc.enjoyapier.cloud/setup 把当前 Agent 和这台机器接入 OC。", { exact: true })).toBeVisible();
-  await page.getByText("Agent 无法自动接入时", { exact: true }).click();
-  await expect(page.getByText("curl -fsSL https://oc.example.test/oc | bash", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("当前部署尚未提供这项接入信息。");
+  await expect(page.getByText("Agent 无法自动接入时", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("curl -fsSL https://oc.example.test/oc | bash", { exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
   await page.goto("/cockpit?v=onboarding&connection_view=programs");
   await expect(page).toHaveURL(/connection_view=programs/);
   await expect(page.getByRole("table", { name: "程序访问凭据" }).getByText("Codex", { exact: true })).toBeVisible();

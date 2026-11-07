@@ -51,6 +51,31 @@ unified/recovery static-file ranges/headers and account/native-auth routing.
 It never pulls an image, deploys, or connects to a real Panel. Its local
 loopback-only container and project-local fixture files are removed afterward.
 
+The opt-in public acquisition check starts at the deployed first page, without a
+session, and accepts only an explicitly approved HTTPS origin. It requires the
+visible same-origin download link, exact repository descriptor, JSON catalog,
+native MIME/attachment headers, and byte ranges. Candidate acceptance also makes
+the browser download the complete installer and verifies its size and SHA-256:
+
+```text
+OC_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud \
+OC_PUBLIC_TARGET=windows:x64 \
+OC_PUBLIC_ACQUISITION_FULL=1 \
+npm run test:public-acquisition
+```
+
+Targets are `windows:x64`, `macos:arm64`, and `macos:x64`. A different staging
+host must be named explicitly in `OC_PUBLIC_ALLOWED_HOSTS`; redirects, login
+pages, HTML catalog fallbacks, unavailable files, changed bytes, and private
+artifact URLs fail closed. Evidence is written to
+`test-results/public-acquisition/`. This proves deployed acquisition bytes, not
+native installation, signing, Gatekeeper/SmartScreen, or first launch; those
+remain native disposable-machine gates.
+The manual `OC public acquisition validation` workflow runs this gate for all
+three public targets. The cross-platform interactive-lab decision and complete
+human journey are recorded in
+[`docs/research/oc-desktop-acquisition-test-lab-2026-11-07.md`](../docs/research/oc-desktop-acquisition-test-lab-2026-11-07.md).
+
 The public website does not declare an installable manifest. The existing
 Workspace owns its PWA; `site.webmanifest` is a compatibility asset only.
 Privacy remains `/privacy.html` with `noindex`. Styles are bundled inline;

@@ -13,6 +13,7 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "test:edge": "node scripts/test-edge.mjs",
+    "test:public-acquisition": "node scripts/test-public-acquisition.mjs",
     "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
     "verify": "node scripts/verify.mjs"
   },

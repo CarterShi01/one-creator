@@ -2,7 +2,7 @@ name: OC desktop native validation
 
 on:
   push:
-    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
+    branches: ["master", "feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
   pull_request:
     paths:
       - "desktop/**"

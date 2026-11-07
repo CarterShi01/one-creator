@@ -118,3 +118,9 @@ test("release descriptor and client expose the same pinned metadata", async () =
   assert.equal(release.artifacts.reduce((sum, item) => sum + item.size, 0), 390249121);
   assert.deepEqual(release.artifacts.map(({ platform, arch }) => `${platform}:${arch}`), ["windows:x64", "macos:arm64", "macos:x64"]);
 });
+
+test("release version is resolved in every HTML entry", async () => {
+  const plugin = desktopDownloads();
+  const html = await plugin.transformIndexHtml("<p>v%OC_DESKTOP_VERSION%</p>");
+  assert.equal(html, `<p>v${release.version}</p>`);
+});

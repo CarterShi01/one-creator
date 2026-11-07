@@ -1,0 +1,152 @@
+# OC desktop acquisition and native test lab
+
+Date: 2026-11-07  
+Status: research and validation design; not a production native-release claim.
+
+## Decision
+
+Use four evidence layers. No single browser fixture, Electron test, hosted runner,
+or manual screen recording is allowed to stand in for all four.
+
+| Layer | Environment | What it proves | Release cadence |
+| --- | --- | --- | --- |
+| Source and product contracts | Linux, isolated services and browsers | Shared Workspace behavior, API/authorization boundaries, static edge fail-closed behavior | Every relevant change |
+| Native deterministic lifecycle | GitHub-hosted Windows x64, Intel Mac and Apple Silicon Mac | Native build, packaged Electron, silent installer/DMG lifecycle, upgrade and data-preserving uninstall | Every relevant `master` change and release candidate |
+| Deployed public acquisition | Browser starts at the selected HTTPS website and downloads only repository-pinned bytes | The public first page, catalog, headers, immutable filename, size and SHA are the same released product | Every website/client deployment candidate and after cutover |
+| Human OS-security journey | Fresh interactive Windows 11 and macOS machines | Visible installer/Finder flow, Mark-of-the-Web/quarantine, SmartScreen/Gatekeeper, first launch, permissions, accessibility and recovery copy | Signed release candidate, both architectures |
+
+The existing Electron Playwright suite remains the fastest native interaction
+contract. Playwright can automate Electron renderer and main-process behavior,
+but its Electron API does not own native OS dialogs. SmartScreen, Gatekeeper,
+installer UI, Finder, browser chrome, system permissions and OS accessibility
+must therefore run in the fourth layer, not be mocked and reported as end-to-end.
+
+## Recommended machines
+
+### Windows
+
+Use a disposable Windows 11 Enterprise x64 Azure VM with an interactive desktop.
+Start from a clean managed image or snapshot for every candidate, connect through
+RDP for review, and use Microsoft's `winapp ui` automation for browser chrome,
+NSIS, SmartScreen and the installed Electron application. It operates through
+Windows UI Automation and covers Win32/Electron applications. Windows Sandbox is
+useful for a second clean-install pass, but the VM snapshot is the durable CI
+unit because it can retain video, event logs and failure artifacts.
+
+Azure Windows 10/11 client images are a dev/test option only when the Azure
+account has an eligible Visual Studio subscription. If that entitlement is not
+available, use a separately licensed dedicated Windows 11 host or another
+properly licensed disposable provider; do not silently substitute Windows
+Server for the user acquisition lane. `winapp ui` can inspect and drive ordinary
+browser, installer and Electron windows, but input injection cannot operate on a
+locked workstation or UAC secure desktop. Keep the RDP/video session and a human
+checkpoint for those OS-security prompts instead of disabling secure-desktop or
+system protections.
+
+Do not build a new suite on WinAppDriver. Microsoft marks it as superseded and
+points new Windows application testing toward Appium Windows driver or current
+Windows tooling. The OC lab should prefer first-party `winapp ui`; Appium is a
+fallback only when a required control is not exposed.
+
+### macOS
+
+Use real Apple hardware. Keep one Intel lane and one Apple Silicon lane until OC
+stops shipping Intel. AWS EC2 Mac supplies dedicated bare-metal Intel and Apple
+Silicon hosts; it has a 24-hour minimum allocation and slower host provisioning,
+so reserve/reuse a host for a release-candidate window rather than starting it
+for every commit. Connect through SSH for orchestration and Apple Remote Desktop
+or VNC for the visible review session.
+
+Use XCUIAutomation/accessibility for Safari, Archive Utility/Finder,
+`/Applications/OC.app`, Gatekeeper and the first application window. Apple
+Virtualization is useful for rapidly restoring multiple clean macOS guests on a
+dedicated Apple Silicon host, but it does not remove the need for an Intel host
+while an Intel installer remains public.
+
+### CI integration
+
+Attach the interactive machines as narrowly labeled self-hosted runners after
+the owners have established an active logged-in desktop session:
+
+- `self-hosted`, `oc-ui`, `windows-11`, `x64`
+- `self-hosted`, `oc-ui`, `macos`, `x64`
+- `self-hosted`, `oc-ui`, `macos`, `arm64`
+
+One job owns one clean machine. The job must refuse an existing OC installation,
+`~/.oc`, running OC process, nonempty browser download directory, or unexpected
+protocol handler. Reset the snapshot/profile after the job; never point tests at
+a developer workstation or a real user's OC state.
+
+GitHub-hosted runners remain the deterministic native build/lifecycle layer.
+They currently provide Windows 2022/2025 plus separate Intel and arm64 macOS
+labels. Self-hosted runners are also supported on Windows 10/11 and macOS 11 or
+later. They are not a reason to weaken the existing disposable-machine guards.
+
+## Candidate journey
+
+Every native acceptance lane starts from the public website, never a workflow
+artifact URL or the build directory:
+
+1. Restore a clean OS snapshot and begin screen/video and system-log capture.
+2. Open the exact public HTTPS origin in Edge (Windows) or Safari (macOS).
+3. Confirm all platform choices are visible without login and select the lane's
+   architecture.
+4. Verify the repository-approved catalog, same-origin URL, filename, size,
+   content type and SHA-256. Redirects, HTML fallbacks and unavailable files stop
+   the journey.
+5. Confirm the browser applies Mark-of-the-Web/quarantine; retain its metadata.
+6. Complete the visible NSIS flow, or unzip and move `OC.app` to Applications.
+   Do not disable SmartScreen/Gatekeeper globally or strip quarantine.
+7. Observe the signed publisher/notarization result. An unsigned preview may be
+   recorded as an expected release blocker, never silently bypassed as success.
+8. Start OC, verify the first window and the create/join/account boundaries, and
+   walk the Agent-led setup without claiming that a viewer installed an Agent.
+9. Relaunch, replace with an upgrade candidate, and uninstall while preserving
+   product/user data according to the existing lifecycle contract.
+10. Upload the website screenshot, download receipt, installer UI screenshots,
+    first-window screenshot, video, UI automation trace, installer/Gatekeeper
+    logs and cleanup receipt. Reset the machine.
+
+## Implemented bridge
+
+`website/scripts/test-public-acquisition.mjs` now makes the deployed first page
+and actual browser download a release truth source. It compares production with
+the checked-in `website/downloads/release.json`, rejects login/redirect/HTML
+fallback behavior and can hash the complete browser-downloaded file. The manual
+`OC public acquisition validation` workflow runs all three public artifacts.
+
+This bridge deliberately stops before executing a remote binary on Linux. The
+existing native workflow continues to own packaged application lifecycle. The
+interactive lab above is the remaining bridge between deterministic native
+lifecycle and actual SmartScreen/Gatekeeper/user-visible installation.
+
+## Current release blockers observed on 2026-11-07
+
+- `https://oc.enjoyapier.cloud/` still presents the retired Console/sign-in
+  funnel rather than the download-first page from current `master`.
+- `/downloads/catalog.json` and an installer-shaped unknown path return the
+  Cockpit HTML document with HTTP 200 instead of JSON/native bytes or 404.
+- Current desktop source is `0.4.1`; the public descriptor remains the honest,
+  unsigned `0.2.1` developer preview and explicitly predates the new Agent-led
+  path. They cannot be called one release candidate.
+- The canonical `contextoctopus.com` origin was not reachable with a valid TLS
+  journey from the validation environment.
+- GitHub Actions jobs are currently rejected before their first step because of
+  the account billing/spending state. The latest `master` native matrix has not
+  executed; adding the `master` trigger does not manufacture evidence.
+
+Do not deploy around these blockers. Produce a signed/notarized version-coherent
+candidate, restore CI capacity, pass all four layers, then cut over the website
+and immediately rerun public acquisition against the live origin.
+
+## Official references
+
+- GitHub-hosted runner labels: <https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job>
+- GitHub self-hosted runner requirements and labels: <https://docs.github.com/en/actions/reference/runners/self-hosted-runners>
+- Playwright Electron automation boundary: <https://playwright.dev/docs/api/class-electron>
+- Microsoft Windows app testing direction: <https://learn.microsoft.com/en-us/windows/apps/develop/testing/>
+- Microsoft `winapp ui`: <https://learn.microsoft.com/en-nz/windows/apps/dev-tools/winapp-cli/ui-automation>
+- Azure Windows client images: <https://learn.microsoft.com/en-us/azure/virtual-machines/windows/client-images>
+- AWS EC2 Mac instances and host allocation: <https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-mac-instances.html>
+- Apple XCUIAutomation: <https://developer.apple.com/documentation/xcuiautomation>
+- Apple Virtualization: <https://developer.apple.com/documentation/virtualization>

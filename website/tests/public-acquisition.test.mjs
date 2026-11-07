@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { expectedCatalog, publicOrigin, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
+
+const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
+
+test("public acquisition accepts only an explicit approved HTTPS origin", () => {
+  assert.equal(publicOrigin("https://oc.enjoyapier.cloud", ["oc.enjoyapier.cloud"]), "https://oc.enjoyapier.cloud");
+  for (const value of [
+    "http://oc.enjoyapier.cloud", "https://user:secret@oc.enjoyapier.cloud",
+    "https://oc.enjoyapier.cloud/account", "https://oc.enjoyapier.cloud?next=/downloads",
+    "https://attacker.test",
+  ]) assert.throws(() => publicOrigin(value, ["oc.enjoyapier.cloud"]));
+});
+
+test("public acquisition pins a platform to the repository release descriptor", () => {
+  assert.equal(targetArtifact(release, "windows:x64").filename, `OC-${release.version}-win-x64.exe`);
+  assert.equal(targetArtifact(release, "macos:arm64").filename, `OC-${release.version}-mac-arm64.zip`);
+  assert.equal(targetArtifact(release, "macos:x64").filename, `OC-${release.version}-mac-x64.zip`);
+  assert.throws(() => targetArtifact(release, "linux:x64"));
+  assert.throws(() => targetArtifact(release, "windows:arm64"));
+});
+
+test("public acquisition rejects unavailable, redirected, or changed catalog entries", () => {
+  const catalog = expectedCatalog(release);
+  assert.doesNotThrow(() => verifyCatalog(release, catalog));
+  for (const changed of [
+    { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, available: false, url: null }) },
+    { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, url: "https://actions.example.test/private" }) },
+    { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, sha256: "0".repeat(64) }) },
+  ]) assert.throws(() => verifyCatalog(release, changed));
+});

@@ -1,0 +1,208 @@
+# OC major-version validation: first full-system checkpoint
+
+Date: 2026-11-07  
+OC base: `7389247b2820d557e3424a4d7b14257be0a1f54c` (`origin/master`)  
+Contexture base: `27f20868fe74ed4ebe7807c2f5f65572301c8745` (`origin/master`)  
+Validation branch: `codex/full-release-validation-20261107`
+
+## Decision
+
+The current source baseline is coherent enough to continue release-candidate
+work, but the public major-version cutover is **not approved yet**.
+
+The shared Workspace, browser client, independent desktop frontend, Contexture
+Node Catalog integration, Agent-led enrollment boundaries and the majority of
+system journeys pass locally. The actual public acquisition route does not yet
+serve that product: the deployed first page enters the retired sign-in funnel,
+the download catalog is HTML, and installer-shaped missing paths can return the
+Cockpit HTML document with HTTP 200. Current native source is also `0.4.1` while
+the public release descriptor is the honest unsigned `0.2.1` preview.
+
+No production deployment or public artifact replacement was performed.
+
+## Change map reviewed
+
+The changes since 2026-11-04 are not a normal frontend refresh. They change the
+product and deployment boundaries:
+
+- `cockpit/workspace` is the shared business kernel: identity, routes,
+  controllers, queries, mutations, layout and all 24 product surfaces.
+- `cockpit/desktop` is now the complete primary desktop frontend and has its own
+  build and static release namespace, `/_oc_desktop/`.
+- top-level `desktop` remains the narrow Windows/macOS Electron shell: native
+  lifecycle, selected OC origin, PKCE Account flow and bounded IPC. It loads the
+  selected OC's same-origin `/cockpit?surface=desktop` workspace.
+- `cockpit/web-next` remains browser/mobile and Account/setup compatibility. It
+  is no longer the authority for desktop composition.
+- the public website is download-first. Anonymous users choose Windows x64,
+  macOS arm64 or macOS x64; Account and private Workspace are secondary paths.
+- enrollment is Agent-led. The desktop copies the selected OC's machine-readable
+  instruction to an existing Agent; it does not discover or install Agents.
+- account identity, machine admission, MCP access and optional execution
+  authority are distinct approvals.
+- Hermes-family runtime, Core-native Agent sessions, Assistant and Speech have
+  moved out of or been retired from Core. External Agent adapters and gateways
+  own those observations.
+- OC consumes Contexture's compiled Node Catalog directly, without the former
+  local patch layer. The compiled application currently reports 79 Roles,
+  62 Skills and 333 Tools.
+- Website, Web client and Desktop static payloads now have separate publication
+  pointers and fail-closed route contracts. Updating one is not a silent update
+  of the others.
+
+## Executed evidence
+
+| Gate | Result | Boundary established |
+| --- | --- | --- |
+| Clean latest-master worktree | Passed | User's dirty feature worktree was left untouched; validation uses the exact fetched commit above |
+| Contexture full gate | Passed: 547 tests / 567 subtests; Pyright 0; Ruff and manifests passed | Exact locked upstream, compiled catalog, bindings and patch-free integration |
+| Contexture catalog checks in OC | Passed | 79 Roles / 62 Skills / 333 Tools compile from the locked source |
+| Shared Workspace typecheck, lint and architecture | Passed | Shared client kernel and import boundaries |
+| Independent desktop frontend build/lint | Passed | 3,871 modules, 151 mapped sources, no Web-only modules, `/_oc_desktop/` base |
+| Browser client build/lint | Passed | Browser/mobile/Account compatibility remains buildable |
+| Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
+| Public website unit, build, browser and edge checks | Passed after the fixes below; 13 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, missing artifact, ranges and fail-closed routes |
+| Native Node contracts | Passed: 26/26 | Electron IPC, origin trust, packaging and layout contracts |
+| Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
+| Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
+| Browser client UI contract | 91/92 in the 25.8-minute serial run; the one mobile execution deep link passed alone in 22.7 seconds | Full desktop/mobile product surface regression; first timeout remains a cold-start margin warning |
+| Critical/serious Axe audit | 61/62 in the 13.4-minute two-worker run; the one mobile Workspace claim passed alone in 20.7 seconds | Desktop/mobile routes, dialogs, claim, setup and responsive surfaces have no detected critical/serious Axe violations |
+| Agent-led setup / external-agent separation / adapters | Passed: 17 / 8 / 25 | Product wording and authority do not reintroduce desktop-owned Agent installation |
+| Runtime contracts | Passed: 82; 2 Windows-only skips on Linux | Runtime and platform behavior available in this validation environment |
+| Enrollment and Web Core contracts | Passed: 20 and 16 + 17 | Machine enrollment and common Web behavior |
+| Full system journeys | Passed with load caveat | 10/11 passed in the first overloaded run; isolated J04 C030-C033 then passed in 4.0 minutes (4.7 minutes total) |
+| Declared E2E plan | 13/15 runnable paths passed | Two former native paths have intentionally moved to the independent native suite |
+| Live public acquisition gate | **Failed closed, as intended** | Production catalog returned HTML rather than the approved JSON/native release contract |
+| Local real-Electron UI | Environment-blocked before application code | The host has no X server or `DISPLAY`; the existing Playwright container has Xvfb but not Electron's GTK closure. Windows/macOS CI remains the native authority |
+
+The J04 first-run failure was a 90-second readiness timeout while the host was
+running the full UI suite and roughly two dozen services. It was not relabeled a
+pass: the clean isolated rerun is recorded separately.
+
+The two browser timeouts above were also kept as first-run failures. Both clean
+isolated reruns passed, but their 20–23 second duration leaves little margin
+inside a 15-second element expectation on a loaded deployment/test host. This is
+a performance and test-stability risk, not evidence of a deterministic broken
+route.
+
+The attempted local Electron run failed consistently before the app loaded with
+Chromium's explicit `Missing X server or $DISPLAY` error. An isolated local
+Playwright image supplied Xvfb, but lacked `libgtk-3.so.0`; no host packages were
+installed and no product test was turned green by weakening the environment.
+
+GitHub-hosted validation is currently unavailable as new evidence. Current
+Actions runs are rejected before step one because the repository account has a
+billing/spending restriction. Historical Windows x64, Intel Mac and Apple
+Silicon Mac lifecycle runs predate this master commit and do not prove the
+current candidate.
+
+## Defects found and corrected in source
+
+1. The service worker had dropped the historical application-root query keys
+   `assistant_session` and `notebook_session` while the edge still allowed them.
+   This broke the unified-entry contract. Both keys are restored.
+2. Two UI contracts still required the retired manual Agent fallback and a
+   hard-coded official setup URL. They now require the new fail-closed state:
+   the selected OC must provide machine-readable enrollment information.
+3. `/start` hard-coded `v0.1.0` while the homepage used the validated release
+   descriptor. Every HTML entry now resolves `%OC_DESKTOP_VERSION%` through the
+   same descriptor, and the unified-entry check prevents renewed drift.
+4. The website's illustrative product image now declares intrinsic dimensions,
+   preventing layout shift.
+5. A deployed-public-acquisition test now starts at the real HTTPS first page,
+   refuses redirects/login/HTML fallback, compares the live catalog with the
+   repository descriptor, verifies byte ranges and headers, and can browser-
+   download and hash the full installer. A three-platform manual workflow
+   preserves screenshots and receipts.
+6. The native validation workflow now also triggers on `master`; this will
+   produce current evidence once Actions capacity is restored.
+
+## Interaction audit follow-up
+
+The complete automated Axe audit found no critical or serious violations after
+isolated rerun. Manual review against the current Web Interface Guidelines still
+found two lower-severity items to fix before general availability:
+
+- `cockpit/workspace/src/ui/primitives/AccessibleTree.tsx:61` gives an
+  `aria-hidden` `span` a mouse click handler for independent expansion. Keyboard
+  users can expand the focused tree item with arrow keys, but the pointer
+  affordance should be folded into one semantic tree-item control rather than a
+  hidden clickable element.
+- `cockpit/web-next/src/mobile-next/mobile-next.css:4`, `:7`, `:14`, `:36`,
+  `:79`, `:88` and `:89` retain several 36–42 px button heights. Their labels
+  and flows work at 390 px, but primary mobile touch targets should reach 44 px
+  without changing information density or focus order.
+
+The public page's stale `/start` version and image layout shift were corrected
+during this audit. The two structural client items above are recorded rather
+than being mixed into the already-running major-version regression baseline.
+
+## Real public journey observed
+
+The validation used a clean browser and started from the public origin, rather
+than a build directory or workflow artifact:
+
+1. `https://oc.enjoyapier.cloud/` displayed the older “Keep the work. Change the
+   agent.” page. Its primary action targeted `/console?intent=create-cockpit`.
+2. The action reached protected `/api/home`, received 401 and redirected to the
+   hosted WorkOS sign-in page. Anonymous users did not receive the new platform
+   download choices.
+3. `/downloads/catalog.json` returned the Cockpit HTML document with HTTP 200,
+   not `application/json`.
+4. An unknown installer-shaped path also returned HTML with HTTP 200. This is a
+   severe false-success route fallback for browsers, scripts and support staff.
+5. `https://contextoctopus.com` did not provide a valid TLS journey from this
+   environment (certificate common-name/reset behavior). It cannot yet be used
+   as the canonical acquisition origin for acceptance.
+
+The new gate reproduces item 3 deterministically with:
+
+```text
+OC_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud \
+OC_PUBLIC_TARGET=windows:x64 \
+npm --prefix website run test:public-acquisition
+```
+
+Expected current result: `FAIL: public acquisition: Public download catalog
+returned HTML or another non-JSON response.`
+
+## Native test-lab decision
+
+The release needs four non-substitutable layers:
+
+1. Linux source/product contracts on every relevant change.
+2. Disposable GitHub-hosted Windows x64, Intel Mac and Apple Silicon Mac native
+   build/lifecycle jobs on every `master` candidate.
+3. A deployed public-acquisition test that starts at the exact HTTPS website and
+   verifies the browser-delivered bytes.
+4. Fresh interactive Windows 11 and real macOS environments for the visible
+   browser, installer/Finder, SmartScreen/Gatekeeper, first launch, permissions,
+   upgrade and uninstall journey.
+
+The detailed machine, automation, artifact and cleanup design is in
+`docs/research/oc-desktop-acquisition-test-lab-2026-11-07.md`. Browser and
+Electron automation cannot substitute for native OS security UI. Recommended
+interactive lanes are a disposable Azure Windows 11 client VM using Windows UI
+Automation, plus dedicated Intel and Apple Silicon Mac hardware using
+XCUIAutomation/accessibility. AWS EC2 Mac is suitable for reserved release
+windows, subject to its dedicated-host allocation constraints.
+
+## Remaining release gates
+
+- Restore GitHub Actions billing/capacity and run the current master native
+  matrix, including the newly primary complete desktop frontend.
+- Produce one version-coherent signed Windows and signed/notarized macOS
+  candidate. Do not publish source `0.4.1` behind a descriptor claiming `0.2.1`.
+- Provision the three clean interactive OS lanes and execute the public website
+  through install, first run, Agent-led connection, relaunch, upgrade and
+  data-preserving uninstall.
+- Correct canonical TLS and deploy the new website plus exact fail-closed
+  `/downloads/` routes to a staging origin first.
+- Run the full browser-download-and-hash gate against staging, cut over only
+  after approval, and immediately rerun it against production.
+- Complete production SSO, real selected-OC `/api/setup`, machine approval and a
+  representative external Agent connection without weakening the independent
+  authorization boundaries.
+
+Until these gates have evidence, the correct release status is **source
+validation in progress / production no-go**, not “major upgrade passed.”

@@ -182,9 +182,9 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
       server.middlewares.use(downloadMiddleware({ catalog: stored, files: built.files }));
     },
     async transformIndexHtml(html) {
-      if (!html.includes("<!-- OC_DOWNLOADS -->")) return html;
-      return html.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog))
-        .replaceAll("%OC_DESKTOP_VERSION%", release.version);
+      const versioned = html.replaceAll("%OC_DESKTOP_VERSION%", release.version);
+      if (!versioned.includes("<!-- OC_DOWNLOADS -->")) return versioned;
+      return versioned.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog));
     },
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: "downloads/catalog.json",
