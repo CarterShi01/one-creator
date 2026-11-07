@@ -1,6 +1,9 @@
 import { platformHint, renderDownloads } from "./download-view.js";
+import { validateReleaseDescriptor } from "./release-contract.js";
 import { wireAgentInstruction, wireInstanceForm } from "./workspace-url.js";
 import release from "../downloads/release.json";
+
+validateReleaseDescriptor(release);
 
 const canonicalUrl = import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com";
 document.querySelector("[data-canonical]").href = `${canonicalUrl.replace(/\/$/, "")}/`;
@@ -30,6 +33,7 @@ async function refreshDownloads() {
       headers: { accept: "application/json" } });
     if (!response.ok) throw new Error("Catalog unavailable");
     const catalog = await response.json();
+    validateReleaseDescriptor(catalog);
     if (catalog.schemaVersion !== release.schemaVersion || catalog.product !== release.product || catalog.version !== release.version ||
         catalog.channel !== release.channel || catalog.label !== release.label ||
         !Array.isArray(catalog.artifacts) || catalog.artifacts.length !== 3 ||

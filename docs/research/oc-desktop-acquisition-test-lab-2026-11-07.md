@@ -78,9 +78,12 @@ protocol handler. Reset the snapshot/profile after the job; never point tests at
 a developer workstation or a real user's OC state.
 
 GitHub-hosted runners remain the deterministic native build/lifecycle layer.
-They currently provide Windows 2022/2025 plus separate Intel and arm64 macOS
-labels. Self-hosted runners are also supported on Windows 10/11 and macOS 11 or
-later. They are not a reason to weaken the existing disposable-machine guards.
+The current explicit labels used here are `windows-2022`, `macos-15-intel` for
+x64, and `macos-15` for arm64. GitHub's current official runner table confirms
+those architectures; Intel availability is finite, so the label must be reviewed
+before August 2027 if OC still ships x64 macOS. Self-hosted runners are also
+supported on Windows 10/11 and macOS 11 or later. They are not a reason to weaken
+the existing disposable-machine guards.
 
 ## Candidate journey
 
@@ -115,10 +118,22 @@ the checked-in `website/downloads/release.json`, rejects login/redirect/HTML
 fallback behavior and can hash the complete browser-downloaded file. The manual
 `OC public acquisition validation` workflow runs all three public artifacts.
 
-This bridge deliberately stops before executing a remote binary on Linux. The
-existing native workflow continues to own packaged application lifecycle. The
-interactive lab above is the remaining bridge between deterministic native
-lifecycle and actual SmartScreen/Gatekeeper/user-visible installation.
+The `OC public native acquisition validation` workflow closes the deterministic
+browser-to-native gap on the three matching native runner architectures. The
+browser download is handed off as one exact file; native code independently
+rechecks the receipt, target, version, directory contents, size, SHA-256 and
+signed release state. Windows then verifies Authenticode on both installer and
+installed executable and exercises NSIS install, first window and uninstall.
+macOS installs the extracted app in `/Applications`, verifies Developer ID,
+Gatekeeper and the stapled notarization ticket, exercises the first window, then
+removes the app while preserving isolated product data. Every lane refuses a
+non-disposable profile and writes a structured pass/failure receipt.
+
+The Linux public gate still never executes a remote binary. The native bridge
+uses Chromium and unattended installation; it does not observe visible Edge or
+Safari chrome, NSIS/Finder interaction, SmartScreen/Gatekeeper prompts,
+permissions, accessibility, video, upgrade UX, or human comprehension. The
+interactive lab above therefore remains a non-substitutable fourth layer.
 
 ## Current release blockers observed on 2026-11-07
 

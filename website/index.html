@@ -62,7 +62,7 @@
             <a class="text-link" href="#how-it-works">Meet your next workspace <span aria-hidden="true">↘</span></a>
           </div>
           <p class="hero-note">For Windows &amp; Mac. No sign-in to download.</p>
-          <div class="preview-label"><span class="preview-dot" aria-hidden="true"></span>DEV PREVIEW <span>v%OC_DESKTOP_VERSION% · unsigned</span></div>
+          <div class="preview-label"><span class="preview-dot" aria-hidden="true"></span>%OC_RELEASE_LABEL% <span>%OC_RELEASE_HERO_DETAIL%</span></div>
           <p class="installed-note">Already installed? <a href="contextoctopus://open">Open OC ↗</a></p>
         </div>
 
@@ -95,8 +95,8 @@
           <div class="download-heading"><div><p class="utility-label">START WITH THE APPLICATION</p><h2 id="downloads-title">Download OC</h2></div><p data-platform-hint>Choose your computer. On a Mac, check Apple menu → About This Mac for your chip.</p></div>
           <div class="download-grid" data-download-grid><!-- OC_DOWNLOADS --></div>
           <p class="download-status" data-download-status role="status">Installers are checked against the public release catalog before publication.</p>
-          <div class="download-warning"><strong>Developer preview, not a stable release.</strong><p>These installers are unsigned and not notarized. Windows SmartScreen or macOS Gatekeeper may warn or block installation. Only proceed if you trust this preview and have verified the checksum; do not disable system-wide security protections.</p><a class="text-link" href="/downloads/catalog.json">Public release catalog <span aria-hidden="true">↗</span></a></div>
-          <p class="setup-note" data-source-release-note>Published v%OC_DESKTOP_VERSION% installers predate the Agent-led setup described below and may show older setup controls. The updated flow is in current source, not a newly published native download. A new build must be produced and verified on the deployment machine before publication; this page does not claim a 0.3.0 or Linux desktop artifact is available.</p>
+          <div class="download-warning"><strong>%OC_RELEASE_WARNING_TITLE%</strong><p>%OC_RELEASE_WARNING_BODY%</p><a class="text-link" href="/downloads/catalog.json">Public release catalog <span aria-hidden="true">↗</span></a></div>
+          %OC_RELEASE_SOURCE_NOTE%
           <noscript><p>Download links above reflect this website build. For the latest availability, open the <a href="/downloads/catalog.json">public catalog</a>. JavaScript is not required to download an available installer.</p></noscript>
         </section>
       </section>
@@ -113,7 +113,7 @@
       <section class="steps-section" id="how-it-works" aria-labelledby="steps-title">
         <div class="shell">
           <div class="section-heading"><p class="eyebrow"><span aria-hidden="true"></span>From install to continuity</p><h2 id="steps-title">Three steps. One place to return to.</h2></div>
-          <p class="setup-note">Current source flow. The published preview above can still have an older native setup UI; its download version and availability are reported separately.</p>
+          <p class="setup-note">%OC_RELEASE_FLOW_NOTE%</p>
           <ol class="steps-grid">
             <li><span class="step-number">01 / DOWNLOAD</span><h3>Make room for OC.</h3><p>Install the application on your Windows PC or Mac. No account or credit card is needed to download.</p></li>
             <li><span class="step-number">02 / CONNECT</span><h3>Start here. Or connect.</h3><p>Start OC on this computer or connect to an existing OC. The application handles connection and browser sign-in—not Agent discovery or installation.</p></li>
@@ -146,9 +146,9 @@
       </section>
 
       <section class="pricing-section" id="pricing" aria-labelledby="pricing-title">
-        <div class="shell pricing-inner"><div><p class="eyebrow"><span aria-hidden="true"></span>Start with your own work</p><h2 id="pricing-title">Try the preview.<br />Keep control.</h2><p>The OC developer preview is available without a download fee. Your hosting and agent-provider costs remain yours.</p></div><article class="preview-plan"><span class="utility-label">DEVELOPER PREVIEW</span><h3>No payment to download.</h3><p>Plan and component settings live in the application, with <a href="/account" data-account-link>Account</a> as a browser fallback. Preview billing is not a real payment.</p><a class="button button-primary" href="#downloads" data-download-cta>Download OC <span aria-hidden="true">↓</span></a><small>Unsigned · v%OC_DESKTOP_VERSION% · not a stable release</small></article></div>
+        <div class="shell pricing-inner"><div><p class="eyebrow"><span aria-hidden="true"></span>Start with your own work</p><h2 id="pricing-title">%OC_RELEASE_PRICING_TITLE%</h2><p>%OC_RELEASE_PRICING_INTRO%</p></div><article class="preview-plan"><span class="utility-label">%OC_RELEASE_PLAN_LABEL%</span><h3>%OC_RELEASE_PLAN_HEADING%</h3><p>%OC_RELEASE_PLAN_BODY%</p><a class="button button-primary" href="#downloads" data-download-cta>Download OC <span aria-hidden="true">↓</span></a><small>%OC_RELEASE_PLAN_META%</small></article></div>
       </section>
-      <section class="support-section shell" id="support" aria-labelledby="support-title"><div><p class="utility-label">NEED A HAND?</p><h2 id="support-title">A clear next step.</h2></div><p>Read the <a href="/handbook/">documentation</a> for setup and recovery. Preview support uses your existing invitation channel. Account and subscription access remain available at <a href="/account" data-account-link>Account</a>, even without the application.</p></section>
+      <section class="support-section shell" id="support" aria-labelledby="support-title"><div><p class="utility-label">NEED A HAND?</p><h2 id="support-title">A clear next step.</h2></div><p>%OC_RELEASE_SUPPORT_BODY%</p></section>
     </main>
     <footer class="site-footer"><div class="shell footer-inner"><a class="brand" href="#top">ContextOctopus</a><p>Keep the work. Change the agent.</p><nav aria-label="Footer"><a href="/privacy.html">Privacy</a><a href="/handbook/">Docs</a><a href="/account" data-account-link>Account</a></nav><small>© <span data-year></span> ContextOctopus</small></div></footer>
     <script type="module" src="/src/main.js"></script>

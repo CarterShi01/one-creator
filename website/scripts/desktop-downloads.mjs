@@ -5,36 +5,37 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 import { renderDownloads } from "../src/download-view.js";
+import { releasePresentation, validateReleaseDescriptor } from "../src/release-contract.js";
 
 const websiteRoot = fileURLToPath(new URL("../", import.meta.url));
 export const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 const nativePrefix = `/downloads/oc/${release.version}/`;
+validateReleaseDescriptor(release);
 
-function validateRelease() {
-  if (release.schemaVersion !== 1 || release.product !== "OC" ||
-      typeof release.version !== "string" || !/^\d+\.\d+\.\d+$/.test(release.version) ||
-      release.channel !== "dev-preview" || release.label !== "DEV PREVIEW" ||
-      !Array.isArray(release.releaseNotes) || release.releaseNotes.some((note) => typeof note !== "string") ||
-      release.artifacts.length !== 3) throw new Error("Invalid OC desktop release descriptor");
-  const platforms = new Set();
-  for (const artifact of release.artifacts) {
-    if (!/^[A-Za-z0-9.-]+\.(exe|dmg|zip)$/.test(artifact.filename) ||
-        artifact.filename !== `OC-${release.version}-${artifact.platform === "windows" ? "win-x64.exe" : `mac-${artifact.arch}.${artifact.filename.endsWith(".zip") ? "zip" : "dmg"}`}` ||
-        !/^[a-f0-9]{64}$/.test(artifact.sha256) || !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
-        artifact.signing !== "unsigned" ||
-        artifact.contentType !== (artifact.platform === "windows"
-          ? "application/vnd.microsoft.portable-executable"
-          : artifact.filename.endsWith(".zip") ? "application/zip" : "application/x-apple-diskimage") ||
-        !["windows:x64", "macos:arm64", "macos:x64"].includes(`${artifact.platform}:${artifact.arch}`)) {
-      throw new Error("Unsafe OC desktop artifact descriptor");
-    }
-    platforms.add(`${artifact.platform}:${artifact.arch}`);
-  }
-  if (platforms.size !== 3 || new Set(release.artifacts.map((artifact) => artifact.filename)).size !== 3) {
-    throw new Error("Duplicate OC desktop platform or filename");
-  }
+export function transformReleaseHtml(html, descriptor = release) {
+  const presentation = releasePresentation(descriptor);
+  const replacements = {
+    "%OC_DESKTOP_VERSION%": descriptor.version,
+    "%OC_RELEASE_LABEL%": presentation.label,
+    "%OC_RELEASE_HERO_DETAIL%": presentation.heroDetail,
+    "%OC_RELEASE_WARNING_TITLE%": presentation.warningTitle,
+    "%OC_RELEASE_WARNING_BODY%": presentation.warningBody,
+    "%OC_RELEASE_SOURCE_NOTE%": presentation.sourceNoteHtml,
+    "%OC_RELEASE_FLOW_NOTE%": presentation.flowNote,
+    "%OC_RELEASE_PRICING_TITLE%": presentation.pricingTitleHtml,
+    "%OC_RELEASE_PRICING_INTRO%": presentation.pricingIntro,
+    "%OC_RELEASE_PLAN_LABEL%": presentation.planLabel,
+    "%OC_RELEASE_PLAN_HEADING%": presentation.planHeading,
+    "%OC_RELEASE_PLAN_BODY%": presentation.planBodyHtml,
+    "%OC_RELEASE_PLAN_META%": presentation.planMeta,
+    "%OC_RELEASE_SUPPORT_BODY%": presentation.supportBodyHtml,
+    "%OC_RELEASE_START_STATUS%": presentation.startStatus,
+  };
+  let output = html;
+  for (const [token, value] of Object.entries(replacements)) output = output.replaceAll(token, value);
+  if (/%OC_(?:DESKTOP|RELEASE)_[A-Z_]+%/.test(output)) throw new Error("Website release-state placeholder was not resolved");
+  return output;
 }
-validateRelease();
 
 async function verifyFile(directory, artifact) {
   const path = join(directory, artifact.filename);
@@ -182,7 +183,7 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
       server.middlewares.use(downloadMiddleware({ catalog: stored, files: built.files }));
     },
     async transformIndexHtml(html) {
-      const versioned = html.replaceAll("%OC_DESKTOP_VERSION%", release.version);
+      const versioned = transformReleaseHtml(html);
       if (!versioned.includes("<!-- OC_DOWNLOADS -->")) return versioned;
       return versioned.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog));
     },

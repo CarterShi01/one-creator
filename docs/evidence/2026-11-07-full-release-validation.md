@@ -61,8 +61,9 @@ product and deployment boundaries:
 | Independent desktop frontend build/lint | Passed | 3,871 modules, 151 mapped sources, no Web-only modules, `/_oc_desktop/` base |
 | Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
-| Public website unit, build, browser and edge checks | Passed after the fixes below; 13 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, missing artifact, ranges and fail-closed routes |
-| Native Node contracts | Passed: 26/26 | Electron IPC, origin trust, packaging and layout contracts |
+| Public website unit, build, browser and edge checks | Passed after the fixes below; 19 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, missing artifact, ranges and fail-closed routes |
+| Native Node contracts | Passed: 30/30 | Electron IPC, origin trust, packaging, layout, version coherence and browser-to-native handoff contracts |
+| Public-download native bridge | Implemented and source-validated; native run still pending | Browser bytes are independently verified before signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
 | Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
 | Browser client UI contract | 91/92 in the 25.8-minute serial run; the one mobile execution deep link passed alone in 22.7 seconds | Full desktop/mobile product surface regression; first timeout remains a cold-start margin warning |
@@ -125,6 +126,18 @@ current candidate.
    textarea outline without a container-level replacement. Primary actions,
    links and state controls now provide at least 44 px touch targets, and the
    composer exposes a visible `:focus-within` state.
+9. The website publication path, UI copy and exact Nginx routes were hard-coded
+   to unsigned `DEV PREVIEW` v0.2.1. A correctly signed release candidate would
+   either be rejected or still presented as a preview. Release identity,
+   signing copy and exact edge whitelists now come from one strict descriptor;
+   synthetic signed-candidate and stable transitions are regression-tested.
+10. Public acquisition previously stopped after a Linux browser downloaded the
+    bytes. A guarded native workflow now performs that complete browser download
+    on each matching OS, hands off exactly one verified file, independently
+    checks the receipt/version/hash/signing state, and exercises signature,
+    native install, real packaged first window, data-preserving removal and
+    structured evidence. It remains unexecuted while Actions capacity and a
+    version-coherent signed public candidate are absent.
 
 ## Interaction audit follow-up
 
@@ -143,8 +156,10 @@ desktop and mobile widths. The final browser build, source lint, architecture
 checks, CSS token checks and shared Workspace typecheck/lint also pass.
 
 The public page's stale `/start` version and image layout shift were corrected
-during the same audit. These interaction fixes do not change the release
-decision: native acquisition and production deployment gates remain open.
+during the same audit. Its release state is also now descriptor-driven instead
+of being permanently labeled as an unsigned preview. These interaction and
+publication-contract fixes do not change the release decision: native
+acquisition and production deployment gates remain open.
 
 ## Real public journey observed
 
@@ -195,6 +210,13 @@ interactive lanes are a disposable Azure Windows 11 client VM using Windows UI
 Automation, plus dedicated Intel and Apple Silicon Mac hardware using
 XCUIAutomation/accessibility. AWS EC2 Mac is suitable for reserved release
 windows, subject to its dedicated-host allocation constraints.
+
+The deterministic third layer now has a native continuation: the exact browser
+artifact is handed to `windows-2022`, `macos-15-intel`, or arm64 `macos-15` on
+the same job and reverified before unattended install/first-window/removal. This
+reduces the gap between layers 2 and 3 but does not replace layer 4: Chromium,
+silent NSIS and command-driven macOS installation cannot validate visible
+Edge/Safari, SmartScreen/Gatekeeper prompts, accessibility or human wording.
 
 ## Remaining release gates
 

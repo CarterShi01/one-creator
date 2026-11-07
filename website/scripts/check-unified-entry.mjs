@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { releasePresentation, signingPresentation, validateReleaseDescriptor } from "../src/release-contract.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -66,14 +67,16 @@ assert(index.includes("data-account-label"), "homepage has no secondary account-
 assert(homeScript.includes("My account"), "homepage does not reflect authenticated account status");
 assert(!homeScript.includes("Open Console") && !homeScript.includes("Set up Workspace"), "authentication can replace the download CTA");
 assert(index.includes("No sign-in to download"), "homepage gates acquisition on an account");
-assert(index.includes("DEV PREVIEW") && index.includes("unsigned"), "homepage conceals preview or signature status");
 const catalog = JSON.parse(await readFile(new URL("dist/downloads/catalog.json", root), "utf8"));
-assert(catalog.schemaVersion === 1 && catalog.product === "OC" && catalog.channel === "dev-preview", "invalid public catalog identity");
-assert(!index.includes("%OC_DESKTOP_VERSION%") && index.includes(`v${catalog.version}`), "homepage version does not come from the validated download descriptor");
-assert(!start.includes("%OC_DESKTOP_VERSION%") && start.includes(`v${catalog.version}`), "legacy get-started version does not come from the validated download descriptor");
+validateReleaseDescriptor(catalog);
+const releaseState = releasePresentation(catalog);
+assert(index.includes(releaseState.label) && index.includes(releaseState.warningTitle) && index.includes(releaseState.warningBody), "homepage conceals the validated release state");
+assert(start.includes(releaseState.startStatus), "legacy get-started page conceals the validated release state");
+assert(!/%OC_(?:DESKTOP|RELEASE)_[A-Z_]+%/.test(index + start) && index.includes(`v${catalog.version}`), "website release state does not come from the validated download descriptor");
 assert(catalog.artifacts.length === 3, "public catalog must name all three native platforms");
 for (const artifact of catalog.artifacts) {
-  assert(artifact.signing === "unsigned", "preview signature status is not explicit");
+  const signature = signingPresentation(artifact);
+  assert(index.includes(signature.compact) && index.includes(signature.detail), "native card conceals artifact signing status");
   if (artifact.available) {
     assert(artifact.url === `/downloads/oc/${catalog.version}/${artifact.filename}`, "native link is not a same-origin immutable file");
     const { size } = await stat(new URL(`dist${artifact.url}`, root));

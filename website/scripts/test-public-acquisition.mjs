@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { constants, createReadStream } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { validateReleaseDescriptor } from "../src/release-contract.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const desktopRequire = createRequire(new URL("../../desktop/package.json", import.meta.url));
@@ -44,6 +45,18 @@ export function verifyCatalog(release, catalog) {
     "Public catalog differs from the repository-approved release descriptor or has unavailable artifacts.");
 }
 
+export function artifactHandoffPath(directory, artifact, fullDownload) {
+  if (!directory) return null;
+  assert(fullDownload, "Artifact handoff requires OC_PUBLIC_ACQUISITION_FULL=1.");
+  assert.equal(typeof artifact?.filename, "string", "Artifact handoff requires a filename.");
+  assert(!/[\\/]/.test(artifact.filename) && artifact.filename !== "." && artifact.filename !== "..",
+    "Artifact handoff requires a plain filename, not a path.");
+  const root = resolve(directory);
+  const destination = resolve(root, artifact.filename);
+  assert.equal(destination, join(root, artifact.filename), "Artifact handoff filename escaped its directory.");
+  return destination;
+}
+
 async function digest(path) {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
@@ -55,10 +68,11 @@ async function run() {
   const allowedHosts = (process.env.OC_PUBLIC_ALLOWED_HOSTS || defaultHosts.join(","))
     .split(",").map((value) => value.trim()).filter(Boolean);
   const origin = publicOrigin(process.env.OC_PUBLIC_ORIGIN, allowedHosts);
-  const release = JSON.parse(await readFile(resolve(root, "downloads", "release.json"), "utf8"));
+  const release = validateReleaseDescriptor(JSON.parse(await readFile(resolve(root, "downloads", "release.json"), "utf8")));
   const artifact = targetArtifact(release, process.env.OC_PUBLIC_TARGET);
   const fullDownload = process.env.OC_PUBLIC_ACQUISITION_FULL === "1";
   const output = resolve(root, process.env.OC_PUBLIC_ACQUISITION_OUTPUT || "test-results/public-acquisition");
+  const handoff = artifactHandoffPath(process.env.OC_PUBLIC_ACQUISITION_ARTIFACT_DIR, artifact, fullDownload);
   const temporary = await mkdtemp(join(tmpdir(), "oc-public-acquisition-"));
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: process.env.OC_PUBLIC_ACQUISITION_HEADED !== "1" });
@@ -105,6 +119,10 @@ async function run() {
       const downloadedStat = await stat(downloaded);
       assert.equal(downloadedStat.size, artifact.size, "Browser-downloaded installer has the wrong size.");
       assert.equal(await digest(downloaded), artifact.sha256, "Browser-downloaded installer failed SHA-256 verification.");
+      if (handoff) {
+        await mkdir(dirname(handoff), { recursive: true });
+        await copyFile(downloaded, handoff, constants.COPYFILE_EXCL);
+      }
     }
 
     const receipt = {
@@ -118,6 +136,7 @@ async function run() {
       size: artifact.size,
       sha256: artifact.sha256,
       browser_downloaded: fullDownload,
+      artifact_handoff: handoff ? artifact.filename : null,
     };
     await page.screenshot({ path: resolve(output, `${artifact.platform}-${artifact.arch}.png`), fullPage: true });
     await writeFile(resolve(output, `${artifact.platform}-${artifact.arch}.json`), JSON.stringify(receipt, null, 2) + "\n");

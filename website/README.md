@@ -27,7 +27,8 @@ The published native preview remains **0.2.1** even though current source
 implements the Agent-led entry. A visible note beside downloads and the journey
 distinguishes these facts. Producing and verifying the newer native application
 belongs to the deployment-machine build/publication process; source changes
-never imply a new 0.3.0 Windows, Mac or Linux artifact exists.
+never imply that the current source version exists as a Windows, Mac or Linux
+download.
 
 ## Develop and verify
 
@@ -41,7 +42,8 @@ npm run test:browser
 ```
 
 `verify` is cross-platform: it builds under `/contextoctopus/`, runs focused Node
-tests, checks the unified entry, and checks shared brand tokens/mark. Browser
+tests, checks descriptor-generated edge routes and the unified entry, and checks
+shared brand tokens/mark. Browser
 tests use the **already installed** `desktop/node_modules/playwright`; no new
 browser framework is added. They start and stop their own local Vite servers.
 Screenshots are saved under `website/test-results/website/`.
@@ -72,8 +74,16 @@ artifact URLs fail closed. Evidence is written to
 native installation, signing, Gatekeeper/SmartScreen, or first launch; those
 remain native disposable-machine gates.
 The manual `OC public acquisition validation` workflow runs this gate for all
-three public targets. The cross-platform interactive-lab decision and complete
-human journey are recorded in
+three public targets. When
+`OC_PUBLIC_ACQUISITION_ARTIFACT_DIR` is explicitly set, the check also requires
+`OC_PUBLIC_ACQUISITION_FULL=1` and copies the already verified browser download
+into that clean handoff directory without overwriting a prior file. The separate
+`OC public native acquisition validation` workflow uses this mode on matching
+Windows x64, Mac x64 and Mac arm64 runners; native code independently rechecks
+the receipt and bytes before signature, install, packaged first-window and
+removal checks. This deterministic bridge is not a claim about visible browser
+chrome or OS security-dialog UX. The cross-platform interactive-lab decision
+and complete human journey are recorded in
 [`docs/research/oc-desktop-acquisition-test-lab-2026-11-07.md`](../docs/research/oc-desktop-acquisition-test-lab-2026-11-07.md).
 
 The public website does not declare an installable manifest. The existing
@@ -83,13 +93,14 @@ scripts/fonts are same-origin assets and no credentials enter a public bundle.
 
 ## Real download delivery
 
-`downloads/release.json` is the canonical desktop **download descriptor**.
-It pins the supplied 0.2.1 Windows x64, Mac Apple Silicon (arm64), and Mac Intel
-(x64) files, exact sizes, SHA-256, native MIME types, unsigned status, channel,
-and release notes. Do not edit `desktop/package.json` to publish a catalog.
+`downloads/release.json` is the canonical desktop **download descriptor**. It
+pins the supplied Windows x64, Mac Apple Silicon (arm64), and Mac Intel (x64)
+files, exact sizes, SHA-256, native MIME types, signing status, channel, and
+release notes. Do not edit `desktop/package.json` to publish a catalog.
 
-The current source is `bfec1891`. Windows is a newly built NSIS installer.
-Mac downloads are current-resource ZIP apps using the exact native payload
+The checked-in public descriptor remains the 0.2.1 preview while desktop source
+has advanced independently. Windows is a newly built NSIS preview installer.
+Mac preview downloads are current-resource ZIP apps using the exact native payload
 from successful two-architecture hardware acceptance run `42246580152`.
 Every Mach-O binary, runtime file, mode and link is checked unchanged, while
 the current ASAR, version, account origin and actual bundle URL registration
@@ -107,12 +118,12 @@ The same validated publication supplies:
 
 1. Server-rendered, usable-without-JavaScript download cards.
 2. `GET /downloads/catalog.json` (`no-store`).
-3. `GET` / `HEAD /downloads/oc/0.2.1/<filename>` with native Content-Type,
+3. `GET` / `HEAD` `/downloads/oc/<version>/<filename>` with native Content-Type,
    attachment filename, exact Content-Length, nosniff, immutable caching,
    digest ETag, Last-Modified, conditional requests, and single byte ranges
    (`206`; invalid/multi ranges return `416`).
 4. Build output at `dist/downloads/catalog.json` and
-   `dist/downloads/oc/0.2.1/<filename>`. `closeBundle` copies the real bytes,
+   `dist/downloads/oc/<version>/<filename>`. `closeBundle` copies the real bytes,
    verifies the staged copy again, then renames it. **Do not commit binaries.**
 
 Dev middleware serves verified source files. Preview middleware revalidates
@@ -127,8 +138,8 @@ authentication redirect. After replacing local artifacts, restart Vite.
   "schemaVersion": 1,
   "product": "OC",
   "version": "0.2.1",
-  "channel": "dev-preview",
-  "label": "DEV PREVIEW",
+  "channel": "dev-preview | release-candidate | stable",
+  "label": "DEV PREVIEW | RELEASE CANDIDATE | CURRENT RELEASE",
   "releaseNotes": ["human-readable release notes"],
   "artifacts": [{
     "platform": "windows | macos",
@@ -137,7 +148,7 @@ authentication redirect. After replacing local artifacts, restart Vite.
     "size": 123317233,
     "sha256": "64 lowercase hex characters",
     "contentType": "native file MIME type",
-    "signing": "unsigned",
+    "signing": "unsigned | authenticode | developer-id-notarized",
     "available": true,
     "url": "/downloads/oc/0.2.1/OC-0.2.1-win-x64.exe"
   }]
@@ -148,10 +159,23 @@ There are always exactly three entries, ordered Windows x64, Mac arm64, Mac
 x64. An unavailable entry has `available: false`, `url: null`, and
 `unavailableReason: "artifact-missing" | "artifact-invalid"`; expected metadata
 is retained and labeled as expected, not as a verified downloadable file.
-No local filesystem paths are disclosed. All three are **unsigned DEV PREVIEW,
-not stable**; macOS files are not notarized. The website explains OS warnings
-without recommending disabling system-wide protections. Safari's `Intel` user
-agent is **never** used to guess the Mac chip.
+No local filesystem paths are disclosed. A `dev-preview` must contain only
+`unsigned` artifacts. `release-candidate` and `stable` require Windows
+`authenticode` plus macOS `developer-id-notarized`; a stable version cannot be a
+prerelease SemVer. The homepage, cards, compatibility page and warnings are
+rendered from that same state, so a signed release cannot still be labeled as an
+unsigned preview. The checked-in 0.2.1 files remain an **unsigned DEV PREVIEW,
+not stable**. The website explains OS warnings without recommending disabling
+system-wide protections. Safari's `Intel` user agent is **never** used to guess
+the Mac chip.
+
+After changing the descriptor, regenerate the two exact Nginx whitelists and
+review the diff. CI and `verify` fail if either edge configuration is stale:
+
+```text
+npm run sync:download-routes
+npm run check:download-routes
+```
 
 ### Required publication vs. source-only CI
 
@@ -172,7 +196,7 @@ npm run preview
 ```
 
 `OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../desktop/dist`, relative to `website/`.
-No new installer is invented and no existing binary's preview identity changes.
+No new installer is invented and no existing binary's release identity changes.
 The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 
 ## Configuration and routes
@@ -201,19 +225,21 @@ the address to Home; and does not infer a Workspace from website login.
 No deploy, publication, remote membership change, or production command is
 performed by build or tests. Existing `operations/` rollback backups
 remain intact. Release output is entirely static; production needs no Node
-process. A static edge must map **same-origin** `/downloads/catalog.json` and
-`/downloads/oc/0.2.1/*` to `dist/downloads/`, returning actual native files with
-attachment/native MIME types, Content-Length/ranges, nosniff and immutable
-cache headers; the catalog must not be cached immutable. Missing download paths
-must return 404, never an SPA fallback, auth gateway, or proxy success.
+process. A static edge must map **same-origin** `/downloads/catalog.json` and the
+descriptor-generated `/downloads/oc/<version>/<filename>` whitelist to
+`dist/downloads/`, returning actual native files with attachment/native MIME
+types, Content-Length/ranges, nosniff and immutable cache headers; the catalog
+must not be cached immutable. Missing download paths must return 404, never an
+SPA fallback, auth gateway, or proxy success.
 
 The checked-in unified edge routes `/account` and `/desktop-auth` internally to
 the application document (preserving query), `/api/native-auth/*` through the
 existing Panel `/api/` proxy, legacy `/app` to `/account` (preserving query), and
 legacy `/start` to `/#downloads`. `/console` compatibility stays application-owned.
-Download routes are an exact static whitelist with a fail-closed unknown-file
-route, in both unified and disaster-recovery snippets. The static publisher now
-defaults to required-artifact mode. **No installer/publisher has been run.**
+Download routes are an exact descriptor-generated static whitelist with a
+fail-closed unknown-file route, in both unified and disaster-recovery snippets.
+The static publisher defaults to required-artifact mode. **No
+installer/publisher has been run.**
 Do not assume a website build edits a running edge. Preserve legacy query/hash
 claim continuity in the application; do not convert fragments into server query
 parameters. `contextoctopus://open` is an optional, user-clicked installed-app

@@ -13,6 +13,11 @@ on:
         required: true
         default: true
         type: boolean
+      allowed_hosts:
+        description: Comma-separated explicit acquisition host allowlist
+        required: true
+        default: contextoctopus.com,www.contextoctopus.com,oc.enjoyapier.cloud
+        type: string
 
 permissions:
   contents: read
@@ -47,6 +52,7 @@ jobs:
       - name: Start at the deployed first page and acquire the approved native artifact
         env:
           OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
           OC_PUBLIC_TARGET: ${{ matrix.target }}
           OC_PUBLIC_ACQUISITION_FULL: ${{ inputs.full_download && '1' || '0' }}
         run: npm --prefix website run test:public-acquisition

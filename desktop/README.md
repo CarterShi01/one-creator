@@ -18,7 +18,7 @@ Missing release metadata, Docker, authorization or execution prerequisites are
 errors/pending states, not success. A UI fixture is not a real machine admission.
 Native macOS CI configuration alone is not evidence that a Mac run has passed.
 Earlier native-baseline evidence links a successful Windows/Intel Mac/Apple
-Silicon run, including installer lifecycle tests. The current `0.4.0` workspace
+Silicon run, including installer lifecycle tests. The current `0.4.1` workspace
 record separately documents local Windows checks and remaining Mac release gates.
 
 - Establishing locally needs the existing signed Personal release. After the
@@ -311,3 +311,30 @@ The lifecycle job installs the real native artifact, launches the bundled app
 without a backend, replaces it with a different version, verifies retained data,
 checks refusal of unsafe removal, and removes only its own installation. Do not
 set the CI guard on a shared workstation to run system installer tests.
+
+### Public-download native acceptance
+
+The stricter release-candidate bridge starts at the deployed HTTPS website on
+the same native runner that will execute the artifact. The browser step requires
+an exact same-origin catalog and URL, performs a complete browser download, and
+checks size and SHA-256 before placing the single approved file in a clean handoff
+directory. The native step independently rechecks the receipt, bytes, target,
+release version and signing state before any execution.
+
+`npm run test:public-native` is guarded by `CI=true`,
+`OC_DESKTOP_LIFECYCLE_CI=ephemeral-only`, and
+`OC_PUBLIC_NATIVE_CI=ephemeral-only`. On Windows it verifies both installer and
+installed-executable Authenticode identities, installs with NSIS, launches the
+real first window, prepares removal, uninstalls, and checks scheme/data cleanup.
+On macOS it extracts the browser artifact, installs `OC.app` into `/Applications`,
+checks code signing, Gatekeeper and the stapled notarization ticket, launches the
+real first window, prepares removal, deletes the app, and checks data isolation.
+The source package version and public descriptor version must match.
+
+The manual `OC public native acquisition validation` workflow owns the three
+native lanes: `windows-2022` x64, `macos-15-intel` x64 and `macos-15` arm64.
+It is deterministic native evidence, not the human OS-security journey: it uses
+Chromium and unattended native operations, so it does not claim visible Edge or
+Safari chrome, NSIS/Finder interaction, SmartScreen/Gatekeeper prompts,
+permissions, accessibility, video, or upgrade UX. Those remain separate
+interactive release gates.

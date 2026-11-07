@@ -1,3 +1,5 @@
+import { signingPresentation } from "./release-contract.js";
+
 export function platformLabel(artifact) {
   if (artifact.platform === "windows") return "Windows x64";
   return artifact.arch === "arm64" ? "Mac Apple Silicon" : "Mac Intel";
@@ -20,6 +22,7 @@ function escapeHtml(value) {
 export function renderDownloads(catalog) {
   return catalog.artifacts.map((artifact) => {
     const label = platformLabel(artifact);
+    const signature = signingPresentation(artifact);
     const available = artifact.available === true && artifact.url ===
       `/downloads/oc/${catalog.version}/${artifact.filename}`;
     return `<article class="download-card" data-download-platform="${escapeHtml(artifact.platform)}">
@@ -28,10 +31,10 @@ export function renderDownloads(catalog) {
       ${available
         ? `<a class="button button-download" href="${escapeHtml(artifact.url)}" download="${escapeHtml(artifact.filename)}" data-native-download>Download for ${label}<span aria-hidden="true">↓</span></a>`
         : `<span class="download-unavailable" role="status">Download unavailable</span><p class="unavailable-detail">No verified installer is published for this platform.</p>`}
-      <p class="signing-status">Unsigned · DEV PREVIEW</p>
+      <p class="signing-status">${escapeHtml(signature.compact)} · ${escapeHtml(catalog.label)}</p>
       ${artifact.platform === "macos" && artifact.filename.endsWith(".zip") ? '<p class="signing-status">Unzip, then move OC.app to Applications.</p>' : ""}
       <details class="download-integrity"><summary>File details &amp; SHA-256</summary>
-        <dl><div><dt>File</dt><dd>${escapeHtml(artifact.filename)}</dd></div><div><dt>Size</dt><dd>${artifact.size.toLocaleString("en-US")} bytes</dd></div><div><dt>SHA-256${available ? "" : " (expected)"}</dt><dd><code>${escapeHtml(artifact.sha256)}</code></dd></div><div><dt>Signature</dt><dd>Unsigned. Not signed or notarized.</dd></div></dl>
+        <dl><div><dt>File</dt><dd>${escapeHtml(artifact.filename)}</dd></div><div><dt>Size</dt><dd>${artifact.size.toLocaleString("en-US")} bytes</dd></div><div><dt>SHA-256${available ? "" : " (expected)"}</dt><dd><code>${escapeHtml(artifact.sha256)}</code></dd></div><div><dt>Signature</dt><dd>${escapeHtml(signature.detail)}</dd></div></dl>
       </details>
     </article>`;
   }).join("\n");

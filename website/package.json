@@ -14,6 +14,8 @@
     "test:browser": "node scripts/test-browser.mjs",
     "test:edge": "node scripts/test-edge.mjs",
     "test:public-acquisition": "node scripts/test-public-acquisition.mjs",
+    "sync:download-routes": "node scripts/sync-download-edge.mjs --write",
+    "check:download-routes": "node scripts/sync-download-edge.mjs --check",
     "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
     "verify": "node scripts/verify.mjs"
   },

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import test from "node:test";
-import { expectedCatalog, publicOrigin, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
+import { artifactHandoffPath, expectedCatalog, publicOrigin, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
 
 const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 
@@ -30,4 +31,13 @@ test("public acquisition rejects unavailable, redirected, or changed catalog ent
     { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, url: "https://actions.example.test/private" }) },
     { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, sha256: "0".repeat(64) }) },
   ]) assert.throws(() => verifyCatalog(release, changed));
+});
+
+test("native handoff is explicit, full-download-only and pinned to the artifact filename", () => {
+  const artifact = targetArtifact(release, "windows:x64");
+  const directory = resolve("oc-native-handoff");
+  assert.equal(artifactHandoffPath(directory, artifact, true), join(directory, artifact.filename));
+  assert.equal(artifactHandoffPath("", artifact, false), null);
+  assert.throws(() => artifactHandoffPath(directory, artifact, false), /FULL=1/);
+  assert.throws(() => artifactHandoffPath(directory, { ...artifact, filename: "../escape.exe" }, true));
 });
