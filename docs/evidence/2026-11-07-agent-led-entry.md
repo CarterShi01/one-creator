@@ -2,6 +2,10 @@
 
 Date: 2026-11-07.
 
+Code delivered to remote `master` at `3c7be2f9`; local/remote divergence was
+verified as zero. Deployment and target-machine rollout are intentionally left
+to the deployment operator.
+
 Design: [final three-step contract](../briefs/oc-agent-led-entry-design.md).
 Delivery: [implementation and deployment checklist](../briefs/oc-agent-led-entry-implementation.md).
 
