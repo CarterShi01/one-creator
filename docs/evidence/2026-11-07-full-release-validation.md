@@ -62,11 +62,11 @@ product and deployment boundaries:
 | Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
 | Public website unit, build, browser and edge checks | Passed after the fixes below; 29 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, signed candidate assembly/sealing/staging plan and transactional remote install, missing artifact, ranges and fail-closed production/recovery/staging routes |
-| Native Node contracts | Passed: 36/36 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing and browser-to-native handoff contracts |
+| Native Node contracts | Passed: 38/38 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing, sealed candidate identity and browser-to-native handoff contracts |
 | Personal candidate trust verifier | Passed: 2/2 focused Python contracts; clean direct entry resolves repository modules | Exact signed Personal release/version receipt and fail-closed signature/version behavior |
 | Signed desktop candidate producer | Implemented and source/contract-validated; native signed run still pending | One preflight plus Windows x64, Mac x64 and Mac arm64 signed/notarized bytes feed one derived publishable website bundle without deployment |
 | Artifact-first staging bridge | Implemented and source/contract-validated; host run still pending | Closed manifest binds every deployable publication byte to source/run/version; protected staging refuses known production targets and requires three complete browser downloads |
-| Public-download native bridge | Implemented and source-validated; native run still pending | Browser bytes are independently verified before signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
+| Public-download native bridge | Implemented and source-validated; native run still pending | Exact candidate run/source/version/descriptor is reverified before browser bytes feed signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
 | Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
 | Browser client UI contract | 91/92 in the 25.8-minute serial run; the one mobile execution deep link passed alone in 22.7 seconds | Full desktop/mobile product surface regression; first timeout remains a cold-start margin warning |
@@ -139,8 +139,11 @@ current candidate.
     on each matching OS, hands off exactly one verified file, independently
     checks the receipt/version/hash/signing state, and exercises signature,
     native install, real packaged first window, data-preserving removal and
-    structured evidence. It remains unexecuted while Actions capacity and a
-    version-coherent signed public candidate are absent.
+    structured evidence. It now verifies that the supplied run is the successful
+    signed-candidate workflow on the same master SHA, consumes its sealed
+    descriptor instead of the repository's older preview descriptor, and records
+    source/run/version/digest identity. It remains unexecuted while Actions
+    capacity and a version-coherent signed public candidate are absent.
 11. No production workflow connected signed Windows and notarized dual-architecture
     Mac builds to one byte-derived website candidate. In addition, the embedded
     Cosign digest described upstream bytes even though platform signing can change

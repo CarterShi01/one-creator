@@ -18,6 +18,7 @@ on:
       - ".github/workflows/desktop-validate.yml"
       - ".github/workflows/desktop-release-candidate.yml"
       - ".github/workflows/desktop-release-stage.yml"
+      - ".github/workflows/public-native-acquisition-validate.yml"
   workflow_dispatch:
 
 permissions:

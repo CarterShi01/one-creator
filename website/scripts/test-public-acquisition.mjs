@@ -4,7 +4,7 @@ import { constants, createReadStream } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateReleaseDescriptor } from "../src/release-contract.js";
 
@@ -42,12 +42,13 @@ export function expectedCatalog(release) {
 
 export async function releaseDescriptorPath(value) {
   const path = value ? resolve(value) : resolve(root, "downloads", "release.json");
-  if (value) assert.equal(value, path, "Explicit public-acquisition descriptor path must be absolute and normalized.");
+  if (value) assert(isAbsolute(value) && !value.split(/[\\/]/).some((segment) => segment === "." || segment === ".."),
+    "Explicit public-acquisition descriptor path must be absolute and normalized.");
   const details = await lstat(path);
   assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size <= 1024 * 1024,
     "Public-acquisition descriptor must be one bounded owned regular file.");
   const canonical = await realpath(path);
-  if (value) assert.equal(canonical, path, "Public-acquisition descriptor path cannot traverse a linked directory.");
+  if (value) assert.equal(relative(path, canonical), "", "Public-acquisition descriptor path cannot traverse a linked directory.");
   return canonical;
 }
 

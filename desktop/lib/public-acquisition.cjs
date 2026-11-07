@@ -32,6 +32,25 @@ function assertVersionCoherent(releaseVersion, sourceVersion) {
     `Public release ${releaseVersion} differs from desktop source ${sourceVersion}; build a version-coherent candidate.`);
 }
 
+function releaseDescriptorFile(value, fallback) {
+  const file = path.resolve(value || fallback);
+  if (value) assert(path.isAbsolute(value) && !value.split(/[\\/]/).some((segment) => segment === "." || segment === ".."),
+    "Explicit native release descriptor path must be absolute and normalized.");
+  const details = fs.lstatSync(file);
+  assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size > 0 && details.size <= 1024 * 1024,
+    "Native release descriptor must be one bounded owned regular file.");
+  const canonical = fs.realpathSync.native(file);
+  if (value) assert.equal(path.relative(file, canonical), "", "Native release descriptor path cannot traverse a linked directory.");
+  return canonical;
+}
+
+function candidateCoordinates({ sourceSha, runId, version }, releaseVersion) {
+  assert(/^[a-f0-9]{40}$/.test(sourceSha), "Candidate source SHA must contain 40 lowercase hexadecimal characters.");
+  assert(/^[1-9][0-9]*$/.test(String(runId)), "Candidate workflow run ID must be a positive integer.");
+  assert.equal(version, releaseVersion, "Candidate input version differs from the sealed release descriptor.");
+  return { source_sha: sourceSha, workflow_run_id: String(runId), version };
+}
+
 function verifyAcquiredArtifact({ release, receipt, artifactDirectory, platform = process.platform,
   arch = process.arch, requireSigned = true }) {
   const target = nativeTarget(platform, arch);
@@ -39,7 +58,7 @@ function verifyAcquiredArtifact({ release, receipt, artifactDirectory, platform 
   assert(artifact, `Release ${release.version} does not contain ${target}.`);
   assert.equal(receipt.schema, "oc.public-acquisition/1", "Unknown public-acquisition receipt schema.");
   assert.equal(receipt.target, target, "Browser receipt target differs from this native runner.");
-  assert.equal(receipt.release, release.version, "Browser receipt release differs from the checked-in descriptor.");
+  assert.equal(receipt.release, release.version, "Browser receipt release differs from the sealed release descriptor.");
   assert.equal(receipt.filename, artifact.filename, "Browser receipt filename differs from the release descriptor.");
   assert.equal(receipt.size, artifact.size, "Browser receipt size differs from the release descriptor.");
   assert.equal(receipt.sha256, artifact.sha256, "Browser receipt digest differs from the release descriptor.");
@@ -70,4 +89,4 @@ function verifyAcquiredArtifact({ release, receipt, artifactDirectory, platform 
   return { target, artifact, file };
 }
 
-module.exports = { assertVersionCoherent, digest, nativeTarget, verifyAcquiredArtifact };
+module.exports = { assertVersionCoherent, candidateCoordinates, digest, nativeTarget, releaseDescriptorFile, verifyAcquiredArtifact };

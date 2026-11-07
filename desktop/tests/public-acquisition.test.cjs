@@ -6,7 +6,9 @@ const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { assertVersionCoherent, nativeTarget, verifyAcquiredArtifact } = require("../lib/public-acquisition.cjs");
+const {
+  assertVersionCoherent, candidateCoordinates, nativeTarget, releaseDescriptorFile, verifyAcquiredArtifact,
+} = require("../lib/public-acquisition.cjs");
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-public-native-contract-"));
@@ -35,6 +37,35 @@ test("native target rejects platform substitution", () => {
 test("public native acceptance rejects a source/descriptor version split", () => {
   assert.doesNotThrow(() => assertVersionCoherent("1.0.0-rc.1", "1.0.0-rc.1"));
   assert.throws(() => assertVersionCoherent("0.2.1", "0.4.1"), /version-coherent candidate/);
+});
+
+test("public native acceptance binds one explicit candidate descriptor and workflow identity", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-public-native-descriptor-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const descriptor = path.join(root, "release.json");
+  fs.writeFileSync(descriptor, "{}\n");
+  assert.equal(releaseDescriptorFile(descriptor), fs.realpathSync.native(descriptor));
+  assert.throws(() => releaseDescriptorFile(path.relative(process.cwd(), descriptor)), /absolute and normalized/);
+  assert.throws(() => releaseDescriptorFile(`${root}${path.sep}child${path.sep}..${path.sep}release.json`), /normalized/);
+  fs.writeFileSync(path.join(root, "oversized.json"), Buffer.alloc(1024 * 1024 + 1));
+  assert.throws(() => releaseDescriptorFile(path.join(root, "oversized.json")), /bounded/);
+  assert.deepEqual(candidateCoordinates({ sourceSha: "a".repeat(40), runId: "123", version: "1.2.3" }, "1.2.3"),
+    { source_sha: "a".repeat(40), workflow_run_id: "123", version: "1.2.3" });
+  assert.throws(() => candidateCoordinates({ sourceSha: "bad", runId: "123", version: "1.2.3" }, "1.2.3"), /source SHA/);
+  assert.throws(() => candidateCoordinates({ sourceSha: "a".repeat(40), runId: "0", version: "1.2.3" }, "1.2.3"), /run ID/);
+  assert.throws(() => candidateCoordinates({ sourceSha: "a".repeat(40), runId: "123", version: "1.2.4" }, "1.2.3"), /version/);
+});
+
+test("native workflow consumes the same sealed candidate instead of the checked-in preview descriptor", () => {
+  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows",
+    "public-native-acquisition-validate.yml"), "utf8");
+  assert.match(workflow, /getWorkflowRun/);
+  assert.match(workflow, /run-id: \$\{\{ inputs\.candidate_run_id \}\}/);
+  assert.match(workflow, /npm --prefix website run verify:release-candidate/);
+  assert.match(workflow, /OC_PUBLIC_RELEASE_DESCRIPTOR: \$\{\{ github\.workspace \}\}\/candidate\/downloads\/release\.json/g);
+  assert.match(workflow, /OC_PUBLIC_CANDIDATE_SOURCE_SHA/);
+  assert.match(workflow, /OC_PUBLIC_CANDIDATE_RUN_ID/);
+  assert.match(workflow, /OC_PUBLIC_CANDIDATE_VERSION/);
 });
 
 test("native side independently verifies the browser receipt and clean artifact directory", (t) => {

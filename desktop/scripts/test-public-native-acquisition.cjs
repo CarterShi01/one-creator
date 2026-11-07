@@ -3,7 +3,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { assertVersionCoherent, nativeTarget, verifyAcquiredArtifact } = require("../lib/public-acquisition.cjs");
+const {
+  assertVersionCoherent, candidateCoordinates, digest, nativeTarget, releaseDescriptorFile, verifyAcquiredArtifact,
+} = require("../lib/public-acquisition.cjs");
 
 const desktop = path.resolve(__dirname, "..");
 const repository = path.resolve(desktop, "..");
@@ -29,16 +31,22 @@ async function main() {
   const nativeOutput = path.resolve(process.env.OC_PUBLIC_NATIVE_OUTPUT || path.join(desktop, "test-results", "public-native"));
   fs.mkdirSync(nativeOutput, { recursive: true });
   const [platform, arch] = target.split(":");
+  const descriptor = releaseDescriptorFile(required("OC_PUBLIC_RELEASE_DESCRIPTOR"));
+  const release = JSON.parse(fs.readFileSync(descriptor, "utf8"));
+  const candidate = candidateCoordinates({
+    sourceSha: required("OC_PUBLIC_CANDIDATE_SOURCE_SHA"),
+    runId: required("OC_PUBLIC_CANDIDATE_RUN_ID"),
+    version: required("OC_PUBLIC_CANDIDATE_VERSION"),
+  }, release.version);
   const output = path.join(nativeOutput, `${platform}-${arch}.json`);
   if (fs.existsSync(output)) throw new Error(`Refusing to overwrite prior native evidence: ${output}`);
   const evidence = {
     schema: "oc.public-native-acquisition/1",
     observed_at: new Date().toISOString(), target,
     source_version: require(path.join(desktop, "package.json")).version,
-    require_signed: requireSigned, status: "failed",
+    require_signed: requireSigned, candidate: { ...candidate, descriptor_sha256: digest(descriptor) }, status: "failed",
   };
   try {
-    const release = JSON.parse(fs.readFileSync(path.join(repository, "website", "downloads", "release.json"), "utf8"));
     const contract = await import(pathToFileURL(path.join(repository, "website", "src", "release-contract.js")));
     contract.validateReleaseDescriptor(release);
     assertVersionCoherent(release.version, evidence.source_version);

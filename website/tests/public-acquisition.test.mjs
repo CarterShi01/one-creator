@@ -49,6 +49,7 @@ test("staging acquisition can consume only an explicit bounded regular descripto
   const descriptor = join(root, "release.json");
   await writeFile(descriptor, JSON.stringify(release));
   assert.equal(await releaseDescriptorPath(descriptor), descriptor);
+  await assert.rejects(() => releaseDescriptorPath(`${root}/child/../release.json`), /normalized/);
   await assert.rejects(() => releaseDescriptorPath(join(root, "../release.json")));
   const linked = join(root, "linked.json");
   await symlink(descriptor, linked);

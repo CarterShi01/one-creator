@@ -86,8 +86,11 @@ production Nginx sudo capability.
    download/hash Windows x64, Mac Intel and Mac Apple Silicon artifacts against
    the sealed candidate descriptor. A catalog, redirect, header, range, link,
    size or SHA mismatch fails the workflow.
-7. Run `OC public native acquisition validation` against the same staging origin
-   to execute unattended signature/install/first-window/removal checks.
+7. Run `OC public native acquisition validation` with the same candidate run ID,
+   source SHA, version, candidate canonical origin, staging origin and acquisition
+   allowlist, plus confirmation `RUN-PUBLIC-NATIVE`. Its unprivileged preflight
+   and every native runner reverify the candidate artifact before executing the
+   browser-downloaded bytes through signature/install/first-window/removal checks.
 8. Only then allocate the interactive Windows 11, Intel Mac and Apple Silicon
    Mac lanes described in the acquisition-lab document.
 

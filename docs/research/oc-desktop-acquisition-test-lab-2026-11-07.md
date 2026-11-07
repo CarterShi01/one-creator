@@ -142,21 +142,27 @@ staging hostname, certificate, host directories, GitHub Environment or SSH
 authority has been provisioned.
 
 `website/scripts/test-public-acquisition.mjs` now makes the deployed first page
-and actual browser download a release truth source. It compares production with
-the checked-in `website/downloads/release.json`, rejects login/redirect/HTML
-fallback behavior and can hash the complete browser-downloaded file. The manual
-`OC public acquisition validation` workflow runs all three public artifacts.
+and actual browser download a release truth source. The general public check
+compares production with checked-in `website/downloads/release.json`; candidate
+staging/native lanes instead use the bounded descriptor from the named sealed
+candidate artifact. Both reject login/redirect/HTML fallback behavior and can
+hash the complete browser-downloaded file. The manual `OC public acquisition
+validation` workflow runs all three checked-in public artifacts.
 
 The `OC public native acquisition validation` workflow closes the deterministic
-browser-to-native gap on the three matching native runner architectures. The
-browser download is handed off as one exact file; native code independently
-rechecks the receipt, target, version, directory contents, size, SHA-256 and
-signed release state. Windows then verifies Authenticode on both installer and
-installed executable and exercises NSIS install, first window and uninstall.
+browser-to-native gap on the three matching native runner architectures. An
+unprivileged preflight proves the candidate run is the successful producer on
+the same master SHA and rehashes its sealed publication; every native lane does
+the same before execution. The browser download is handed off as one exact file;
+native code independently rechecks the receipt, target, version, directory
+contents, size, SHA-256 and signed release state. Windows then verifies
+Authenticode on both installer and installed executable and exercises NSIS
+install, first window and uninstall.
 macOS installs the extracted app in `/Applications`, verifies Developer ID,
 Gatekeeper and the stapled notarization ticket, exercises the first window, then
 removes the app while preserving isolated product data. Every lane refuses a
-non-disposable profile and writes a structured pass/failure receipt.
+non-disposable profile and writes a structured pass/failure receipt containing
+the candidate source SHA, workflow run ID, version and descriptor digest.
 
 The Linux public gate still never executes a remote binary. The native bridge
 uses Chromium and unattended installation; it does not observe visible Edge or

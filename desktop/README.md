@@ -355,7 +355,10 @@ release version and signing state before any execution.
 
 `npm run test:public-native` is guarded by `CI=true`,
 `OC_DESKTOP_LIFECYCLE_CI=ephemeral-only`, and
-`OC_PUBLIC_NATIVE_CI=ephemeral-only`. On Windows it verifies both installer and
+`OC_PUBLIC_NATIVE_CI=ephemeral-only`. It additionally requires the exact
+candidate source SHA, workflow run ID, version and an explicit bounded descriptor
+from that sealed candidate artifact; it does not substitute the repository's
+older preview descriptor. On Windows it verifies both installer and
 installed-executable Authenticode identities, installs with NSIS, launches the
 real first window, prepares removal, uninstalls, and checks scheme/data cleanup.
 On macOS it extracts the browser artifact, installs `OC.app` into `/Applications`,
@@ -363,8 +366,12 @@ checks code signing, Gatekeeper and the stapled notarization ticket, launches th
 real first window, prepares removal, deletes the app, and checks data isolation.
 The source package version and public descriptor version must match.
 
-The manual `OC public native acquisition validation` workflow owns the three
-native lanes: `windows-2022` x64, `macos-15-intel` x64 and `macos-15` arm64.
+The manual `OC public native acquisition validation` workflow first verifies the
+named candidate run came from the successful signed-candidate workflow on the
+same master SHA, then independently rehashes that publication before allocating
+the three native lanes: `windows-2022` x64, `macos-15-intel` x64 and `macos-15`
+arm64. Each lane reverifies the candidate and writes its source/run/version plus
+descriptor digest into native evidence.
 It is deterministic native evidence, not the human OS-security journey: it uses
 Chromium and unattended native operations, so it does not claim visible Edge or
 Safari chrome, NSIS/Finder interaction, SmartScreen/Gatekeeper prompts,
