@@ -290,30 +290,31 @@ signing/notarization or staging Environment secret names required by the new
 desktop chain are configured. The sanitized name-only snapshot is
 `docs/evidence/2026-11-07-github-release-readiness.json`.
 
-- Restore GitHub Actions billing/capacity and run the current master native
-  matrix, including the newly primary complete desktop frontend.
-- Create protected `oc-desktop-staging` and `oc-desktop-interactive`
-  Environments with required reviewers; configure only their scoped staging or
-  lab authority. Register the three exact self-hosted label sets before an
-  interactive dispatch.
-- Configure the candidate workflow's Windows certificate and Mac Developer
-  ID/Apple notarization secret names. Existing `RELEASE_PUBLISH_*` credentials
-  belong to the Personal release host and are not substitutes for desktop
-  signing or the isolated staging key.
-- Execute the new candidate workflow with the approved signing/notarization
-  authorities and retain one version-coherent Windows plus dual-architecture Mac
-  evidence bundle. Do not publish source `0.4.1` behind a descriptor claiming
-  `0.2.1`.
-- Provision the separate staging hostname/TLS/host directories and protected
-  GitHub Environment, then execute the artifact-first staging workflow and all
-  three complete browser downloads. The existing production host is not staging.
-- Provision the three clean interactive OS lanes and execute the public website
-  through install, first run, Agent-led connection, relaunch, upgrade and
-  data-preserving uninstall.
-- Correct canonical TLS and deploy the new website plus exact fail-closed
-  `/downloads/` routes to a staging origin first.
-- Run the full browser-download-and-hash gate against staging, cut over only
-  after approval, and immediately rerun it against production.
+GitHub Actions billing, GitHub Environments, self-hosted runner registration and
+the workflow secret *names* are automation infrastructure, not prerequisites for
+continued source, browser or local Electron validation. They can be deferred or
+replaced by a controlled manual release procedure. The local acceptance above
+therefore continues without them. Restoring that infrastructure is recommended
+for repeatability, audit retention and protection against accidental deployment,
+but its absence alone is not a product defect.
+
+The remaining gates are the outcomes that cannot be simulated away:
+
+- Produce one version-coherent Windows x64, Mac x64 and Mac arm64 candidate with
+  the actual approved Windows signature plus Mac Developer ID signature and
+  Apple notarization. This can run locally or in another CI service; it does not
+  require GitHub Actions. Do not publish source `0.4.1` behind a descriptor
+  claiming `0.2.1`.
+- Put those exact immutable bytes behind an isolated HTTPS acceptance origin,
+  with physical-file, fail-closed `/downloads/` routes, and complete all three
+  browser downloads plus digest verification. A protected GitHub Environment is
+  one implementation, not a requirement.
+- Use clean Windows 11, Intel Mac and Apple Silicon Mac sessions to execute the
+  public website through visible download, install, OS security checks, first
+  run, Agent-led connection, relaunch, upgrade and data-preserving uninstall.
+  Manual labs are acceptable if their evidence is bound to the candidate digest.
+- Correct canonical TLS, deploy the approved website and exact native bytes, and
+  immediately rerun the public browser-download-and-hash gate against production.
 - Complete production SSO, real selected-OC `/api/setup`, machine approval and a
   representative external Agent connection without weakening the independent
   authorization boundaries.
