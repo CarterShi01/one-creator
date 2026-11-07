@@ -1,0 +1,46 @@
+{
+  "schema": "oc.github-release-readiness/1",
+  "observed_at": "2026-11-07T20:51:46+08:00",
+  "repository": "CarterShi01/one-creator",
+  "actions": {
+    "latest_master_sha": "7389247b2820d557e3424a4d7b14257be0a1f54c",
+    "latest_jobs_started_steps": false,
+    "latest_job_step_count": 0,
+    "account_capacity_ready": false
+  },
+  "environments": {
+    "configured": [],
+    "required_missing": [
+      "oc-desktop-staging",
+      "oc-desktop-interactive"
+    ]
+  },
+  "self_hosted_runners": {
+    "count": 0,
+    "required_missing_label_sets": [
+      ["self-hosted", "oc-ui", "windows-11", "x64"],
+      ["self-hosted", "oc-ui", "macos", "x64"],
+      ["self-hosted", "oc-ui", "macos", "arm64"]
+    ]
+  },
+  "repository_action_secret_names": {
+    "configured": [
+      "RELEASE_PUBLISH_KNOWN_HOSTS",
+      "RELEASE_PUBLISH_SSH_PRIVATE_KEY"
+    ],
+    "desktop_candidate_required_missing": [
+      "OC_WINDOWS_CSC_LINK",
+      "OC_WINDOWS_CSC_KEY_PASSWORD",
+      "OC_MAC_CSC_LINK",
+      "OC_MAC_CSC_KEY_PASSWORD",
+      "OC_APPLE_ID",
+      "OC_APPLE_APP_SPECIFIC_PASSWORD",
+      "OC_APPLE_TEAM_ID"
+    ],
+    "staging_environment_required_missing": [
+      "OC_STAGING_SSH_PRIVATE_KEY",
+      "OC_STAGING_SSH_KNOWN_HOSTS"
+    ]
+  },
+  "ready": false
+}

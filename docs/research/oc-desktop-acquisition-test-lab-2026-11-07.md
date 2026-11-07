@@ -202,6 +202,12 @@ that a template is a passed journey.
   the account billing/spending state. The latest `master` native matrix has not
   executed; adding the `master` trigger or candidate producer does not manufacture
   signed/notarized evidence.
+- The repository currently has no protected Environments and no self-hosted
+  runners. Its repository-level Actions secret names contain only the existing
+  Personal release-host SSH pair, not the Authenticode, Developer ID/notarization
+  or isolated staging credentials referenced by the desktop workflows. Billing,
+  signing authority, scoped Environments and all three lab registrations are
+  separate prerequisites; restoring only one will not make the release runnable.
 - The Windows desktop reachable during this audit is an interactive x64 RDP
   session, but it is Windows Server 2022 Datacenter (`ProductType=3`), has an
   already populated shared desktop and lacks `winapp`. It correctly fails the

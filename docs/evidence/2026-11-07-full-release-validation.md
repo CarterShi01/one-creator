@@ -273,8 +273,24 @@ Edge/Safari, SmartScreen/Gatekeeper prompts, accessibility or human wording.
 
 ## Remaining release gates
 
+The repository-side infrastructure inventory was also read through GitHub at
+20:51 China Standard Time. It currently has zero Environments and zero
+self-hosted runners. The only repository Actions secrets are the existing
+Personal release-host SSH pair; none of the Windows signing, Mac
+signing/notarization or staging Environment secret names required by the new
+desktop chain are configured. The sanitized name-only snapshot is
+`docs/evidence/2026-11-07-github-release-readiness.json`.
+
 - Restore GitHub Actions billing/capacity and run the current master native
   matrix, including the newly primary complete desktop frontend.
+- Create protected `oc-desktop-staging` and `oc-desktop-interactive`
+  Environments with required reviewers; configure only their scoped staging or
+  lab authority. Register the three exact self-hosted label sets before an
+  interactive dispatch.
+- Configure the candidate workflow's Windows certificate and Mac Developer
+  ID/Apple notarization secret names. Existing `RELEASE_PUBLISH_*` credentials
+  belong to the Personal release host and are not substitutes for desktop
+  signing or the isolated staging key.
 - Execute the new candidate workflow with the approved signing/notarization
   authorities and retain one version-coherent Windows plus dual-architecture Mac
   evidence bundle. Do not publish source `0.4.1` behind a descriptor claiming
