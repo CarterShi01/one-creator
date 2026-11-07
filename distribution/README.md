@@ -63,6 +63,15 @@ generator 只引用 Distribution/adapter 数据，不导入桌面或业务模块
 Account owner 单独提供认证身份。默认软件 unavailable；调用者只有在**支持 enroll 的 Client
 发布已批准并真实可取**时才传 release_available/version，不从现有桌面预览二进制推算。
 
+同一合同现在还投影 `capability_tiers` 与 `entry_targets`。它们来自
+`hands/adapters/entrypoints.json` 的数据目录，用来区分：只做 MCP 的 `connected`、另有
+OC → Provider 提醒但不控制 Session 的 `notified`、以及真正通过 Session Provider 受控的
+`managed`。该目录不等于 `hands/adapters/agents.json` 的 executable adapter；WorkBuddy、
+千问办公、Grok/Grok Bot、百度搭子不会因为能连接或收通知而进入 `oc agent`/Host 安装分支。
+供应商通知实现位于可删除的 `integrations/agent_adapters/`，默认 Distribution 与产品镜像不
+携带其 secret 或代码依赖。详细决策见
+[`docs/research/oc-agent-three-tier-adapter-architecture-2026-11-07.md`](../docs/research/oc-agent-three-tier-adapter-architecture-2026-11-07.md)。
+
 Agent 的 Client 管理凭据请求 Account 窄面 `GET /v1/account/enrollment-metadata`；机器目录和 Provider
 地址不能来自桌面配置、用户 Cookie、环境中的人类 Token，或通过 OC 地址推算。该 DTO 的
 返回 direct DTO 必须为：

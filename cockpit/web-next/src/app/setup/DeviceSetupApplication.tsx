@@ -30,7 +30,7 @@ function SetupInstructions() {
     retry: false,
   });
   const contract = setup.data;
-  const instruction = contract ? `请先读取 ${contract.contract_url} 的机器可读安装合同，并核对 OC 地址 ${contract.oc_origin}。识别你自己的操作系统、当前 Agent 和已有安装，在你所在的机器上执行已验证的 OC 接入安装器；不要让 OC 桌面发现或安装 Agent。先说明 MCP 授权范围，只有我另行明确同意才启用 Provider Host；否则使用 --mcp-only。使用浏览器 /link 的一次性设备授权，不索取或传递我的密码、登录凭据或工作负载令牌。软件或 Provider 不可用时明确报告，不编造成功。完成后说明新 Session 的生效方式和原生 IDE 自动捕获限制。` : "";
+  const instruction = contract ? `请先读取 ${contract.contract_url} 的机器可读安装合同，并核对 OC 地址 ${contract.oc_origin}。识别你自己的产品、操作系统和已有安装：若匹配 entry_targets，先按模板完成 MCP OAuth，再严格按 default_install_tier 决定是否引导我另行授权通知 Adapter；connected 或 conditional 不得自行升级，办公产品不得安装 Provider Host。若属于本机 executable Agent，再执行已验证的 OC Client 安装器；只有我明确同意才使用 --managed --confirmed，否则使用 --mcp-only。不要让 OC 桌面发现或安装 Agent，不索取或传递我的密码、登录凭据、工作负载令牌或供应商 secret。软件或 Provider 不可用时明确报告，不编造成功。完成后分别说明 MCP、通知和 Session 管控三项的真实状态。` : "";
   const copy = async () => {
     try { await navigator.clipboard.writeText(instruction); setCopied(true); setCopyFailure(""); }
     catch { setCopyFailure("浏览器未允许自动复制，请手动选择指令复制。"); }
@@ -66,6 +66,8 @@ function SetupInstructions() {
         </details>
         <section aria-labelledby="setup-sessions"><h2 id="setup-sessions">下一次 Session 的能力边界</h2>
           <p>MCP 配置生效可能需要新建 Agent Session。MCP 已连接、Host 在线，不等于原生 IDE / CLI 的新对话已自动纳管。</p>
+          {contract.entry_targets?.length ? <><p>桌面 Agent 按三档接入：connected 只连接 MCP；notified 可接收 OC 提醒但不受控；managed 才允许 OC 管理声明的 Session。</p>
+            <ul>{contract.entry_targets.map((target) => <li key={target.id}>{target.label}：默认 {target.default_install_tier}；通知为 {target.notification.state === "supported" ? target.notification.mode : target.notification.state === "conditional" ? `${target.notification.mode}（条件式）` : "不支持"}；Session 管控{target.management.state === "supported" ? "支持" : "不支持"}。</li>)}</ul></> : null}
           <ul>{contract.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
           <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：MCP 支持；{agent.managed_entry ? `受控启动入口 ${agent.managed_entry}` : "无受控启动入口"}；原生日常 Session 自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
         </section>

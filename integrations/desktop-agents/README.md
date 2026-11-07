@@ -1,6 +1,6 @@
 # External desktop Agent → One Creator
 
-这些文件是 OC Core 之外的接入样例。四类客户端共享同一个端点：
+这些文件是 OC Core 之外的接入样例。外部客户端共享同一个 MCP 端点：
 
 ```text
 https://<your-oc-origin>/mcp
@@ -25,3 +25,46 @@ https://<your-oc-origin>/mcp
 - 百度搭子：自定义 MCP 选择 Streamable HTTP 并填 `/mcp`；OAuth 可用时不要额外填写静态 Authorization header。桌面定时任务是否执行取决于搭子在线，不构成 OC 的常驻执行保证。
 
 Muse 暂不在此目录和本阶段支持范围内。
+
+## 三档能力与安装决策
+
+`hands/adapters/entrypoints.json` 是机器可读目录，`GET /api/setup` 会把它投影为
+`capability_tiers` 与 `entry_targets`。安装器和 Agent 必须按目标选择，不得用 MCP
+连接推断通知或会话控制：
+
+- `connected`：只安装/授权 MCP。Grok 和千问办公默认停在这一档。
+- `notified`：在 MCP 之外再授权一个 OC → Provider 的通知 Adapter。WorkBuddy、
+  Grok Bot、百度搭子可选这一档；通知只提示 Agent 回到 OC MCP 读取 durable
+  Message，不携带业务详情，也不等于任务完成。
+- `managed`：只有声明的 Session Provider Adapter 才可进入。当前桌面办公产品均不
+  属于这一档；Omnigent 的可执行 Agent Adapter 是另一份独立目录。
+
+千问办公的 Hook 只能在 `SessionStart` 或 `UserPromptSubmit` 时返回
+`additionalContext`，所以目录把通知标成 `conditional`，默认安装仍是
+`connected`。没有单独授权并部署 Hook bridge 时，不得显示为 notified。
+
+## 可选通知 Adapter
+
+供应商 HTTP 代码位于 `integrations/agent_adapters/`，不进入默认 OC 产品镜像。
+Core 只包含 provider-neutral event、route 与 plugin port；没有下面两个环境变量时
+不会导入任何供应商模块：
+
+```text
+OC_AGENT_NOTIFICATION_PLUGIN=integrations.agent_adapters:routes_from_file
+OC_AGENT_NOTIFICATION_ROUTES=/absolute/path/to/notification-routes.json
+```
+
+先复制 `notification-routes.json.example` 到部署私有目录，再替换 principal、endpoint
+与 Session id。文件只能写 `credential_env`，不得写 token/key/secret；真实凭据由部署
+密钥环境提供。默认 Personal 镜像没有该可选包，启用时应使用单独审核的扩展镜像或挂载
+包，删除扩展后 Core 仍可独立运行。
+
+已实现的 Adapter：
+
+- `workbuddy`：调用本地助理消息 API，成功只记 `provider-accepted`；
+- `grok-bot`：按 Standard Webhooks 对原始 JSON 签名并触发 Routine；HTTP 200 只表示启动；
+- `du-mate`：向事先声明的专用 Session 发送 `user.message` event；不接管该 Session；
+- `qwen-work`：只提供 Hook 响应渲染器，不作为主动外发 route。
+
+Agent 收到提醒后必须通过既有 `get-message`、`mark-message-read`、`snooze-message`、
+`acknowledge-message` MCP 工具读取并处置；Provider 回执不改变 Message 生命周期。

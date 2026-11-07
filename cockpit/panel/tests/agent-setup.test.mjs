@@ -14,6 +14,17 @@ function contract(available = true) {
       version: available ? "1.2.3" : null, verification: "signed_or_pinned_release",
       reason: available ? null : "release_missing" },
     provider: { state: "unavailable", server_url: null },
+    capability_tiers: [
+      { id: "connected", rank: 1, meaning: "MCP only" },
+      { id: "notified", rank: 2, meaning: "MCP and notification" },
+      { id: "managed", rank: 3, meaning: "Declared Session control" },
+    ],
+    entry_targets: [{ id: "workbuddy", label: "WorkBuddy", default_install_tier: "notified",
+      available_tiers: ["connected", "notified"],
+      connection: { state: "supported", mode: "mcp-oauth", template: "integrations/desktop-agents/workbuddy.mcp.json.example" },
+      notification: { state: "supported", mode: "provider-message", adapter: "workbuddy-local-assistant",
+        delivery_semantics: "provider-accepted", requires: ["user.localassistant.invokable"] },
+      management: { state: "unsupported", reason: "no-session-control-contract" } }],
     platforms: ["linux", "macos", "windows"].map((platform) => ({
       platform, entrance_url: `${ORIGIN}/${platform === "windows" ? "oc.ps1" : "oc"}`,
       readme_url: `${ORIGIN}/setup`,
@@ -48,6 +59,7 @@ test("setup projection preserves explicit software/Provider unavailability witho
   const ready = validateAgentSetup(contract(), ORIGIN);
   assert.equal(ready.provider.state, "unavailable");
   assert.equal(ready.platforms.length, 3);
+  assert.equal(ready.entry_targets?.[0]?.default_install_tier, "notified");
   const unavailable = validateAgentSetup(contract(false), ORIGIN);
   assert.equal(unavailable.software.state, "unavailable");
   assert(unavailable.platforms.every((platform) => platform.enrollment_command === null));
@@ -72,6 +84,8 @@ test("contracts cannot change selected origin, release trust, consent or capture
     (row) => { row.consent.host.optional = false; },
     (row) => { row.agents[0].native_daily_sessions = "verified"; },
     (row) => { row.authorization.browser_path = "/account?workload_token=x"; },
+    (row) => { row.entry_targets[0].available_tiers = ["connected", "managed"]; },
+    (row) => { row.entry_targets[0].connection.template = "/private/adapter"; },
     (row) => { row.platforms = [row.platforms[0], row.platforms[0], row.platforms[0]]; },
   ]) {
     const value = contract();

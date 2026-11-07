@@ -47,6 +47,19 @@ class DistributionApplication:
                 + (f'<pre><code>{escape(command)}</code></pre>' if available else '<p>接入软件尚未发布，不能假装安装已完成。</p>')
                 + '</section>'
             )
+        entry_rows = []
+        for target in contract.get("entry_targets", []):
+            notification = target["notification"]
+            notification_label = (
+                notification["mode"] if notification["state"] == "supported"
+                else f'{notification["mode"]}（条件式）' if notification["state"] == "conditional"
+                else "不支持"
+            )
+            entry_rows.append(
+                f'<li><strong>{escape(target["label"])}</strong>：默认 '
+                f'{escape(target["default_install_tier"])}；通知 {escape(notification_label)}；'
+                f'Session 管控 {escape(target["management"]["state"])}</li>'
+            )
         reason = contract["software"].get("reason")
         body = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent 主动接入 OC</title></head>
@@ -68,6 +81,11 @@ oc enroll --agent copilot --managed --confirmed
 oc enroll --agent mcp --mcp-only</code></pre>
 <p>首轮等待浏览器设备授权时，在用户核对机器和范围后，把一次性验证码交回发起的 Agent；
 使用同一 enroll 命令追加 --code 验证码继续。不需要逐 Session 重新接入。</p>
+<h2>外部桌面 Agent 按能力分档</h2>
+<p>connected 只连接 MCP；notified 可收到 OC 的 Message 提醒但不受控；managed 才能管理声明的
+Session。目标在 entry_targets 中时，先按其 MCP 模板连接；仅在通知为 supported 且用户另行同意
+OC → Provider 权限后配置通知 Adapter。conditional 默认停在 connected。</p>
+<ul>{"".join(entry_rows)}</ul>
 <p>Windows 使用 $HOME\\.oc\\bin\\oc.cmd 入口；Claude 兼容 /oc.ps1?agent=claude，
 Codex 兼容 /oc-codex.ps1，通用宿主兼容 /oc-mcp.ps1。
 Codex 的 config.toml 与通用宿主的 mcp-registration.json 只按已认领配置更新，不把 token 放进原生配置。</p>

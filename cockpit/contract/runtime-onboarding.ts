@@ -26,6 +26,26 @@ export interface AgentSetupContract {
     reason: string | null;
   };
   provider: { state: "available" | "unavailable"; server_url: string | null };
+  capability_tiers?: Array<{
+    id: "connected" | "notified" | "managed";
+    rank: 1 | 2 | 3;
+    meaning: string;
+  }>;
+  entry_targets?: Array<{
+    id: string;
+    label: string;
+    default_install_tier: "connected" | "notified" | "managed";
+    available_tiers: Array<"connected" | "notified" | "managed">;
+    connection: { state: "supported"; mode: "mcp-oauth"; template: string };
+    notification: {
+      state: "supported" | "conditional" | "unsupported";
+      mode: "provider-message" | "webhook-trigger" | "next-activity-hook" | "none";
+      adapter: string | null;
+      delivery_semantics: string;
+      requires: string[];
+    };
+    management: { state: "supported" | "unsupported"; reason?: string };
+  }>;
   platforms: Array<{
     platform: "linux" | "macos" | "windows";
     entrance_url: string;
@@ -40,6 +60,7 @@ export interface AgentSetupContract {
     mcp: "supported";
     managed_entry: string | null;
     native_daily_sessions: "unsupported" | "unverified";
+    capability_tier?: "connected" | "notified" | "managed";
   }>;
   consent: {
     mcp: { required: true; scope: string };

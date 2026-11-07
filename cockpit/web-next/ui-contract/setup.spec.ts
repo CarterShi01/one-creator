@@ -10,6 +10,17 @@ function setupContract(origin: string, available = true): AgentSetupContract {
       version: available ? "1.2.3" : null, verification: "signed_or_pinned_release",
       reason: available ? null : "release_missing" },
     provider: { state: "unavailable", server_url: null },
+    capability_tiers: [
+      { id: "connected", rank: 1, meaning: "MCP only" },
+      { id: "notified", rank: 2, meaning: "MCP and notification" },
+      { id: "managed", rank: 3, meaning: "Declared Session control" },
+    ],
+    entry_targets: [{ id: "workbuddy", label: "WorkBuddy", default_install_tier: "notified",
+      available_tiers: ["connected", "notified"],
+      connection: { state: "supported", mode: "mcp-oauth", template: "integrations/desktop-agents/workbuddy.mcp.json.example" },
+      notification: { state: "supported", mode: "provider-message", adapter: "workbuddy-local-assistant",
+        delivery_semantics: "provider-accepted", requires: ["user.localassistant.invokable"] },
+      management: { state: "unsupported", reason: "no-session-control-contract" } }],
     platforms: ["linux", "macos", "windows"].map((platform) => ({
       platform: platform as "linux" | "macos" | "windows",
       entrance_url: `${origin}/${platform === "windows" ? "oc.ps1" : "oc"}`,
@@ -50,6 +61,7 @@ test("public setup is anonymous and sends existing Agents to their own environme
   await expect(page.getByRole("heading", { name: "MCP 与执行授权是两件事" })).toBeVisible();
   await expect(page.getByText("Provider 暂不可用。MCP 接入不依赖 Provider，托管执行尚未就绪。")).toBeVisible();
   await expect(page.getByRole("heading", { name: "下一次 Session 的能力边界" })).toBeVisible();
+  await expect(page.getByText("WorkBuddy：默认 notified", { exact: false })).toBeVisible();
   await expect(page.getByText("原生日常 Session 自动捕获不支持", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "打开 OC 应用" })).toHaveCount(0);
   expect(privateRequests).toEqual([]);

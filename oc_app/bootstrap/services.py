@@ -84,9 +84,10 @@ from ..modules.message import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
 from ..modules.notifications import (
-    NotificationActor, NotificationApplication, NotificationPublisher,
+    NotificationActor, NotificationApplication, NotificationFanout, NotificationPublisher,
     ObjectDbNotificationRepository, PyWebPushProvider,
 )
+from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
 from substrate.machines.adapters import MachineDeclarationRepository
 from substrate.machines.application import MachineCatalog
@@ -410,6 +411,11 @@ class ApplicationServices:
         self.notification_publisher = NotificationPublisher(
             self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
         )
+        self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
+        self.notification_fanout = NotificationFanout((
+            self.notification_publisher.publish,
+            self.agent_notification_publisher.publish,
+        ))
         self.notification_api = NotificationApplication(
             self.notification_repository, self.notification_publisher,
             actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
@@ -420,7 +426,7 @@ class ApplicationServices:
             actor=lambda: MessageActor(principal_id=self.caller().principal_id),
             clock=self.clock,
             principal_exists=self.account_api.principal_exists,
-            notification_observer=self.notification_publisher.publish,
+            notification_observer=self.notification_fanout.publish,
             audit=self._audit_message,
         )
         self.idea_top3_message_sink = BoundMessageSink(

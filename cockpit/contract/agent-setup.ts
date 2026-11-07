@@ -47,6 +47,13 @@ function texts(value: unknown): string[] {
   return value.map((item) => text(item));
 }
 
+const tierNames = ["connected", "notified", "managed"] as const;
+type CapabilityTier = typeof tierNames[number];
+function tier(value: unknown): CapabilityTier {
+  if (!tierNames.includes(value as CapabilityTier)) throw new Error("invalid_setup_contract");
+  return value as CapabilityTier;
+}
+
 /** Project only the bounded public contract; upstream cookies and unknown fields never escape. */
 export function validateAgentSetup(value: unknown, origin: string): AgentSetupContract {
   const row = object(value);
@@ -96,12 +103,79 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
         || !["unsupported", "unverified"].includes(String(agent.native_daily_sessions))) {
       throw new Error("invalid_setup_contract");
     }
+    const capabilityTier = agent.capability_tier === undefined ? undefined : tier(agent.capability_tier);
     return {
       name, label: text(agent.label, 128), mcp: "supported" as const,
       managed_entry: nullableText(agent.managed_entry),
       native_daily_sessions: agent.native_daily_sessions as "unsupported" | "unverified",
+      ...(capabilityTier ? { capability_tier: capabilityTier } : {}),
     };
   });
+  const capabilityTiers = row.capability_tiers === undefined ? [] : (() => {
+    if (!Array.isArray(row.capability_tiers) || row.capability_tiers.length !== 3) throw new Error("invalid_setup_contract");
+    const result = row.capability_tiers.map((item, index) => {
+      const value = object(item);
+      const id = tier(value.id);
+      const rank = value.rank;
+      if (id !== tierNames[index] || rank !== index + 1) throw new Error("invalid_setup_contract");
+      return { id, rank: rank as 1 | 2 | 3, meaning: text(value.meaning, 240) };
+    });
+    return result;
+  })();
+  const entryTargets = row.entry_targets === undefined ? [] : (() => {
+    if (!Array.isArray(row.entry_targets) || row.entry_targets.length > 32) throw new Error("invalid_setup_contract");
+    const ids = new Set<string>();
+    return row.entry_targets.map((item) => {
+      const value = object(item);
+      const id = text(value.id, 64);
+      if (!/^[a-z][a-z0-9-]*$/.test(id) || ids.has(id)) throw new Error("invalid_setup_contract");
+      ids.add(id);
+      if (!Array.isArray(value.available_tiers) || value.available_tiers.length < 1 || value.available_tiers.length > 3) {
+        throw new Error("invalid_setup_contract");
+      }
+      const availableTiers = value.available_tiers.map(tier);
+      if (availableTiers[0] !== "connected" || availableTiers.some((name, index) => tierNames.indexOf(name) !== index)) {
+        throw new Error("invalid_setup_contract");
+      }
+      const defaultInstallTier = tier(value.default_install_tier);
+      if (!availableTiers.includes(defaultInstallTier)) throw new Error("invalid_setup_contract");
+      const connection = object(value.connection);
+      if (connection.state !== "supported" || connection.mode !== "mcp-oauth") throw new Error("invalid_setup_contract");
+      const template = text(connection.template, 240);
+      if (template.startsWith("/") || template.includes("..") || template.includes("\\")) throw new Error("invalid_setup_contract");
+      const notification = object(value.notification);
+      const notificationState = String(notification.state);
+      const notificationMode = String(notification.mode);
+      if (!["supported", "conditional", "unsupported"].includes(notificationState)
+          || !["provider-message", "webhook-trigger", "next-activity-hook", "none"].includes(notificationMode)) {
+        throw new Error("invalid_setup_contract");
+      }
+      const adapter = notification.adapter === null ? null : text(notification.adapter, 64);
+      const requires = texts(notification.requires);
+      const notificationAvailable = notificationState !== "unsupported";
+      if (notificationAvailable
+          ? notificationMode === "none" || adapter === null || !availableTiers.includes("notified")
+          : notificationMode !== "none" || adapter !== null || availableTiers.includes("notified")) {
+        throw new Error("invalid_setup_contract");
+      }
+      const management = object(value.management);
+      if (!["supported", "unsupported"].includes(String(management.state))) throw new Error("invalid_setup_contract");
+      const reason = management.reason === undefined ? undefined : text(management.reason, 240);
+      if ((management.state === "supported") !== availableTiers.includes("managed")
+          || (management.state === "unsupported" && !reason)) throw new Error("invalid_setup_contract");
+      return {
+        id, label: text(value.label, 100), default_install_tier: defaultInstallTier,
+        available_tiers: availableTiers,
+        connection: { state: "supported" as const, mode: "mcp-oauth" as const, template },
+        notification: {
+          state: notificationState as "supported" | "conditional" | "unsupported",
+          mode: notificationMode as "provider-message" | "webhook-trigger" | "next-activity-hook" | "none",
+          adapter, delivery_semantics: text(notification.delivery_semantics, 240), requires,
+        },
+        management: { state: management.state as "supported" | "unsupported", ...(reason ? { reason } : {}) },
+      };
+    });
+  })();
   const consent = object(row.consent);
   const mcp = object(consent.mcp);
   const host = object(consent.host);
@@ -120,7 +194,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     software: { state: available ? "available" : "unavailable", source: "selected_oc",
       verification: "signed_or_pinned_release", version, reason },
     provider: { state: provider.state as "available" | "unavailable", server_url: providerOrigin },
-    platforms, agents,
+    platforms, agents, capability_tiers: capabilityTiers, entry_targets: entryTargets,
     consent: { mcp: { required: true, scope: text(mcp.scope) },
       host: { required: true, optional: true, scope: text(host.scope) } },
     authorization: { authority: "selected_oc", request_path: "/v1/account/device-authorizations",

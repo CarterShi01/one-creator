@@ -50,7 +50,11 @@ def main() -> int:
     assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-mcp.ps1"' in generic
     assert '$script:DefaultAgent = "mcp"' in generic
     assert 'oc.host-mcp-registration/1' in generic
-    assert 'mcp proxy --hand mcp' in generic
+    # The generic bridge resolves the selected Hand through Get-HostSpec at
+    # runtime; unlike the dedicated Claude block it is not rendered as one
+    # hard-coded command string.
+    assert '"mcp" { return [PSCustomObject]@{ Agent = "mcp"; Hand = "mcp"' in generic
+    assert 'Get-WslBridgeArgs (Get-HostSpec).Hand' in generic
 
     # This is the argv shape used after `wsl.exe -e`: bash receives its $0
     # sentinel followed by every bootstrap/join argument unchanged.
