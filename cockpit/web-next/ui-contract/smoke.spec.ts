@@ -1,8 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 function agentCenterWithRuntime(runtime: typeof m9RuntimeCenterFixture) {
   return { ...structuredClone(m9AgentCenterFixture), observed_at: runtime.observed_at, runtime };
+}
+
+async function expectTouchTarget(locator: Locator) {
+  await expect(locator).toBeVisible();
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -458,11 +466,15 @@ test("Project workspace keeps one three-page model and a keyboard-safe mobile di
   const tree = page.getByRole("tree", { name: "项目目录" });
   await expect(tree).toBeVisible();
   await expect(tree.getByRole("treeitem")).not.toHaveCount(0);
+  await expect(tree.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
   const selectedProject = tree.getByRole("treeitem", { name: /algorithm_practice/ });
   await expect(selectedProject).toHaveAttribute("aria-current", "page");
   await selectedProject.focus();
   await page.keyboard.press("ArrowUp");
-  await expect(tree.getByRole("treeitem", { name: /学习.*learning/ })).toBeFocused();
+  const learning = tree.getByRole("treeitem", { name: /学习.*learning/ });
+  await expect(learning).toBeFocused();
+  await expect(learning).toHaveAttribute("tabindex", "0");
+  await expect(selectedProject).toHaveAttribute("tabindex", "-1");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(directory).toHaveCount(0);
@@ -1121,7 +1133,13 @@ test("M9 closes the final pending product Surface without a Legacy UI handoff", 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
   test.slow();
   await page.goto("/cockpit?v=map&kind=projects");
-  await page.locator('button[data-restoration-key="project:learning"]').locator("..").locator(".oc-accessible-tree__toggle").click();
+  const learning = page.getByRole("treeitem", { name: /学习.*learning/ });
+  await expect(learning).toHaveAttribute("aria-expanded", "false");
+  const learningToggle = learning.locator(".oc-accessible-tree__toggle");
+  await expect(learningToggle).toHaveAttribute("aria-hidden", "true");
+  await learningToggle.click();
+  await expect(learning).toHaveAttribute("aria-expanded", "true");
+  await expect(page).toHaveURL("/cockpit?v=map&kind=projects");
   await page.getByRole("treeitem", { name: /algorithm_practice/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
@@ -1176,6 +1194,23 @@ test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await dialog.getByRole("link", { name: /团队/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=team$/);
   await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("Mobile Next primary controls keep 44px touch targets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/m");
+  await expect(page.getByRole("heading", { level: 1, name: "消息" })).toBeVisible();
+
+  const targets = [
+    page.getByRole("link", { name: "ContextOctopus 移动工作台首页" }),
+    page.getByRole("button", { name: "退出" }),
+    page.getByRole("button", { name: "在这台 iPhone 开启通知" }),
+    page.getByRole("button", { name: "去聊天" }),
+    page.getByRole("button", { name: "两小时后提醒" }),
+    ...await page.getByRole("navigation", { name: "Mobile Next 导航" }).getByRole("link").all(),
+  ];
+  for (const target of targets) await expectTouchTarget(target);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 

@@ -59,7 +59,7 @@ product and deployment boundaries:
 | Contexture catalog checks in OC | Passed | 79 Roles / 62 Skills / 333 Tools compile from the locked source |
 | Shared Workspace typecheck, lint and architecture | Passed | Shared client kernel and import boundaries |
 | Independent desktop frontend build/lint | Passed | 3,871 modules, 151 mapped sources, no Web-only modules, `/_oc_desktop/` base |
-| Browser client build/lint | Passed | Browser/mobile/Account compatibility remains buildable |
+| Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
 | Public website unit, build, browser and edge checks | Passed after the fixes below; 13 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, missing artifact, ranges and fail-closed routes |
 | Native Node contracts | Passed: 26/26 | Electron IPC, origin trust, packaging and layout contracts |
@@ -67,6 +67,7 @@ product and deployment boundaries:
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
 | Browser client UI contract | 91/92 in the 25.8-minute serial run; the one mobile execution deep link passed alone in 22.7 seconds | Full desktop/mobile product surface regression; first timeout remains a cold-start margin warning |
 | Critical/serious Axe audit | 61/62 in the 13.4-minute two-worker run; the one mobile Workspace claim passed alone in 20.7 seconds | Desktop/mobile routes, dialogs, claim, setup and responsive surfaces have no detected critical/serious Axe violations |
+| Interaction follow-up contracts | Passed: 11/11 focused UI journeys and 9/9 focused Axe scenarios | Semantic tree expansion, one-tab-stop keyboard navigation, 44 px Mobile Next controls and all four shared-tree consumers |
 | Agent-led setup / external-agent separation / adapters | Passed: 17 / 8 / 25 | Product wording and authority do not reintroduce desktop-owned Agent installation |
 | Runtime contracts | Passed: 82; 2 Windows-only skips on Linux | Runtime and platform behavior available in this validation environment |
 | Enrollment and Web Core contracts | Passed: 20 and 16 + 17 | Machine enrollment and common Web behavior |
@@ -116,26 +117,34 @@ current candidate.
    preserves screenshots and receipts.
 6. The native validation workflow now also triggers on `master`; this will
    produce current evidence once Actions capacity is restored.
+7. The shared accessible tree used an `aria-hidden` span as a separately
+   clickable expansion affordance. Expansion now belongs to the semantic
+   `treeitem`, the visual indicator only delegates pointer intent, and the tree
+   maintains one roving tab stop while preserving arrow-key navigation.
+8. Mobile Next retained several 30–42 px primary controls and hid the composer
+   textarea outline without a container-level replacement. Primary actions,
+   links and state controls now provide at least 44 px touch targets, and the
+   composer exposes a visible `:focus-within` state.
 
 ## Interaction audit follow-up
 
 The complete automated Axe audit found no critical or serious violations after
-isolated rerun. Manual review against the current Web Interface Guidelines still
-found two lower-severity items to fix before general availability:
+isolated rerun. Manual review against the current Web Interface Guidelines then
+found two lower-severity structural issues: the shared tree's hidden clickable
+expansion span and Mobile Next controls below 44 px. Both are corrected in the
+validation branch rather than deferred to general availability.
 
-- `cockpit/workspace/src/ui/primitives/AccessibleTree.tsx:61` gives an
-  `aria-hidden` `span` a mouse click handler for independent expansion. Keyboard
-  users can expand the focused tree item with arrow keys, but the pointer
-  affordance should be folded into one semantic tree-item control rather than a
-  hidden clickable element.
-- `cockpit/web-next/src/mobile-next/mobile-next.css:4`, `:7`, `:14`, `:36`,
-  `:79`, `:88` and `:89` retain several 36–42 px button heights. Their labels
-  and flows work at 390 px, but primary mobile touch targets should reach 44 px
-  without changing information density or focus order.
+The focused regression is green: eleven UI journeys cover semantic expansion,
+non-selection on toggle, roving keyboard focus, the complete Project reading
+journey, representative 390 px touch targets, and selection/reading flows in
+Project Resources, Notebook, Team and Architecture. Nine additional Axe
+scenarios cover Mobile Next plus Project, Notebook, Team and Architecture at
+desktop and mobile widths. The final browser build, source lint, architecture
+checks, CSS token checks and shared Workspace typecheck/lint also pass.
 
 The public page's stale `/start` version and image layout shift were corrected
-during this audit. The two structural client items above are recorded rather
-than being mixed into the already-running major-version regression baseline.
+during the same audit. These interaction fixes do not change the release
+decision: native acquisition and production deployment gates remain open.
 
 ## Real public journey observed
 

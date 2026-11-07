@@ -143,7 +143,6 @@
 .oc-accessible-tree__row {
   display: grid;
   min-width: 0;
-  grid-template-columns: 28px minmax(0, 1fr);
   align-items: stretch;
   padding-left: calc(var(--tree-depth) * 16px);
 }
@@ -156,12 +155,12 @@
   color: var(--oc-color-steel);
   background: transparent;
 }
-.oc-accessible-tree__toggle[data-expandable] { cursor: pointer; }
+.oc-accessible-tree__toggle[data-tree-toggle] { cursor: pointer; }
 .oc-accessible-tree__row > [role="treeitem"] {
   display: grid;
   min-width: 0;
   min-height: 44px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--oc-space-2);
   padding: var(--oc-space-1) var(--oc-space-2);

@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 export interface AccessibleTreeRow {
   readonly id: string;
@@ -17,13 +17,21 @@ export interface AccessibleTreeRow {
   readonly dataAttributes?: Readonly<Record<`data-${string}`, string>>;
 }
 
+function expansionGlyph(row: AccessibleTreeRow): string {
+  if (!row.expandable) return "·";
+  return row.expanded ? "⌄" : "›";
+}
+
 export function AccessibleTree({ rows, label, onSelect, onToggle }: {
   readonly rows: readonly AccessibleTreeRow[];
   readonly label: string;
   readonly onSelect: (id: string) => void;
   readonly onToggle: (id: string, expanded: boolean) => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
+  const [focusedId, setFocusedId] = useState<string>();
+  const tabStop = rows.some((row) => row.id === focusedId && !row.disabled)
+    ? focusedId
+    : rows.find((row) => row.selected && !row.disabled)?.id ?? rows.find((row) => !row.disabled)?.id;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const row = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-tree-row]");
     if (!row) return;
@@ -56,11 +64,17 @@ export function AccessibleTree({ rows, label, onSelect, onToggle }: {
       onSelect(item.id);
     }
   };
-  return <div ref={root} className="oc-accessible-tree" role="tree" aria-label={label} onKeyDown={onKeyDown}>
+  return <div className="oc-accessible-tree" role="tree" aria-label={label} onKeyDown={onKeyDown}>
     {rows.map((row) => <div className="oc-accessible-tree__row" key={row.id} style={{ "--tree-depth": row.depth } as CSSProperties}>
-      {row.expandable ? <span className="oc-accessible-tree__toggle" data-expandable aria-hidden onClick={() => onToggle(row.id, !row.expanded)}>{row.expanded ? "⌄" : "›"}</span> : <span className="oc-accessible-tree__toggle" aria-hidden>·</span>}
-      <button type="button" role="treeitem" className={row.className} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} onClick={() => onSelect(row.id)}>
-        {row.icon ? <span className="oc-accessible-tree__icon" aria-hidden>{row.icon}</span> : null}
+      <button type="button" role="treeitem" className={row.className} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} tabIndex={row.id === tabStop ? 0 : -1} onFocus={() => setFocusedId(row.id)} onClick={(event) => {
+        if (row.expandable && event.target instanceof Element && event.target.closest("[data-tree-toggle]")) {
+          onToggle(row.id, !row.expanded);
+          return;
+        }
+        onSelect(row.id);
+      }}>
+        <span className="oc-accessible-tree__toggle" data-tree-toggle={row.expandable ? "true" : undefined} aria-hidden>{expansionGlyph(row)}</span>
+        <span className="oc-accessible-tree__icon" aria-hidden>{row.icon}</span>
         <span className="oc-accessible-tree__label"><strong>{row.label}</strong>{row.secondary ? <small>{row.secondary}</small> : null}</span>
         {row.metadata ? <span className="oc-accessible-tree__metadata">{row.metadata}</span> : null}
       </button>
