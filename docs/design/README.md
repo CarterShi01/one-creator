@@ -92,8 +92,8 @@ Prefect ── Task Automation ─┘                    │
 |---|---|
 | [`30-interfaces/interfaces.md`](30-interfaces/interfaces.md) | Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/cockpit-floorplan-system-v1.md`](30-interfaces/cockpit-floorplan-system-v1.md) | Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | Cockpit 业务页经 Panel 查询 OC App；自动化与 Agent 状态读取 OC 投影，工作台直连可选执行 origin。 |
-| &nbsp;&nbsp;↳ [`30-interfaces/contextoctopus-visual-system.md`](30-interfaces/contextoctopus-visual-system.md) | One brand language for a download-first Website, the OC desktop app with Account settings, and private browser Workspace. |
+| &nbsp;&nbsp;↳ [`30-interfaces/cockpit.md`](30-interfaces/cockpit.md) | 浏览器与桌面共享业务路由、导航和实体工作面，分离展示壳；业务经 Panel 查询 OC App，执行现场直连可选 runtime origin。 |
+| &nbsp;&nbsp;↳ [`30-interfaces/contextoctopus-visual-system.md`](30-interfaces/contextoctopus-visual-system.md) | One brand language for a download-first Website, shared business Workspace with distinct browser/desktop shells, and a thin native OC host. |
 | &nbsp;&nbsp;↳ [`30-interfaces/http.md`](30-interfaces/http.md) | Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp-role-map.md`](30-interfaces/mcp-role-map.md) | 从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。 |
 | &nbsp;&nbsp;↳ [`30-interfaces/mcp.md`](30-interfaces/mcp.md) | Runtime `/mcp` 提供渐进发现与业务执行；独立 Architecture `/architecture/mcp` 只提供渐进查询和 Brain Prompt。 |

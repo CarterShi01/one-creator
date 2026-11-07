@@ -8,6 +8,7 @@ const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
 const { createAccountAuth } = require("./lib/account-auth.cjs");
 const { appLink } = require("./lib/app-link.cjs");
 const { contentBounds } = require("./lib/layout.cjs");
+const { navigationState, navigateView } = require("./lib/view-navigation.cjs");
 
 const documentPath = path.join(__dirname, "ui", "index.html");
 const iconPath = path.join(__dirname, "assets", "oc.png");
@@ -20,6 +21,7 @@ let window;
 let workspace;
 let accountView;
 let workspaceOrigin;
+let workspaceNeedsLoad = true;
 let accountAuth;
 let accountOrigin;
 let tray;
@@ -81,6 +83,21 @@ function showSurface(next) {
   accountView?.setVisible(next === "account");
   layout();
   notify("oc:surface-state", { surface: next });
+  notifyNavigation();
+}
+
+function activeContents() {
+  return surface === "workspace" ? workspace?.webContents : surface === "account" ? accountView?.webContents : null;
+}
+
+function notifyNavigation() {
+  const state = navigationState(activeContents());
+  const menu = Menu.getApplicationMenu();
+  for (const action of ["back", "forward", "reload"]) {
+    const item = menu?.getMenuItemById(`workspace-${action}`);
+    if (item) item.enabled = state[action];
+  }
+  notify("oc:history-state", state);
 }
 
 function destroyView(view) {
@@ -99,8 +116,18 @@ function remoteView(kind) {
   view.setVisible(false);
   window.contentView.addChildView(view);
   const contents = view.webContents;
+  contents.on("did-navigate", notifyNavigation);
+  contents.on("did-navigate-in-page", notifyNavigation);
   let launchingPrivateWorkspace = false;
   let privateOrigin = null;
+  const unavailable = () => {
+    if (kind === "workspace") workspaceNeedsLoad = true;
+    showSurface("connection");
+    notify("oc:surface-state", {
+      surface: "connection",
+      error: kind === "account" ? "账户页面暂不可达；私有 OC 和 Agent 授权没有改变。" : "Workspace 暂不可达；没有创建第二主脑。请检查连接后重试。",
+    });
+  };
   contents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   contents.session.setPermissionCheckHandler(() => false);
   contents.setWindowOpenHandler(({ url }) => {
@@ -127,7 +154,17 @@ function remoteView(kind) {
         if (target.origin !== accountOrigin && target.origin !== privateOrigin) {
           event.preventDefault();
           void confirmExternal(raw).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+          return;
         }
+      }
+      const origin = kind === "account" ? privateOrigin : workspaceOrigin;
+      if (target.origin === origin && /^\/cockpit\/?$/.test(target.pathname)
+        && target.searchParams.get("surface") !== "desktop") {
+        event.preventDefault();
+        target.searchParams.set("surface", "desktop");
+        void contents.loadURL(target.href).catch((error) => {
+          if (error.code !== "ERR_ABORTED") unavailable();
+        });
       }
     }
     catch (error) { event.preventDefault(); dialog.showErrorBox("链接已阻止", error.message); }
@@ -136,11 +173,7 @@ function remoteView(kind) {
   contents.on("will-redirect", guard);
   contents.on("did-fail-load", (_event, code, _detail, _url, mainFrame) => {
     if (mainFrame && code !== -3) {
-      showSurface("connection");
-      notify("oc:surface-state", {
-        surface: "connection",
-        error: kind === "account" ? "账户页面暂不可达；私有 OC 和 Agent 授权没有改变。" : "Workspace 暂不可达；没有创建第二主脑。请检查连接后重试。",
-      });
+      unavailable();
     }
   });
   return view;
@@ -155,9 +188,15 @@ async function openWorkspace() {
     destroyView(workspace);
     workspace = null;
   }
-  if (!workspace) workspace = remoteView("workspace");
+  if (!workspace) {
+    workspace = remoteView("workspace");
+    workspaceNeedsLoad = true;
+  }
   workspaceOrigin = origin;
-  await workspace.webContents.loadURL(`${origin}/cockpit`);
+  if (workspaceNeedsLoad) {
+    await workspace.webContents.loadURL(`${origin}/cockpit?surface=desktop`);
+    workspaceNeedsLoad = false;
+  }
   showSurface("workspace");
   return { opened: true };
 }
@@ -199,6 +238,7 @@ async function handleAppLink(raw) {
   const action = appLink(raw);
   if (!window || window.isDestroyed()) { pendingAppLink = raw; return; }
   if (action === "account") return openAccount();
+  if (action === "connection") { showWindow(); return { opened: true }; }
   resumeWindow();
   return { opened: true };
 }
@@ -302,7 +342,7 @@ else {
   app.whenReady().then(async () => {
     window = new BrowserWindow({
       width: 1360, height: 940, minWidth: 900, minHeight: 640,
-      title: "OC", icon: iconPath, backgroundColor: "#101720",
+      title: "OC", icon: iconPath, backgroundColor: "#f3f6f8",
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"), nodeIntegration: false,
         contextIsolation: true, sandbox: true, webSecurity: true,
@@ -315,6 +355,17 @@ else {
         { label: "退出…", accelerator: "CmdOrCtrl+Q", click: () => window.close() },
       ] },
       { label: "编辑", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
+      { label: "工作面", submenu: [
+        { id: "workspace-back", label: "后退", accelerator: "Alt+Left", enabled: false, click: () => {
+          try { navigateView(activeContents(), "back"); } catch (error) { dialog.showErrorBox("无法后退", error.message); }
+        } },
+        { id: "workspace-forward", label: "前进", accelerator: "Alt+Right", enabled: false, click: () => {
+          try { navigateView(activeContents(), "forward"); } catch (error) { dialog.showErrorBox("无法前进", error.message); }
+        } },
+        { id: "workspace-reload", label: "刷新", accelerator: "CmdOrCtrl+R", enabled: false, click: () => {
+          try { navigateView(activeContents(), "reload"); } catch (error) { dialog.showErrorBox("无法刷新", error.message); }
+        } },
+      ] },
     ]));
     window.webContents.on("will-navigate", (event) => event.preventDefault());
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -336,11 +387,18 @@ else {
         destroyView(workspace);
         workspace = null;
         workspaceOrigin = null;
+        workspaceNeedsLoad = true;
         showSurface("connection");
       }
       return result;
     });
     ipcMain.handle("oc:workspace", async (event) => { authorize(event); return openWorkspace(); });
+    ipcMain.handle("oc:history", async (event, action) => {
+      authorize(event);
+      const result = navigateView(activeContents(), action);
+      notifyNavigation();
+      return result;
+    });
     ipcMain.handle("oc:surface", async (event, value) => {
       authorize(event);
       if (value !== "connection") throw new Error("不支持的页面操作。");

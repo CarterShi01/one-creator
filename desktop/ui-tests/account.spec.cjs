@@ -16,18 +16,19 @@ async function officialFixture() {
   const sessions = new Set();
   const privateVisits = [];
   const privateServer = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
     const hasSession = (req.headers.cookie ?? "").split(";").some((part) =>
       part.trim() === "fixture_private_session=shared-partition-proof");
     privateVisits.push({
       path: req.url, hasSession, hasHomeCookie: (req.headers.cookie ?? "").includes("oc_home_session="),
     });
     if (!hasSession) { res.writeHead(401); res.end("Existing private session required"); return; }
-    if (req.url === "/sso/callback") {
+    if (url.pathname === "/sso/callback") {
       res.writeHead(303, { location: "/cockpit", "cache-control": "no-store" });
       res.end();
       return;
     }
-    if (req.url === "/cockpit") {
+    if (url.pathname === "/cockpit") {
       res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
       res.end('<!doctype html><meta charset="utf-8"><h1>Owner private Workspace</h1>');
       return;
@@ -253,7 +254,7 @@ test("system-browser approval returns to the same Electron account with an HttpO
       });
     }, official.privateOrigin);
     await accountPage.getByRole("link", { name: "Open Workspace", exact: true }).click();
-    await expect(accountPage).toHaveURL(`${official.privateOrigin}/cockpit`);
+    await expect(accountPage).toHaveURL(`${official.privateOrigin}/cockpit?surface=desktop`);
     await expect(accountPage.getByRole("heading", { name: "Owner private Workspace" })).toBeVisible();
     expect(await app.evaluate(({ BrowserWindow, session, webContents }, id) => {
       const current = webContents.fromId(id);
@@ -263,10 +264,11 @@ test("system-browser approval returns to the same Electron account with an HttpO
     expect(await accountPage.evaluate(() => ({
       native: typeof window.oc, node: typeof window.require, cookie: document.cookie,
     }))).toEqual({ native: "undefined", node: "undefined", cookie: "" });
-    expect(official.privateVisits.filter((visit) => ["/sso/callback", "/cockpit"].includes(visit.path)))
+    expect(official.privateVisits.filter((visit) => ["/sso/callback", "/cockpit"]
+      .includes(new URL(visit.path, official.privateOrigin).pathname)))
       .toEqual([
         { path: "/sso/callback", hasSession: true, hasHomeCookie: false },
-        { path: "/cockpit", hasSession: true, hasHomeCookie: false },
+        { path: "/cockpit?surface=desktop", hasSession: true, hasHomeCookie: false },
       ]);
     expect(await app.evaluate(() => globalThis.accountOpenedUrls)).toEqual([opened]);
     await app.evaluate(({ Menu }) =>

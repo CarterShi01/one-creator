@@ -10,6 +10,7 @@ const apiProxy = {
 };
 
 export default defineConfig({
+  cacheDir: process.env.OC_VITE_CACHE_DIR,
   plugins: [
     {
       name: "cockpit-build-revision-html",

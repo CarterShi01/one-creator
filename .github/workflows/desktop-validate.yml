@@ -2,7 +2,7 @@ name: OC desktop native validation
 
 on:
   push:
-    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*"]
+    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*"]
   pull_request:
     paths:
       - "desktop/**"
@@ -11,6 +11,7 @@ on:
       - "cockpit/panel/**"
       - "cockpit/contract/**"
       - "cockpit/web-next/**"
+      - "cockpit/frontend-core/**"
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
   workflow_dispatch:
@@ -68,6 +69,7 @@ jobs:
         working-directory: cockpit/web-next
         run: |
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts ui-contract/entry.spec.ts ui-contract/setup.spec.ts --workers=2
+          npx playwright test --config playwright.ui-contract.config.ts ui-contract/desktop-workspace.spec.ts --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts --grep "Account|account|server installation|mobile .*custody|M1 probe|Workspace claim|Component preferences|Space routes|secure Account|legacy application entry|preview upgrade" --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/a11y.spec.ts --grep "Account settings|Component settings|preview upgrade|Workspace claim|placement installation guide" --workers=2
       - uses: actions/upload-artifact@v4
@@ -77,6 +79,7 @@ jobs:
           path: |
             cockpit/web-next/test-results/
             cockpit/web-next/dist/
+            cockpit/web-next/output/desktop-workspace/
             website/test-results/
   native:
     strategy:
@@ -102,6 +105,7 @@ jobs:
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
           npm ci --prefix desktop --no-audit --no-fund
+          npm ci --prefix cockpit/web-next --no-audit --no-fund
       - name: Runtime and orchestration invariants
         run: |
           python -m unittest discover -s desktop/runtime_tests -v
@@ -130,6 +134,10 @@ jobs:
         env:
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm --prefix desktop run test:ui
+      - name: Real Electron with complete shared desktop business workspace
+        env:
+          OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: npm --prefix desktop run test:workspace
       - name: Native developer package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -160,4 +168,5 @@ jobs:
           name: oc-desktop-${{ matrix.os }}-developer-evidence
           path: |
             desktop/test-results/
+            desktop/workspace-test-results/
           if-no-files-found: warn

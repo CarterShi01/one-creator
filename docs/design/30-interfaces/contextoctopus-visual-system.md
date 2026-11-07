@@ -2,9 +2,9 @@
 doc: design
 title: "ContextOctopus Visual System"
 status: current
-summary: "One brand language for a download-first Website, the OC desktop app with Account settings, and private browser Workspace."
+summary: "One brand language for a download-first Website, shared business Workspace with distinct browser/desktop shells, and a thin native OC host."
 canon_ref: interfaces
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: []
 ---
 
@@ -21,9 +21,10 @@ component library.
 shared brand contract
   ├── public Website kit       explanation, direct Windows/Mac downloads
   └── product UI kit
-        ├── OC desktop app     local Brain lifecycle, connection, Agent instructions
-        │     └── Account      identity, Plan, components, ownership
-        └── private Cockpit    projects, work, expert teams, Agent context
+        ├── shared workspace  one route/nav/controller/entity implementation
+        │     ├── browser     Web/mobile shell
+        │     └── desktop     focused sidebar, bottom account, keyboard navigation
+        └── native OC host    titlebar, connection, local Brain lifecycle
 ```
 
 The three surfaces share the mark, semantic color roles, product vocabulary,
@@ -40,10 +41,14 @@ This boundary is deliberate:
   an unprivileged Account view reuses official identity/Plan authorities.
   `/account` is also a browser recovery fallback; `/console` and `/app` are
   compatibility redirects, not separate product destinations.
-- The persistent native shell puts connection/run state at the upper right and
-  the human account at the lower left. Workspace and Account are sandboxed
-  remote views inside it, with no native IPC. Agent discovery, installation and
-  Host activation belong to the Agent-executed enrollment flow, not UI buttons.
+- The native host keeps a compact connection/run control at the upper right.
+  Desktop React supplies the complete business navigation and bottom account
+  footer, using the same entity and query controllers as Web. Workspace is a
+  full-width sandboxed view under the native titlebar, without a competing
+  installation sidebar or a second Web product bar.
+- Native connection/Account recovery stays available through closed focus links.
+  Remote views have no native IPC. Agent discovery, installation and Host
+  activation remain in the Agent-executed enrollment flow.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 

@@ -108,7 +108,7 @@ function messageTabs(route: RouteSnapshot, onNavigate: (href: string) => void, c
   ]} />;
 }
 
-function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+function MessageViews({ route, onNavigate, showBrowserPushSetup }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly showBrowserPushSetup: boolean }) {
   const [showClosed, setShowClosed] = useState(false);
   const overview = useQuery(todayQueries.overview());
   const inbox = useQuery(messageQueries.list(showClosed ? "all" : "open"));
@@ -149,12 +149,12 @@ function MessageViews({ route, onNavigate }: { readonly route: RouteSnapshot; re
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={kind} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => { void overview.refetch(); void inbox.refetch(); }}>刷新</button></div>}
-    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((item, index) => <button key={item.message.message_id} type="button" data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
+    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" && showBrowserPushSetup ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <p className="oc-m6-today-empty">当前筛选下没有待处理事项。</p> : rows.map((item, index) => <button key={item.message.message_id} type="button" data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
       <span>{String(index + 1).padStart(2, "0")}</span><div><small>{priorityLabel[item.message.priority]} · {kindLabel[item.message.kind]}</small><strong>{item.message.summary}</strong><p>{item.message.instruction || item.message.producer_id}</p></div><em>{item.effective_disposition.toUpperCase()}</em></button>)}</div>}
     detail={detail}
     evidence={<EvidenceFooter observedAt={inbox.data.messages[0]?.observed_at ?? overview.data.assembled_at} items={[{ label: "Authority", value: "Message" }, { label: "Count", value: inbox.data.messages.length }]} />} />;
 }
 
-export function M6TodaySurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  return <MessageViews route={route} onNavigate={onNavigate} />;
+export function M6TodaySurface({ route, onNavigate, showBrowserPushSetup = true }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void; readonly showBrowserPushSetup?: boolean }) {
+  return <MessageViews route={route} onNavigate={onNavigate} showBrowserPushSetup={showBrowserPushSetup} />;
 }

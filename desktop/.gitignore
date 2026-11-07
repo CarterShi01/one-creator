@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 test-results/
+workspace-test-results/
 playwright-report/
 __pycache__/
 .venv/

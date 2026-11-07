@@ -11,6 +11,12 @@
 <body>
   <header class="app-header">
     <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle class="mark-core" cx="20" cy="20" r="7.5"/><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9"/><circle class="mark-pulse" cx="32.2" cy="7.8" r="2"/></svg><strong>OC</strong></div>
+    <div class="history-controls" role="group" aria-label="工作面历史">
+      <button id="view-back" class="quiet" type="button" aria-label="后退" disabled>←</button>
+      <button id="view-forward" class="quiet" type="button" aria-label="前进" disabled>→</button>
+      <button id="view-reload" class="quiet" type="button" aria-label="刷新工作面" disabled>↻</button>
+      <button id="return-workspace" class="quiet" type="button" hidden>工作面</button>
+    </div>
     <p class="header-promise">你的上下文，持续相连。</p>
     <button id="connection-control" class="connection-control" type="button" aria-label="连接与运行状态">
       <span id="role-label">尚未选择 OC</span><span id="phase" class="badge">正在检查</span><span aria-hidden="true">⌄</span>
@@ -35,7 +41,7 @@
     </section>
   </aside>
   <main id="local-content">
-    <header class="heading"><span class="eyebrow">同一个 OC · 两种使用方式</span><button id="refresh" class="quiet" type="button">重新检查</button></header>
+    <header class="heading"><span class="eyebrow">连接与运行设置</span><button id="refresh" class="quiet" type="button">重新检查</button></header>
     <section id="connection" class="connection" aria-label="当前 OC">
       <h1 id="connection-title">启动自己的 OC，或连接已有 OC。</h1>
       <p id="connection-detail">只选择主脑在哪里。Agent 的接入由 Agent 按指引主动完成。</p>

@@ -32,12 +32,14 @@ test("viewer joins without Agent enrollment and keeps native chrome around the i
     const loaded = await launch(info.outputPath("viewer"));
     app = loaded.app;
     const page = loaded.page;
+    expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-reload").enabled)).toBe(false);
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(origin);
     await page.locator("#join-consent").check();
     await page.getByRole("button", { name: "连接 OC", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("可达");
     await expect(page.locator("#role-label")).toHaveText("连接态 OC");
+    await expect(page.locator("#local-content")).toBeHidden();
     await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
     const state = await page.evaluate(() => window.oc.invoke("status"));
     expect(state.viewerOnly).toBe(true);
@@ -48,36 +50,53 @@ test("viewer joins without Agent enrollment and keeps native chrome around the i
         try { await window.oc.invoke(action, { confirmed: true, agent: "codex" }); return false; } catch { return true; }
       }, action)).toBe(true);
     }
-    await page.locator("#workspace").click();
     await expect.poll(() => app.context().pages().filter((candidate) => candidate.url().startsWith(origin)).length).toBe(1);
     const remote = app.context().pages().find((candidate) => candidate.url().startsWith(origin));
     await expect(remote.getByRole("heading", { name: "Existing Workspace" })).toBeVisible();
     expect(await remote.evaluate(() => ({ ipc: typeof window.oc, node: typeof require })))
       .toEqual({ ipc: "undefined", node: "undefined" });
     await expect(page.locator("#connection-control")).toBeVisible();
-    await expect(page.locator("#account-open")).toBeVisible();
-    await expect(page.locator("#workspace-nav")).toBeEnabled();
-    await expect(page.locator("#agent-nav")).toBeEnabled();
+    await expect(page.locator(".sidebar")).toBeHidden();
+    await expect(remote).toHaveURL(`${origin}/cockpit?surface=desktop`);
+    expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-reload").enabled)).toBe(true);
     const bounds = await app.evaluate(({ BrowserWindow }) => {
       const host = BrowserWindow.getAllWindows()[0];
       const child = host.contentView.children[0];
       return { windows: BrowserWindow.getAllWindows().length, child: child.getBounds(), size: host.getContentSize() };
     });
     expect(bounds.windows).toBe(1);
-    expect(bounds.child).toEqual({ x: 240, y: 76, width: bounds.size[0] - 240, height: bounds.size[1] - 76 });
+    expect(bounds.child).toEqual({ x: 0, y: 56, width: bounds.size[0], height: bounds.size[1] - 56 });
+    await remote.goto(`${origin}/cockpit?surface=desktop&v=agent`);
+    await expect(page.locator("#view-back")).toBeEnabled();
+    expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-back").enabled)).toBe(true);
+    await page.locator("#view-back").click();
+    await expect(remote).toHaveURL(`${origin}/cockpit?surface=desktop`);
+    await expect(page.locator("#view-forward")).toBeEnabled();
+    await page.locator("#view-forward").click();
+    await expect(remote).toHaveURL(`${origin}/cockpit?surface=desktop&v=agent`);
+    const forbidden = await page.evaluate(async () => {
+      try { await window.oc.history("https://other.example"); return false; } catch { return true; }
+    });
+    expect(forbidden).toBe(true);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1000, 700));
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].getBounds().width)).toBe(760);
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].getBounds().width)).toBe(1000);
     await expect.poll(() => page.evaluate(() => innerHeight)).toBe(700);
-    const accountPosition = await page.locator(".account-card").boundingBox();
-    const statusPosition = await page.locator("#connection-control").boundingBox();
-    expect(accountPosition.x).toBeLessThan(240);
-    expect(accountPosition.y).toBeGreaterThan(300);
-    expect(accountPosition.y + accountPosition.height).toBeLessThanOrEqual(700);
-    expect(statusPosition.y).toBeLessThan(76);
-    expect(statusPosition.x).toBeGreaterThan(500);
-    await remote.screenshot({ path: info.outputPath("isolated-workspace-view.png") });
     await page.locator("#connection-control").click();
     await expect(page.locator("#local-content")).toBeVisible();
+    expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-back").enabled)).toBe(false);
+    await expect(page.locator("#account-open")).toBeVisible();
+    const accountPosition = await page.locator(".account-card").boundingBox();
+    const statusPosition = await page.locator("#connection-control").boundingBox();
+    expect(accountPosition.x).toBeLessThan(224);
+    expect(accountPosition.y).toBeGreaterThan(300);
+    expect(accountPosition.y + accountPosition.height).toBeLessThanOrEqual(700);
+    expect(statusPosition.y).toBeLessThan(56);
+    expect(statusPosition.x).toBeGreaterThan(500);
+    await page.locator("#workspace-nav").click();
+    await expect(remote).toHaveURL(`${origin}/cockpit?surface=desktop&v=agent`);
+    await expect(page.locator(".sidebar")).toBeHidden();
+    await remote.screenshot({ path: info.outputPath("isolated-workspace-view.png") });
+    await page.locator("#connection-control").click();
     await page.screenshot({ path: info.outputPath("native-three-step-entry.png") });
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#disconnect").click();
@@ -159,6 +178,7 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
     await page.locator("#join-consent").check();
     await page.getByRole("button", { name: "连接 OC", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("可达");
+    await expect(page.locator("#local-content")).toBeHidden();
     expect(await page.evaluate(() => window.oc.invoke("status"))).toMatchObject({ viewerOnly: true, agents: [] });
   } finally { await app.close(); await new Promise((resolve) => server.close(resolve)); }
 });

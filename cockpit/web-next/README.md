@@ -18,7 +18,39 @@ Workbench Surfaces are native Next journeys. No catalogued product Surface now d
 
 The same build is an installable mobile Web application. Its service worker caches only static shell assets and never
 Authority `/api` responses; offline state is explicit. The mobile Shell exposes Messages, Agent observations, Workbench, Space and
-a focused More sheet for Knowledge/System. Native iOS and Windows containers are outside the current platform scope.
+a focused More sheet for Knowledge/System. Desktop containers load the same product build with the presentation contract below.
+
+## Desktop Workspace presentation
+
+`/cockpit?surface=desktop` selects a presentation-only shell; it does not grant authorization,
+Node, preload or native IPC access. Browser `/cockpit` keeps the existing SystemTopBar/mobile sheets.
+`src/app/workspace/useWorkspaceController.ts`, `workspace-route.tsx` and `SurfaceWorkspace.tsx`
+share route/focus, principal-scoped component availability, lifecycle and the actual domain surfaces.
+`app/shell/DesktopWorkspaceShell.tsx` composes the shared navigation model with a compact work header,
+persisted sidebar collapse, an upward account popover and a registered-destination Ctrl/Cmd+K palette.
+No product API or entity controller is copied into either shell.
+Desktop surface composition passes `showBrowserPushSetup={false}` to Messages: browser/phone Web Push
+enrollment is not mounted or queried in the unprivileged desktop view. Browser and Mobile Next retain
+their existing per-device opt-in; the shared Messages queries and disposition mutations are unchanged.
+
+`platform/presentation.ts` exports `readWorkspacePresentation(href)`, document-stable
+`getWorkspacePresentation()` and `withWorkspacePresentation(href, presentation?, baseHref?)`.
+The latter retains the desktop hint only on same-origin Workspace URLs. Pure frontend-core route
+canonicalization/patching also retains the exact `surface=desktop` value across object tabs and reloads.
+Safe, parameter-free utility constants are `DESKTOP_ACCOUNT_HREF` (`contextoctopus://account`) and
+`DESKTOP_CONNECTION_HREF` (`contextoctopus://connection`); private logout remains the admission API.
+Native focus links use `target="_blank" rel="noopener noreferrer"` so the native safe-URL handler
+can focus utility views and deny a new window without cancelling the current Workspace document.
+Native owns the full-width remote view below its own header, never a simultaneous business sidebar.
+
+Stable integration selectors: `[data-workspace-shell="desktop"]`, `[data-desktop-sidebar]`,
+`[data-desktop-header]`, `[data-desktop-canvas]`, `[data-desktop-collapse]`,
+`[data-desktop-command-trigger]`, `[data-desktop-palette]`, `[data-desktop-account]`;
+business navigation retains `aria-label="业务导航"` and destination `data-navigation-id`.
+
+Run `npx playwright test --config playwright.ui-contract.config.ts ui-contract/desktop-workspace.spec.ts`
+for desktop route/entity/accessibility contracts. Fixture-backed screenshots are saved under
+`output/desktop-workspace/`; these prove shared UI wiring, not real Provider entitlement or execution.
 
 Speech capture, transcription, synthesis and model credentials belong to the selected external Agent, not OC Core.
 Cockpit neither exposes a native speech endpoint nor relays provider audio. The Today attention view owns per-device Web Push enrollment

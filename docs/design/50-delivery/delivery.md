@@ -50,7 +50,8 @@ Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账�
 激活；只提供交给 Agent 执行的指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
 `/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
 客户端连接态只保存地址和角色，不触碰 Client 凭据、WSL 或独立 Host；连接权限由 Workspace 的浏览器
-身份判断。右上角显示连接/运行状态，左下角显示账户，隔离视图不获得 native IPC。
+身份判断。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
+单独显示，不占据业务工作面的第二条侧栏。全宽隔离视图不获得 native IPC。
 客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
 [交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
 Web 发布物采用 immutable release

@@ -17,8 +17,9 @@ This is a developer implementation, not a signed production distribution.
 Missing release metadata, Docker, authorization or execution prerequisites are
 errors/pending states, not success. A UI fixture is not a real machine admission.
 Native macOS CI configuration alone is not evidence that a Mac run has passed.
-The executed acceptance record now links a successful Windows/Intel Mac/Apple
-Silicon run, including actual installer lifecycle tests.
+Earlier native-baseline evidence links a successful Windows/Intel Mac/Apple
+Silicon run, including installer lifecycle tests. The current `0.4.0` workspace
+record separately documents local Windows checks and remaining Mac release gates.
 
 - Establishing locally needs the existing signed Personal release. After the
   prerequisite check, guided indexing-provider fields generate the canonical
@@ -43,6 +44,8 @@ Design and acceptance:
 - [Desktop-first acquisition and account design](../docs/briefs/oc-desktop-first-entry-product-design.md)
 - [Phase 2 implementation](../docs/briefs/oc-desktop-first-entry-implementation.md)
 - [Phase 2 executed evidence and external release blocker](../docs/evidence/2026-11-06-desktop-first-entry.md)
+- [Professional workspace design](../docs/briefs/oc-desktop-workspace-design.md)
+- [Current workspace acceptance and release boundaries](../docs/evidence/2026-11-07-professional-desktop-workspace.md)
 
 ## Account and browser access
 
@@ -63,7 +66,8 @@ Docker, a Personal runtime release, or creating a Brain first. An account-servic
 outage never blocks an already usable private OC. Account logout does not
 disconnect machines or stop authorized Agents.
 
-`contextoctopus://open` and `contextoctopus://account` open the installed app.
+`contextoctopus://open`, `contextoctopus://account` and
+`contextoctopus://connection` open the installed app or its focused settings.
 All query parameters, fragments, other actions, and authority-changing links
 are rejected. Opening a public link cannot switch the Brain, enroll a machine,
 or enable execution. Desktop installation registers the same scheme on both OSes.
@@ -96,14 +100,32 @@ Packaged apps ignore that override.
 The local onboarding window is privileged only through a closed IPC API. The
 existing Workspace opens separately with no preload, no Node integration,
 context isolation and sandboxing. It never gets product-management IPC.
-One native shell stays visible around connection, Account and Workspace content.
-The top-right control shows role/reachability and opens connection/run settings;
-the bottom-left control manages the human account. Remote content uses
-`WebContentsView` with no preload or native IPC; trusted main-process geometry
-keeps it below the header and to the right of the account sidebar.
+One native titlebar stays visible around connection, Account and Workspace
+content. The top-right control shows role/reachability and opens native settings.
+The shared frontend loads with `surface=desktop`, supplying the complete OC
+business navigation and bottom account footer without a second Web product bar.
+Remote content uses full-width `WebContentsView` with no preload or native IPC
+below the 56px titlebar. The native utility sidebar is hidden while remote
+content is displayed.
 A verified ready connection opens Workspace on relaunch; a stopped, installed local OC is
 started through the existing lifecycle first. Failures leave the local recovery
 window visible instead of opening a blank remote page.
+
+Connecting opens the actual Workspace immediately. Returning from native
+connection settings preserves the current entity/deep link rather than loading
+the default page again. The titlebar offers closed Back/Forward/Reload controls;
+they cannot supply an arbitrary URL, command or native state option.
+`contextoctopus://connection` focuses settings only and never switches the Brain.
+Safe native-focus links open through the denied-new-window handler, preserving
+the current document and history. Official-to-private SSO retains desktop
+presentation only on its final canonical Workspace URL, without changing the
+signed handoff/callback or credentials.
+
+The shared desktop/browser architecture is described in
+[desktop workspace design](../docs/briefs/oc-desktop-workspace-design.md).
+`npm run test:workspace` exercises the actual Electron-hosted shared frontend,
+using the existing Web fixtures and checking complete navigation and view
+isolation. It is separate from the native controller's `test:ui` fixture suite.
 
 The renderer has no `connect-agent`, `enable-execution`, `disable-execution`,
 legacy `disconnect` or enrollment `join` action. `connect-view` records browser presentation

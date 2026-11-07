@@ -148,6 +148,15 @@ $("connection-nav").onclick = showConnection;
 $("agent-nav").onclick = async () => { await showConnection(); $("agent-instructions").scrollIntoView({ block: "start" }); };
 $("workspace-nav").onclick = () => operation("打开 Workspace", () => window.oc.openWorkspace());
 $("workspace").onclick = $("workspace-nav").onclick;
+$("return-workspace").onclick = $("workspace-nav").onclick;
+for (const action of ["back", "forward", "reload"]) {
+  $(`view-${action}`).onclick = async () => {
+    try { await window.oc.history(action); } catch (error) { feedback(error.message, true); }
+  };
+}
+window.oc.onHistoryState((state) => {
+  for (const action of ["back", "forward", "reload"]) $(`view-${action}`).disabled = !state[action];
+});
 $("refresh").onclick = () => operation("重新检查", () => invoke(!$("first-run").hidden && !$("create-form").hidden ? "doctor" : "status"));
 $("doctor").onclick = () => operation("检查主脑运行条件", () => invoke("doctor"));
 $("create-form").onsubmit = async (event) => {
@@ -164,9 +173,10 @@ $("create-form").onsubmit = async (event) => {
   if (!input.configFile && $("official-home").value.trim()) input.officialHome = $("official-home").value.trim();
   try { await operation("启动主 OC", () => invoke("create", input)); } finally { $("index-key").value = ""; }
 };
-$("join-form").onsubmit = (event) => {
+$("join-form").onsubmit = async (event) => {
   event.preventDefault();
-  void operation("连接已有 OC", () => invoke("connect-view", { endpoint: $("endpoint").value.trim(), confirmed: $("join-consent").checked }));
+  const result = await operation("连接已有 OC", () => invoke("connect-view", { endpoint: $("endpoint").value.trim(), confirmed: $("join-consent").checked }));
+  if ((result?.state ?? result)?.phase === "ready") await operation("打开 Workspace", () => window.oc.openWorkspace());
 };
 $("start").onclick = () => operation("启动主 OC", () => invoke("start"));
 $("stop").onclick = () => {
@@ -198,7 +208,9 @@ $("account-logout").onclick = () => {
 window.oc.onAccountState(renderAccount);
 window.oc.onConnectionState(render);
 window.oc.onSurfaceState((state) => {
+  document.body.dataset.surface = state.surface;
   $("local-content").hidden = state.surface !== "connection";
+  $("return-workspace").hidden = state.surface !== "account" || !configurationReady;
   $("connection-nav").setAttribute("aria-current", state.surface === "connection" ? "page" : "false");
   $("workspace-nav").setAttribute("aria-current", state.surface === "workspace" ? "page" : "false");
   if (state.error) feedback(state.error, true);
