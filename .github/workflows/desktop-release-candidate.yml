@@ -202,6 +202,10 @@ jobs:
   assemble:
     if: github.ref == 'refs/heads/master'
     needs: native
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -249,6 +253,22 @@ jobs:
           npm --prefix website run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
           npm --prefix website run test:edge
+      - name: Seal the tested publication for artifact-first staging
+        env:
+          OC_DESKTOP_SEAL_RELEASE_CANDIDATE: "1"
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/website
+          OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ github.sha }}
+          OC_DESKTOP_CANDIDATE_RUN_ID: ${{ github.run_id }}
+          OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
+        run: |
+          npm --prefix website run seal:release-candidate
+          npm --prefix website run verify:release-candidate
+      - name: Attest the closed publication manifest
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: website/test-results/release-candidate/publication.json
       - uses: actions/upload-artifact@v4
         with:
           name: oc-desktop-release-candidate-${{ inputs.version }}-${{ github.sha }}
@@ -257,6 +277,7 @@ jobs:
             website/downloads/release.json
             website/operations/contextoctopus.unified.nginx.conf
             website/operations/contextoctopus.fallback.nginx.conf
+            website/operations/contextoctopus.staging.nginx.conf
             website/test-results/
           if-no-files-found: error
           retention-days: 30

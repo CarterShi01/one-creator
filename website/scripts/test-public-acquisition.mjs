@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { constants, createReadStream } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -40,6 +40,17 @@ export function expectedCatalog(release) {
   })) };
 }
 
+export async function releaseDescriptorPath(value) {
+  const path = value ? resolve(value) : resolve(root, "downloads", "release.json");
+  if (value) assert.equal(value, path, "Explicit public-acquisition descriptor path must be absolute and normalized.");
+  const details = await lstat(path);
+  assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size <= 1024 * 1024,
+    "Public-acquisition descriptor must be one bounded owned regular file.");
+  const canonical = await realpath(path);
+  if (value) assert.equal(canonical, path, "Public-acquisition descriptor path cannot traverse a linked directory.");
+  return canonical;
+}
+
 export function verifyCatalog(release, catalog) {
   assert.deepEqual(catalog, expectedCatalog(release),
     "Public catalog differs from the repository-approved release descriptor or has unavailable artifacts.");
@@ -68,7 +79,8 @@ async function run() {
   const allowedHosts = (process.env.OC_PUBLIC_ALLOWED_HOSTS || defaultHosts.join(","))
     .split(",").map((value) => value.trim()).filter(Boolean);
   const origin = publicOrigin(process.env.OC_PUBLIC_ORIGIN, allowedHosts);
-  const release = validateReleaseDescriptor(JSON.parse(await readFile(resolve(root, "downloads", "release.json"), "utf8")));
+  const descriptor = await releaseDescriptorPath(process.env.OC_PUBLIC_RELEASE_DESCRIPTOR);
+  const release = validateReleaseDescriptor(JSON.parse(await readFile(descriptor, "utf8")));
   const artifact = targetArtifact(release, process.env.OC_PUBLIC_TARGET);
   const fullDownload = process.env.OC_PUBLIC_ACQUISITION_FULL === "1";
   const output = resolve(root, process.env.OC_PUBLIC_ACQUISITION_OUTPUT || "test-results/public-acquisition");

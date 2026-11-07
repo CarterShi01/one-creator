@@ -293,6 +293,15 @@ descriptor and exact edge routes from those three bytes, runs source/browser/edg
 checks with required downloads, and uploads one publishable website candidate.
 It does not deploy, promote `stable`, or substitute for the interactive OS journey.
 
+The separate `OC desktop candidate staging acceptance` workflow is the only
+artifact-first continuation. It downloads one named candidate run, verifies its
+closed publication manifest, requires approval through the
+`oc-desktop-staging` Environment, refuses known production targets and publishes
+only to the isolated staging root. Three Linux browser jobs then fully download
+and hash the Windows x64, Mac x64 and Mac arm64 artifacts from staging. Native
+execution still belongs to `OC public native acquisition validation`; the
+interactive Windows/macOS security journey remains a fourth, human-visible gate.
+
 ## Quit and recovery
 
 - Closing an unconfigured app does not leave a background product service.

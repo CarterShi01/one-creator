@@ -31,6 +31,12 @@ assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 const manifest = JSON.parse(manifestSource);
 const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
+const [stagingNginx, stagingPublisher, stagingInstaller, stagingWorkflow] = await Promise.all([
+  readFile(new URL("operations/contextoctopus.staging.nginx.conf", root), "utf8"),
+  readFile(new URL("operations/publish-staging-candidate.sh", root), "utf8"),
+  readFile(new URL("operations/install-staging-candidate.sh", root), "utf8"),
+  readFile(new URL("../.github/workflows/desktop-release-stage.yml", root), "utf8"),
+]);
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
 assert(!index.includes("%VITE_SOCIAL_IMAGE_URL%"), "social image URL was not resolved at build time");
@@ -132,6 +138,18 @@ assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Ng
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
 assert(rollback.includes("contextoctopus-unified.last-good.conf"), "rollback cannot restore the immediate last-known-good route snippet");
 assert(deployer.includes("test -f dist/start.html"), "website deployer does not require the get-started artifact");
+assert(stagingNginx.includes("root /var/www/contextoctopus-staging/current;"), "staging edge does not use its isolated document root");
+assert(!stagingNginx.includes("/var/www/contextoctopus/current"), "staging edge can read the production website root");
+assert(stagingNginx.includes("try_files $uri =404;") && stagingNginx.includes("oc_download_name"), "staging downloads are not physical-file fail-closed attachments");
+assert(stagingNginx.includes('X-Robots-Tag "noindex, nofollow"'), "staging candidate can be indexed");
+assert(stagingPublisher.includes("check-staging-candidate.mjs"), "staging publisher bypasses the sealed candidate verifier");
+assert(stagingPublisher.includes('OC_STAGING_APPLY:-') && stagingPublisher.includes("install-staging-candidate.sh"), "staging publisher lacks explicit apply or reviewed remote-install guards");
+assert(stagingInstaller.includes('ROOT="${OC_STAGING_REMOTE_ROOT:-/var/www/contextoctopus-staging}"') && stagingInstaller.includes("sha256sum --strict"), "remote staging installer lacks an isolated root or byte verification");
+assert(!`${stagingPublisher}\n${stagingInstaller}`.includes("npm run build") && !`${stagingPublisher}\n${stagingInstaller}`.includes("/var/www/contextoctopus/current"), "staging publisher rebuilds source or targets production");
+assert(stagingWorkflow.includes("if: github.ref == 'refs/heads/master'") && stagingWorkflow.includes("getWorkflowRun")
+  && stagingWorkflow.includes("needs: verify") && stagingWorkflow.includes("environment: oc-desktop-staging")
+  && stagingWorkflow.includes('OC_PUBLIC_ACQUISITION_FULL: "1"'), "staging workflow lacks run provenance, preapproval verification or complete browser acquisition");
+assert(stagingWorkflow.includes("OC_PUBLIC_RELEASE_DESCRIPTOR"), "staging acquisition is not pinned to the sealed candidate descriptor");
 assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
 assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");
 assert(cockpitReleaser.includes("public root is not the ContextOctopus website"), "Cockpit release does not smoke the public website");

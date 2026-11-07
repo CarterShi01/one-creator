@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { artifactHandoffPath, expectedCatalog, publicOrigin, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
+import { artifactHandoffPath, expectedCatalog, publicOrigin, releaseDescriptorPath, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
 
 const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 
@@ -40,4 +41,16 @@ test("native handoff is explicit, full-download-only and pinned to the artifact 
   assert.equal(artifactHandoffPath("", artifact, false), null);
   assert.throws(() => artifactHandoffPath(directory, artifact, false), /FULL=1/);
   assert.throws(() => artifactHandoffPath(directory, { ...artifact, filename: "../escape.exe" }, true));
+});
+
+test("staging acquisition can consume only an explicit bounded regular descriptor", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "oc-public-descriptor-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const descriptor = join(root, "release.json");
+  await writeFile(descriptor, JSON.stringify(release));
+  assert.equal(await releaseDescriptorPath(descriptor), descriptor);
+  await assert.rejects(() => releaseDescriptorPath(join(root, "../release.json")));
+  const linked = join(root, "linked.json");
+  await symlink(descriptor, linked);
+  await assert.rejects(() => releaseDescriptorPath(linked), /regular file/);
 });

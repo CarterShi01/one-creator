@@ -128,6 +128,19 @@ not produced release evidence: Actions capacity is blocked and the signing and
 notarization authorities are external secrets. Its existence closes a code-path
 gap, not the release gate.
 
+The artifact-first staging continuation is now implemented as a second protected
+workflow. The producer seals the complete tested website/native publication into
+one manifest tied to source SHA and workflow run. Staging independently rehashes
+that artifact, rejects the production origins/known host/root, copies no source,
+rehashes the uploaded distribution on the host, and switches only an isolated
+staging symlink after the immutable copy passes again. The remote transaction's
+success and checksum-failure preservation paths are locally exercised. Its version-independent Nginx
+contract is noindex and serves native downloads only when the physical file
+exists. Three browser jobs then perform complete staged downloads against the
+sealed descriptor. This path is also source-validated but unexecuted: no separate
+staging hostname, certificate, host directories, GitHub Environment or SSH
+authority has been provisioned.
+
 `website/scripts/test-public-acquisition.mjs` now makes the deployed first page
 and actual browser download a release truth source. It compares production with
 the checked-in `website/downloads/release.json`, rejects login/redirect/HTML

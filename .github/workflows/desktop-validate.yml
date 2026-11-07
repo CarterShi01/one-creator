@@ -17,6 +17,7 @@ on:
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
       - ".github/workflows/desktop-release-candidate.yml"
+      - ".github/workflows/desktop-release-stage.yml"
   workflow_dispatch:
 
 permissions:

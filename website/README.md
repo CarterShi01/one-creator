@@ -215,6 +215,26 @@ test receipts. It is a candidate for staging review, not an automatic publicatio
 or stable promotion. The repository descriptor remains an honest unsigned preview
 until a separately approved release change deliberately advances it.
 
+After browser and edge checks, `scripts/release-candidate-publication.mjs` seals
+every `dist/` file, descriptor and production/staging route contract into
+`test-results/release-candidate/publication.json`. The manifest binds those bytes
+to the exact source SHA, workflow run, version and candidate canonical origin;
+an independent mode rereads and hashes the artifact without rebuilding source.
+Public repositories also receive a GitHub provenance attestation for that closed
+manifest.
+
+`OC desktop candidate staging acceptance` consumes only that exact workflow
+artifact. Its protected Environment publishes to the fixed isolated
+`/var/www/contextoctopus-staging` root, while
+`operations/contextoctopus.staging.nginx.conf` supplies a version-independent,
+noindex, physical-file-only acquisition edge. Production origins, the known
+production host and production web root are rejected. The remote installer
+rejects linked or extra upload entries, rehashes every dist file and moves the
+staging `current` symlink only after the immutable copy passes again. The three
+platform jobs then browser-download and hash the complete staged files against
+the sealed descriptor. Host provisioning, secrets and the exact sequence are documented in
+[`docs/runbooks/oc-desktop-candidate-staging.md`](../docs/runbooks/oc-desktop-candidate-staging.md).
+
 ## Configuration and routes
 
 | Variable | Purpose |

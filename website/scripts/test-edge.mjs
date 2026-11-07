@@ -50,20 +50,26 @@ http {
         include /etc/nginx/snippets/oc-cockpit-next-app.conf;
         include /etc/nginx/snippets/contextoctopus-fallback.conf;
     }
+    server {
+        listen 8082;
+        include /etc/nginx/snippets/contextoctopus-staging.conf;
+    }
 }
 `);
   const mount = (source, target, readonly = true) => ["--mount", `type=bind,source=${source},target=${target}${readonly ? ",readonly" : ""}`];
   const args = ["run", "--rm", "--name", name, "--user", "0:0",
-    "--publish", "127.0.0.1::8080", "--publish", "127.0.0.1::8081",
+    "--publish", "127.0.0.1::8080", "--publish", "127.0.0.1::8081", "--publish", "127.0.0.1::8082",
     ...mount(scratch, "/workspace", false),
     ...mount(resolve(scratch, "app"), "/var/www/oc-cockpit-next/current"),
     ...mount(resolve(scratch, "desktop"), "/var/www/oc-cockpit-desktop/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus/current"),
+    ...mount(resolve(root, "dist"), "/var/www/contextoctopus-staging/current"),
     ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
     ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
     ...mount(resolve(scratch, "oc-device-setup.conf"), "/etc/nginx/snippets/oc-device-setup.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.fallback.nginx.conf"), "/etc/nginx/snippets/contextoctopus-fallback.conf"),
+    ...mount(resolve(root, "operations", "contextoctopus.staging.nginx.conf"), "/etc/nginx/snippets/contextoctopus-staging.conf"),
     "--entrypoint", "nginx", image, "-c", "/workspace/nginx.conf", "-g", "daemon off;"];
   processHandle = spawn("docker", args, { windowsHide: true });
   processHandle.stdout.on("data", (chunk) => { output += chunk; });
@@ -79,6 +85,7 @@ http {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert(origins, `Nginx did not become ready: ${output}`);
+  const stagingOrigin = `http://${docker(["port", name, "8082/tcp"])}`;
   for (const origin of origins) {
     const response = await fetch(origin + "/downloads/catalog.json");
     assert.equal(response.status, 200);
@@ -103,6 +110,27 @@ http {
     assert.equal((await fetch(origin + "/downloads/not-published.exe")).status, 404);
     assert.equal((await fetch(origin + `/downloads/oc/${catalog.version}/unknown.dmg`)).status, 404);
   }
+  const stagedHome = await fetch(stagingOrigin + "/");
+  assert.equal(stagedHome.status, 200);
+  assert.match(stagedHome.headers.get("x-robots-tag"), /noindex/);
+  assert.match(await stagedHome.text(), /Keep the work/);
+  const stagedCatalog = await fetch(stagingOrigin + "/downloads/catalog.json");
+  assert.equal(stagedCatalog.status, 200);
+  assert.deepEqual(await stagedCatalog.json(), catalog);
+  for (const artifact of catalog.artifacts) {
+    const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
+    const download = await fetch(stagingOrigin + url, { headers: { Range: "bytes=0-63" } });
+    assert.equal(download.status, artifact.available ? 206 : 404);
+    if (!artifact.available) continue;
+    assert.equal(download.headers.get("content-type"), artifact.contentType);
+    assert.equal(download.headers.get("content-disposition"), `attachment; filename="${artifact.filename}"`);
+    assert.equal(download.headers.get("content-range"), `bytes 0-63/${artifact.size}`);
+  }
+  assert.equal((await fetch(stagingOrigin + "/downloads/not-published.exe")).status, 404);
+  assert.equal((await fetch(stagingOrigin + "/contextoctopus/favicon.svg")).status, 200);
+  assert.equal((await fetch(stagingOrigin + "/contextoctopus/site.webmanifest")).status, 200);
+  assert.equal((await fetch(stagingOrigin + "/account")).status, 404);
+  assert.deepEqual(await (await fetch(stagingOrigin + "/api/me")).json(), { authed: false });
   for (const route of ["/account?advanced=server", "/desktop-auth?request=opaque-test-id"]) {
     const response = await fetch(origins[0] + route);
     assert.equal(response.status, 200);
@@ -134,7 +162,7 @@ http {
   const missingClient = await fetch(origins[0] + "/cockpit?surface=desktop");
   assert.equal(missingClient.status, 503);
   assert.match(await missingClient.text(), /desktop UI is not deployed/);
-  console.log("✓ Isolated Nginx: unified/recovery exact native bytes/ranges/headers; Account/native approval SPA routes; legacy redirects; Panel API proxy (no SPA fallback)");
+  console.log("✓ Isolated Nginx: unified/recovery/staging native bytes and fail-closed routes; Account/native approval SPA routes; legacy redirects; Panel API proxy");
 } catch (error) {
   console.error(output);
   throw error;

@@ -61,10 +61,11 @@ product and deployment boundaries:
 | Independent desktop frontend build/lint | Passed | 3,871 modules, 151 mapped sources, no Web-only modules, `/_oc_desktop/` base |
 | Browser client build/lint | Passed after interaction follow-up; 3,890 modules in the final build | Browser/mobile/Account compatibility remains buildable |
 | Panel build and related Node contracts | Passed | Server-facing client dependencies remain buildable |
-| Public website unit, build, browser and edge checks | Passed after the fixes below; 23 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, signed candidate assembly, missing artifact, ranges and fail-closed routes |
+| Public website unit, build, browser and edge checks | Passed after the fixes below; 29 unit passes and 1 explicit no-artifact skip in the final verify | Wide/narrow/no-JS, catalog outage/invalid catalog, release-state transitions, signed candidate assembly/sealing/staging plan and transactional remote install, missing artifact, ranges and fail-closed production/recovery/staging routes |
 | Native Node contracts | Passed: 36/36 | Electron IPC, origin trust, packaging, layout, version coherence, signed release inputs/sealing and browser-to-native handoff contracts |
 | Personal candidate trust verifier | Passed: 2/2 focused Python contracts; clean direct entry resolves repository modules | Exact signed Personal release/version receipt and fail-closed signature/version behavior |
 | Signed desktop candidate producer | Implemented and source/contract-validated; native signed run still pending | One preflight plus Windows x64, Mac x64 and Mac arm64 signed/notarized bytes feed one derived publishable website bundle without deployment |
+| Artifact-first staging bridge | Implemented and source/contract-validated; host run still pending | Closed manifest binds every deployable publication byte to source/run/version; protected staging refuses known production targets and requires three complete browser downloads |
 | Public-download native bridge | Implemented and source-validated; native run still pending | Browser bytes are independently verified before signed native install/first-window/removal on Windows x64, Mac x64 and Mac arm64 |
 | Independent desktop-entry browser contract | Passed: 2/2 | Desktop static entry and composition boundary |
 | Complete desktop Workspace contract | Passed: 49/49 in 10.2 minutes | Shared business routes, entities, mutations, responsive behavior and privilege boundaries |
@@ -150,6 +151,18 @@ current candidate.
     descriptor/routes/publication output from the three unchanged artifacts. The
     workflow deliberately stops at an evidence artifact and remains unexecuted
     until Actions capacity and external signing authorities are available.
+12. The old website publisher rebuilt whatever source happened to be checked out
+    and immediately moved `/var/www/contextoctopus/current`; it could not consume
+    a reviewed client candidate or provide an isolated acceptance origin. The new
+    candidate now emits a closed byte manifest, and a separate Environment-gated
+    workflow revalidates one exact run, refuses the known production origins,
+    host and root, atomically switches only
+    `/var/www/contextoctopus-staging/current`, rehashes the uploaded dist tree on
+    the host, and requires full browser downloads for all three native artifacts.
+    Its remote transaction and checksum-failure rollback are exercised against a
+    temporary isolated root. Its stable staging Nginx contract is noindex,
+    physical-file fail-closed and regression-tested in the isolated edge
+    container. No staging infrastructure was created or mutated in this audit.
 
 ## Interaction audit follow-up
 
@@ -238,6 +251,9 @@ Edge/Safari, SmartScreen/Gatekeeper prompts, accessibility or human wording.
   authorities and retain one version-coherent Windows plus dual-architecture Mac
   evidence bundle. Do not publish source `0.4.1` behind a descriptor claiming
   `0.2.1`.
+- Provision the separate staging hostname/TLS/host directories and protected
+  GitHub Environment, then execute the artifact-first staging workflow and all
+  three complete browser downloads. The existing production host is not staging.
 - Provision the three clean interactive OS lanes and execute the public website
   through install, first run, Agent-led connection, relaunch, upgrade and
   data-preserving uninstall.
