@@ -230,6 +230,19 @@ npm --prefix website run test:public-acquisition
 Expected current result: `FAIL: public acquisition: Public download catalog
 returned HTML or another non-JSON response.`
 
+An independent real-Windows reproduction at 20:50 China Standard Time reached
+the same result in Edge 146 InPrivate. The visible primary action traversed
+`/console?intent=create-cockpit` and ended at the hosted login instead of native
+downloads. Direct requests for the catalog and an exact `0.4.1` Windows
+installer-shaped URL both returned `200 text/html`. The sanitized machine and
+request record is `docs/evidence/2026-11-07-windows-public-journey.json`.
+
+That Windows host was deliberately not used for installation: it identified as
+Windows Server 2022 Datacenter (`ProductType=3`), had a shared populated desktop,
+and did not have `winapp`. These are three independent failures of the interactive
+lab contract, which requires a clean, disposable Windows 11 workstation. No
+download or native state was created, and the InPrivate window was closed.
+
 ## Native test-lab decision
 
 The release needs four non-substitutable layers:

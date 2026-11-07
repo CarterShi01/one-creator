@@ -1,0 +1,56 @@
+{
+  "schema": "oc.windows-public-journey/1",
+  "observed_at": "2026-11-07T20:50:33.3133448+08:00",
+  "origin": "https://oc.enjoyapier.cloud",
+  "environment": {
+    "os": "Microsoft Windows Server 2022 Datacenter",
+    "os_version": "10.0.20348",
+    "product_type": 3,
+    "architecture": "x64",
+    "session": "RDP-Tcp#1",
+    "browser": "Microsoft Edge",
+    "browser_version": "146.0.3856.62",
+    "browser_profile": "InPrivate"
+  },
+  "lab_eligibility": {
+    "eligible": false,
+    "reasons": [
+      "server-os-not-windows-11-workstation",
+      "shared-desktop-not-clean-disposable-lab",
+      "winapp-cli-missing"
+    ],
+    "native_install_attempted": false
+  },
+  "journey": {
+    "homepage_title": "ContextOctopus — Keep the work. Change the agent.",
+    "homepage_status": 200,
+    "download_choices_visible": false,
+    "primary_action": "/console?intent=create-cockpit",
+    "primary_action_result": "hosted-auth-login",
+    "anonymous_download_available": false
+  },
+  "requests": [
+    {
+      "path": "/",
+      "status": 200,
+      "content_type": "text/html"
+    },
+    {
+      "path": "/downloads/catalog.json",
+      "status": 200,
+      "content_type": "text/html",
+      "valid": false
+    },
+    {
+      "path": "/downloads/oc/0.4.1/OC-0.4.1-win-x64.exe",
+      "status": 200,
+      "content_type": "text/html",
+      "valid": false
+    }
+  ],
+  "cleanup": {
+    "inprivate_window_closed": true,
+    "download_attempted": false,
+    "installation_attempted": false
+  }
+}

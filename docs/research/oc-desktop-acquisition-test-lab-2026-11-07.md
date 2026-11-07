@@ -202,6 +202,12 @@ that a template is a passed journey.
   the account billing/spending state. The latest `master` native matrix has not
   executed; adding the `master` trigger or candidate producer does not manufacture
   signed/notarized evidence.
+- The Windows desktop reachable during this audit is an interactive x64 RDP
+  session, but it is Windows Server 2022 Datacenter (`ProductType=3`), has an
+  already populated shared desktop and lacks `winapp`. It correctly fails the
+  Windows 11 clean-lab contract. Edge InPrivate was still safe for a read-only
+  public journey and independently reproduced the old login funnel plus the
+  `200 text/html` catalog/installer fallbacks; no download or install was attempted.
 
 Do not deploy around these blockers. Restore CI capacity and signing authority,
 run the version-coherent candidate workflow, pass all four layers, then cut over
