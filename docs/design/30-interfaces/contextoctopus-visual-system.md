@@ -10,7 +10,7 @@ owns: []
 
 # ContextOctopus Visual System
 
-Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon), [authority](../glossary.md#authority).
+Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon), [authority](../glossary.md#authority), [Host](../glossary.md#host).
 
 ## 1. Decision
 
@@ -21,7 +21,7 @@ component library.
 shared brand contract
   ├── public Website kit       explanation, direct Windows/Mac downloads
   └── product UI kit
-        ├── OC desktop app     installation, connection, local execution
+        ├── OC desktop app     local Brain lifecycle, connection, Agent instructions
         │     └── Account      identity, Plan, components, ownership
         └── private Cockpit    projects, work, expert teams, Agent context
 ```
@@ -40,6 +40,10 @@ This boundary is deliberate:
   an unprivileged Account view reuses official identity/Plan authorities.
   `/account` is also a browser recovery fallback; `/console` and `/app` are
   compatibility redirects, not separate product destinations.
+- The persistent native shell puts connection/run state at the upper right and
+  the human account at the lower left. Workspace and Account are sandboxed
+  remote views inside it, with no native IPC. Agent discovery, installation and
+  Host activation belong to the Agent-executed enrollment flow, not UI buttons.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 

@@ -19,6 +19,7 @@ export const PUBLIC_SURFACE: readonly PublicPath[] = [
   {"path": "/oc-codex.ps1", "match": "exact", "auth": "anonymous"},
   {"path": "/oc-mcp.ps1", "match": "exact", "auth": "anonymous"},
   {"path": "/setup", "match": "exact", "auth": "anonymous"},
+  {"path": "/api/setup", "match": "exact", "auth": "anonymous"},
   {"path": "/setup-redirect.js", "match": "exact", "auth": "anonymous"},
   {"path": "/v1/bootstrap/oc", "match": "exact", "auth": "anonymous"},
   {"path": "/v1/bootstrap/oc.ps1", "match": "exact", "auth": "anonymous"},
@@ -30,5 +31,6 @@ export const PUBLIC_SURFACE: readonly PublicPath[] = [
   {"path": "/v1/account/device-authorizations", "match": "exact", "auth": "anonymous"},
   {"path": "/v1/account/device-authorizations/exchange", "match": "exact", "auth": "anonymous"},
   {"path": "/v1/account/hands", "match": "exact", "auth": "bearer"},
+  {"path": "/v1/account/enrollment-metadata", "match": "exact", "auth": "bearer"},
   {"path": "/v1/account/credentials/", "match": "prefix", "auth": "bearer"},
 ];

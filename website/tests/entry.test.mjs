@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { instanceAppUrl } from "../src/workspace-url.js";
+import { agentEnrollmentInstruction, instanceAppUrl } from "../src/workspace-url.js";
 import { platformHint, renderDownloads } from "../src/download-view.js";
 import { loadPublication, release } from "../scripts/desktop-downloads.mjs";
 
@@ -13,9 +13,42 @@ test("existing Workspace access allows only credential-free secure origins or lo
   assert.equal(instanceAppUrl("http://[::1]:8000"), "http://[::1]:8000/cockpit");
   for (const value of ["javascript:alert(1)", "file:///C:/", "https://user:pass@work.test",
     "http://remote.test", "https://work.test/cockpit", "https://work.test?token=x", "https://work.test#claim=x",
-    "http://localhost.attacker.test", "//work.test", "not a URL"]) {
+    "http://localhost.attacker.test", "//work.test", "not a URL", "https:/work.test",
+    "https://work.test/a/..", "https://work.test/%2e/", "https://work.test\\@attacker.test",
+    "https://work.test?", "https://work.test#", "https://work.test/\n"]) {
     assert.throws(() => instanceAppUrl(value), undefined, value);
   }
+});
+
+test("Agent instruction targets only the selected private OC and separates MCP from Host consent", () => {
+  const instruction = agentEnrollmentInstruction("https://selected.example.test:8443");
+  assert.match(instruction, /https:\/\/selected\.example\.test:8443\/api\/setup/);
+  assert.match(instruction, /Identify your own platform/);
+  assert.match(instruction, /execute the verified installer/);
+  assert.match(instruction, /Agent-only machine needs no OC desktop/);
+  assert.match(instruction, /--mcp-only/);
+  assert.match(instruction, /--managed --confirmed/);
+  assert.match(instruction, /unsupported native IDE\/CLI/);
+  assert.doesNotMatch(instruction, /oc\.enjoyapier\.cloud|setup\?origin=|setup\?token=/);
+  assert.throws(() => agentEnrollmentInstruction("https://user:secret@private.test"));
+  assert.throws(() => agentEnrollmentInstruction("https://private.test?token=x"));
+});
+
+test("Linux guidance is visible and honest, without fabricating a fourth native download", async () => {
+  const index = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(index, /id="linux-headless"/);
+  assert.match(index, /existing-server/);
+  assert.match(index, /Deployment installer/);
+  assert.match(index, /There is no Linux native desktop download/);
+  assert.match(index, /No OC desktop is required/);
+  assert.match(index, /Documentation is guidance, not a downloadable or verified release/);
+  assert.match(index, /data-agent-instruction-copy/);
+  assert.match(index, /data-source-release-note/);
+  assert.match(index, /installers predate the Agent-led setup/);
+  assert.match(index, /updated flow is in current source, not a newly published native download/);
+  assert.match(index, /produced and verified on the deployment machine before publication/);
+  assert.doesNotMatch(index, /href="[^"]*(?:\.AppImage|\.deb|\.rpm|linux[^"]*\.tar)/i);
+  assert.equal(release.artifacts.length, 3);
 });
 
 test("Safari Intel user agent never implies an Apple architecture", () => {

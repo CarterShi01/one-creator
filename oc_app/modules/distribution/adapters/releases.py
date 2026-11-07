@@ -1,6 +1,7 @@
 """Adapter over immutable releases built by the external Distribution toolchain."""
 
 from distribution.bundle.service import ReleaseCatalog, render_launcher, render_windows_launcher
+from distribution.bundle.setup import setup_contract
 
 
 class PrebuiltReleaseCatalog:
@@ -17,8 +18,14 @@ class PrebuiltReleaseCatalog:
         release = self.catalog.resolve(target)
         return release.manifest_bytes if manifest else release.artifact_bytes()
 
+    def setup_contract(self, origin: str, provider_url: str) -> dict:
+        return setup_contract(origin, provider_url, self.catalog)
+
 
 class ShellLauncherRenderer:
+    def setup_contract(self, origin: str, provider_url: str) -> dict:
+        return setup_contract(origin, provider_url, None)
+
     def render(self, base_url: str) -> bytes:
         return render_launcher(base_url=base_url)
 

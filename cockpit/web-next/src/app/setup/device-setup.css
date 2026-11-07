@@ -20,5 +20,9 @@
 .oc-device-setup__note { padding: var(--oc-space-4); border-left: 3px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); font-size: .84rem; }
 .oc-device-setup__code { display: block; padding: var(--oc-space-5); border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); font: 720 clamp(1.35rem, 7vw, 2rem)/1 var(--oc-font-data); letter-spacing: .08em; text-align: center; user-select: all; }
 .oc-device-setup__error { color: var(--oc-color-critical) !important; }
+.oc-device-setup--instructions .oc-device-setup__sheet { width: min(720px, 100%); min-width: 0; overflow-wrap: anywhere; }
+.oc-device-setup--instructions pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--oc-space-4); background: var(--oc-color-instrument); }
+.oc-device-setup--instructions section, .oc-device-setup--instructions details { min-width: 0; line-height: 1.7; }
+.oc-device-setup--instructions a:focus-visible, .oc-device-setup--instructions summary:focus-visible { outline: 3px solid var(--oc-color-focus); outline-offset: 3px; }
 @media (max-width: 560px) { .oc-device-setup { padding: var(--oc-space-3); } .oc-device-setup__sheet, .oc-device-setup__state { padding: var(--oc-space-5); } }
 @media (prefers-reduced-motion: reduce) { .oc-device-setup * { scroll-behavior: auto !important; transition: none !important; } }

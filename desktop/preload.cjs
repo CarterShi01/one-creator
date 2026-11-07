@@ -5,6 +5,17 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("oc", Object.freeze({
   invoke: (action, input = {}) => ipcRenderer.invoke("oc:invoke", { action, input }),
   openWorkspace: () => ipcRenderer.invoke("oc:workspace"),
+  showConnection: () => ipcRenderer.invoke("oc:surface", "connection"),
+  onSurfaceState: (callback) => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on("oc:surface-state", listener);
+    return () => ipcRenderer.removeListener("oc:surface-state", listener);
+  },
+  onConnectionState: (callback) => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on("oc:connection-state", listener);
+    return () => ipcRenderer.removeListener("oc:connection-state", listener);
+  },
   account: (action) => ipcRenderer.invoke("oc:account", action),
   onAccountState: (callback) => {
     const listener = (_event, value) => callback(value);

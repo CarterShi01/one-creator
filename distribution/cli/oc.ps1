@@ -99,6 +99,8 @@ function Get-HostSpec {
         "claude" { return [PSCustomObject]@{ Agent = "claude"; Hand = "cc"; Label = "Claude" } }
         "codex" { return [PSCustomObject]@{ Agent = "codex"; Hand = "codex"; Label = "Codex" } }
         "mcp" { return [PSCustomObject]@{ Agent = "mcp"; Hand = "mcp"; Label = "MCP Agent" } }
+        "pi" { return [PSCustomObject]@{ Agent = "mcp"; Hand = "pi"; Label = "Pi" } }
+        "copilot" { return [PSCustomObject]@{ Agent = "mcp"; Hand = "copilot"; Label = "Copilot" } }
         default { throw "OC Windows launcher contains an unsupported host adapter." }
     }
 }
@@ -213,6 +215,8 @@ function Remove-CodexBridge {
 }
 
 function Get-GenericRegistrationPath {
+    $hand = (Get-HostSpec).Hand
+    if ($hand -ne "mcp") { return Join-Path $HOME ".oc\registrations\$hand.json" }
     return Join-Path $HOME ".oc\mcp-registration.json"
 }
 
@@ -223,19 +227,30 @@ function Install-GenericBridgeContract {
         transport = [ordered]@{
             type = "stdio"
             command = "wsl.exe"
-            args = (Get-WslBridgeArgs "mcp")
+            args = (Get-WslBridgeArgs (Get-HostSpec).Hand)
         }
     }
-    Write-Utf8File (Get-GenericRegistrationPath) (($document | ConvertTo-Json -Depth 10) + "`n")
+    $path = Get-GenericRegistrationPath
+    if (Test-Path $path) {
+        if (-not (Test-GenericBridgeContract)) {
+            throw "Existing generic MCP declaration is not OC-owned; it was preserved."
+        }
+        return
+    }
+    Write-Utf8File $path (($document | ConvertTo-Json -Depth 10) + "`n")
 }
 
 function Test-GenericBridgeContract {
     $path = Get-GenericRegistrationPath
     if (-not (Test-Path $path)) { return $false }
     try {
-        $transport = (Get-Content -Raw -Encoding UTF8 $path | ConvertFrom-Json).transport
-        return ([string]$transport.command -eq "wsl.exe" -and
-            ([string[]]$transport.args -contains 'exec "$HOME/.local/bin/oc" mcp proxy --hand mcp'))
+        $document = Get-Content -Raw -Encoding UTF8 $path | ConvertFrom-Json
+        $transport = $document.transport
+        $expected = ConvertTo-Json -Compress -InputObject (Get-WslBridgeArgs (Get-HostSpec).Hand)
+        $actual = ConvertTo-Json -Compress -InputObject ([string[]]$transport.args)
+        return ($document.schema -eq "oc.host-mcp-registration/1" -and
+            $document.name -eq "oc-app" -and [string]$transport.command -eq "wsl.exe" -and
+            $transport.type -eq "stdio" -and $actual -eq $expected)
     } catch { return $false }
 }
 
@@ -293,6 +308,48 @@ function Complete-OcBootstrap([string]$AuthorizationCode) {
     }
 }
 
+function Start-OcEnrollment([string[]]$Arguments) {
+    $agent = ""
+    for ($i = 0; $i -lt $Arguments.Count; $i++) {
+        if ($Arguments[$i] -eq "--agent" -and ($i + 1) -lt $Arguments.Count) {
+            $agent = $Arguments[$i + 1]
+        }
+    }
+    switch ($agent) {
+        { $_ -in @("cc", "claude-code") } { $agent = "claude" }
+        "github-copilot" { $agent = "copilot" }
+    }
+    if ($agent -notin @("claude", "codex", "pi", "copilot", "mcp")) {
+        throw "oc enroll --agent claude|codex|pi|copilot|mcp --managed --confirmed (or --mcp-only)"
+    }
+    $managed = $Arguments -contains "--managed"
+    $mcpOnly = $Arguments -contains "--mcp-only"
+    if ($managed -eq $mcpOnly -or ($managed -and $Arguments -notcontains "--confirmed")) {
+        throw "Enrollment requires an explicit scope; managed Host installation/activation requires --confirmed."
+    }
+    # Validate before touching Windows configuration or installing the Client.
+    foreach ($argument in $Arguments) {
+        if ($argument -in @("--defer-hand-adapter", "--external-adapter-verified")) {
+            throw "These flags belong to the owned Windows facade, not public enrollment."
+        }
+    }
+    Assert-WslReady
+    Install-OcWindowsFacade
+    $script:DefaultAgent = $agent
+    Install-HostBridge
+    $forwarded = @("enroll") + $Arguments + @("--defer-hand-adapter")
+    if ($agent -in @("claude", "codex") -and (Test-HostBridge)) {
+        $forwarded += "--external-adapter-verified"
+    }
+    if ($script:OcBaseUrl.Contains("'")) { throw "OC public URL contains an unsupported character" }
+    $script = 'if [ ! -x "$HOME/.local/bin/oc" ]; then mkdir -p "$HOME/.local/bin"; curl -fsSL ' +
+        "'$($script:OcBaseUrl)/oc'" +
+        ' -o "$HOME/.local/bin/oc" && chmod +x "$HOME/.local/bin/oc" || exit; fi; exec "$HOME/.local/bin/oc" "$@"'
+    # stdout is the same stage/result DTO as POSIX. A partial/waiting result is
+    # not replaced with a Windows "ready" banner.
+    Invoke-WslBash $script $forwarded
+}
+
 # `irm <url> | iex` has no script path. Persist this small Windows facade so
 # the Agent can finish the same flow after the browser returns a short code.
 if (-not $PSCommandPath) {
@@ -307,6 +364,7 @@ switch ($Command.ToLowerInvariant()) {
         exit $script:ProductExitCode
     }
     "bootstrap" { Start-OcBootstrap }
+    "enroll" { Start-OcEnrollment $CommandArgs }
     "join" { Complete-OcBootstrap ([string]($CommandArgs | Select-Object -First 1)) }
     "sync" {
         Assert-WslReady

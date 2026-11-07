@@ -25,6 +25,9 @@ HAND_ALIASES = {
     "codex": "codex",
     "mcp": "mcp",
     "generic-mcp": "mcp",
+    "pi": "pi",
+    "copilot": "copilot",
+    "github-copilot": "copilot",
 }
 
 

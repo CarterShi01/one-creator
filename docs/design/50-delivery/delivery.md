@@ -2,9 +2,9 @@
 doc: design
 title: "交付与分发架构"
 status: current
-summary: "Deployment 维护私有实例；Distribution 只安装 Hand 连接 OC App 所需的静态引导物，服务端自动化不下发到客户端。"
+summary: "桌面只启动或连接主 OC；Agent 按指引主动运行 Distribution 接入 MCP 与经批准的 Host，业务自动化不下发到桌面。"
 canon: delivery
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: [distribution]
 acceptance_questions:
   - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
@@ -17,7 +17,7 @@ acceptance_questions:
 # 交付与分发架构
 
 术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
-[Contexture](../glossary.md#contexture)。
+[Contexture](../glossary.md#contexture)、[Host](../glossary.md#host)。
 
 服务端实例安装由 [ContextOctopus 实例部署](instance-deployment.md) 认领。Deployment 负责把一套
 ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
@@ -37,16 +37,20 @@ capability manifest → resolve → plan → render → package
 正文和仓库文件不在清单中。Client 可变状态位于 `~/.oc/client/`，包括 connection、credential、
 installed-state、Project Binding journal 和 migration receipt。
 
-Kanboard → Prefect → Omnigent 自动执行是服务端
-`automation/` 的职责，不随 Hand bootstrap 安装执行 daemon、project helper 或 machine claim service。
+Kanboard → Prefect → Omnigent 自动执行是服务端 `automation/` 的职责，不下发业务编排器到每台机器。
+Agent 执行接入时可明确确认并安装/复用 Provider Host，承接本机执行；Host 不是新的业务权威，
+也不意味着普通 MCP 接入自动获得后台执行、任意目录或历史 Session 读取权。
 
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
 Cockpit Next 以同一静态发布物交付浏览器 Workspace、客户端内的低权限视图与可安装移动 Web（PWA）。
 [`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
-Deployment/Distribution，承接建立/加入、本机生命周期和账户入口。官网直接提供原生下载；
+Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不调用 Agent 安装或 Host
+激活；只提供交给 Agent 执行的指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
 `/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
+客户端连接态只保存地址和角色，不触碰 Client 凭据、WSL 或独立 Host；连接权限由 Workspace 的浏览器
+身份判断。右上角显示连接/运行状态，左下角显示账户，隔离视图不获得 native IPC。
 客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
 [交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
 Web 发布物采用 immutable release

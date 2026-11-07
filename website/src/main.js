@@ -1,5 +1,5 @@
 import { platformHint, renderDownloads } from "./download-view.js";
-import { wireInstanceForm } from "./workspace-url.js";
+import { wireAgentInstruction, wireInstanceForm } from "./workspace-url.js";
 import release from "../downloads/release.json";
 
 const canonicalUrl = import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com";
@@ -58,6 +58,7 @@ async function refreshDownloads() {
 void reflectAccountState();
 void refreshDownloads();
 wireInstanceForm(document);
+wireAgentInstruction(document);
 
 const nav = document.querySelector("[data-nav]");
 const navToggle = document.querySelector("[data-nav-toggle]");

@@ -85,6 +85,9 @@ assert "create" in runtime.ACTIONS
             _, selected = select(ROOT, kind)
             self.assertNotIn("distribution/client/product_rpc.py", selected)
             self.assertFalse(any(name.startswith("desktop/") for name in selected))
+            if kind == "oc-app":
+                self.assertIn("distribution/bundle/setup.py", selected)
+                self.assertNotIn("distribution/client/enrollment.py", selected)
         expected = {"deployment/personal/generate-machine-routes.mjs",
                     "deployment/personal/oc-app-proxy.conf",
                     "cockpit/gateway/src/public-surface.generated.ts"}

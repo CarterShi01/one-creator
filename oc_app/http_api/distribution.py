@@ -91,7 +91,7 @@ class DistributionHttpApplication:
             "/oc", "/v1/bootstrap/oc", "/oc.ps1", "/v1/bootstrap/oc.ps1",
             "/oc-codex.ps1", "/v1/bootstrap/oc-codex.ps1",
             "/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1",
-            "/setup", "/setup-redirect.js",
+            "/setup", "/api/setup", "/setup-redirect.js",
         }:
             headers = _headers(scope)
             forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
@@ -100,9 +100,15 @@ class DistributionHttpApplication:
             configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
             base = configured or f"{proto}://{host}"
             try:
-                if path == "/setup":
+                if path == "/api/setup":
+                    runtime = __import__("os").environ.get("OC_RUNTIME_PUBLIC_URL", "")
+                    contract = self.api.setup_contract(base, runtime)
+                    await _bytes(send, 200, json.dumps(contract, ensure_ascii=False).encode(),
+                                 "application/json; charset=utf-8", head=head)
+                    return
+                elif path == "/setup":
                     runtime = __import__("os").environ.get(
-                        "OC_RUNTIME_PUBLIC_URL", "https://studio.enjoyapier.cloud"
+                        "OC_RUNTIME_PUBLIC_URL", ""
                     ).rstrip("/")
                     value = self.api.setup_guide(base, runtime)
                 elif path == "/setup-redirect.js":

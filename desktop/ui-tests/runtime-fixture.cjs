@@ -56,7 +56,7 @@ process.stdin.on("end", async () => {
     }));
     return;
   }
-  if (request.action === "disable-execution" && process.env.OC_DESKTOP_FIXTURE_STOP_FAIL === "1") {
+  if (request.action === "stop" && process.env.OC_DESKTOP_FIXTURE_STOP_FAIL === "1") {
     process.stdout.write(JSON.stringify({ ok: false, error: { code: "stop_unconfirmed", message: "无法确认本机执行已停止" } }));
     process.exitCode = 1;
     return;
@@ -76,11 +76,13 @@ process.stdin.on("end", async () => {
     process.exitCode = 1;
     return;
   }
-  if (request.action === "join") {
-    state = { ...state, mode: "join", endpoint: request.input.endpoint, phase: "authorization-required" };
+  if (request.action === "connect-view") {
+    state = { ...state, mode: "join", endpoint: request.input.endpoint, phase: "ready", viewerOnly: true };
   }
-  if (request.action === "connect-agent") state.phase = "ready";
-  if (request.action === "disconnect") state = { mode: null, endpoint: null, phase: "unconfigured", history: state.history };
+  if (request.action === "owner-continue") state.phase = "ready";
+  if (request.action === "start") state.phase = "ready";
+  if (request.action === "stop") state.phase = "stopped";
+  if (request.action === "disconnect-view") state = { mode: null, endpoint: null, phase: "unconfigured", history: state.history };
   fs.writeFileSync(file, JSON.stringify(state));
   process.stdout.write(JSON.stringify({ ok: true, result: state }));
 });

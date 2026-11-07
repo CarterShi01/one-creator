@@ -26,13 +26,26 @@ function client(extra = {}) {
 }
 
 test("installation commands use configured public origins, not credentials or request input", () => {
-  assert.deepEqual(onboardingSetup("https://oc.test/", "https://runtime.test/"), {
+  const setup = onboardingSetup("https://oc.test/", "https://runtime.test/");
+  assert.equal(setup.agent_setup_url, "https://oc.test/setup");
+  assert.match(setup.agent_instruction, /https:\/\/oc.test\/api\/setup/);
+  assert.match(setup.agent_instruction, /--mcp-only/);
+  const { agent_setup_url, agent_instruction, ...legacy } = setup;
+  assert.deepEqual(legacy, {
     bootstrap_command: "curl -fsSL 'https://oc.test/oc' | bash",
     windows_claude_command: "irm 'https://oc.test/oc.ps1' | iex",
     connect_command: '"$HOME/.local/bin/oc" connect --server \'https://runtime.test\'',
     provider_url: "https://runtime.test",
     managed_agent_launchers: [],
   });
+});
+
+test("Agent instructions use only a canonical selected OC origin, never a hardcoded public instance", () => {
+  assert.equal(onboardingSetup("https://another.example.test", RUNTIME).agent_setup_url,
+    "https://another.example.test/setup");
+  for (const value of ["https://oc.test/a'b", "https://oc.test/path", "https://oc.test?token=x"]) {
+    assert.equal(onboardingSetup(value, RUNTIME).agent_instruction, null);
+  }
 });
 
 test("launchers are supplied by the shared adapter catalog, not an engine allowlist in the panel", () => {
@@ -62,7 +75,9 @@ test("an admitted machine with no Host is offered enablement, carrying its own -
   assert.equal(machine.resident_state, "not-enabled");
   assert.equal(machine.host_ref, null);
   assert.equal(machine.online, null);
-  assert.equal(machine.enable_prompt, `请按照 ${OC}/setup#resident 让这台机器（${MINE}）具备 OC 常驻执行能力。`);
+  assert.match(machine.enable_prompt, /https:\/\/oc\.test\/setup#resident/);
+  assert.match(machine.enable_prompt, /machine:\/\/desktop-1a2b/);
+  assert.match(machine.enable_prompt, /单独明确同意/);
   assert.equal(machine.enable_command,
     `"$HOME/.local/bin/oc" connect --server 'https://runtime.test' --machine '${MINE}'`);
 });

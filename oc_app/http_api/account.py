@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -286,6 +287,34 @@ class AccountHttpApplication:
             else account.get("effective_permissions") or ()
         )
         account_manager = "account.manage" in effective_permissions
+        if method == "GET" and path == "/v1/account/enrollment-metadata":
+            if not client_manager:
+                await _json(send, 403, {"error": "client_manager_required"})
+                return
+            label = str(principal.claims.get("hand") or "")
+            row = next((item for item in self.account_api.list_credentials(principal.subject)
+                        if item.get("kind") == "client" and item.get("label") == label and not item.get("revoked")), None)
+            machine = row.get("machine_ref") if row else None
+            if not isinstance(machine, str) or not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", machine):
+                await _json(send, 409, {"error": "machine_admission_unverified"})
+                return
+            from distribution.bundle.setup import provider_address
+            provider = None
+            configured = os.environ.get("OC_RUNTIME_PUBLIC_URL", "")
+            if configured:
+                try:
+                    provider = provider_address(configured)
+                except ValueError:
+                    await _json(send, 503, {"error": "provider_address_invalid"})
+                    return
+            await _json(send, 200, {
+                "schema": "oc.agent-enrollment-metadata/1",
+                "identity": {"principal_ref": f"principal://{principal.subject}",
+                             "machine_ref": machine, "admitted": True},
+                "provider": {"name": "omnigent", "state": "available" if provider else "unavailable",
+                             "server_url": provider},
+            })
+            return
         device_detail = (
             path[len(device_root) + 1:]
             if path.startswith(device_root + "/") and path != device_root + "/exchange"

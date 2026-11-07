@@ -2,8 +2,8 @@
 # OC 命令行
 #
 # 首次接入这台开发机：
-#   oc bootstrap             登录 OC 并安装本机组件
-#   oc connect               把这台机器连接到 Cockpit
+#   oc enroll --agent claude --managed --confirmed
+#                            Agent 执行：设备授权、MCP、明确同意的 Host
 #
 # 在项目目录启动 Agent：
 #   oc agent pi              新建一个受 OC 管理的 Pi Session
@@ -39,7 +39,10 @@ if [ ! -f "$0" ]; then
       curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} "$_src" -o "$_dest/oc" && chmod +x "$_dest/oc" \
         || { echo "✗ 下载失败:$_src"; echo "  经公网网关需先 export OC_TOKEN=<准入 token>"; exit 1; }
       echo "· OC 已安装；现在完成一次性账号授权"
-      exec "$_dest/oc" bootstrap "$@" ;;
+      case "${1:-}" in
+        enroll) exec "$_dest/oc" "$@" ;;
+        *) exec "$_dest/oc" bootstrap "$@" ;;
+      esac ;;
     *)
       echo "⚠ 管道执行拿不到自身来源(脑侧未烙印下载地址)。请两步装:"
       echo "    curl -fsSL http://<脑IP>:8932/oc -o $_dest/oc && chmod +x $_dest/oc"
@@ -704,6 +707,8 @@ credential=result.get("client_credential")
 label=result.get("credential_label")
 if not all(isinstance(item,str) and item for item in (principal,credential,label)):
     raise SystemExit("OC returned an incomplete device enrollment")
+if result.get("machine_ref") != value.get("machine_ref"):
+    raise SystemExit("OC device enrollment did not match the requested machine")
 value.update({"exchange_complete":True,"principal_ref":principal,
               "client_credential":credential,"credential_label":label})
 target=pending.with_name("."+pending.name+".tmp")
@@ -714,10 +719,13 @@ PY
 
 _device_enroll() { # base agent machine_ref machine_label project_hint runtime_url response_path
   local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" runtime_url="$6" output="$7"
-  local tmp user_code verification expires verifier challenge authorization_code pending
+  local tmp user_code verification expires verifier challenge authorization_code pending device_agent="$agent"
+  # Copilot uses the existing generic-MCP device grant, not a new server-side
+  # credential kind. Its selected runtime adapter remains Copilot.
+  [ "$device_agent" != copilot ] || device_agent=mcp
   tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
   IFS=$'\t' read -r verifier challenge < <(python3 -c 'import base64,hashlib,secrets;v=secrets.token_urlsafe(48);c=base64.urlsafe_b64encode(hashlib.sha256(v.encode()).digest()).rstrip(b"=").decode();print(v+"\t"+c)')
-  OC_DEVICE_AGENT="$agent" OC_DEVICE_MACHINE_REF="$machine_ref" \
+  OC_DEVICE_AGENT="$device_agent" OC_DEVICE_MACHINE_REF="$machine_ref" \
   OC_DEVICE_MACHINE_LABEL="$machine_label" OC_DEVICE_PROJECT_HINT="$project_hint" OC_CODE_CHALLENGE="$challenge" \
     python3 -c 'import json,os;print(json.dumps({"agent":os.environ["OC_DEVICE_AGENT"],"machine_ref":os.environ["OC_DEVICE_MACHINE_REF"],"machine_label":os.environ["OC_DEVICE_MACHINE_LABEL"],"code_challenge":os.environ["OC_CODE_CHALLENGE"],**({"project_hint":os.environ["OC_DEVICE_PROJECT_HINT"]} if os.environ["OC_DEVICE_PROJECT_HINT"] else {})}))' \
     > "$tmp/request.json"
@@ -752,7 +760,8 @@ PY
     printf '浏览器里的一次性验证码：'
     IFS= read -r authorization_code
     [ -n "$authorization_code" ] || { echo "· 尚未输入验证码；稍后运行 oc join <验证码> 即可继续。"; return 75; }
-    _device_exchange "$base" "$authorization_code" "$verifier" "$output"
+    _device_exchange "$base" "$authorization_code" "$verifier" "$output" || return
+    _device_remember_exchange "$pending" "$output"
     return
   fi
   echo "浏览器确认后会显示一次性验证码。"
@@ -762,7 +771,8 @@ PY
 
 _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
   case "$1" in
-    pi) : ;;
+    pi) [ "${reuse_enrollment:-0}" != 1 ] || printf 'pi\n' ;;
+    copilot) printf 'copilot\n' ;;
     codex) printf 'codex\n' ;;
     claude) printf 'cc\n' ;;
     mcp) printf 'mcp\n' ;;
@@ -773,12 +783,13 @@ _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
 cmd_bootstrap() {
   local base account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
   local selected_agent="" runtime_url="" defer_hand_adapter=0 machine_ref machine_label project_hint device_flow=1
-  local connect_url saved_runtime runtime_config preserve_existing=0
+  local connect_url saved_runtime runtime_config preserve_existing=0 reuse_enrollment=0
   local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
   while [ $# -gt 0 ]; do case "$1" in
     --agent) selected_agent="${2:?--agent 需要 pi|codex|claude|mcp}"; shift 2 ;;
     --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
     --defer-hand-adapter) defer_hand_adapter=1; shift ;;
+    --reuse-enrollment) reuse_enrollment=1; shift ;;
     --code) authorization_code="${2:?--code 需要一次性验证码}"; shift 2 ;;
     -h|--help)
       echo "用法：oc bootstrap [--agent pi|codex|claude|mcp] [--runtime URL]"
@@ -786,13 +797,34 @@ cmd_bootstrap() {
       return 0 ;;
     *) echo "✗ 未知 bootstrap 参数：$1" >&2; return 64 ;;
   esac; done
-  case "$selected_agent" in pi|codex|claude|mcp|"") ;; *) echo "✗ 不支持的 Agent：$selected_agent" >&2; return 64;; esac
+  case "$selected_agent" in pi|copilot|codex|claude|mcp|"") ;; *) echo "✗ 不支持的 Agent：$selected_agent" >&2; return 64;; esac
   _check_pydeps || return 1
   base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
+  if [ "$reuse_enrollment" = 1 ]; then
+    python3 - "$base" "$HOME/.oc/client/app-base-url" <<'PY'
+from urllib.parse import urlsplit
+import pathlib,sys
+base=sys.argv[1].rstrip("/"); parts=urlsplit(base); p=pathlib.Path(sys.argv[2])
+if parts.scheme not in {"https","http"} or not parts.netloc or parts.username is not None or parts.password is not None or parts.query or parts.fragment:
+    raise SystemExit("Invalid credential-free OC origin")
+if p.exists() and p.read_text().strip().rstrip("/") != base:
+    raise SystemExit("Existing Client belongs to another OC; refusing to reuse its credential")
+PY
+    [ $? = 0 ] || return 1
+    if [ -s "$HOME/.oc/client/credentials/client-device" ]; then
+      [ -s "$HOME/.oc/client/machine-ref" ] \
+        && grep -Eq '^machine://[a-z0-9][a-z0-9._-]{0,127}$' "$HOME/.oc/client/machine-ref" \
+        || { echo "✗ 已有 Client 缺少有效机器身份；拒绝生成另一台机器" >&2; return 1; }
+    fi
+  fi
   umask 077
   mkdir -p "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
   chmod 700 "$HOME/.oc/client" "$HOME/.oc/client/credentials" \
     "$HOME/.oc/client/credentials/hands" "$HOME/.oc/client/installations"
+  if [ "$reuse_enrollment" = 1 ] && [ -z "$authorization_code" ] && [ -s "$pending_link" ] \
+     && [ "$(_json_value exchange_complete < "$pending_link")" = True ]; then
+    authorization_code=journal-recovery
+  fi
   if [ -n "$authorization_code" ]; then
     [ -f "$pending_link" ] || { echo "✗ 没有等待中的 OC 连接；请重新执行 oc bootstrap" >&2; return 1; }
     code_verifier="$(_json_value code_verifier < "$pending_link")"
@@ -806,12 +838,25 @@ cmd_bootstrap() {
     machine_label="$(hostname 2>/dev/null || printf '%s' "${machine_ref#machine://}")"
     project_hint="$(_project_hint)"
   fi
-  case "$selected_agent" in pi|codex|claude|mcp|"") ;; *) echo "✗ 等待中的连接指定了无效 Agent" >&2; return 1;; esac
+  case "$selected_agent" in pi|copilot|codex|claude|mcp|"") ;; *) echo "✗ 等待中的连接指定了无效 Agent" >&2; return 1;; esac
   [[ "$machine_ref" =~ ^machine://[a-z0-9][a-z0-9._-]{0,127}$ ]] \
     || { echo "✗ 等待中的连接包含无效机器身份；请重新执行 oc bootstrap" >&2; return 1; }
   machine_slug="${machine_ref#machine://}"
   account_token="${OC_ACCOUNT_TOKEN:-}"
-  if [ -z "$authorization_code" ] && [ -n "$account_token" ]; then
+  if [ "$reuse_enrollment" = 1 ] && [ -s "$HOME/.oc/client/credentials/client-device" ] \
+     && [ -s "$HOME/.oc/client/principal-ref" ]; then
+    client_token="$(cat "$HOME/.oc/client/credentials/client-device")"
+    principal_id="$(cat "$HOME/.oc/client/principal-ref")"; principal_id="${principal_id#principal://}"
+    client_label="$(python3 - "$HOME/.oc/client/credentials/index.json" <<'PY'
+import json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+if p.exists():
+    print(json.loads(p.read_text())["credentials"]["client-device"]["label"])
+PY
+)"
+    [ -n "$client_label" ] || { echo "✗ 已有 Client 身份缺少作用域账本；拒绝覆盖" >&2; return 1; }
+    account_token="$client_token"; device_flow=2
+  elif [ -z "$authorization_code" ] && [ -n "$account_token" ]; then
     device_flow=0
   fi
   if [ "$device_flow" = 1 ]; then
@@ -837,7 +882,7 @@ cmd_bootstrap() {
       :
     else
       status=$?
-      [ "$status" = 75 ] && return 0
+      [ "$status" != 75 ] || { [ "$reuse_enrollment" != 1 ] || return 75; return 0; }
       return "$status"
     fi
     if [ -z "$authorization_code" ]; then
@@ -875,7 +920,18 @@ cmd_bootstrap() {
   printf '%s\n' "$client_token" > "$HOME/.oc/client/credentials/client-device"
   chmod 600 "$HOME/.oc/client/credentials/client-device"
   printf 'client-device\tclient\t%s\n' "$client_label" > "$tmp/credential-index.tsv"
-  OC_TOKEN="$client_token" _client_component_install
+  python3 - "$HOME/.oc/client/credentials/index.json" "$client_label" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+v=json.loads(p.read_text()) if p.exists() else {"schema":"oc.client-credentials/1","credentials":{}}
+if v.get("schema") != "oc.client-credentials/1" or not isinstance(v.get("credentials"),dict):
+    raise SystemExit("Invalid existing credential index")
+v["credentials"]["client-device"]={"kind":"client","label":sys.argv[2]}
+t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(v)+"\n");os.chmod(t,0o600);os.replace(t,p)
+targets=p.parent.parent/"targets.json"
+if not targets.exists(): targets.write_text("[]\n");os.chmod(targets,0o600)
+PY
+  OC_TOKEN="$client_token" _client_component_install || return
   PYTHONPATH="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}${PYTHONPATH:+:$PYTHONPATH}" \
     python3 -m distribution.client.state.migrate >/dev/null
 
@@ -885,7 +941,36 @@ cmd_bootstrap() {
   while IFS= read -r hand; do
     [ -n "$hand" ] || continue
     engine="$hand"; [ "$hand" = cc ] && engine=cc
+    case "$hand" in pi|copilot) engine=mcp ;; esac
     label="${machine_slug}-${hand}"
+    local credential_subject="$hand" existing_hand="" pending_hand=""
+    [ "$hand" != cc ] || credential_subject=claude-code
+    if [ "$reuse_enrollment" = 1 ] && [ -s "$HOME/.oc/client/credentials/hands/$credential_subject" ]; then
+      existing_hand="$(python3 - "$HOME/.oc/client/credentials/index.json" "$credential_subject" <<'PY'
+import json,pathlib,sys
+value=json.loads(pathlib.Path(sys.argv[1]).read_text())
+row=value.get("credentials",{}).get(sys.argv[2],{})
+if row.get("kind") == "hand": print(row.get("label",""))
+PY
+)"
+      [ -n "$existing_hand" ] || { echo "✗ Hand 凭据没有对应账本；拒绝覆盖" >&2; return 1; }
+      label="$existing_hand"; hand_token="$(cat "$HOME/.oc/client/credentials/hands/$credential_subject")"
+    else
+    pending_hand="$HOME/.oc/client/credentials/hands/$credential_subject.pending.json"
+    if [ "$reuse_enrollment" = 1 ] && [ -f "$pending_hand" ]; then
+      label="$(_json_value label < "$pending_hand")"
+      hand_token="$(_json_value token < "$pending_hand")"
+      [ -n "$label" ] && [ -n "$hand_token" ] || {
+        echo "✗ Hand 签发结果不明确；保留私有 journal，请检查/吊销其 label 后重试，不会盲目重签" >&2
+        return 1
+      }
+    else
+    if [ "$reuse_enrollment" = 1 ]; then
+      OC_PENDING_LABEL="$label" python3 - "$pending_hand" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]);p.write_text(json.dumps({"schema":"oc.hand-issuance-pending/1","label":os.environ["OC_PENDING_LABEL"]})+"\n");os.chmod(p,0o600)
+PY
+    fi
     OC_BOOT_LABEL="$label" OC_BOOT_ENGINE="$engine" python3 -c \
       'import json,os;print(json.dumps({"label":os.environ["OC_BOOT_LABEL"],"engine":os.environ["OC_BOOT_ENGINE"]}))' \
       > "$tmp/hand.json"
@@ -893,6 +978,16 @@ cmd_bootstrap() {
       -d @"$tmp/hand.json" "$base/v1/account/hands" -o "$tmp/hand-response.json"
     hand_token="$(_json_value token < "$tmp/hand-response.json")"
     [ -n "$hand_token" ] || { echo "✗ $hand adapter 注册失败"; return 1; }
+    if [ "$reuse_enrollment" = 1 ]; then
+      python3 - "$pending_hand" "$tmp/hand-response.json" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]);v=json.loads(p.read_text())
+v["token"]=json.loads(pathlib.Path(sys.argv[2]).read_text())["token"]
+t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(v)+"\n");os.chmod(t,0o600);os.replace(t,p)
+PY
+    fi
+    fi
+    fi
     if [ "$hand" = cc ]; then
       printf '%s\n' "$hand_token" > "$HOME/.oc/client/credentials/hands/claude-code"
       chmod 600 "$HOME/.oc/client/credentials/hands/claude-code"
@@ -902,11 +997,18 @@ cmd_bootstrap() {
       chmod 600 "$HOME/.oc/client/credentials/hands/$hand"
       printf '%s\thand\t%s\n' "$hand" "$label" >> "$tmp/credential-index.tsv"
     fi
+    python3 - "$HOME/.oc/client/credentials/index.json" "$credential_subject" "$label" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]);v=json.loads(p.read_text())
+v["credentials"][sys.argv[2]]={"kind":"hand","label":sys.argv[3]}
+t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(v)+"\n");os.chmod(t,0o600);os.replace(t,p)
+PY
+    [ -z "$pending_hand" ] || rm -f "$pending_hand"
     # Generic MCP hosts own their product-specific registration. Their OC
     # credential and proxy are still provisioned by this same core flow.
-    [ "$hand" != mcp ] || defer_hand_adapter=1
+    case "$hand" in mcp|pi|copilot) defer_hand_adapter=1 ;; esac
     if [ "$defer_hand_adapter" != 1 ]; then
-      OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand"
+      OC_TOKEN="$hand_token" OC_HAND="$hand" _remote_apply "$hand" || return
     fi
     if [ "$hand" = cc ]; then targets="$targets claude-code"; else targets="$targets $hand"; fi
   done <<EOF
@@ -916,9 +1018,13 @@ EOF
   if [ ! -f "$HOME/.oc/client/desired.json" ]; then
     _desired_component omnigent-host absent
   fi
-  OC_BOOT_TARGETS="$targets" python3 -c \
-    'import json,os;print(json.dumps(sorted(set(os.environ["OC_BOOT_TARGETS"].split()))))' \
-    > "$HOME/.oc/client/targets.json"
+  OC_BOOT_TARGETS="$targets" python3 - "$HOME/.oc/client/targets.json" <<'PY'
+import json,os,pathlib,sys
+p=pathlib.Path(sys.argv[1]); old=json.loads(p.read_text()) if p.exists() else []
+if not isinstance(old,list) or not all(isinstance(x,str) for x in old):
+    raise SystemExit("Invalid existing Client targets")
+p.write_text(json.dumps(sorted(set(old)|set(os.environ["OC_BOOT_TARGETS"].split())))+"\n")
+PY
   chmod 600 "$HOME/.oc/client/targets.json"
   if printf '%s\n' "$targets" | grep -Eq '(^|[[:space:]])mcp([[:space:]]|$)'; then
     OC_MCP_COMMAND="$HOME/.local/bin/oc" python3 - "$HOME/.oc/client/mcp-registration.json" <<'PY'
@@ -927,22 +1033,30 @@ path=pathlib.Path(sys.argv[1])
 value={"schema":"oc.host-mcp-registration/1","name":"oc-app","transport":{
     "type":"stdio","command":os.environ["OC_MCP_COMMAND"],
     "args":["mcp","proxy","--hand","mcp"]}}
+if path.exists() and json.loads(path.read_text(encoding="utf-8")) != value:
+    raise SystemExit("Existing generic MCP declaration differs; preserved without overwrite")
 path.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n",encoding="utf-8")
 os.chmod(path,0o600)
 PY
   fi
   if [ "$defer_hand_adapter" = 1 ]; then
+    if [ ! -s "$HOME/.oc/client/hand-adapter-mode" ]; then
     printf 'external\n' > "$HOME/.oc/client/hand-adapter-mode"
+    fi
   else
     printf 'native\n' > "$HOME/.oc/client/hand-adapter-mode"
   fi
   chmod 600 "$HOME/.oc/client/hand-adapter-mode"
   python3 - "$tmp/credential-index.tsv" "$HOME/.oc/client/credentials/index.json" <<'PY'
 import json,os,pathlib,sys
-rows={}
+path=pathlib.Path(sys.argv[2])
+old=json.loads(path.read_text()) if path.exists() else {"schema":"oc.client-credentials/1","credentials":{}}
+if old.get("schema") != "oc.client-credentials/1" or not isinstance(old.get("credentials"),dict):
+    raise SystemExit("Invalid existing Client credential index")
+rows=old["credentials"]
 for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
     subject,kind,label=line.split("\t",2);rows[subject]={"kind":kind,"label":label}
-path=pathlib.Path(sys.argv[2]);path.write_text(json.dumps({"schema":"oc.client-credentials/1",
+path.write_text(json.dumps({"schema":"oc.client-credentials/1",
     "credentials":rows},indent=2,sort_keys=True)+"\n");os.chmod(path,0o600)
 PY
   if [ -n "$runtime_url" ]; then
@@ -991,6 +1105,77 @@ cmd_join() {
   cmd_bootstrap --code "$1"
 }
 
+cmd_enroll() {
+  local agent="" managed=0 confirmed=0 mcp_only=0 code="" defer=0 external_verified=0 root="" status=0
+  while [ $# -gt 0 ]; do case "$1" in
+    --agent) agent="${2:?--agent needs a name}"; shift 2 ;;
+    --managed) managed=1; shift ;;
+    --mcp-only) mcp_only=1; shift ;;
+    --confirmed) confirmed=1; shift ;;
+    --code) code="${2:?--code needs the browser code}"; shift 2 ;;
+    --defer-hand-adapter) defer=1; shift ;;
+    --external-adapter-verified) external_verified=1; shift ;;
+    -h|--help)
+      echo "oc enroll --agent claude|codex|pi|copilot|mcp --managed --confirmed"
+      echo "oc enroll --agent NAME --mcp-only"
+      echo "Browser continuation/retry: repeat the same command with --code CODE."
+      echo "Only oc agent NAME launches new managed sessions; original CLI/IDE capture is unsupported."
+      return 0 ;;
+    *) echo "Unknown enrollment argument: $1" >&2; return 64 ;;
+  esac; done
+  case "$agent" in
+    cc|claude-code) agent=claude ;;
+    github-copilot) agent=copilot ;;
+    claude|codex|pi|copilot|mcp) ;;
+    *) echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"input","error":{"code":"unsupported-agent"}}'; return 64 ;;
+  esac
+  if [ "$((managed + mcp_only))" != 1 ] || { [ "$managed" = 1 ] && [ "$confirmed" != 1 ]; }; then
+    echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"consent","error":{"code":"explicit-enrollment-scope-and-consent-required"}}'
+    return 64
+  fi
+  if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)'; then
+    echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"prerequisites","error":{"code":"python-3.12-required"}}'
+    return 64
+  fi
+  [ "${OC_CLIENT_HOME:-$HOME/.oc/client}" = "$HOME/.oc/client" ] || {
+    echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"input","error":{"code":"bootstrap-client-root-mismatch"}}'
+    return 64
+  }
+  local -a arguments=(--agent "$agent") bootstrap=(--reuse-enrollment --agent "$agent")
+  [ "$managed" != 1 ] || arguments+=(--managed --confirmed)
+  [ "$mcp_only" != 1 ] || arguments+=(--mcp-only)
+  [ "$defer" != 1 ] || { arguments+=(--defer-hand-adapter); bootstrap+=(--defer-hand-adapter); }
+  [ "$external_verified" != 1 ] || arguments+=(--external-adapter-verified)
+  [ -z "$code" ] || { arguments+=(--code "$code"); bootstrap+=(--code "$code"); }
+  root="$(_omnigent_client_root || true)"
+  if [ -z "$root" ] || [ ! -f "$root/distribution/client/enrollment.py" ]; then
+    echo '{"schema":"oc.agent-enrollment/1","event":"stage","stage":"bootstrap"}'
+    # The initial browser grant installs the same Client substrate that hosts
+    # the orchestrator. No runtime URL/permission is smuggled into bootstrap.
+    (unset OC_ACCOUNT_TOKEN OC_TOKEN; cmd_bootstrap "${bootstrap[@]}") || status=$?
+    if [ "$status" != 0 ]; then
+      OC_ENROLL_AGENT="$agent" OC_ENROLL_MANAGED="$managed" OC_ENROLL_STATUS="$status" python3 - <<'PY'
+import json,os,pathlib
+waiting=os.environ["OC_ENROLL_STATUS"]=="75"
+retry="oc enroll --agent "+os.environ["OC_ENROLL_AGENT"]+(" --managed --confirmed" if os.environ["OC_ENROLL_MANAGED"]=="1" else " --mcp-only")
+v={"schema":"oc.agent-enrollment/1","status":"waiting-approval" if waiting else "error",
+   "stage":"bootstrap","error":{"code":"browser-approval-required" if waiting else "bootstrap-failed"},
+   "retry_command":retry,"retryable":True}
+p=pathlib.Path.home()/".oc/client/pending-link.json"
+if waiting and p.exists():
+    pending=json.loads(p.read_text())
+    v["approval"]={"verification_uri":pending["verification_uri"],"expires_at":pending["expires_at"]}
+    v["continue_command"]=retry+" --code <browser-code>"
+print(json.dumps(v))
+PY
+      return "$status"
+    fi
+    root="$(_omnigent_client_root)" || return 1
+  fi
+  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m distribution.client.enrollment --cli "$0" "${arguments[@]}"
+}
+
 cmd_project() {
   local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
   [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
@@ -1012,7 +1197,7 @@ _client_credential() { # workload name; environment remains an explicit override
   local credentials="$HOME/.oc/client/credentials" selected=""
   case "$1" in
     claude-code|cc) selected="$credentials/hands/claude-code" ;;
-    codex|mcp) selected="$credentials/hands/$1" ;;
+    codex|mcp|pi|copilot) selected="$credentials/hands/$1" ;;
     client-device) selected="$credentials/client-device" ;;
   esac
   if [ -n "$selected" ] && [ -s "$selected" ]; then cat "$selected"; return 0; fi
@@ -1703,7 +1888,9 @@ cmd_help() {
 OC 命令行
 
 首次接入这台开发机：
-  oc bootstrap --agent pi --runtime <运行地址>
+  oc enroll --agent claude --managed --confirmed
+  oc enroll --agent codex --mcp-only
+  oc enroll --agent claude --managed --confirmed --code <浏览器验证码>
                            显示一个 OC 连接链接
   oc join <一次性验证码>   粘贴浏览器验证码，完成安装和连接
 
@@ -1737,6 +1924,7 @@ EOF
 
 case "${1:-}" in
   bootstrap) shift; cmd_bootstrap "$@" ;;
+  enroll) shift; cmd_enroll "$@" ;;
   join) shift; cmd_join "$@" ;;
   project) shift; cmd_project "$@" ;;
   evidence) shift; cmd_evidence "$@" ;;
@@ -1751,5 +1939,5 @@ case "${1:-}" in
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
     cmd_help ;;
-  *) echo "未知动词:$1(可用:bootstrap / join / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(可用:enroll / bootstrap / join / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
 esac

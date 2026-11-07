@@ -4,132 +4,109 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>OC · 建立或加入</title>
+  <title>OC · 我的上下文</title>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="intro">
-      <div class="brand">
-        <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle class="mark-core" cx="20" cy="20" r="7.5" /><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9" /><circle class="mark-pulse" cx="32.2" cy="7.8" r="2" /></svg>
-        <strong>ContextOctopus</strong>
+  <header class="app-header">
+    <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle class="mark-core" cx="20" cy="20" r="7.5"/><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9"/><circle class="mark-pulse" cx="32.2" cy="7.8" r="2"/></svg><strong>OC</strong></div>
+    <p class="header-promise">你的上下文，持续相连。</p>
+    <button id="connection-control" class="connection-control" type="button" aria-label="连接与运行状态">
+      <span id="role-label">尚未选择 OC</span><span id="phase" class="badge">正在检查</span><span aria-hidden="true">⌄</span>
+    </button>
+  </header>
+  <aside class="sidebar">
+    <nav aria-label="OC 页面">
+      <button id="workspace-nav" class="nav-button" type="button">我的 Workspace</button>
+      <button id="connection-nav" class="nav-button" type="button" aria-current="page">连接与运行</button>
+      <button id="agent-nav" class="nav-button" type="button">让 Agent 接入</button>
+    </nav>
+    <div class="sidebar-note">下载 OC<br>启动或连接<br>让 Agent 按指引接入</div>
+    <section class="account-card" aria-label="账户与设置">
+      <span class="eyebrow">账户</span><h2 id="account-name">你的 OC 账户</h2>
+      <p id="account-state">按需登录；账户不会自动授予 Agent 权限。</p>
+      <div class="account-actions">
+        <button type="button" id="account-open" class="secondary">账户与方案</button>
+        <button type="button" id="account-cancel" class="quiet" hidden>取消登录</button>
+        <button type="button" id="account-logout" class="quiet" hidden>退出账户</button>
       </div>
-      <p class="eyebrow">YOUR CONTEXT. YOUR CHOICE.</p>
-      <h1>同一个 OC，<br>接续你的工作。</h1>
-      <p>在这里开始，或把这台电脑接入已有 OC。你的项目不因更换 Agent 或电脑而失忆。</p>
-      <ol class="principles">
-        <li><span>01</span>一个主脑，保存连续上下文</li>
-        <li><span>02</span>按需接入，不默认接管电脑</li>
-        <li><span>03</span>连接中断，不另建一份主脑</li>
-      </ol>
-      <section class="account-card" aria-label="账户与设置">
-        <span class="eyebrow">ACCOUNT &amp; SETTINGS</span>
-        <h2 id="account-name">你的 OC 账户</h2>
-        <p id="account-state">先建立或加入 OC；需要关联身份时，再安全登录。</p>
-        <div class="account-actions">
-          <button type="button" id="account-open" class="secondary">账户与方案</button>
-          <button type="button" id="account-cancel" class="quiet" hidden>取消登录</button>
-          <button type="button" id="account-logout" class="quiet" hidden>退出账户</button>
-        </div>
-        <p id="account-feedback" role="status" aria-live="polite"></p>
-      </section>
-      <div class="local-note">账户、连接与执行权限各自独立。<br>退出账户不会撤销 Agent 或停止已连接的 OC。</div>
-    </aside>
-    <main>
-      <header class="heading"><span class="eyebrow">SET UP YOUR OC</span><button id="refresh" class="quiet" type="button">重新检查</button></header>
-      <section id="connection" class="connection" aria-label="当前 OC">
-        <span id="phase" class="badge">正在检查</span>
-        <h2 id="connection-title">准备你的 OC</h2>
-        <p id="connection-detail">正在读取这台电脑已有的连接；不会自动创建主脑。</p>
-      </section>
-      <div id="feedback" role="status" aria-live="polite"></div>
-      <section id="first-run" hidden>
-        <div class="choices" role="group" aria-label="选择使用方式">
-          <button type="button" id="choose-create" class="choice"><strong>在这里开始</strong><span>在这台电脑建立 OC</span></button>
-          <button type="button" id="choose-join" class="choice"><strong>加入已有 OC</strong><span>连接你的服务器或已有环境</span></button>
-        </div>
-        <form id="create-form" hidden>
-          <h3>在这台电脑建立 OC</h3>
-          <p>本地服务使用已有的可信发行与安装流程。需要 Docker 环境及签名验证工具；检查失败时不会假装安装完成。</p>
-          <button type="button" id="doctor" class="secondary">检查本机安装条件</button>
-          <fieldset id="indexing-config" hidden disabled>
-            <legend>本地资料索引配置</legend>
-            <p>现有存储组件需要嵌入服务来建立资料索引。这不是 Agent 的登录凭据，只写入本机私有安装配置，不发送给官网；第三方服务费用另计。</p>
-            <label>兼容 OpenAI 的嵌入服务地址<input id="index-endpoint" type="url" required placeholder="https://…/v1" autocomplete="off"></label>
-            <label>服务 API 密钥<input id="index-key" type="password" required autocomplete="new-password"></label>
-            <label>嵌入模型名称<input id="index-model" required autocomplete="off" spellcheck="false"></label>
-            <label>向量维度<input id="index-dimension" type="number" min="1" step="1" required placeholder="以服务声明为准，例如 1536"></label>
-            <details>
-              <summary>高级：账户服务入口</summary>
-              <label>官方账户入口<input id="official-home" type="url" placeholder="默认使用安装包中的官方入口" autocomplete="off"></label>
-            </details>
-          </fieldset>
-          <details>
-            <summary>发行与配置（高级／开发预览）</summary>
-            <p>生产安装包需要配套可信发行信息。开发预览可指定现有签名发行，不会下载不明来源执行脚本。</p>
-            <label>签名发行地址<input id="release-url" type="url" placeholder="https://…/personal-release.tar.gz"></label>
-            <label>或发行归档<div class="file-field"><input id="release-archive" readonly><button type="button" data-file="releaseArchive">选择文件</button></div></label>
-            <label>私有安装配置<div class="file-field"><input id="config-file" readonly><button type="button" data-file="configFile">选择文件</button></div></label>
-            <button type="button" id="clear-config" class="quiet">不用已有配置，改为引导填写</button>
-            <p>选择已有私有配置后，将使用该文件，不再提交上方索引配置。</p>
-          </details>
-          <label class="consent"><input id="create-consent" type="checkbox" required>我确认在本机建立 OC 并启动本地服务；后续身份授权仍需完成。</label>
-          <button type="submit" id="create-submit" disabled>建立 OC</button>
-        </form>
-        <form id="join-form" hidden>
-          <h3>加入已有 OC</h3>
-          <label>已有 OC 的地址<input id="endpoint" type="url" required placeholder="https://oc.example.com" autocomplete="url" spellcheck="false"></label>
-          <p>远程地址必须使用 HTTPS。加入不会部署另一份主脑，也不会默认授予 Agent 执行权限。</p>
-          <label class="consent"><input id="join-consent" type="checkbox" required>我确认连接这个 OC；设备与执行授权将在后续单独完成。</label>
-          <button type="submit">检查并连接</button>
-        </form>
-      </section>
-      <section id="configured" hidden>
-        <section id="authorization-step" class="step" hidden>
-          <h3 id="authorization-title">批准这台电脑的连接</h3>
-          <p id="authorization-detail"></p>
-          <button type="button" id="authorization-link" class="secondary">打开设备授权页面</button>
-        </section>
-        <div class="actions">
-          <button type="button" id="workspace">打开 OC 界面</button>
-          <button type="button" id="start" class="secondary" hidden>启动本机 OC</button>
-          <button type="button" id="stop" class="quiet" hidden>停止本机 OC</button>
-        </div>
-        <details id="agent-step" class="step">
-          <summary>让 Agent 使用 OC</summary>
-          <p>设备授权与 Agent 注册不等于托管已有对话。请在批准页核对机器和授权范围。</p>
-          <label>接入目标<select id="agent"><option value="mcp">通用 MCP Agent</option><option value="codex">Codex</option><option value="claude-code">Claude Code</option></select></label>
-          <label>一次性授权码（首次发起后填写）<input id="authorization-code" autocomplete="off" spellcheck="false"></label>
-          <button type="button" id="connect-agent" class="secondary">发起／继续 Agent 接入</button>
+      <p id="account-feedback" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
+  <main id="local-content">
+    <header class="heading"><span class="eyebrow">同一个 OC · 两种使用方式</span><button id="refresh" class="quiet" type="button">重新检查</button></header>
+    <section id="connection" class="connection" aria-label="当前 OC">
+      <h1 id="connection-title">启动自己的 OC，或连接已有 OC。</h1>
+      <p id="connection-detail">只选择主脑在哪里。Agent 的接入由 Agent 按指引主动完成。</p>
+    </section>
+    <div id="feedback" role="status" aria-live="polite"></div>
+    <section id="first-run" hidden>
+      <div class="choices" role="group" aria-label="选择使用方式">
+        <button id="choose-create" class="choice" type="button"><strong>启动自己的 OC</strong><span>在这台电脑承载主脑与业务数据</span></button>
+        <button id="choose-join" class="choice" type="button"><strong>连接已有 OC</strong><span>只连接和显示，不新建主脑</span></button>
+      </div>
+      <form id="join-form" hidden>
+        <h2>连接已有 OC</h2>
+        <label>OC 地址<input id="endpoint" type="url" required placeholder="https://oc.example.com" autocomplete="url" spellcheck="false"></label>
+        <p>无需 Docker、WSL 或本机 Agent。连接后的浏览器登录决定业务访问权限。</p>
+        <label class="consent"><input id="join-consent" type="checkbox" required>我确认连接这个 OC；这不会配置 Agent 或启用本机执行。</label>
+        <button type="submit">连接 OC</button>
+      </form>
+      <form id="create-form" hidden>
+        <h2>在这里启动主 OC</h2>
+        <p>本机主脑复用可信 Personal 发行与安装流程。需要 Docker 和签名验证条件；它们不用于发现或安装 Agent。</p>
+        <button id="doctor" class="secondary" type="button">检查主脑运行条件</button>
+        <fieldset id="indexing-config" hidden disabled>
+          <legend>资料索引配置</legend>
+          <p>只用于本机资料索引，不是 Agent 登录或桌面聊天模型。密钥仅保存在本机私有配置。</p>
+          <label>兼容 OpenAI 的嵌入服务地址<input id="index-endpoint" type="url" required autocomplete="off" placeholder="https://…/v1"></label>
+          <label>服务 API 密钥<input id="index-key" type="password" required autocomplete="new-password"></label>
+          <label>嵌入模型名称<input id="index-model" required autocomplete="off" spellcheck="false"></label>
+          <label>向量维度<input id="index-dimension" type="number" min="1" step="1" required placeholder="使用服务声明的维度"></label>
+          <details><summary>高级：账户入口</summary><label>官方账户入口<input id="official-home" type="url" placeholder="安装包中的官方入口" autocomplete="off"></label></details>
+        </fieldset>
+        <details>
+          <summary>发行与配置（高级／开发预览）</summary>
+          <p>生产包需要获批发行信息。缺少发行时不会以模拟安装冒充成功。</p>
+          <label>签名发行地址<input id="release-url" type="url" placeholder="https://…/personal-release.tar.gz"></label>
+          <label>或发行归档<div class="file-field"><input id="release-archive" readonly><button data-file="releaseArchive" type="button">选择文件</button></div></label>
+          <label>私有主脑配置<div class="file-field"><input id="config-file" readonly><button data-file="configFile" type="button">选择文件</button></div></label>
+          <button id="clear-config" class="quiet" type="button">不用已有配置，改为引导填写</button>
         </details>
-        <details class="step">
-          <summary>允许这台电脑接受工作委托</summary>
-          <p>仅启用受支持的 Agent 运行能力，不接管任意已有 IDE 对话。还需要 Agent 自己的登录、目录授权与可用性检查。</p>
-          <details>
-            <summary>执行连接详情（通常由接入流程提供）</summary>
-            <label>执行服务地址<input id="provider-url" type="url" placeholder="接入后读取；不默认等同 OC 地址"></label>
-            <label>机器标识<input id="machine-ref" placeholder="接入后读取" spellcheck="false"></label>
-          </details>
-          <label class="consent"><input id="execution-consent" type="checkbox">我允许启用本机后台执行及执行服务的登录后恢复，并理解关闭电脑后它将不可用。</label>
-          <div class="actions"><button type="button" id="enable-execution" class="secondary">启用受管执行</button><button type="button" id="disable-execution" class="quiet">停止本机受管执行</button></div>
-        </details>
-        <details class="step">
-          <summary>断开这台电脑</summary>
-          <p>不删除项目或 Agent 自己的数据；如果还有未完成授权或运行，必须先处理，不能假装撤销成功。</p>
-          <label class="consent"><input id="disconnect-consent" type="checkbox">我确认断开本机连接。</label>
-          <button type="button" id="disconnect" class="danger">断开连接</button>
-        </details>
-        <details class="step">
-          <summary>卸载前准备</summary>
-          <p>停止本机拥有的运行能力；加入已有 OC 的电脑同时撤销自己的接入。若本机承载主脑，停止后会影响已连接机器。项目、私有配置与恢复资料保留。</p>
-          <label class="consent"><input id="uninstall-consent" type="checkbox">我确认准备移除这台电脑上的 OC，保留数据但停止上述运行与接入。</label>
-          <button type="button" id="prepare-uninstall" class="danger">准备卸载</button>
-        </details>
+        <label class="consent"><input id="create-consent" type="checkbox" required>我确认在本机建立主脑并启动服务；这不会自动接入或控制 Agent。</label>
+        <button id="create-submit" type="submit" disabled>启动主 OC</button>
+      </form>
+    </section>
+    <section id="configured" hidden>
+      <section id="authorization-step" class="step" hidden>
+        <h2>完成主 OC 的首次身份设置</h2>
+        <p>认领主脑并设置 Owner；这是业务身份，不是 Agent 安装。</p>
+        <button id="owner-continue" class="secondary" type="button">发起／继续首次身份设置</button>
+        <button id="authorization-link" class="secondary" type="button" hidden>打开主脑认领页面</button>
       </section>
-      <details class="diagnostics"><summary>本次检查详情</summary><pre id="diagnostics">等待检查</pre></details>
-      <footer>同一个产品 · 明确授权 · 数据不随断开删除</footer>
-    </main>
-  </div>
+      <div class="actions">
+        <button id="workspace" type="button">打开 Workspace</button>
+        <button id="start" class="secondary" type="button" hidden>启动主 OC</button>
+        <button id="stop" class="quiet" type="button" hidden>停止主 OC</button>
+        <button id="disconnect" class="quiet" type="button">断开当前 OC</button>
+      </div>
+      <section id="agent-instructions" class="agent-instructions" aria-labelledby="agent-title">
+        <span class="eyebrow">第三步 · 交给你的 Agent</span><h2 id="agent-title">让 Agent 按指引主动接入。</h2>
+        <p>在目标机器上，把下面这句话发给已有 Agent。由它检查自己的环境、执行安装器并完成连接；OC 不主动扫描或安装 Agent。</p>
+        <pre id="agent-prompt"></pre>
+        <div class="actions"><button id="copy-agent-prompt" class="secondary" type="button">复制接入指引</button><button id="open-agent-guide" class="quiet" type="button">查看完整指引</button></div>
+        <p id="copy-feedback" role="status" aria-live="polite"></p>
+        <p class="boundary-note">后台执行、目录和历史会话等权限由接入流程明确确认。仅配置 MCP 不等于所有原生会话已受管。</p>
+      </section>
+      <details class="step"><summary>卸载应用前</summary>
+        <p id="uninstall-detail">连接态只清理桌面选择；独立 Agent 接入组件由其自己的退出流程管理。主 OC 数据始终保留。</p>
+        <label class="consent"><input id="uninstall-consent" type="checkbox">我确认按当前角色准备卸载并保留数据。</label>
+        <button id="prepare-uninstall" class="danger" type="button">准备卸载</button>
+      </details>
+    </section>
+    <details><summary>状态与诊断</summary><pre id="diagnostics">尚未读取</pre></details>
+    <footer>连接中断不创建第二主脑 · 账户与 Agent 授权独立</footer>
+  </main>
 </body>
 </html>

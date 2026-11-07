@@ -47,6 +47,7 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
     PublicPath("/oc-codex.ps1", _INSTALLER, auth="anonymous"),
     PublicPath("/oc-mcp.ps1", _INSTALLER, auth="anonymous"),
     PublicPath("/setup", "Agent-readable onboarding page", auth="anonymous"),
+    PublicPath("/api/setup", "bounded public Agent-led installation contract", auth="anonymous"),
     PublicPath("/setup-redirect.js", "browser onboarding redirect", auth="anonymous"),
     PublicPath("/v1/bootstrap/oc", _INSTALLER, auth="anonymous"),
     PublicPath("/v1/bootstrap/oc.ps1", _INSTALLER, auth="anonymous"),
@@ -62,6 +63,7 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
     PublicPath("/v1/account/device-authorizations/exchange",
                "one-time device code exchange", auth="anonymous"),
     PublicPath("/v1/account/hands", "register a local Agent hand credential"),
+    PublicPath("/v1/account/enrollment-metadata", "this admitted Client's machine and execution-provider coordinates"),
     PublicPath("/v1/account/credentials/",
                "`oc leave` revokes this machine's own credentials", match="prefix"),
 )

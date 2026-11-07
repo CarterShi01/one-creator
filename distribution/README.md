@@ -17,7 +17,7 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 ## 产品首发与外部 Agent
 
 产品三面为 **Productsite / Console / Workspace**。个人产品首发使用外部 Agent 经共同 MCP
-接入：`oc bootstrap --agent mcp`，已有安装使用 `oc mcp register`。未连接 Provider 是正常空态，
+接入：`oc enroll --agent mcp --mcp-only`，已有安装也重复同一命令。未连接 Provider 是正常空态，
 不是安装失败；产品不会自动安装 Hermes、创建原生聊天会话或启动 Provider。
 常驻运行由所选外部 Provider 独立承担，普通 MCP Agent 使用相同授权、scope 与 approval 规则。
 
@@ -29,8 +29,93 @@ oc_app capability manifest (.gen/oc-app-capability-manifest.v2.json)
 
 ## 无任务的开发机器接入
 
-Cockpit Next 的「系统 → 连接」提供两条命令：安装 OC Client，随后
-`oc connect --server <运行地址>`。不要求 Project、Task、Runner 或 OC Machine 声明。
+正常入口为下载 OC → 在这里启动或连接已有 OC → 把所选 OC `/setup` 的指令交给本机 Agent。
+桌面不发现、不安装 Agent，也不请求 Agent 的设备凭据或启用 Host。Agent 执行一次入口：
+
+```sh
+oc enroll --agent claude --managed --confirmed
+# 用户只要 MCP，不同意安装/启用常驻 Host：
+oc enroll --agent codex --mcp-only
+# 浏览器批准后，Agent 在同一个流程中继续；重试也使用同一命令：
+oc enroll --agent claude --managed --confirmed --code <browser-code>
+```
+
+支持 `claude`、`codex`、`pi`、`copilot`、`mcp`；未知 MCP 宿主没有执行 adapter，`--managed`
+明确返回 unsupported。第一次尚无 Client 时，公开 POSIX 下载入口可转交
+`bash -s -- enroll --agent claude --managed --confirmed`。Windows 已安装 facade 使用
+`oc.cmd enroll ...` 或 `oc.ps1 enroll ...`，参数、浏览器继续和 partial 语义相同。
+这不是第二个 helper 产品；`bootstrap`、`join`、`connect` 是保留的底层兼容入口。
+`oc join` 不授予未确认的 managed 权限。每次 managed 入口必须显式带 `--confirmed`；
+不从回执恢复该权限。
+
+入口复用设备 PKCE 授权、Client 安装、按 Hand 的凭据与 owned-file adapter 事务，保留既有
+targets、credential index、非 OC MCP 配置与已在线 Host。追加 Agent 不重新创建 Machine 或
+重启 Session。未知/外来离线 Provider 安装不自动接管；只有精确同地址的已确认在线服务可按
+`runtime.ownership=live-service-reuse-only` 复用，不认领其安装文件或改变其可选依赖。
+签发结果不明确时保留私有 journal 并停止，不盲目轮换凭据。
+MCP 成功、Provider/Host/关联/Agent 检查失败时回报 partial，可安全重试，不冒充 managed-ready。
+
+#### 安装器与所选 OC 的集成合同
+
+匿名 `/api/setup` 使用 Distribution 的 `distribution/bundle/setup.py` 公共 generator，
+返回 `schema_version=oc.agent-setup/1`，匹配 Panel 的有界公共合同。
+generator 只引用 Distribution/adapter 数据，不导入桌面或业务模块；
+Account owner 单独提供认证身份。默认软件 unavailable；调用者只有在**支持 enroll 的 Client
+发布已批准并真实可取**时才传 release_available/version，不从现有桌面预览二进制推算。
+
+Agent 的 Client 管理凭据请求 Account 窄面 `GET /v1/account/enrollment-metadata`；机器目录和 Provider
+地址不能来自桌面配置、用户 Cookie、环境中的人类 Token，或通过 OC 地址推算。该 DTO 的
+返回 direct DTO 必须为：
+
+```json
+{
+  "schema": "oc.agent-enrollment-metadata/1",
+  "provider": {"name": "omnigent", "state": "available", "server_url": "https://provider.example"},
+  "identity": {"machine_ref": "machine://admitted-local", "principal_ref": "principal://owner", "admitted": true}
+}
+```
+
+身份必须是**当前 Client 管理凭据**获准的本机/owner，不是 owner 的第一台机器。安装器将其
+与本机私有 machine/principal 回执逐项匹配，地址必须无嵌入凭据、query 或 fragment。
+Provider 元数据缺失、unavailable 或 Machine 不匹配时不安装/启用 Host，保留 MCP partial。
+实际 Host/Machine 写经 `POST /v1/hands/host-links`，校验精确 acknowledgment。
+Provider 登录仍使用上游公开登录面；OC workload 凭据绝不转作 Provider 登录凭据。
+
+stdout 输出 `oc.agent-enrollment/1` 的 stage 事件及最终 DTO：
+`status` 为 `ready|partial|waiting-approval|error`，`stage` 为
+`bootstrap|mcp|admission|runtime-install|adapter-prepare|host-connect|agent-check|complete`，
+另有 `mcp`、`managed`、`checks`、`capabilities`、`retry_command` 与 `retryable`。
+非交互浏览器批准输出 `continue_command`；不把私有 PKCE verifier/凭据写进结果或回执。
+退出码 ready 为 0，waiting-approval 为 75，partial/error 为非零。回执在
+`~/.oc/client/receipts/enrollment/`，不是新的业务或 Session authority。
+
+`managed.state=preflight-ready` 必须同时有 admitted 身份、Host link acknowledgment、
+Provider-authenticated online/selected-harness readiness、依赖/sandbox/terminal 检查及原生 MCP
+安装+initialize/tools-list。它不是模型实际 turn、工具权限或 Session 恢复的验收。
+Pi/Copilot/通用宿主没有可靠的宿主原生 MCP 配置 writer，输出 transport-verified 与明确的
+external-registration-required；Agent 按 `mcp.registration_path` 的标准 stdio 声明完成宿主注册。
+Pi/Copilot 复用服务器既有 `mcp` credential kind，但拥有独立 Hand label/credential/proxy subject；
+Copilot 首次设备批准也使用既有 generic-MCP grant，不新增授权种类。Host 的通用 MCP workload
+仍单独保留，不拿原生 Agent 或人类凭据冒充。
+
+#### 一次接入后的日常入口能力
+
+目录 `entry_capabilities` 明确区分 `managed_launch`、`original_cli`、`original_ide` 和
+`existing_sessions`。本源码现有可靠受管入口是 `oc agent <name>`（native wrapper 或 SDK
+harness）：Host/地址持久化以后，后续新 Session **不用再 enroll/connect**。目录说明
+`new_sessions=supported-entry-only`、`reenrollment_required=false`，仍标明实际执行未验证。
+原始 `claude`/`codex`/`pi` 命令、任意裸 IDE 新对话均为 **unsupported live capture/control**；
+已有 hooks/MCP 或历史导入不是可控 Session identity 的证据。没有全局二进制替换、PATH hijack、
+shell-profile 修改、自动认领已有 Session 或不经许可的目录控制。
+
+不要求 Project、Task、Runner；Machine 使用设备授权已经获准的 identity。
+
+聚焦验证命令（POSIX Python 3.12；测试自有 scratch 在 `distribution/.gen/`）：
+`TMPDIR="$PWD/distribution/.gen" python3.12 -B -m unittest distribution.tests.selftest_agent_enrollment
+distribution.tests.selftest_omnigent_connect distribution.tests.selftest_agent_adapters`。
+Windows facade：`powershell.exe -NoProfile -File distribution\tests\selftest_enrollment_windows.ps1`。
+前者含实际 Client bundle 构建/owned-ledger 安装/重复 noop，并确保普通 Client 不含
+`desktop/*` 或 native-only `product_rpc.py`。这不是发布二进制或生产验收。
 Linux/macOS 需要 Node.js 22+，首次安装 Omnigent 需要 uv。Windows 上的 Claude、Codex 和其他
 stdio MCP Agent 由公开 setup 指南自动使用已有 WSL 安装同一个 Client；Windows facade 只负责把
 `wsl.exe → oc mcp proxy` 写成宿主所需的配置。这个 MCP 使用场景不以 Session 为首次完成条件，

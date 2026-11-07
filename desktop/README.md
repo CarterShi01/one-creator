@@ -1,7 +1,9 @@
 # OC desktop and unified machine entry
 
-OC is one product. Establish an OC here, or join an existing OC. UI access,
-Agent connection and authorized execution are capabilities, not separate apps.
+OC is one product: download it, start your OC here or connect to an existing
+OC, then give the enrollment instruction to your Agent. The Agent executes
+installation and actively connects; the desktop does not discover or install
+Agents or enable their Host.
 
 This directory implements the installed Windows/macOS host and a shared
 headless control facade. It reuses Deployment, Distribution and the existing
@@ -22,8 +24,10 @@ Silicon run, including actual installer lifecycle tests.
   prerequisite check, guided indexing-provider fields generate the canonical
   private configuration; ordinary users do not author JSON. An existing private
   configuration file remains an advanced alternative.
-- Agent connection uses the existing device authorization flow and per-target
-  configuration. Windows execution/connection retains the existing WSL boundary.
+- Agent-executed enrollment uses the existing device authorization and per-target
+  configuration. Windows Agent execution retains the existing WSL boundary.
+  A Windows desktop viewer does not require WSL, Docker, an Agent, or Provider
+  credentials to connect to its OC.
 - A usable UI connection does not authorize an Agent or prove real execution.
 - Migrating a brain remains governed by existing backup/restore/cutover
   procedures. There is no automatic failover or multi-master sync.
@@ -92,10 +96,25 @@ Packaged apps ignore that override.
 The local onboarding window is privileged only through a closed IPC API. The
 existing Workspace opens separately with no preload, no Node integration,
 context isolation and sandboxing. It never gets product-management IPC.
-Only one of the connection window, Account settings, and Workspace is shown at a time. A verified
-ready connection opens Workspace on relaunch; a stopped, installed local OC is
+One native shell stays visible around connection, Account and Workspace content.
+The top-right control shows role/reachability and opens connection/run settings;
+the bottom-left control manages the human account. Remote content uses
+`WebContentsView` with no preload or native IPC; trusted main-process geometry
+keeps it below the header and to the right of the account sidebar.
+A verified ready connection opens Workspace on relaunch; a stopped, installed local OC is
 started through the existing lifecycle first. Failures leave the local recovery
 window visible instead of opening a blank remote page.
+
+The renderer has no `connect-agent`, `enable-execution`, `disable-execution`,
+legacy `disconnect` or enrollment `join` action. `connect-view` records browser presentation
+only; Workspace itself authenticates and authorizes business access. Offline
+disconnect and viewer uninstall never revoke independently installed Client or
+Host services. Legacy desktop-owned execution metadata is preserved for explicit
+compatibility cleanup, not silently adopted by the new viewer role.
+
+Current design and implementation:
+[final entry contract](../docs/briefs/oc-agent-led-entry-design.md) and
+[deployment acceptance](../docs/briefs/oc-agent-led-entry-implementation.md).
 
 ## Build on the target operating system
 

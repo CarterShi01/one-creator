@@ -1,263 +1,164 @@
 "use strict";
-
 const { test, expect } = require("@playwright/test");
 const { _electron: electron } = require("playwright");
 const path = require("node:path");
 const http = require("node:http");
 
-async function fillIndexConfiguration(page) {
+async function launch(state, extra = {}) {
+  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
+    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), ...extra };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  const page = await app.firstWindow();
+  await expect(page.locator("#phase")).toHaveText("尚未连接");
+  return { app, page };
+}
+async function fillIndex(page) {
   await page.locator("#index-endpoint").fill("https://embeddings.example/v1");
   await page.locator("#index-key").fill("fixture-index-secret");
   await page.locator("#index-model").fill("fixture-embedding-model");
   await page.locator("#index-dimension").fill("1536");
 }
 
-async function launch(state) {
-  const env = {
-    ...process.env,
-    OC_DESKTOP_TEST: "1",
-    OC_DESKTOP_TEST_STATE: state,
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({
-    args: [path.resolve(__dirname, ".."), "--disable-gpu"],
-    env,
-  });
-  const page = await app.firstWindow();
-  await expect(page.getByRole("button", { name: "加入已有 OC", exact: false })).toBeVisible();
-  return { app, page };
-}
-
-test("visible first-run, explicit join, persisted connection and isolated Workspace", async ({}, info) => {
-  const identity = http.createServer((_req, res) => {
-    res.setHeader("content-type", "text/html");
-    res.end("<!doctype html><h1>Existing Workspace</h1>");
-  });
-  await new Promise((resolve) => identity.listen(0, "127.0.0.1", resolve));
-  const identityOrigin = `http://127.0.0.1:${identity.address().port}`;
-  const server = http.createServer((_req, res) => {
-    res.writeHead(302, { location: `${identityOrigin}/authenticated` });
-    res.end();
+test("viewer joins without Agent enrollment and keeps native chrome around the isolated Workspace", async ({}, info) => {
+  const server = http.createServer((_request, response) => {
+    response.setHeader("content-type", "text/html");
+    response.end("<!doctype html><h1>Existing Workspace</h1>");
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   let app;
   try {
-    const launched = await launch(info.outputPath("state"));
-    app = launched.app;
-    const page = launched.page;
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
+    const loaded = await launch(info.outputPath("viewer"));
+    app = loaded.app;
+    const page = loaded.page;
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(origin);
     await page.locator("#join-consent").check();
-    await page.getByRole("button", { name: "检查并连接", exact: true }).click();
-    await expect(page.locator("#phase")).toHaveText("需要完成授权");
-    await expect(page.locator("#connection-detail")).toContainText(origin);
-    await expect(page.locator("#start")).toBeHidden();
-    await expect(page.locator("#stop")).toBeHidden();
-    const refused = await page.evaluate(async () => {
-      try { await window.oc.invoke("join", { endpoint: "https://other.example" }); return false; }
-      catch { return true; }
-    });
-    expect(refused).toBe(true);
-    await page.locator("#connect-agent").click();
-    await expect(page.locator("#phase")).toHaveText("连接可用");
-    const remoteWindow = app.waitForEvent("window");
+    await page.getByRole("button", { name: "连接 OC", exact: true }).click();
+    await expect(page.locator("#phase")).toHaveText("可达");
+    await expect(page.locator("#role-label")).toHaveText("连接态 OC");
+    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
+    const state = await page.evaluate(() => window.oc.invoke("status"));
+    expect(state.viewerOnly).toBe(true);
+    expect(state.history).not.toContain("connect-agent");
+    expect(state.history).not.toContain("enable-execution");
+    for (const action of ["join", "connect-agent", "enable-execution", "disable-execution"]) {
+      expect(await page.evaluate(async (action) => {
+        try { await window.oc.invoke(action, { confirmed: true, agent: "codex" }); return false; } catch { return true; }
+      }, action)).toBe(true);
+    }
     await page.locator("#workspace").click();
-    const remote = await remoteWindow;
+    await expect.poll(() => app.context().pages().filter((candidate) => candidate.url().startsWith(origin)).length).toBe(1);
+    const remote = app.context().pages().find((candidate) => candidate.url().startsWith(origin));
     await expect(remote.getByRole("heading", { name: "Existing Workspace" })).toBeVisible();
-    await expect(remote).toHaveURL(`${identityOrigin}/authenticated`);
-    expect(await remote.evaluate(() => ({
-      native: typeof window.oc, node: typeof window.require,
-    }))).toEqual({ native: "undefined", node: "undefined" });
-    await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items[0].click());
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((item) => item.isVisible()).length)).toBe(1);
-    await page.screenshot({ path: info.outputPath("joined.png"), fullPage: true });
-    await app.close();
-    app = null;
-    const resumed = await launchPersisted(info.outputPath("state"));
-    app = resumed.app;
-    await expect(resumed.page.locator("#phase")).toHaveText("连接可用");
-    await expect(resumed.page.locator("#connection-detail")).toContainText(origin);
+    expect(await remote.evaluate(() => ({ ipc: typeof window.oc, node: typeof require })))
+      .toEqual({ ipc: "undefined", node: "undefined" });
+    await expect(page.locator("#connection-control")).toBeVisible();
+    await expect(page.locator("#account-open")).toBeVisible();
+    await expect(page.locator("#workspace-nav")).toBeEnabled();
+    await expect(page.locator("#agent-nav")).toBeEnabled();
+    const bounds = await app.evaluate(({ BrowserWindow }) => {
+      const host = BrowserWindow.getAllWindows()[0];
+      const child = host.contentView.children[0];
+      return { windows: BrowserWindow.getAllWindows().length, child: child.getBounds(), size: host.getContentSize() };
+    });
+    expect(bounds.windows).toBe(1);
+    expect(bounds.child).toEqual({ x: 240, y: 76, width: bounds.size[0] - 240, height: bounds.size[1] - 76 });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1000, 700));
+    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].getBounds().width)).toBe(760);
+    await expect.poll(() => page.evaluate(() => innerHeight)).toBe(700);
+    const accountPosition = await page.locator(".account-card").boundingBox();
+    const statusPosition = await page.locator("#connection-control").boundingBox();
+    expect(accountPosition.x).toBeLessThan(240);
+    expect(accountPosition.y).toBeGreaterThan(300);
+    expect(accountPosition.y + accountPosition.height).toBeLessThanOrEqual(700);
+    expect(statusPosition.y).toBeLessThan(76);
+    expect(statusPosition.x).toBeGreaterThan(500);
+    await remote.screenshot({ path: info.outputPath("isolated-workspace-view.png") });
+    await page.locator("#connection-control").click();
+    await expect(page.locator("#local-content")).toBeVisible();
+    await page.screenshot({ path: info.outputPath("native-three-step-entry.png") });
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#disconnect").click();
+    await expect(page.locator("#phase")).toHaveText("尚未连接");
+    expect(await page.evaluate(() => window.oc.invoke("status"))).toMatchObject({ mode: null });
   } finally {
     if (app) await app.close();
     await new Promise((resolve) => server.close(resolve));
-    await new Promise((resolve) => identity.close(resolve));
   }
 });
 
-async function launchPersisted(state) {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
-  return { app, page: await app.firstWindow() };
-}
-
-test("failed local prerequisites remain visible and do not establish a brain", async ({}, info) => {
-  const { app, page } = await launch(info.outputPath("state"));
+test("create prerequisites fail explicitly without clearing secrets into diagnostics or configuring an Agent", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("create-failure"));
   try {
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
     await page.locator("#choose-create").click();
-    await fillIndexConfiguration(page);
+    await fillIndex(page);
     await page.locator("#create-consent").check();
-    await page.getByRole("button", { name: "建立 OC", exact: true }).click();
+    await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("未建立本地主脑");
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
-    await expect(page.locator("#configured")).toBeHidden();
+    await expect(page.locator("#phase")).toHaveText("尚未连接");
     await expect(page.locator("#index-key")).toHaveValue("");
     await expect(page.locator("#diagnostics")).not.toContainText("fixture-index-secret");
-    await page.screenshot({ path: info.outputPath("prerequisite-failure.png"), fullPage: true });
   } finally { await app.close(); }
 });
 
-test("real Python runtime opens an isolated fresh product without a running OC service", async ({}, info) => {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1",
-    OC_DESKTOP_TEST_STATE: info.outputPath("real-runtime-state"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  delete env.OC_DESKTOP_TEST_RUNTIME;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+test("only a local Brain continues first-owner setup; there is no Agent picker or execution toggle", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
   try {
-    const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
-    await expect(page.locator("#choose-create")).toBeVisible();
-    await expect(page.locator("#choose-join")).toBeVisible();
-    await expect(page.locator("#feedback")).not.toHaveAttribute("data-error", "true");
+    await page.locator("#choose-create").click();
+    await fillIndex(page);
+    await page.locator("#create-consent").check();
+    await page.locator("#create-submit").click();
+    await expect(page.locator("#phase")).toHaveText("待身份设置");
+    await expect(page.locator("#role-label")).toHaveText("主 OC · 本机");
+    await expect(page.locator("#authorization-step")).toBeVisible();
+    await expect(page.locator("#agent, #connect-agent, #enable-execution")).toHaveCount(0);
+    await page.locator("#owner-continue").click();
+    await expect(page.locator("#phase")).toHaveText("可达");
   } finally { await app.close(); }
 });
 
-test("background is explicit and stop failure prevents a success-shaped exit", async ({}, info) => {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_CLOSE: "1",
-    OC_DESKTOP_FIXTURE_STOP_FAIL: "1", OC_DESKTOP_TEST_STATE: info.outputPath("close-state"),
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+test("failed doctor gates indexing inputs before asking for configuration secrets", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("doctor"), { OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1" });
   try {
-    const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
-    await page.locator("#choose-join").click();
-    await page.locator("#endpoint").fill("https://oc.example");
-    await page.locator("#join-consent").check();
-    await page.getByRole("button", { name: "检查并连接", exact: true }).click();
-    await expect(page.locator("#phase")).toHaveText("需要完成授权");
-    await app.evaluate(({ dialog, BrowserWindow }) => {
-      dialog.showMessageBox = async () => ({ response: 1 });
-      BrowserWindow.getAllWindows()[0].close();
-    });
-
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(false);
-    await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items[0].click());
-    await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true);
-    await app.evaluate(({ dialog, BrowserWindow }) => {
-      globalThis.stopError = null;
-      dialog.showMessageBox = async () => ({ response: 2 });
-      dialog.showErrorBox = (_title, message) => { globalThis.stopError = message; };
-      BrowserWindow.getAllWindows()[0].close();
-    });
-    await expect.poll(() => app.evaluate(() => globalThis.stopError)).toContain("无法确认本机执行已停止");
-    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true);
-  } finally {
-    await app.evaluate(() => { delete process.env.OC_DESKTOP_TEST_CLOSE; });
-    await app.close();
-  }
+    await page.locator("#choose-create").click();
+    await expect(page.locator("#feedback")).toContainText("Docker 运行环境未就绪");
+    await expect(page.locator("#indexing-config")).toBeHidden();
+    await expect(page.locator("#create-submit")).toBeDisabled();
+  } finally { await app.close(); }
 });
 
-test("unreadable backend is an explicit error, not endless loading or a new brain", async ({}, info) => {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1",
-    OC_DESKTOP_FIXTURE_STATUS_FAIL: "1", OC_DESKTOP_TEST_STATE: info.outputPath("broken-state"),
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
+test("unknown backend is visible and does not create another Brain", async ({}, info) => {
+  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: info.outputPath("broken"),
+    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), OC_DESKTOP_FIXTURE_STATUS_FAIL: "1" };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
   try {
     const page = await app.firstWindow();
     await expect(page.locator("#phase")).toHaveText("状态未读取");
     await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
-    await expect(page.locator("#first-run")).toBeHidden();
-    await expect(page.locator("#configured")).toBeHidden();
   } finally { await app.close(); }
 });
 
-test("first-owner continuation is not confused with Agent device approval", async ({}, info) => {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1",
-    OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1", OC_DESKTOP_TEST_STATE: info.outputPath("owner-state"),
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
-  try {
-    const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
-    await page.locator("#choose-create").click();
-    await fillIndexConfiguration(page);
-    await page.locator("#create-consent").check();
-    await page.getByRole("button", { name: "建立 OC", exact: true }).click();
-    await expect(page.locator("#authorization-title")).toHaveText("完成这份 OC 的首次身份设置");
-    await expect(page.getByRole("button", { name: "继续首次身份设置" })).toBeVisible();
-    await expect(page.locator("#agent-step")).not.toHaveAttribute("open", "");
-    await expect(page.locator("#connection-title")).toHaveText("这台电脑承载你的 OC");
-    await expect(page.locator("#index-key")).toHaveValue("");
-    await expect(page.locator("#diagnostics")).not.toContainText("fixture-index-secret");
-  } finally { await app.close(); }
-});
-
-test("installation blockers are resolved before asking for local configuration secrets", async ({}, info) => {
-  const env = {
-    ...process.env, OC_DESKTOP_TEST: "1",
-    OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1", OC_DESKTOP_TEST_STATE: info.outputPath("doctor-state"),
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-  };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
-  try {
-    const page = await app.firstWindow();
-    await expect(page.locator("#choose-create")).toBeVisible();
-    await page.locator("#choose-create").click();
-    await expect(page.locator("#feedback")).toContainText("Docker 运行环境未就绪");
-    await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
-    await expect(page.locator("#indexing-config")).toBeHidden();
-    await expect(page.locator("#create-submit")).toBeDisabled();
-  } finally { await app.close(); }
-});
-
-for (const fail of [false, true]) {
-  test(`uninstall preparation ${fail ? "retains failed authority and does not claim safety" : "confirms removal while preserving data"}`, async ({}, info) => {
-    const env = {
-      ...process.env, OC_DESKTOP_TEST: "1",
-      OC_DESKTOP_TEST_STATE: info.outputPath("uninstall-state"),
-      OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"),
-      OC_DESKTOP_FIXTURE_UNINSTALL_FAIL: fail ? "1" : "0",
-    };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
-    try {
-      const page = await app.firstWindow();
-      await expect(page.locator("#choose-join")).toBeVisible();
-      await page.locator("#choose-join").click();
-      await page.locator("#endpoint").fill("https://oc.example");
-      await page.locator("#join-consent").check();
-      await page.getByRole("button", { name: "检查并连接", exact: true }).click();
-      await expect(page.locator("#phase")).toHaveText("需要完成授权");
-      await page.getByText("卸载前准备", { exact: true }).click();
-      await page.locator("#uninstall-consent").check();
-      await page.locator("#prepare-uninstall").click();
-      if (fail) {
-        await expect(page.locator("#feedback")).toContainText("卸载准备未完成");
-        await expect(page.locator("#configured")).toBeVisible();
-        await expect(page.locator("#feedback")).not.toContainText("可以关闭 OC");
-      } else {
-        await expect(page.locator("#feedback")).toContainText("卸载准备已完成，数据已保留");
-        await expect(page.locator("#first-run")).toBeVisible();
-      }
-    } finally { await app.close(); }
+test("real Python viewer does not require WSL, Docker or Agent authorization", async ({}, info) => {
+  const server = http.createServer((request, response) => {
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify({ ok: true, service: "oc-app" }));
   });
-}
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: info.outputPath("python-viewer") };
+  delete env.OC_DESKTOP_TEST_RUNTIME;
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  try {
+    const page = await app.firstWindow();
+    await expect(page.locator("#phase")).toHaveText("尚未连接");
+    await page.locator("#choose-join").click();
+    await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
+    await page.locator("#join-consent").check();
+    await page.getByRole("button", { name: "连接 OC", exact: true }).click();
+    await expect(page.locator("#phase")).toHaveText("可达");
+    expect(await page.evaluate(() => window.oc.invoke("status"))).toMatchObject({ viewerOnly: true, agents: [] });
+  } finally { await app.close(); await new Promise((resolve) => server.close(resolve)); }
+});

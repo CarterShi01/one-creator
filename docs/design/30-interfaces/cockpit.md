@@ -12,7 +12,7 @@ owns: [cockpit]
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)。
+[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)、[Host](../glossary.md#host)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -22,6 +22,12 @@ Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱�
 复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
+
+OC 桌面使用独立原生壳显示同一浏览器业务产物。连接态只记录所选主脑地址并检查可达性，不申请机器
+workload credential、不检查 WSL/Agent/Host。原生右上角显示连接与运行状态、左下角显示账户；
+Workspace/Account 位于 sandboxed `WebContentsView`，无 preload、Node 或管理 IPC。
+只有本机受信主 frame 可调用启动/停止主脑、连接/断开、账户与复制指引等窄入口。
+Agent 安装与执行接入由目标机器 Agent 主动执行 `/setup` 指引，桌面不提供扫描/注册/启用执行按钮。
 
 ## 1. 页面查询
 

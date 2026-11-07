@@ -6,6 +6,29 @@ application imports, analytics, embedded password form, or payment collection.
 An authenticated website session changes only the secondary Account label.
 Downloads never become “Open Console.”
 
+## Agent-led and Linux entry
+
+After starting or selecting an OC, copy its instruction to an **existing Agent**.
+The Agent identifies its own environment and executes the installer; OC desktop
+does not discover Agents or activate a Provider Host. The existing-OC form can
+generate this instruction locally without transmitting or storing the address.
+It points to the selected OC's anonymous `GET /api/setup` (`oc.agent-setup/1`),
+not an official service's authority or an invented central Client CDN.
+
+MCP admission and optional Host execution require distinct consent. Agent-only
+machines need no OC desktop. The visible `#linux-headless` section distinguishes
+Linux center creation (existing Deployment, verified Personal release,
+`existing-server` target) from Agent enrollment against an existing OC.
+Unavailable releases must stop installation; handbook pages are not release
+availability evidence. There is no Linux desktop artifact. The three Windows /
+Mac catalog checks and immutable native filenames remain unchanged.
+
+The published native preview remains **0.2.1** even though current source
+implements the Agent-led entry. A visible note beside downloads and the journey
+distinguishes these facts. Producing and verifying the newer native application
+belongs to the deployment-machine build/publication process; source changes
+never imply a new 0.3.0 Windows, Mac or Linux artifact exists.
+
 ## Develop and verify
 
 ```powershell

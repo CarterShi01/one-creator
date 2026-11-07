@@ -29,13 +29,17 @@ test("browser links cannot invoke arbitrary protocols", () => {
 test("closed action set and explicit mutation consent", () => {
   assert.deepEqual(request({ action: "status" }), { action: "status", input: {} });
   assert.throws(() => request({ action: "spawn", input: {} }));
-  for (const action of ["create", "join", "disconnect", "enable-execution", "prepare-uninstall"]) {
+  for (const action of ["create", "connect-view", "disconnect-view", "owner-continue", "prepare-uninstall"]) {
     assert.throws(() => request({ action, input: { endpoint: "https://oc.example" } }));
   }
   assert.throws(() => request({ action: "status", input: { command: "anything" } }));
   assert.throws(() => request({ action: "status", stateRoot: "other-user" }));
   assert.throws(() => request({ action: "status", input: { payload: "x".repeat(40000) } }));
-  assert.equal(request({ action: "join", input: { endpoint: "https://oc.example", confirmed: true } }).action, "join");
+  for (const action of ["join", "disconnect", "connect-agent", "enable-execution", "disable-execution"]) {
+    assert.throws(() => request({ action, input: { confirmed: true } }));
+  }
+  assert.equal(request({ action: "connect-view", input: { endpoint: "https://oc.example", confirmed: true } }).action, "connect-view");
+  assert.throws(() => request({ action: "connect-view", input: { endpoint: "https://oc.example", confirmed: true, code: "ABCD" } }));
   assert.throws(() => request({ action: "prepare-uninstall", input: { confirmed: true, isUpdated: true } }));
   assert.equal(request({ action: "prepare-uninstall", input: { confirmed: true } }).action, "prepare-uninstall");
 });

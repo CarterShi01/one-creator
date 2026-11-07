@@ -4,7 +4,7 @@ title: "ContextOctopus 实例部署"
 status: current
 summary: "三种入口共用同一套私有实例生命周期；Deployment 安装服务端，Distribution 只连接 Agent，版本与付费不改变基础运维能力。"
 canon_ref: delivery
-last_reconciled: "2026-10-31"
+last_reconciled: "2026-11-07"
 owns: [instance-deployment]
 acceptance_questions:
   - "本机、推荐云与已有服务器三条路径为什么不会形成三套产品？"
@@ -16,17 +16,19 @@ acceptance_questions:
 
 # ContextOctopus 实例部署
 
+术语索引：[Host](../glossary.md#host)。
+
 ## 先抓住一个关键
 
 用户不是在选择三种 ContextOctopus，而是在选择同一个私有实例放在哪里：
 
 | 入口 | 用户已有条件 | 默认访问方式 | 安装完成后的产品 |
 | --- | --- | --- | --- |
-| 本机 | 一台日常电脑和 Docker | 只监听 loopback，本机浏览器和本机 Agent 使用 | 同一个 Personal 实例 |
+| 本机 | 一台日常电脑和 Docker | 主 OC 在本机运行；桌面显示它，Agent 另按指引主动接入 | 同一个 Personal 实例 |
 | 推荐云 | 还没有长期在线主机 | 在推荐云商创建主机后自动安装，以 HTTPS/私网进入 | 同一个 Personal 实例 |
 | 已有服务器 | 已为 Agent 或其他工具购买 Linux 云主机 | 先做共存检查，再以 HTTPS/私网进入 | 同一个 Personal 实例 |
 
-三条路在 `doctor → install → first-run → connect-agent → use` 中汇合。目标位置只影响主机检查、
+三条路在 `doctor → install → first-run → Agent 主动接入 → use` 中汇合。目标位置只影响主机检查、
 网络入口和引导文案，不改变数据模型、功能版型、更新协议或备份格式。用户以后可以通过备份与恢复迁移，
 不需要换产品或换账号。
 
@@ -52,8 +54,9 @@ Operations  是仓库维护者管理具体环境的内部执行层，可被 Depl
 - `ops/` 继续管理本仓库当前的开发/生产环境投影、source checkout 和复杂主机拓扑。现有
   `ops/deploy/oc.py` 是内部环境部署器，不直接暴露为个人用户的一键安装器。
 
-当实例和 Agent 在同一台机器时，产品引导可以先调用 Deployment、成功后再调用 Distribution；两步仍各写
-自己的收据，任一步失败都不会冒充另一部分成功。
+桌面只调用 Deployment 建立本机主 OC，或保存已有 OC 的浏览器连接。它不发现或安装本机 Agent，
+也不启用机器执行。Agent 在自己的机器执行接入指引，调用 Distribution；两边仍各写收据，
+任一步失败都不会冒充另一部分成功。
 
 两者之间只传一份无密钥 handoff：已 ready 实例的 ID、当前 release、规范化 endpoint，以及
 `oc connect --server <endpoint>` 的 argv。它不包含 device code、token 或宿主配置；本机实例只允许
@@ -62,24 +65,26 @@ Distribution 认领。
 
 ## 唯一用户流程
 
-1. 用户从官网注册或登录，进入官方 Console，再选择 **This computer**、
-   **New cloud server** 或 **Existing server**。Free、本机和自有云路径同样先建立官方 Account。
-2. 安装入口先执行只读 `doctor`，明确显示 CPU、内存、磁盘、Docker、端口、架构和网络入口是否满足。
+1. 用户从官网下载 OC，打开后选择启动自己的主 OC，或连接已有 OC。连接态只探测 HTTP 可达性并打开
+   低权限 Workspace；不安装主脑、不要求 Docker/WSL、不申请 Agent workload credential。
+2. 只有本机主 OC 安装才执行 `doctor`，显示 Docker、端口、存储、架构与可信发行条件。Linux 服务器的
+   无界面主 OC 复用同一 Deployment 生命周期，不要求图形桌面。
 3. 用户确认安装位置和数据目录。安装器生成随机实例密钥，拉取固定摘要的镜像，启动 Compose，并等待
    ready probe。任何密钥都不回传官网。
 4. ready 后，Deployment 用实例 Ed25519 公钥向官方服务申请一次性 claim。浏览器只打开
-   `/console#claim=…`，短码不会出现在 HTTP request；Console 校验持钥证明，用户核对 Cockpit 名称、
+   `/account#claim=…`，短码不会出现在 HTTP request；Account 校验持钥证明，用户核对 Cockpit 名称、
    placement、版本和指纹后只点一次 **Claim as Owner**。
 5. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
    独立裁决成员关系、权限和工作数据。
-6. 本机路径直接检测本机 Agent；远程路径显示一条短期 connection bootstrap，由现有 Distribution
-   为每个 Agent workload 签发独立 credential。
-7. Cockpit 的 **System** 页面统一提供状态、诊断、更新、备份、恢复演练和连接新 Agent。用户不需要知道
-   Compose project、容器名或内部端口。
+6. 所有位置都显示同一 OC 的 Agent 接入指引。用户把一句话交给目标机器已有的 Agent；它检测自身
+   环境、执行受控安装器，再主动连接 MCP。需受管执行时，在同一接入流程明确确认范围，
+   再由已有 Provider Host 生命周期安装/复用机器组件，而不是要求安装另一款助手。
+7. 连接/启动/状态入口位于桌面右上角，账户位于左下角。远端内容显示在无 Node/preload/native IPC 的
+   隔离视图，原生壳一直可见。业务维护继续使用其现有领域公开面。
 
 实例 ready 后，首次建 Owner 复用 Account 的空库身份 bootstrap。Deployment 的 `owner-identity`
 只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内预授权 Owner 邮箱；
-它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fconsole` 进入 WorkOS，验证后的 issuer/subject
+它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fcockpit` 进入 WorkOS，验证后的 issuer/subject
 与私有 Owner 绑定。成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
 Distribution 连接 Agent 之前。
 

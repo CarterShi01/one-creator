@@ -96,6 +96,7 @@
           <div class="download-grid" data-download-grid><!-- OC_DOWNLOADS --></div>
           <p class="download-status" data-download-status role="status">Installers are checked against the public release catalog before publication.</p>
           <div class="download-warning"><strong>Developer preview, not a stable release.</strong><p>These installers are unsigned and not notarized. Windows SmartScreen or macOS Gatekeeper may warn or block installation. Only proceed if you trust this preview and have verified the checksum; do not disable system-wide security protections.</p><a class="text-link" href="/downloads/catalog.json">Public release catalog <span aria-hidden="true">↗</span></a></div>
+          <p class="setup-note" data-source-release-note>Published v%OC_DESKTOP_VERSION% installers predate the Agent-led setup described below and may show older setup controls. The updated flow is in current source, not a newly published native download. A new build must be produced and verified on the deployment machine before publication; this page does not claim a 0.3.0 or Linux desktop artifact is available.</p>
           <noscript><p>Download links above reflect this website build. For the latest availability, open the <a href="/downloads/catalog.json">public catalog</a>. JavaScript is not required to download an available installer.</p></noscript>
         </section>
       </section>
@@ -112,12 +113,13 @@
       <section class="steps-section" id="how-it-works" aria-labelledby="steps-title">
         <div class="shell">
           <div class="section-heading"><p class="eyebrow"><span aria-hidden="true"></span>From install to continuity</p><h2 id="steps-title">Three steps. One place to return to.</h2></div>
+          <p class="setup-note">Current source flow. The published preview above can still have an older native setup UI; its download version and availability are reported separately.</p>
           <ol class="steps-grid">
             <li><span class="step-number">01 / DOWNLOAD</span><h3>Make room for OC.</h3><p>Install the application on your Windows PC or Mac. No account or credit card is needed to download.</p></li>
-            <li><span class="step-number">02 / CONNECT</span><h3>Bring your environment.</h3><p>Establish OC here or join an existing endpoint. Sign in in your browser when required; confirm local execution separately.</p></li>
-            <li><span class="step-number">03 / CONTINUE</span><h3>Pick up the thread.</h3><p>Return to your projects and decisions. Connect a different agent without rebuilding the context that matters.</p></li>
+            <li><span class="step-number">02 / CONNECT</span><h3>Start here. Or connect.</h3><p>Start OC on this computer or connect to an existing OC. The application handles connection and browser sign-in—not Agent discovery or installation.</p></li>
+            <li><span class="step-number">03 / GIVE TO YOUR AGENT</span><h3>Let your Agent connect.</h3><p>Copy the selected OC's instruction into your existing Agent. The Agent finds its own environment, executes the installer, and actively enrolls. Approve MCP access and optional background execution separately.</p></li>
           </ol>
-          <p class="setup-note">Already running OC on a server? Join its endpoint from the same application. <a href="/handbook/">Advanced setup &amp; documentation ↗</a></p>
+          <p class="setup-note">Agent-only machines do not need OC desktop. <a href="#linux-headless">Linux center &amp; headless Agent setup ↗</a></p>
         </div>
       </section>
 
@@ -128,7 +130,19 @@
           <p id="instance-help">The HTTPS origin of your installation. Localhost HTTP is also supported.</p>
           <div class="instance-input-row"><input id="instance-url" name="instance-url" type="url" inputmode="url" autocomplete="url" placeholder="https://octopus.example.com" aria-describedby="instance-help instance-error" required /><button class="button button-primary" type="submit">Open Workspace <span aria-hidden="true">↗</span></button></div>
           <p class="instance-error" id="instance-error" data-instance-error role="alert" hidden></p>
+          <button class="button button-secondary" type="button" data-agent-instruction-copy>Copy instruction for my Agent</button>
+          <p data-agent-instruction-status role="status">The instruction is generated locally. Your private OC address is not sent to this website.</p>
+          <blockquote class="agent-instruction" data-agent-instruction hidden></blockquote>
         </form>
+      </section>
+
+      <section class="headless-section shell" id="linux-headless" aria-labelledby="headless-title">
+        <div class="section-heading"><p class="eyebrow"><span aria-hidden="true"></span>Linux · no desktop required</p><h2 id="headless-title">A Linux center. A headless Agent.</h2><p>Two different jobs, with separate authority. There is no Linux native desktop download in this catalog.</p></div>
+        <div class="principle-grid">
+          <article><h3>Start an OC center on Linux.</h3><p>Reuse the existing Deployment installer and an approved, signed or pinned Personal release for the <code>existing-server</code> target. Have your Agent check the published installer checksum and release before installation, then complete the existing owner and identity setup.</p><p>If no verified center installer is published, stop and report it as unavailable. Documentation is guidance, not a downloadable or verified release.</p><a class="text-link" href="/handbook/">Deployment installation &amp; recovery ↗</a></article>
+          <article><h3>Enroll an Agent on Linux.</h3><p>Already have an OC? Enter its HTTPS origin above and copy the instruction to the Agent on your Linux machine. It reads that OC's anonymous <code>/api/setup</code> contract and executes the existing command-line installer; it does not create another Brain.</p><p>No OC desktop is required. MCP access is separate from optional Provider Host execution. Your selected OC authorizes the machine; this official website supplies generic software information, never private workload keys.</p></article>
+          <article><h3>Know what the next Session can do.</h3><p>MCP registration may require a new Agent Session. A live Host alone does not prove native IDE or CLI automatic capture. Declared <code>oc agent</code> managed launches can be reused without enrollment; unsupported native entrypoints remain unsupported.</p><p>Linux user services, Windows/WSL startup and Provider credentials have their own checks. No universal reboot or automatic-session guarantee is promised.</p></article>
+        </div>
       </section>
 
       <section class="pricing-section" id="pricing" aria-labelledby="pricing-title">

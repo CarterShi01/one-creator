@@ -13,6 +13,16 @@ uses `home_handoff`, verifies an Ed25519 token with the official public key,
 then signs the existing local Account assertion with a per-Instance HMAC
 secret. No official private key or WorkOS API key enters a user's Instance.
 
+`GET /api/setup` is an anonymous, bounded `oc.agent-setup/1` projection of the
+same Distribution-owned OC App endpoint. It forwards no browser cookie or human
+authorization, follows no redirects, rejects a noncanonical/mismatched selected
+OC origin and responses over 32 KiB, and never substitutes documentation for a
+missing contract (503). Software availability and signed/pinned release truth
+remain Distribution-owned; `/oc` and `/oc.ps1` stay the existing bootstrap
+entrances, not an invented central CDN. The human `/setup` page tells an existing
+Agent to detect its environment and execute enrollment. MCP and optional Host
+execution consent remain separate; `/link` retains private Account authority.
+
 主要配置：
 
 | 变量 | 默认 | 说明 |

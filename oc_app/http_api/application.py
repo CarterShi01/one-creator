@@ -30,7 +30,7 @@ class ModuleQueryHttpApplication:
 
 
 _DISTRIBUTION_PATHS = frozenset({
-    "/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1", "/setup", "/setup-redirect.js",
+    "/oc", "/oc.ps1", "/oc-codex.ps1", "/oc-mcp.ps1", "/setup", "/api/setup", "/setup-redirect.js",
     "/v1/bootstrap/oc", "/v1/bootstrap/oc.ps1", "/v1/bootstrap/oc-codex.ps1",
     "/v1/bootstrap/oc-mcp.ps1",
 })
