@@ -87,6 +87,7 @@ def main():
                      "oc_app/modules/schedule/adapters/migration.py",
                      "oc_app/modules/team/adapters/migration.py", "oc_app/modules/team/adapters/usage_migration.py",
                      "oc_app/modules/project/context_genres.yaml", "hands/adapters/agents.json",
+                     "oc_app/runtime/graph-seed.runtime.json",
                      "storage/core/layout.yaml", "storage/core/layout.schema.json",
                      "docs/reference/team-sources/sources.yaml"]:
             assert name in receipt["files"], name

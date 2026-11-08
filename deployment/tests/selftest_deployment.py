@@ -53,6 +53,7 @@ from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
     load_config,
+    release_owned_environment,
     render_environment,
     write_environment,
     write_private_config,
@@ -2756,6 +2757,14 @@ def main() -> int:
             assert (local.instance_root / "releases/current").readlink() == Path(
                 release_v1_patch.release_id,
             )
+            rolled_back_environment = (
+                local.instance_root / "config/runtime.env"
+            ).read_text(encoding="utf-8")
+            for reference in release_owned_environment(release_v1_patch).values():
+                assert reference in rolled_back_environment
+            for reference in release_owned_environment(release_v1_next).values():
+                if reference not in release_owned_environment(release_v1_patch).values():
+                    assert reference not in rolled_back_environment
             try:
                 failed_rollback_probes = iter((False, False))
                 execute_update(

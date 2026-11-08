@@ -135,6 +135,15 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         for term in ("hermes", "openviking")
     ):
         raise PersonalImageContractError("Personal source payload contains an optional provider")
+    graph_seed = "oc_app/runtime/graph-seed.runtime.json"
+    if graph_seed not in product_files:
+        raise PersonalImageContractError("Personal source payload omits the managed graph seed")
+    try:
+        seed = json.loads(product_files[graph_seed])
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise PersonalImageContractError("Personal managed graph seed is invalid") from error
+    if seed.get("schema") != "oc.graph-seed/1" or not seed.get("node_ids"):
+        raise PersonalImageContractError("Personal managed graph seed is incomplete")
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
     panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
