@@ -9,7 +9,6 @@ const reads = [];
 for (const name of ["before", "retained", "after"]) {
   const wire = JSON.parse(await readFile(resolve(directory, `${name}.json`), "utf8"));
   const snapshot = await readTeamTreeSnapshot(
-    () => { throw new Error("Managed BFF must not read static artifacts"); },
     async (path) => { assert.equal(path, "/v1/team/tree"); return wire; }, "actor",
   );
   assert.equal(snapshot.roster[0].graph_version.generation_uuid, snapshot.view.generation_uuid);

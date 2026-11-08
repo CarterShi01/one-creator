@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The Contexture business application for one-creator."
 requires-python = ">=3.12"
 dependencies = [
-  "contexture-mcp>=2.0,<3",
+  "contexture-mcp>=2.1,<3",
   "cryptography>=43,<51",
   "httpx2>=2.12,<3",
   "kanboard==1.1.8",

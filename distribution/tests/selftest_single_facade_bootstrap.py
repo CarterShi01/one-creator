@@ -89,11 +89,7 @@ def main() -> int:
             "OC_TENANT_ID": "oc",
             "OC_PLATFORM_ROOT": str(platform), "OC_STORAGE_ROOT": str(storage),
             "OC_APP_ALLOWED_HOSTS": f"127.0.0.1:{selected}",
-            "OC_CONTENT_PROVIDER": "openviking",
-            "OC_OPENVIKING_URL": "http://127.0.0.1:1",
-            "OC_OPENVIKING_API_KEY": "cold-fixture-no-server",
-            "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
-            "OC_OPENVIKING_COORDINATION_DIR": str(storage / "openviking-coordination"),
+            "OC_CONTENT_PROVIDER": "local",
         }
         environment.pop("OC_APP_TOKEN_VERIFIER", None)
         server = subprocess.Popen(

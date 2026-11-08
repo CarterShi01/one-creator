@@ -2244,17 +2244,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/team/tree") {
     try {
-      const response = await readTeamTreeSnapshot(
-        loadRoleMap, (path) => fetchOcApp(path, tunnelAs(principal)), principal.id,
-        process.env.OC_TEAM_TREE_LEGACY_STATIC === "1",
-      );
+      const response = await readTeamTreeSnapshot((path) => fetchOcApp(path, tunnelAs(principal)), principal.id);
       const etag = `"${response.content_digest}"`;
+      // Managed Team trees are generation-bound and never revalidated from cache.
       const headers = { "cache-control": "private, no-store", etag, vary: "Cookie, Authorization" };
-      if (response.schema === "oc.team-tree/1" && req.headers["if-none-match"] === etag) {
-        res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });
-        res.end();
-        return;
-      }
       return send(res, 200, response, headers);
     } catch (error) {
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });

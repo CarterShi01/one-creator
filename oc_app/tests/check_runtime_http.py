@@ -42,16 +42,47 @@ def _status(url: str, token: str | None) -> int | None:
         return None
 
 
+def _text(result) -> str:
+    return "".join(block.text for block in result.content if getattr(block, "text", None))
+
+
+def _entries(value) -> list[dict]:
+    """Named entries with managed refs anywhere in a discover/open payload."""
+    found: list[dict] = []
+    if isinstance(value, dict):
+        if isinstance(value.get("name"), str) and isinstance(value.get("ref"), str):
+            found.append(value)
+        for item in value.values():
+            found.extend(_entries(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(_entries(item))
+    return found
+
+
+async def _resolve(session, path: str) -> str:
+    """Walk managed references by name from discover (never a path argument)."""
+    names = path.split("/")
+    current = json.loads(_text(await session.call_tool("contexture_discover", {})))
+    ref = None
+    for name in names:
+        ref = next((row["ref"] for row in _entries(current) if row["name"] == name), None)
+        if ref is None:
+            raise AssertionError(f"{path}: {name} is not visible")
+        if name != names[-1]:
+            current = json.loads(_text(await session.call_tool("contexture_open", {"ref": ref})))
+    assert ref is not None
+    return ref
+
+
 async def _who(url: str, token: str) -> dict:
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
-                await session.discover()
-                result = await session.call_tool(
-                    "contexture_invoke_read_only", {"ref": "account/get-my-account"}
-                )
-    text = "".join(block.text for block in result.content if getattr(block, "text", None))
-    return json.loads(text)
+                await session.initialize()
+                ref = await _resolve(session, "account/get-my-account")
+                result = await session.call_tool("contexture_invoke_read_only", {"ref": ref, "arguments": {}})
+    return json.loads(_text(result))
 
 
 async def _two_callers(url: str) -> tuple[dict, dict]:
@@ -59,50 +90,25 @@ async def _two_callers(url: str) -> tuple[dict, dict]:
     return member, founder
 
 
-async def _selected_roots(url: str) -> tuple[str, str, bool]:
-    headers = {
-        "Authorization": "Bearer founder-token",
-        "Contexture-Select": "team",
-    }
+async def _refs(url: str, token: str, *paths: str) -> list[str]:
+    async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.initialize()
+                return [await _resolve(session, path) for path in paths]
+
+
+async def _selected(url: str, token: str, selection: str, outside_ref: str) -> tuple[list[str], bool]:
+    """Roots visible under a Contexture-Select header, and whether an outside ref is refused."""
+    headers = {"Authorization": f"Bearer {token}", "Contexture-Select": selection}
     async with httpx2.AsyncClient(headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
-                discovered_server = await session.discover()
-                discovered = await session.call_tool("contexture_discover", {})
-                refused = await session.call_tool(
-                    "contexture_open", {"ref": "project"}
-                )
-    payload = "".join(
-        block.text for block in discovered.content if getattr(block, "text", None)
-    )
-    refusal = "".join(
-        block.text for block in refused.content if getattr(block, "text", None)
-    )
-    return str(discovered_server.instructions), payload, bool(
-        refused.is_error and "outside this request's selected surface" in refusal
-    )
-
-
-async def _notebook_ceiling(url: str) -> tuple[bool, bool]:
-    """A broad request is attenuated to the provider-neutral Notebook Role."""
-    headers = {
-        "Authorization": "Bearer notebook-token",
-        "Contexture-Select": "notebook,team",
-    }
-    async with httpx2.AsyncClient(headers=headers) as client:
-        async with streamable_http_client(url, http_client=client) as streams:
-            async with ClientSession(streams[0], streams[1]) as session:
-                await session.discover()
-                notebook = await session.call_tool("contexture_open", {"ref": "notebook"})
-                architect = await session.call_tool(
-                    "contexture_open", {"ref": "team/architect"}
-                )
-    refusal = "".join(
-        block.text for block in architect.content if getattr(block, "text", None)
-    )
-    return not notebook.is_error, bool(
-        architect.is_error and "outside this request's selected surface" in refusal
-    )
+                await session.initialize()
+                discovered = json.loads(_text(await session.call_tool("contexture_discover", {})))
+                refused = await session.call_tool("contexture_open", {"ref": outside_ref})
+    roots = sorted({row["name"] for row in _entries(discovered)})
+    return roots, bool(refused.is_error and "permission_denied" in _text(refused))
 
 
 def check() -> None:
@@ -176,13 +182,15 @@ def check() -> None:
             member, founder = asyncio.run(_two_callers(url))
             assert member["principal"] == "member" and not member["ok"]
             assert founder["principal"] == "founder" and not founder["ok"]
-            instructions, roots, refused = asyncio.run(_selected_roots(url))
-            assert "\n- 团队 (team):" in instructions
-            assert "(project):" not in instructions
-            assert '"name": "team"' in roots and '"name": "project"' not in roots
+            # Managed wire: references come from discover; Contexture-Select only
+            # attenuates, and the token's contexture_select claim stays the ceiling.
+            project_ref, architect_ref = asyncio.run(_refs(url, "founder-token", "project", "team/architect"))
+            roots, refused = asyncio.run(_selected(url, "founder-token", "team", project_ref))
+            assert "team" in roots and "project" not in roots, roots
             assert refused
-            notebook, sibling_refused = asyncio.run(_notebook_ceiling(url))
-            assert notebook and sibling_refused
+            roots, sibling_refused = asyncio.run(_selected(url, "notebook-token", "notebook,team", architect_ref))
+            assert "notebook" in roots and "team" not in roots, roots
+            assert sibling_refused
         finally:
             process.terminate()
             try:

@@ -110,9 +110,8 @@ services:
       CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
       CONTEXTOCTOPUS_CONFIG_ROOT: /var/lib/contextoctopus/config
       OC_PLAN_ENFORCED: "1"
-      # Managed Runtime graph (opt-in). The store is the Storage Catalog's
-      # oc.runtime-graph (state/graph/runtime) inside the storage volume.
-      OC_GRAPH_MODE: ${OC_GRAPH_MODE:-static}
+      # The managed Runtime graph (the only Team authority) lives at the
+      # Storage Catalog's oc.runtime-graph (state/graph/runtime) in this volume.
     volumes:
       - type: bind
         source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/oc

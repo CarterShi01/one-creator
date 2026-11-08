@@ -2,7 +2,7 @@
 
 Run with the service stopped (the journal has a single owner)::
 
-    OC_GRAPH_MODE=managed OC_GRAPH_STORE=/srv/oc/graph \\
+    OC_STORAGE_ROOT=/srv/oc \\
         python -m oc_app.bootstrap.graph_admin seed      # once, from the reviewed seed
     ... graph_admin status                               # head, nodes, release state
     ... graph_admin doctor                               # verify chain, receipts, replay
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = ManagedGraphSettings.from_env()
     if settings.mode != "managed":
-        print(json.dumps({"ok": False, "error": "set OC_GRAPH_MODE=managed and OC_GRAPH_STORE"}))
+        print(json.dumps({"ok": False, "error": "configure OC_GRAPH_STORE or the Storage Catalog root"}))
         return 2
     result = asyncio.run(run(args.command, settings, bundle_path=args.bundle, base=args.base))
     if args.command in {"export", "migration-export"} and result.get("ok"):

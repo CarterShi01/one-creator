@@ -47,10 +47,13 @@ def storage_root():
 
 
 class ManagedSettingsTests(unittest.TestCase):
-    def test_static_default_and_explicit_managed_store(self):
-        self.assertEqual(ManagedGraphSettings.from_env({}).mode, "static")
-        with self.assertRaises(ValueError):
-            ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed"})
+    def test_managed_is_the_only_mode_and_needs_a_store(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("OC_STORAGE_ROOT", None)
+            with self.assertRaises(ValueError):  # no store and no storage root
+                ManagedGraphSettings.from_env({})
+        with self.assertRaisesRegex(ValueError, "static Team mode was removed"):
+            ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "static", "OC_GRAPH_STORE": "/srv/g"})
         with self.assertRaises(ValueError):
             ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed", "OC_GRAPH_STORE": "relative"})
         with self.assertRaises(ValueError):
@@ -119,11 +122,13 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                     self.graph.seed()
                 self.assertEqual(self.graph.head().definition_digest, digest)
 
-    async def test_unseeded_store_refuses_to_serve(self):
-        with self.assertRaises(GraphError) as refused:
+    async def test_first_start_seeds_an_empty_store_once(self):
+        async with self.graph.serving():
+            first = self.graph.head()
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 480))
+        with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
-                pass
-        self.assertEqual(refused.exception.code, "graph_not_found")
+                self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
 
     async def test_serve_change_approve_and_hot_release(self):
         async with self.graph.administration():

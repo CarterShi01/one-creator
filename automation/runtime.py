@@ -15,7 +15,7 @@ from oc_app.modules.project.adapters import (
     ObjectDbProjectRepository, ObjectDbProjectWorkspaceRepository,
 )
 from oc_app.modules.project.application import ProjectWorkspaceActor, ProjectWorkspaceApplication
-from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepository
+from oc_app.modules.team.adapters import JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
@@ -38,19 +38,12 @@ from .repository import AutomationAttemptRepository
 
 
 def _team_catalog(env=None):
-    """Static source catalog, or the served managed Team (decision 1, fail closed)."""
+    """The served managed Team (decision 1); there is no source-built Team (fail closed)."""
     env = os.environ if env is None else env
-    if (env.get("OC_GRAPH_MODE") or "static").strip() == "managed":
-        from oc_app.modules.team.adapters.remote_catalog import RemoteProfileCatalog
-        return RemoteProfileCatalog(
-            env.get("OC_AUTOMATION_TEAM_URL", ""), env.get("OC_AUTOMATION_TEAM_TOKEN", ""),
-            hands=team_declarations.hand_descriptors)
-    return ContextureProfileCatalog(
-        profiles=team_declarations.profile_descriptors,
-        hands=team_declarations.hand_descriptors,
-        profile_body=team_declarations.profile_body,
-        skill_body=team_declarations.skill_body,
-    )
+    from oc_app.modules.team.adapters.remote_catalog import RemoteProfileCatalog
+    return RemoteProfileCatalog(
+        env.get("OC_AUTOMATION_TEAM_URL", ""), env.get("OC_AUTOMATION_TEAM_TOKEN", ""),
+        hands=team_declarations.hand_descriptors)
 
 
 def _team(principal: str, factory) -> TeamApplication:

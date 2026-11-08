@@ -156,10 +156,21 @@ class OCHostPolicy:
         return AdmissionDecision(allowed, context.authority_revision, scope, approval_required=required)
 
     async def authorize_request(self, request: Any) -> AdmissionDecision:
+        """Read admission, attenuated by the principal's surface ceiling claim.
+
+        ``contexture_select`` on the verified token bounds what this principal
+        may route to in the served generation (static-gateway parity); a
+        request header can only narrow it further.
+        """
+        from .graph_selection import principal_ceiling
         context = request.context
         allowed = "graph.read" in context.host_permissions
-        return AdmissionDecision(allowed, context.authority_revision,
-                                 frozenset(request.requested_ids) if allowed else frozenset())
+        scope = frozenset(request.requested_ids) if allowed else frozenset()
+        if allowed and self._deployment.get() is None:
+            ceiling = principal_ceiling(request.current_index.definition, current_principal())
+            if ceiling is not None:
+                scope &= ceiling
+        return AdmissionDecision(allowed, context.authority_revision, scope)
 
     # -- approvals --------------------------------------------------------
 

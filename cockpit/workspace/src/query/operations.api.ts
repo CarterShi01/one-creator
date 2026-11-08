@@ -85,9 +85,9 @@ export const operationsApi = {
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/system/role-map", signal),
   teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
     const tree = await apiClient.request<TeamTreeSnapshot>("/team/tree", { cache: "no-store", ...(signal ? { signal } : {}) });
-    if (tree.schema === "oc.team-tree/2") return parseManagedTeamTree(tree);
-    if (tree.schema !== "oc.team-tree/1" || tree.roster.some((profile) => "graph_version" in profile)) throw new Error("Unsupported Team source");
-    return tree;
+    // The managed graph is the only Team authority; static Team trees are not accepted.
+    if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
+    return parseManagedTeamTree(tree);
   },
   decideDraft: (id: string, decision: "approve" | "dismiss" | "revise", note = "") =>
     post<Record<string, unknown>>(`/team/drafts/${encodeURIComponent(id)}/decision`, { decision, note }),

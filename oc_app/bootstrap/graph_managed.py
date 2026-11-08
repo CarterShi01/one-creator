@@ -1,13 +1,14 @@
-"""Production composition of the managed Runtime graph (OC_GRAPH_MODE=managed).
+"""Production composition of the managed Runtime graph (the only Team authority).
 
-Static stays the default. ``OC_GRAPH_MODE=managed`` serves the Runtime graph
-from a durable single-owner journal at ``OC_GRAPH_STORE``:
+The OC service always serves the Runtime graph from a durable single-owner
+journal (``OC_GRAPH_STORE``, default: the Storage Catalog's oc.runtime-graph):
 
 * identities come from the reviewed seed (``oc_app/runtime/graph-seed.runtime.json``);
 * governance is :class:`~oc_app.bootstrap.graph_policy.OCHostPolicy`;
 * Tools execute through the captured native bridge (no business code in the graph);
-* the store is seeded once by ``python -m oc_app.bootstrap.graph_admin seed``,
-  never implicitly by service startup;
+* an empty store is seeded once from the reviewed seed of the running build
+  (first start, or offline by ``python -m oc_app.bootstrap.graph_admin seed``);
+  an existing graph is never re-seeded or overwritten;
 * each start releases the accepted head against the running build, so a code
   deploy is pinned in the release manifest without a graph transaction.
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
@@ -34,6 +36,7 @@ from contexture.core.graph.errors import GraphError
 from .graph_runtime import GraphRuntimeConfig, SeedManifest, bootstrap_graph
 
 ROOT = Path(__file__).resolve().parents[2]
+_LOG = logging.getLogger("oc.graph.managed")
 SEED_PATH = ROOT / "oc_app/runtime/graph-seed.runtime.json"
 SEED_SCHEMA = "oc.graph-seed/1"
 # Interface epoch of OC native Tool bindings (bump only with a core migration).
@@ -46,7 +49,7 @@ OPEN_ROOT = "team"
 
 @dataclass(frozen=True)
 class ManagedGraphSettings:
-    mode: str = "static"
+    mode: str = "managed"
     store: Path | None = None
     target_id: str = "oc-service"
     instance_id: str = "oc-service"
@@ -55,9 +58,9 @@ class ManagedGraphSettings:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> ManagedGraphSettings:
         env = os.environ if env is None else env
-        mode = (env.get("OC_GRAPH_MODE") or "static").strip()
-        if mode not in {"static", "managed"}:
-            raise ValueError("OC_GRAPH_MODE must be static or managed")
+        mode = (env.get("OC_GRAPH_MODE") or "managed").strip()
+        if mode != "managed":
+            raise ValueError("The static Team mode was removed: the managed graph is the only Team authority")
         raw = (env.get("OC_GRAPH_STORE") or "").strip()
         store = Path(raw) if raw else None
         if mode == "managed" and store is None:
@@ -204,9 +207,14 @@ class TransportEvidence:
         graph = self.graph
         if graph is None or graph.owner is None:
             return self.seed_ids
+        from contexture.core.principal import current_principal
+
+        from .graph_selection import principal_ceiling
         with self.policy.deployment("routing selection"):
-            nodes = graph.owner.read(graph.graph_id).definition.nodes
-        return self.seed_ids | frozenset(nodes)
+            definition = graph.owner.read(graph.graph_id).definition
+        selection = self.seed_ids | frozenset(definition.nodes)
+        ceiling = principal_ceiling(definition, current_principal())
+        return selection if ceiling is None else selection & ceiling
 
     def current(self):
         from contexture.core.principal import current_principal
@@ -428,8 +436,10 @@ class ManagedOCGraph:
         self._open_owner()
         try:
             if not self.initialized():
-                raise GraphError("graph_not_found",
-                                 "Managed graph store is not seeded; run `python -m oc_app.bootstrap.graph_admin seed`")
+                # First start of an empty store: seed the reviewed Runtime graph of
+                # this build (deterministic; an existing graph is never overwritten).
+                _LOG.warning("seeding empty managed graph store", extra={"graph_id": self.graph_id})
+                self.seed(reason="first start: seed the reviewed Runtime graph")
             async with self.bridge.channels.lifespan():
                 # The release worker acts as the deployment (it inherits this
                 # scope); request handling never does.
@@ -709,6 +719,21 @@ class ManagedOCGraph:
         return {"committed": True, "commit": committed, "preview": receipt,
                 "status": self.status_view()}
 
+    def request_selection(self, ctx) -> frozenset[str] | None:
+        """``Contexture-Select`` attenuation for one managed MCP request (static parity).
+
+        The verified token's ``contexture_select`` claim remains the ceiling in
+        request authorization; this header can only narrow it.
+        """
+        from .graph_selection import anchors, header_selectors
+        request = getattr(getattr(ctx, "request_context", None), "request", None)
+        selectors = header_selectors(getattr(request, "headers", None))
+        if selectors is None:
+            return None
+        with self.policy.deployment("resolve request selection"):
+            definition = self.owner.read(self.graph_id).definition
+        return anchors(definition, selectors)
+
     async def wire_names(self) -> tuple[list[str], list[str]]:
         """Gateway tool and prompt names of the managed MCP wire."""
         wire = self._wire
@@ -726,7 +751,8 @@ class ManagedOCGraph:
         from oc_app.hosts.service.mcp import McpSurface
 
         server = ManagedMCPServer(self.runtime, name=self.compiled.name,  # type: ignore[arg-type]
-                                  lifespan=lambda _server: self.serving())
+                                  lifespan=lambda _server: self.serving(),
+                                  selection_resolver=self.request_selection)
         wire = server.build(auth=options.auth)
         self._wire = wire
         transport = options.transport_kwargs()

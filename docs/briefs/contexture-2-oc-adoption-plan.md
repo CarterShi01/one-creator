@@ -112,26 +112,29 @@ OC 的 Team/能力体系从"代码发布"推进到"受治理的在线编辑"，�
   需标注。
 - 部署机专项（真实身份、TLS、多机、物理断电）保持"递延、未通过"。
 
-## 4.1 managed 模式运行手册（当前实现）
+## 4.1 运行手册（managed 为唯一 Team 权威，静态 Team 已删除）
 
 ```bash
-# 1. 停服务（journal 单写者），首次 seed（只做一次；已存在则不覆盖）
-export OC_GRAPH_MODE=managed OC_GRAPH_STORE=/srv/oc/graph   # 绝对路径、本地盘
-uv run python -m oc_app.bootstrap.graph_admin seed
-uv run python -m oc_app.bootstrap.graph_admin status          # revision / nodes / watermark
-# 2. 启动服务：启动时以部署身份把已接受 head 按当前构建发布并开始服务
+# 图存储默认在 Storage Catalog 的 oc.runtime-graph（$OC_STORAGE_ROOT/state/graph/runtime）；
+# 也可用 OC_GRAPH_STORE 指定绝对路径。空存储在首次启动时由本构建的已评审种子 seed（只一次，绝不覆盖）。
 uv run python -m oc_app.hosts.service.main
+# 离线运维（停服务；journal 单写者）
+uv run python -m oc_app.bootstrap.graph_admin status|doctor|seed
+uv run python -m oc_app.bootstrap.graph_admin export > team.bundle.json        # 自有实例推广
+uv run python -m oc_app.bootstrap.graph_admin promote --bundle team.bundle.json
+uv run python -m oc_app.bootstrap.graph_admin migration-export > m.json        # 锁定核心变更
+uv run python -m oc_app.bootstrap.graph_admin migrate --bundle m.json          # 新构建的新 store
 ```
 
-- 不设 `OC_GRAPH_MODE`（或 `static`）时行为与之前完全一致。
-- Team 变更：提交 `oc.team-graph-draft/1` 草稿 → `POST /v1/team/draft-graph/review`
-  （`proposal_id` 留空自动生成）→ Founder `decide_draft(approve, reviewed_digest)` → 自动提交并发布。
-- 回滚到旧代码：旧构建以其接口重新发布 head；若新构建期间新增了旧代码没有的 Tool 绑定，
-  发布会 `binding_unavailable` 拒绝（不会静默降级），需先 revert 对应图修订。
-- 校验与备份（停服务后）：`uv run python -m oc_app.bootstrap.graph_admin doctor`（链、回执、
-  语义重放；等价于 `contexture store doctor --root "$OC_GRAPH_STORE"`），备份/恢复用
-  `contexture store backup` / `restore`。尚未接入 Docker 部署自检（`deployment/doctor.py`）与
-  Storage Catalog 备份合同（C8）：二者都改部署与数据合同，需在可运行 Docker 的环境验证。
+- MCP 线协议为 managed 网关（`contexture_discover/inspect/open/invoke_read_only/invoke`），引用必须是
+  discover 返回的 `ctxg:` 引用，不再接受路径字符串；`Contexture-Select` 头只做收窄，令牌
+  `contexture_select` claim 是上限（与旧静态网关同语义）。
+- 自动化 worker 读取服务代花名册：`OC_AUTOMATION_TEAM_URL` + `OC_AUTOMATION_TEAM_TOKEN`（缺失即拒绝启动）。
+- Team 变更：类型化草稿 `oc.team-graph-draft/1` → Founder 一次批准 → 自动提交与发布；自由格式草稿
+  （能力建设）的批准仍是“授权代码改动/PR”，对应决策 1 的核心代码发布路径。
+- 回滚到旧代码：旧构建以其接口重新发布 head；新构建期间新增了旧代码没有的 Tool 绑定时发布以
+  `binding_unavailable` 拒绝，需先 revert 对应修订。
+- 备份：停服务后 owned backup 以 `tree` 资源捕获 `state/graph/runtime`（已验证 backup→verify→restore→doctor）。
 
 ## 5. 进展记录
 
@@ -272,10 +275,25 @@ systemd 单元未登记到 startup catalog；`test_graph_bootstrap` 仍 patch �
   master 上 ui-contract mock 仍拦截 `/api`（该会话正在改为 `/v1`）。本机无法给出可信结论，记为
   未验证。
 
+### 删除静态 Team 路径（所有者 2026-11-08 确认）
+
+- 服务入口只运行 managed：`OC_GRAPH_MODE` 只接受 managed（`static` 明确报错“已删除”）；空存储首次启动
+  自动 seed；修正 `main.py` 中 Team catalog 变量遮蔽存储 catalog 的缺陷。
+- 删除：自动化 worker 的源码 Team 分支、OC App `/v1/team/tree` 的静态来源响应、Panel 静态 Team 树拼装与
+  `OC_TEAM_TREE_LEGACY_STATIC`、前端对 `oc.team-tree/1` 的接受。静态 ROSTER 声明保留为种子与锁定核心。
+- 发现并修复（MCP 线协议随之完全 managed）：框架 `ManagedMCPServer` 未把 bearer principal 绑定到
+  `current_principal()`，真实 HTTP 下所有已认证调用被拒（Contexture 2.1.1 修复）；managed 路由丢失了
+  静态网关的每主体表面上限——`OCHostPolicy.authorize_request` 与原生 Tool 路由按令牌
+  `contexture_select` claim 求交，`Contexture-Select` 头经框架新端口 `selection_resolver`
+  （Contexture 2.1.0）只做收窄。`check_runtime_http` 改为 managed 语义验证三项安全属性。
+- 保留未动：`build_service_host` 仍可在测试中以非 managed 组合构建（单元测试夹具）；前端合约类型里的
+  `StaticTeamTreeSnapshot` 仍被另一会话正在改写的 ui-contract 夹具引用，待其完成后删除。
+
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
 - B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
-- 决策 3 的“切换后删除静态 Team 双路径”：需要在真实部署切到 managed 并确认数据处理，不可逆，
-  未执行；static 仍为默认。
+- master 自身遗留（非本次范围）：`deployment/personal_restore.py` 仍按旧的 OpenViking 版 Personal 编排
+  恢复流程，与 master 改为 local-only 的九服务 Personal 不一致；`check_project_tree_cutover` 测的一次性
+  迁移工具要求 OpenViking。两者需 master 的发布/交付工作决定去留。
 - 约束（保留）：managed 模式下，任何新增的进程内 Team 读取都必须处在 catalog request 作用域内
   （HTTP/MCP 已由宿主建立），否则 `profile_scope_invalid`；进程外消费者用 `RemoteProfileCatalog`。

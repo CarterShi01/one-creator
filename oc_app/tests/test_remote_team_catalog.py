@@ -20,11 +20,11 @@ def row(name="dev"):
 
 class RemoteTeamCatalogTests(unittest.TestCase):
     def test_managed_mode_never_rebuilds_team_from_source(self):
-        self.assertIsInstance(_team_catalog({}), ContextureProfileCatalog)
         with self.assertRaises(ValueError):  # fail closed without a configured source
-            _team_catalog({"OC_GRAPH_MODE": "managed"})
-        remote = _team_catalog({"OC_GRAPH_MODE": "managed", "OC_AUTOMATION_TEAM_URL": "http://127.0.0.1:8932",
+            _team_catalog({})
+        remote = _team_catalog({"OC_AUTOMATION_TEAM_URL": "http://127.0.0.1:8932",
                                 "OC_AUTOMATION_TEAM_TOKEN": "t"})
+        self.assertNotIsInstance(remote, ContextureProfileCatalog)
         self.assertIsInstance(remote, RemoteProfileCatalog)
 
     def test_profiles_come_from_the_served_roster(self):
