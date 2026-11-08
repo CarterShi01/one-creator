@@ -1818,7 +1818,7 @@ def main() -> int:
             assert unsigned_release_check["observed"] == "signature-invalid"
 
             with mock.patch(
-                "deployment.doctor._memory_bytes", return_value=7 * 1024 ** 3,
+                "deployment.doctor._memory_bytes", return_value=5 * 1024 ** 3,
             ):
                 minimum_memory = run_doctor(
                     local,
@@ -1832,7 +1832,7 @@ def main() -> int:
             )
             assert minimum_memory_check["status"] == "warn"
             assert minimum_memory_check["expected"] == {
-                "minimum": 7,
+                "minimum": 5,
                 "recommended": 16,
                 "unit": "GiB",
             }
@@ -1840,7 +1840,7 @@ def main() -> int:
 
             with mock.patch(
                 "deployment.doctor._memory_bytes",
-                return_value=int(6.99 * 1024 ** 3),
+                return_value=int(4.99 * 1024 ** 3),
             ):
                 below_minimum_memory = run_doctor(
                     local,

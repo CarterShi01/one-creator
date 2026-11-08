@@ -32,7 +32,7 @@
    用户自己的域名由其 HTTPS edge 承接，私有服务器不需要注册到 WorkOS 作为独立公开应用；
    复用现有官方身份与私有 handoff，不新增密码、OAuth client 或共享 token。
 
-Linux 中心至少 amd64/arm64、2 cores、7 GiB RAM、20 GiB free disk；Docker Engine 24+、
+Linux 中心至少 amd64/arm64、2 cores、5 GiB RAM、20 GiB free disk；Docker Engine 24+、
 Compose 2.24+，由非 root OS 用户运行、该用户明确具有本机 Docker socket 权限。
 
 ## 2. 构建与发布 Linux 文件
