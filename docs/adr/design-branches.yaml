@@ -45,7 +45,7 @@ branches:
     dir: 50-delivery
     name: 交付与安装
     question: 私有实例与已编译的 OC 能力如何被安全、可回滚地安装到用户环境
-    modules: [distribution, instance-deployment, external-source-supply, hand-installation]
+    modules: [distribution, instance-deployment, external-source-supply, hand-installation, linux-center-acquisition]
 
   - id: data
     dir: 60-data

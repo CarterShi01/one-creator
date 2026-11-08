@@ -44,6 +44,7 @@ jobs:
           npm --prefix cockpit/panel run build
           node --test deployment/tests/personal-machine-routes.test.mjs cockpit/panel/tests/home-*.test.mjs cockpit/panel/tests/native-auth.test.mjs cockpit/panel/tests/identity-client.test.mjs cockpit/panel/tests/private-device-handoff.test.mjs
           python -m unittest discover -s deployment/tests -p test_personal_client_transport.py -v
+          python -m unittest deployment.tests.test_server_acquisition deployment.tests.test_server_bootstrap deployment.tests.test_viewer_connection -v
           python -X utf8 -m deployment.tests.selftest_deployment
           python -X utf8 -m distribution.tests.selftest_agent_enrollment
       - name: Pinned nginx syntax with no network or published ports

@@ -4,7 +4,7 @@ title: "ContextOctopus 实例部署"
 status: current
 summary: "三种入口共用同一套私有实例生命周期；Deployment 安装服务端，Distribution 只连接 Agent，版本与付费不改变基础运维能力。"
 canon_ref: delivery
-last_reconciled: "2026-11-07"
+last_reconciled: "2026-11-08"
 owns: [instance-deployment]
 acceptance_questions:
   - "本机、推荐云与已有服务器三条路径为什么不会形成三套产品？"
@@ -64,6 +64,11 @@ loopback HTTP，远程实例只允许 HTTPS。真正的设备授权、workload c
 Distribution 认领。
 
 ## 唯一用户流程
+
+Linux 的获取命令、首次认领与 Windows/Mac 连接旅程见
+[Linux 中心获取与远程客户端旅程](linux-center-acquisition.md)。
+官网提供薄 bootstrap，固定版本文件继续由现有官方 release host 托管；
+`connection` 从实例配置读取无密钥的 OC 地址。推荐云的外部验收不阻塞自有 Linux 主机。
 
 1. 用户从官网下载 OC，打开后选择启动自己的主 OC，或连接已有 OC。连接态只探测 HTTP 可达性并打开
    低权限 Workspace；不安装主脑、不要求 Docker/WSL、不申请 Agent workload credential。
@@ -156,8 +161,8 @@ Compose，确认 data format 相同后才停当前版本。上一版本启动和
 产品部署层负责生成受控配置、协调停写窗口和把收据呈现给用户，不另写一个宽松的 tar 备份器。
 产品层必须由随 Personal runtime 发布并测试的 writer adapter 真实暂停、drain、再恢复所有声明 owner；它只
 调用固定 recovery argv，不接收 release 中的命令文本。只有捕获、逐 owner 解密校验以及 writer 恢复全部成功，
-才写入绑定 `instance_id + release_id + operation_id` 的绿色备份证据。当前 runtime 尚无此 adapter，因此公开
-备份按钮保持阻断；不能把人工勾选“已经停写”当实现完成。
+才写入绑定 `instance_id + release_id + operation_id` 的绿色备份证据。Personal writer adapter 已实现，
+公开发行仍须验证其完整服务集合及停写/恢复证据；不能把人工勾选“已经停写”当实现完成。
 
 恢复协调器只把每个 owner 恢复到 `backups/restores/<operation>/<owner>` 的全新隔离目标，并校验现有 recovery
 引擎的 `isolated-owner-restore` 回执。部分恢复会保留证据但整体失败。完整 Personal release 会在零发布端口的
@@ -173,6 +178,10 @@ OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源�
 产品安装正式开放前必须完成独立的 Personal runtime selection、可发布镜像、release 签名、配置生成和
 端到端恢复演练；在这些 gate 完成前，CLI 必须明确报告 `release-not-available`，不得用当前 core 环境伪装
 一键安装成功。
+
+已公开的候选文件不能单独证明安装可用；官网开放仍要求全部固定 digest 镜像可匿名取得、
+签名发行通过验收和真实远程身份链路可用。源码中的 placement plan 只报告发行输入是否提供，
+不再把静态计划当成“没有已发布版本”的实时判断。
 
 代码锚点：`deployment/README.md:1`、`deployment/contextoctopus.py:1`、
 `deployment/release.py:1`、`deployment/lifecycle.py:1`、`deployment/update.py:1`、

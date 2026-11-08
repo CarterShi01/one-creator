@@ -134,6 +134,11 @@ def first_boot_plan(instance_root: Path) -> dict[str, Any]:
     }
 
 
+def first_boot_complete(instance_root: Path) -> bool:
+    """Validate the existing completion receipt before reporting Owner readiness."""
+    return _load_completion(instance_root) is not None
+
+
 def _open(open_browser: OpenBrowser, url: str) -> bool:
     try:
         return bool(open_browser(url))

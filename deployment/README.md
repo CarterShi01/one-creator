@@ -9,6 +9,20 @@ instance. It is deliberately separate from:
 The three supported placements are entry paths to the same Personal profile,
 not separate editions:
 
+Linux server users enter through the website's one-command bootstrap. The
+bootstrap downloads and verifies the fixed launcher before execution, restores
+interactive SSH input through `/dev/tty`, and keeps the verified launcher in the
+user-private installer cache. It reuses `existing-server`, never installs a
+Linux desktop, Docker or an Agent, and does not edit the user's HTTPS edge.
+
+`connection --target existing-server` reads the installed canonical HTTPS origin
+and validates readiness/first-Owner evidence before presenting a non-secret
+Windows/Mac connection card. `--json` emits `contextoctopus.viewer-connection/1`.
+The desktop needs only that origin and a private browser login, not an Agent
+token, Docker or WSL. Interrupted Owner setup resumes with `finish-setup`.
+Website publication and the independently gated cloud entry are covered in the
+[Linux center runbook](../docs/runbooks/oc-linux-center-publication.md).
+
 ```bash
 python3 deployment/contextoctopus.py plan --target local
 python3 deployment/contextoctopus.py plan --target recommended-cloud
@@ -59,6 +73,8 @@ python3 deployment/contextoctopus.py restore-cutover \
 python3 deployment/contextoctopus.py doctor --target existing-server \
   --instance-root /srv/contextoctopus --json
 python3 deployment/contextoctopus.py status --instance-root /srv/contextoctopus --json
+python3 deployment/contextoctopus.py connection --target existing-server \
+  --instance-root /srv/contextoctopus
 python3 deployment/contextoctopus.py owner-identity \
   --target existing-server --instance-root /srv/contextoctopus \
   --endpoint https://octopus.example.com \
@@ -97,6 +113,9 @@ install candidate. The JSON forms are stable
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
 be distinguished from a publishable product release.
+Placement plans say `not-supplied` / `release-input-required`; they are not a
+claim that an already published release does not exist. The website's public
+file/OCI gates and a supplied release's signature determine actual availability.
 
 `acquire-release` is the shared online/offline trust boundary used before
 `install`. It accepts exactly one credential-free HTTPS URL or one bounded

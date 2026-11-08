@@ -317,6 +317,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Prepare the verified Linux website entry
+        if: ${{ inputs.publish_official_release && success() }}
+        env:
+          VERSION: ${{ inputs.version }}
+          OFFICIAL_HOME: ${{ inputs.official_home }}
+        run: |
+          set -euo pipefail
+          python3 deployment/server_acquisition.py \
+            --receipt "$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.receipt.json" \
+            --package "$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.tar.gz" \
+            --official-origin "$OFFICIAL_HOME" \
+            --destination "$GITHUB_WORKSPACE/dist/server-entry"
+
+      - name: Retain the Linux website input and public verification evidence
+        if: ${{ inputs.publish_official_release && success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextoctopus-server-entry-${{ inputs.version }}
+          path: dist/server-entry/
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Build the opt-in DigitalOcean Marketplace snapshot
         if: ${{ inputs.build_marketplace_snapshot }}
         id: marketplace

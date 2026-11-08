@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import { resolve } from "node:path";
 import { desktopDownloads } from "./scripts/desktop-downloads.mjs";
+import { serverDownloads } from "./scripts/server-downloads.mjs";
 
 function inlineWebsiteStyles() {
   let base;
@@ -71,6 +72,9 @@ export default defineConfig(({ mode }) => {
         artifactDirectory: env.OC_DOWNLOAD_ARTIFACT_DIR
           ? resolve(import.meta.dirname, env.OC_DOWNLOAD_ARTIFACT_DIR) : undefined,
         required: env.OC_DOWNLOADS_REQUIRED === "1",
+      }),
+      serverDownloads({
+        directory: env.OC_SERVER_DOWNLOAD_DIR ? resolve(import.meta.dirname, env.OC_SERVER_DOWNLOAD_DIR) : undefined,
       }),
       inlineWebsiteStyles(),
     ],

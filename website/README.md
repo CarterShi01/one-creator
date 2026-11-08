@@ -8,6 +8,25 @@ Downloads never become “Open Console.”
 
 ## Agent-led and Linux entry
 
+The Linux center card is independent of the three native desktop downloads.
+It offers one checksum-bound bootstrap command only after the official Personal
+files and every digest-pinned OCI image have passed public acquisition gates.
+Recommended cloud remains visibly coming later and never blocks self-hosting.
+The command is for an interactive SSH terminal; existing Docker/Compose and an
+HTTPS edge to loopback port 8787 are prerequisites, not silently installed.
+
+On the deployment machine, run `deployment/server_acquisition.py` with the
+retained publication package and receiver receipt, or consume the release
+workflow's `contextoctopus-server-entry-<version>` artifact. Set
+`OC_SERVER_DOWNLOAD_DIR` to that verified directory when building this website.
+The build rechecks `catalog.json`, `install.sh` and their bound public evidence;
+a configured invalid input fails the build. Without an input, the Linux card is
+unavailable and `install.sh` exits nonzero without installing. The build publishes
+`/server/catalog.json` and `/install.sh`; immutable Linux files remain on the
+existing official `/releases/personal/<version>/` host, never GitHub download URLs.
+See the [design](../docs/design/50-delivery/linux-center-acquisition.md) and
+[publication and remote-client runbook](../docs/runbooks/oc-linux-center-publication.md).
+
 After starting or selecting an OC, copy its instruction to an **existing Agent**.
 The Agent identifies its own environment and executes the installer; OC desktop
 does not discover Agents or activate a Provider Host. The existing-OC form can

@@ -5,6 +5,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createServer, preview } from "vite";
+import { renderServerInstall } from "../src/server-install.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const desktopRequire = createRequire(new URL("../../desktop/package.json", import.meta.url));
@@ -125,6 +126,45 @@ try {
   assert.deepEqual(errors, []);
   await context.close();
   report.push("wide 1440px: download-first layout, checksum details, endpoint validation/direct Workspace navigation");
+
+  const serverContext = await browser.newContext();
+  const serverPage = await serverContext.newPage();
+  const serverSource = await readFile(resolve(root, "src", "server-install.js"), "utf8");
+  const serverCatalog = {
+    schema: "oc.server-acquisition/1", status: "available", reason: null, version: "1.2.3",
+    official_origin: "https://oc.enjoyapier.cloud",
+    command: "curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash",
+    installer: { url: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-installer-1.2.3", size: 5120, sha256: "a".repeat(64) },
+    release: { url: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz", sha256: "b".repeat(64) },
+    bootstrap: { size: 4096, sha256: "c".repeat(64) }, cloud: { status: "coming-soon" },
+  };
+  async function installationFixture({ failure = false, changed = false } = {}) {
+    await serverPage.setContent(renderServerInstall(serverCatalog));
+    await serverPage.addScriptTag({ type: "module", content: `${serverSource}\nwindow.testServerInstall = wireServerInstall;` });
+    await serverPage.evaluate(async ({ catalog, failure, changed }) => {
+      window.copiedCommand = null;
+      await window.testServerInstall(document, {
+        fetchCatalog: async () => ({
+          ok: !failure, headers: { get: () => failure ? "text/html" : "application/json" },
+          json: async () => changed ? { ...catalog, version: "1.2.4" } : catalog,
+        }),
+        clipboard: { writeText: async (text) => { window.copiedCommand = text; } },
+      });
+    }, { catalog: serverCatalog, failure, changed });
+  }
+  await installationFixture();
+  assert.equal(await serverPage.locator("[data-server-copy]").isEnabled(), true);
+  await serverPage.locator("[data-server-copy]").click();
+  assert.equal(await serverPage.evaluate(() => window.copiedCommand), serverCatalog.command);
+  assert.match(await serverPage.locator("[data-server-status]").innerText(), /interactive SSH/);
+  for (const options of [{ failure: true }, { changed: true }]) {
+    await installationFixture(options);
+    assert.equal(await serverPage.locator("[data-server-copy]").isDisabled(), true);
+    assert.equal(await serverPage.locator("[data-server-files]").count(), 0);
+    assert.equal(await serverPage.locator("[data-server-command]").innerText(), "Installation unavailable.");
+  }
+  await serverContext.close();
+  report.push("Linux center: verified copy command; HTML catalog outage and changed release remove all installation actions");
 
   const signedIn = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await signedIn.route("**/api/me", (route) => route.fulfill({ contentType: "application/json", body: '{"authed":true}' }));

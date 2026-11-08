@@ -32,6 +32,11 @@ def validated_endpoint(value: str, target: str) -> str:
         or parsed.query
         or parsed.fragment
         or parsed.path not in {"", "/"}
+        or any(ord(character) <= 32 or ord(character) == 127 for character in value)
+        or "\\" in value
+        or "?" in value
+        or "#" in value
+        or port == 0
     ):
         raise HandoffError("connection endpoint must be an origin without credentials")
     hostname = parsed.hostname.lower()
@@ -81,4 +86,30 @@ def connection_handoff(
         "deployment_complete": True,
         "distribution_complete": False,
         "next_owner": "distribution",
+    }
+
+
+def viewer_connection(
+    instance_root: Path,
+    endpoint: str,
+    status: dict[str, Any],
+    *,
+    owner_setup_complete: bool,
+) -> dict[str, Any]:
+    """Describe browser/desktop access without granting a workload credential."""
+    handoff = connection_handoff(instance_root, endpoint, status)
+    origin = handoff["endpoint"]
+    return {
+        "schema": "contextoctopus.viewer-connection/1",
+        "ok": True,
+        "instance_id": handoff["instance_id"],
+        "release_id": handoff["release_id"],
+        "endpoint": origin,
+        "workspace_url": origin + "/cockpit",
+        "login_url": origin + "/api/auth/start?return_to=%2Fcockpit",
+        "owner_setup": "complete" if owner_setup_complete else "required",
+        "authentication_authority": "private-instance-browser-session",
+        "contains_credential": False,
+        "desktop_requires": ["OC-application", "HTTPS-reachability", "private-member-sign-in"],
+        "agent_authorized": False,
     }

@@ -49,6 +49,16 @@ Design and acceptance:
 
 ## Account and browser access
 
+For a Linux-hosted center, choose **Connect to an existing OC**, paste the
+HTTPS OC address printed by the server's `connection` command, and submit once.
+The labeled submit action confirms the selected origin; no second checkbox,
+shared API token or pairing code is required. The isolated Workspace then uses
+the existing browser identity and private membership rules. Reachability is not
+authentication. Server Owner claiming is completed on the server's separate
+first-setup journey before ordinary use. Connecting never installs a local
+Brain, Docker/WSL, Agent or Host. See the
+[Linux center and remote-client acceptance](../docs/runbooks/oc-linux-center-publication.md).
+
 The native account control opens the system browser, asks for explicit approval,
 and returns through a short-lived PKCE-bound loopback callback. The main process
 sets the official HttpOnly session cookie; neither tokens nor verifiers are
