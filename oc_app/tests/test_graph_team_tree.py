@@ -200,15 +200,12 @@ class NativeTeamTreeJourneyTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(response.json()["source"], "accepted-graph")
                         self.assertEqual(execute.call_count, 0)
                         # The browser and desktop clients read this exact route
-                        # directly. A managed tree must come from the accepted
-                        # graph: neither the static Team source nor the static
-                        # role-map artifact may be consulted.
+                        # directly. The managed tree comes from the accepted
+                        # graph (the only Team authority); the static role-map
+                        # artifact is never consulted.
                         from oc_app.http_api.server_info import ServerInfoHttpApplication
-                        from oc_app.http_api.team import TeamHttpQuery
                         with patch.object(ServerInfoHttpApplication, "_load_role_map",
-                                          side_effect=AssertionError("must not read static artifact")) as role_map, \
-                                patch.object(TeamHttpQuery, "static_tree_source",
-                                             side_effect=AssertionError("must not read static Team source")) as static:
+                                          side_effect=AssertionError("must not read static artifact")) as role_map:
                             direct = await client.get(f"http://127.0.0.1:{port}/v1/team/tree",
                                 headers={"authorization": f"Bearer {j.token}"})
                             self.assertEqual(direct.status_code, 200, direct.text)
@@ -224,7 +221,6 @@ class NativeTeamTreeJourneyTests(unittest.IsolatedAsyncioTestCase):
                                 headers={"authorization": f"Bearer {j.token}"})
                             self.assertEqual(denied.status_code, 403)
                             self.assertEqual(role_map.call_count, 0)
-                            self.assertEqual(static.call_count, 0)
                         self.assertEqual(execute.call_count, 0)
             finally:
                 server.should_exit = True

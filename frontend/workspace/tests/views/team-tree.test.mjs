@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { acceptManagedTeamTree, buildTeamTreeSnapshot, readTeamTreeSnapshot } from "../../src/query/views/team-tree.ts";
+import { acceptManagedTeamTree, readTeamTreeSnapshot } from "../../src/query/views/team-tree.ts";
 import { managedTeamTreeFixture, sealTeamTree } from "../../../contract/fixtures/managed-team-tree.mjs";
 import { projectTeam } from "../../src/query/views/team.ts";
 
@@ -20,23 +20,6 @@ const roleMap = {
   }],
 };
 
-test("Team tree snapshot normalizes roster once and has a portable content digest", async () => {
-  const first = await buildTeamTreeSnapshot(roleMap, { roles: [
-    { name: "Worker", division: "Delivery", hand: "worker", assignable: false },
-    null,
-    { name: "Founder", division: "Company", hand: "founder", project: "one-creator", is_orchestrator: true },
-    { division: "ignored" },
-  ] });
-  const second = await buildTeamTreeSnapshot(roleMap, { roles: [
-    { name: "Worker", division: "Delivery", hand: "worker", assignable: false },
-    { name: "Founder", division: "Company", hand: "founder", project: "one-creator", is_orchestrator: true },
-  ] });
-  assert.equal(first.schema, "oc.team-tree/1");
-  assert.deepEqual(first.roster.map((row) => [row.name, row.assignable]), [["Founder", true], ["Worker", false]]);
-  assert.equal(first.content_digest, second.content_digest);
-  assert.match(first.content_digest, /^sha256:[0-9a-f]{64}$/);
-});
-
 test("accepted Team is independent of static RoleMap and carries one generation", async () => {
   const first = await acceptManagedTeamTree(managedTeamTreeFixture(), "actor");
   const second = await acceptManagedTeamTree(managedTeamTreeFixture(true), "actor");
@@ -44,24 +27,17 @@ test("accepted Team is independent of static RoleMap and carries one generation"
   assert.equal(second.roster[0].name, "worker");
   assert.equal(second.catalog.nodes[1].name, "renamed");
   assert.deepEqual(second.roster[0].graph_version.skill_node_ids, ["extra-id", "skill-id"]);
-  await assert.rejects(buildTeamTreeSnapshot(roleMap, { roles: second.roster }), /static composition refused/);
   assert.deepEqual(projectTeam({ roles: second.roster }, null, null).portal.roles[0].graph_version, second.roster[0].graph_version);
 });
 
-test("managed read makes one upstream read and never loads static artifact", async () => {
+test("the views layer reads only the managed Team tree; there is no static Team source", async () => {
   const paths = [];
   const tree = managedTeamTreeFixture(true);
-  assert.deepEqual(await readTeamTreeSnapshot(
-    () => { throw new Error("Static artifact must not be loaded"); },
-    async (path) => { paths.push(path); return tree; }, "actor",
-  ), tree);
+  assert.deepEqual(await readTeamTreeSnapshot(async (path) => { paths.push(path); return tree; }, "actor"), tree);
   assert.deepEqual(paths, ["/v1/team/tree"]);
-  await assert.rejects(readTeamTreeSnapshot(() => roleMap, async () => null, "actor"), /explicit legacy static/);
-  await assert.rejects(readTeamTreeSnapshot(() => roleMap, async (path) => path === "/v1/team/tree"
-    ? { schema: "oc.team-tree-source/1", source: "static" } : null, "actor"), /roster unavailable/);
-  await assert.rejects(readTeamTreeSnapshot(() => roleMap, async () => ({ schema: "wrong", source: "static" }), "actor"), /Unsupported/);
-  const legacy = await readTeamTreeSnapshot(() => roleMap, async (path) => path === "/v1/team/tree" ? null : { roles: [] }, "actor", true);
-  assert.deepEqual(legacy, await buildTeamTreeSnapshot(roleMap, { roles: [] }));
+  await assert.rejects(readTeamTreeSnapshot(async () => null, "actor"), /Managed Team tree unavailable/);
+  await assert.rejects(readTeamTreeSnapshot(async () => ({ schema: "oc.team-tree-source/1", source: "static" }), "actor"),
+    /Managed Team tree unavailable/);
 });
 
 test("managed payload rejects missing/mixed/partial/duplicate identity and wrong actor", async () => {

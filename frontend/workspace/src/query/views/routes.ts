@@ -9,11 +9,10 @@ import type { Intent } from "@oc/contract/intent";
 import type { MessagePage, MessageView } from "@oc/contract/message";
 import type { NoteCaptureResult, NotebookReadResult } from "@oc/contract/notebook";
 import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
-import type { McpRoleMap } from "@oc/contract/role-map";
 import type { ResidentAutomation, ResidentAutomationActionResult, ResidentAutomationPage,
   ResidentConnectionsPage, ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
-import type { ManagedTeamTreeSnapshot, StaticTeamTreeSnapshot } from "@oc/contract/team-tree";
+import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
 import { acceptCapture, captureToolCall } from "./capture";
 import { acceptCronAction, buildCronJobDetail, buildCronRunDetail, buildCronRuns, cronActionRef,
@@ -367,17 +366,9 @@ export function retryRecord(reader: OcReader, entry: RecordAppendRequest): Promi
 
 // ---- Team tree ----------------------------------------------------------------
 
-/** Formerly `GET /api/team/tree`; the static RoleMap now comes from `/v1/system/role-map`. */
-export function teamTree(reader: OcReader, actorId: string, signal?: AbortSignal): Promise<StaticTeamTreeSnapshot | ManagedTeamTreeSnapshot> {
-  return readTeamTreeSnapshot(
-    async () => {
-      const roleMap = await reader.get("/v1/system/role-map", signal);
-      if (roleMap == null) throw new Error("Role map unavailable");
-      return roleMap as McpRoleMap;
-    },
-    (path) => reader.get(path, signal),
-    actorId,
-  );
+/** Formerly `GET /api/team/tree`: the accepted managed Team view, the only Team authority. */
+export function teamTree(reader: OcReader, actorId: string, signal?: AbortSignal): Promise<ManagedTeamTreeSnapshot> {
+  return readTeamTreeSnapshot((path) => reader.get(path, signal), actorId);
 }
 
 // ---- Hands (legacy OC API credentials) ----------------------------------------
