@@ -27,8 +27,9 @@ def execute(
             "authorization": cutover.authorization.cutover_status(),
         }
 
-    from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
-    content = OpenVikingStore(OpenVikingConfig.from_env())
+    # The same content provider the service ships (Personal: local only).
+    from storage.api import content_store_from_env
+    content = content_store_from_env()
     content.require_ready()
     cutover = build_project_tree_cutover(
         runtime.relational, content=content, tenant_id=tenant_id,

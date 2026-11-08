@@ -600,6 +600,42 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GraphError):  # read-only for Agents
                     self.graph.refresh_project_navigation(context=self.policy.current())
 
+    async def test_expertcompose_blueprint_imports_into_the_managed_team(self):
+        """Decision 1: ExpertCompose is an import source; locks and barriers still apply."""
+        import json
+
+        from oc_app.bootstrap import graph_admin
+
+        def role(name, hand, description, skills):
+            return {"name": name, "description": description, "instructions": f"{name} instructions",
+                    "annotations": {"oc.profile_name": name, "oc.hand": hand},
+                    "skills": [{"name": skill, "instructions": f"{skill} body"} for skill in skills]}
+        blueprint = {"schema_version": 1, "blueprint_id": "bp_test", "roots": [{
+            "name": "team", "children": [
+                role("dev", "codex", "Backend implementation (ExpertCompose)", ["review-diff"]),
+                role("writer-bot", "codex", "Writes release notes", ["release-notes"]),
+                role("ops", "codex", "Should not change: ops is a barrier", []),
+            ]}]}
+        path = self.root / "blueprint.json"
+        path.write_text(json.dumps(blueprint), encoding="utf-8")
+        async with self.graph.administration():
+            self.graph.seed()
+        with patch.object(graph_admin, "_graph", return_value=self.graph):
+            result = await graph_admin.run("import-expertcompose", self.settings, compiled=self.compiled,
+                                           bundle_path=str(path))
+        applied = {(row["op"], row["profile"], row.get("skill")) for row in result["applied"]}
+        self.assertIn(("update_profile", "dev", None), applied)
+        self.assertIn(("add_skill", "dev", "review-diff"), applied)
+        self.assertIn(("add_profile", "writer-bot", None), applied)
+        self.assertIn(("add_skill", "writer-bot", "release-notes"), applied)
+        self.assertEqual([(row["profile"], row["reason"]) for row in result["skipped"]],
+                         [("ops", "mutation_protected")])
+        async with self.graph.administration():
+            nodes = self.graph.head().definition.nodes
+            dev = nodes[self.ids["team/dev"]]
+            self.assertEqual(dev.description, "Backend implementation (ExpertCompose)")
+            self.assertIn("writer-bot", {node.name for node in nodes.values()})
+
 
 class _Tokens:
     def __init__(self, principals):

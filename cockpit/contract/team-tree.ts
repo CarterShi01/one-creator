@@ -1,4 +1,4 @@
-import type { ContextureMemberDescriptorV1, ContextureNodeCatalogV1, ContextureNodeDescriptorV1, McpRoleSurface } from "./role-map.js";
+import type { ContextureMemberDescriptorV1, ContextureNodeCatalogV1, ContextureNodeDescriptorV1 } from "./role-map.js";
 
 /** One browser-facing Team hierarchy snapshot. Role is the only tree node;
  * execution metadata is joined by the server, never by display code. */
@@ -10,13 +10,6 @@ export interface TeamTreeProfile {
   readonly is_orchestrator: boolean;
   readonly description: string;
   readonly assignable: boolean;
-}
-
-export interface StaticTeamTreeSnapshot {
-  readonly schema: "oc.team-tree/1";
-  readonly content_digest: string;
-  readonly surfaces: readonly McpRoleSurface[];
-  readonly roster: readonly TeamTreeProfile[];
 }
 
 /** Human metadata omits global definition/manifest digests and instruction material. */
@@ -54,7 +47,8 @@ export interface ManagedTeamTreeSnapshot {
   readonly roster: readonly ManagedTeamTreeProfile[];
 }
 
-export type TeamTreeSnapshot = StaticTeamTreeSnapshot | ManagedTeamTreeSnapshot;
+/** The managed graph is the only Team authority; there is no static Team tree. */
+export type TeamTreeSnapshot = ManagedTeamTreeSnapshot;
 
 export class TeamTreeActorMismatch extends Error {
   constructor() {

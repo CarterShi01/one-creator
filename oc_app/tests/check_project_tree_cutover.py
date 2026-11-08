@@ -200,14 +200,7 @@ def main() -> int:
         cutover.apply(repeated, approved_digest=repeated.approved_digest)
         cutover.verify(repeated)
         assert cutover.status()["status"] == "active"
-        config = content.store.config
-        environment = {
-            "OC_CONTENT_PROVIDER": "openviking",
-            "OC_OPENVIKING_URL": config.endpoint,
-            "OC_OPENVIKING_API_KEY": config.api_key,
-            "OC_OPENVIKING_ROOT_URI": config.root_uri,
-            "OC_OPENVIKING_COORDINATION_DIR": str(config.coordination_dir),
-        }
+        environment = dict(content.environment)
         with patch.dict(os.environ, environment, clear=False):
             assert execute(
                 "status", database=str(database), tenant_id="oc",

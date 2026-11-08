@@ -10,6 +10,7 @@ Run with the service stopped (the journal has a single owner)::
     ... graph_admin promote --bundle team.bundle.json [--base 1]   # three-way merge in
     ... graph_admin migration-export > m.json            # old store, before a core change
     ... graph_admin migrate --bundle m.json              # fresh store seeded by the new build
+    ... graph_admin import-expertcompose --bundle blueprint.json   # decision 1: ExpertCompose as a source
 
 ``seed`` acts as the deployment: the reviewed seed manifest and instruction
 reviews committed with this build are the approval. It never overwrites an
@@ -72,7 +73,7 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
         return doctor(settings)
     graph = _graph(compiled or compile_service_application(), settings)
     async with graph.administration():
-        if command in {"export", "promote", "migration-export", "migrate"}:
+        if command in {"export", "promote", "migration-export", "migrate", "import-expertcompose"}:
             if not graph.initialized():
                 return {"ok": False, "graph_id": graph.graph_id, "error": "not_seeded"}
             if command in {"export", "migration-export"}:
@@ -86,6 +87,9 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
                 value = json.load(handle)
             if command == "migrate":
                 return graph.migrate_from(value)
+            if command == "import-expertcompose":
+                from .graph_expertcompose import import_blueprint
+                return import_blueprint(graph, value, source=str(value.get("blueprint_id") or "blueprint"))
             return graph.promote(value, base_revision=base)
         if command == "seed":
             if graph.initialized():
@@ -104,7 +108,7 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Managed Runtime graph administration")
     parser.add_argument("command", choices=("seed", "status", "doctor", "export", "promote",
-                                             "migration-export", "migrate"))
+                                             "migration-export", "migrate", "import-expertcompose"))
     parser.add_argument("--bundle", help="promote: bundle file from another instance")
     parser.add_argument("--base", default="1", help="promote: common base revision (default: seed)")
     args = parser.parse_args(argv)

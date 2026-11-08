@@ -99,7 +99,7 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   const sourceRoot = catalogByRef(catalog).get(managed?.root_ref ?? "team");
   if (!sourceRoot) return null;
 
-  const rosterRows = value.schema === "oc.team-tree/1" ? value.roster : managed?.roster ?? portal?.roster ?? [];
+  const rosterRows = managed?.roster ?? portal?.roster ?? [];
   const roster = new Map(rosterRows.map((role) => [
     managed && "graph_version" in role ? role.graph_version.reference : role.name, role,
   ]));

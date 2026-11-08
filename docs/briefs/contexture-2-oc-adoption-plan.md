@@ -286,14 +286,22 @@ systemd 单元未登记到 startup catalog；`test_graph_bootstrap` 仍 patch �
   静态网关的每主体表面上限——`OCHostPolicy.authorize_request` 与原生 Tool 路由按令牌
   `contexture_select` claim 求交，`Contexture-Select` 头经框架新端口 `selection_resolver`
   （Contexture 2.1.0）只做收窄。`check_runtime_http` 改为 managed 语义验证三项安全属性。
-- 保留未动：`build_service_host` 仍可在测试中以非 managed 组合构建（单元测试夹具）；前端合约类型里的
-  `StaticTeamTreeSnapshot` 仍被另一会话正在改写的 ui-contract 夹具引用，待其完成后删除。
+- 前端：`StaticTeamTreeSnapshot` 已从合约删除（`TeamTreeSnapshot = ManagedTeamTreeSnapshot`），workspace
+  不再按 `oc.team-tree/1` 分支；web-next `tsc -b`、lint、Panel 99 项测试通过。`web-next/ui-contract` 的
+  `m8TeamTreeFixture` 仍是静态 mock，由正在把 mock 改为 `/v1` 的另一会话一并换成 managed 夹具（已通知）。
+- 保留：`build_service_host` 仍可在单元测试中以非 managed 组合构建（夹具）。
+- B1 完成（决策 1）：ExpertCompose 改为导入来源——`graph_admin import-expertcompose --bundle blueprint.json`
+  把已发布 Blueprint 投影成类型化 Team 草稿并逐条受治理提交（缺失 Profile 新增、已有更新、Skill 增改；
+  锁/屏障拒绝的报告为 skipped）。生产中它不能再作为并行权威（注入 managed catalog 时显式拒绝
+  `OC_EXPERTCOMPOSE_URL`）。
+- `check_project_tree_cutover`：迁移 CLI 改用服务同款 `content_store_from_env()`（local），测试通过。
 
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
 - B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
-- master 自身遗留（非本次范围）：`deployment/personal_restore.py` 仍按旧的 OpenViking 版 Personal 编排
-  恢复流程，与 master 改为 local-only 的九服务 Personal 不一致；`check_project_tree_cutover` 测的一次性
-  迁移工具要求 OpenViking。两者需 master 的发布/交付工作决定去留。
+- master 自身遗留（非本次范围）：`deployment/personal_restore.py` 的恢复引擎按旧的五服务 OpenViking 版
+  Personal 设计，而当前 Personal 为九服务（Prefect、Omnigent Postgres 等，无 OpenViking）。需要按新服务集
+  重新设计恢复任务（各服务数据如何备份、恢复顺序与探针），且必须在可运行 Docker 的环境验证。
+- ExpertCompose 服务端（外部）：本地只实现了 OC 侧导入；Blueprint 的发布/拉取仍由 ExpertCompose 服务负责。
 - 约束（保留）：managed 模式下，任何新增的进程内 Team 读取都必须处在 catalog request 作用域内
   （HTTP/MCP 已由宿主建立），否则 `profile_scope_invalid`；进程外消费者用 `RemoteProfileCatalog`。
