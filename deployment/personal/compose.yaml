@@ -147,6 +147,15 @@ services:
         source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/kanboard
         target: /var/www/app/data
         bind: {create_host_path: false}
+      # The upstream image declares these paths as VOLUMEs. Explicit bounded
+      # tmpfs mounts prevent Docker from leaking a new anonymous volume on
+      # every immutable release cutover. They contain no customer state.
+      - type: tmpfs
+        target: /var/www/app/plugins
+        tmpfs: {size: 16777216, mode: 511}
+      - type: tmpfs
+        target: /etc/nginx/ssl
+        tmpfs: {size: 1048576, mode: 448}
     security_opt: [no-new-privileges:true]
     healthcheck:
       test: [CMD, wget, -q, --spider, http://127.0.0.1/jsonrpc.php]

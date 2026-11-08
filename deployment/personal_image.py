@@ -288,6 +288,24 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "${CONTEXTOCTOPUS_KANBOARD_IMAGE:?digest-pinned Kanboard image required}"
     ):
         raise PersonalImageContractError("Personal provider image is not release-owned")
+    kanboard_volumes = services["kanboard"].get("volumes")
+    if kanboard_volumes != [{
+        "type": "bind",
+        "source": "${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/kanboard",
+        "target": "/var/www/app/data",
+        "bind": {"create_host_path": False},
+    }, {
+        "type": "tmpfs",
+        "target": "/var/www/app/plugins",
+        "tmpfs": {"size": 16 * 1024 * 1024, "mode": 0o777},
+    }, {
+        "type": "tmpfs",
+        "target": "/etc/nginx/ssl",
+        "tmpfs": {"size": 1024 * 1024, "mode": 0o700},
+    }]:
+        raise PersonalImageContractError(
+            "Personal Kanboard storage must not create anonymous volumes",
+        )
     compose_text = compose_file.read_text(encoding="utf-8").lower()
     if any(name in compose_text for name in (
         "hermes", "openviking", "skillopt",

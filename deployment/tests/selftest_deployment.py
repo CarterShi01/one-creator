@@ -2083,6 +2083,15 @@ def main() -> int:
                 "target": "/tmp",
                 "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
             }]
+            personal_model["services"]["kanboard"]["volumes"] = [{
+                "type": "tmpfs",
+                "target": "/var/www/app/plugins",
+                "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o777},
+            }, {
+                "type": "tmpfs",
+                "target": "/etc/nginx/ssl",
+                "tmpfs": {"size": str(1024 * 1024), "mode": 0o700},
+            }]
             unsafe_tmpfs = json.loads(json.dumps(personal_model))
             unsafe_tmpfs["services"]["edge"]["volumes"][0]["target"] = "/etc"
             try:
@@ -2101,6 +2110,16 @@ def main() -> int:
                 assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
             else:
                 raise AssertionError("non-decimal Compose tmpfs size was accepted")
+            unsafe_kanboard_tmpfs = json.loads(json.dumps(personal_model))
+            unsafe_kanboard_tmpfs["services"]["kanboard"]["volumes"][1]["tmpfs"]["mode"] = 0o777
+            try:
+                validate_compose_model(
+                    unsafe_kanboard_tmpfs, personal_release, personal_placement,
+                )
+            except InstallError as error:
+                assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
+            else:
+                raise AssertionError("world-readable Kanboard TLS tmpfs was accepted")
             personal_calls = []
 
             def personal_runner(command, cwd):
