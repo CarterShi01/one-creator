@@ -4,7 +4,21 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-04
+最近更新:2026-11-08
+
+---
+
+## 桌面主模式去掉 Docker Desktop 依赖
+
+- **状态**:📌 已定方向，未开始 · **归属**:founder / desktop / deployment
+- **当前事实**:客户端"设为主"时要求用户 Win/Mac 安装 Docker Desktop 并运行约 9 个服务容器。成熟的桌面优先
+  工具（Ollama、Plex、Obsidian 等）不要求用户安装 Docker；Docker Desktop 有安装门槛、大型企业商用授权要求和
+  较高内存占用，与"客户端为主"的产品定位不符。Founder 已明确这是不成熟做法，后续要去掉。
+- **不在范围**:Linux 服务器（`install.sh`）上的服务端容器化部署保持；Nginx 入口保留（2026-11-08 决定）。
+- **下一步**:单独调研桌面主模式的无 Docker 运行形态（原生进程 / 内置轻量运行时 / 精简服务数量），
+  评估各引擎（Omnigent、Prefect、Kanboard、PostgreSQL）的去容器化或替换路径，并保持与 Linux 服务端同一产品版本。
+- **引用**:[`前端终态：官网、客户端、网页版`](briefs/contextoctopus-frontend-surface-consolidation.md) ·
+  [`Local-first Personal product`](design/50-delivery/local-first-personal-product.md)
 
 ---
 
