@@ -549,6 +549,52 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assert_panel_accepts(served)
             self.assertEqual(served["surface"]["catalog"]["counts"]["skill"], expected["counts"]["skill"] + 1)
 
+    async def test_project_navigation_is_read_only_and_filtered_per_caller(self):
+        """C4: one disclosure-only navigation graph; every read shows only the caller's Projects."""
+        from oc_app.modules.project.application.navigation import navigation_snapshot
+
+        projects = {
+            "alpha": {"slug": "alpha", "title": "Alpha", "description": "a", "revision": 1, "types": [],
+                      "tags": [], "status": "active", "parent": None},
+            "secret": {"slug": "secret", "title": "Secret", "description": "s", "revision": 1, "types": [],
+                       "tags": [], "status": "active", "parent": None},
+        }
+
+        class ProjectApi:
+            visible = {"alpha", "secret"}
+
+            def list_projects(inner):
+                return {"projects": [dict(projects[slug]) for slug in sorted(inner.visible)]}
+
+            def get_project(inner, slug):
+                return dict(projects[slug])
+
+            def list_resources(inner, subject_ref, *, path="", limit=200):
+                return {"entries": []}
+
+            def navigation_snapshot(inner):
+                return navigation_snapshot(inner)
+        api = ProjectApi()
+        async with self.graph.administration():
+            self.graph.seed()
+        async with self.graph.serving():
+            with patch.object(self.graph, "_project_api", return_value=api), bound(FOUNDER):
+                founder = self.policy.current()
+                first = self.graph.refresh_project_navigation(context=founder)
+                self.assertTrue(first["seeded"])
+                projects["alpha"]["title"] = "Alpha v2"
+                second = self.graph.refresh_project_navigation(context=founder)
+                self.assertEqual((second["seeded"], second["revision"]), (False, "2"))
+                self.assertEqual({row["slug"] for row in self.graph.project_navigation_view()["projects"]},
+                                 {"alpha", "secret"})
+            with patch.object(self.graph, "_project_api", return_value=api), bound(AGENT):
+                api.visible = {"alpha"}        # the Agent's own Project visibility
+                view = self.graph.project_navigation_view()
+                self.assertEqual([row["slug"] for row in view["projects"]], ["alpha"])
+                self.assertEqual(view["projects"][0]["title"], "Alpha v2")
+                with self.assertRaises(GraphError):  # read-only for Agents
+                    self.graph.refresh_project_navigation(context=self.policy.current())
+
 
 class _Tokens:
     def __init__(self, principals):

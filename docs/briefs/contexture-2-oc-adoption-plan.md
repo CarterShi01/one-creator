@@ -256,16 +256,26 @@ systemd 单元未登记到 startup catalog；`test_graph_bootstrap` 仍 patch �
 未修：`check_project_tree_cutover` 测的是要求 OpenViking 的一次性迁移工具，与 local-only 方向矛盾，
 属 master 自身取舍。
 
+### B4 / C4（完成）
+
+- B4：`hands/task_sessions/provider_capabilities.py`——managed 下 Profile 材料由 OC 按固定代经
+  MCP 提供，worker 无需“安装 Profile”；需证明的是所选 Agent 的 harness 在所选在线 Host 上就绪，
+  由 Provider（Omnigent）清单 `get_host().harness_readiness` 与 `list_agents()` 证明。证据只取该
+  harness 自身就绪，hold 在进出两端重新取证，撤销即拒绝。managed 服务时自动挂到 Task 会话。
+  测试含真实 `TaskSessionApplication.start` 准入与撤销后拒绝。
+- C4：导航图为同一 journal 中的独立 `disclosure_only` 图 `oc.project.navigation`：Founder
+  `POST /v1/graph/project-navigation/refresh`（首次 seed，之后经既有 producer 以本人审批提交）；
+  `GET /v1/graph/project-navigation` 对任一调用者（含 Agent）按其自身 Project 可见性过滤，Agent
+  不能刷新。
+- Playwright UI 合约：本机已能运行（无 root 补齐系统库），但 managed-team/smoke 几乎全部失败，
+  包括与本改动无关的 M1 探针页（元素存在但 hidden）；同机另一会话同时在跑全套 Playwright，且
+  master 上 ui-contract mock 仍拦截 `/api`（该会话正在改为 `/v1`）。本机无法给出可信结论，记为
+  未验证。
+
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
-- B4 worker 可信已安装能力来源：Host/harness 就绪只能由外部 Provider（Omnigent）证明，目前
-  没有“已安装 Profile/图版本”的证明接口。OC 自己不能伪造证据。后果：managed 模式下带 managed
-  版本的 Agent Task 会话按设计 fail-closed 拒绝；MCP/HTTP 请求按固定代服务不受影响。
-- C4 Project 导航图：导航快照按提交者可见性生成，单一共享图直接给 Agent 读会在多用户租户泄露
-  不可见 Project；需要先设计按 Project 授权的读取过滤。
 - B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
 - 决策 3 的“切换后删除静态 Team 双路径”：需要在真实部署切到 managed 并确认数据处理，不可逆，
   未执行；static 仍为默认。
-- Playwright UI 合约测试：本机磁盘不足以安装浏览器，未运行（类型检查/lint/构建已过）。
 - 约束（保留）：managed 模式下，任何新增的进程内 Team 读取都必须处在 catalog request 作用域内
   （HTTP/MCP 已由宿主建立），否则 `profile_scope_invalid`；进程外消费者用 `RemoteProfileCatalog`。

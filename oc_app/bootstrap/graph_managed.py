@@ -245,6 +245,7 @@ class ManagedOCGraph:
         self.journal: Any = None
         self.team_authoring: Any = None
         self.reconciliation_versions: Any = None
+        self.worker_capabilities: Any = None
 
     @property
     def graph_id(self) -> str:
@@ -445,10 +446,14 @@ class ManagedOCGraph:
                     self.runtime.current = runtime
                     team = self._attach_team_authoring()
                     reconciliation = self._attach_reconciliation_versions()
+                    sessions = self._attach_worker_capabilities()
                     try:
                         yield self
                     finally:
                         self.runtime.current = None
+                        if sessions is not None and sessions.execution_support is self.worker_capabilities:
+                            sessions.execution_support = None
+                        self.worker_capabilities = None
                         if (reconciliation is not None
                                 and reconciliation.target_versions is self.reconciliation_versions):
                             reconciliation.target_versions = None
@@ -489,6 +494,19 @@ class ManagedOCGraph:
                 context = self.policy.principal_context(principal)
             return NativeTransportEvidence(context, principal, self.evidence.selection)
         return TrustedHttpContexts(resolve)
+
+    def _attach_worker_capabilities(self):
+        """B4: managed Task sessions admit workers on Provider-attested readiness."""
+        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
+        sessions = getattr(services, "task_sessions_api", None)
+        provider = getattr(sessions, "provider", None)
+        if sessions is None or sessions.execution_support is not None or not all(
+                callable(getattr(provider, name, None)) for name in ("get_host", "list_agents", "capabilities")):
+            return None
+        from hands.task_sessions.provider_capabilities import ProviderWorkerCapabilitySource
+        self.worker_capabilities = ProviderWorkerCapabilitySource(provider)
+        sessions.execution_support = self.worker_capabilities
+        return sessions
 
     def _attach_reconciliation_versions(self):
         services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
@@ -557,6 +575,90 @@ class ManagedOCGraph:
                 "generation_id": status.generation_id, "readiness": status.readiness,
                 "last_attempt": list(status.last_attempt) if status.last_attempt else None,
                 "last_error": status.last_error, "build": self.build}
+
+    # -- C4 Project navigation (disclosure-only, read-only for Agents) -----
+
+    NAVIGATION_GRAPH = "oc.project.navigation"
+
+    def _project_api(self):
+        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
+        project = getattr(services, "project_api", None)
+        if project is None:
+            raise GraphError("not_ready", "Project API unavailable")
+        return project
+
+    def refresh_project_navigation(self, *, context) -> dict:
+        """Founder: (re)project authorized Project navigation into its own graph.
+
+        The first refresh bootstraps the disclosure-only graph; later ones are
+        ordinary reconcile transactions through the existing producer, approved
+        by this one Founder decision. Content stays at its Resource owner.
+        """
+        from .graph_policy import later, utc_now
+        from .project_navigation import ProjectNavigationProducer, navigation_definition
+        if "graph.approve" not in context.host_permissions:
+            raise GraphError("permission_denied", "Only a Founder or tenant admin refreshes Project navigation")
+        project = self._project_api()
+        exists = True
+        with self.policy.deployment("read Project navigation"):
+            try:
+                self.owner.read(self.NAVIGATION_GRAPH)
+            except GraphError as error:
+                if error.code not in ("graph_not_found", "reference_not_found", "history_unavailable"):
+                    raise
+                exists = False
+        if not exists:
+            definition = navigation_definition(project.navigation_snapshot(), self.NAVIGATION_GRAPH)
+            envelope = {"schema": "contexture.bootstrap/v1", "graph_id": self.NAVIGATION_GRAPH,
+                        "expected_revision": "0", "seed": {"inline": definition.as_json()},
+                        "approval_ref": "oc.deployment.navigation", "idempotency_key": "oc-navigation-seed",
+                        "reason": "seed authorized Project navigation", "correlation_id": "oc-navigation-seed"}
+            with self.policy.deployment("seed Project navigation"):
+                preview = self.owner.preview_bootstrap(envelope, expires_at=later(utc_now(), 300))
+                self.owner.commit_bootstrap(preview)
+            return {"ok": True, "graph_id": self.NAVIGATION_GRAPH, "seeded": True}
+
+        class Sources:
+            def current(inner):
+                return self.policy.current()
+
+            def hold(inner, held):
+                from contextlib import nullcontext
+                if held != self.policy.current():
+                    raise GraphError("approval_stale", "Project navigation identity changed")
+                return nullcontext()
+        producer = ProjectNavigationProducer(owner=self.owner, graph_id=self.NAVIGATION_GRAPH,
+                                             project_api=project, sources=Sources())
+        key = "oc-navigation-" + uuid4().hex
+        review = producer.review(idempotency_key=key, correlation_id=key, expires_at=later(utc_now(), 300))
+        approval = self.policy.approve(self._subject_digest(review), context=context)
+        committed = producer.commit(review, approval_ref=approval)
+        return {"ok": True, "graph_id": self.NAVIGATION_GRAPH, "seeded": False,
+                "revision": committed.get("revision")}
+
+    @staticmethod
+    def _subject_digest(review) -> str:
+        from contexture.core.graph.canonical import canonical_digest
+        return canonical_digest(review["native"]["approval_subject"], "contexture.preview/v1")
+
+    def project_navigation_view(self) -> dict:
+        """Any authorized caller (Agents included): navigation filtered to THEIR Projects."""
+        from .project_navigation import EXTENSION
+        visible = {row["slug"] for row in self._project_api().list_projects()["projects"]}
+        state = self.owner.read(self.NAVIGATION_GRAPH)
+        projects = []
+        for node in state.definition.nodes.values():
+            meta = dict(node.extensions.get(EXTENSION, {}))
+            if meta.get("kind") != "project" or meta.get("slug") not in visible:
+                continue
+            parent = meta.get("parent")
+            projects.append({"slug": meta["slug"], "title": meta.get("title"),
+                             "description": meta.get("description"), "types": meta.get("types"),
+                             "tags": meta.get("tags"), "status": meta.get("status"),
+                             "parent": parent if parent in visible else None,
+                             "resources": meta.get("resources", [])})
+        return {"graph_id": self.NAVIGATION_GRAPH, "revision": state.revision,
+                "projects": sorted(projects, key=lambda row: row["slug"])}
 
     # -- C1 history / diff / revert ---------------------------------------
 
@@ -698,8 +800,9 @@ class ManagedGraphHttp:
         from oc_app.platform.http import send_json, web_request
         method = str(scope.get("method") or "GET").upper()
         route = path[len(self.PREFIX):]
-        expected = "POST" if route == "revert" else "GET"
-        if route not in {"status", "history", "diff", "node-history", "revert", "role-map-surface"}:
+        expected = "POST" if route in {"revert", "project-navigation/refresh"} else "GET"
+        if route not in {"status", "history", "diff", "node-history", "revert", "role-map-surface",
+                         "project-navigation", "project-navigation/refresh"}:
             await send_json(send, 404, {"error": "not_found"})
             return True
         if method != expected:
@@ -725,6 +828,10 @@ class ManagedGraphHttp:
                     value = self.graph.diff_view(query["from"], query["to"])
                 elif route == "node-history":
                     value = self.graph.node_history_view(query["node_id"])
+                elif route == "project-navigation":
+                    value = self.graph.project_navigation_view()
+                elif route == "project-navigation/refresh":
+                    value = self.graph.refresh_project_navigation(context=context)
                 elif route == "role-map-surface":
                     from .graph_role_map import runtime_surface
                     value = await runtime_surface(self.graph, locale=self.graph.locale)
