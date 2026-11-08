@@ -21,7 +21,7 @@ Date: 2026-11-08
 |---|---|---|
 | 设备凭证 `kind="device"`、`oc_device_` 前缀 | `kind="app_session"`、`oc_app_session_` 前缀，默认 90 天、上限 180 天；`HUMAN_SESSION_KINDS = {account_session, app_session}`；不进入机器准入哈希表 | 与机器凭证在命名上明确区分 |
 | role-map 运行时由已编译应用计算 | 服务静态产物 `oc_app/architecture/mcp-role-map.v2.json`（生成器 `--check` 校验）；托管图开启时以 `/v1/graph/role-map-surface` 的 Runtime 面替换（与 master 的 Panel 行为一致），`x-oc-role-map-source` 标明来源 | 避免启动期副作用；承接 master 新增的托管图能力 |
-| 浏览器会话 cookie `SameSite=Lax` | `SameSite=Strict` + 主机级跨站防护：带 cookie 的写请求须有允许的 `Origin`、与 `Host` 同源的 `Origin` 或 `Sec-Fetch-Site: same-origin` | 收紧 CSRF 面 |
+| 浏览器会话 cookie `SameSite=Lax`，无额外 CSRF 措施 | `SameSite=Lax` + 主机级跨站防护（带 cookie 的写请求须有允许的 `Origin`、与 `Host` 同源的 `Origin` 或 `Sec-Fetch-Site: same-origin`）+ 登录流程绑定发起浏览器的 `__Host-oc_login` 短期 cookie | Strict 会让从官网返回的登录重定向链丢失新 cookie；写请求由 Origin 校验防护，登录 CSRF 由绑定 cookie 防护（安全复核结论） |
 | 官方身份服务监听 8787 | `127.0.0.1:18787`（与私有 OC 的 `127.0.0.1:8787` 隔离），由 `deployment/release-host/official-home.compose.yaml` 部署 | 与 master 同期的官方 Home 隔离一致 |
 | P8 全量目录搬迁 | 只完成 `cockpit/*` → `frontend/{workspace,contract,frontend-core,web,client}`（包作用域 `@frontend/*`）；`desktop/`、`website/`、`deployment/personal` 保持原路径 | 其余搬迁牵涉 6 条发布/签名工作流与官网发布脚本，本机无法验证，列为后续事项 |
 | 旧版 Personal（含 `panel` 服务）无专门处理 | 维护、回滚、恢复仍识别含 `panel` 服务/镜像的已安装旧版本，保证可快照、升级与回滚 | 升级路径不能被新合同阻断 |
@@ -184,7 +184,7 @@ one-creator/
 - 方法不是 `GET`/`HEAD`/`OPTIONS`、请求**没有** `Authorization` 头、且携带 `oc_session` cookie 时，
   必须满足其一：`Origin` 属于允许的浏览器源（`OC_PRIVATE_PUBLIC_ORIGIN` 与 `OC_APP_ALLOWED_ORIGINS`），
   或 `Sec-Fetch-Site: same-origin`。否则 `403 {"error":"cross_site_request"}`。
-- cookie 属性沿用：`HttpOnly; SameSite=Strict; Path=/; Max-Age=<ttl>`，HTTPS 时 `Secure`
+- cookie 属性：`HttpOnly; SameSite=Lax; Path=/; Max-Age=<ttl>`，HTTPS 时 `Secure`；登录流程另设绑定发起浏览器的 `__Host-oc_login`
   （`OC_COOKIE_SECURE=0` 仅用于本机回环测试）。
 - Edge 不再剥离 `/v1` 请求上的 cookie（原 `oc-app-proxy.conf` 为机器路由剥离 cookie，保留给机器路由）。
 
@@ -392,7 +392,7 @@ Python 实现，与原 `oidc-provider.ts` 行为一致：
 
 | 边界 | 措施 |
 |---|---|
-| 浏览器会话 | HttpOnly + SameSite=Strict cookie；修改类请求 Origin/Sec-Fetch-Site 校验；cookie 只承载 `account_session` |
+| 浏览器会话 | HttpOnly + SameSite=Lax cookie；修改类请求 Origin/Sec-Fetch-Site 校验；登录流程绑定浏览器；cookie 只承载 `account_session` |
 | 客户端凭证 | 每设备一枚、仅存哈希、可单独吊销；明文只在主进程与 `safeStorage`；渲染进程不可见 |
 | 客户端代码 | 只执行安装包内签名代码；不加载远程页面；服务端只返回数据 |
 | API 代理 | 只允许 `/v1/` 路径、只允许当前连接源；不跟随跨源重定向 |

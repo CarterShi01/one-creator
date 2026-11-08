@@ -115,7 +115,7 @@ In WorkOS Dashboard, Staging only:
 2. Google and email-code login both return through the configured callback.
 3. An unclaimed email is denied without creating a local user.
 4. A claimed Owner lands on the original deep route with an `oc1.*` HttpOnly,
-   Secure, SameSite=Strict local session.
+   Secure, SameSite=Lax local session (unsafe methods also require a same-origin Origin).
 5. Refresh restores the session; suspending the Account denies the next
    request; logout clears the local cookie and terminates the WorkOS session.
 6. Password login, password activation and password recovery are absent from

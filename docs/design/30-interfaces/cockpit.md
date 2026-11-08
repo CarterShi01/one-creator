@@ -15,7 +15,7 @@ owns: [cockpit]
 [Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)、[Host](../glossary.md#host)。
 
 服务端只有一套面向人的 API：OC App（`:8932`）的 `/v1`。网页版调用链是 `Browser → Edge(Nginx) /v1/ → OC App`，
-浏览器以 HttpOnly、`SameSite=Strict` 的 `oc_session` cookie（Account 签发的 `oc1.` 会话）认证；客户端调用链是
+浏览器以 HttpOnly、`SameSite=Lax` 的 `oc_session` cookie（Account 签发的 `oc1.` 会话）认证；客户端调用链是
 `Renderer → window.oc.api → Electron 主进程 → https://<OC origin>/v1`，主进程附加本设备的 `app_session` 凭证。
 OC App 做认证、ACL、业务规则、CAS、幂等和审计；cookie 认证的修改类请求还必须带允许的同源 `Origin` 或
 `Sec-Fetch-Site: same-origin`，否则在路由前被拒绝。原 Node Panel/BFF 已删除：它做的页面组合、字段白名单与 DTO

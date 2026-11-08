@@ -14,7 +14,7 @@
 
 本切换只统一可见登录，不改变 terminal/files/WS/SSE 数据路径，也不自动扩大 Omnigent 历史 Session ACL。任一条件不满足就停止：
 
-- Cockpit 与 Omnigent 两个公网 origin 没有有效 HTTPS，或不属于同一 registrable site（OC Session 为 `SameSite=Strict`）；
+- Cockpit 与 Omnigent 两个公网 origin 没有有效 HTTPS，或不属于同一 registrable site（OC Session 为 `SameSite=Lax`，写请求另有 Origin 校验）；
 - 无法先完成 Omnigent 数据库备份；
 - 当前 Founder 的 OC Account ID 或待迁移的 Omnigent username 未经只读核对；
 - issuer discovery/JWKS 不能从 Omnigent 宿主访问；
