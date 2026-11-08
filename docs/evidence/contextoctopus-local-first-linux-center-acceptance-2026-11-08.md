@@ -16,7 +16,7 @@ Design authority:
 
 The current host is now a real customer-controlled ContextOctopus center, not a
 source-checkout development deployment. It runs the signed, website-published
-`0.2.2-rc.4` Personal release acquired from the official ContextOctopus origin.
+`0.2.2-rc.6` Personal release acquired from the official ContextOctopus origin.
 All nine implementation services are healthy and controlled as one product
 lifecycle. The private center and its Workbench are reachable through the
 existing HTTPS ingress; no public SSH port is part of product acquisition or
@@ -31,8 +31,8 @@ backups.
 This is not a complete cross-platform GA acceptance. Two gates remain honest
 and explicit:
 
-1. the first Owner must confirm the time-bounded Instance claim in a browser;
-   the machine is currently waiting for that human confirmation; and
+1. the first Owner must start a fresh time-bounded Instance claim and confirm it
+   in a browser; the last unconfirmed claim has expired; and
 2. signed Windows x64 and notarized macOS x64/arm64 packages have not been
    published and exercised on eligible native machines.
 
@@ -84,38 +84,38 @@ or deployment boundary.
 
 ## Source corrections found by the first full deployment
 
-The first commercial-path deployment exposed three lifecycle defects. Each was
-corrected on `master`, regression-tested, published in a new signed release,
-and re-exercised on the real center.
+The first commercial-path deployment exposed lifecycle and packaged-runtime
+defects. Each was corrected on `master`, regression-tested, published in a new
+signed release, and re-exercised on the real center.
 
 | Commit | Defect | Accepted result |
 | --- | --- | --- |
 | `37d278c9` | update execution could not safely operate through the packaged installer mounts | updates use a receipt-safe instance root and retain release-switch rollback |
 | `721ef6b4` | packaged lifecycle receipts could become unwritable/nested incorrectly | update, snapshot, and restore receipts persist in the owned instance root |
 | `0927ed83` | an expired local claim permanently blocked retry and an HTTP error was mislabeled as unreachable Home | ordinary `pair` removes only an expired claim and creates a fresh bounded claim; pending valid claims still fail closed |
+| `db572c65` | the identity-handoff response depended on an inline script that was rejected after the public and application CSP policies were combined | handoff uses a same-origin meta refresh and reaches the official one-Account login without an inline-script exception |
+| `a01f37f1` | a failed update left the instance-global runtime environment pinned to target images before attempting to restart the previous release | same-data-format rollback restores the exact canonical environment of the current release before restart |
+| `a01f37f1` | the official OC App selector included Python files below `oc_app/runtime` but omitted the required managed graph JSON seed | the seed is a required, validated product file and both architecture images load all 480 managed nodes |
 
 The release source is the clean pushed revision
-`0927ed8384b8b537a82c7ba32e63537c4dbab95d`, retained in `origin/master`
-history. While this acceptance was being recorded, `master` advanced through
-`72472f02` with separately versioned Team-runtime and startup-catalog work. The
-local source checkout was reconciled to that latest revision, but those later
-source changes were deliberately not injected into the already signed rc.4
-deployment. They require the next explicit build, signature, publication, and
-update cycle.
+`a01f37f159197610b58900f6f96f1e347900cf76`, retained in `origin/master`
+history and embedded in every rc.6 product image. The immutable rc.5 candidate
+was not mutated after its failure: its evidence was retained, the defects were
+fixed on `master`, and a distinct rc.6 release was built and accepted.
 
-## Official rc.4 publication evidence
+## Official rc.6 publication evidence
 
 | Item | Evidence |
 | --- | --- |
-| Version | `0.2.2-rc.4` |
-| Release ID | `0.2.2-rc.4-b1d9460d5698` |
-| Release manifest | `sha256:b1d9460d5698249d3303336cf26142ec6264038cc49c5ed08137b08651861b4e` |
-| Manifest signature | `sha256:73f1b2cc3b722b03f20212cc37e605d634adf38cb7d52b6675792c53bf5b82ab` |
-| Installer OCI digest | `sha256:59da347e08a3b460894d9f366ba2f50c622f2a0308643dd6e4d8227135227ea5` |
-| Installer launcher SHA-256 | `1c7606570eda45bddebb954be50e3046b1363c9d45cb014ecea57c88984140e3` |
-| Release archive SHA-256 | `914e890f1e3a65d83db35bb30c2594e7235645bc0d6fb4f4b9f0e8c19cb4e28e` |
-| Publication package SHA-256 | `dccfdefaf4699518cb9d8ebed4f51f2eacfd3c446c70f243a558642e295f17c8` |
-| Public bootstrap SHA-256 | `1bbf1e64dc1a8578743914e8318beef14053c248104fc03c8686c2f9e83895e2` |
+| Version | `0.2.2-rc.6` |
+| Release ID | `0.2.2-rc.6-83010ff4f000` |
+| Release manifest | `sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05` |
+| Manifest signature | `sha256:df572cfc95e3c5565570f507c3a226259de119dbb606f8e96ccf8a1503d88f0b` |
+| Installer OCI digest | `sha256:1499d78ebc64ef7074bfd6cf281f56bd812a3fe2ec0ea7263c4afe912345132d` |
+| Installer launcher SHA-256 | `cff04bc308cbfe019e7ef81206ff6203a45ae9eb71543518c14ad415a4c7cb6a` |
+| Release archive SHA-256 | `6bc6985d4ced53d901d7938064c7a5368d9165cef87b9f1c4c5c3684f79c4b2b` |
+| Publication package SHA-256 | `68d633b51661ddd2929c2806d63a9a9486f755a029bf27edf4f78a99967d8b6f` |
+| Public bootstrap SHA-256 | `58b2b7b43b08ff8c2016795f7a0fa59a27a67dbea4b11c1e25d2a0754e06e7b6` |
 
 All eight OCI images referenced by the release were anonymously pulled and
 verified by exact digest after publication. The active product image digests
@@ -123,11 +123,11 @@ are:
 
 | Image | Digest |
 | --- | --- |
-| Edge | `sha256:34828a672ebefcd20fb9c6e51695f23c7570e3a42acc499aa13ffa418b2fb9b3` |
-| Panel | `sha256:64efc8f7efae77836ae0afcc7021e73f29f8108c0994367c2916e9cabd965843` |
-| OC App | `sha256:9eaf458e6c9e45f495e1da3ae3cf23b1bde2b90a016a3d32aa9b3240d42cbaa4` |
-| Omnigent | `sha256:1267a53116cf54992a7373e149b9d7fcd323b7243b375f466dd83447ce42a5e8` |
-| Prefect/automation | `sha256:31803323b198ca315d0eec46a887479ec66222b74ade481b5e45009e7e2c3972` |
+| Edge | `sha256:8b417a9a60ff43575948b7a82c8368acaeeac75e6e415c8c73d019823af92ffa` |
+| Panel | `sha256:d61abdf149be7a28fadd46b5fcef3ff75cfdfd1c350a956842b617bcde7a2b2c` |
+| OC App | `sha256:62d4c4910651efccaf8fe5a2fa331749adbda9837108d050d680ffa0374bbf42` |
+| Omnigent | `sha256:ee8c16382a7e80bb465e5fdd1c71145e853ef4aa26e4f906f22aa9d3d4e9772c` |
+| Prefect/automation | `sha256:718237a2fda4b15ae4b04fe72a08d8d326b870f323541517d63cda0cb85d9e37` |
 
 The official Linux catalog reports `status=available`, the same version and
 the same installer/release hashes. The acquisition command is:
@@ -148,8 +148,8 @@ The installed instance is:
 | Instance ID | `404ea2f83f0cc77dfe725374b675fc4a` |
 | Target | `existing-server` |
 | Instance root | `/home/claude-user/.contextoctopus/official-0.2.2-rc.1` |
-| Current release | `0.2.2-rc.4-b1d9460d5698` |
-| Previous rollback release | `0.2.2-rc.3-d78ba84a6143` |
+| Current release | `0.2.2-rc.6-83010ff4f000` |
+| Previous rollback release | `0.2.2-rc.4-b1d9460d5698` |
 | Data format | `1` |
 | Product state | `installed=true`, `live=true`, `ready=true`, reason `ready` |
 | Runtime | all nine services `running` and `healthy` |
@@ -160,16 +160,22 @@ storage identity; the authoritative current release is the immutable release
 pointer and status above. Renaming the live storage root during an update would
 create risk without changing product identity.
 
-The rc.3 to rc.4 update passed backup validation, stopped the previous release,
+The rc.4 to rc.6 update passed backup validation, stopped the previous release,
 started the exact target release, waited for all nine services, ran the product
-probe, and atomically retained rc.3 as the previous release. Update receipt:
+probe, and atomically retained rc.4 as the previous release. Update receipt:
 
 ```text
-state/receipts/update-c066de5ebb2923afe1ba972fe4b3da2d.json
-operation_id = c066de5ebb2923afe1ba972fe4b3da2d
+state/receipts/update-620b6559d124f58e5fc0f9cf2ebe07f6.json
+operation_id = 620b6559d124f58e5fc0f9cf2ebe07f6
 result       = updated
 restore_required = false
 ```
+
+The rejected rc.5 attempt is also retained as evidence. It failed before the
+release pointer changed because its OC App image omitted the managed graph
+seed. The original updater then also failed to restart rc.4 because it reused
+rc.5's instance-global environment. The host was recovered to a healthy rc.4,
+both defects were regression-tested, and rc.6 proved the corrected update path.
 
 ## Backup and recovery evidence
 
@@ -197,9 +203,20 @@ After the rc.4 update, a new all-nine-services consistency snapshot passed:
 The snapshot archive and receipts are owner-local operational material and are
 not publication artifacts.
 
+Immediately before rc.6, a further all-nine-services snapshot passed:
+
+| Property | Evidence |
+| --- | --- |
+| Operation | `2a987f4849858fdbb6601e55f6e28d41` |
+| Receipt | `state/receipts/snapshot-2a987f4849858fdbb6601e55f6e28d41.json` |
+| Archive SHA-256 | `066e4d80ab2df997aa251c0c79b5265fb2e5b243352e38e6647669efe336f24b` |
+| Payload | 181,184,197 bytes, 4,048 files |
+| Coverage | OC App, Kanboard, Omnigent artifacts/database, Prefect server/database/worker, private config, instance identity |
+| Result | `verified=true`, `services_resumed=true` |
+
 ## Public ingress and domain evidence
 
-Observed after rc.4 cutover:
+Observed after rc.6 cutover:
 
 | Request | Result | Meaning |
 | --- | --- | --- |
@@ -212,7 +229,12 @@ The current production names already terminate HTTPS and traverse the retained
 managed reverse ingress. A future owner-chosen domain is a product/branding
 change, not a repair for current connectivity. Public port 22 is unnecessary;
 the website publisher continues to use the pre-existing restricted private
-publication bridge.
+publication bridge. An external probe found port 22 on the Beijing release host
+unreachable. The current private-center host still has its separate SSH daemon
+listening and had active administrator sessions during acceptance, so it was not
+disabled as a side effect of installing the product. That host-administration
+channel is not used by website download, OCI acquisition, browser access, or
+remote OC clients.
 
 `home=disabled` on `mcp.enjoyapier.cloud` is the expected separation-of-planes
 signal, not a degradation. Account/claim authority lives only at the official
@@ -221,7 +243,7 @@ origin.
 ## Pairing and one-Account state
 
 The expired-claim recovery behavior was exercised against the real official
-Home after installing rc.4:
+Home during this release series:
 
 1. the installer detected the expired local claim;
 2. it durably removed only that expired claim;
@@ -230,11 +252,26 @@ Home after installing rc.4:
 5. `claim-status` returned `state=waiting_for_owner`, not the former false
    `official Home is unreachable` result.
 
+That unconfirmed claim later expired, and rc.6 now reports that state honestly.
 No claim secret is included in this evidence. The remaining Owner confirmation
-is deliberately human-only and time bounded. After confirmation, the installer
-must exchange the claim for the local one-Account binding and then the Owner
-Workspace/Omnigent single-sign-on journey can be accepted. If the claim expires,
-the ordinary `pair` command now safely generates another one.
+is deliberately human-only and time bounded. After a fresh claim is confirmed,
+the installer must exchange it for the local one-Account binding and then the
+Owner Workspace/Omnigent single-sign-on journey can be accepted.
+
+The unauthenticated browser path was nevertheless accepted through the human
+boundary. A real Chromium session followed:
+
+```text
+mcp.enjoyapier.cloud/cockpit
+  -> private /api/auth/start
+  -> oc.enjoyapier.cloud/api/home/identity-handoff
+  -> official /api/auth/start
+  -> WorkOS AuthKit Sign in
+```
+
+All product-owned requests returned HTTP 200 or 302 and the former inline-script
+CSP rejection did not recur. The browser stopped at the expected email/social
+sign-in page without supplying Owner credentials.
 
 ## Runtime integration evidence
 
@@ -272,8 +309,9 @@ Unrelated `shadowbox`, `lisa-cn-upstream-relay`, and
 was used. The current and previous signed OC release images remain intentionally
 available for rollback.
 
-Disposable build cache cleanup reduced root filesystem use from 85% to 80%,
-leaving approximately 19 GiB free at final inspection.
+Disposable build cache cleanup after rc.6 reclaimed 6.157 GB without pruning
+images or volumes. Root filesystem use fell to 83%, leaving approximately
+17 GiB free at final inspection.
 
 ## Acceptance ledger
 
@@ -288,24 +326,27 @@ leaving approximately 19 GiB free at final inspection.
 | Official website Linux acquisition | passed |
 | Fresh Linux install path | passed in this execution series |
 | rc.2 -> rc.3 -> rc.4 update chain | passed |
+| rc.5 immutable candidate rejection | passed; failure retained and not overwritten |
+| rc.4 -> rc.6 guarded update and previous pointer | passed |
 | Rollback pointer retained | passed |
 | Consistent backup and isolated restore | passed |
-| rc.4 consistency snapshot and service resume | passed |
+| rc.4 and pre-rc.6 consistency snapshots and service resume | passed |
 | HTTPS public center and Workbench ingress | passed |
 | Expired claim renewal | passed against production Home |
-| First Owner browser confirmation | waiting for owner |
-| One-login Owner -> Workspace -> Workbench journey | blocked by the pending human confirmation |
+| Unauthenticated center -> official one-Account login redirect | passed in Chromium; no product CSP error |
+| First Owner browser confirmation | fresh claim and owner action required; prior claim expired |
+| One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
 | Hermes and historical OC runtime retirement | passed |
 | Windows x64 signed native acquisition/connect journey | not accepted; signed native artifact and eligible lab run absent |
 | macOS x64/arm64 notarized acquisition/connect journeys | not accepted; notarized artifacts and eligible lab runs absent |
 
 ## Next authorized actions
 
-1. The Owner opens the current time-bounded claim URL, signs in with the one OC
-   Account, and confirms this Instance.
+1. Start a fresh time-bounded claim; the Owner opens its URL, signs in with the
+   one OC Account, and confirms this Instance.
 2. Run `claim-status` and the normal first-Owner completion path, then verify
    Workspace and Omnigent admission without a second credential form.
-3. Keep rc.4 labeled as a release candidate until the first-Owner journey is
+3. Keep rc.6 labeled as a release candidate until the first-Owner journey is
    accepted.
 4. Produce platform-signed Windows x64 and notarized macOS x64/arm64 artifacts
    through the existing native candidate gates, publish them on the official
