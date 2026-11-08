@@ -60,17 +60,6 @@ sources:
   miner_skill: learn-from-wshobson-agents
   note: "生产级、可信。materialize=一份 Markdown 源(plugins/)经 tools/adapters/*.py 转译器→5 harness 原生产物(frontmatter→TOML / tool 名重映射 / model 别名 / 8KB body 溢出 references)。⚠️**对 OC 是佐证非新建**:OC 已有 IR+adapter(Manifest IR manifest.py / projector / per-hand apply.sh,ADR 0036/0007;曾误起 ADR 0054 提议新建、已撤)——微增量仅把 model-别名/body-溢出 补进 hands.yaml transform 目录,不值 ADR。**真差异化在 eval**:OC 只有结构校验(validate_roster),缺 wshobson 的运行时 conformance(3 层 static/LLM-judge/Monte-Carlo make smoke-test)→若开 ADR 从 conformance 开。team-ops=4 档 model-tier。resource 仅窄取深工程角色(backend/security/k8s,≥120 行+Capabilities 段);SKIP 业务角色(与 agency 冗余)+Copilot 产物+外部集成。"
 
-- id: hermes-paperclip-adapter
-  repository: github.com/NousResearch/hermes-paperclip-adapter
-  ref: 937ea71
-  license: MIT
-  stars: ""
-  mined_for:
-    - {face: materialize-method}             # 4 个 profile 装配/解析模式
-  status: concepts-borrowed
-  miner_skill: learn-from-hermes-paperclip-adapter
-  note: "官方 Nous 适配器。materialize 4 模式:①双源 skill 解析(managed + ~/.hermes/skills 合并+precedence+warnings,src/server/skills.ts:buildHermesSkillSnapshot)②JSON profile schema+类型化 config 40+字段(execute.ts)③per-agent home 隔离(config→env→path,resolveHermesHome)④stdout→结构化 TranscriptEntry 解析(ui/parse-stdout.ts)。SKIP:Hermes 专属 tool verb 映射+Paperclip API webhook+8-provider model 路由(OC Anthropic-native)。是 wrapper 架构=模式可借、target 不借。"
-
 - id: harness
   repository: github.com/revfactory/harness
   ref: cceac68
@@ -82,17 +71,6 @@ sources:
   status: concepts-borrowed
   miner_skill: learn-from-harness
   note: "⚠️单作者+研究 n=15 作者自测+纯 CC-native。team-ops:6 团队拓扑(Pipeline/Fan-out-Fan-in/Expert-Pool/Producer-Reviewer/Supervisor/Hierarchical-Delegation)+Agent-Teams vs Sub-agents 决策树→借模式名+判据进 ADR(prescriptive 生成≠OC descriptive 治理,非 1:1 映 roster)。eval:with-skill/baseline A/B+assertion 打分+specialist grader+trigger 20-query 校验→蓝本进 skill-eval-gate。SKIP:+60%质量宣称(预印本)/harness-100 实例/CC CLI 专属标记/多语 README。OC team-ops 已借部分 harness 方法论,此为深化。"
-
-- id: oh-my-hermes
-  repository: github.com/salomondiei08/oh-my-hermes
-  ref: one-creator:91b1c484e8816c47a3a77f004f5a4abf5c841bd6
-  license: MIT
-  stars: ""
-  mined_for:
-    - {face: resource, kinds: [role, skill]} # 23 skill/6 agent(深 Hermes 绑定)
-    - {face: team-ops-method}                # 6 角色编排(mongolist 已提取)
-  status: adopted
-  note: "历史 snapshot 已退役为 provenance pointer。OC 曾从中策展 role/skill/workflow，正式产物现已归 oc_app/capabilities/team；原件深绑 Hermes memory key/kanban/cron/telegram，不参与构建或安装。原始 snapshot 可从 ref 指向的 One Creator 提交恢复。"
 
 - id: squad
   repository: github.com/bradygaster/squad
@@ -125,4 +103,4 @@ sources:
     - {face: team-ops-method}                # invocation 分类学(user/model 触发轴)+ writing-great-skills 质量规范
   status: concepts-borrowed
   miner_skill: learn-from-mattpocock-skills
-  note: "Matt Pocock『给真工程师的 skill』(36 个,MIT,扎根 DDD/TDD/Ousterhout 深模块/XP)。哲学=小·可组合·反重流程,合 glue-only。**⚠️非 CC 独有**(works with any model + .agents/ 中性格式 + skills.sh 多 agent),内容本就 L1 中性,你的 IR+adapter 自动投到手。★两个比 skill 更值钱:①**invocation 分类学**=user-invoked(编排入口·零 context load·花 cognitive load)vs model-invoked(可复用纪律·带 description·占 context)+ 组合律(user 可调 model,不调 user)+ router 兜 → OC 加 `invocation: user|model` **facet**(非新 kind;command=user-invoked skill 的每手投影面,归 materialize);②**writing-great-skills**=精瘦 skill 质量规范(predictability/信息阶梯/completion criterion/双成本)→ 作 yao 的**并行 rubric**待对比。resource 挖:tier:0(角色无关:grilling/grill-me/handoff)vs profile(engineering:tdd/diagnosing-bugs/domain-modeling/codebase-design;pm:to-prd/to-issues/triage);先审与 oh-my-hermes 现有 skill 重叠。SKIP:personal//in-progress//deprecated//Matt TS 课专属(migrate-to-shoehorn/scaffold-exercises)/setup-matt-pocock-skills。"
+  note: "Matt Pocock『给真工程师的 skill』(36 个,MIT,扎根 DDD/TDD/Ousterhout 深模块/XP)。哲学=小·可组合·反重流程,合 glue-only。**⚠️非 CC 独有**(works with any model + .agents/ 中性格式 + skills.sh 多 agent),内容本就 L1 中性,你的 IR+adapter 自动投到手。★两个比 skill 更值钱:①**invocation 分类学**=user-invoked(编排入口·零 context load·花 cognitive load)vs model-invoked(可复用纪律·带 description·占 context)+ 组合律(user 可调 model,不调 user)+ router 兜 → OC 加 `invocation: user|model` **facet**(非新 kind;command=user-invoked skill 的每手投影面,归 materialize);②**writing-great-skills**=精瘦 skill 质量规范(predictability/信息阶梯/completion criterion/双成本)→ 作 yao 的**并行 rubric**待对比。resource 挖:tier:0(角色无关:grilling/grill-me/handoff)vs profile(engineering:tdd/diagnosing-bugs/domain-modeling/codebase-design;pm:to-prd/to-issues/triage);先审与现有 skill 重叠。SKIP:personal//in-progress//deprecated//Matt TS 课专属(migrate-to-shoehorn/scaffold-exercises)/setup-matt-pocock-skills。"

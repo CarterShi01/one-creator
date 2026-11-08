@@ -1,14 +1,14 @@
 """OC Storage Custody public boundary."""
 
-from .api import (catalog, collection_path, configured, container_path, describe, inventory, location,
+from .api import (catalog, collection_path, configured, container_path, content_store_from_env,
+                  describe, inventory, location,
                   provider_home, root, spec, StorageRuntime, SQLiteFactory,
                   SQLitePolicy, SQLiteUnitOfWork, Migration, MigrationRegistry,
                   SchemaMismatch, SqlStorageError, StorageBusy, TransactionError,
                   FileStore, FileConflict, FileTooLarge, FileDurabilityError,
                   FileLockOrderError, FileLockUnavailable, DirectoryBoundary,
                   UnsafePath, normalize_relative_path,
-                  OpenVikingConfig, OpenVikingStore, OpenVikingError,
-                  OpenVikingNotReady, OpenVikingUnknownOutcome)
+                  LocalContentConfig, LocalContentStore)
 from .model import (Backend, BackendFormat, BackendKind, BackendVersioning,
                     Custody, CustodyRole, Durability, Location, Recovery,
                     RecoveryStrategy, Scope, StorageError, StorageLocationError,
@@ -21,8 +21,7 @@ from .desk_contract import (DeskAuditError, DeskConflict, DeskError, DeskNotFoun
                    DeskQuotaExceeded, DeskTypeError, desk_ref, parse_desk_ref)
 
 __all__ = [
-    "OpenVikingConfig", "OpenVikingStore", "OpenVikingError",
-    "OpenVikingNotReady", "OpenVikingUnknownOutcome",
+    "LocalContentConfig", "LocalContentStore", "content_store_from_env",
     "FileStore", "FileConflict", "FileTooLarge", "FileDurabilityError",
     "FileLockOrderError", "FileLockUnavailable", "DirectoryBoundary",
     "UnsafePath", "normalize_relative_path",

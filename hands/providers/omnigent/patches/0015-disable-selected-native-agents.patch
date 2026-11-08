@@ -1,0 +1,64 @@
+diff --git a/omnigent/server/app.py b/omnigent/server/app.py
+index 38078f79d..369da0958 100644
+--- a/omnigent/server/app.py
++++ b/omnigent/server/app.py
+@@ -828,7 +828,24 @@ def _ensure_default_native_agents(
+     """
+     from omnigent.native.native_coding_agents import NATIVE_CODING_AGENTS
+ 
++    disabled = {
++        key.strip().lower()
++        for key in os.environ.get("OMNIGENT_DISABLED_NATIVE_AGENTS", "").split(",")
++        if key.strip()
++    }
++    if os.environ.get("OMNIGENT_PRODUCT_PROFILE", "").strip() == "contextoctopus-personal":
++        disabled.add("hermes")
++    known = {agent.key for agent in NATIVE_CODING_AGENTS}
++    unknown = disabled - known
++    if unknown:
++        raise OmnigentError(
++            "unknown OMNIGENT_DISABLED_NATIVE_AGENTS values: "
++            + ", ".join(sorted(unknown))
++        )
+     for agent in NATIVE_CODING_AGENTS:
++        if agent.key in disabled:
++            _logger.info("Native agent %s is disabled by deployment policy", agent.key)
++            continue
+         provider = native_provider_for_key(agent.key)
+         if provider is None:
+             raise OmnigentError(
+diff --git a/omnigent/server/routes/builtin_agents.py b/omnigent/server/routes/builtin_agents.py
+index 1063cc97e..9d2cb73ac 100644
+--- a/omnigent/server/routes/builtin_agents.py
++++ b/omnigent/server/routes/builtin_agents.py
+@@ -21,6 +21,7 @@ through session creation.
+ from __future__ import annotations
+ 
+ import logging
++import os
+ 
+ from fastapi import APIRouter, Query, Request
+ 
+@@ -160,10 +161,19 @@ def create_builtin_agents_router(
+         """
+         _require_user(request, auth_provider)
+         page = agent_store.list(limit=limit, after=after, before=before, order=order)
++        disabled = {
++            key.strip().lower()
++            for key in os.environ.get("OMNIGENT_DISABLED_NATIVE_AGENTS", "").split(",")
++            if key.strip()
++        }
++        if os.environ.get("OMNIGENT_PRODUCT_PROFILE", "").strip() == "contextoctopus-personal":
++            disabled.add("hermes")
++        hidden_names = {f"{key}-native-ui" for key in disabled}
++        visible = [agent for agent in page.data if agent.name not in hidden_names]
+         return PaginatedList(
+-            data=[_to_agent_object(a, agent_cache) for a in page.data],
+-            first_id=page.first_id,
+-            last_id=page.last_id,
++            data=[_to_agent_object(a, agent_cache) for a in visible],
++            first_id=visible[0].id if visible else None,
++            last_id=visible[-1].id if visible else None,
+             has_more=page.has_more,
+         )
+ 

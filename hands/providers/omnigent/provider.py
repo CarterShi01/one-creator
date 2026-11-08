@@ -14,6 +14,8 @@ import os
 import re
 import socket
 import stat
+import threading
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,6 +50,8 @@ _OPAQUE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~-]{0,255}$")
 _HARNESS_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._~-]{0,127}$")
 Transport = Callable[[str, str, dict[str, str], float], tuple[int, bytes]]
 ControlTransport = Callable[[str, str, dict[str, str], float, bytes | None], tuple[int, bytes]]
+_MACHINE_TOKEN_LOCK = threading.Lock()
+_MACHINE_TOKEN_CACHE: dict[tuple[str, str], tuple[str, float]] = {}
 
 
 def _now() -> str:
@@ -1041,10 +1045,21 @@ def _token_from_environment(base_url: str | None = None) -> str | None:
     path = os.environ.get("OC_OMNIGENT_API_TOKEN_FILE", "").strip()
     environment = os.environ.get("OC_OMNIGENT_API_TOKEN", "").strip()
     auth_file = os.environ.get("OC_OMNIGENT_AUTH_FILE", "").strip()
-    if sum(bool(value) for value in (path, environment, auth_file)) > 1:
+    machine_client_id = os.environ.get("OC_OMNIGENT_MACHINE_CLIENT_ID", "").strip()
+    machine_client_secret = os.environ.get("OC_OMNIGENT_MACHINE_CLIENT_SECRET", "").strip()
+    if bool(machine_client_id) != bool(machine_client_secret):
+        raise RuntimeProviderUnavailable(
+            "Omnigent machine client id and secret must be configured together"
+        )
+    machine = bool(machine_client_id)
+    if sum(bool(value) for value in (path, environment, auth_file, machine)) > 1:
         raise RuntimeProviderUnavailable(
             "configure only one Omnigent OC App credential source"
         )
+    if machine:
+        if base_url is None:
+            raise RuntimeProviderUnavailable("Omnigent machine client requires a Server URL")
+        return _machine_client_token(base_url, machine_client_id, machine_client_secret)
     if auth_file:
         if base_url is None:
             raise RuntimeProviderUnavailable("Omnigent auth file requires a Server URL")
@@ -1093,6 +1108,59 @@ def _token_from_environment(base_url: str | None = None) -> str | None:
             "Omnigent environment credential has an invalid value"
         )
     return environment or None
+
+
+def _machine_client_token(base_url: str, client_id: str, client_secret: str) -> str:
+    """Mint and cache one short-lived, path-scoped Omnigent workload token."""
+    normalized = _clean_url(base_url)
+    key = (normalized, client_id)
+    now = time.time()
+    with _MACHINE_TOKEN_LOCK:
+        cached = _MACHINE_TOKEN_CACHE.get(key)
+        if cached is not None and cached[1] - now >= 60:
+            return cached[0]
+        body = urlencode({
+            "grant_type": "client_credentials",
+            "client_id": client_id,
+            "client_secret": client_secret,
+        }).encode("utf-8")
+        request = Request(
+            f"{normalized}/oauth/token",
+            method="POST",
+            data=body,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "one-creator-runtime/1",
+            },
+        )
+        try:
+            with urlopen(request, timeout=5.0) as response:  # noqa: S310 - validated config URL
+                raw = response.read(65_537)
+                status = int(response.status)
+        except (HTTPError, URLError, TimeoutError, socket.timeout, OSError) as error:
+            raise RuntimeProviderUnavailable(
+                f"Omnigent machine credential exchange failed ({type(error).__name__})"
+            ) from error
+        if status != 200 or len(raw) > 65_536:
+            raise RuntimeProviderUnavailable("Omnigent machine credential exchange was rejected")
+        try:
+            document = json.loads(raw)
+            token = document["access_token"]
+            expires_in = int(document["expires_in"])
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            raise RuntimeProviderUnavailable(
+                "Omnigent machine credential response is invalid"
+            ) from error
+        if (
+            not isinstance(token, str)
+            or not token
+            or len(token) > 16_384
+            or not 60 <= expires_in <= 3600
+        ):
+            raise RuntimeProviderUnavailable("Omnigent machine credential response is invalid")
+        _MACHINE_TOKEN_CACHE[key] = (token, now + expires_in)
+        return token
 
 
 def configured_hands_provider():

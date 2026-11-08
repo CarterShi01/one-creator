@@ -43,7 +43,9 @@ IMAGES = {
     "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "2" * 64,
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "3" * 64,
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "4" * 64,
-    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "5" * 64,
+    "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "5" * 64,
+    "postgres": "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@sha256:" + "6" * 64,
+    "work-automation": "oc.enjoyapier.cloud/contextoctopus/personal/work-automation@sha256:" + "7" * 64,
 }
 
 

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@cockpit/frontend-core";
 import { F9EmbeddedWorkbench } from "@/floorplans";
 import { IdentityBand } from "@/ui";
-import { probeQueries, runtimeQueries } from "@/query";
+import { probeQueries, runtimeQueries, systemQueries } from "@/query";
 import { beginProviderSso, normalizeProviderOrigin, providerSessionId, providerSessionUrl, providerSsoEnabled, providerSsoReady, resetProviderSso } from "@/platform/provider-boundary";
 import { getPlatformBridge } from "@/platform/runtime";
 import { WORKSPACE_HOME_PATH } from "@/platform/product-entry";
@@ -13,14 +13,16 @@ type ExecutionEntry = "agent.runtime" | "agent.automation" | "project.task" | "a
 
 export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
+  const setup = useQuery(systemQueries.connectionSetup());
   const center = useQuery({ ...runtimeQueries.center(), enabled: Boolean(providerSessionId(route.params.session)) });
   const principalId = principal.data?.authed ? principal.data.principal?.id ?? "" : "";
-  const providerOrigin = normalizeProviderOrigin(import.meta.env.VITE_OMNIGENT_WORKBENCH_URL);
+  const providerOrigin = normalizeProviderOrigin(setup.data?.provider_url ?? import.meta.env.VITE_OMNIGENT_WORKBENCH_URL);
   const sessionId = providerSessionId(route.params.session);
   const providerUrl = providerOrigin ? providerSessionUrl(providerOrigin, sessionId) : null;
   const session = center.data?.sessions.find((row) => row.ref === sessionId);
   const canUseWorkbench = principal.data?.principal?.permissions?.includes("runtime.workbench") === true;
-  const ssoNeeded = providerSsoEnabled() && !providerSsoReady(principalId, providerOrigin ?? "");
+  const ssoEnabled = setup.data?.sso_enabled ?? providerSsoEnabled();
+  const ssoNeeded = ssoEnabled && !providerSsoReady(principalId, providerOrigin ?? "", Date.now(), ssoEnabled);
   const [handoffError, setHandoffError] = useState(false);
   const platform = getPlatformBridge(); const externalOnly = !platform.capabilities.embeddedWorkbench;
   const [frameKey, setFrameKey] = useState(0); const [frameState, setFrameState] = useState<FrameState>(navigator.onLine ? "loading" : "offline");
@@ -70,7 +72,7 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const context = project && task ? `${project} · Task #${task}` : project ? project : "临时现场";
   return <F9EmbeddedWorkbench label="OC Agent 执行现场" state="normal" route={{ canonicalHref: "/cockpit?v=agent&agent_view=execution", detailParam: "session", restorationKey: "provider-boundary-title", parent, ...(returnTo ? { returnTo } : {}) }} onNavigate={onNavigate}
     identity={<IdentityBand eyebrow="Agent · Execution" title="执行现场" meta={<span>{sessionId ? `现场 ${sessionId.slice(-8)}` : "新建或选择现场"} · {machine} · {agent}</span>} />}
-primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>当前现场</span><strong>{context}</strong><small>{machine} · {agent}{sessionId ? ` · Session ${sessionId.slice(-8)}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{task} →</a> : null}</div><nav aria-label="执行现场操作"><button type="button" onClick={reload}>重新载入</button>{providerSsoEnabled() ? <button type="button" onClick={reconnect}>重新连接</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">在新窗口打开 ↗</a></nav></header>
+primary={<section className="oc-m9-provider" id="provider-boundary-title" tabIndex={-1}><header><div className="oc-m9-provider-context"><span>当前现场</span><strong>{context}</strong><small>{machine} · {agent}{sessionId ? ` · Session ${sessionId.slice(-8)}` : ""}</small>{taskHref && entry !== "project.task" ? <a href={taskHref} onClick={(event) => { event.preventDefault(); onNavigate(taskHref); }}>查看关联 Task #{task} →</a> : null}</div><nav aria-label="执行现场操作"><button type="button" onClick={reload}>重新载入</button>{ssoEnabled ? <button type="button" onClick={reconnect}>重新连接</button> : null}<a href={providerUrl} target="_blank" rel="noopener noreferrer">在新窗口打开 ↗</a></nav></header>
       {frameState === "slow" ? <aside className="oc-m9-provider-warning" role="status"><strong>连接超过 12 秒</strong><p>可以重新载入或在新窗口打开，当前 OC 位置不会丢失。</p></aside> : null}
       {frameState === "offline" ? <aside className="oc-m9-provider-warning" role="alert"><strong>网络已断开</strong><p>恢复网络后会重新连接 Agent 工作区。</p></aside> : null}
       <div className="oc-m9-provider-frame"><iframe key={`${providerUrl}:${frameKey}`} src={providerUrl} title="OC Agent 执行现场" onLoad={() => setFrameState("entered")} allow="clipboard-read; clipboard-write; fullscreen" sandbox="allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts" referrerPolicy="strict-origin" /></div>

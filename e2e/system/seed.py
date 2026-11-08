@@ -21,8 +21,8 @@ from oc_app.modules.information.domain import canonical_event
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
 from oc_app.modules.project.adapters import ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
-from oc_app.modules.project.adapters.openviking import OpenVikingProjectContextStorage
-from oc_app.modules.project.adapters.openviking_resources import OpenVikingTaskContextStorage
+from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
+from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
@@ -48,7 +48,7 @@ def seed(root: Path) -> None:
     from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
-    from storage import OpenVikingConfig, OpenVikingStore
+    from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
     config = OpenVikingConfig.from_env()
     store = OpenVikingStore(config)
     store.initialize()
@@ -162,7 +162,7 @@ def seed(root: Path) -> None:
         state="accepted", ordinal=40, created_by_ref=f"principal://{FIXTURE_USER}",
         created_at=timestamp, updated_at=timestamp, revision=1,
     ), expected_revision=None)
-    OpenVikingProjectContextStorage(store).project_context(
+    ContentProjectContextStorage(store).project_context(
         FIXTURE_USER, FIXTURE_PROJECT, "resources",
     ).append(
         "memory.md",
@@ -235,7 +235,7 @@ def seed(root: Path) -> None:
     # Seed the Task-owned evidence and pending metadata that precede a Founder
     # knowledge decision. The browser performs the approval and then reads the
     # resulting durable Project document from its owner surface.
-    task_storage = OpenVikingTaskContextStorage(store)
+    task_storage = ContentTaskContextStorage(store)
     findings = task_storage.write(
         FIXTURE_PROJECT,
         "9001",

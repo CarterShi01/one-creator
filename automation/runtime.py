@@ -19,13 +19,13 @@ from oc_app.modules.team.adapters import ContextureProfileCatalog, JsonDraftRepo
 from oc_app.modules.team.application import TeamActor, TeamApplication
 from oc_app.modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
 from oc_app.modules.work.application import WorkActor, WorkApplication
-from oc_app.modules.project.adapters.openviking_resources import OpenVikingTaskContextStorage
+from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
 from oc_app.modules.account.adapters import users as account_users
 from oc_app.modules.account.adapters.sql_store import AccountStore
 from oc_app.modules.message import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from storage.api import StorageCatalog, OpenVikingConfig, OpenVikingStore
+from storage.api import StorageCatalog, content_store_from_env
 from oc_app.bootstrap.storage import configure_storage
 from substrate.machines.adapters import MachineDeclarationRepository
 
@@ -161,7 +161,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
     factory = runtime.relational
     projects = ObjectDbProjectRepository(factory=factory)
     team = _team(principal, factory)
-    content = content_store if content_store is not None else OpenVikingStore(OpenVikingConfig.from_env())
+    content = content_store if content_store is not None else content_store_from_env()
     policies = AutomationControlRepository(factory=factory)
     # An enabled Project automation policy is the worker's explicit,
     # revocable delegation.  The service principal never receives every
@@ -177,7 +177,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         ),
         project_lookup=projects.project, team=team,
         project_slugs=visible_projects,
-        context_storage=OpenVikingTaskContextStorage(content),
+        context_storage=ContentTaskContextStorage(content),
         plan_receipts=ObjectDbPlanReceiptRepository(factory=factory),
         clock=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     )

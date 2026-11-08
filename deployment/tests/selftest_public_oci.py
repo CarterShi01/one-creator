@@ -38,7 +38,9 @@ IMAGES = {
     "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "3" * 64,
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "4" * 64,
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "5" * 64,
-    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "6" * 64,
+    "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "6" * 64,
+    "postgres": "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@sha256:" + "7" * 64,
+    "work-automation": "oc.enjoyapier.cloud/contextoctopus/personal/work-automation@sha256:" + "8" * 64,
 }
 MANIFEST_TYPE = "application/vnd.oci.image.index.v1+json"
 
@@ -177,9 +179,9 @@ def main() -> int:
         assert verified["schema"] == PUBLIC_OCI_SCHEMA
         assert verified["ok"] is True
         assert verified["access"] == "anonymous-exact-digest"
-        assert verified["image_count"] == 6
-        assert len(verified["images"]) == 6
-        assert len(registry.requests) == 18
+        assert verified["image_count"] == 8
+        assert len(verified["images"]) == 8
+        assert len(registry.requests) == 24
         assert all("Basic " not in (request.get_header("Authorization") or "") for request in registry.requests)
 
         wrong = AnonymousRegistry()
@@ -211,7 +213,7 @@ def main() -> int:
         )
 
         unsupported = dict(IMAGES)
-        unsupported["openviking"] = "registry.example/openviking@sha256:" + "6" * 64
+        unsupported["kanboard"] = "registry.example/kanboard@sha256:" + "6" * 64
         try:
             publication(root / "unsupported", unsupported)
         except ReleaseHostError as error:

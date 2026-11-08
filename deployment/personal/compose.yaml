@@ -5,6 +5,7 @@ services:
     image: ${CONTEXTOCTOPUS_EDGE_IMAGE:?digest-pinned Personal edge image required}
     environment:
       OC_OFFICIAL_HOME_ORIGIN: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+      OC_OMNIGENT_PUBLIC_ORIGIN: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}
     ports:
       - target: 8080
         published: "8787"
@@ -13,6 +14,7 @@ services:
     depends_on:
       panel: {condition: service_healthy}
       oc-app: {condition: service_healthy}
+      omnigent-server: {condition: service_healthy}
     read_only: true
     volumes:
       - type: tmpfs
@@ -50,7 +52,14 @@ services:
       CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT: ${CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT:?Instance key thumbprint required}
       OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64: ${OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64:?official handoff public key required}
       OC_HOME_ENABLED: "0"
-      OC_OIDC_PROVIDER_ENABLED: "0"
+      OC_OIDC_PROVIDER_ENABLED: "1"
+      OC_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/api/oidc
+      OC_OIDC_IDENTITY_DOMAIN: accounts.one-creator.local
+      OC_OIDC_SIGNING_PRIVATE_KEY_B64: ${OC_OIDC_SIGNING_PRIVATE_KEY_B64:?private OIDC signing key required}
+      OC_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}
+      OC_OMNIGENT_OIDC_CLIENT_ID: contextoctopus-personal
+      OC_OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:?private OIDC client secret required}
+      OC_OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}/auth/callback
     read_only: true
     volumes:
       - type: tmpfs
@@ -65,8 +74,6 @@ services:
       retries: 12
       start_period: 10s
     restart: unless-stopped
-    depends_on:
-      oc-app: {condition: service_healthy}
     networks: [private]
 
   oc-app:
@@ -76,14 +83,16 @@ services:
       OC_RUNTIME_PROFILE: personal
       OC_STORAGE_ROOT: /var/lib/contextoctopus/storage
       OC_TENANT_ID: ${CONTEXTOCTOPUS_INSTANCE_ID:?Instance ID required}
-      OC_CONTENT_PROVIDER: openviking
-      OC_OPENVIKING_URL: http://172.30.0.3:1933
-      OC_OPENVIKING_API_KEY: ${OC_OPENVIKING_API_KEY:?OpenViking service key required}
-      OC_OPENVIKING_ROOT_URI: viking://resources/oc-content
-      OC_OPENVIKING_COORDINATION_DIR: /var/lib/contextoctopus/storage/providers/openviking/coordination
+      OC_CONTENT_PROVIDER: local
+      OC_LOCAL_CONTENT_ROOT: /var/lib/contextoctopus/storage/content
       OC_MESSAGE_RECIPIENT_REF: ${OC_MESSAGE_RECIPIENT_REF:-principal://owner}
       KANBOARD_URL: http://kanboard/jsonrpc.php
       KANBOARD_API_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
+      OC_HANDS_PROVIDER: omnigent
+      OC_OMNIGENT_INTERNAL_URL: http://omnigent-server:8000
+      OC_OMNIGENT_MACHINE_CLIENT_ID: contextoctopus-runtime
+      OC_OMNIGENT_MACHINE_CLIENT_SECRET: ${OC_OMNIGENT_MACHINE_CLIENT_SECRET:?Omnigent machine client secret required}
+      PREFECT_API_URL: http://prefect-server:4200/api
       OC_ACCOUNT_SESSION_SECRET: ${OC_ACCOUNT_SESSION_SECRET:?Account session secret required}
       OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
@@ -101,7 +110,6 @@ services:
       CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
       CONTEXTOCTOPUS_CONFIG_ROOT: /var/lib/contextoctopus/config
       OC_PLAN_ENFORCED: "1"
-      OC_PLAN_AUTO_REFRESH: "1"
     volumes:
       - type: bind
         source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/oc
@@ -122,10 +130,10 @@ services:
     restart: unless-stopped
     depends_on:
       kanboard: {condition: service_healthy}
-      openviking: {condition: service_healthy}
+      omnigent-server: {condition: service_healthy}
+      prefect-server: {condition: service_healthy}
     networks:
-      private:
-        ipv4_address: 172.30.0.4
+      private: {}
 
   kanboard:
     image: ${CONTEXTOCTOPUS_KANBOARD_IMAGE:?digest-pinned Kanboard image required}
@@ -146,37 +154,180 @@ services:
     restart: unless-stopped
     networks: [private]
 
-  openviking:
-    image: ${CONTEXTOCTOPUS_OPENVIKING_IMAGE:?digest-pinned OpenViking image required}
-    command: [--without-bot]
-    user: ${CONTEXTOCTOPUS_RUNTIME_UID:?runtime UID required}:${CONTEXTOCTOPUS_RUNTIME_GID:?runtime GID required}
+  omnigent-postgres:
+    image: ${CONTEXTOCTOPUS_POSTGRES_IMAGE:?digest-pinned PostgreSQL image required}
     environment:
-      HOME: /var/lib/openviking
-      OPENVIKING_CONFIG_FILE: /etc/openviking/ov.conf
-      OPENVIKING_SERVER_HOST: 0.0.0.0
-      OPENVIKING_WITH_BOT: "0"
+      POSTGRES_DB: omnigent
+      POSTGRES_USER: omnigent
+      POSTGRES_PASSWORD: ${OC_OMNIGENT_POSTGRES_PASSWORD:?Omnigent PostgreSQL password required}
     volumes:
       - type: bind
-        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/openviking
-        target: /var/lib/openviking
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/omnigent/postgres
+        target: /var/lib/postgresql/data
         bind: {create_host_path: false}
-      - type: bind
-        source: ${CONTEXTOCTOPUS_CONFIG_ROOT:?owned config root required}/openviking.json
-        target: /etc/openviking/ov.conf
-        read_only: true
-        bind: {create_host_path: false}
-    cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: [CMD, python, -c, "import http.client; c=http.client.HTTPConnection('127.0.0.1',1933,timeout=3); c.request('GET','/ready'); s=c.getresponse().status; c.close(); raise SystemExit(0 if s == 200 else 1)"]
+      test: [CMD-SHELL, pg_isready -U omnigent -d omnigent]
       interval: 10s
       timeout: 5s
       retries: 18
-      start_period: 60s
+      start_period: 15s
     restart: unless-stopped
-    networks:
-      private:
-        ipv4_address: 172.30.0.3
+    networks: [private]
+
+  omnigent-server:
+    image: ${CONTEXTOCTOPUS_OMNIGENT_IMAGE:?digest-pinned Omnigent image required}
+    environment:
+      DATABASE_URL: postgresql+psycopg://omnigent:${OC_OMNIGENT_POSTGRES_PASSWORD:?Omnigent PostgreSQL password required}@omnigent-postgres:5432/omnigent
+      ARTIFACT_DIR: /data/artifacts
+      HOST: 0.0.0.0
+      PORT: "8000"
+      OMNIGENT_NO_UPDATE_CHECK: "1"
+      OMNIGENT_AUTH_ENABLED: "1"
+      OMNIGENT_AUTH_PROVIDER: oidc
+      OMNIGENT_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/api/oidc
+      # Browsers use the public issuer above. Omnigent itself uses this private
+      # backchannel for discovery, token exchange, and JWKS validation so a
+      # loopback-only local install does not point the container at itself.
+      OMNIGENT_OIDC_INTERNAL_BASE_URL: http://panel:8787
+      OMNIGENT_OIDC_CLIENT_ID: contextoctopus-personal
+      OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:?private OIDC client secret required}
+      OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}/auth/callback
+      OMNIGENT_OIDC_COOKIE_SECRET: ${OC_OMNIGENT_OIDC_COOKIE_SECRET:?private Omnigent cookie secret required}
+      OMNIGENT_OIDC_ALLOWED_DOMAINS: accounts.one-creator.local
+      OMNIGENT_OIDC_LOGOUT_REDIRECT_URI: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/cockpit
+      OMNIGENT_OIDC_SESSION_TTL_HOURS: "1"
+      OMNIGENT_MACHINE_CLIENT_ID: contextoctopus-runtime
+      OMNIGENT_MACHINE_CLIENT_SECRET_HASH: ${OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH:?Omnigent machine client digest required}
+      OMNIGENT_MACHINE_SUB: oc-runtime@accounts.one-creator.local
+      OMNIGENT_MACHINE_TOKEN_TTL: "900"
+      # Personal uses the one-account browser handoff and an internal
+      # client-credentials workload. The unauthenticated device-flow start
+      # endpoint is intentionally absent from the base product.
+      OMNIGENT_DEVICE_GRANT_ENABLED: "0"
+      # Omnigent remains an internal component. Its OC Personal profile hides
+      # upstream-only integrations that are outside this product boundary.
+      OMNIGENT_PRODUCT_PROFILE: contextoctopus-personal
+      OMNIGENT_ADMIN_CREDENTIALS_PATH: /data/admin-credentials
+      OMNIGENT_ADMIN_LIST_PATH: /data/admins
+      OMNIGENT_FEATURES: usage_page
+      OC_AGENT_MCP_URL: http://oc-app:8932/mcp
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/omnigent/data
+        target: /data
+        bind: {create_host_path: false}
+    ports:
+      - target: 8000
+        published: "6767"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      omnigent-postgres: {condition: service_healthy}
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+    networks: [private]
+
+  prefect-postgres:
+    image: ${CONTEXTOCTOPUS_POSTGRES_IMAGE:?digest-pinned PostgreSQL image required}
+    environment:
+      POSTGRES_DB: prefect
+      POSTGRES_USER: prefect
+      POSTGRES_PASSWORD: ${OC_PREFECT_POSTGRES_PASSWORD:?Prefect PostgreSQL password required}
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/prefect/postgres
+        target: /var/lib/postgresql/data
+        bind: {create_host_path: false}
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U prefect -d prefect]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 15s
+    restart: unless-stopped
+    networks: [private]
+
+  prefect-server:
+    image: ${CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE:?digest-pinned automation image required}
+    entrypoint: [prefect]
+    command: [server, start, --host, 0.0.0.0]
+    environment:
+      HOME: /var/lib/contextoctopus/prefect
+      PREFECT_HOME: /var/lib/contextoctopus/prefect
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://prefect:${OC_PREFECT_POSTGRES_PASSWORD:?Prefect PostgreSQL password required}@prefect-postgres:5432/prefect
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/prefect/server
+        target: /var/lib/contextoctopus/prefect
+        bind: {create_host_path: false}
+    depends_on:
+      prefect-postgres: {condition: service_healthy}
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+    networks: [private]
+
+  work-automation:
+    image: ${CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE:?digest-pinned automation image required}
+    entrypoint: [python]
+    command: [-m, automation.prefect_flows, serve]
+    user: ${CONTEXTOCTOPUS_RUNTIME_UID:?runtime UID required}:${CONTEXTOCTOPUS_RUNTIME_GID:?runtime GID required}
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: /one-creator
+      OC_STORAGE_ROOT: /var/lib/contextoctopus/storage
+      OC_CONTENT_PROVIDER: local
+      OC_LOCAL_CONTENT_ROOT: /var/lib/contextoctopus/storage/content
+      OC_MESSAGE_RECIPIENT_REF: ${OC_MESSAGE_RECIPIENT_REF:-principal://owner}
+      KANBOARD_URL: http://kanboard/jsonrpc.php
+      KANBOARD_API_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
+      OC_HANDS_PROVIDER: omnigent
+      OC_OMNIGENT_INTERNAL_URL: http://omnigent-server:8000
+      OC_OMNIGENT_MACHINE_CLIENT_ID: contextoctopus-runtime
+      OC_OMNIGENT_MACHINE_CLIENT_SECRET: ${OC_OMNIGENT_MACHINE_CLIENT_SECRET:?Omnigent machine client secret required}
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_HOME: /var/lib/contextoctopus/prefect-client
+      PREFECT_RESULTS_LOCAL_STORAGE_PATH: /var/lib/contextoctopus/prefect-client/results
+      OC_AUTOMATION_CONCURRENCY: "4"
+    volumes:
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/oc
+        target: /var/lib/contextoctopus/storage
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/prefect/worker
+        target: /var/lib/contextoctopus/prefect-client
+        bind: {create_host_path: false}
+    depends_on:
+      kanboard: {condition: service_healthy}
+      omnigent-server: {condition: service_healthy}
+      prefect-server: {condition: service_healthy}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, python, -m, automation.health]
+      interval: 60s
+      timeout: 45s
+      retries: 8
+      start_period: 45s
+    restart: on-failure:5
+    stop_grace_period: 45s
+    networks: [private]
 
 networks:
   private:

@@ -110,7 +110,7 @@ def check_contract(root: Path) -> dict:
     rules = policy()
     compose = yaml.safe_load((root / "deployment/personal/compose.yaml").read_text())
     if set(compose["services"]) != set(rules["services"]):
-        raise ProductBoundaryError("product must deploy exactly five services")
+        raise ProductBoundaryError("product service set differs from the reviewed Personal profile")
     for payload in ["oc-app", "installer"]:
         source = (root / f"deployment/personal/{payload}.Dockerfile").read_text()
         if f"--payload {payload} --destination /product" not in source:

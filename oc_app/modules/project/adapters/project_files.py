@@ -1,4 +1,4 @@
-"""Atomic Project Resource file operations over the shared OpenViking store."""
+"""Atomic Project Resource file operations over the selected content store."""
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -7,8 +7,9 @@ import json
 import mimetypes
 import re
 import uuid
+from typing import Any
 
-from storage import OpenVikingStore, FileConflict, FileTooLarge, UnsafePath, normalize_relative_path
+from storage import FileConflict, FileTooLarge, UnsafePath, normalize_relative_path
 from storage.api import validate_scope_value
 
 
@@ -39,8 +40,8 @@ class ProjectResourceAuditError(ProjectResourceError):
     committed = True
 
 
-class OpenVikingProjectFilesFactory:
-    def __init__(self, store: OpenVikingStore, audit=None,
+class ProjectFilesFactory:
+    def __init__(self, store: Any, audit=None,
                  quota_bytes: int = 10 * 1024**3):
         if store.prefix:
             raise ValueError("Project Resources require the shared root Store")
@@ -49,14 +50,14 @@ class OpenVikingProjectFilesFactory:
             raise ValueError("quota_bytes must be a positive integer")
         self.audit, self.quota_bytes = audit, quota_bytes
 
-    def for_project(self, principal: str, project: str) -> "OpenVikingProjectFiles":
-        return OpenVikingProjectFiles(self, principal, project)
+    def for_project(self, principal: str, project: str) -> "ProjectFiles":
+        return ProjectFiles(self, principal, project)
 
 
-class OpenVikingProjectFiles:
+class ProjectFiles:
     """A Project tree bound to the authenticated actor performing mutations."""
 
-    def __init__(self, factory: OpenVikingProjectFilesFactory, principal: str, project: str):
+    def __init__(self, factory: ProjectFilesFactory, principal: str, project: str):
         self.principal = validate_scope_value("principal", principal)
         self.project = validate_scope_value("project", project)
         self.store = factory.store
@@ -185,7 +186,12 @@ class OpenVikingProjectFiles:
                 hits.append(dict(ref=self._ref(relative), path=relative,
                                  name=relative.rsplit("/", 1)[-1],
                                  snippet=row["abstract"], score=row["score"]))
-        return dict(query=query.strip(), mode="semantic", hits=hits, count=len(hits))
+        return dict(
+            query=query.strip(),
+            mode=getattr(self.store, "search_mode", "semantic"),
+            hits=hits,
+            count=len(hits),
+        )
 
     def _usage(self):
         total = 0
@@ -333,10 +339,10 @@ class OpenVikingProjectFiles:
         return result
 
 
-class OpenVikingProjectContextFiles:
+class ProjectContextFiles:
     """ContextTree file capability scoped to one Project collection."""
 
-    def __init__(self, project_files: OpenVikingProjectFiles, prefix: str):
+    def __init__(self, project_files: ProjectFiles, prefix: str):
         self._project_files, self._prefix = project_files, _visible(prefix)
         self._files = project_files.files.scope(self._prefix)
 
@@ -404,8 +410,8 @@ class OpenVikingProjectContextFiles:
 
 
 __all__ = [
-    "OpenVikingProjectContextFiles", "OpenVikingProjectFiles",
-    "OpenVikingProjectFilesFactory", "ProjectResourceAuditError",
+    "ProjectContextFiles", "ProjectFiles", "ProjectFilesFactory",
+    "ProjectResourceAuditError",
     "ProjectResourceConflict", "ProjectResourceError", "ProjectResourceLimit",
     "ProjectResourceTypeError",
 ]

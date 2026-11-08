@@ -182,16 +182,16 @@ def validate_compose_model(
             raise InstallError("compose-network-must-be-instance-owned")
     if document.get("volumes") or document.get("configs") or document.get("secrets"):
         raise InstallError("compose-top-level-storage-must-use-instance-binds")
-    if not (
-        len(published_ports) == 1
-        and next(iter(published_ports))[0] in {"127.0.0.1", "::1"}
-        and next(iter(published_ports))[1] == 8787
-    ):
-        raise InstallError("compose-must-expose-one-loopback-product-edge")
+    expected_loopback_ports = {("127.0.0.1", 8787), ("127.0.0.1", 6767)}
+    if published_ports != expected_loopback_ports:
+        raise InstallError("compose-must-expose-only-loopback-product-surfaces")
     return {
         "service_count": len(services),
         "image_count": len(actual_images),
-        "published_edge_count": len(published_ports),
+        "published_edge_count": sum(port == 8787 for _host, port in published_ports),
+        "published_workbench_count": sum(
+            port == 6767 for _host, port in published_ports
+        ),
         "owned_bind_roots": [str(config_root), str(data_root)],
         "ok": True,
     }
@@ -280,21 +280,6 @@ def _install_owned(
                     (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
                      "-m", "deployment.personal_owner_bootstrap"),
                 ),
-                (
-                    "content-provider",
-                    (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180", "openviking"),
-                ),
-                (
-                    "content-account",
-                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
-                     "-m", "deployment.openviking_bootstrap"),
-                ),
-                (
-                    "content-binding",
-                    (*prefix, "run", "--rm", "--no-deps", "--entrypoint", "python", "oc-app",
-                     "-m", "storage.providers.openviking.operations", "migrate",
-                     "--storage-root", "/var/lib/contextoctopus/storage", "--mode", "fresh"),
-                ),
             )
             for phase, command in commands:
                 result = _invoke(
@@ -306,14 +291,6 @@ def _install_owned(
                 if result.returncode != 0:
                     raise InstallError(f"personal-{phase}-failed")
                 initialization["phases"].append({"id": phase, "ok": True})
-                if phase == "content-account":
-                    environment.update(load_personal_runtime_environment(placement.instance_root))
-                    write_environment(
-                        environment_file,
-                        environment,
-                        replace=True,
-                        apply=True,
-                    )
         up = _invoke(
             runner,
             (*prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),

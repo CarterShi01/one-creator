@@ -8,7 +8,7 @@ import tempfile
 
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.project_files import (
-    OpenVikingProjectFilesFactory,
+    ProjectFilesFactory,
     ProjectResourceAuditError,
     ProjectResourceConflict,
     ProjectResourceLimit,
@@ -62,7 +62,7 @@ def main() -> int:
         )
 
         events: list[dict] = []
-        file_factory = OpenVikingProjectFilesFactory(content.store, audit=events.append)
+        file_factory = ProjectFilesFactory(content.store, audit=events.append)
         files = file_factory.for_project("founder", "demo")
         files.mkdir("resources/files")
         created = files.write("resources/files/a.bin", b"\x00\xff\r\ncontent")
@@ -98,7 +98,7 @@ def main() -> int:
         else:
             raise AssertionError("trash receipt crossed its Project boundary")
 
-        limited = OpenVikingProjectFilesFactory(
+        limited = ProjectFilesFactory(
             content.store, quota_bytes=7,
         ).for_project("founder", "quota")
         first_limited = limited.write("resources/a", b"1234")
@@ -113,7 +113,7 @@ def main() -> int:
         def broken_audit(_event):
             raise RuntimeError("audit unavailable")
 
-        audited = OpenVikingProjectFilesFactory(
+        audited = ProjectFilesFactory(
             content.store, audit=broken_audit,
         ).for_project("founder", "audit")
         try:

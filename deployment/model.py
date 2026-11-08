@@ -121,7 +121,7 @@ def build_plan(target: str, instance_root: Path) -> DeploymentPlan:
         "architectures": ("amd64", "arm64"),
         "cpu": Requirement(2, 4, "logical-cores"),
         "memory": Requirement(5, 16, "GiB"),
-        "disk": Requirement(20, 40, "GiB-free"),
+        "disk": Requirement(5, 20, "GiB-free"),
     }
     if target == "local":
         return DeploymentPlan(

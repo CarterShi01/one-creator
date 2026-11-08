@@ -1,9 +1,11 @@
-"""Project-owned notes/resources; text mechanics remain in ContextTree."""
+"""Project-owned notes/resources over the selected content provider."""
 
-from storage import OpenVikingStore, UnsafePath, normalize_relative_path
+from typing import Any
+
+from storage import UnsafePath, normalize_relative_path
 from storage.api import validate_scope_value
 from .project_files import (
-    OpenVikingProjectContextFiles, OpenVikingProjectFilesFactory,
+    ProjectContextFiles, ProjectFilesFactory,
 )
 from oc_app.platform.context_storage import ContextTree
 
@@ -32,14 +34,14 @@ class _ProjectTree(ContextTree):
         return relative
 
 
-class OpenVikingProjectContextStorage:
+class ContentProjectContextStorage:
     """Cold, root-Store injection; authorization belongs to ProjectContextStorage."""
 
-    def __init__(self, store: OpenVikingStore) -> None:
+    def __init__(self, store: Any) -> None:
         if store.prefix:
             raise ValueError("Project context requires the shared root Store")
         self.store = store
-        self._files = OpenVikingProjectFilesFactory(store)
+        self._files = ProjectFilesFactory(store)
 
     def project_context(self, principal: str, project: str, collection: str) -> ContextTree:
         validate_scope_value("principal", principal)
@@ -51,8 +53,8 @@ class OpenVikingProjectContextStorage:
         project_files = self._files.for_project(principal, slug)
         return _ProjectTree(
             None, ref_prefix=f"project://{slug}/context/{collection}",
-            files=OpenVikingProjectContextFiles(project_files, prefix),
+            files=ProjectContextFiles(project_files, prefix),
         )
 
 
-__all__ = ["OpenVikingProjectContextStorage"]
+__all__ = ["ContentProjectContextStorage"]

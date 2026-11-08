@@ -31,7 +31,7 @@ from hands.providers.omnigent.provider import (  # noqa: E402
 
 
 IMAGE = (
-    "ghcr.io/omnigent-ai/omnigent-server:v0.14.0@"
+    "oc.enjoyapier.cloud/contextoctopus/mirror/omnigent-server@"
     "sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f"
 )
 LOCKED_SHORT = "fc89a3ba"

@@ -90,7 +90,7 @@ def _verify_contract_shape(document: dict[str, Any]) -> None:
     if secrets != {
         "baked": False,
         "cloud_api_token_persisted": False,
-        "model_key_transport": "hidden-terminal-to-private-instance-only",
+        "model_configuration_required": False,
     }:
         raise ContractError("image secret boundary is invalid")
     gates = document["publication_gates"]

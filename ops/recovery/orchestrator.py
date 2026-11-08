@@ -29,30 +29,9 @@ TRUSTED = {
     'storage/providers/kanboard/recovery.json': ('kanboard-owned', 'automation/work'),
     'oc_app/modules/notebook/operations/recovery.json':
         ('notebook-tree', 'oc-app/notebook/silverbullet'),
-    'storage/providers/openviking/recovery.json': ('openviking-content', 'openviking'),
 }
 OWNER_CLI = ROOT / 'storage/storage-ops/backup_oc_owned.py'
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
-
-
-def load_openviking_sources(path):
-    # Lazy, static import: cold plan never imports the provider or opens its
-    # source declaration. This loader must validate shape only, not live paths,
-    # endpoint credentials or connectivity (including after source loss).
-    from storage.providers.openviking.recovery import load_sources as provider_load_sources
-    return provider_load_sources(path)
-
-
-def load_openviking_destination(path):
-    # Private shape-only declaration: never open the referenced API key or probe
-    # the destination. Lazy imports also allow cold planning without the provider.
-    from storage.providers.openviking.recovery import load_destination
-    return load_destination(path)
-
-
-def openviking_destination_challenge(sources, manifest_sha256, destination):
-    from storage.providers.openviking.recovery import destination_challenge
-    return destination_challenge(sources, manifest_sha256, destination)
 
 
 # Reviewed code owns BOTH executable and loader selection. Neither configs nor
@@ -62,14 +41,11 @@ HANDLERS = {
     'oc-owned': (OWNER_CLI, lambda path: load_sources(path)),
     'kanboard-owned': (OWNER_CLI, lambda path: load_sources(path)),
     'notebook-tree': (OWNER_CLI, lambda path: load_sources(path)),
-    'openviking-content': (ROOT / 'storage/providers/openviking/recovery.py',
-                          load_openviking_sources),
 }
 OWNER_IDENTITIES = {
     'oc-owned': ('oc-owned', 'storage'),
     'kanboard-owned': ('kanboard-owned', 'storage/providers/kanboard'),
     'notebook-tree': ('notebook-dr', 'oc_app/modules/notebook'),
-    'openviking-content': ('openviking-content', 'storage/providers/openviking'),
 }
 
 
@@ -358,11 +334,6 @@ def owner(commands, action, settings, bundle, *, manifest=None, target=None):
         argv += ['--target', str(bundle), '--apply', '--source-stopped']
     if action == 'restore':
         argv += ['--target', str(target), '--apply']
-        if settings.get('_restore_destination') is not None:
-            if settings.get('_trusted_handler') != 'openviking-content':
-                raise RecoveryError('destination-requires-openviking-restore')
-            argv += ['--restore-destination', str(settings['_restore_destination']),
-                     '--approve-destination', settings['_destination_approval']]
     try:
         result = json.loads(commands.run(argv))
     except (ValueError, UnicodeError):
@@ -386,12 +357,6 @@ def resources(settings, recipe, state):
     sources = sources_loader(settings['sources'])
     if state == root or state.is_relative_to(root) or root.is_relative_to(state):
         raise RecoveryError('state-source-overlap')
-    if recipe['handler'] == 'openviking-content':
-        # Remote content is NOT a local tree resource. The owner backup checks
-        # root/providers/openviking/coordination and holds its shared FileStore
-        # lock itself. Taking that lock here would deadlock the subprocess.
-        # Ops still holds its job lock and the isolated restore-parent lock.
-        return [], sources
     if recipe['handler'] == 'notebook-tree' and any(r['kind'] != 'tree' for r in sources['resources']):
         raise RecoveryError('notebook-tree-only')
     locks = []
@@ -423,7 +388,7 @@ def private_work(state):
 def execute(config, selected=(), *, action='run', run_id=None, target=None,
             apply=False, source_stopped=False, approved_window=False,
             approve_compatibility=None, verification_level='remote-payload',
-            restore_destination=None, approve_destination=None):
+            ):
     if action not in ('run', 'verify', 'restore'):
         raise RecoveryError('invalid-action')
     if verification_level not in ('remote-payload', 'decrypted-owner-verify'):
@@ -431,17 +396,7 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
     if approve_compatibility and (action != 'restore' or not apply or not approved_window
                                   or not re.fullmatch(r'[0-9a-f]{64}', approve_compatibility)):
         raise RecoveryError('compatibility-requires-approved-restore')
-    relocating = restore_destination is not None or approve_destination is not None
-    if relocating and (action != 'restore' or not apply or not approved_window
-                       or restore_destination is None):
-        raise RecoveryError('destination-requires-approved-restore')
-    if relocating and (len(selected) != 1 or selected[0] != 'openviking-content'):
-        raise RecoveryError('destination-requires-openviking-restore')
     declaration = plan(config, selected)
-    if relocating and (len(declaration['jobs']) != 1
-                       or declaration['jobs'][0].get('job_id') != 'openviking-content'
-                       or declaration['jobs'][0].get('handler') != 'openviking-content'):
-        raise RecoveryError('destination-requires-openviking-restore')
     if action in ('run', 'restore') and not (apply and approved_window):
         raise RecoveryError('apply-and-approved-window-required')
     if action == 'run' and not source_stopped:
@@ -514,10 +469,6 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                 frozen_sources.chmod(0o600)
                 owner_settings = {**settings, 'sources': str(frozen_sources),
                                   '_trusted_handler': recipe['handler']}
-                # Internal relocation selectors can only originate below, even
-                # for direct API callers that did not go through load_config().
-                owner_settings.pop('_restore_destination', None)
-                owner_settings.pop('_destination_approval', None)
                 if action != 'run':
                     stage = 'identity'
                     old = previous_job(previous, job_id, current_identity, approval=approve_compatibility)
@@ -526,27 +477,6 @@ def execute(config, selected=(), *, action='run', run_id=None, target=None,
                                capture_run_id=old['capture_run_id'], exported=True, published=True)
                     if approve_compatibility:
                         row['compatibility_approval_sha256'] = approve_compatibility
-                    if relocating:
-                        # Validate the old immutable sources/publication FIRST.
-                        # Relocation is independent of compatibility approval and
-                        # uses precisely the challenge enforced by the owner.
-                        stage = 'destination-approval'
-                        destination = load_openviking_destination(restore_destination)
-                        challenge = openviking_destination_challenge(
-                            sources, evidence['manifest_sha256'], destination)
-                        row['restore_destination_sha256'] = fingerprint(destination)
-                        if approve_destination != challenge:
-                            error = RecoveryError('destination-approval-required')
-                            error.destination_approval_sha256 = challenge
-                            raise error
-                        # Freeze the validated object, never forward the mutable
-                        # operator path or rewrite the original source identity.
-                        with DirectoryBoundary(work).open_dir() as fd:
-                            atomic_replace_at(fd, 'destination.json',
-                                              json.dumps(destination).encode(), mode=0o600)
-                        owner_settings['_restore_destination'] = str(work / 'destination.json')
-                        owner_settings['_destination_approval'] = challenge
-                        row['destination_approval_sha256'] = challenge
                 if pin is not None:
                     stage = 'ssh-preflight'
                     prepare_ssh(commands, config, pub, pin)

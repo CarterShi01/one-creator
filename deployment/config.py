@@ -26,22 +26,30 @@ RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_INSTANCE_ROOT",
     "CONTEXTOCTOPUS_KANBOARD_IMAGE",
     "CONTEXTOCTOPUS_OC_APP_IMAGE",
-    "CONTEXTOCTOPUS_OPENVIKING_IMAGE",
+    "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
     "CONTEXTOCTOPUS_PANEL_IMAGE",
+    "CONTEXTOCTOPUS_POSTGRES_IMAGE",
     "CONTEXTOCTOPUS_RUNTIME_GID",
     "CONTEXTOCTOPUS_RUNTIME_UID",
+    "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
-    "OC_OPENVIKING_ACCOUNT_SEED",
-    "OC_OPENVIKING_API_KEY",
-    "OC_OPENVIKING_ROOT_API_KEY",
+    "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
+    "OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH",
+    "OC_OMNIGENT_OIDC_CLIENT_SECRET",
+    "OC_OMNIGENT_OIDC_COOKIE_SECRET",
+    "OC_OMNIGENT_POSTGRES_PASSWORD",
+    "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
     "OC_PLAN_ENFORCED",
-    "OC_PLAN_AUTO_REFRESH",
+    "OC_PREFECT_POSTGRES_PASSWORD",
 })
 _DENIED_PREFIXES = ("COMPOSE_", "DOCKER_")
 _MAX_CONFIG_BYTES = 1024 * 1024
-PERSONAL_IMAGE_NAMES = frozenset({"edge", "panel", "oc-app", "kanboard", "openviking"})
+PERSONAL_IMAGE_NAMES = frozenset({
+    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "work-automation",
+})
 
 
 class ConfigError(ValueError):
@@ -115,7 +123,6 @@ def runtime_owned_environment(
         "CONTEXTOCTOPUS_RUNTIME_GID": str(os.getegid()),
         "CONTEXTOCTOPUS_RUNTIME_UID": str(os.geteuid()),
         "OC_PLAN_ENFORCED": "1",
-        "OC_PLAN_AUTO_REFRESH": "1",
     }
 
 
@@ -125,8 +132,10 @@ def release_owned_environment(release: Release) -> dict[str, str]:
         "edge": "CONTEXTOCTOPUS_EDGE_IMAGE",
         "kanboard": "CONTEXTOCTOPUS_KANBOARD_IMAGE",
         "oc-app": "CONTEXTOCTOPUS_OC_APP_IMAGE",
-        "openviking": "CONTEXTOCTOPUS_OPENVIKING_IMAGE",
+        "omnigent": "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
         "panel": "CONTEXTOCTOPUS_PANEL_IMAGE",
+        "postgres": "CONTEXTOCTOPUS_POSTGRES_IMAGE",
+        "work-automation": "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
     }
     return {
         names[image["name"]]: image["reference"]
@@ -136,14 +145,10 @@ def release_owned_environment(release: Release) -> dict[str, str]:
 
 
 def is_full_personal_release(release: Release) -> bool:
-    """Identify the closed five-service Personal release contract."""
+    """Identify the closed nine-service Personal release contract."""
     return (
         {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
-        and set(release.recovery_owners) == {
-            "oc-owned",
-            "kanboard-owned",
-            "openviking-content",
-        }
+        and set(release.recovery_owners) == {"personal-instance"}
     )
 
 

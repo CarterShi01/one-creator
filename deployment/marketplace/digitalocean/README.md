@@ -33,14 +33,14 @@ a guest provisioner. Hermes, Prefect and Omnigent Server are not host packages.
 4. Certbot obtains a short-lived certificate for the Droplet's public IP on
    port 80. Root copies only the certificate and key into a `root:caddy` `0750`
    directory with `0640` files.
-5. The existing installer prompts for the model credential in the terminal,
-   starts the loopback-only Personal release, and persists that credential only
-   in the private Instance.
+5. The existing installer starts the loopback-only Personal release with the
+   owned local content provider; base setup asks for no model or vector
+   credential.
 6. Caddy runs as `caddy`, binds only public 443, and exposes its admin API only
    through `/run/contextoctopus-caddy/admin.sock`. A public CA-verified health
    observation must match the prepared leaf certificate.
 7. Existing Account pairing and `finish-setup` complete the sole WorkOS owner
-   handoff. The official Home receives neither the model key nor work data.
+   handoff. The official Home receives no work data or private service secret.
 
 The twice-daily Certbot timer runs as root because standalone HTTP validation
 and private-key handling require it. Its deploy hook validates the new IP leaf,

@@ -11,11 +11,8 @@
       "required": [
         "OC_APP_ALLOWED_HOSTS",
         "OC_COOKIE_SECURE",
-        "OC_EMBEDDING_API_BASE",
-        "OC_EMBEDDING_API_KEY",
-        "OC_EMBEDDING_DIMENSION",
-        "OC_EMBEDDING_MODEL",
         "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64",
+        "OC_OMNIGENT_PUBLIC_ORIGIN",
         "OC_OFFICIAL_HOME_ORIGIN",
         "OC_PRIVATE_PUBLIC_ORIGIN"
       ],
@@ -23,10 +20,6 @@
         "OC_APP_ALLOWED_HOSTS": {"type": "string", "minLength": 1, "maxLength": 2048},
         "OC_APP_ALLOWED_ORIGINS": {"type": "string", "maxLength": 2048},
         "OC_COOKIE_SECURE": {"enum": ["0", "1"]},
-        "OC_EMBEDDING_API_BASE": {"type": "string", "minLength": 1, "maxLength": 2048},
-        "OC_EMBEDDING_API_KEY": {"type": "string", "minLength": 1, "maxLength": 4096},
-        "OC_EMBEDDING_DIMENSION": {"type": "string", "pattern": "^[0-9]{1,5}$"},
-        "OC_EMBEDDING_MODEL": {"type": "string", "minLength": 1, "maxLength": 256},
         "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64": {
           "type": "string",
           "minLength": 80,
@@ -35,6 +28,7 @@
         },
         "OC_IDENTITY_ISSUER": {"type": "string", "minLength": 1, "maxLength": 2048},
         "OC_MESSAGE_RECIPIENT_REF": {"type": "string", "minLength": 1, "maxLength": 512},
+        "OC_OMNIGENT_PUBLIC_ORIGIN": {"type": "string", "minLength": 1, "maxLength": 2048},
         "OC_OFFICIAL_HOME_ORIGIN": {"type": "string", "minLength": 1, "maxLength": 2048},
         "OC_PRIVATE_PUBLIC_ORIGIN": {"type": "string", "minLength": 1, "maxLength": 2048}
       }

@@ -1,6 +1,6 @@
 """Project adapters, loaded lazily so declaration reads need no Storage."""
 
-__all__ = ["ObjectDbKnowledgePromotionRepository", "ObjectDbProjectBindingRepository", "ObjectDbProjectRepository", "ObjectDbProjectWorkspaceRepository", "OpenVikingProjectResourceRepository", "OpenVikingProjectResourceSearch", "OpenVikingTaskContextStorage", "ProjectDocumentNotFound", "ProjectDocuments", "ProjectNotFoundError", "ProjectResources"]
+__all__ = ["ContentProjectContextStorage", "ContentTaskContextStorage", "ObjectDbKnowledgePromotionRepository", "ObjectDbProjectBindingRepository", "ObjectDbProjectRepository", "ObjectDbProjectWorkspaceRepository", "ProjectDocumentNotFound", "ProjectDocuments", "ProjectNotFoundError", "ProjectResourceSearch", "ProjectResources"]
 
 
 def __getattr__(name: str):
@@ -22,15 +22,13 @@ def __getattr__(name: str):
     if name == "ProjectResources":
         from .resources import ProjectResources
         return ProjectResources
-    if name == "OpenVikingProjectResourceSearch":
-        from .resource_search import OpenVikingProjectResourceSearch
-        return OpenVikingProjectResourceSearch
-    if name in {"OpenVikingProjectResourceRepository", "OpenVikingTaskContextStorage"}:
-        from .openviking_resources import (
-            OpenVikingProjectResourceRepository, OpenVikingTaskContextStorage,
-        )
-        return {
-            "OpenVikingProjectResourceRepository": OpenVikingProjectResourceRepository,
-            "OpenVikingTaskContextStorage": OpenVikingTaskContextStorage,
-        }[name]
+    if name == "ProjectResourceSearch":
+        from .resource_search import ProjectResourceSearch
+        return ProjectResourceSearch
+    if name == "ContentTaskContextStorage":
+        from .task_context_storage import ContentTaskContextStorage
+        return ContentTaskContextStorage
+    if name == "ContentProjectContextStorage":
+        from .content_storage import ContentProjectContextStorage
+        return ContentProjectContextStorage
     raise AttributeError(name)

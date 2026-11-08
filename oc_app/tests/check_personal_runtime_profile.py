@@ -50,7 +50,11 @@ def main() -> int:
             assert machines["machines"][0]["ref"] == "machine://personal-instance"
             assert {
                 row["name"] for row in services.operations_declarations.deployed_units()
-            } == {"product-edge", "oc-app", "kanboard", "openviking"}
+            } == {
+                "product-edge", "panel", "oc-app", "kanboard",
+                "omnigent-postgres", "omnigent-server",
+                "prefect-postgres", "prefect-server", "work-automation",
+            }
             assert services.operations_declarations.validation_errors() == []
             assert services.operations_declarations.findings() == []
             assert services.hands_provider.capabilities().availability == "disabled"

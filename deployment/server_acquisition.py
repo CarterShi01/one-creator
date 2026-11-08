@@ -43,7 +43,7 @@ for command in curl sha256sum stat mktemp docker; do need "$command"; done
 operation="${1:-install}"
 if (( $# )); then shift; fi
 case "$operation" in
-  install|connection|status|finish-setup|doctor|diagnostics|ingress-plan|backup|restore|restore-cutover|update|rollback) ;;
+  install|connection|status|finish-setup|doctor|diagnostics|ingress-plan|backup|restore|update|rollback) ;;
   *) die "Unknown operation. Use install, connection, status or finish-setup." ;;
 esac
 instance_root=/opt/contextoctopus
@@ -57,7 +57,7 @@ for ((index = 0; index < ${#arguments[@]}; index++)); do
   esac
 done
 if [[ "$operation" == install ]]; then
-  [[ -r /dev/tty && -w /dev/tty ]] || die "An interactive SSH terminal is required. For unattended setup, use the verified installer with --model-config."
+  [[ -r /dev/tty && -w /dev/tty ]] || die "An interactive SSH terminal is required. For unattended setup, use the verified installer with --config."
   if ! { true </dev/tty; } 2>/dev/null; then die "No controlling terminal. Run this command in an interactive SSH session."; fi
   printf '%s\n' 'OC center · Linux · @@VERSION@@' \
     'Requires local Docker/Compose and your own HTTPS edge -> 127.0.0.1:8787.' \
@@ -96,7 +96,7 @@ printf 'Maintenance: bash %q connection --target existing-server --instance-root
 if [[ "$operation" == install ]]; then
   exec bash "$installer" install --target existing-server \
     --release-url '@@RELEASE_URL@@' --official-home '@@OFFICIAL_ORIGIN@@' \
-    --terminal-setup --no-open-browser --apply "$@" </dev/tty
+    --no-open-browser --apply "$@" </dev/tty
 fi
 exec bash "$installer" "$operation" --target existing-server "$@"
 '''

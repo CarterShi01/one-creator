@@ -57,7 +57,7 @@ if set(document) != {"schema", "official_home", "image_version", "source_revisio
 if document["schema"] != "contextoctopus.digitalocean-image-config/1":
     raise SystemExit("Marketplace image configuration schema is invalid")
 plan = first_login_plan(official_home=document["official_home"])
-if plan["official_home_receives_model_key"] or plan["actions_applied"]:
+if plan["model_configuration_required"] or plan["actions_applied"]:
     raise SystemExit("Marketplace first-login plan violated its trust boundary")
 PY
 

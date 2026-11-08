@@ -1,6 +1,26 @@
-FROM python:3.12-slim
+ARG PYTHON_IMAGE=python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
+ARG UV_IMAGE=oc.enjoyapier.cloud/contextoctopus/mirror/uv@sha256:4de5495181a281bc744845b9579acf7b221d6791f99bcc211b9ec13f417c2853
+FROM ${UV_IMAGE} AS uv
+FROM ${PYTHON_IMAGE} AS product-source
 
-COPY --from=ghcr.io/astral-sh/uv:0.8.13 /uv /usr/local/bin/uv
+ARG CONTEXTURE_SOURCE=vendor/contexture/contexture
+WORKDIR /selector
+COPY deployment/product_sources.py deployment/product-source-manifest.json ./
+RUN --mount=type=bind,source=.,target=/src,readonly \
+    python product_sources.py \
+      --root /src \
+      --payload oc-app \
+      --destination /product \
+      --contexture-source /src/${CONTEXTURE_SOURCE}
+
+FROM ${PYTHON_IMAGE}
+
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.title="ContextOctopus Personal Automation" \
+      org.opencontainers.image.description="Private Prefect server and OC automation worker" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}"
+COPY --from=uv /uv /usr/local/bin/uv
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates git \
   && rm -rf /var/lib/apt/lists/* \
@@ -14,16 +34,10 @@ RUN apt-get update \
        mcp==2.1.1 \
        mcp-types==2.1.1 \
        pydantic==2.13.4 \
+       rfc8785==0.1.4 \
        'pywebpush>=2.5,<3' \
       PyYAML==6.0.3 \
       'jsonschema>=4.18,<5'
 
 WORKDIR /one-creator
-COPY automation /one-creator/automation
-COPY oc_app /one-creator/oc_app
-COPY hands /one-creator/hands
-COPY storage /one-creator/storage
-COPY substrate /one-creator/substrate
-# Reuse Omnigent's official auth_tokens.json locking and refresh protocol;
-# the workload adapter does not maintain a second OAuth implementation.
-COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent
+COPY --from=product-source /product/ /one-creator/

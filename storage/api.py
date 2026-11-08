@@ -18,10 +18,7 @@ from .runtime import StorageRuntime
 from .files import (FileStore, FileConflict, FileTooLarge, FileDurabilityError,
                     FileLockOrderError, FileLockUnavailable)
 from .adapters.filesystem import DirectoryBoundary, UnsafePath, normalize_relative_path
-from .providers.openviking import OpenVikingConfig, OpenVikingStore
-from .providers.openviking.errors import (
-    OpenVikingError, OpenVikingNotReady, OpenVikingUnknownOutcome,
-)
+from .providers.local import LocalContentConfig, LocalContentStore
 
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -248,3 +245,12 @@ def describe(store_id: str) -> dict[str, Any]:
 
 def inventory() -> list[dict[str, Any]]:
     return catalog().inventory()
+
+
+def content_store_from_env(environ=None):
+    """Build the model-free content store shipped by Personal."""
+    env = os.environ if environ is None else environ
+    provider = env.get("OC_CONTENT_PROVIDER", "local")
+    if provider != "local":
+        raise ValueError("ContextOctopus Personal includes only OC_CONTENT_PROVIDER=local")
+    return LocalContentStore(LocalContentConfig.from_env(env))

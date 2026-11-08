@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
 from urllib.parse import quote
 
-from storage import OpenVikingStore
 from storage.api import validate_scope_value
 from oc_app.platform.context_storage import ContextTree
 
 
-class OpenVikingProjectResourceSearch:
-    def __init__(self, store: OpenVikingStore) -> None:
+class ProjectResourceSearch:
+    def __init__(self, store: Any) -> None:
         if store.prefix:
             raise ValueError("Project Resource search requires the shared root Store")
         self.store = store
@@ -74,4 +74,4 @@ class OpenVikingProjectResourceSearch:
         return result
 
 
-__all__ = ["OpenVikingProjectResourceSearch"]
+__all__ = ["ProjectResourceSearch"]

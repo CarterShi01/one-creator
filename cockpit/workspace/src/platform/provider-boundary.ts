@@ -29,8 +29,8 @@ export function providerSessionUrl(origin: string, raw: unknown): string {
 }
 
 export function providerSsoEnabled(): boolean { return import.meta.env.VITE_OMNIGENT_SSO_ENABLED === "1"; }
-export function providerSsoReady(principalId: string, providerOrigin: string, now = Date.now()): boolean {
-  if (!providerSsoEnabled()) return true;
+export function providerSsoReady(principalId: string, providerOrigin: string, now = Date.now(), enabled = providerSsoEnabled()): boolean {
+  if (!enabled) return true;
   return handoffMatches(storageRead(READY_KEY), principalId, providerOrigin, now);
 }
 export function beginProviderSso(principalId: string, providerOrigin: string): boolean {
@@ -53,12 +53,11 @@ export function resumeProviderOidcAuthorization(): boolean {
   location.replace(target); return true;
 }
 export function completeProviderSsoReturn(): boolean {
-  if (!providerSsoEnabled()) return false;
   const current = new URL(location.href);
   if (current.searchParams.get("omnigent_auth") !== "complete") return false;
   const pending = readProviderHandoff(storageRead(RETURN_KEY), Date.now(), HANDOFF_TTL_MS);
   storageRemove(RETURN_KEY);
-  const providerOrigin = normalizeProviderOrigin(import.meta.env.VITE_OMNIGENT_WORKBENCH_URL);
+  const providerOrigin = normalizeProviderOrigin(pending?.providerOrigin);
   const valid = pending && providerOrigin && pending.providerOrigin === providerOrigin;
   // A bare ?omnigent_auth=complete cannot invent a scoped readiness hint.
   if (valid) storageWrite(READY_KEY, JSON.stringify({ ...pending, at: Date.now() }));
