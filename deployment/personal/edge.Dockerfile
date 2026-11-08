@@ -7,7 +7,28 @@ FROM ${NODE_IMAGE} AS workspace-dependencies
 WORKDIR /src/workspace
 COPY cockpit/workspace/package.json cockpit/workspace/package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY cockpit/workspace ./
+COPY cockpit/workspace/tsconfig.json ./
+COPY cockpit/workspace/src ./src
+
+FROM ${NODE_IMAGE} AS desktop-build
+WORKDIR /src/desktop
+COPY --from=workspace-dependencies /src/workspace /src/workspace
+COPY cockpit/desktop/package.json cockpit/desktop/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY cockpit/frontend-core /src/frontend-core
+COPY cockpit/contract /src/contract
+COPY cockpit/desktop/index.html cockpit/desktop/tsconfig.json cockpit/desktop/tsconfig.app.json cockpit/desktop/tsconfig.node.json cockpit/desktop/vite.config.ts ./
+COPY cockpit/desktop/src ./src
+COPY cockpit/desktop/scripts/check-bundle.mjs ./scripts/check-bundle.mjs
+ARG SOURCE_REVISION=unknown
+ENV VITE_APP_CHANNEL=personal \
+    VITE_APP_ORIGIN= \
+    VITE_APP_VERSION=personal \
+    VITE_API_BASE=/api \
+    VITE_BUILD_REVISION=${SOURCE_REVISION} \
+    VITE_OMNIGENT_WORKBENCH_URL= \
+    VITE_OMNIGENT_SSO_ENABLED=0
+RUN npm run build
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src/web-next
@@ -35,24 +56,6 @@ ENV VITE_APP_CHANNEL=personal \
     VITE_OMNIGENT_WORKBENCH_URL= \
     VITE_OMNIGENT_SSO_ENABLED=0 \
     OC_HANDBOOK_SOURCE_DIR=/src/handbook
-RUN npm run build
-
-FROM ${NODE_IMAGE} AS desktop-build
-WORKDIR /src/desktop
-COPY --from=workspace-dependencies /src/workspace /src/workspace
-COPY cockpit/desktop/package.json cockpit/desktop/package-lock.json ./
-RUN npm ci --ignore-scripts
-COPY cockpit/frontend-core /src/frontend-core
-COPY cockpit/contract /src/contract
-COPY cockpit/desktop ./
-ARG SOURCE_REVISION=unknown
-ENV VITE_APP_CHANNEL=personal \
-    VITE_APP_ORIGIN= \
-    VITE_APP_VERSION=personal \
-    VITE_API_BASE=/api \
-    VITE_BUILD_REVISION=${SOURCE_REVISION} \
-    VITE_OMNIGENT_WORKBENCH_URL= \
-    VITE_OMNIGENT_SSO_ENABLED=0
 RUN npm run build
 
 FROM scratch AS desktop-artifact
