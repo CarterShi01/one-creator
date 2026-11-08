@@ -75,8 +75,8 @@ browser framework is added. They start and stop their own local Vite servers.
 Screenshots are saved under `website/test-results/website/`.
 Optional `npm run test:edge` uses an **already installed** local
 `nginxinc/nginx-unprivileged` image (or `OC_WEBSITE_NGINX_IMAGE`) to verify actual
-unified/recovery static-file ranges/headers and account/native-auth routing.
-It never pulls an image, deploys, or connects to a real Panel. Its local
+unified/recovery static-file ranges/headers and account routing.
+It never pulls an image, deploys, or connects to a real identity service. Its local
 loopback-only container and project-local fixture files are removed afterward.
 
 The opt-in public acquisition check starts at the deployed first page, without a
@@ -294,10 +294,13 @@ types, Content-Length/ranges, nosniff and immutable cache headers; the catalog
 must not be cached immutable. Missing download paths must return 404, never an
 SPA fallback, auth gateway, or proxy success.
 
-The checked-in unified edge routes `/account` and `/desktop-auth` internally to
-the application document (preserving query), `/api/native-auth/*` through the
-existing Panel `/api/` proxy, legacy `/app` to `/account` (preserving query), and
-legacy `/start` to `/#downloads`. `/console` compatibility stays application-owned.
+The checked-in unified edge routes `/account` internally to the application
+document (preserving query), `/api/` to the official identity service
+(`official/identity` on `127.0.0.1:18787`, see `operations/oc-cockpit-next-app.conf`),
+legacy `/app` to `/account` (preserving query), and legacy `/start` to
+`/#downloads`. The desktop client no longer signs in to the official website, so
+there is no native-auth flow; account management is opened from the client in the
+system browser. `/console` compatibility stays application-owned.
 Download routes are an exact descriptor-generated static whitelist with a
 fail-closed unknown-file route, in both unified and disaster-recovery snippets.
 The static publisher defaults to required-artifact mode. **No

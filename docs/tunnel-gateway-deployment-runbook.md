@@ -1,13 +1,21 @@
 ---
 doc: runbook
 title: "Cockpit Tailnet 网关部署"
-status: current
+status: superseded
 summary: "北京 Gateway 与 Panel 使用各自的 Tailscale sidecar 身份，分别最小访问核心机 OC App MCP 与 Human HTTP 单一门面。"
 design_ref: runtime-topology
 last_reconciled: "2026-08-27"
 ---
 
 # Cockpit Tailnet 网关部署
+
+> **状态：已退役（2026-11-08）。** 北京 Gateway 与 Panel 及其部署文件（`cockpit/gateway`、`cockpit/panel`、
+> `cockpit/docker-compose.yml`、`cockpit/release-remote.sh`、`tools/release-cockpit.sh`）已删除，本文流程不再可执行，
+> 仅作历史记录保留。替代：面向人的访问由私有 Instance 的 OC App `/v1` 提供（经 Edge，见
+> `deployment/personal/README.md` 与 [Personal 部署 Runbook](runbooks/contextoctopus-private-deployment.md)）；
+> 官方身份服务为 `official/identity`（`127.0.0.1:18787`，由 `deployment/release-host/official-home.compose.yaml` 部署，
+> 官网 Nginx 片段在 `website/operations/`）。下列 tailnet ACL 若仍存在，应按第 1 节先导出后撤销
+> `tag:public-gw` 与 `tag:cockpit-panel`。
 
 北京部署使用两个独立 tailnet 身份：Gateway 只代理 OC App MCP/Distribution，Panel 只调用 Human HTTP。
 二者都指向核心机唯一 `:8932` 门面，但 ACL 权限不同；不得恢复 Brain MCP 双实例或 `:8930` 别名。

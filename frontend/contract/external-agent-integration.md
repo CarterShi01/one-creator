@@ -12,8 +12,9 @@ and native UI stay outside Core.
   state remains requested until a matching ack/observation arrives.
 - Information, Schedule, Team, Project and Work accept ordinary authorized Agent calls. They do not
   construct a fixed Agent, choose a model, connect an external MCP or fall back to a supplier endpoint.
-- Product Panel has no native transcript relay. `/api/assistant/**`, `/api/notebook-assistant/**` and
-  `/api/team/ops/assistant/**` are not product contracts.
+- The product has no native transcript relay. The OC App human API (`/v1`) has no assistant,
+  notebook-assistant or team-ops-assistant chat routes; the retired Panel `/api/assistant/**`,
+  `/api/notebook-assistant/**` and `/api/team/ops/assistant/**` paths are not product contracts.
 - Team Tool declarations provide purpose, conditions, expected evidence and security guidance only.
   Live MCP endpoint, credential, proxy Session and health worker belong to the Agent.
 - Distribution publishes generic OC clients. Supplier-specific Agent packages, images, UI, Homes and

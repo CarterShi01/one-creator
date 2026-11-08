@@ -56,7 +56,7 @@ Team/Project/Distribution owner、SQL live access、Account session verifier 和
 assignment/material 另有 test-only 显式 API route，不向产品增添通用 RPC。
 本轮 raw proof 位于 `docs/verification/devbox-oc-http-20261107-*`：native Journal/SQL/loopback journey
 需 parent-run runner 验证，静态 executor/type/lint green 不能替它签收；没有默认 production graph
-policy/credential provider、managed accepted revision、部署、worker Attempt 或 Panel migration 的声明。
+policy/credential provider、managed accepted revision、部署、worker Attempt 或前端迁移的声明。
 
 **2026-11-07 parent2 本地 native 验证增量**：上述 HTTP 待跑项已在真实 native/tmp 完成，
 `docs/verification/devbox-oc-http-20261107-parent2/receipt.json` 的 12 个 gate 全部 exit 0/success=true，

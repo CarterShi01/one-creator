@@ -32,6 +32,16 @@ All customer image references use
 Distribution v2 endpoint is public read-only. Registry writes are possible only
 through an operator SSH tunnel to the host's loopback listener.
 
+## Official Home service
+
+`official-home.compose.yaml` runs the official identity service
+([`official/identity`](../../official/identity/README.md): WorkOS sign-in, Home
+account, claims/activation, preview billing and identity-handoff issuing) as its
+own Compose project on `127.0.0.1:18787`, with a separate storage root from every
+private OC. The official site's Nginx snippets in `website/operations/` proxy
+`/api/` to that port. It never calls an Instance's OC App and never sets an
+Instance cookie; "open Workspace" redirects to `<instance>/v1/auth/start`.
+
 ## Trust and mutation boundary
 
 `deployment/release_host.py` is a standard-library-only producer and receiver.

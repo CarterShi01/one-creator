@@ -30,7 +30,7 @@ OC 把目标、项目、工作、知识和执行现场编译成当前接收者�
 | 使用线 | 入口 | 权威边界 |
 |---|---|---|
 | 交互式 Hand | Runtime MCP `/mcp` | OC Module API 裁决业务；Hand 只调用能力 |
-| 人类 Cockpit | Panel → Human HTTP `/v1/*` | Panel 组合页面，不复制业务真相 |
+| 人类 Cockpit | 客户端/网页版 → Human HTTP `/v1/*` | 前端视图层组合页面，不复制业务真相；授权只在 OC App |
 | Task 自动化 | Prefect worker → Work / Task Sessions | Kanboard=Task/DAG，Omnigent=Session，Prefect=Flow Run |
 | 外部 Agent | Agent 发起的 OC MCP/HTTP/stream | Agent 持模型/Session/MCP；OC 持业务授权、状态与稳定 ref |
 

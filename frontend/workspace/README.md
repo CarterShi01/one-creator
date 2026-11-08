@@ -1,7 +1,7 @@
 # Cockpit Workspace kernel
 
-Shared product source, not a browser or desktop entry point. Desktop is the complete
-business client and may release first; Web/mobile/public Account and setup are adapters.
+Shared product source (`@frontend/workspace`), not a browser or client entry point. The
+client interface (`../client`) and the Web build (`../web`) are the two entries.
 The kernel owns every existing domain/entity surface, route/controller, auth gate,
 principal-safe query, preference/UI state, navigation model, UI primitive, floorplan
 and design token. `frontend-core` remains pure TypeScript.
@@ -31,13 +31,28 @@ npm run typecheck
 npm run lint
 ```
 
-Source dependency graph: `frontend-core/contract <- workspace <- desktop <- web-next`
-(Web's Desktop edge is only the backward-compatible desktop-hint shell).
+Source dependency graph: `frontend-core/contract <- workspace <- {client, web}`;
+`client` and `web` do not depend on each other.
 Workspace has no application bootstrap/build artifact, native IPC, credentials or
-local API proxy. APIs, SSO and admission continue under the selected OC origin.
+local API proxy.
 
-## Source move inventory
+## Data access
 
+Every HTTP call goes through `src/query/api-client.ts` (`ApiClient`): full `/v1/...`
+paths on the OC App human API, `baseUrl` empty for the same-origin Web build, and an
+injectable `fetch` the client uses to route requests through the Electron main
+process. A 401 dispatches `cockpit-authentication-required`; the platform decides how
+to sign in (`/v1/auth/start` in the browser, the `/connect` screen in the client).
+The UI-shaped compositions formerly served by the Node Panel run here as plain
+TypeScript in `src/query/views/` (`routes.ts`, `space.ts`, `work.ts`, `runtime.ts`, …):
+they only read/write `/v1` and reshape results, never make authorization decisions.
+`src/query/server-info.api.ts` reads `GET /v1/server-info` (product version, official
+origin, Workbench URL).
+
+## Source move inventory (historical)
+
+Recorded when the kernel was extracted, before `cockpit/*` moved to `frontend/*`
+(`web-next` is now `web`, the old `desktop` package is now `client`).
 From `web-next/src` to `workspace/src`, preserving filenames and implementations:
 
 - `design/`, `floorplans/`, `platform/`, `query/`, `routing/`, `state/`,
@@ -54,6 +69,6 @@ with a compatible Web re-export/CLI wrapper left behind.
 Desktop-specific moves from `web-next/src` to `desktop/src`:
 `app/shell/DesktopWorkspaceShell.tsx`, `app/shell/desktop-workspace-shell.css`,
 `app/chrome/WorkspaceCommandPalette.tsx`.
-Web retains `App`, bootstrap, Home/Account, setup, Mobile Next, SystemTopBar and
+Web retained `App`, bootstrap, Home/Account (since moved to `website/account`), setup, Mobile Next, SystemTopBar and
 browser/mobile shell; its old application gate is extracted into this package's
 new `app/workspace/WorkspaceApplication.tsx` with the simple shell prop.

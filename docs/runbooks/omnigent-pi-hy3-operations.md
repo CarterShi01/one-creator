@@ -176,7 +176,8 @@ Cockpit 已按下列值发布：
 OC_OMNIGENT_WORKBENCH_URL=https://studio.enjoyapier.cloud
 ```
 
-入口不可达时应回滚为空；不要改成 Cockpit `/api` 代理 Runtime 数据面。`/assets/`
+该变量现在属于 OC App（`oc-app` 服务环境），经 `/v1/server-info` 的 `workbench.url` 提供给前端。
+入口不可达时应回滚为空；不要改成由 OC App `/v1` 代理 Runtime 数据面。`/assets/`
 的边缘缓存可清空重建，但不得扩大到 `/auth`、`/api`、`/v1`、Session、SSE 或 WS。
 
 certbot 使用 webroot authenticator，已安装
@@ -195,9 +196,8 @@ certbot 使用 webroot authenticator，已安装
 - `shell` terminal profile 已注册，UI-01 的主 terminal surface 已通过；固定版本上游 launcher 会结束定制
   shell pane，且当前 bundle loader 不解析 `keep_alive_after_exit`，不要在配置中声明伪生效字段。升级 source
   lock 时复测该生命周期。
-- 北京 Cockpit 的独立 `tag:cockpit-panel` 一次性 enrollment 已失效，旧 state 无法在容器重建后恢复；
-  当前通过部署机私有 `docker-compose.override.yml` 暂时让 Panel 共享仍在线的 Gateway tailnet namespace，
-  且 8787/8790 仍只绑定宿主 loopback。拿到新的可复用 `tag:cockpit-panel` auth key 后，应重新 enrollment、
-  删除该 override 并恢复双 sidecar 最小权限隔离。日常发布脚本不会再销毁 sidecar identity。
+- （已退役，2026-11-08）北京 Cockpit 的 Panel/Gateway 双 tailnet sidecar 部署已随 Panel 与 Gateway 一并删除；
+  `tag:cockpit-panel` enrollment 与部署机 `docker-compose.override.yml` 不再需要。面向人的访问改为私有
+  Instance 的 OC App `/v1`（经 Edge），官方身份服务见 `official/identity`。
 - Server secrets 已进入核心机 mode 600 `.env`，初始管理员口令不再注入重建后容器；后续可迁入
   外部 secret manager。

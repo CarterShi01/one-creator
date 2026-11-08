@@ -7,7 +7,7 @@
 
 | 文件 | 摘要 |
 |---|---|
-| [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。 |
+| [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 已退役:北京机 Panel/Gateway 发布程序与 `tools/release-cockpit.sh` 已删除;服务端发布见 `deployment/personal`,官网/官方身份服务见 `deployment/release-host`。 |
 | [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | 每个 OS account 一次 curl bootstrap；之后 Codex 内通过 OC App MCP Prompt 使用 OC，Client、credential、Project Binding 与 Runner 均由 Agent 管理。 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |
@@ -15,7 +15,7 @@
 | [`l3-host-tailnet-onboarding-runbook.md`](l3-host-tailnet-onboarding-runbook.md) | 接入 tailnet runbook(核心私域 · tailnet-only) |
 | [`partner-handbook.md`](partner-handbook.md) | Partner 用自己的 OS 与模型账号，通过一次 OC Client bootstrap 接入唯一 OC App；以后只在 Agent 内使用 OC 命令。 |
 | [`remote-access.md`](remote-access.md) | 哪些面允许暴露、按 ADR 0082 穿透分级怎么暴露 |
-| [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 北京 Gateway 与 Panel 使用各自的 Tailscale sidecar 身份，分别最小访问核心机 OC App MCP 与 Human HTTP 单一门面。 |
+| [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) | 已退役:北京 Gateway 与 Panel 已删除;面向人的 HTTP 直接由 OC App `/v1` 提供,见 `deployment/personal`。 |
 | [`upgrading.md`](upgrading.md) | 跟进社区最新版(改钉子,不是自动) |
 | [`windows-vps-build-runbook.md`](windows-vps-build-runbook.md) | 让大脑/CC 从 4 层控制这台机(传输=Tailscale B) |
 

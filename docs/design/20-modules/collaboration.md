@@ -127,7 +127,7 @@ managed catalog 还要求 trusted contexts，组合根直接构造 request-pinne
 或让任意 no-op `HttpApiApplication` 返回值冒充集成。产品 prebuilt Distribution artifact 仍按 immutable
 digest 读取，graph pin 不签收构建工具链与包内容的版本化迁移。
 这些是候选接缝，不代表生产已激活：完整 HTTP/background scope provider、Team decision→Graph
-commit/outbox、真正 worker Attempt 冻结/升级、Panel/BFF/frontend 同版、141 Runtime 与24 Architecture
+commit/outbox、真正 worker Attempt 冻结/升级、前端同版（Panel/BFF 已删除）、141 Runtime 与24 Architecture
 instruction 审阅和全部 deployment journeys 仍未签收。真实 native Journal 两代 fixture 已证明
 新增 Skill、Role 改名、同代 DTO/Type/assignment、旧 pin 保真以及身份漂移拒绝，不冒充完整 WP12。
 完整 Runtime 的冷构造验证还使用真实 `ApplicationServices`/`OcApplicationRuntime`，
@@ -141,7 +141,7 @@ instruction 审阅和全部 deployment journeys 仍未签收。真实 native Jou
 Authorization、Account credential、actual loopback HTTP）。12 gates 全绿，16 HTTP/executor tests +
 40 related Graph tests 无 skip，35 当前 measured inputs source-stable 且经 parent 逐项 SHA 核对。
 它关闭的是本地 request-pinned HTTP/thread/Type/assignment/material 缺口，不更改上文 production
-HTTP/background/worker、authoring/outbox、Panel、instruction 审阅与 deployment 的未签收限制。
+HTTP/background/worker、authoring/outbox、前端、instruction 审阅与 deployment 的未签收限制。
 Distribution 的 injected material generator 同版已测；`PrebuiltReleaseCatalog` 的生产 package/version
 构建迁移仍未证明。证据与 API 配置索引：
 `docs/verification/devbox-oc-http-20261107-run1/parent2-qualification.json`。
@@ -152,12 +152,12 @@ refs，`ManagedHttpApiApplication` 将它接到 authenticated `/v1/team/tree`，
 read，再沿现有 worker/current authority fence 返回。根身份是实际编译 Team 类型捕获并被 accepted
 声明保存的 `one-creator:team` marker，不是 source path/name 查询；既有 accepted graph 没有这个
 marker 时诚实报告 unsupported，不能偷偷从 source Index 或 ROSTER 补齐。
-Panel `/api/team/tree` 与 Web 只接受同一个 `/2` 版本化授权视图；静态 `/1` authority 保留在明确 static
+浏览器视图层（原 Panel `/api/team/tree`，现直接读 `/v1/team/tree`）与 Web 只接受同一个 `/2` 版本化授权视图；静态 `/1` authority 保留在明确 static
 模式。human digest 不包含隐藏结构，global definition/manifest digests 不进入这个 DTO；这些公开 owner
 Profile 字段不是权限。所有 managed metadata 标成只读候选，`assignable=false`，无 installed worker
 capability / adoption 承诺。协议、identity/cache/refusal 与 static compatibility 见
 [`30-interfaces/cockpit.md`](../30-interfaces/cockpit.md)。本轮无 Journal unit、Node 与 fixture browser
-gate 不替代 native Journal/SQL + actual Node BFF；独立 parent runner 与全量 raw log/fingerprint label
+gate 不替代 native Journal/SQL + actual Node BFF（该 BFF 已随 Panel 删除）；独立 parent runner 与全量 raw log/fingerprint label
 是 `docs/verification/devbox-team-cockpit-20261107-run2/run-parent-native.py`（latest master 后的独立
 23 local gates，含真正 native tmp 与完整 Node/browser regression）。run1 的 9p TMPDIR failure 和中断
 保留，不作为 native proof；inactive/active browser query 的 actor 拒绝回归已分别加测。本段不修改原 HTTP

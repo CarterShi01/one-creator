@@ -3,14 +3,26 @@
 Status: Staging integration. This runbook defines the terminal human login
 path; there is no Cockpit password fallback.
 
+> Update 2026-11-08: the Panel is removed. WorkOS now terminates in the official
+> identity service (`official/identity`, `127.0.0.1:18787`, deployed by
+> `deployment/release-host/official-home.compose.yaml`). It establishes only the
+> official `oc_home_session`; it never calls an Instance's OC App. An Instance
+> signs a human in through `/v1/auth/start` → official Ed25519 identity handoff
+> (`ih1.`) → `/v1/auth/callback`, verified inside OC App
+> (`oc_app/http_api/session/`), which sets the `oc_session` cookie.
+
 ## Boundary
 
 - WorkOS AuthKit proves the external human identity (Google or email code).
 - OC App Account owns the deployment-local user id, status, roles,
   permissions, projects and session revocation.
-- Panel owns only the OAuth redirect loop and the browser cookie transport.
-- The private Panel-to-Account handoff is a 90-second HMAC assertion with a
-  single-use nonce. WorkOS access and refresh tokens are not persisted.
+- The official identity service owns the WorkOS OAuth redirect loop and the
+  official `oc_home_session` cookie. WorkOS access and refresh tokens are not
+  persisted.
+- An Instance never receives WorkOS tokens. OC App verifies a 90-second,
+  single-use Ed25519 identity handoff bound to the instance id, key thumbprint,
+  callback origin and nonce, then issues the local `oc1.` Account session as
+  the HttpOnly `oc_session` cookie.
 - Omnigent's downstream OIDC provider remains separate. It consumes the local
   Account session after this login has completed.
 
@@ -33,27 +45,30 @@ placed in a frontend build.
 
 ## Required configuration
 
-Panel:
+Official identity service (`official/identity`, see its README for the full
+list):
 
 ```dotenv
 OC_IDENTITY_PROVIDER=workos
-OC_IDENTITY_ISSUER=https://api.workos.com/
-OC_IDENTITY_ASSERTION_SECRET=<independent 32+ byte random secret>
 WORKOS_CLIENT_ID=client_01M66D2AK01TBF5GRET7Z8PZQN
 WORKOS_API_KEY=<Staging secret key>
 WORKOS_REDIRECT_URI=https://oc.enjoyapier.cloud/api/auth/callback
 WORKOS_LOGOUT_RETURN_URI=https://oc.enjoyapier.cloud/
 ```
 
-Private OC App:
+Private OC App (Instance; set by the Personal installer in
+`deployment/personal/compose.yaml`):
 
 ```dotenv
-OC_IDENTITY_ISSUER=https://api.workos.com/
-OC_IDENTITY_ASSERTION_SECRET=<the same assertion secret used by Panel>
+OC_IDENTITY_PROVIDER=home_handoff
+OC_OFFICIAL_HOME_ORIGIN=https://oc.enjoyapier.cloud
+OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64=<official handoff public key>
+OC_IDENTITY_ASSERTION_SECRET=<per-Instance secret; only for /v1/account/identity-session tooling>
 ```
 
-`OC_IDENTITY_ASSERTION_SECRET` and `OC_ACCOUNT_SESSION_SECRET` are different
-secrets with different authority. Do not reuse either one as the WorkOS key.
+`OC_IDENTITY_ASSERTION_SECRET`, `OC_ACCOUNT_SESSION_SECRET` and the official
+handoff signing key are different secrets with different authority. Do not
+reuse any of them as the WorkOS key.
 
 ## First Owner and existing deployments
 
@@ -94,20 +109,23 @@ In WorkOS Dashboard, Staging only:
 
 ## Acceptance sequence
 
-1. An anonymous `/app` request redirects to AuthKit with state and S256 PKCE.
+1. An anonymous Instance request to `/v1/auth/start` redirects to the official
+   identity handoff and, without an official session, on to AuthKit with state
+   and S256 PKCE.
 2. Google and email-code login both return through the configured callback.
 3. An unclaimed email is denied without creating a local user.
 4. A claimed Owner lands on the original deep route with an `oc1.*` HttpOnly,
    Secure, SameSite=Strict local session.
 5. Refresh restores the session; suspending the Account denies the next
    request; logout clears the local cookie and terminates the WorkOS session.
-6. `/api/login`, password activation and password recovery are absent from the
-   Cockpit product surface.
+6. Password login, password activation and password recovery are absent from
+   the product surface; the session probe is `GET /v1/me`.
 
 ## Rollout rule
 
 Do not switch the public deployment until the existing Owner email claim is in
-place and both Staging login methods pass. The cutover is atomic: deploy OC App
-schema and assertion verification, then Panel and frontend, then test login in
-a private browser window. Roll back the release as a unit; do not re-enable the
+place and both Staging login methods pass. The cutover is atomic: deploy the official
+identity service and the Instance (OC App + web build) in the same batch,
+because the handoff callback path is `/v1/auth/callback`, then test login in a
+private browser window. Roll back the release as a unit; do not re-enable the
 password UI as a hidden fallback.

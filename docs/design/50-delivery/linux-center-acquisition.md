@@ -141,7 +141,7 @@ Linux 和原生安装包都由官方自有发行服务器提供，不能向最�
 
 代码锚点：`deployment/server_acquisition.py:1`、`deployment/contextoctopus.py:1`、
 `deployment/handoff.py:1`、`website/scripts/server-downloads.mjs:1`、
-`desktop/ui/app.js:1`、`desktop/runtime.py:1436`。
+`frontend/client/src/connection/ConnectionApplication.tsx:1`、`desktop/runtime.py:1436`。
 
 ## 调研依据
 

@@ -5,9 +5,10 @@ OC, then give the enrollment instruction to your Agent. The Agent executes
 installation and actively connects; the desktop does not discover or install
 Agents or enable their Host.
 
-This directory implements the installed Windows/macOS host and a shared
-headless control facade. It reuses Deployment, Distribution and the existing
-Workspace. It does not replace Agent runtimes. The Website now starts with
+This directory implements the installed Windows/macOS host (Electron main
+process and preload) and a shared headless control facade (`runtime.py`). The
+interface itself is `frontend/client`, bundled into the installer. It reuses
+Deployment and Distribution. It does not replace Agent runtimes. The Website now starts with
 direct native downloads; `/account` is the canonical shared Account/settings
 view, while `/console` and `/app` remain compatibility redirects.
 
@@ -32,8 +33,8 @@ record separately documents local Windows checks and remaining Mac release gates
 - A usable UI connection does not authorize an Agent or prove real execution.
 - Migrating a brain remains governed by existing backup/restore/cutover
   procedures. There is no automatic failover or multi-master sync.
-- Official identity and the deployed Workspace's existing login remain in force.
-  This implementation does not add a local-authentication bypass.
+- Every data request is authenticated by the server as the signed-in human
+  Account. This implementation does not add a local-authentication bypass.
 
 Design and acceptance:
 
@@ -47,40 +48,51 @@ Design and acceptance:
 - [Professional workspace design](../docs/briefs/oc-desktop-workspace-design.md)
 - [Current workspace acceptance and release boundaries](../docs/evidence/2026-11-07-professional-desktop-workspace.md)
 
-## Account and browser access
+## Connection, sign-in and account
 
 For a Linux-hosted center, choose **Connect to an existing OC**, paste the
 HTTPS OC address printed by the server's `connection` command, and submit once.
 The labeled submit action confirms the selected origin; no second checkbox,
-shared API token or pairing code is required. The isolated Workspace then uses
-the existing browser identity and private membership rules. Reachability is not
+shared API token or pairing code is required. The device then signs in to that
+OC (below) and the workspace follows its private membership rules. Reachability is not
 authentication. Server Owner claiming is completed on the server's separate
 first-setup journey before ordinary use. Connecting never installs a local
 Brain, Docker/WSL, Agent or Host. See the
 [Linux center and remote-client acceptance](../docs/runbooks/oc-linux-center-publication.md).
 
-The native account control opens the system browser, asks for explicit approval,
-and returns through a short-lived PKCE-bound loopback callback. The main process
-sets the official HttpOnly session cookie; neither tokens nor verifiers are
-available to the local UI. Account and Workspace share an unprivileged browser
-partition with host-only cookies so existing official-to-private SSO can reuse
-the account session. Neither remote view has native IPC or Node access.
+Signing this device in uses the OC's own device login, not the official
+website. The main process (`lib/device-auth.cjs`) opens the system browser at
+`<OC>/v1/auth/client/start` with a one-time loopback callback
+(`http://127.0.0.1:<port>/oc-client/callback`) and a PKCE verifier; the person
+signs in to the OC in the browser and approves the device; the main process
+exchanges the code at `/v1/auth/client/exchange` for a per-device `app_session`
+credential. The credential acts as the human Account (never machine admission),
+is revocable on its own under members/credentials, and is sealed in the OS
+keychain via Electron `safeStorage` (`lib/credential-store.cjs`). Neither the
+credential nor the verifier is ever available to the page.
 
-The account origin comes from approved bundled `officialHome` metadata or the
-existing local installation's public official-origin setting, never an Agent
-credential or an arbitrary remote page. Before any Brain is installed, the
-app's declared public `ocOfficialHome` metadata supplies the product account
-service (`https://oc.enjoyapier.cloud`, the active official entry while the
-canonical brand domain awaits ICP filing). Signing in therefore does not require
-Docker, a Personal runtime release, or creating a Brain first. An account-service
-outage never blocks an already usable private OC. Account logout does not
-disconnect machines or stop authorized Agents.
+The whole interface is served from `oc-app://workspace` (`lib/app-protocol.cjs`);
+the server only answers data requests. The page calls `window.oc.api.request`,
+and the main process (`lib/api-proxy.cjs`) forwards only `/v1/` paths to the
+currently connected origin with the device credential attached. Before entering
+the workspace the client reads `GET /v1/server-info` and refuses an incompatible
+`api_contract`.
+
+Account management (**账户与套餐**) opens the official website's `/account` in
+the system browser. The official origin comes from the local installation's
+public official-origin setting or the app's declared public `ocOfficialHome`
+metadata (`https://oc.enjoyapier.cloud`, the active official entry while the
+canonical brand domain awaits ICP filing), never an Agent credential or an
+arbitrary remote page. The Workbench also opens in the system browser. An
+account-service outage never blocks an already usable private OC.
 
 `contextoctopus://open`, `contextoctopus://account` and
-`contextoctopus://connection` open the installed app or its focused settings.
-All query parameters, fragments, other actions, and authority-changing links
-are rejected. Opening a public link cannot switch the Brain, enroll a machine,
-or enable execution. Desktop installation registers the same scheme on both OSes.
+`contextoctopus://connection` open the installed app, the official account page or
+the connection screen. `contextoctopus://connect?origin=<https-origin>` opens the
+connection screen with that OC pre-filled; the person still confirms and signs the
+device in (`lib/app-link.cjs`). All other query parameters, fragments, actions and
+authority-changing links are rejected. Opening a public link cannot switch the
+Brain, enroll a machine, or enable execution. Desktop installation registers the same scheme on both OSes.
 Registration belongs to the installer/bundle metadata, not each app launch, so
 an unpacked preview or packaged smoke test does not overwrite the user's handler.
 Windows NSIS installs the per-install-context handler and removes it only after
@@ -107,47 +119,32 @@ npm --prefix desktop start
 `OC_DESKTOP_PYTHON` can select an explicit development Python executable.
 Packaged apps ignore that override.
 
-The local onboarding window is privileged only through a closed IPC API. The
-existing Workspace opens separately with no preload, no Node integration,
-context isolation and sandboxing. It never gets product-management IPC.
-One native titlebar stays visible around connection, Account and Workspace
-content. The top-right control shows role/reachability and opens native settings.
-The shared frontend loads with `surface=desktop`, supplying the complete OC
-business navigation and bottom account footer without a second Web product bar.
-Remote content uses full-width `WebContentsView` with no preload or native IPC
-below the 48px titlebar. The native utility sidebar is hidden while remote
-content is displayed.
-A verified ready connection opens Workspace on relaunch; a stopped, installed local OC is
-started through the existing lifecycle first. Failures leave the local recovery
-window visible instead of opening a blank remote page.
+`npm --prefix desktop run app:build` (`scripts/build-app.cjs`) builds
+`frontend/client` and copies it to `desktop/app`; `build` and `dist` run it first.
 
-Connecting opens the actual Workspace immediately. Returning from native
-connection settings preserves the current entity/deep link rather than loading
-the default page again. The titlebar offers closed Back/Forward/Reload controls;
-they cannot supply an arbitrary URL, command or native state option.
-`contextoctopus://connection` focuses settings only and never switches the Brain.
-Safe native-focus links open through the denied-new-window handler, preserving
-the current document and history. Official-to-private SSO retains desktop
-presentation only on its final canonical Workspace URL, without changing the
-signed handoff/callback or credentials.
+The window loads only the bundled interface. The preload (`preload.cjs`) exposes
+a small `window.oc` bridge — `api.request`, `auth` (status/signIn/cancel/signOut),
+`server` (invoke/compatibility/onState), `openAccount`, `openExternal`,
+`selectFile` and `openMenu` — and every call is validated again in the main
+process (`lib/policy.cjs`). No remote page is loaded into the app window.
+The connection screen (`/connect` in the same app: become primary / connect an
+existing OC, first Owner setup, device sign-in, start/stop the local server,
+Agent instructions and uninstall preparation) and the workspace are the same
+React application. A verified ready connection opens the workspace on relaunch;
+a stopped, installed local OC is started through the existing lifecycle first.
+Failures stay on the connection screen instead of opening a blank page.
+Windows native controls share the titlebar; the OC button keeps all application
+menus accessible. macOS retains native traffic lights and system menus.
 
-The shared desktop/browser architecture is described in
-[desktop workspace design](../docs/briefs/oc-desktop-workspace-design.md).
-The current client-first architecture and interaction inventory is in
-[client-first interaction design](../docs/briefs/oc-client-first-interaction-design.md).
-The complete React client is independently owned by `frontend/client`, not the
-Web package; shared feature/auth/query code belongs to `frontend/workspace`.
-The host keeps the selected OC origin and private authentication unchanged.
-Desktop HTML/assets and Web HTML/assets can publish independently.
-Windows native controls share the titlebar; the visible OC button keeps all
-application menus accessible. macOS retains native traffic lights and system menus.
-`npm run test:workspace` exercises the actual Electron-hosted shared frontend,
-using the existing Web fixtures and checking complete navigation and view
-isolation. It is separate from the native controller's `test:ui` fixture suite.
+The shared feature/auth/query code belongs to `frontend/workspace`; the client
+renderer is `frontend/client`. See
+[client-first interaction design](../docs/briefs/oc-client-first-interaction-design.md)
+and [frontend restructure design](../docs/briefs/contextoctopus-frontend-restructure-design.md).
+`npm run test:ui` (`ui-tests/`) runs the Electron journeys against fixtures.
 
 The renderer has no `connect-agent`, `enable-execution`, `disable-execution`,
-legacy `disconnect` or enrollment `join` action. `connect-view` records browser presentation
-only; Workspace itself authenticates and authorizes business access. Offline
+legacy `disconnect` or enrollment `join` action. `connect-view` records the
+selected connection only; the server authenticates and authorizes business access. Offline
 disconnect and viewer uninstall never revoke independently installed Client or
 Host services. Legacy desktop-owned execution metadata is preserved for explicit
 compatibility cleanup, not silently adopted by the new viewer role.

@@ -38,7 +38,7 @@ bash e2e/run.sh cleanup <run-id>
 [`e2e-product-interface-redesign.md`](../briefs/e2e-product-interface-redesign.md)。
 
 两种模式使用同一种 Cockpit Next Persona 语义、同一套 Playwright 断言风格和证据格式。`contract` 使用本机
-隔离数据与确定性 wire-level Provider，只证明 UI、Panel、OC App、调度和 publication 合同能正确组装；它是
+隔离数据与确定性 wire-level Provider，只证明 UI（含前端视图层）、OC App、调度和 publication 合同能正确组装；它是
 快速预检，**不能证明模型理解了任务，也不能证明 Agent/Hand 会做对**。`full` 连接明确指定的真实部署、Host、
 Codex/Pi Agent、模型 Provider 和权威存储，允许并要求产生真实 token/cost。涉及 Agent/Hand 语义的 Case 只能
 标为 `evidence: real-agent`、只能在 `full` 运行；架构检查拒绝用 contract/mock 为这类 Case 结案。
@@ -46,8 +46,9 @@ Codex/Pi Agent、模型 Provider 和权威存储，允许并要求产生真实 t
 只有满足以下全部条件的用例才称为系统 E2E：
 
 1. 业务动作从 Cockpit Next 的可见控件发起，Playwright 只充当人的眼睛和手；
-2. 请求经过真实 Next 静态应用、真实 Panel 进程、真实 OC App Host 和该业务的真实 Application/Domain；
-3. Cockpit/OC 自己的 `/api/*`、`/v1/*` 不允许被 `page.route()`、HAR 回放或预制响应替换；
+2. 请求经过真实 Web 生产构建（preview server 只把 `/v1`、`/mcp`、`/api/setup`、`/health` 转给 OC App）、真实 OC App Host
+   和该业务的真实 Application/Domain；
+3. OC 自己的 `/v1/*`（含 `/v1/me` 会话探针）不允许被 `page.route()`、HAR 回放或预制响应替换；
 4. 动作同时断言可见反馈、跨层请求、authority 终态，并通过 reload 或新 context 证明不是前端缓存；
 5. 失败留下足以由人复盘的时间线、截图、URL、请求摘要、终态摘要和 Playwright trace；
 6. 涉及 Agent/Hand 的 Full Case 还必须核对目标 Host/Machine/Agent、唯一语义 marker、真实 Session 和非零用量；
@@ -59,7 +60,7 @@ Codex/Pi Agent、模型 Provider 和权威存储，允许并要求产生真实 t
 Persona / Playwright
         │ 可见导航、输入、点击、键盘、刷新
         ▼
-Cockpit Next ── /api ──► Panel ── authenticated /v1 ──► OC App
+Cockpit Next（视图层） ── oc_session cookie, /v1 ──► OC App
                                                            │
                                       ┌────────────────────┴───────────────────┐
                                       ▼                                        ▼
@@ -70,7 +71,7 @@ Cockpit Next ── /api ──► Panel ── authenticated /v1 ──► OC A
 
 浏览器不得调用测试控制 API 来完成业务动作。环境编排器可以在浏览器打开前通过 owner adapter 或受限 fixture
 接口 seed 最小前置数据，在测试结束后清理；测试 runner 可以只读 fixture/oracle 来核对最终状态。这些入口只
-绑定 loopback、只存在于测试进程，不能编译进 Panel 或 OC App 的产品路由。
+绑定 loopback、只存在于测试进程，不能编译进前端产物或 OC App 的产品路由。
 
 `contract` 中被替代的是系统外部的 Provider wire，而不是 OC 产品层：例如确定性 Kanboard server 要实现
 Kanboard JSON-RPC 合同，OC App 仍使用生产 `KanboardWorkStore`。Cockpit Next 使用生产构建与 preview server，
@@ -209,7 +210,7 @@ Spec 不按页面拆分，因为一个 Journey 应跨页面、跨模块、跨 au
 | 层次 | 示例 | 防止的假阳性 |
 |---|---|---|
 | 用户可见 | 按钮状态、成功反馈、卡片进入“进行中”列 | 后端成功但页面没更新或表达错误 |
-| 传输 | `POST /api/projects/:project/tasks` 的状态、随后真实读取 | 页面乐观更新、错误 URL、Panel 未参与 |
+| 传输 | Task 写入的 `/v1/work/*` 请求状态、随后真实读取 | 页面乐观更新、错误 URL、OC App 未参与 |
 | 权威/持久化 | Kanboard/OC oracle 的 Task 状态；reload/新 context 后页面一致 | mock 响应、React cache、未落盘 |
 
 每个测试产生一个脱敏 artifact directory：
@@ -250,7 +251,7 @@ prompt/transcript 正文或未经裁剪的响应。截图如可能包含敏感�
 
 ## 执行编排与失败语义
 
-系统配置只启动一个 stack supervisor。它负责按依赖顺序准备 fixture、启动 Provider wire、OC App、Panel 和
+系统配置只启动一个 stack supervisor。它负责按依赖顺序准备 fixture、启动 Provider wire、OC App 和
 Cockpit Next，逐层等待 health，再把控制权交给 Playwright。任何子进程提前退出，supervisor 都使整套测试
 失败；禁止因复用开发机上恰好存在的端口而得到绿色。
 
@@ -258,7 +259,7 @@ Cockpit Next，逐层等待 health，再把控制权交给 Playwright。任何�
 
 - `environment`：端口、二进制、build 或 health 未就绪；
 - `admission`：登录、session、permission 或 scope 不成立；
-- `transport`：Next→Panel→OC App 请求失败或合同错；
+- `transport`：Next→OC App `/v1` 请求失败或合同错；
 - `authority`：Provider/存储未形成预期终态；
 - `experience`：终态正确但用户不可见、不可操作或恢复错误；
 - `semantic`：仅 `full`，模型回答或验收语义不满足标准；

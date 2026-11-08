@@ -8,6 +8,37 @@
 
 ---
 
+## 前端改造 P8b：剩余目录迁移
+
+- **状态**:⏸ 已定方向，延期 · **归属**:architect / desktop / deployment
+- **当前事实**:Panel 已删除，前端包已迁到 `frontend/`（`workspace`、`contract`、`frontend-core`、`web`、`client`）。
+  以下目录仍在原路径：顶层 `desktop/`（Electron 主进程 + Python 本机服务端管理门面）、`website/`（官网与账户区）、
+  `website/operations` 与 `deployment/release-host`（官方主机部署）、`deployment/personal`（服务端 release）。
+- **堵点**:这些目录被客户端签名/发布、官网发布与 release host 工作流按路径引用，本机无法验证
+  （无 Docker、无图形会话、无签名环境），贸然迁移可能打断发布链。
+- **下一步**:在可运行发布/签名工作流的环境中依次迁移：`desktop/` → `frontend/client`（Electron 主进程部分）+
+  `deployment/control`（`runtime.py` 等 Python 门面）；`website/` → `official/site`；`website/operations` +
+  `deployment/release-host` → `deployment/official`；`deployment/personal` → `deployment/server`；同步更新
+  CI 工作流、打包脚本、`distribution/` 引用与文档。
+- **验收**:客户端签名包、官网发布与服务端 release 在新路径下各跑通一次；仓库内不再有旧路径引用。
+- **引用**:[`前端改造详细设计`](briefs/contextoctopus-frontend-restructure-design.md) §2、§6 ·
+  [`前端改造实施计划`](briefs/contextoctopus-frontend-restructure-plan.md)
+
+---
+
+## `action-inventory.yaml` 改为 `/v1` 路由
+
+- **状态**:📌 待做 · **归属**:frontend
+- **当前事实**:`frontend/web/migration/action-inventory.yaml` 仍按已删除的 Panel `/api/*` 路由登记动作；
+  前端现已直接调用 OC App `/v1`（整形在 `frontend/workspace/src/query/views/`）。
+- **下一步**:按设计文档附录 A 的路由去向把每条动作改写为实际 `/v1` 路径（或前端视图层组合），
+  并更新读取该清单的迁移检查与 UI contract。
+- **验收**:清单中不再出现 `/api/*`（`/api/setup` 除外）；迁移检查通过。
+- **引用**:`frontend/web/migration/action-inventory.yaml` ·
+  [`前端改造详细设计`](briefs/contextoctopus-frontend-restructure-design.md) 附录 A
+
+---
+
 ## 桌面主模式去掉 Docker Desktop 依赖
 
 - **状态**:📌 已定方向，未开始 · **归属**:founder / desktop / deployment
@@ -57,9 +88,8 @@
   `runner_online=true` 与多轮连续控制；⑤ 保存回执后删除本条。
 - **验收**:真实 iPhone 收到 Push 且点击可回到 `/m`；手机创建的 Session 在 PC Web 可见；空闲
   Runner 可由手机链路拉起，并仅通过对话完成发令、结果读取和一次结构化问答。
-- **引用**:`cockpit/web-next/src/mobile-next/MobileSessionLauncher.tsx` ·
-  `cockpit/web-next/src/mobile-next/MobileResidentChatSurface.tsx` ·
-  `cockpit/web-next/src/mobile-next/MobileMessagesSurface.tsx` ·
+- **引用**:`frontend/web/src/mobile-next/MobileSessionLauncher.tsx` ·
+  `frontend/web/src/mobile-next/MobileMessagesSurface.tsx` ·
   `oc_app/capabilities/hands/role.py` · `hands/providers/omnigent/provider.py` ·
   `docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 11
 
@@ -70,7 +100,7 @@
 - **状态**:▶ Cockpit Legacy 已完成仓内退役；其余外部运行态候选待验证 ·
   **归属**:architect / repository-hygiene
 - **范围**:盘点并收敛仓库中的历史与重复实现，至少覆盖：① Cockpit Web 已按 ADR 0138 收敛为
-  `cockpit/web-next` 单一 canonical 产品，删除 Legacy 源码、发布、测试和 dormant fallback；②
+  `frontend/web`（原 `cockpit/web-next`）单一 canonical 产品，删除 Legacy 源码、发布、测试和 dormant fallback；②
   `ops/`、`distribution/`、`tools/` 中约 4–5 万行配置/运维资产，逐项区分线上仍在用的
   部署/恢复/探针合同、仅测试或演练、生成物、依赖锁文件和已失效的历史实现；③ 线上
   `oc_app` 的模块、adapter、route、provider glue 与重复存储/兼容路径，核对真实 import、
@@ -116,7 +146,7 @@
 - **验收**:真实 Provider 实验留下可追溯的输入、候选、Founder 决策、应用版本与行为变化证据；
   失败或无改善也形成明确回执，不以合同 mock 冒充质量结论。
 - **引用**:`docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 7、阶段 12 ·
-  `cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts`
+  `frontend/web/e2e-system/journeys/team/draft-governance.spec.ts`
 
 ---
 
@@ -378,7 +408,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   状态:待设计 · 归属:创始人 + architect · 下一步:在“独立 Memory 页”与“Project/WorkItem 横切抽屉”间
   选最小形态 → 正文仍经 OC App 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
   引用:[`docs/design/20-modules/knowledge.md`](design/20-modules/knowledge.md) ·
-  `oc_app/modules/memory/application/service.py` · `cockpit/panel/src/project.ts`
+  `oc_app/modules/memory/application/service.py` · `frontend/workspace/src/query/views/project.ts`
 
 ---
 
@@ -518,10 +548,11 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `oc-private-edge`、`oc-cockpit-backend`、`oc-account-api`、`oc-runner-relay`、`oc-distribution`
   已按精确名称移除且未删除卷，旧端口无监听。测试后异机 Git 备份已远端验证，严格 Storage Doctor
   为零 error、零 warning；无临时环境注入的 compose 重入也已验证。
-- **后续性能项**:`/api/work` 当前约 553 KB / 31 秒，功能正确但冷浏览器会话可能超时；分页/裁剪
-  另立性能工作，不回退本项完成状态。北京部署专用 override 仍让 Panel/Gateway 共用一个 Tailscale
-  sidecar，与仓库默认双 sidecar 的最小权限拓扑差异需另行收敛。
-- **引用**:`tools/release-cockpit.sh` · `ops/compose/stack.yml::oc-app` ·
+- **后续性能项**:原 Panel `/api/work` 当时约 553 KB / 31 秒，功能正确但冷浏览器会话可能超时；
+  Panel 退出后该组合改由前端视图层（`frontend/workspace/src/query/views/work.ts`）直接读 `/v1/work/*`，
+  分页/裁剪仍另立性能工作，不回退本项完成状态。北京 Panel/Gateway 及其 Tailscale sidecar
+  override 已随 Panel 一并删除，原拓扑差异不再存在。
+- **引用**:`ops/compose/stack.yml::oc-app` ·
   `tools/verification/check_final_architecture_readiness.py` ·
   `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 

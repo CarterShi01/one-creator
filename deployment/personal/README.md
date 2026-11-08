@@ -19,6 +19,14 @@ There are six unique images because PostgreSQL is shared by two services and
 the automation image is shared by the Prefect server and worker. Every signed
 release reference is an exact digest under the official website registry.
 
+Edge routing (`nginx.conf.template`, `oc-app-human-proxy.conf` for the cookie-carrying
+`/v1/` proxy, `oc-app-proxy.conf` for machine routes generated from
+`public-surface.generated.ts`): `/api/setup` is the only remaining `/api/` path
+(served by OC App distribution); every other `/api/*` returns 404 because there is
+no Node Panel. The Workbench signs in through OC App's OIDC provider with issuer
+`<origin>/v1/oidc`. Maintenance, rollback and restore still recognise an older
+installed release that carried a `panel` service and image.
+
 Only loopback Edge `8787` and Workbench `6767` are published. All other ports,
 service credentials, databases, and machine identities stay inside the private
 Instance. Remote HTTPS ingress is a separate host-owned boundary and proxies

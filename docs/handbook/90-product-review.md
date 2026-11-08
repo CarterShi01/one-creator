@@ -95,12 +95,12 @@
 | H12 | 一个 handbook 是唯一用户帮助入口 | 顶栏只有一个“使用手册”，按 28 个 Surface 深链到同源 `/handbook/*.html`；18 份页面由本目录随同一 immutable release 生成，旧材料和 GitHub 不再承担产品入口，缺失章节返回 `404` | candidate | 在 Today、Project、Start Work、连接与运行中心抽查章节映射、章末下一步与返回 Cockpit |
 | H13 | 当前 Session 可完成时不制造 Task | “现场做”默认建立个人 Project Session；只有跨 Session 跟踪、交接或正式验收时才建立 Task | candidate | 同一句意图分别走直接与跟踪路径，核对 Task 数量与恢复位置 |
 | H14 | Resident 澄清后无损回到同一工作意图 | Project 往返已有 24 小时有界的 clarify → discussing → ready handoff；任意持久 Resident Session 也可选择 Project 后转入同一 Start Work。Conversation 是恢复来源，浏览器状态只负责字段保真；返回后不预选执行方式 | candidate | Founder 验证刷新/关闭预览后的原 Session 恢复、零 Task、来源可见，以及随后三种执行选择只写一次 |
-| H15 | Area、Goal 与 Focus 可按第 03 章在 Cockpit 治理 | 当前 Cockpit 只读 Area/Goal/Focus；Goal/Area upsert 与 Focus update 在 OC 模块存在，但没有完整 Panel/UI 旅程，Area budget/status 更是有意不允许普通 Tool 修改 | gap / deferred | 本产品阶段不实现；未来必须建立 Owner-only 协议，不能把 controller 字段塞进通用 intent |
+| H15 | Area、Goal 与 Focus 可按第 03 章在 Cockpit 治理 | 当前 Cockpit 只读 Area/Goal/Focus；Goal/Area upsert 与 Focus update 在 OC 模块存在，但没有完整 HTTP/UI 旅程，Area budget/status 更是有意不允许普通 Tool 修改 | gap / deferred | 本产品阶段不实现；未来必须建立 Owner-only 协议，不能把 controller 字段塞进通用 intent |
 | H16 | L1/L2/L3 都经过同一计划预览后一次确认 | Start Work 与 Resident 已共用 planning context、validate、完整预览、exact-digest commit 和 receipt 恢复；确认前零 Task，确认后一次幂等提交并打开 Root DAG | candidate | Founder 用线上 Review revision 验证 L1 与 L2/L3 的心智模型、刷新恢复和最终确认 |
 
 ## 实施顺序
 
-每一批都必须形成“可见动作 → Panel/OC 传输 → Authority 终态 → 刷新恢复”证据。
+每一批都必须形成“可见动作 → `/v1` 传输 → Authority 终态 → 刷新恢复”证据。
 
 ### P1：首次使用与 Project 起步
 
@@ -131,7 +131,7 @@
 - **后续阶段**：H15 方向治理，把 Goal/Focus 普通协作写入与 Area Owner-only 控制分离；
 - **后续阶段**：H11 完整落点，选择用途后进入真正可提交的 owner workflow，而不是停在只读页面。
 
-P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、Work planning、Memory、Project Knowledge 与 Team authority，只补窄传输、确认边界、来源 handoff 和刷新回读。Area budget/status 属于 Owner 控制器，不能为了快速接 UI 而复用任何 active 成员都可提交的 `/api/intent`。
+P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、Work planning、Memory、Project Knowledge 与 Team authority，只补窄传输、确认边界、来源 handoff 和刷新回读。Area budget/status 属于 Owner 控制器，不能为了快速接 UI 而复用任何 active 成员都可提交的通用 intent 写入。
 
 ## Founder Review 路径
 
@@ -173,7 +173,7 @@ P4 不是把更多字段堆进现有表单。它要复用已经存在的 Goal、
 4. 分别打开一个主入口和两个已有工作快捷方式，确认 Project 已预填，且取消/返回后仍回到同一 Project；
 5. 分别在“今天”、接机、Project、“开始工作”和运行中心点击顶栏帮助，确认依次进入 06、02、04、05、08 章，并能从章末“下一步”继续，而不是回模块菜单猜路径。
 
-本批后端新增的只是只读 `/api/first-use` 投影：读取接机 readiness、可见 Project 和该 Project 的 Workspace 确认状态；不读取完整 Runtime Center 库存，不写入“用户做到第几步”。
+本批新增的只是只读首次使用投影：读取接机 readiness、可见 Project 和该 Project 的 Workspace 确认状态；不读取完整 Runtime Center 库存，不写入“用户做到第几步”。
 
 ### 当前 P2 候选体验（已发布到线上 Review revision）
 
@@ -205,7 +205,7 @@ Founder 可用同一个 Project、同一句意图走下面的短路径：
 “今天”不再只是“消息”的改名：首页用固定三段回答“要决定什么 / 从哪里继续 / 为什么现在做”，然后才显示完整待办列表。
 
 - **决定**只取尚未处理、真正需要人的事项，并把最高优先级一项作为单一入口；
-- **继续**由 Panel 提供最多 4 条的只读 Session 投影，页面最多展示 3 条，携带原 Project、Task、Session 与 origin 返回现场；不向浏览器下发 Runtime 全量库存；
+- **继续**读取最多 4 条的只读 Session 投影，页面最多展示 3 条，携带原 Project、Task、Session 与 origin 返回现场；不向浏览器下发 Runtime 全量库存；
 - **主线**只读取 Focus authority 的主线和第一个本周落点，不加载 Area/Goal/Project 全量列表；
 - resume 来源失败时显示“继续位置暂时未知”，绝不显示“没有可恢复现场”；partial 同样显式标注；
 - 新工作从当前注意力对应的 Project 直接进入统一 Start Work；没有稳定 Project 时先进入 Project 选择。
@@ -256,7 +256,7 @@ Review 地址只有 <https://oc.enjoyapier.cloud/>；当前 immutable revision �
 
 ### 后续阶段缺口（不要误记为本轮 Founder 体验失败）
 
-- **H15**：空间目标页没有“新建 Goal / 新建 Area / 更新 Focus”动作。直接把现有 `/api/intent` 接成 Area 表单不合格，因为它不能安全调整 budget/status，也没有 Owner-only 身份裁决和全局 100% 预算预览。
+- **H15**：空间目标页没有“新建 Goal / 新建 Area / 更新 Focus”动作。直接把现有通用 intent 写入接成 Area 表单不合格，因为它不能安全调整 budget/status，也没有 Owner-only 身份裁决和全局 100% 预算预览。
 - **H11**：结果选择器已经解决“应该去哪”，尚未完整解决“带着来源怎样在目的地只写一次”。Memory、Document、Knowledge candidate 与 Team draft 需要各自 owner 表单和 receipt；不得增加一个复制正文到六处的统一写接口。
 
 Founder 已裁决 H15 与 H11（Notebook 之外）不进入当前产品阶段。它们继续保留在理想 handbook 和覆盖表中，避免未来把缺口遗忘或误报为完成；但不再阻断本轮 H16 Review、实现提交或 system E2E 升级。
@@ -265,7 +265,7 @@ Founder 已裁决 H15 与 H11（Notebook 之外）不进入当前产品阶段。
 
 Account 不再承担人类密码认证。WorkOS 负责 Google、邮箱验证码、MFA 与身份恢复；私有 Account 仍独立拥有成员、状态、角色、权限、会话 epoch、设备和程序凭据。`account.v4` 以追加迁移删除本地密码、邀请码和密码恢复表，历史 migration 校验和保持不变。
 
-- **H02 首建**：空 Account authority 由部署者运行 `owner-identity`，预授权首个 Owner 的账号 ID 与邮箱；浏览器从统一 `/api/auth/start` 登录，验证后的 issuer/subject 绑定到 Owner。首个账号存在后 bootstrap 永久关闭。
+- **H02 首建**：空 Account authority 由部署者运行 `owner-identity`，预授权首个 Owner 的账号 ID 与邮箱；浏览器从统一 `/v1/auth/start` 登录，验证后的 issuer/subject 绑定到 Owner。首个账号存在后 bootstrap 永久关闭。
 - **成员邀请**：Owner 在“成员与权限”填写账号 ID、显示名和登录邮箱。系统只创建有时效的邮箱 claim，不生成邀请码或密码；成员首次通过 WorkOS 登录时完成绑定。
 - **H10 恢复**：登录恢复和 MFA 全部回到 WorkOS；实例 Owner 不接触身份密码，也没有第二套重置链接。
 - **H10 撤销**：Owner 继续保留停用账号、撤销全部实例会话、撤销机器和程序凭据的能力。身份提供商恢复不能绕过本地 suspended 状态、权限或 Project 范围。

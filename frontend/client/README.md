@@ -1,9 +1,10 @@
-# Cockpit Desktop frontend
+# OC client interface (`@frontend/client`)
 
-Independent React client: source/package/lock/build live here; the native container
-is separately owned by the repository's top-level `desktop`. Desktop owns the complete
-business entry and may ship before Web. Five primary categories, all existing domain
-surfaces, mutations and privacy gates come from `../workspace`, not Web source/runtime.
+The renderer of the Windows/macOS client. The native container (Electron main
+process, preload, keychain, local-server control) is owned by the repository's
+top-level `desktop/`. Five primary categories, all domain surfaces, mutations and
+privacy gates come from `../workspace` (`@frontend/workspace`), never from Web
+source/runtime.
 
 ## Build and development
 
@@ -19,36 +20,36 @@ npm run test:ui-contract
 npm run dev -- --port 5309
 ```
 
-`build` produces `dist` and checks its source maps for zero `web-next` dependencies.
-Production assets use `/_oc_desktop/`; dev uses `/` for the existing `/cockpit`
-fixture journeys. The normal remote entry is `/cockpit?surface=desktop`.
-`playwright.ui-contract.config.ts` independently tests canonical entry, explicit Desktop
-composition, reload and private admission. To also run the 45 existing Desktop contracts
-against this artifact, use `npm --prefix ..\web-next run test:desktop-contract`. That
-reuses Web's existing fixture runner (avoiding duplicate Playwright instances), not its
-product source/runtime. The three browser/mobile-only Web Push cases still run in Web's
-complete 48-contract suite.
+`build` produces `dist` and (`scripts/check-bundle.mjs`) checks the bundle; the Vite
+build fails if any module from `frontend/web` is pulled in. `npm --prefix ../../desktop
+run app:build` (`desktop/scripts/build-app.cjs`) builds this package and copies `dist`
+(without source maps) to `desktop/app`, which the installer ships.
 
-The production host selects this index by the desktop hint and mounts this artifact
-under `/_oc_desktop/` **on the same selected OC HTTPS origin**. This is not a packaged
-local-origin app: cookies, CSRF, admission/login return, `/api` and Provider SSO retain
-their existing OC authority. Development intentionally has no API proxy; tests intercept
-fixture requests. No native IPC/preload, session-token bridge or fake authenticated
-dashboard is provided. The desktop bootstrap fixes the layout to Desktop, initializes
-the existing browser platform capabilities and mounts the shared principal/admission
-gate. Account/setup/mobile routes remain the Web host's responsibility.
+## How the client loads and talks to the server
 
-All existing `VITE_APP_*`, `VITE_API_BASE`, `VITE_BUILD_REVISION`,
-`VITE_OMNIGENT_WORKBENCH_URL` and `VITE_OMNIGENT_SSO_ENABLED` flags are retained;
-see `.env.example`. The desktop bootstrap never registers a PWA service worker.
-Web's service worker also bypasses desktop-hint requests and `/_oc_desktop/`.
+- The whole interface is bundled into the installer and served by the main process
+  from `oc-app://workspace/` (`desktop/lib/app-protocol.cjs`). The server is never
+  asked for HTML or scripts; it only answers data requests.
+- `src/native.ts` detects the preload bridge `window.oc`. When present, the shared
+  `apiClient` is configured with `baseUrl: ""` and a fetch that forwards every
+  `/v1/...` request over IPC to the main process (`desktop/lib/api-proxy.cjs`), which
+  attaches this device's `app_session` credential from the OS keychain
+  (`desktop/lib/credential-store.cjs`). The credential is never visible to the page.
+- `/connect` (`src/connection/ConnectionApplication.tsx`) is the connection screen:
+  become primary / connect an existing OC, first Owner setup, device sign-in
+  (`desktop/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
+  start/stop the local server, Agent instructions and uninstall preparation.
+  Sign-in and sign-out navigate here.
+- Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`
+  (`src/App.tsx`). Account management opens the official website `/account` and
+  the Workbench opens in the system browser, both via `window.oc`.
+- The layout is fixed to Desktop at startup (`initializeWorkspacePresentation("desktop")`);
+  the client never registers a PWA service worker.
 
-`bash ../deploy-desktop.sh` builds/publishes only the client to its independent
-`/var/www/oc-cockpit-desktop/releases/<revision>` and atomic `current` pointer.
-It does not build, replace or activate Web. Existing hashed client assets are
-retained for already-open clients. The combined deployment calls this publisher
-and separately publishes Web. First migration also installs the HTTP-context map
-and static alias; building an artifact alone does not deploy it.
+`playwright.ui-contract.config.ts` runs `ui-contract/entry.spec.ts` and
+`ui-contract/desktop-workspace.spec.ts` against the Vite dev server, mocking the `/v1` human API.
+
+## Shell
 
 Interaction: one current/previewed navigation branch, conditional duplicate
 domain tabs, object sections/views retained, compact account/tools and an
@@ -56,9 +57,8 @@ optional project directory controlled from the path bar. Narrow directory
 selection uses HTML dialog with Escape/focus restoration; choosing a project
 does not replace its existing features or mutation handlers.
 
-The exported compatibility API is `DesktopWorkspaceShell`,
-`WorkspaceCommandPalette` and `registeredWorkspaceDestinations`. Its entry never
-imports Web; Web can import this shell without executing the desktop bootstrap.
+The package exports `DesktopWorkspaceShell`, `WorkspaceCommandPalette` and
+`registeredWorkspaceDestinations` (`src/index.ts`). Its entry never imports Web.
 `@/…` always means the shared Workspace kernel, not this package or Web.
 
 Stable selectors remain `[data-workspace-shell="desktop"]`, `[data-desktop-sidebar]`,

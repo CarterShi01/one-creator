@@ -29,7 +29,9 @@ The initial Personal release is one eight-service product:
 7. Prefect PostgreSQL
 8. Automation Worker
 
-Only Edge (`127.0.0.1:8787`) and the private Workbench
+Edge serves the web build and forwards the one human API (OC App `/v1`, browser
+session cookie), MCP and distribution paths to OC App; there is no separate
+Node BFF. Only Edge (`127.0.0.1:8787`) and the private Workbench
 (`127.0.0.1:6767`) are published by Compose, both on loopback. A remote
 placement's existing HTTPS ingress proxies to those exact surfaces.
 OC App, Kanboard, Prefect, Omnigent PostgreSQL, and workload credentials stay

@@ -27,8 +27,8 @@ acceptance_questions:
 |---|---|---|---|
 | Runtime MCP | 任意已授权外部 Agent | Contexture gateway tools、Prompts、Resources | 可按 principal 调用 Runtime Capability |
 | Architecture MCP | 架构决策 Agent | discover/open + Brain prompt | 只披露、无 Binding、不可执行 |
-| Human HTTP | Cockpit Panel、受控人工客户端 | 显式 `/v1/*` JSON routes | 直接映射 Module API，不提供任意 Tool RPC |
-| Cockpit | 浏览器中的人 | 页面、闭集动作、Workbench 入口、Role 图谱 | 业务经 Panel；Workbench 直连 Omnigent origin |
+| Human HTTP | 网页版（`oc_session` cookie）、客户端（设备 `app_session` 凭证） | 显式 `/v1/*` JSON routes，含 `/v1/me`、`/v1/auth/*`、`/v1/oidc/*`、`/v1/server-info` | 直接映射 Module API，不提供任意 Tool RPC；是唯一面向人的 API |
+| Cockpit | 客户端与浏览器中的人 | 页面、闭集动作、Workbench 入口、Role 图谱 | 业务直接调用 `/v1`，页面组合在前端视图层；Workbench 直连 Omnigent origin |
 
 Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义。Message 更进一步共用同一
 `MessageApplication` 及 canonical DTO，HTTP 和 MCP 只做协议翻译。Architecture MCP 使用另一套 Contexture
@@ -38,4 +38,5 @@ Prefect worker 调用 Kanboard、Omnigent 和 OC 的稳定应用合同；Agent �
 execution descriptor 选择的 ordinary/root Role 渐进读取 Task 专属上下文，并遵循其 Publication 合同。
 
 代码锚点：`oc_app/hosts/service/application.py:1`、`oc_app/http_api/routes.py:1`、
-`oc_app/architecture/application.py:1`、`cockpit/panel/src/server.ts:1`。
+`oc_app/architecture/application.py:1`、`oc_app/http_api/session/application.py:1`、
+`frontend/workspace/src/query/views/routes.ts:1`。
