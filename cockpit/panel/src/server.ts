@@ -90,7 +90,7 @@ import {
   taskRecordPage,
   taskMutationTarget,
 } from "./project-tasks.js";
-import { loadRoleMap } from "./role-map.js";
+import { loadRoleMap, withServedRuntime } from "./role-map.js";
 import {
   automationPageOf,
   createOptionsOf,
@@ -2212,11 +2212,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/system/role-map") {
     try {
-      const roleMap = loadRoleMap();
+      // Managed OC App serves its active Runtime surface; static OC App has no
+      // such route (404 -> null) and the reviewed offline map stays authoritative.
+      let served: unknown = null;
+      try {
+        served = await fetchOcApp("/v1/graph/role-map-surface", tunnelAs(principal));
+      } catch (error) {
+        if (!(error instanceof TunnelUnreachable)) throw error;
+      }
+      const roleMap = served === null ? loadRoleMap() : withServedRuntime(loadRoleMap(), served);
       const etag = `"${roleMap.content_digest}"`;
       const headers = {
-        "cache-control": "private, max-age=300, stale-while-revalidate=600",
+        "cache-control": served === null
+          ? "private, max-age=300, stale-while-revalidate=600" : "private, no-store",
         etag,
+        "x-oc-role-map-source": served === null ? "static" : "served",
       };
       if (req.headers["if-none-match"] === etag) {
         res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });
@@ -2777,6 +2787,40 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         error: "rejected_by_authority",
         detail: error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  // Managed graph (C1/C5/C6): status, history, diff, node history, revert and
+  // explicit Task Profile upgrade. Authority stays with OC App; this only forwards.
+  const graphReads: Record<string, string> = {
+    "/api/graph/status": "/v1/graph/status",
+    "/api/graph/history": "/v1/graph/history",
+    "/api/graph/diff": "/v1/graph/diff",
+    "/api/graph/node-history": "/v1/graph/node-history",
+  };
+  if (req.method === "GET" && graphReads[path]) {
+    try {
+      const query = new URL(req.url ?? "/", "http://cockpit.local").search;
+      return send(res, 200, await fetchOcApp(graphReads[path] + query, tunnelAs(principal)),
+        { "cache-control": "private, no-store" });
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, { error: "graph_rejected", detail: error.message });
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
+    }
+  }
+  const graphWrites: Record<string, string> = {
+    "/api/graph/revert": "/v1/graph/revert",
+    "/api/work/tasks/upgrade-profiles": "/v1/work/tasks/upgrade-profiles",
+  };
+  if (req.method === "POST" && graphWrites[path]) {
+    try {
+      const body = (await readBody(req)) as Record<string, unknown>;
+      return send(res, 200, await postOcApp(graphWrites[path], body, tunnelAs(principal)));
+    } catch (error) {
+      if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TunnelRejected) return send(res, error.status, { error: "graph_rejected", detail: error.message });
+      return send(res, 422, { error: "rejected_by_authority", detail: (error as Error).message });
     }
   }
 

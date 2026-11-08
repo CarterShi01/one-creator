@@ -20,10 +20,10 @@ import { handbookLink } from "../../workspace/src/app/handbook";
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../../workspace/src/platform/product-entry";
 import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
 import { parseManagedTeamTree } from "../../contract/team-tree";
-import { buildTeamGraph } from "../src/surfaces/operations/team-graph";
-import { operationsQueries } from "../src/query/operations.queries";
-import { operationsApi } from "../src/query/operations.api";
-import { queryKeys } from "../src/query/keys";
+import { buildTeamGraph } from "../../workspace/src/surfaces/operations/team-graph";
+import { operationsQueries } from "../../workspace/src/query/operations.queries";
+import { operationsApi } from "../../workspace/src/query/operations.api";
+import { queryKeys } from "../../workspace/src/query/keys";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 test("idempotent tree expansion does not cascade state updates through layout consumers", () => {
   const store = createWorkspaceUiStore();

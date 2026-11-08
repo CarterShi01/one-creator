@@ -247,9 +247,15 @@ def inventory() -> list[dict[str, Any]]:
     return catalog().inventory()
 
 
-def content_store_from_env(environ=None):
-    """Build the model-free content store shipped by Personal."""
-    env = os.environ if environ is None else environ
+def content_store_from_env(environ=None, *, storage_root=None):
+    """Build the model-free content store shipped by Personal.
+
+    ``storage_root`` (a configured Catalog's instance root) is the default when
+    the environment names none, so hosts never spell the storage-root variable.
+    """
+    env = dict(os.environ if environ is None else environ)
+    if storage_root is not None:
+        env.setdefault("OC_STORAGE_ROOT", str(storage_root))
     provider = env.get("OC_CONTENT_PROVIDER", "local")
     if provider != "local":
         raise ValueError("ContextOctopus Personal includes only OC_CONTENT_PROVIDER=local")

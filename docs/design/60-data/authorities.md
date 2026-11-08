@@ -73,5 +73,5 @@ payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Ass
 opaque `context_ref`；Message 摘要与 ref 不能升级为第二份执行现场事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、
-`automation/repository.py:1`、`oc_app/modules/project/adapters/openviking_resources.py:1`、
+`automation/repository.py:1`、`oc_app/modules/project/adapters/task_context_storage.py:1`、
 `storage/core/layout.yaml:1`。

@@ -61,7 +61,7 @@
     {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/surfaces/space/task*.tsx", "cockpit/web-next/src/surfaces/space/space-surface.tsx"],
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/panel/src/project-tasks.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/surfaces/space/task*.tsx", "cockpit/web-next/src/surfaces/space/space-surface.tsx"],
       "journeys": ["J03"],
       "review_journeys": ["J03"]
     },
@@ -179,7 +179,7 @@
         { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },
         { "id": "C025", "title": "archive removes the Task from active work", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/openviking_resources.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
     },
     {
       "id": "J04",

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-import os
 from typing import Any
 
 from contexture.server import ContextureOptions, compile_application
@@ -34,6 +33,7 @@ def build_service_host(
     worker_capabilities=None,
     project_navigation_factory=None,
     reconciliation_versions=None,
+    managed_graph_factory=None,
 ) -> ServiceHost:
     """Construct one object graph; do not open a listener or run a lifecycle."""
     if options.transport != "streamable-http":
@@ -45,7 +45,7 @@ def build_service_host(
         from .graph_runtime import GraphRuntimeConfig
         if not isinstance(graph_config, GraphRuntimeConfig) or graph_config.mode != "managed":
             raise ValueError("Accepted Team catalog and adapter factory require explicit managed mode")
-    if graph_http_contexts is not None and team_catalog is None:
+    if graph_http_contexts is not None and (team_catalog is None or managed_graph_factory is not None):
         raise ValueError("Managed HTTP contexts require the accepted Team catalog")
     if graph_adapter_factory is not None and (graph_adapter is not None or not callable(graph_adapter_factory)):
         raise ValueError("State one explicit managed adapter factory or an adapter")
@@ -67,9 +67,7 @@ def build_service_host(
     from .runtime import OcApplicationRuntime
     from .storage import configure_storage
     catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
-    content_environment = dict(os.environ)
-    content_environment.setdefault("OC_STORAGE_ROOT", str(catalog.instance_root))
-    content_store = content_store_from_env(content_environment)
+    content_store = content_store_from_env(storage_root=catalog.instance_root)
 
     class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):
@@ -85,13 +83,26 @@ def build_service_host(
         compiled.index.channels.services.reconciliation_api.target_versions = reconciliation_versions
     if team_catalog is not None or project_navigation_factory is not None or reconciliation_versions is not None:
         compiled.index.channels.services.reconciliation_api.managed_targets = True
+    managed_graph = None
+    if managed_graph_factory is not None:
+        # Production managed composition: owner/releases open in the MCP
+        # serving lifespan; the static bootstrap seam is not consulted.
+        from .graph_managed import ManagedOCGraph
+        from .graph_runtime import GraphRuntimeConfig
+        if (not isinstance(graph_config, GraphRuntimeConfig) or graph_config.mode != "managed"
+                or graph_adapter is not None or graph_adapter_factory is not None):
+            raise ValueError("Managed composition requires managed mode and no other adapter")
+        managed_graph = managed_graph_factory(compiled)
+        if not isinstance(managed_graph, ManagedOCGraph) or managed_graph.compiled is not compiled:
+            raise ValueError("Managed composition must share the compiled Index")
     if graph_adapter_factory is not None:
         graph_adapter = graph_adapter_factory(compiled)
-    from .graph_runtime import bootstrap_graph
-    graph = bootstrap_graph(
+    from .graph_runtime import GraphBootstrapResult, bootstrap_graph
+    graph = (GraphBootstrapResult(compiled, "managed", managed=managed_graph)
+             if managed_graph is not None else bootstrap_graph(
         compiled, dataset="runtime", config=graph_config,
         manifest=graph_manifest, contracts=graph_contracts, adapter=graph_adapter,
-    )
+    ))
     if team_authoring_factory is not None:
         if graph_adapter is None:
             raise ValueError("Managed Team authoring requires the trusted owner adapter")
@@ -124,7 +135,16 @@ def build_service_host(
     authenticate = BearerAuthenticator(options.auth)
     runtime_handle = compiled.index.channels
     http_surface = build_http_api(runtime_handle.services, authenticate)
-    if team_catalog is not None:
+    if team_catalog is not None and managed_graph is not None:
+        # B1: Team reads come from the served generation (single authority).
+        from .graph_http import ManagedHttpApiApplication
+        if managed_graph.bridge.team_catalog is not team_catalog:
+            raise ValueError("Managed composition must share the accepted Team catalog")
+        http_surface = ManagedHttpApiApplication(
+            http_surface, runtime=managed_graph.runtime, team_catalog=team_catalog,
+            contexts=managed_graph.http_contexts(),
+        )
+    elif team_catalog is not None:
         if graph_adapter is None:
             raise ValueError("Managed Team HTTP requires the trusted runtime adapter")
         from .graph_http import ManagedHttpApiApplication, TrustedHttpContexts
@@ -134,6 +154,9 @@ def build_service_host(
             http_surface, runtime=graph_adapter.runtime, team_catalog=team_catalog,
             contexts=graph_http_contexts,
         )
+    if managed_graph is not None:
+        from .graph_managed import GraphStatusHttp
+        http_surface = GraphStatusHttp(http_surface, managed_graph, authenticate)
     return ServiceHost(
         compiled=compiled,
         server=mcp_surface.server,

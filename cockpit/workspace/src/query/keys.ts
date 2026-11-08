@@ -81,6 +81,9 @@ export const queryKeys = {
     all: ["operations"] as const,
     teamTree: () => ["operations", "team-tree"] as const,
     roleMap: () => ["operations", "role-map"] as const,
+    graphStatus: () => ["operations", "graph-status"] as const,
+    graphHistory: () => ["operations", "graph-history"] as const,
+    graphDiff: (from: string, to: string) => ["operations", "graph-diff", from, to] as const,
   },
   runtime: {
     all: ["runtime"] as const,

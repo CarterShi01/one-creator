@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -40,8 +41,12 @@ from oc_app.bootstrap.runtime_instruction_reviews import (
 )
 from oc_app.capabilities.team.declarations import hand_descriptors
 
-PROOF = Path(__file__).resolve().parents[2] / "docs/verification/devbox-runtime-reviews-20261107-agent1"
-COMPLETION_PROOF = Path(__file__).resolve().parents[2] / "docs/verification/devbox-runtime-review-completion-20261107-agent1"
+# Committed baseline of the authored Runtime programs (regenerated from source;
+# every body is also pinned by its SHA256 in runtime_instruction_reviews._PINS).
+PROOF = Path(__file__).resolve().parent / "fixtures"
+INVENTORY = PROOF / "runtime-authored-inventory.json"
+# A configuration-only path that is never created (asserted below).
+COMPLETION_PROOF = Path(tempfile.gettempdir()) / "oc-runtime-review-never-opened"
 RESOLVED_REFS = {
     "team/architect", "team/architect/architecture-review-rubric",
     "team/security/owasp-asvs-review", "team/social-media",
@@ -82,7 +87,7 @@ def cold_runtime(*, storage_root=None, gateway=None, plan_lease_refresher=None, 
     if observed_effects is not None:
         observed_effects["cold_compile_sql_connect_calls"] = sql.call_count
     entries = tuple(compiled.index.walk())
-    original = json.loads((PROOF / "authored-inventory.json").read_text())
+    original = json.loads(INVENTORY.read_text())
     identities = {
         row["ref"]: f"review-fixture-node-{ordinal}"
         for ordinal, row in enumerate(original["index"])
@@ -153,7 +158,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
-        snapshot = json.loads((PROOF / "authored-inventory.json").read_text())
+        snapshot = json.loads(INVENTORY.read_text())
         self.assertEqual(len(nodes), 144)
         self.assertEqual(len(inventory.source_digests), 144)
         self.assertEqual(len(inventory.reviews), 144)
@@ -208,7 +213,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
     def test_owned_completion_and_exact_content_writer_reuse_without_copy_or_new_tool(self):
         compiled, manifest, catalog = cold_runtime()
         nodes = dict(compiled.index.walk())
-        original = json.loads((PROOF / "authored-inventory.json").read_text())
+        original = json.loads(INVENTORY.read_text())
         for row in original["programs"]:
             expected = ("team/content-writer/creative",) if row["ref"] == "team/social-media" else tuple(row["uses"])
             self.assertEqual(tuple(nodes[row["ref"]].uses), expected)

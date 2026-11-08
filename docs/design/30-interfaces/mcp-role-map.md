@@ -22,7 +22,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 79 / 62 / 333 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 79 / 65 / 336 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
 
 ## 2. Runtime MCP
@@ -131,7 +131,7 @@ owns: [mcp-role-map]
 | `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 0 | 0 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
-| `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 5 | 2 |
+| `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 2 |
 | `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
 | `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 2 |
 | `team/claude-vscode-operator` | Windows 工作区 Claude 自动执行员:在日常 VS Code 工作区对应的 OC-owned Claude 运行时执行 automatic Task；与后台 Claude SDK 通道保持显式可区分。 | 0 | 0 | 0 |
@@ -161,7 +161,7 @@ owns: [mcp-role-map]
 | `team/researcher` | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策 | 0 | 1 | 0 |
 | `team/ruthless-vc` | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病 | 0 | 0 | 0 |
 | `team/sales` | 销售/BD:合作线索、商务方案草稿(对外承诺=人工门) | 0 | 2 | 0 |
-| `team/security` | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | 0 | 3 | 2 |
+| `team/security` | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | 0 | 4 | 2 |
 | `team/seo` | SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化 | 0 | 2 | 0 |
 | `team/social-media` | 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support) | 0 | 0 | 0 |
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
@@ -175,7 +175,7 @@ owns: [mcp-role-map]
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 8 |
 | `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
-| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 6 |
+| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |

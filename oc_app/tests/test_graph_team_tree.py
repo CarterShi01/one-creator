@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import socket
 import threading
 import unittest
@@ -203,8 +204,13 @@ class NativeTeamTreeJourneyTests(unittest.IsolatedAsyncioTestCase):
                         panel_listener.bind(("127.0.0.1", 0))
                         panel_port = panel_listener.getsockname()[1]
                         panel_listener.close()
-                        node = Path("/root/.local/share/contexture-devbox-tools/node/bin/node")
+                        node_path = os.environ.get("OC_NODE") or shutil.which("node")
                         panel = Path.cwd() / "cockpit/panel"
+                        if node_path is None or not (panel / "dist/panel/src/server.js").is_file():
+                            # Explicit precondition, never a silent skip: this journey runs
+                            # the real built Panel (cd cockpit/panel && npm ci && npm run build).
+                            self.fail("Actual Panel journey needs node (OC_NODE or PATH) and a built Panel")
+                        node = Path(node_path)
                         environment = dict(os.environ)
                         environment.update({
                             "OC_PANEL_HOST": "127.0.0.1", "OC_PANEL_PORT": str(panel_port),

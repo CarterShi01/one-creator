@@ -8,10 +8,14 @@ anyio==4.14.2
 cryptography==50.0.0
 httpx2==2.12.0
 jsonschema==4.26.0
+# Contexture 2.x runtime closure (managed graph: JCS digests, compiled schema
+# validation, persistent history). Keep aligned with vendor/contexture/pyproject.toml.
+jsonschema-rs==0.60.3
 kanboard==1.1.8
 mcp==2.1.1
 mcp-types==2.1.1
 pydantic==2.13.4
 PyYAML==6.0.3
 rfc8785==0.1.4
+rpds-py==2026.9.1
 uvicorn==0.52.4

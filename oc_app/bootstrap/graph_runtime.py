@@ -145,6 +145,8 @@ class LoweringContracts:
     no_execution_registry_digest: str | None = None
     instruction_reviews: Mapping[str, InstructionReview] = field(default_factory=dict)
     node_extensions: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+    # Reviewed creation policy by stable ID (C2 layering); empty = authored policy.
+    mutability: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -193,7 +195,7 @@ def bootstrap_graph(compiled, *, dataset: str, config=None, manifest=None,
             raise ValueError("managed requires trusted real GraphOwner and ManagedRuntime")
         # Candidate API currently exposes no public graph identity accessor.
         # Check the captured coordinator rather than trusting an adapter label.
-        if adapter.runtime._coordinator.graph_id != manifest.graph_id:
+        if adapter.runtime.graph_id != manifest.graph_id:
             raise ValueError("managed runtime graph identity mismatch")
         state = adapter.owner.read(manifest.graph_id)
         # A seeded journal is the authority on restart. Never re-lower or
@@ -235,6 +237,7 @@ def bootstrap_graph(compiled, *, dataset: str, config=None, manifest=None,
         bindings=contracts.bindings, registry=contracts.registry,
         instruction_templates={identity: review.template for identity, review in reviews.items()},
         node_extensions=contracts.node_extensions,
+        mutability=dict(contracts.mutability) or None,
         app_dependency_contract=contracts.dependency,
     )
     plan = GraphCompiler.compile(

@@ -41,4 +41,30 @@ export const operationsQueries = {
     queryFn: ({ signal }) => operationsApi.roleMap(signal),
     staleTime: 300_000,
   }),
+  graphStatus: () => queryOptions({
+    queryKey: queryKeys.operations.graphStatus(),
+    queryFn: async ({ signal }) => {
+      try {
+        return await operationsApi.graphStatus(signal);
+      } catch (error) {
+        // A static OC App (or an older Panel) has no graph routes: not an error.
+        if (error instanceof CockpitApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    staleTime: 0,
+    refetchInterval: 5_000,
+  }),
+  graphHistory: (enabled: boolean) => queryOptions({
+    queryKey: queryKeys.operations.graphHistory(),
+    queryFn: ({ signal }) => operationsApi.graphHistory(50, signal),
+    staleTime: 0,
+    enabled,
+  }),
+  graphDiff: (from: string, to: string) => queryOptions({
+    queryKey: queryKeys.operations.graphDiff(from, to),
+    queryFn: ({ signal }) => operationsApi.graphDiff(from, to, signal),
+    staleTime: 300_000,
+    enabled: Boolean(from && to),
+  }),
 };

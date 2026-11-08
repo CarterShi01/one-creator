@@ -275,6 +275,21 @@ export function loadRoleMap(): McpRoleMap {
   throw new Error(`MCP Role map unavailable: ${failures.join("; ")}`);
 }
 
+/**
+ * B5: replace the Runtime surface with the one OC App serves from its active
+ * managed generation. The Architecture surface stays the reviewed static one.
+ * The served catalog passes the same strict validation as the offline file.
+ */
+export function withServedRuntime(staticMap: McpRoleMap, served: unknown): McpRoleMap {
+  const envelope = record(served, "served Runtime surface");
+  if (envelope.schema !== "oc.mcp-role-map-surface/1") throw new Error("served Runtime surface schema mismatch");
+  const surface = record(envelope.surface, "served Runtime surface");
+  if (surface.id !== "runtime") throw new Error("served surface must be the Runtime surface");
+  const architecture = staticMap.surfaces.filter((item) => item.id === "architecture");
+  const body = { schema: "oc.mcp-role-map/2", surfaces: [surface, ...architecture] };
+  return parseRoleMap(JSON.stringify({ ...body, content_digest: digest(body) }));
+}
+
 export function resetRoleMapCacheForTests(): void {
   cached = null;
 }

@@ -53,11 +53,14 @@ _DIRECT = {
     "cryptography": "50.0.0",
     "httpx2": "2.12.0",
     "jsonschema": "4.26.0",
+    "jsonschema-rs": "0.60.3",
     "kanboard": "1.1.8",
     "mcp": "2.1.1",
     "mcp-types": "2.1.1",
     "pydantic": "2.13.4",
     "pyyaml": "6.0.3",
+    "rfc8785": "0.1.4",
+    "rpds-py": "2026.9.1",
     "uvicorn": "0.52.4",
 }
 _FORBIDDEN_PACKAGES = {
@@ -73,6 +76,30 @@ class PersonalImageContractError(ValueError):
 
 def _normalized(value: str) -> str:
     return re.sub(r"[-_.]+", "-", value).lower()
+
+
+def _framework_runtime_dependencies(root: Path) -> set[str]:
+    """Names of the vendored Contexture's runtime dependencies (its pyproject).
+
+    The image copies Contexture source instead of installing its wheel, so its
+    dependency closure must be locked explicitly; a missing one only fails at
+    import time inside the container.
+    """
+    import tomllib
+
+    pyproject = root / "vendor" / "contexture" / "pyproject.toml"
+    if not pyproject.is_file():
+        raise PersonalImageContractError(
+            "Prepared vendor/contexture is required to verify the framework closure")
+    with pyproject.open("rb") as handle:
+        declared = tomllib.load(handle)["project"]["dependencies"]
+    names = set()
+    for requirement in declared:
+        match = re.match(r"[A-Za-z0-9_.-]+", requirement)
+        if match is None:
+            raise PersonalImageContractError("Unreadable Contexture dependency")
+        names.add(_normalized(match.group(0)))
+    return names
 
 
 def _requirements(path: Path) -> dict[str, str]:
@@ -146,6 +173,10 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
             raise PersonalImageContractError(
                 f"Personal direct dependency is not locked: {name}",
             )
+    missing = sorted(_framework_runtime_dependencies(root) - set(packages))
+    if missing:
+        raise PersonalImageContractError(
+            "Contexture runtime dependency is not in the Personal lock: " + ", ".join(missing))
     contaminated = sorted(set(packages) & _FORBIDDEN_PACKAGES)
     if contaminated:
         raise PersonalImageContractError("Personal dependency lock contains an optional provider")

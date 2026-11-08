@@ -4,6 +4,7 @@ import type { SpacePage } from "@oc/contract/experience";
 import { operationsApi } from "@/query";
 import { AcquisitionWorkbench } from "./team-acquisition";
 import { currentPatch, errorText, OperationShell, useTeamAction } from "./team-shared";
+import { TeamVersions } from "./team-versions";
 
 interface LensProps {
   readonly page: SpacePage;
@@ -405,6 +406,16 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
           ) : (
             <div className="oc-m8-empty">体检无异常。</div>
           )}
+        </section>
+        <section aria-labelledby="team-versions-title">
+          <header>
+            <div>
+              <span>04 · GRAPH VERSIONS</span>
+              <h3 id="team-versions-title">版本与回滚</h3>
+            </div>
+          </header>
+          <p>managed Team 的每次提交都有版本；可比较差异，回滚为一次新的受治理提交。</p>
+          <TeamVersions />
         </section>
       </div>
       {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}

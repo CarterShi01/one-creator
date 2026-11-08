@@ -134,7 +134,10 @@ class ManagedHttpApiApplication(HttpApiApplication):
     def __init__(self, surface: HttpApiApplication, *, runtime: ManagedRuntime,
                  team_catalog: AcceptedTeamCatalog, contexts: TrustedHttpContexts,
                  maximum_response_bytes: int = 16 * 1024 * 1024):
-        if (not isinstance(runtime, ManagedRuntime)
+        # A production composition supplies a late-bound runtime (``.current``)
+        # that serves only inside the managed lifespan.
+        late = not isinstance(runtime, ManagedRuntime) and hasattr(runtime, "current")
+        if ((not isinstance(runtime, ManagedRuntime) and not late)
                 or not isinstance(team_catalog, AcceptedTeamCatalog)
                 or not isinstance(contexts, TrustedHttpContexts)):
             raise TypeError("Real managed runtime, Team catalog and trusted HTTP contexts required")
@@ -184,10 +187,14 @@ class ManagedHttpApiApplication(HttpApiApplication):
                 operation_failure = error
                 raise
 
+        runtime = self.runtime if isinstance(self.runtime, ManagedRuntime) else self.runtime.current
+        if runtime is None:
+            await send_json(send, 503, {"error": "source_unavailable", "detail": "not_ready"})
+            return True
         try:
             with self.contexts.bind(principal), bound(principal):
                 async with self.team_catalog.request(
-                    self.runtime, current=self.contexts.catalog_current,
+                    runtime, current=self.contexts.catalog_current,
                     selection=self.contexts.transport_current().selection,
                 ):
                     # Validate snapshot/transport identity even for an owner
