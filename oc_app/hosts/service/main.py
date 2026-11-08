@@ -44,11 +44,19 @@ def main() -> None:
     runtime.check()
     options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
+    from oc_app.bootstrap.graph_managed import ManagedGraphSettings, managed_graph_factory
+    locale = os.environ.get("OC_MCP_LOCALE", "zh-CN")
+    graph = ManagedGraphSettings.from_env()
+    managed = {} if graph.mode == "static" else {
+        "graph_config": graph.config,
+        "managed_graph_factory": managed_graph_factory(graph, locale=locale),
+    }
     application = build_service_host(
         options,
         storage_catalog=catalog,
         sql_runtime=runtime,
-        locale=os.environ.get("OC_MCP_LOCALE", "zh-CN"),
+        locale=locale,
+        **managed,
     )
     import uvicorn
     uvicorn.run(

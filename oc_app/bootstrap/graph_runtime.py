@@ -145,6 +145,8 @@ class LoweringContracts:
     no_execution_registry_digest: str | None = None
     instruction_reviews: Mapping[str, InstructionReview] = field(default_factory=dict)
     node_extensions: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+    # Reviewed creation policy by stable ID (C2 layering); empty = authored policy.
+    mutability: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -235,6 +237,7 @@ def bootstrap_graph(compiled, *, dataset: str, config=None, manifest=None,
         bindings=contracts.bindings, registry=contracts.registry,
         instruction_templates={identity: review.template for identity, review in reviews.items()},
         node_extensions=contracts.node_extensions,
+        mutability=dict(contracts.mutability) or None,
         app_dependency_contract=contracts.dependency,
     )
     plan = GraphCompiler.compile(

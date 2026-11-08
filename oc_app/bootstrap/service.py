@@ -33,6 +33,7 @@ def build_service_host(
     worker_capabilities=None,
     project_navigation_factory=None,
     reconciliation_versions=None,
+    managed_graph_factory=None,
 ) -> ServiceHost:
     """Construct one object graph; do not open a listener or run a lifecycle."""
     if options.transport != "streamable-http":
@@ -83,13 +84,26 @@ def build_service_host(
         compiled.index.channels.services.reconciliation_api.target_versions = reconciliation_versions
     if team_catalog is not None or project_navigation_factory is not None or reconciliation_versions is not None:
         compiled.index.channels.services.reconciliation_api.managed_targets = True
+    managed_graph = None
+    if managed_graph_factory is not None:
+        # Production managed composition: owner/releases open in the MCP
+        # serving lifespan; the static bootstrap seam is not consulted.
+        from .graph_managed import ManagedOCGraph
+        from .graph_runtime import GraphRuntimeConfig
+        if (not isinstance(graph_config, GraphRuntimeConfig) or graph_config.mode != "managed"
+                or graph_adapter is not None or graph_adapter_factory is not None):
+            raise ValueError("Managed composition requires managed mode and no other adapter")
+        managed_graph = managed_graph_factory(compiled)
+        if not isinstance(managed_graph, ManagedOCGraph) or managed_graph.compiled is not compiled:
+            raise ValueError("Managed composition must share the compiled Index")
     if graph_adapter_factory is not None:
         graph_adapter = graph_adapter_factory(compiled)
-    from .graph_runtime import bootstrap_graph
-    graph = bootstrap_graph(
+    from .graph_runtime import GraphBootstrapResult, bootstrap_graph
+    graph = (GraphBootstrapResult(compiled, "managed", managed=managed_graph)
+             if managed_graph is not None else bootstrap_graph(
         compiled, dataset="runtime", config=graph_config,
         manifest=graph_manifest, contracts=graph_contracts, adapter=graph_adapter,
-    )
+    ))
     if team_authoring_factory is not None:
         if graph_adapter is None:
             raise ValueError("Managed Team authoring requires the trusted owner adapter")

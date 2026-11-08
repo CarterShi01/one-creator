@@ -114,4 +114,38 @@ OC 的 Team/能力体系从"代码发布"推进到"受治理的在线编辑"，�
 
 ## 5. 进展记录
 
-（按阶段追加：提交、证据、偏差与待决事项。）
+（按阶段追加：提交、证据、偏差与待决事项。GitHub CI 已停用，以下证据均为本机门禁：
+selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
+
+### P0 基线（完成，`abb0bc8e`）
+
+- A1：`contexture-mcp>=2.0,<3`；source lock → `6de9650`（v2.0.0）；`uv.lock`；Personal
+  requirements 补 `rfc8785`/`jsonschema-rs`/`rpds-py`，`personal_image.py` 以
+  `vendor/contexture/pyproject.toml` 为准检查框架依赖闭包（缺失即失败，旧 lock 负例验证）。
+- A2：本机门禁 41/41 通过（含两个原有失败的修复）。
+- A3：`_settle`/`_coordinator`/`_derived` 已替换为 2.0 公开 API（`settle`、
+  `ManagedRuntime.graph_id`、`TypeHintBinding.call_contract`）；grep 无框架私有符号。
+- A6（一半）：`tools/architecture/generate_graph_seed.py` + 已评审种子
+  `oc_app/runtime/graph-seed.runtime.json`（480 节点，`oc.runtime.main`，已有 ID 永不重生成）。
+- A8：inventory fixture 入库、node 路径来自 `OC_NODE`/PATH、facade 路由数 165、web-next 合约导入修复。
+
+### P1 组合（完成）
+
+- A4/A6：`oc_app/bootstrap/graph_managed.py`（`OC_GRAPH_MODE=static|managed`、`OC_GRAPH_STORE`
+  绝对路径）、`graph_policy.py`（`OCHostPolicy`）、`graph_admin.py`（离线 `seed`/`status`）；
+  `hosts/service/main.py` 按环境选择；managed 下 MCP 面为框架 `ManagedMCPServer`，owner/发布
+  在其 lifespan 内打开，服务启动从不隐式 seed，未 seed 则拒绝启动。
+- 每次启动以部署身份把已接受 head 按当前构建发布（构建摘要写入 release manifest 的
+  dependency）；Tool 绑定在图中以“接口”标识（ABI/schema/effect），普通代码部署不产生图事务。
+  **偏差/待决**：锁定核心 Tool 接口变更会在发布时 `binding_unavailable`，需要“核心迁移”流程（P2/B1）。
+- C2：根节点除 `team` 外均为 `mutable:false` 屏障；`team` 锁定但允许新建可变 Profile；
+  `team/<profile>`（Role）可变；`team/ops`、`team/security` 为屏障。
+- C7 与决策 2：所有已认证调用者可读；Founder/tenant admin 可预览/提交/审批/发布；Agent
+  （hand/oauth_mcp/client 凭据）仅能预览；人的提交必须对精确预览做一次显式审批（审批绑定
+  protected_dependents）。发布 worker 仅以部署身份运行。
+- 证据：`oc_app/tests/test_graph_managed.py` 7 项——设置校验；种子覆盖；seed 一次、分层、
+  重启不重 seed；未 seed 拒绝服务；Founder 新增 Skill → 审批 → 提交 → 热发布（新代可见，
+  进行中请求保持旧代），Agent 提交/审批被拒、成员不能提案、`work/*` 屏障拒绝；service host
+  managed 模式完整 ASGI lifespan；admin CLI。
+- 框架侧顺带修复（contexture 2.0.1）：发布被拒时 `ReleaseManager.wait()` 立即返回 `failed`
+  而非等到超时报 `pending`。
