@@ -191,9 +191,12 @@ test("native Home sessions reuse verified private SSO without an embedded IdP or
   const begin = new URL(client.begin("/cockpit?project=one"));
   const returnTo = `${begin.pathname}${begin.search}`;
   const page = homeHandoffLoginPage(returnTo);
-  assert.match(page.body, /location\.replace\("\/api\/auth\/start\?return_to=/);
+  assert.match(page.body, /http-equiv="refresh"/);
+  assert.match(page.body, /content="0;url=\/api\/auth\/start\?return_to=/);
+  assert.equal(page.body.includes("<script"), false);
   assert.equal(page.body.includes("idp.example"), false);
   assert.match(page.headers["content-security-policy"], /frame-ancestors 'none'/);
+  assert.equal(page.headers["content-security-policy"].includes("script-src"), false);
   assert.equal(existingHomeHandoffLogin(returnTo, null, f.home, handoff), null);
   assert.equal(existingHomeHandoffLogin("//evil.example", native.token, f.home, handoff), null);
   const target = new URL(existingHomeHandoffLogin(returnTo, native.token, f.home, handoff));
