@@ -16,7 +16,7 @@ Design authority:
 
 The current host is now a real customer-controlled ContextOctopus center, not a
 source-checkout development deployment. It runs the signed, website-published
-`0.2.2-rc.6` Personal release acquired from the official ContextOctopus origin.
+`0.2.2-rc.7` Personal release acquired from the official ContextOctopus origin.
 All nine implementation services are healthy and controlled as one product
 lifecycle. The private center and its Workbench are reachable through the
 existing HTTPS ingress; no public SSH port is part of product acquisition or
@@ -96,26 +96,27 @@ signed release, and re-exercised on the real center.
 | `db572c65` | the identity-handoff response depended on an inline script that was rejected after the public and application CSP policies were combined | handoff uses a same-origin meta refresh and reaches the official one-Account login without an inline-script exception |
 | `a01f37f1` | a failed update left the instance-global runtime environment pinned to target images before attempting to restart the previous release | same-data-format rollback restores the exact canonical environment of the current release before restart |
 | `a01f37f1` | the official OC App selector included Python files below `oc_app/runtime` but omitted the required managed graph JSON seed | the seed is a required, validated product file and both architecture images load all 480 managed nodes |
+| `3306a4a0` | Kanboard created two Docker-managed anonymous volumes outside the product-owned backup and lifecycle boundary | the release gives the two transient paths bounded tmpfs mounts, rejects anonymous-volume regressions in release tests, and leaves only explicitly owned persistent data |
 
 The release source is the clean pushed revision
-`a01f37f159197610b58900f6f96f1e347900cf76`, retained in `origin/master`
-history and embedded in every rc.6 product image. The immutable rc.5 candidate
+`3306a4a0e66068c41725841f53461d85bf7157fd`, retained in `origin/master`
+history and embedded in every rc.7 product image. The immutable rc.5 candidate
 was not mutated after its failure: its evidence was retained, the defects were
-fixed on `master`, and a distinct rc.6 release was built and accepted.
+fixed on `master`, and distinct rc.6 and rc.7 releases were built and accepted.
 
-## Official rc.6 publication evidence
+## Official rc.7 publication evidence
 
 | Item | Evidence |
 | --- | --- |
-| Version | `0.2.2-rc.6` |
-| Release ID | `0.2.2-rc.6-83010ff4f000` |
-| Release manifest | `sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05` |
-| Manifest signature | `sha256:df572cfc95e3c5565570f507c3a226259de119dbb606f8e96ccf8a1503d88f0b` |
-| Installer OCI digest | `sha256:1499d78ebc64ef7074bfd6cf281f56bd812a3fe2ec0ea7263c4afe912345132d` |
-| Installer launcher SHA-256 | `cff04bc308cbfe019e7ef81206ff6203a45ae9eb71543518c14ad415a4c7cb6a` |
-| Release archive SHA-256 | `6bc6985d4ced53d901d7938064c7a5368d9165cef87b9f1c4c5c3684f79c4b2b` |
-| Publication package SHA-256 | `68d633b51661ddd2929c2806d63a9a9486f755a029bf27edf4f78a99967d8b6f` |
-| Public bootstrap SHA-256 | `58b2b7b43b08ff8c2016795f7a0fa59a27a67dbea4b11c1e25d2a0754e06e7b6` |
+| Version | `0.2.2-rc.7` |
+| Release ID | `0.2.2-rc.7-a1ab80b08dd6` |
+| Release manifest | `sha256:a1ab80b08dd6054e80af26ba958b1fdaab0c1381c6f8760e20d67b1b6025ee28` |
+| Manifest signature | `sha256:ce2e584b2c81824209662f618cb588b20076494eecdf6e731b0dab7f903bbc5d` |
+| Installer OCI digest | `sha256:42e2c2576dae0c76b0624146068be618048ed4bb5e10da29459645bffc22a8f9` |
+| Installer launcher SHA-256 | `68f10f37e48df6119e0560903b60fb840d48eba8c1981379ec6e2a5c70f2c906` |
+| Release archive SHA-256 | `dea1209eee6a7115842f25bc6451d250380a5fb4e700d0cc0e12c8b8fddcd305` |
+| Publication package SHA-256 | `c8c79367ab667e7e607dcf29f7df11c21ed455d9f112f0e161b4f637e016ce78` |
+| Public bootstrap SHA-256 | `3328b08ae0e40a28053da6f956d9ae9cd184fe555545f457cd1455a22b283ea2` |
 
 All eight OCI images referenced by the release were anonymously pulled and
 verified by exact digest after publication. The active product image digests
@@ -123,11 +124,13 @@ are:
 
 | Image | Digest |
 | --- | --- |
-| Edge | `sha256:8b417a9a60ff43575948b7a82c8368acaeeac75e6e415c8c73d019823af92ffa` |
-| Panel | `sha256:d61abdf149be7a28fadd46b5fcef3ff75cfdfd1c350a956842b617bcde7a2b2c` |
-| OC App | `sha256:62d4c4910651efccaf8fe5a2fa331749adbda9837108d050d680ffa0374bbf42` |
-| Omnigent | `sha256:ee8c16382a7e80bb465e5fdd1c71145e853ef4aa26e4f906f22aa9d3d4e9772c` |
-| Prefect/automation | `sha256:718237a2fda4b15ae4b04fe72a08d8d326b870f323541517d63cda0cb85d9e37` |
+| Edge | `sha256:6c444b5606ac32762053a83bfcd3d53497729985c73e421467353e3393b33578` |
+| Panel | `sha256:b8ce8acc852c2121576e80bfdfd588e68e8ea4562176e005d3052e6b6d8b203f` |
+| OC App | `sha256:51430f1e819c78ac619dadf4dfc497578203d08519aafb204d30d00aa1a2c28f` |
+| Kanboard | `sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29` |
+| Omnigent | `sha256:2c0fe236057660f6c756c65eb5aa4f9fc88a9582f8aa4a14e0733f08060b2aa3` |
+| PostgreSQL | `sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139` |
+| Prefect/automation | `sha256:36b9322b7290021683f7aa1084625e40c4b790212137c3e485282e6e8294d12e` |
 
 The official Linux catalog reports `status=available`, the same version and
 the same installer/release hashes. The acquisition command is:
@@ -148,8 +151,8 @@ The installed instance is:
 | Instance ID | `404ea2f83f0cc77dfe725374b675fc4a` |
 | Target | `existing-server` |
 | Instance root | `/home/claude-user/.contextoctopus/official-0.2.2-rc.1` |
-| Current release | `0.2.2-rc.6-83010ff4f000` |
-| Previous rollback release | `0.2.2-rc.4-b1d9460d5698` |
+| Current release | `0.2.2-rc.7-a1ab80b08dd6` |
+| Previous rollback release | `0.2.2-rc.6-83010ff4f000` |
 | Data format | `1` |
 | Product state | `installed=true`, `live=true`, `ready=true`, reason `ready` |
 | Runtime | all nine services `running` and `healthy` |
@@ -176,6 +179,19 @@ release pointer changed because its OC App image omitted the managed graph
 seed. The original updater then also failed to restart rc.4 because it reused
 rc.5's instance-global environment. The host was recovered to a healthy rc.4,
 both defects were regression-tested, and rc.6 proved the corrected update path.
+
+The subsequent rc.6 to rc.7 update was acquired from the public official
+website rather than from the source tree. It verified the signed archive,
+consumed snapshot `3b84632307e110c43e11c20b0a594aa0`, started the exact
+digest-pinned rc.7 release, passed all nine health checks and the product probe,
+and atomically retained rc.6 as the rollback release. Update receipt:
+
+```text
+state/receipts/update-020da9b6bcbea388de24024f2f324f92.json
+operation_id = 020da9b6bcbea388de24024f2f324f92
+result       = updated
+restore_required = false
+```
 
 ## Backup and recovery evidence
 
@@ -214,9 +230,21 @@ Immediately before rc.6, a further all-nine-services snapshot passed:
 | Coverage | OC App, Kanboard, Omnigent artifacts/database, Prefect server/database/worker, private config, instance identity |
 | Result | `verified=true`, `services_resumed=true` |
 
+Immediately before rc.7, the production-path updater required and consumed a
+new all-nine-services snapshot:
+
+| Property | Evidence |
+| --- | --- |
+| Operation | `3b84632307e110c43e11c20b0a594aa0` |
+| Receipt | `state/receipts/snapshot-3b84632307e110c43e11c20b0a594aa0.json` |
+| Archive SHA-256 | `aaedaf270b3d2938da2f23b7ac11ca8edb2048b4f02c559d4027a1812b8cd8ef` |
+| Payload | 198,668,676 bytes, 4,480 files |
+| Coverage | OC App, Kanboard, Omnigent artifacts/database, Prefect server/database/worker, private config, instance identity |
+| Result | `verified=true`, `services_resumed=true` |
+
 ## Public ingress and domain evidence
 
-Observed after rc.6 cutover:
+Observed after rc.7 cutover:
 
 | Request | Result | Meaning |
 | --- | --- | --- |
@@ -252,7 +280,7 @@ Home during this release series:
 5. `claim-status` returned `state=waiting_for_owner`, not the former false
    `official Home is unreachable` result.
 
-That unconfirmed claim later expired, and rc.6 now reports that state honestly.
+That unconfirmed claim later expired, and rc.7 now reports that state honestly.
 No claim secret is included in this evidence. The remaining Owner confirmation
 is deliberately human-only and time bounded. After a fresh claim is confirmed,
 the installer must exchange it for the local one-Account binding and then the
@@ -272,6 +300,13 @@ mcp.enjoyapier.cloud/cockpit
 All product-owned requests returned HTTP 200 or 302 and the former inline-script
 CSP rejection did not recur. The browser stopped at the expected email/social
 sign-in page without supplying Owner credentials.
+
+After the rc.7 website publication and center update, a fresh real Firefox
+session repeated the public journey. `https://mcp.enjoyapier.cloud` reached the
+hosted one-Account `Sign in` page and rendered the email, Google, Microsoft,
+GitHub, and Apple choices. The browser emitted third-party AuthKit CSP
+report-only diagnostics, but they did not block rendering or navigation. The
+session was closed without entering a credential.
 
 ## Runtime integration evidence
 
@@ -313,19 +348,20 @@ desktop contract tests remain useful engineering evidence, but the public
 catalog correctly keeps Windows and macOS unavailable until the signed bytes
 and real native journeys pass the existing release gates.
 
-The code-side handoff to the current center was re-proved independently of
-those native gates. From a clean source snapshot, desktop `0.4.1` accepted the
-immutable rc.6 release URL and installer digest, verified the downloaded
-Personal archive with its embedded ContextOctopus Ed25519 public key, and
+The most recent full code-side desktop download/verification suite was proved
+independently of those native gates. From a clean source snapshot, desktop
+`0.4.1` accepted the immutable rc.6 release URL and installer digest, verified
+the downloaded Personal archive with its embedded ContextOctopus Ed25519 public key, and
 matched release ID `0.2.2-rc.6-83010ff4f000` and manifest
 `sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05`.
 The desktop security/release suite passed 43/43, the independent Desktop
 frontend built and passed lint/architecture boundaries, and all ten viewer and
 private-browser transport tests passed.
 
-Against the live installation, the stable `connection --json` contract
-returned `https://mcp.enjoyapier.cloud`, the `/cockpit` Workspace URL, no
-credential, and `agent_authorized=false`. It correctly reports
+Against the live rc.7 installation, the stable `connection --json` contract
+returned release ID `0.2.2-rc.7-a1ab80b08dd6`,
+`https://mcp.enjoyapier.cloud`, the `/cockpit` Workspace URL, no credential,
+and `agent_authorized=false`. It correctly reports
 `owner_setup=required`: the address handoff is ready, while the human Owner
 claim remains an explicit prerequisite rather than a hidden second account or
 an Agent token.
@@ -361,6 +397,12 @@ Final checks found no Hermes image, container, service, or process. The
 `oc-notebook-autocommit.service` unit remains installed only as an inert
 historical unit and is confirmed `disabled` and `inactive`.
 
+The rc.7 cutover also removed the two exact, unused anonymous Kanboard volumes
+created by the former image-declared mount behavior. The active Kanboard now
+uses bounded tmpfs for `/var/www/app/plugins` and `/etc/nginx/ssl`, while its
+owned data bind remains under the Instance root. No unrelated volume was
+pruned.
+
 Unrelated `shadowbox`, `lisa-cn-upstream-relay`, and
 `oc-beijing-ssh-bridge` workloads were preserved. No global image/volume prune
 was used. The current and previous signed OC release images remain intentionally
@@ -385,12 +427,13 @@ images or volumes. Root filesystem use fell to 83%, leaving approximately
 | rc.2 -> rc.3 -> rc.4 update chain | passed |
 | rc.5 immutable candidate rejection | passed; failure retained and not overwritten |
 | rc.4 -> rc.6 guarded update and previous pointer | passed |
+| rc.6 -> rc.7 official-website update and previous pointer | passed |
 | Rollback pointer retained | passed |
 | Consistent backup and isolated restore | passed |
-| rc.4 and pre-rc.6 consistency snapshots and service resume | passed |
+| rc.4, pre-rc.6, and pre-rc.7 consistency snapshots and service resume | passed |
 | HTTPS public center and Workbench ingress | passed |
 | Expired claim renewal | passed against production Home |
-| Unauthenticated center -> official one-Account login redirect | passed in Chromium; no product CSP error |
+| Unauthenticated center -> official one-Account login redirect | passed again after rc.7 in Firefox; sign-in choices rendered |
 | First Owner browser confirmation | fresh claim and owner action required; prior claim expired |
 | One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
 | Hermes and historical OC runtime retirement | passed |
@@ -403,7 +446,7 @@ images or volumes. Root filesystem use fell to 83%, leaving approximately
    one OC Account, and confirms this Instance.
 2. Run `claim-status` and the normal first-Owner completion path, then verify
    Workspace and Omnigent admission without a second credential form.
-3. Keep rc.6 labeled as a release candidate until the first-Owner journey is
+3. Keep rc.7 labeled as a release candidate until the first-Owner journey is
    accepted.
 4. Produce platform-signed Windows x64 and notarized macOS x64/arm64 artifacts
    through the existing native candidate gates, publish them on the official
