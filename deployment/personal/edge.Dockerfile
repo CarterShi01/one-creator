@@ -5,22 +5,22 @@ ARG EDGE_IMAGE=nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS workspace-dependencies
 WORKDIR /src/workspace
-COPY cockpit/workspace/package.json cockpit/workspace/package-lock.json ./
+COPY frontend/workspace/package.json frontend/workspace/package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY cockpit/workspace/tsconfig.json ./
-COPY cockpit/workspace/src ./src
+COPY frontend/workspace/tsconfig.json ./
+COPY frontend/workspace/src ./src
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
-WORKDIR /src/web-next
-COPY cockpit/web-next/package.json cockpit/web-next/package-lock.json ./
+WORKDIR /src/web
+COPY frontend/web/package.json frontend/web/package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY cockpit/frontend-core /src/frontend-core
-COPY cockpit/contract /src/contract
+COPY frontend/frontend-core /src/frontend-core
+COPY frontend/contract /src/contract
 COPY --from=workspace-dependencies /src/workspace /src/workspace
-COPY cockpit/web-next/index.html cockpit/web-next/tsconfig.json cockpit/web-next/tsconfig.app.json cockpit/web-next/tsconfig.node.json cockpit/web-next/vite.config.ts ./
-COPY cockpit/web-next/src ./src
-COPY cockpit/web-next/public ./public
-COPY cockpit/web-next/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
+COPY frontend/web/index.html frontend/web/tsconfig.json frontend/web/tsconfig.app.json frontend/web/tsconfig.node.json frontend/web/vite.config.ts ./
+COPY frontend/web/src ./src
+COPY frontend/web/public ./public
+COPY frontend/web/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
 COPY deployment/personal/public-surface.generated.ts /src/public-surface.generated.ts
 COPY deployment/personal/generate-machine-routes.mjs /src/generate-machine-routes.mjs
 RUN node /src/generate-machine-routes.mjs \
@@ -43,7 +43,7 @@ LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
       org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 ENV NGINX_ENVSUBST_FILTER=^(OC_OFFICIAL_HOME_ORIGIN|OC_OMNIGENT_PUBLIC_ORIGIN)$
-COPY --from=build /src/web-next/dist /usr/share/nginx/html
+COPY --from=build /src/web/dist /usr/share/nginx/html
 COPY --from=build /src/oc-machine-routes.conf /etc/nginx/oc-machine-routes.conf
 COPY deployment/personal/oc-app-proxy.conf /etc/nginx/oc-app-proxy.conf
 COPY deployment/personal/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf

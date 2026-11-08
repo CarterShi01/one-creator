@@ -45,19 +45,19 @@ No commit, push, deployment, model call or real user Home mutation performed.
 
 ## Moves
 
-- cockpit/web-next/mock-hermes/{main.tsx,transport.ts,index.html,README.md}
+- frontend/web/mock-hermes/{main.tsx,transport.ts,index.html,README.md}
   → hermes/ui/ with independent package.json, package-lock.json and tsconfig.json.
-- cockpit/web-next/vite.mock-hermes.config.ts → hermes/ui/vite.config.ts.
-- cockpit/web-next/scripts/check-mock-facade.py → hermes/ui/scripts/check-facade.py.
-- cockpit/web-next/src/query/assistant.{api,queries}.ts
+- frontend/web/vite.mock-hermes.config.ts → hermes/ui/vite.config.ts.
+- frontend/web/scripts/check-mock-facade.py → hermes/ui/scripts/check-facade.py.
+- frontend/web/src/query/assistant.{api,queries}.ts
   → hermes/ui/legacy/web/query/.
-- cockpit/web-next/src/mobile-next/MobileResidentChatSurface.tsx
+- frontend/web/src/mobile-next/MobileResidentChatSurface.tsx
   → hermes/ui/legacy/web/mobile-next/.
-- cockpit/web-next/src/surfaces/assistant/{chat-surface.tsx,assistant-state.ts}
+- frontend/web/src/surfaces/assistant/{chat-surface.tsx,assistant-state.ts}
   → hermes/ui/legacy/web/assistant/.
 - cockpit/panel/src/assistant.ts → hermes/ui/legacy/panel/.
-- cockpit/contract/assistant.ts → hermes/ui/legacy/contract/ (legacy DTO preserved).
-- Two retired cockpit/web-next/e2e-system/journeys/assistant specs
+- frontend/contract/assistant.ts → hermes/ui/legacy/contract/ (legacy DTO preserved).
+- Two retired frontend/web/e2e-system/journeys/assistant specs
   → hermes/ui/legacy/tests/ (original assertions preserved, not runnable coverage).
 - distribution/apply/hermes_package_applier.py → hermes/client/package_applier.py.
 - distribution/cli/oc-hermes-mock → hermes/client/oc-hermes-mock.

@@ -1,4 +1,4 @@
-"""Offline cockpit/distribution regression; logs and frontend builds stay in /tmp."""
+"""Offline frontend/distribution regression; logs and frontend builds stay in /tmp."""
 from pathlib import Path
 import json
 import os
@@ -40,8 +40,8 @@ def main():
     run('test_product_separation', [sys.executable, '-m', 'unittest', 'distribution.tests.test_product_separation'])
     # Native discovery launches Docker; explicitly outside this offline gate.
     results.append({'name': 'selftest_native_install', 'status': 'SKIP: live native CLI/Docker forbidden'})
-    for name in ['contract', 'frontend-core', 'workspace', 'web-next']:
-        destination = CACHE / 'cockpit' / name
+    for name in ['contract', 'frontend-core', 'workspace', 'web']:
+        destination = CACHE / 'frontend' / name
         # Drop stale generated/removed sources from this disposable build cache,
         # preserving only dependency installs. Never touch any runtime Home.
         if destination.exists():
@@ -49,9 +49,9 @@ def main():
                 if child.name != 'node_modules':
                     if child.is_dir(): shutil.rmtree(child)
                     else: child.unlink()
-        shutil.copytree(ROOT / 'cockpit' / name, destination, dirs_exist_ok=True,
+        shutil.copytree(ROOT / 'frontend' / name, destination, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('node_modules', 'dist', 'dist-mock-hermes', 'test-results', 'playwright-report', '*.tsbuildinfo'))
-        if name == 'web-next':
+        if name == 'web':
             old_mock = destination / 'mock-hermes'
             if old_mock.exists(): shutil.rmtree(old_mock)
     for name in ['docs/handbook', 'website', 'tools']:
@@ -63,8 +63,8 @@ def main():
     if not vector_source.is_file():
         vector_source = ROOT.parent / 'contexture-mcp/spec/node-catalog/canonicalization-vectors.json'
     shutil.copy2(vector_source, CACHE / vectors)
-    workspace = CACHE / 'cockpit/workspace'
-    web = CACHE / 'cockpit/web-next'
+    workspace = CACHE / 'frontend/workspace'
+    web = CACHE / 'frontend/web'
     run('workspace_all', ['npm', 'test'], workspace)
     run('frontend_lint', ['npm', 'run', 'lint'], web)
     run('frontend_scripts', ['bash', '-c', 'node --test scripts/*.test.mjs'], web)

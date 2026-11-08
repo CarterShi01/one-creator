@@ -18,12 +18,12 @@
     "noUnusedParameters": true,
     "types": [],
     "paths": {
-      "@oc-brand/design/styles/*": ["../../cockpit/workspace/src/design/styles/*"],
-      "@oc-brand/ui/primitives/*": ["../../cockpit/workspace/src/ui/primitives/*"],
+      "@oc-brand/design/styles/*": ["../../frontend/workspace/src/design/styles/*"],
+      "@oc-brand/ui/primitives/*": ["../../frontend/workspace/src/ui/primitives/*"],
       "@oc/contract/home": ["../../official/identity/contract/home.ts"],
       "react": ["../node_modules/@types/react"],
       "react/jsx-runtime": ["../node_modules/@types/react/jsx-runtime"]
     }
   },
-  "include": ["./**/*.ts", "./**/*.tsx", "../../cockpit/workspace/src/ui/primitives/BrandMark.tsx"]
+  "include": ["./**/*.ts", "./**/*.tsx", "../../frontend/workspace/src/ui/primitives/BrandMark.tsx"]
 }

@@ -83,8 +83,8 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         // Brand tokens and BrandMark only: the official site must not import the product kernel.
-        "@oc-brand/design/styles": resolve(import.meta.dirname, "../cockpit/workspace/src/design/styles"),
-        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../cockpit/workspace/src/ui/primitives"),
+        "@oc-brand/design/styles": resolve(import.meta.dirname, "../frontend/workspace/src/design/styles"),
+        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../frontend/workspace/src/ui/primitives"),
         "@oc/contract/home": resolve(import.meta.dirname, "../official/identity/contract/home.ts"),
       },
       // Aliased brand sources live outside this package; resolve React from here.

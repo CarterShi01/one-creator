@@ -23,7 +23,7 @@ export function validateInventory(coverage = load("coverage"), migration = load(
     assert(!active.has(id), `${id}: retired archive cannot be runnable coverage`);
     assert.equal(item.state, "retired-native");
     assert.equal(item.disposition, "moved-independent");
-    assert.equal(item.original_spec, `cockpit/web-next/e2e-system/journeys/assistant/${name}.spec.ts`);
+    assert.equal(item.original_spec, `frontend/web/e2e-system/journeys/assistant/${name}.spec.ts`);
     assert.equal(item.archive, `hermes/ui/legacy/tests/${name}.spec.ts.txt`);
     assert(!existsSync(resolve(root, item.original_spec)), `${id}: original executable still exists`);
     const archive = readFileSync(resolve(root, item.archive), "utf8");

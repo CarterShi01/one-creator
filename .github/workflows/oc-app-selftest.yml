@@ -3,7 +3,8 @@ on:
   pull_request:
     paths: &paths
       - "oc_app/**"
-      - "cockpit/**"
+      - "frontend/**"
+      - "official/**"
       - "official/**"
       - "e2e/**"
       - "storage/**"
@@ -38,19 +39,19 @@ jobs:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: |
-            cockpit/workspace/package-lock.json
-            cockpit/web-next/package-lock.json
+            frontend/workspace/package-lock.json
+            frontend/web/package-lock.json
             official/identity/package-lock.json
       - name: Install locked Cockpit E2E dependencies
         run: |
-          npm ci --prefix cockpit/workspace
-          npm ci --prefix cockpit/web-next
+          npm ci --prefix frontend/workspace
+          npm ci --prefix frontend/web
       - name: Official identity service
         run: |
           npm ci --prefix official/identity
           npm --prefix official/identity test
       - name: Install Playwright Chromium
-        working-directory: cockpit/web-next
+        working-directory: frontend/web
         run: npx playwright install --with-deps chromium
       - uses: astral-sh/setup-uv@v6
         with:

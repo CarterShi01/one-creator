@@ -8,11 +8,11 @@ on:
       - "deployment/**"
       - "distribution/**"
       - "official/identity/**"
-      - "cockpit/contract/**"
-      - "cockpit/web-next/**"
-      - "cockpit/frontend-core/**"
-      - "cockpit/desktop/**"
-      - "cockpit/workspace/**"
+      - "frontend/contract/**"
+      - "frontend/web/**"
+      - "frontend/frontend-core/**"
+      - "frontend/client/**"
+      - "frontend/workspace/**"
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
       - ".github/workflows/desktop-release-candidate.yml"
@@ -64,25 +64,25 @@ jobs:
           node-version: "22"
       - name: Restore locked frontend and website dependencies
         run: |
-          npm ci --prefix cockpit/workspace --no-audit --no-fund
-          npm ci --prefix cockpit/web-next --no-audit --no-fund
-          npm ci --prefix cockpit/desktop --no-audit --no-fund
+          npm ci --prefix frontend/workspace --no-audit --no-fund
+          npm ci --prefix frontend/web --no-audit --no-fund
+          npm ci --prefix frontend/client --no-audit --no-fund
           npm ci --prefix website --no-audit --no-fund
           npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
-          cd cockpit/web-next
+          cd frontend/web
           npx playwright install --with-deps chromium
       - name: Production frontend and brand contracts
         run: |
-          npm --prefix cockpit/web-next run build
-          npm --prefix cockpit/web-next run lint
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
+          npm --prefix frontend/web run build
+          npm --prefix frontend/web run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
           npm --prefix website run verify
           npm --prefix website run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
           npm --prefix website run test:edge
       - name: Account, legacy entry, plan, claim and Workspace browser journeys
-        working-directory: cockpit/web-next
+        working-directory: frontend/web
         run: |
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts ui-contract/entry.spec.ts ui-contract/setup.spec.ts --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/desktop-workspace.spec.ts --workers=2
@@ -93,10 +93,10 @@ jobs:
         with:
           name: oc-desktop-first-entry-web-evidence
           path: |
-            cockpit/web-next/test-results/
-            cockpit/web-next/dist/
-            cockpit/desktop/dist/
-            cockpit/web-next/output/desktop-workspace/
+            frontend/web/test-results/
+            frontend/web/dist/
+            frontend/client/dist/
+            frontend/web/output/desktop-workspace/
             website/test-results/
   native:
     strategy:
@@ -126,13 +126,13 @@ jobs:
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
           npm ci --prefix desktop --no-audit --no-fund
-          npm ci --prefix cockpit/workspace --no-audit --no-fund
-          npm ci --prefix cockpit/web-next --no-audit --no-fund
-          npm ci --prefix cockpit/desktop --no-audit --no-fund
+          npm ci --prefix frontend/workspace --no-audit --no-fund
+          npm ci --prefix frontend/web --no-audit --no-fund
+          npm ci --prefix frontend/client --no-audit --no-fund
       - name: Complete client frontend build
         run: |
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
       - name: Runtime and orchestration invariants
         run: |
           python -m unittest discover -s desktop/runtime_tests -v

@@ -135,8 +135,8 @@ The shared desktop/browser architecture is described in
 [desktop workspace design](../docs/briefs/oc-desktop-workspace-design.md).
 The current client-first architecture and interaction inventory is in
 [client-first interaction design](../docs/briefs/oc-client-first-interaction-design.md).
-The complete React client is independently owned by `cockpit/desktop`, not the
-Web package; shared feature/auth/query code belongs to `cockpit/workspace`.
+The complete React client is independently owned by `frontend/client`, not the
+Web package; shared feature/auth/query code belongs to `frontend/workspace`.
 The host keeps the selected OC origin and private authentication unchanged.
 Desktop HTML/assets and Web HTML/assets can publish independently.
 Windows native controls share the titlebar; the visible OC button keeps all

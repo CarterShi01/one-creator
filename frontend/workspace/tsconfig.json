@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/workspace.tsbuildinfo",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "strict": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@frontend/workspace": ["./src/index.ts"],
+      "@frontend/workspace/*": ["./src/*"],
+      "@oc/contract/*": ["../contract/*"],
+      "@frontend/frontend-core": ["../frontend-core/src/index.ts"],
+      "@frontend/frontend-core/*": ["../frontend-core/src/*"]
+    }
+  },
+  "include": ["src", "../frontend-core/src", "../contract"]
+}

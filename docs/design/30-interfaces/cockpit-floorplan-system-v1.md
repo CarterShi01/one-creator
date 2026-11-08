@@ -375,6 +375,6 @@ wrapper 约束的 PatternFly；F0–F10、路由、Authority 和恢复语义仍�
 - 200% zoom、high contrast、reduced motion、CJK 长文本是否稳定；
 - 当前画面有无可以删除且不损害理解的装饰。若有，删除后再评审。
 
-代码锚点：`cockpit/frontend-core/src/surface.ts:1`、`cockpit/frontend-core/src/route.ts:1`、
-`cockpit/workspace/src/floorplans/floorplans.tsx:1`、`cockpit/web-next/src/app/shell/CockpitNextApplication.tsx:1`、
-`cockpit/web-next/ui-contract/release-quality.spec.ts:1`。
+代码锚点：`frontend/frontend-core/src/surface.ts:1`、`frontend/frontend-core/src/route.ts:1`、
+`frontend/workspace/src/floorplans/floorplans.tsx:1`、`frontend/web/src/app/shell/CockpitNextApplication.tsx:1`、
+`frontend/web/ui-contract/release-quality.spec.ts:1`。

@@ -23,8 +23,8 @@ Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱�
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
 
-客户端前端位于 `cockpit/desktop`，是完整功能与交互设计的主入口；`cockpit/web-next` 保留
-Web/mobile/Account/setup 适配，可采用滞后的已发布产物。两者从 `cockpit/workspace` 复用路由、
+客户端前端位于 `frontend/client`，是完整功能与交互设计的主入口；`frontend/web` 保留
+Web/mobile/Account/setup 适配，可采用滞后的已发布产物。两者从 `frontend/workspace` 复用路由、
 导航、主体/组件判定、Query/Mutation 与实体工作面，不复制业务状态；纯合同仍归 `frontend-core/contract`。
 共享内核不得反向 import 平台入口，客户端不得 import Web 源码。Web 的旧桌面提示兼容入口仅委托客户端壳。
 桌面使用一条完整业务侧栏、左下账户和注册路由跳转面板；默认只展开当前或正在预览的分类。
@@ -143,7 +143,7 @@ logout/401 同样清理，Panel 不缓存 Account self 授权投影。
 按钮和 command palette 生成闭集 action，Panel 映射到 OC App Human HTTP。前端隐藏按钮或 role 判断不
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
-一级“消息”直接 Pull `/api/messages`；PC 与 Phone 共用 `cockpit/contract/message.ts` 的 canonical DTO。
+一级“消息”直接 Pull `/api/messages`；PC 与 Phone 共用 `frontend/contract/message.ts` 的 canonical DTO。
 Panel 不再在 overview GET 中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
 另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
 `completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
@@ -184,15 +184,15 @@ Panel 的 `/api/resident/*` 兼容读面只做 DTO 白名单、跨 Provider 页�
 Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。其他 Web 实现不作为故障逃生、未支持
 Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision 之间移动原子指针。
 
-共享工作面：[controller](../../../cockpit/workspace/src/app/workspace/useWorkspaceController.ts)、
-[route lifecycle](../../../cockpit/workspace/src/app/workspace/workspace-route.tsx)、
-[surface dispatch](../../../cockpit/workspace/src/app/workspace/SurfaceWorkspace.tsx)、
-[desktop shell](../../../cockpit/desktop/src/app/shell/DesktopWorkspaceShell.tsx)。
+共享工作面：[controller](../../../frontend/workspace/src/app/workspace/useWorkspaceController.ts)、
+[route lifecycle](../../../frontend/workspace/src/app/workspace/workspace-route.tsx)、
+[surface dispatch](../../../frontend/workspace/src/app/workspace/SurfaceWorkspace.tsx)、
+[desktop shell](../../../frontend/client/src/app/shell/DesktopWorkspaceShell.tsx)。
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
-`cockpit/workspace/src/query/api-client.ts:1`、`cockpit/workspace/src/query/message.api.ts:1`、
-`cockpit/workspace/src/surfaces/agent/automation-surface.tsx:1`、
-`cockpit/workspace/src/surfaces/system/information-connections.tsx:1`、
-`cockpit/workspace/src/surfaces/workbench/center-surface.tsx:1`、
-`cockpit/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
-`cockpit/workspace/src/surfaces/operations/team-panorama.tsx:1`、
-`cockpit/workspace/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。
+`frontend/workspace/src/query/api-client.ts:1`、`frontend/workspace/src/query/message.api.ts:1`、
+`frontend/workspace/src/surfaces/agent/automation-surface.tsx:1`、
+`frontend/workspace/src/surfaces/system/information-connections.tsx:1`、
+`frontend/workspace/src/surfaces/workbench/center-surface.tsx:1`、
+`frontend/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
+`frontend/workspace/src/surfaces/operations/team-panorama.tsx:1`、
+`frontend/workspace/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。

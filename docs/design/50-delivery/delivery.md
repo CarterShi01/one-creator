@@ -55,8 +55,8 @@ Agent 执行接入时可明确确认并安装/复用 Provider Host，承接本�
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
-`cockpit/desktop` 是完整客户端前端主入口，`cockpit/web-next` 是浏览器/mobile/Account/setup 适配。
-两者共用 `cockpit/workspace` 内核，分别构建与发布；`/cockpit?surface=desktop` 在同一 OC origin
+`frontend/client` 是完整客户端前端主入口，`frontend/web` 是浏览器/mobile/Account/setup 适配。
+两者共用 `frontend/workspace` 内核，分别构建与发布；`/cockpit?surface=desktop` 在同一 OC origin
 选择独立客户端发布物及 `/_oc_desktop/` 资源，普通 `/cockpit` 使用 Web/PWA 发布物。
 [`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
 Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不调用 Agent 安装或 Host

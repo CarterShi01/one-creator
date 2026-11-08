@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const desktop = path.resolve(__dirname, "..");
-const source = path.resolve(desktop, "..", "cockpit", "desktop");
+const source = path.resolve(desktop, "..", "frontend", "client");
 const target = path.join(desktop, "app");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 

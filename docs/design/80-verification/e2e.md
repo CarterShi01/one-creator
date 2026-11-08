@@ -90,9 +90,9 @@ Host/Agent/Workspace/Project；缺少任一机器绑定、真实模型语义、�
 
 | 现状 | 新定位 | 是否从 E2E 入口运行 | 迁移规则 |
 |---|---|---:|---|
-| `cockpit/web-next/ui-contract` 的 `page.route` 用例 | UI contract、布局、a11y、故障呈现 | 否 | 继续快速验证组件和页面合同，禁止由系统配置收集 |
+| `frontend/web/ui-contract` 的 `page.route` 用例 | UI contract、布局、a11y、故障呈现 | 否 | 继续快速验证组件和页面合同，禁止由系统配置收集 |
 | `tools/verification/provider_journeys` 与 `deployment_contract` | Provider/接口集成门与迁移素材 | 否 | 用户旅程迁入 Cockpit Next；剩余黑盒探针只按 integration/contract 命名 |
-| `cockpit/web-next/e2e-system` | 唯一 Persona Journey 套件 | 是 | 所有系统 E2E 从这里执行 |
+| `frontend/web/e2e-system` | 唯一 Persona Journey 套件 | 是 | 所有系统 E2E 从这里执行 |
 
 单元、Domain、HTTP contract、capability、UI contract 和 accessibility 测试仍是必要的内层门，但不得因名称
 方便而宣称覆盖真人闭环。代码覆盖采用分层责任：所有用户可达的核心业务义务都映射到 Persona Journey；纯函数、
@@ -194,7 +194,7 @@ e2e/
   migration-manifest.json   # 旧三类入口的逐项迁移台账
   founder-review.mjs        # 自动证据 → Founder Review 清单
   system/                   # 隔离 stack、seed、wire Provider；不含浏览器业务动作
-cockpit/web-next/e2e-system/
+frontend/web/e2e-system/
   journeys/<area>/*.spec.ts # 完整 Persona Journey
   support/                  # 登录、元数据、证据；禁止业务 shortcut
 ```
@@ -306,14 +306,14 @@ Checkpoint 填写 `符合 / 有摩擦 / 错误` 与一句原因。敏感的一�
 - `e2e/system/agent_turn.py:1`：确定性外部 Agent 通过认证 MCP 发布 Task findings/acceptance，不直写 OC 存储。
 - `e2e/system/resident_capture.py:1`：获批 Resident 使用认证 MCP 写入 Notebook，并由 owner 页面验证结果。
 - `e2e/system/information_turn.py:1`：Information Officer 经认证 MCP 完成 enrich/triage/outbox，真实 Worker 回写送达 receipt。
-- `cockpit/web-next/playwright.system.config.ts:1`：唯一系统浏览器配置和 artifact 位置。
+- `frontend/web/playwright.system.config.ts:1`：唯一系统浏览器配置和 artifact 位置。
 - `e2e/coverage-manifest.json:1`：J01–J14 的业务义务、证据等级与增量选择映射。
 - `e2e/select.mjs:1`：单一入口下的 smoke/affected/area/Journey/Case 选择。
 - `e2e/founder-review.mjs:1`：自动证据到 Founder Acceptance Receipt 的生成。
-- `cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts:1`：J03 Persona Journey 与三层断言。
-- `cockpit/web-next/e2e-system/journeys/account/admission-lifecycle.spec.ts:1`：J01 的登录拒绝、成功、退出、刷新与重登闭环。
-- `cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts:1`：J04 的真实 Prefect Attempt/Session、CAS 接管归还与证据完成闭环。
-- `cockpit/web-next/e2e-system/journeys/runtime/real-agent-topology.spec.ts:1`：J11 的核心 Codex、北京 Pi、新加坡 Pi 真实模型现场。
-- `cockpit/web-next/e2e-system/journeys/automation/real-automatic-task.spec.ts:1`：J12 的双机 Pi 自动 Task 与语义验收闭环。
-- `cockpit/web-next/ui-contract/fixtures.ts:1`：仅属于 UI contract 的浏览器 mock，不得被 system config 收集。
+- `frontend/web/e2e-system/journeys/work/task-lifecycle.spec.ts:1`：J03 Persona Journey 与三层断言。
+- `frontend/web/e2e-system/journeys/account/admission-lifecycle.spec.ts:1`：J01 的登录拒绝、成功、退出、刷新与重登闭环。
+- `frontend/web/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts:1`：J04 的真实 Prefect Attempt/Session、CAS 接管归还与证据完成闭环。
+- `frontend/web/e2e-system/journeys/runtime/real-agent-topology.spec.ts:1`：J11 的核心 Codex、北京 Pi、新加坡 Pi 真实模型现场。
+- `frontend/web/e2e-system/journeys/automation/real-automatic-task.spec.ts:1`：J12 的双机 Pi 自动 Task 与语义验收闭环。
+- `frontend/web/ui-contract/fixtures.ts:1`：仅属于 UI contract 的浏览器 mock，不得被 system config 收集。
 - `oc_app/modules/work/adapters/kanboard.py:1`：contract 模式仍在真实 OC App 内使用的生产 Provider adapter。

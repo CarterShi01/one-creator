@@ -1,0 +1,44 @@
+{
+  "name": "@frontend/client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20.19.0" },
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc -b",
+    "build": "npm run typecheck && vite build && npm run check:bundle",
+    "preview": "vite preview --host 127.0.0.1",
+    "lint": "oxlint src scripts vite.config.ts && npm run check:architecture",
+    "check:architecture": "node ../workspace/scripts/check-architecture.mjs --desktop",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "test:ui-contract": "playwright test --config playwright.ui-contract.config.ts"
+  },
+  "dependencies": {
+    "@frontend/workspace": "file:../workspace",
+    "@patternfly/react-core": "6.6.1",
+    "@patternfly/react-icons": "6.6.1",
+    "@tanstack/react-query": "5.102.6",
+    "cytoscape": "3.34.0",
+    "cytoscape-dagre": "4.0.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0-alpha-2026-07-19",
+    "@types/cytoscape": "3.21.9",
+    "@types/node": "24.13.2",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "oxlint": "1.71.0",
+    "typescript": "6.0.2",
+    "vite": "8.3.5"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.12",
+    "glob": { ".": "14.0.3", "minimatch": "11.0.3" }
+  }
+}

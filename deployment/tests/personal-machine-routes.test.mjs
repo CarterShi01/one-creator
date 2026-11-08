@@ -54,7 +54,7 @@ test("the Edge serves the web build only and no longer routes to the Node Panel 
   for (const route of ["/account", "/console", "/app"]) {
     assert.ok(template.includes(`location = ${route} { return 303 \${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }`), route);
   }
-  for (const removed of ["desktop-build", "desktop-artifact", "cockpit/desktop", "_oc_desktop", "VITE_API_BASE=/api"]) {
+  for (const removed of ["desktop-build", "desktop-artifact", "frontend/client", "_oc_desktop", "VITE_API_BASE=/api"]) {
     assert.ok(!dockerfile.includes(removed), removed);
   }
   assert.ok(dockerfile.includes("COPY deployment/personal/public-surface.generated.ts /src/public-surface.generated.ts"));

@@ -237,7 +237,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
             or "VITE_OMNIGENT_SSO_ENABLED=0" not in edge_source \
             or "USER 101:101" not in edge_source \
             or "_oc_desktop" in edge_source \
-            or "cockpit/desktop" in edge_source:
+            or "frontend/client" in edge_source:
         raise PersonalImageContractError("Personal edge image contract is incomplete")
     for required in (
         f"ARG DOCKER_CLI_IMAGE={_DOCKER_CLI_BASE}",

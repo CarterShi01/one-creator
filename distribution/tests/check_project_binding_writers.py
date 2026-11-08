@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ALLOWED_WRITER = REPO / "distribution" / "client" / "project_binding" / "apply.py"
-SOURCE_ROOTS = (REPO / "distribution", REPO / "oc_app", REPO / "cockpit")
+SOURCE_ROOTS = (REPO / "distribution", REPO / "oc_app", REPO / "frontend")
 
 
 def _sources():

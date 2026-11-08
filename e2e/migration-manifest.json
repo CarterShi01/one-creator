@@ -1,11 +1,11 @@
 {
   "schema_version": "oc.e2e-migration/1",
-  "system_entry": "cockpit/web-next/e2e-system",
+  "system_entry": "frontend/web/e2e-system",
   "journeys": [
     {
       "id": "J03",
       "state": "covered",
-      "spec": "cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts",
+      "spec": "frontend/web/e2e-system/journeys/work/task-lifecycle.spec.ts",
       "invariants": [
         "real Account login through Cockpit Next",
         "visible manual Task creation through the OC App /v1 API",
@@ -15,17 +15,17 @@
         "archived Task disappears from the active board"
       ]
     },
-    { "id": "J02", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/direction/project-materials.spec.ts", "absorbs": ["legacy:create", "legacy:deep-interaction"] },
-    { "id": "J04", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts", "absorbs": ["provider:automation", "legacy:runtime-center", "legacy:task-sessions"] },
-    { "id": "J06", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/information/triage-lifecycle.spec.ts", "absorbs": ["legacy:cross-module-navigation", "legacy:performance-surfaces"] },
-    { "id": "J07", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts", "absorbs": ["legacy:team-panorama"] },
-    { "id": "J08", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/workspace/project-resources.spec.ts", "absorbs": ["next:project-resources"] },
-    { "id": "J09", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/account/program-access.spec.ts", "absorbs": ["next:program-access"] },
-    { "id": "J10", "state": "covered", "spec": "cockpit/web-next/e2e-system/journeys/system/health-and-architecture.spec.ts", "absorbs": ["legacy:system-navigation"] },
+    { "id": "J02", "state": "covered", "spec": "frontend/web/e2e-system/journeys/direction/project-materials.spec.ts", "absorbs": ["legacy:create", "legacy:deep-interaction"] },
+    { "id": "J04", "state": "covered", "spec": "frontend/web/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts", "absorbs": ["provider:automation", "legacy:runtime-center", "legacy:task-sessions"] },
+    { "id": "J06", "state": "covered", "spec": "frontend/web/e2e-system/journeys/information/triage-lifecycle.spec.ts", "absorbs": ["legacy:cross-module-navigation", "legacy:performance-surfaces"] },
+    { "id": "J07", "state": "covered", "spec": "frontend/web/e2e-system/journeys/team/draft-governance.spec.ts", "absorbs": ["legacy:team-panorama"] },
+    { "id": "J08", "state": "covered", "spec": "frontend/web/e2e-system/journeys/workspace/project-resources.spec.ts", "absorbs": ["next:project-resources"] },
+    { "id": "J09", "state": "covered", "spec": "frontend/web/e2e-system/journeys/account/program-access.spec.ts", "absorbs": ["next:program-access"] },
+    { "id": "J10", "state": "covered", "spec": "frontend/web/e2e-system/journeys/system/health-and-architecture.spec.ts", "absorbs": ["legacy:system-navigation"] },
     {
       "id": "J01",
       "state": "covered",
-      "spec": "cockpit/web-next/e2e-system/journeys/account/admission-lifecycle.spec.ts",
+      "spec": "frontend/web/e2e-system/journeys/account/admission-lifecycle.spec.ts",
       "invariants": ["uninvited identity fails closed", "WorkOS-backed login restores the requested deep link", "logout survives reload", "the Persona can reauthenticate through the universal identity entry"],
       "pending": ["connection-loss recovery", "Workbench OIDC"],
       "absorbs": ["legacy:partner-account", "legacy:system-navigation", "legacy:workbench-sso"]
@@ -36,15 +36,15 @@
     { "id": "J13", "state": "retired-native", "disposition": "moved-independent", "archive": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt", "reason": "Archive only; generic remote execution remains in J04/J11/J12, not equivalent native conversation coverage." }
   ],
   "migration_inventory": [
-    { "source": "cockpit/web-next/e2e-system/journeys/assistant/resident-control-loop.spec.ts", "current": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J05"] },
-    { "source": "cockpit/web-next/e2e-system/journeys/assistant/conversation-context-control.spec.ts", "current": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J13"] },
-    { "source": "cockpit/web-next/e2e/a11y.spec.ts", "current": "cockpit/web-next/ui-contract/a11y.spec.ts", "classification": "ui-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/core.spec.ts", "current": "cockpit/web-next/ui-contract/core.spec.ts", "classification": "ui-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/fixtures.ts", "current": "cockpit/web-next/ui-contract/fixtures.ts", "classification": "ui-contract-fixture", "targets": [] },
-    { "source": "cockpit/web-next/e2e/layout.spec.ts", "current": "cockpit/web-next/ui-contract/layout.spec.ts", "classification": "ui-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/public-release.spec.ts", "current": "cockpit/web-next/ui-contract/public-release.spec.ts", "classification": "release-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/release-quality.spec.ts", "current": "cockpit/web-next/ui-contract/release-quality.spec.ts", "classification": "release-contract", "targets": [] },
-    { "source": "cockpit/web-next/e2e/smoke.spec.ts", "current": "cockpit/web-next/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["J01", "J02", "J03", "J04", "J06", "J07", "J08", "J09", "J10"], "retired_targets": ["J05"] },
+    { "source": "frontend/web/e2e-system/journeys/assistant/resident-control-loop.spec.ts", "current": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J05"] },
+    { "source": "frontend/web/e2e-system/journeys/assistant/conversation-context-control.spec.ts", "current": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt", "classification": "retired-native-moved-independent", "targets": [], "retired_targets": ["J13"] },
+    { "source": "frontend/web/e2e/a11y.spec.ts", "current": "frontend/web/ui-contract/a11y.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "frontend/web/e2e/core.spec.ts", "current": "frontend/web/ui-contract/core.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "frontend/web/e2e/fixtures.ts", "current": "frontend/web/ui-contract/fixtures.ts", "classification": "ui-contract-fixture", "targets": [] },
+    { "source": "frontend/web/e2e/layout.spec.ts", "current": "frontend/web/ui-contract/layout.spec.ts", "classification": "ui-contract", "targets": [] },
+    { "source": "frontend/web/e2e/public-release.spec.ts", "current": "frontend/web/ui-contract/public-release.spec.ts", "classification": "release-contract", "targets": [] },
+    { "source": "frontend/web/e2e/release-quality.spec.ts", "current": "frontend/web/ui-contract/release-quality.spec.ts", "classification": "release-contract", "targets": [] },
+    { "source": "frontend/web/e2e/smoke.spec.ts", "current": "frontend/web/ui-contract/smoke.spec.ts", "classification": "ui-contract", "targets": ["J01", "J02", "J03", "J04", "J06", "J07", "J08", "J09", "J10"], "retired_targets": ["J05"] },
 
     { "source": "e2e/golden/automation.py", "current": "tools/verification/provider_journeys/automation.py", "classification": "provider-integration", "targets": ["J04"] },
     { "source": "e2e/golden/hand.py", "current": "tools/verification/provider_journeys/hand.py", "classification": "provider-integration", "targets": ["J03", "J04"] },
@@ -55,7 +55,7 @@
   "reclassified_suites": [
     {
       "id": "next-ui-contract",
-      "path": "cockpit/web-next/ui-contract",
+      "path": "frontend/web/ui-contract",
       "state": "retained",
       "reason": "browser-intercepted rendering, layout, accessibility and failure-state contracts"
     },

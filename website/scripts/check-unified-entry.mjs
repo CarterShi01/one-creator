@@ -16,7 +16,7 @@ const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, ed
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
   readFile(new URL("operations/bootstrap-edge.sh", root), "utf8"),
-  readFile(new URL("../cockpit/web-next/public/sw.js", root), "utf8"),
+  readFile(new URL("../frontend/web/public/sw.js", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
