@@ -149,3 +149,24 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
   managed 模式完整 ASGI lifespan；admin CLI。
 - 框架侧顺带修复（contexture 2.0.1）：发布被拒时 `ReleaseManager.wait()` 立即返回 `failed`
   而非等到超时报 `pending`。
+
+### P2 Team 动态核心（进行中）
+
+- B1（完成）：managed 模式下 `AcceptedTeamCatalog` 接入生产组合（`hosts/service/main.py`），
+  Team 读取（HTTP `ManagedHttpApiApplication`、MCP Tool 调用）只来自当前服务代；未服务时
+  HTTP 返回 503，绝不回落到静态 ROSTER。路由 selection 取已接受 head 的节点集（运行时新建
+  节点免重启可路由），授权仍由 admission 与 OC 域检查负责。
+- B2（完成）：类型化 Team 图草稿 `oc.team-graph-draft/1`（`add_skill`/`update_skill`/
+  `add_profile`/`update_profile`），`graph_team_drafts.py` 做封闭、确定性的翻译（不求值源码、
+  不绑定代码）；`review_draft_graph(proposal_id="")` 自动生成精确提案；Founder 一次
+  `decide_draft(approve)` 同时批准变更与发布（审批绑定 protected_dependents），随后自动
+  commit → 发布请求 → 本实例切换到新代；outbox 仍是部分失败时的恢复路径。自由格式草稿保持
+  代码发布路径。
+- 证据：`test_graph_team_drafts`（3 项）；`test_graph_managed` 新增 Team 草稿一次审批自动
+  发布、HTTP roster 随服务代变化（新 Profile 带新代 `graph_version`，未服务 503）。
+- B3（发现，待改）：Profile `graph_version` 坐标含整图 revision/generation，任何一次发布都会
+  让所有进行中的分配在再校验时报 `upgrade_required`，与决策 3“已开始的保持原代”冲突。
+  建议坐标改为 Profile 子树内容摘要（profile 节点 + skills 的 canonical digest），generation
+  只作为执行时的固定句柄。
+- 已知限制：managed 模式下，后台消费者（调度、自动化）读取 Team 必须进入显式 catalog
+  request 作用域，否则 `profile_scope_invalid`（static 模式不受影响）；B4/B5/B6/B7/C5 未开始。

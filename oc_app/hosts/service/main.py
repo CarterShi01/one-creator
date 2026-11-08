@@ -47,10 +47,15 @@ def main() -> None:
     from oc_app.bootstrap.graph_managed import ManagedGraphSettings, managed_graph_factory
     locale = os.environ.get("OC_MCP_LOCALE", "zh-CN")
     graph = ManagedGraphSettings.from_env()
-    managed = {} if graph.mode == "static" else {
-        "graph_config": graph.config,
-        "managed_graph_factory": managed_graph_factory(graph, locale=locale),
-    }
+    managed: dict = {}
+    if graph.mode == "managed":
+        # The managed graph is the only runtime Team authority (decision 1).
+        from oc_app.bootstrap.graph_team import AcceptedTeamCatalog
+        from oc_app.capabilities.team.declarations import hand_descriptors
+        catalog = AcceptedTeamCatalog(hand_descriptors())
+        managed = {"graph_config": graph.config, "team_catalog": catalog,
+                   "managed_graph_factory": managed_graph_factory(graph, locale=locale,
+                                                                  team_catalog=catalog)}
     application = build_service_host(
         options,
         storage_catalog=catalog,

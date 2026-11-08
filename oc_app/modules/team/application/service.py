@@ -310,7 +310,7 @@ class TeamApplication:
         return {"ok": True, "draft_id": draft_id, "result": result,
                 "draft": self._public_draft(updated)}
 
-    def review_draft_graph(self, *, draft_id: str, proposal_id: str) -> dict:
+    def review_draft_graph(self, *, draft_id: str, proposal_id: str = "") -> dict:
         """Review a trusted explicit transaction; never translate YAML into commands."""
         require_permission(self.actor().permissions, "team.govern")
         self.require_tenant("create")
@@ -323,6 +323,13 @@ class TeamApplication:
         row = rows[index]
         if row["status"] != "pending":
             return {"ok": False, "error": "not_pending"}
+        if not proposal_id:
+            # Typed graph drafts are translated by the trusted port; free-form
+            # drafts still need an explicit reviewed proposal.
+            propose = getattr(port, "propose", None)
+            if propose is None:
+                raise ValueError("exact_graph_proposal_required")
+            proposal_id = propose(row)
         review = port.review(row, proposal_id)
         row["graph"] = {"review": review, "outbox": "unapproved"}
         self.drafts.save(rows)
@@ -340,6 +347,10 @@ class TeamApplication:
                 raise ValueError("exact_graph_review_required")
             port = require_managed(self.managed_authoring)
             port.require_actor(self.actor().principal_id)
+            mint = getattr(port, "mint_approvals", None)
+            if not approval_ref and not release_approval_ref and mint is not None:
+                # One decision approves the exact change and its release.
+                approval_ref, release_approval_ref = mint(graph["review"])
             port.approve(row, graph["review"],
                 reviewed_digest=reviewed_digest, approval_ref=approval_ref,
                 release_approval_ref=release_approval_ref)
@@ -355,8 +366,13 @@ class TeamApplication:
         rows[index] = updated
         # One existing Team SQL CAS persists the decision and pending outbox.
         self.drafts.save(rows)
-        return {"ok": True, "draft_id": row["draft_id"],
+        result = {"ok": True, "draft_id": row["draft_id"],
             "result": updated["decision"]["result"], "draft": self._public_draft(updated)}
+        if decision == "approve" and getattr(self.managed_authoring, "auto_dispatch", False):
+            # Approved commits publish automatically; the outbox stays the
+            # recovery path when this step fails part-way.
+            result["graph"] = self.dispatch_draft_graph(draft_id=row["draft_id"])
+        return result
 
     def dispatch_draft_graph(self, *, draft_id: str) -> dict:
         """Explicit authorized recovery; no background grant or business-command replay."""

@@ -45,7 +45,7 @@ def build_service_host(
         from .graph_runtime import GraphRuntimeConfig
         if not isinstance(graph_config, GraphRuntimeConfig) or graph_config.mode != "managed":
             raise ValueError("Accepted Team catalog and adapter factory require explicit managed mode")
-    if graph_http_contexts is not None and team_catalog is None:
+    if graph_http_contexts is not None and (team_catalog is None or managed_graph_factory is not None):
         raise ValueError("Managed HTTP contexts require the accepted Team catalog")
     if graph_adapter_factory is not None and (graph_adapter is not None or not callable(graph_adapter_factory)):
         raise ValueError("State one explicit managed adapter factory or an adapter")
@@ -136,7 +136,16 @@ def build_service_host(
     authenticate = BearerAuthenticator(options.auth)
     runtime_handle = compiled.index.channels
     http_surface = build_http_api(runtime_handle.services, authenticate)
-    if team_catalog is not None:
+    if team_catalog is not None and managed_graph is not None:
+        # B1: Team reads come from the served generation (single authority).
+        from .graph_http import ManagedHttpApiApplication
+        if managed_graph.bridge.team_catalog is not team_catalog:
+            raise ValueError("Managed composition must share the accepted Team catalog")
+        http_surface = ManagedHttpApiApplication(
+            http_surface, runtime=managed_graph.runtime, team_catalog=team_catalog,
+            contexts=managed_graph.http_contexts(),
+        )
+    elif team_catalog is not None:
         if graph_adapter is None:
             raise ValueError("Managed Team HTTP requires the trusted runtime adapter")
         from .graph_http import ManagedHttpApiApplication, TrustedHttpContexts

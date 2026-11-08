@@ -219,6 +219,162 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
             self.assertEqual((status["ok"], status["nodes"]), (True, 480))
 
+    async def test_team_draft_one_approval_publishes_automatically(self):
+        import asyncio
+
+        import yaml
+        governor = Principal(subject="founder", scopes=frozenset({"oc:founder"}),
+                             claims={"founder": True, "permissions": ["team.govern", "team.optimize"]})
+        body = yaml.safe_dump({"schema": "oc.team-graph-draft/1", "op": "add_skill", "profile": "dev",
+                               "skill": "review-diff", "description": "Review a diff before merge",
+                               "instructions": "Read the whole diff, then list risks first."})
+        async with self.graph.administration():
+            self.graph.seed()
+        services = self.compiled.index.channels.services
+        services.storage_runtime.relational.path.parent.mkdir(parents=True, exist_ok=True)
+        services.storage_runtime.initialize()
+        import sqlite3
+        with sqlite3.connect(services.storage_runtime.relational.path) as c:  # explicit Team activation
+            c.execute("INSERT INTO oc_team_authority VALUES (1,'active','test',1,'2026-11-08T00:00:00Z')")
+        # Test-only: request identity comes from the constructed principal's
+        # claims instead of a provisioned Account/Authorization store.
+        services._authorization_enforced = False
+        async with self.graph.serving():
+            team = services.team_api
+            self.assertIs(team.managed_authoring, self.graph.team_authoring)
+            first = self.graph.status()
+            with bound(governor):
+                draft = team.create_draft(kind="skill", title="review diff", reason="learned",
+                                          name="review-diff", target_scope="resource", body=body)["draft"]
+                reviewed = team.review_draft_graph(draft_id=draft["draft_id"], proposal_id="")
+                review = reviewed["review"]
+                # The locked Team root's agent view changes: one approval covers it.
+                self.assertIn(self.ids["team"], review["preview"]["protected_dependents"])
+                decided = team.decide_draft(draft_id=draft["draft_id"], decision="approve",
+                                            reviewed_digest=review["review_digest"])
+                self.assertTrue(decided["ok"], decided)
+                self.assertEqual(decided["graph"]["outbox"], "requested")
+            for _ in range(600):
+                current = self.graph.status()
+                if current.generation_id != first.generation_id and current.readiness == "ready":
+                    break
+                await asyncio.sleep(0.1)
+            self.assertNotEqual(current.generation_id, first.generation_id)
+            with bound(governor):
+                async with self.graph.runtime.request() as request:
+                    dev = str(ManagedReference(self.graph.graph_id, current.generation_id, self.ids["team/dev"]))
+                    names = [skill["name"] for skill in (await request.open(dev))["skills"]]
+            self.assertIn("review-diff", names)
+        self.assertIsNone(team.managed_authoring)
+
+
+
+class _Tokens:
+    def __init__(self, principals):
+        self.principals = principals
+
+    async def verify(self, token):
+        return self.principals.get(token)
+
+
+class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
+    """B1: in managed mode Team reads come from the served generation only."""
+
+    async def test_http_team_roster_follows_the_served_generation(self):
+        import asyncio
+        import json
+        import sqlite3
+
+        import yaml
+        from contexture.server import Auth, ContextureOptions
+
+        from oc_app.bootstrap import service
+        from oc_app.bootstrap.graph_runtime import GraphRuntimeConfig
+
+        root = storage_root()
+        compiled, _, catalog = cold_runtime(storage_root=str(root / "storage"),
+                                            gateway=object(), plan_lease_refresher=object())
+        services = compiled.index.channels.services
+        services.storage_runtime.relational.path.parent.mkdir(parents=True, exist_ok=True)
+        services.storage_runtime.initialize()
+        with sqlite3.connect(services.storage_runtime.relational.path) as c:
+            c.execute("INSERT INTO oc_team_authority VALUES (1,'active','test',1,'2026-11-08T00:00:00Z')")
+        services._authorization_enforced = False  # identity from constructed principal claims
+        governor = Principal(subject="founder", scopes=frozenset({"oc:founder"}),
+                             claims={"founder": True, "permissions": ["team.govern", "team.read"]})
+        graph = ManagedOCGraph(compiled, ManagedGraphSettings("managed", root / "graph"),
+                               OCHostPolicy(live_caller), build="sha256:" + "2" * 64, team_catalog=catalog)
+        async with graph.administration():
+            graph.seed()
+        auth = Auth(verifier=_Tokens({"founder-token": governor}), issuer="https://issuer.test",
+                    resource="https://oc.test/mcp")
+        options = ContextureOptions(transport="streamable-http", host="127.0.0.1", port=18933, auth=auth)
+        with patch.object(service.OpenVikingConfig, "from_env"), \
+             patch.object(service, "OpenVikingStore"), \
+             patch("oc_app.bootstrap.storage.configure_storage", return_value=(object(), object())), \
+             patch.object(service, "compile_application", return_value=compiled), \
+             patch.object(service, "transport_security", return_value=object()):
+            host = service.build_service_host(options, graph_config=GraphRuntimeConfig("managed"),
+                                              team_catalog=catalog, managed_graph_factory=lambda c: graph)
+
+        async def get(path):
+            sent = []
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                sent.append(message)
+            scope = {"type": "http", "method": "GET", "path": path, "query_string": b"",
+                     "headers": [(b"authorization", b"Bearer founder-token"), (b"host", b"127.0.0.1")]}
+            self.assertTrue(await host.http.try_handle(scope, receive, send))
+            status = next(m["status"] for m in sent if m["type"] == "http.response.start")
+            body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+            return status, json.loads(body or b"null")
+
+        status, _ = await get("/v1/team/roster")
+        self.assertEqual(status, 503)  # not serving yet: never a static fallback
+        inbox: asyncio.Queue = asyncio.Queue()
+        outbox: asyncio.Queue = asyncio.Queue()
+        await inbox.put({"type": "lifespan.startup"})
+        lifespan = asyncio.create_task(host.mcp({"type": "lifespan", "asgi": {"version": "3.0"}},
+                                                inbox.get, outbox.put))
+        self.assertEqual((await asyncio.wait_for(outbox.get(), 120))["type"], "lifespan.startup.complete")
+        try:
+            status, roster = await get("/v1/team/roster")
+            self.assertEqual(status, 200, roster)
+            names = {role["name"] for role in roster["roles"]}
+            self.assertIn("dev", names)
+            self.assertNotIn("reviewer-bot", names)
+            first = graph.status().generation_id
+            dev = next(role for role in roster["roles"] if role["name"] == "dev")
+            self.assertEqual(dev["graph_version"]["generation_uuid"], first)
+            body = yaml.safe_dump({"schema": "oc.team-graph-draft/1", "op": "add_profile",
+                                   "profile": "reviewer-bot", "hand": "codex",
+                                   "description": "Reviews pull requests",
+                                   "instructions": "Review every PR for risk before merge."})
+            team = services.team_api
+            with bound(governor):
+                draft = team.create_draft(kind="role", title="reviewer", reason="new profile",
+                                          name="reviewer-bot", target_scope="role", body=body)["draft"]
+                review = team.review_draft_graph(draft_id=draft["draft_id"], proposal_id="")["review"]
+                decided = team.decide_draft(draft_id=draft["draft_id"], decision="approve",
+                                            reviewed_digest=review["review_digest"])
+                self.assertTrue(decided["ok"], decided)
+            for _ in range(600):
+                if graph.status().generation_id != first and graph.status().readiness == "ready":
+                    break
+                await asyncio.sleep(0.1)
+            status, roster = await get("/v1/team/roster")
+            self.assertEqual(status, 200, roster)
+            bot = next(role for role in roster["roles"] if role["name"] == "reviewer-bot")
+            self.assertEqual(bot["hand"], "codex")
+            self.assertNotEqual(bot["graph_version"]["generation_uuid"], first)
+        finally:
+            await inbox.put({"type": "lifespan.shutdown"})
+            await asyncio.wait_for(outbox.get(), 60)
+            await lifespan
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

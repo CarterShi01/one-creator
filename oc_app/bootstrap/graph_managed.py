@@ -103,7 +103,7 @@ def seed_mutability(compiled, manifest: SeedManifest) -> dict[str, bool | str]:
     Team Profile (a Role directly under ``team``) is mutable with its Skills,
     except the operations and security Profiles, which are barriers.
     """
-    from contexture import Role
+    from oc_app.capabilities.team.profile import Profile
 
     identities = dict(manifest.node_ids)
     nodes = dict(compiled.index.walk())
@@ -114,7 +114,7 @@ def seed_mutability(compiled, manifest: SeedManifest) -> dict[str, bool | str]:
         elif ref in BARRIER_PATHS:
             policy[identity] = False
         elif (ref.count("/") == 1 and ref.startswith(OPEN_ROOT + "/")
-                and isinstance(nodes.get(ref), Role)):
+                and isinstance(nodes.get(ref), Profile)):
             policy[identity] = True
     return policy
 
@@ -141,10 +141,26 @@ class LateRuntime:
 
 
 class TransportEvidence:
-    """Native Tool evidence for the managed MCP wire, from live OC identity."""
+    """Native Tool evidence for the managed MCP wire, from live OC identity.
 
-    def __init__(self, policy, selection: frozenset[str]):
-        self.policy, self.selection = policy, selection
+    Selection is routing, not permission: every node of the accepted head
+    (which contains every servable generation's nodes for this store), so
+    runtime-created nodes route without a restart. Admission and the OC
+    domain checks still authorize each operation.
+    """
+
+    def __init__(self, policy, seed_ids: frozenset[str]):
+        self.policy, self.seed_ids = policy, seed_ids
+        self.graph: Any = None
+
+    @property
+    def selection(self) -> frozenset[str]:
+        graph = self.graph
+        if graph is None or graph.owner is None:
+            return self.seed_ids
+        with self.policy.deployment("routing selection"):
+            nodes = graph.owner.read(graph.graph_id).definition.nodes
+        return self.seed_ids | frozenset(nodes)
 
     def current(self):
         from contexture.core.principal import current_principal
@@ -169,6 +185,7 @@ class ManagedOCGraph:
         self.build = build or build_identity()
         ids = frozenset(identity for _, identity in self.manifest.node_ids)
         self.evidence = TransportEvidence(policy, ids)
+        self.evidence.graph = self
         self.bridge = capture_native_bindings(
             compiled, self.manifest, artifact_digest=interface_artifact(),
             dependency=AppDependencyContract("oc-app", self.build), evidence=self.evidence,
@@ -178,6 +195,7 @@ class ManagedOCGraph:
         self.owner: Any = None
         self.releases: Any = None
         self.journal: Any = None
+        self.team_authoring: Any = None
 
     @property
     def graph_id(self) -> str:
@@ -282,15 +300,47 @@ class ManagedOCGraph:
                                              adapters=self.bridge.execution)
                     await self.publish_head(reason="serve deployed build")
                     self.runtime.current = runtime
+                    team = self._attach_team_authoring()
                     try:
                         yield self
                     finally:
                         self.runtime.current = None
+                        if team is not None and team.managed_authoring is self.team_authoring:
+                            team.managed_authoring = None
+                        self.team_authoring = None
                 finally:
                     await self.releases.shutdown()
                     self.releases = None
         finally:
             self._close_owner()
+
+    def _attach_team_authoring(self):
+        """B2: typed Team drafts become governed graph changes while serving."""
+        from contexture.application.managed_releases import ReleaseIntentCoordinator
+
+        from .graph_team_drafts import ManagedTeamDrafts
+        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
+        team = getattr(services, "team_api", None)
+        if team is None or getattr(team, "expertcompose", None) is not None:
+            return None  # ExpertCompose deployments keep their single writer
+        if team.managed_authoring is not None:
+            raise ValueError("Team managed Graph permits only one authoring authority")
+        self.team_authoring = ManagedTeamDrafts(
+            self, ReleaseIntentCoordinator(self.owner, manifests=self.provider))
+        team.managed_authoring = self.team_authoring
+        return team
+
+    def http_contexts(self):
+        """Trusted HTTP identity resolver over this graph's OCHostPolicy."""
+        from .graph_http import TrustedHttpContexts
+        from .graph_native import NativeTransportEvidence
+
+        def resolve(principal):
+            from contexture.core.principal import bound
+            with bound(principal):
+                context = self.policy.principal_context(principal)
+            return NativeTransportEvidence(context, principal, self.evidence.selection)
+        return TrustedHttpContexts(resolve)
 
     def head(self):
         with self.policy.deployment("read head"):
@@ -342,13 +392,14 @@ class ManagedOCGraph:
                           transport=transport)
 
 
-def managed_graph_factory(settings: ManagedGraphSettings, *, locale: str = "zh-CN"):
-    """``build_service_host(graph_adapter_factory=...)`` hook for managed mode."""
+def managed_graph_factory(settings: ManagedGraphSettings, *, locale: str = "zh-CN",
+                          team_catalog=None):
+    """``build_service_host(managed_graph_factory=...)`` hook for managed mode."""
     def factory(compiled):
         from .graph_policy import OCHostPolicy
         services = compiled.index.channels.services
         policy = OCHostPolicy(services.caller)
-        return ManagedOCGraph(compiled, settings, policy, locale=locale)
+        return ManagedOCGraph(compiled, settings, policy, locale=locale, team_catalog=team_catalog)
     return factory
 
 
