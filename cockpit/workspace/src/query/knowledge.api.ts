@@ -1,13 +1,12 @@
 import type { NotebookPage } from "@oc/contract/experience";
 import type { NoteCaptureRequest, NoteCaptureResult, NotebookReadResult } from "@oc/contract/notebook";
-import { apiClient } from "./api-client";
+import { currentPrincipal, ocReader } from "./views/client";
+import { notebookCapture, notebookNote } from "./views/routes";
+import { notebookPage } from "./views/space";
 
 export const notebookApi = {
-  page: (signal?: AbortSignal) => apiClient.get<NotebookPage>("/notebook", signal),
-  note: (path: string, signal?: AbortSignal) => apiClient.get<NotebookReadResult>(
-    `/notebook/read?path=${encodeURIComponent(path)}`, signal,
-  ),
-  capture: (request: NoteCaptureRequest) => apiClient.request<NoteCaptureResult>("/notebook/capture", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
-  }),
+  page: async (_signal?: AbortSignal): Promise<NotebookPage> => notebookPage(ocReader, await currentPrincipal(_signal)),
+  note: (path: string, signal?: AbortSignal): Promise<NotebookReadResult> => notebookNote(ocReader, path, signal),
+  capture: async (request: NoteCaptureRequest): Promise<NoteCaptureResult> =>
+    notebookCapture(ocReader, await currentPrincipal(), request),
 };

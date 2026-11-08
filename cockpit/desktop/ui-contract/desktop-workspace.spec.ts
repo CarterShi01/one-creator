@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import axe from "axe-core";
-import { canonicalizeRoute, formatRoute, patchRoute, resolveSurface } from "../../frontend-core/src/index";
-import { DESKTOP_ACCOUNT_HREF, DESKTOP_CONNECTION_HREF, readWorkspacePresentation, withWorkspacePresentation } from "../../workspace/src/platform/presentation";
+import { createRequire } from "node:module";
 import {
   m5SpacePageFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi,
   mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi,
-} from "./fixtures";
+} from "../../web-next/ui-contract/fixtures";
 
-const desktop = (href: string) => withWorkspacePresentation(href, "desktop", "https://oc.example/cockpit");
+// Desktop presentation is set by the client entry, never by a URL hint.
+const desktop = (href: string) => href;
+// axe-core is a Web contract dependency; resolve it from the Web package that owns it.
+const axe = createRequire(new URL("../../web-next/package.json", import.meta.url))("axe-core") as { source: string };
 const shell = '[data-workspace-shell="desktop"]';
 const screenshot = (page: Page, name: string) => page.screenshot({ path: join("output", "desktop-workspace", `${name}.png`), fullPage: true });
 
@@ -21,22 +22,6 @@ test.beforeEach(async ({ page }) => {
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
-});
-
-test("presentation URLs preserve only the explicit hint without widening URL or route authority", () => {
-  expect(readWorkspacePresentation("/cockpit?surface=desktop")).toBe("desktop");
-  for (const value of ["native", "Desktop", "browser", "1"]) expect(readWorkspacePresentation(`/cockpit?surface=${value}`)).toBe("browser");
-  const canonical = canonicalizeRoute("/cockpit?v=workbench&workbench=execution&session=session-m9&surface=desktop#task");
-  expect(canonical.href).toBe("/cockpit?v=agent&agent_view=execution&session=session-m9&surface=desktop#task");
-  expect(formatRoute(canonical.snapshot)).toBe(canonical.href);
-  expect(resolveSurface(canonical.href).surfaceId).toBe("agent.execution");
-  expect(patchRoute("/cockpit?v=map&kind=projects&obj=project%3Aone&surface=desktop", { ptab: "work", work_view: "dag" }).href)
-    .toBe("/cockpit?v=map&kind=projects&obj=project%3Aone&ptab=work&work_view=dag&surface=desktop");
-  expect(canonicalizeRoute("/cockpit?surface=native").href).toBe("/cockpit");
-  expect(desktop("/cockpit?v=agent#focus")).toBe("/cockpit?v=agent&surface=desktop#focus");
-  for (const href of ["/account", "/setup", "/api/auth/start", "https://other.example/cockpit", "//other.example/cockpit", DESKTOP_ACCOUNT_HREF, DESKTOP_CONNECTION_HREF]) {
-    expect(desktop(href)).toBe(href);
-  }
 });
 
 test("one desktop sidebar contains all registered primary and nested product destinations", async ({ page }) => {
@@ -52,7 +37,7 @@ test("one desktop sidebar contains all registered primary and nested product des
       const id = await destination.getAttribute("data-navigation-id");
       if (!id) throw new Error("Visible destinations must retain their registered navigation identity.");
       found.add(id);
-      await expect(destination).toHaveAttribute("href", /surface=desktop/);
+      await expect(destination).not.toHaveAttribute("href", /surface=/);
     }
   };
   await collect();
@@ -82,7 +67,7 @@ test("desktop category preview keeps one branch open without changing the curren
   await expect(navigation.getByRole("link", { name: "项目", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "健康", exact: true })).toBeVisible();
   await navigation.getByRole("link", { name: "健康", exact: true }).click();
-  await expect(page).toHaveURL(/system=health.*surface=desktop/);
+  await expect(page).toHaveURL(/system=health/);
 });
 
 test("domain navigation remains available when the sidebar or its branch is collapsed", async ({ page }) => {
@@ -120,7 +105,7 @@ test("wide project directory is optional and releases at least 200 pixels withou
   await expect(trigger).toBeFocused();
   await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link")).toHaveText(["概况", "内容", "工作"]);
   await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容", exact: true }).click();
-  await expect(page).toHaveURL(/ptab=content.*surface=desktop/);
+  await expect(page).toHaveURL(/ptab=content/);
   await expect(panel).toBeHidden();
   await screenshot(page, "1440-focused-project-content");
 });
@@ -148,7 +133,7 @@ test("narrow project chooser is modal and restores context and focus on Escape",
 test("desktop Messages omits browser Push enrollment while retaining the actual disposition mutation", async ({ page }) => {
   const notificationRequests: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/api/notifications/")) notificationRequests.push(request.url());
+    if (new URL(request.url()).pathname.startsWith("/v1/notifications/")) notificationRequests.push(request.url());
   });
   await page.goto(desktop("/cockpit"), { waitUntil: "domcontentloaded" });
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
@@ -161,22 +146,8 @@ test("desktop Messages omits browser Push enrollment while retaining the actual 
   expect((await receipt).status()).toBe(200);
   await expect(page.getByRole("button", { name: "标记已读", exact: true })).toHaveCount(0);
   expect(notificationRequests).toEqual([]);
-  await expect(page).toHaveURL(/surface=desktop/);
+  await expect(page).toHaveURL(/\/cockpit/);
 });
-
-for (const presentation of [
-  { name: "browser", path: "/cockpit", width: 1440 },
-  { name: "mobile browser", path: "/cockpit", width: 390 },
-  { name: "Mobile Next", path: "/m", width: 390 },
-]) {
-  test(`${presentation.name} Messages retains browser Push enrollment`, async ({ page }) => {
-    await page.setViewportSize({ width: presentation.width, height: 844 });
-    await page.goto(presentation.path, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
-    await expect(page.getByLabel("手机通知")).toBeVisible();
-    await expect(page.getByRole("button", { name: "在这台 iPhone 开启通知" })).toBeVisible();
-  });
-}
 
 const scenarios = [
   { name: "messages", path: "/cockpit", surface: "today.attention", text: "决定是否调整动态规划训练配比" },
@@ -240,12 +211,12 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await page.getByRole("button", { name: /resources/ }).click();
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await expect(page).toHaveURL(/surface=desktop/);
+  await expect(page).toHaveURL(/\/cockpit/);
   await tabs.getByRole("link", { name: "工作", exact: true }).click();
   await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
   await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?&surface=desktop/);
+  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?/);
   await screenshot(page, "1440-project-dag");
   await page.reload();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
@@ -254,9 +225,9 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await navigation.getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page.getByRole("heading", { name: "运行中心", exact: true, level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?&surface=desktop/);
+  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?/);
   await page.goForward();
-  await expect(page).toHaveURL(/v=agent&surface=desktop/);
+  await expect(page).toHaveURL(/v=agent/);
   await page.reload();
   await expect(page.locator(shell)).toBeVisible();
 });
@@ -267,7 +238,7 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   const project = data.projects[0]!.projects.find((item) => item.slug === "algorithm_practice")!;
   project.title = "超级个体上下文管理与动态规划训练长期项目—保留完整业务意图";
   await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({ json: { ...data, messages: [] } }));
-  await page.route("**/api/me", (route) => route.fulfill({ json: {
+  await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed: true, user: "founder",
     principal: { kind: "founder", id: "e2e", identity: { email: "long-context-owner@example.com", display_name: "超级个体上下文编译器的长期项目负责人" }, permissions: ["runtime.workbench"] },
   } }));
@@ -288,7 +259,7 @@ test("Agent exact-plan knowledge mutation uses the existing shared authority and
   await page.getByLabel("来源范围").selectOption("session|session-m9");
   await page.getByLabel("Project 落点").selectOption("project://algorithm_practice");
   await page.getByRole("button", { name: "生成更新计划" }).click();
-  await expect(page).toHaveURL(/agent_view=knowledge&run=rrun_.*surface=desktop/);
+  await expect(page).toHaveURL(/agent_view=knowledge&run=rrun_/);
   await expect(page.getByRole("heading", { name: "精确更新计划", level: 2 })).toBeVisible();
   await expect(page.getByText("a".repeat(64))).toBeVisible();
   await page.getByRole("button", { name: "批准这一版计划" }).click();
@@ -298,7 +269,7 @@ test("Agent exact-plan knowledge mutation uses the existing shared authority and
 
 test("Team governance confirms one existing authority write without presentation-owned mutation state", async ({ page }) => {
   let writes = 0;
-  await page.route("**/api/team/drafts/draft-m8/decision", async (route) => {
+  await page.route("**/v1/team/draft-decision", async (route) => {
     expect(route.request().method()).toBe("POST");
     writes += 1;
     await route.fulfill({ json: { ok: true, decision: "approved", audit: { receipt_id: "desktop-governance-once" } } });
@@ -309,7 +280,7 @@ test("Team governance confirms one existing authority write without presentation
   await page.getByRole("button", { name: "确认写入" }).click();
   await expect(page.getByText(/desktop-governance-once/)).toBeVisible();
   expect(writes).toBe(1);
-  await expect(page).toHaveURL(/surface=desktop/);
+  await expect(page).toHaveURL(/\/cockpit/);
 });
 
 test("System program admission uses the existing one-time credential flow", async ({ page }) => {
@@ -320,7 +291,7 @@ test("System program admission uses the existing one-time credential flow", asyn
   await page.getByRole("button", { name: "创建一次性配置" }).click();
   await expect(page.getByText("desktop-runner 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
-  await expect(page).toHaveURL(/surface=desktop/);
+  await expect(page).toHaveURL(/\/cockpit/);
 });
 
 test("palette keyboard, focus containment and persisted collapse do not change business routes", async ({ page }) => {
@@ -347,7 +318,7 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await search.focus();
   await search.fill("治理");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/team_area=governance&surface=desktop/);
+  await expect(page).toHaveURL(/team_area=governance/);
   await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
   await page.locator("[data-desktop-collapse]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");
@@ -356,24 +327,24 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await page.reload();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "Agent", exact: true }).click();
-  await expect(page).toHaveURL(/v=agent&surface=desktop/);
+  await expect(page).toHaveURL(/v=agent/);
   await page.locator("[data-desktop-collapse]").click();
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "知识同步" })).toBeVisible();
 });
 
 test("bottom account opens upward with official native management, safe connection and scoped logout", async ({ page }) => {
   let logout = 0;
-  await page.route("**/api/auth/logout", (route) => { logout += 1; return route.fulfill({ json: { ok: true } }); });
+  await page.route("**/v1/auth/logout", (route) => { logout += 1; return route.fulfill({ json: { ok: true } }); });
   await page.setViewportSize({ width: 900, height: 664 });
   await page.goto(desktop("/cockpit?v=agent"));
   await expect(page.getByRole("heading", { name: "运行中心", exact: true, level: 1 })).toBeVisible();
   const trigger = page.getByRole("button", { name: "builder@example.com account menu" });
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
-  await expect(popover.getByRole("link", { name: "Account & settings" })).toHaveAttribute("href", DESKTOP_ACCOUNT_HREF);
+  await expect(popover.getByRole("button", { name: "Account & settings" })).toBeVisible();
   await expect(popover.getByRole("link", { name: "Account & settings" })).toHaveAttribute("target", "_blank");
   await expect(popover.getByRole("link", { name: "Account & settings" })).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(page.getByRole("link", { name: "连接设置", exact: true })).toHaveAttribute("href", DESKTOP_CONNECTION_HREF);
+  await expect(page.getByRole("button", { name: "连接设置", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "连接设置", exact: true })).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("link", { name: "连接设置", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
   const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
@@ -402,22 +373,22 @@ test("component preferences filter sidebar and palette while hidden deep links r
   await page.keyboard.press("Escape");
   await page.goto(desktop("/cockpit?v=agent&agent_view=knowledge"), { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Work is hidden in this Workspace." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Manage Components in Account settings" })).toHaveAttribute("href", DESKTOP_ACCOUNT_HREF);
+  await expect(page.getByRole("button", { name: "Manage Components in Account settings" })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("expired identity retains the desktop login return without mounting privileged business UI", async ({ page }) => {
-  await page.route("**/api/me", (route) => route.fulfill({ json: { login_required: true, authed: false, principal: null } }));
-  await page.goto("/cockpit?v=agent&agent_view=knowledge&surface=desktop&auth_error=sign_in_expired");
+  await page.route("**/v1/me", (route) => route.fulfill({ json: { login_required: true, authed: false, principal: null } }));
+  await page.goto("/cockpit?v=agent&agent_view=knowledge&auth_error=sign_in_expired");
   await expect(page.locator(".oc-admission-gate")).toContainText("本次登录请求已经过期");
   const href = await page.getByRole("link", { name: "继续登录" }).getAttribute("href");
-  expect(new URL(href!, "https://oc.example").searchParams.get("return_to")).toBe("/cockpit?v=agent&agent_view=knowledge&surface=desktop");
+  expect(new URL(href!, "https://oc.example").searchParams.get("return_to")).toBe("/cockpit?v=agent&agent_view=knowledge");
   await expect(page.locator(shell)).toHaveCount(0);
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("presentation cannot bypass denied execution permission", async ({ page }) => {
-  await page.route("**/api/me", (route) => route.fulfill({ json: {
+  await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed: true, user: "founder",
     principal: { kind: "founder", id: "e2e", permissions: ["automation.manage"] },
   } }));
@@ -441,16 +412,16 @@ test("offline and missing Provider remain explicit and never masquerade as avail
   await page.keyboard.press("Escape");
   await context.setOffline(true);
   await expect(page.locator(".oc-desktop-workspace__offline")).toContainText("当前离线");
-  await expect(page.getByRole("link", { name: "检查连接" })).toHaveAttribute("href", DESKTOP_CONNECTION_HREF);
+  await expect(page.getByRole("button", { name: "检查连接" })).toBeVisible();
   await screenshot(page, "offline-provider-unavailable");
   await context.setOffline(false);
 });
 
 test("connection fault is not silently converted into a login gate and keeps safe recovery", async ({ page }) => {
-  await page.route("**/api/me", (route) => route.abort("failed"));
+  await page.route("**/v1/me", (route) => route.abort("failed"));
   await page.goto(desktop("/cockpit?v=agent"));
   await expect(page.getByRole("heading", { name: "无法确认当前会话" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "连接设置" })).toHaveAttribute("href", DESKTOP_CONNECTION_HREF);
+  await expect(page.getByRole("button", { name: "连接设置" })).toBeVisible();
   await expect(page.locator(".oc-admission-gate")).toHaveCount(0);
 });
 

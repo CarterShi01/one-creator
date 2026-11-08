@@ -1,31 +1,21 @@
+import type { SurfacePlatform } from "@cockpit/frontend-core";
+import { getPlatformBridge } from "./runtime";
+
 export type WorkspacePresentation = "browser" | "desktop";
 
-export const DESKTOP_ACCOUNT_HREF = "contextoctopus://account";
-export const DESKTOP_CONNECTION_HREF = "contextoctopus://connection";
+let documentPresentation: WorkspacePresentation = "browser";
 
-export function readWorkspacePresentation(href: string | URL): WorkspacePresentation {
-  return new URL(href, "https://cockpit.invalid").searchParams.get("surface") === "desktop" ? "desktop" : "browser";
-}
-
-let documentPresentation: WorkspacePresentation | undefined;
-
+/** Set once by the application entry: the desktop client passes "desktop". */
 export function initializeWorkspacePresentation(presentation: WorkspacePresentation): void {
   documentPresentation = presentation;
 }
 
 export function getWorkspacePresentation(): WorkspacePresentation {
-  return documentPresentation ??= readWorkspacePresentation(window.location.href);
+  return documentPresentation;
 }
 
-/** Retains document presentation only on local Workspace destinations, not utility/auth links. */
-export function withWorkspacePresentation(
-  href: string,
-  presentation: WorkspacePresentation = getWorkspacePresentation(),
-  baseHref: string = window.location.href,
-): string {
-  const base = new URL(baseHref);
-  const target = new URL(href, base);
-  if (target.origin !== base.origin || !["/", "/cockpit", "/cockpit/"].includes(target.pathname)) return href;
-  if (presentation === "desktop") target.searchParams.set("surface", "desktop");
-  return `${target.pathname}${target.search}${target.hash}`;
+/** The surface platform this document runs on: desktop client, browser, or mobile web. */
+export function currentSurfacePlatform(): SurfacePlatform {
+  if (documentPresentation === "desktop") return "desktop";
+  return getPlatformBridge().kind === "mobile-web" ? "mobile" : "web";
 }

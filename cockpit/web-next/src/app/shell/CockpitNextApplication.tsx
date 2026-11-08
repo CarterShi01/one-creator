@@ -7,11 +7,9 @@ import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { getWorkspacePresentation } from "@/platform/presentation";
 import { readCompatibilityReturn } from "../../mobile-next/mobile-compat";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
 import { WorkspaceLink as AppLink, currentWorkspaceHref as currentHref, navigateWorkspace as navigate } from "@/app/workspace/workspace-route";
-import { DesktopWorkspaceShell } from "@cockpit/desktop";
 
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -97,5 +95,5 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
 }
 
 export function CockpitNextApplication() {
-  return <WorkspaceApplication shell={getWorkspacePresentation() === "desktop" ? DesktopWorkspaceShell : BrowserWorkspaceShell} />;
+  return <WorkspaceApplication shell={BrowserWorkspaceShell} />;
 }

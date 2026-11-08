@@ -9,14 +9,18 @@ export type RemoteState<T> =
 export type ApiErrorKind = "authentication" | "authorization" | "not-found" | "conflict" | "validation" | "network" | "server";
 
 export class CockpitApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly kind: ApiErrorKind,
-    message: string,
-    readonly retryable: boolean,
-  ) {
+  // Explicit fields (not parameter properties) keep this module loadable by
+  // Node's type stripping in the views-layer unit tests.
+  readonly status: number;
+  readonly kind: ApiErrorKind;
+  readonly retryable: boolean;
+
+  constructor(status: number, kind: ApiErrorKind, message: string, retryable: boolean) {
     super(message);
     this.name = "CockpitApiError";
+    this.status = status;
+    this.kind = kind;
+    this.retryable = retryable;
   }
 }
 

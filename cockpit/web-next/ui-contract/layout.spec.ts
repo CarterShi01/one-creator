@@ -197,7 +197,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseBoard!: () => void;
   const boardReady = new Promise<void>((resolve) => { releaseBoard = resolve; });
   let boardRequests = 0;
-  await page.route("**/api/tasks/board?*", async (route) => {
+  await page.route("**/v1/work/board?*", async (route) => {
     boardRequests += 1;
     await boardReady;
     await route.fallback();

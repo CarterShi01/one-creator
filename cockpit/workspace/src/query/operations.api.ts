@@ -1,6 +1,8 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
 import { parseManagedTeamTree, type TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
+import { currentPrincipal, ocReader } from "./views/client";
+import { teamTree } from "./views/routes";
 
 export interface TeamTasksetRequest {
   readonly skill: string;
@@ -75,26 +77,29 @@ export interface GraphDiff {
 }
 
 export const operationsApi = {
-  graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/graph/status", signal),
+  graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/v1/graph/status", signal),
   graphHistory: (limit = 50, signal?: AbortSignal) =>
-    apiClient.get<GraphHistory>(`/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
+    apiClient.get<GraphHistory>(`/v1/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
   graphDiff: (from: string, to: string, signal?: AbortSignal) =>
-    apiClient.get<GraphDiff>(`/graph/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
+    apiClient.get<GraphDiff>(`/v1/graph/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
   graphRevert: (targetRevision: string, reason: string) =>
-    post<Record<string, unknown>>("/graph/revert", { target_revision: targetRevision, reason }),
-  roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/system/role-map", signal),
+    post<Record<string, unknown>>("/v1/graph/revert", { target_revision: targetRevision, reason }),
+  roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/v1/system/role-map", signal),
   teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
-    const tree = await apiClient.request<TeamTreeSnapshot>("/team/tree", { cache: "no-store", ...(signal ? { signal } : {}) });
+    const principal = await currentPrincipal(signal);
+    const tree = await teamTree(ocReader, principal.id, signal) as TeamTreeSnapshot;
     // The managed graph is the only Team authority; static Team trees are not accepted.
     if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
     return parseManagedTeamTree(tree);
   },
-  decideDraft: (id: string, decision: "approve" | "dismiss" | "revise", note = "") =>
-    post<Record<string, unknown>>(`/team/drafts/${encodeURIComponent(id)}/decision`, { decision, note }),
-  submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/team/ops/tasksets", request),
-  runEvolution: (request: TeamEvolutionRequest) => post<Record<string, unknown>>("/team/ops/runs", request),
-  promoteRun: (id: string, reason: string) => post<Record<string, unknown>>(`/team/ops/runs/${encodeURIComponent(id)}/promote`, { reason }),
-  createRoutine: (request: TeamRoutineRequest) => post<Record<string, unknown>>("/team/ops/routines", request),
+  decideDraft: async (id: string, decision: "approve" | "dismiss" | "revise", note = "") => {
+    const result = await post<unknown>("/v1/team/draft-decision", { draft_id: id, decision, note: String(note).slice(0, 1000) });
+    return { draft_id: id, decision, result } as Record<string, unknown>;
+  },
+  submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/v1/team/ops/tasksets", request),
+  runEvolution: (request: TeamEvolutionRequest) => post<Record<string, unknown>>("/v1/team/ops/runs", request),
+  promoteRun: (id: string, reason: string) => post<Record<string, unknown>>("/v1/team/ops/run/promote", { run_id: id, reason: String(reason).slice(0, 2000) }),
+  createRoutine: (request: TeamRoutineRequest) => post<Record<string, unknown>>("/v1/team/ops/routines", request),
   changeRoutine: (id: string, action: "disable" | "restore" | "run", dryRun = false) =>
-    post<Record<string, unknown>>(`/team/ops/routines/${encodeURIComponent(id)}/${action}`, action === "run" ? { dry_run: dryRun } : {}),
+    post<Record<string, unknown>>(`/v1/team/ops/routine/${action}`, { routine_id: id, ...(action === "run" ? { dry_run: dryRun } : {}) }),
 };

@@ -1,22 +1,20 @@
 import type { MessageCommandResult, MessagePage, MessageView } from "@oc/contract/message";
-import { apiClient } from "./api-client";
+import { ocReader } from "./views/client";
+import { message, messageCommand, messages } from "./views/routes";
 
 function command(id: string, operation: "read" | "snooze" | "acknowledge",
-                 expectedRevision: number, until?: string) {
+                 expectedRevision: number, until?: string): Promise<MessageCommandResult> {
   const idempotencyKey = crypto.randomUUID();
-  return apiClient.request<MessageCommandResult>(
-    `/messages/${encodeURIComponent(id)}/${operation}`,
-    { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ expected_revision: expectedRevision,
-        idempotency_key: idempotencyKey, ...(until ? { until } : {}) }) },
-  );
+  return messageCommand(ocReader, id, operation, {
+    expected_revision: expectedRevision,
+    idempotency_key: idempotencyKey, ...(until ? { until } : {}),
+  }) as Promise<MessageView> as unknown as Promise<MessageCommandResult>;
 }
 
 export const messageApi = {
-  list: (state = "open", signal?: AbortSignal) =>
-    apiClient.get<MessagePage>(`/messages?state=${encodeURIComponent(state)}&limit=200`, signal),
-  get: (id: string, signal?: AbortSignal) =>
-    apiClient.get<MessageView>(`/messages/${encodeURIComponent(id)}`, signal),
+  list: (state = "open", signal?: AbortSignal): Promise<MessagePage> =>
+    messages(ocReader, { state, limit: "200" }, signal),
+  get: (id: string, signal?: AbortSignal): Promise<MessageView> => message(ocReader, id, signal),
   read: (id: string, revision: number) => command(id, "read", revision),
   snooze: (id: string, revision: number, until: string) =>
     command(id, "snooze", revision, until),

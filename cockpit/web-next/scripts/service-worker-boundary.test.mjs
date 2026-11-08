@@ -25,12 +25,11 @@ function handled(path, mode = "navigate", destination = "document") {
   return intercepted;
 }
 
-test("Web service worker cannot handle standalone Desktop HTML or assets", () => {
-  for (const path of ["/cockpit?surface=desktop", "/cockpit?surface=desktop&v=agent", "/?surface=desktop", "/_oc_desktop", "/_oc_desktop/index.html"]) {
+test("Web service worker never handles OC App API, MCP or setup contract requests", () => {
+  for (const path of ["/v1/me", "/v1/projects", "/v1/auth/start?return_to=%2Fcockpit", "/mcp", "/health/live", "/api/setup"]) {
     assert.equal(handled(path), false, path);
+    assert.equal(handled(path, "cors", ""), false, path);
   }
-  assert.equal(handled("/_oc_desktop/assets/main.js", "cors", "script"), false);
-  assert.equal(handled("/_oc_desktop/assets/main.css", "cors", "style"), false);
 });
 
 test("Web service worker retains browser/mobile offline handling and API exclusions", () => {
@@ -38,6 +37,6 @@ test("Web service worker retains browser/mobile offline handling and API exclusi
     assert.equal(handled(path), true, path);
   }
   assert.equal(handled("/assets/main.js", "cors", "script"), true);
-  assert.equal(handled("/api/me"), false);
+  assert.equal(handled("/v1/me"), false);
   assert.equal(handled("/"), false);
 });

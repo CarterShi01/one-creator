@@ -155,10 +155,10 @@ test("Provider handoff hints are scoped, expire and never authorize an external 
 });
 
 test("Provider OIDC resume is recognized only from the explicit callback marker", () => {
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "/api")).toBe("/api/oidc/resume");
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "/api/")).toBe("/api/oidc/resume");
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=0", "/api")).toBeNull();
-  expect(providerOidcResumeUrl("https://oc-next.example/?v=workbench", "/api")).toBeNull();
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1")).toBe("/v1/oidc/resume");
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "https://oc.example/")).toBe("https://oc.example/v1/oidc/resume");
+  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=0")).toBeNull();
+  expect(providerOidcResumeUrl("https://oc-next.example/?v=workbench")).toBeNull();
 });
 
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
@@ -178,12 +178,12 @@ test("Surface manifest is complete, unique, portable and matches the control pla
   expect(resolveSurface("/?v=agent&agent_view=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
   const source = parseYaml(await readFile(manifestPath, "utf8")) as {
-    surfaces: Array<{ id: string; floorplan: string; route_params: string[]; migration: string; status: string }>;
+    surfaces: Array<{ id: string; floorplan: string; route_params: string[]; platforms: string[]; migration: string; status: string }>;
   };
-  expect(SURFACE_MANIFEST.map(({ id, floorplan, routeParams, migration, support }) => ({
-    id, floorplan, route_params: [...routeParams], migration, status: support,
-  }))).toEqual(source.surfaces.map(({ id, floorplan, route_params, migration, status }) => ({
-    id, floorplan, route_params, migration, status,
+  expect(SURFACE_MANIFEST.map(({ id, floorplan, routeParams, platforms, migration, support }) => ({
+    id, floorplan, route_params: [...routeParams], platforms: [...platforms], migration, status: support,
+  }))).toEqual(source.surfaces.map(({ id, floorplan, route_params, platforms, migration, status }) => ({
+    id, floorplan, route_params, platforms, migration, status,
   })));
 });
 
@@ -294,11 +294,11 @@ test("provider boundary accepts only a credential-free independent origin and op
 
 test("machine link uses one focused OC login and reveals a paste-back code", async ({ page }) => {
   let authed = false;
-  await page.route("**/api/me", (route) => route.fulfill({ json: {
+  await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed, user: authed ? "founder" : null,
     principal: authed ? { kind: "founder", id: "founder" } : null,
   } }));
-  await page.route("**/api/device-authorizations/ABCD-EFGH", async (route) => {
+  await page.route("**/v1/account/device-authorizations/ABCD-EFGH", async (route) => {
     const base = { ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2", machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending" };
     await route.fulfill({ json: route.request().method() === "POST"
       ? { ...base, state: "approved", authorization_code: "JKLM-NPQR-STUV" }
@@ -311,7 +311,7 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByText("我有一个邀请码")).toHaveCount(0);
   await expect(page.getByText("Google 账号或邮箱")).toBeVisible();
   await expect(page.getByRole("link", { name: "登录并继续" })).toHaveAttribute(
-    "href", "/api/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
+    "href", "/v1/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
   );
   authed = true;
   await page.goto("/link?request=ABCD-EFGH");
@@ -361,7 +361,7 @@ test("mobile Web app is installable and never caches Authority API responses", a
   expect(manifest.name).toBe("ContextOctopus Workspace");
   expect(manifest.start_url).toBe("/m");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
-  expect(worker).toContain('url.pathname.startsWith("/api/")');
+  expect(worker).toContain('url.pathname.startsWith("/v1/")');
   expect(worker).toContain('url.pathname === "/privacy.html"');
   expect(worker).toContain('url.pathname.startsWith("/contextoctopus/")');
   expect(worker).toContain('"kind"');

@@ -23,12 +23,14 @@ export default defineConfig(({ command }) => ({
     react(),
   ],
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("../workspace/src", import.meta.url)),
-      "@cockpit/workspace": fileURLToPath(new URL("../workspace/src/index.ts", import.meta.url)),
-      "@oc/contract": fileURLToPath(new URL("../contract", import.meta.url)),
-      "@cockpit/frontend-core": fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)),
-    },
+    alias: [
+      { find: "@", replacement: fileURLToPath(new URL("../workspace/src", import.meta.url)) },
+      { find: "@cockpit/workspace", replacement: fileURLToPath(new URL("../workspace/src/index.ts", import.meta.url)) },
+      { find: "@oc/contract", replacement: fileURLToPath(new URL("../contract", import.meta.url)) },
+      // Mirror tsconfig `paths`: the bare package is the index, subpaths are source modules.
+      { find: /^@cockpit\/frontend-core$/, replacement: fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)) },
+      { find: /^@cockpit\/frontend-core\/(.*)$/, replacement: `${fileURLToPath(new URL("../frontend-core/src", import.meta.url))}/$1` },
+    ],
     dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
   },
   build: { outDir: "dist", sourcemap: true, manifest: true },

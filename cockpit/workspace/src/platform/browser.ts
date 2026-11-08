@@ -1,3 +1,5 @@
+import { serverInfoApi, safeOrigin } from "../query/server-info.api";
+import { ACCOUNT_HOME_PATH } from "./product-entry";
 import type { NetworkState, PickedFile, PlatformBridge, SafeAreaInsets, SaveFileInput, ShareInput } from "./contract";
 
 function clickDownload(document: Document, input: SaveFileInput): void {
@@ -48,9 +50,16 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
       notifications: typeof NotificationApi === "function",
       share: canShare,
       embeddedWorkbench: true,
+      connectionSettings: false,
     },
     safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
     openExternal: async (url) => { target.open(url, "_blank", "noopener,noreferrer"); },
+    openAccount: async () => {
+      const info = await serverInfoApi.get().catch(() => null);
+      const origin = safeOrigin(info?.official_origin);
+      target.open(origin ? `${origin}${ACCOUNT_HOME_PATH}` : ACCOUNT_HOME_PATH, "_blank", "noopener,noreferrer");
+    },
+    openConnection: async () => undefined,
     copyText: async (text) => target.navigator.clipboard.writeText(text),
     pickFile: (accept) => browserPickFile(target, accept),
     saveFile: async (input) => { clickDownload(target.document, input); return true; },

@@ -19,7 +19,7 @@
 .oc-account-menu__popover button { display: flex; min-height: 40px; align-items: center; padding: 0 var(--oc-space-3); border: 0; border-radius: var(--oc-radius-small); color: var(--oc-color-graphite); background: transparent; font: 600 .78rem/1 var(--oc-font-body); text-align: left; text-decoration: none; cursor: pointer; }
 .oc-account-menu__popover a:hover,
 .oc-account-menu__popover button:hover { color: var(--oc-color-trace); background: var(--oc-color-trace-soft); }
-.oc-account-menu__popover button { margin-top: var(--oc-space-1); border-top: 1px solid var(--oc-color-line); border-radius: 0 0 var(--oc-radius-small) var(--oc-radius-small); }
+.oc-account-menu__popover button:last-child { margin-top: var(--oc-space-1); border-top: 1px solid var(--oc-color-line); border-radius: 0 0 var(--oc-radius-small) var(--oc-radius-small); }
 
 @media (max-width: 767px) {
   .oc-account-menu__trigger { grid-template-columns: 30px; padding-inline: 4px; }

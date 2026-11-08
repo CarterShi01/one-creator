@@ -1,6 +1,7 @@
 import type { CockpitOverview } from "@oc/contract/experience";
-import { apiClient } from "./api-client";
+import { currentPrincipal, ocReader } from "./views/client";
+import { overviewPage } from "./views/space";
 
 export const todayApi = {
-  overview: (signal?: AbortSignal) => apiClient.get<CockpitOverview>("/overview", signal),
+  overview: async (signal?: AbortSignal): Promise<CockpitOverview> => overviewPage(ocReader, await currentPrincipal(signal)),
 };

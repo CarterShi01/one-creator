@@ -1,4 +1,4 @@
-import { resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
+import { resolveSurface, surfaceSupportsPlatform, type RouteSnapshot, type SurfacePlatform } from "@cockpit/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
 import type { HomeComponentId } from "@oc/contract/home";
 import { WORKSPACE_HOME_PATH } from "@/platform/product-entry";
@@ -49,10 +49,18 @@ export const navigationBranches: readonly NavigationBranch[] = [
 
 export const ALL_HOME_COMPONENTS: readonly HomeComponentId[] = ["core", "projects", "work", "expert_teams"];
 
-export function navigationBranchesFor(enabledComponents: ReadonlySet<HomeComponentId>): readonly NavigationBranch[] {
+function nodeOnPlatform(node: NavigationNode, platform: SurfacePlatform | undefined): boolean {
+  return !platform || surfaceSupportsPlatform(resolveSurface(node.href).surfaceId, platform);
+}
+
+export function navigationBranchesFor(
+  enabledComponents: ReadonlySet<HomeComponentId>,
+  platform?: SurfacePlatform,
+): readonly NavigationBranch[] {
   const filterNodes = (nodes: readonly NavigationNode[]): readonly NavigationNode[] => nodes
     .filter((node) => !node.component || enabledComponents.has(node.component))
-    .map((node) => ({ ...node, ...(node.children ? { children: filterNodes(node.children) } : {}) }));
+    .map((node) => ({ ...node, ...(node.children ? { children: filterNodes(node.children) } : {}) }))
+    .filter((node) => (node.children?.length ?? 0) > 0 || nodeOnPlatform(node, platform));
   return navigationBranches
     .filter((branch) => !branch.component || enabledComponents.has(branch.component))
     .map((branch) => {
@@ -63,7 +71,10 @@ export function navigationBranchesFor(enabledComponents: ReadonlySet<HomeCompone
         children,
       };
     })
-    .filter((branch) => branch.id !== "space" || branch.children.length > 0);
+    .filter((branch) => branch.id !== "space" || branch.children.length > 0)
+    .filter((branch) => branch.children.length > 0 || nodeOnPlatform(branch, platform))
+    .map((branch) => branch.children.length && !nodeOnPlatform(branch, platform)
+      ? { ...branch, href: branch.children[0]!.href } : branch);
 }
 
 export function componentForSurface(surfaceId: string): HomeComponentId {

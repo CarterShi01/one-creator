@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 for (const entry of ["/", "/m"]) test(`Copilot waiting message from ${entry} enters exact execution without approving and returns to inbox`, async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (request) => { if (request.method() !== "GET") writes.push(request.url()); });
-  await page.route("**/api/messages?*", (route) => route.fulfill({ json: {
+  await page.route("**/v1/messages?*", (route) => route.fulfill({ json: {
     ok: true, schema: "oc.message-page/1", messages: [{ schema: "oc.message-view/1", message,
       disposition: null, effective_disposition: "unread", observed_at: message.received_at }],
     next_cursor: null, source: { ok: true, state: "ready", owner: "message" },
@@ -61,7 +61,7 @@ for (const entry of ["/", "/m"]) test(`Copilot waiting message from ${entry} ent
 
 test("Refresh reads message authority and removes resolved Copilot waits", async ({ page }) => {
   let resolved = false;
-  await page.route("**/api/messages?*", (route) => route.fulfill({ json: {
+  await page.route("**/v1/messages?*", (route) => route.fulfill({ json: {
     ok: true, schema: "oc.message-page/1", messages: resolved ? [] : [{ schema: "oc.message-view/1", message,
       disposition: null, effective_disposition: "unread", observed_at: message.received_at }],
     next_cursor: null, source: { ok: true, state: "ready", owner: "message" },
@@ -76,7 +76,7 @@ test("Refresh reads message authority and removes resolved Copilot waits", async
 });
 
 test("Message deep link cannot bypass execution workbench permission", async ({ page }) => {
-  await page.route("**/api/me", (route) => route.fulfill({ json: {
+  await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed: true, user: "founder",
     principal: { kind: "founder", id: "e2e", permissions: ["automation.manage"] },
   } }));

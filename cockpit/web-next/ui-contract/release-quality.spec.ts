@@ -16,7 +16,7 @@ interface RouteFixture { readonly id: string; readonly input: string; readonly c
 test.beforeEach(async ({ page }) => {
   // Keep the 37-route sweep deterministic when a deep-link object is not part
   // of the focused business fixtures below. Later, more-specific routes win.
-  await page.route("**/api/**", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+  await page.route("**/v1/**", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);

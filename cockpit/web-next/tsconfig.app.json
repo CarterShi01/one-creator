@@ -25,11 +25,10 @@
       "@/*": ["../workspace/src/*"],
       "@cockpit/workspace": ["../workspace/src/index.ts"],
       "@cockpit/workspace/*": ["../workspace/src/*"],
-      "@cockpit/desktop": ["../desktop/src/index.ts"],
       "@oc/contract/*": ["../contract/*"],
       "@cockpit/frontend-core": ["../frontend-core/src/index.ts"],
       "@cockpit/frontend-core/*": ["../frontend-core/src/*"]
     }
   },
-  "include": ["src", ".storybook", "../workspace/src", "../desktop/src", "../frontend-core/src", "../contract"]
+  "include": ["src", ".storybook", "../workspace/src", "../frontend-core/src", "../contract"]
 }

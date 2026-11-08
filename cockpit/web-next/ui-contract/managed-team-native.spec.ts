@@ -22,11 +22,11 @@ test("actual native accepted HTTP and BFF wires project and render the released 
   await mockHomeApi(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);
-  await page.route("**/api/me", (route) => route.fulfill({
+  await page.route("**/v1/me", (route) => route.fulfill({
     json: { login_required: true, authed: true, user: after!.view.actor_id,
       principal: { kind: "account", id: after!.view.actor_id, permissions: ["*"], permission_revision: 1, access_revision: 1 } },
   }));
-  await page.route("**/api/team/tree", (route) => route.fulfill({ json: after }));
+  await page.route("**/v1/team/tree", (route) => route.fulfill({ json: after }));
   await page.goto("/cockpit?v=map&kind=team");
   await expect(page.getByRole("treeitem", { name: /renamed/ })).toBeVisible();
   await page.getByRole("treeitem", { name: /renamed/ }).click();

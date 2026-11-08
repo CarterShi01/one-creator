@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
-import { formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
+import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@cockpit/frontend-core";
 import type { HomeComponentId } from "@oc/contract/home";
 import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, NotebookSurface, ProviderObservationSurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, componentForSurface, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { DESKTOP_ACCOUNT_HREF, getWorkspacePresentation } from "@/platform/presentation";
+import { currentSurfacePlatform, getWorkspacePresentation } from "@/platform/presentation";
+import { AccountSettingsLink } from "@/app/chrome/official-links";
 import { navigateWorkspace } from "./workspace-route";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
@@ -34,7 +35,13 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
     return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
       {!desktop ? <span>COMPONENT HIDDEN</span> : null}<h1>{componentName} is hidden in this Workspace.</h1>
       <p>Your data is still present. Enable the Component in Account settings to restore its navigation and return here.</p>
-      <a href={desktop ? DESKTOP_ACCOUNT_HREF : "/account"} target={desktop ? "_blank" : undefined} rel={desktop ? "noopener noreferrer" : undefined}>Manage Components in Account settings</a>
+      <AccountSettingsLink>Manage Components in Account settings</AccountSettingsLink>
+    </main>;
+  }
+  if (!surfaceSupportsPlatform(surface.surfaceId, currentSurfacePlatform())) {
+    return <main className="oc-next-recovery" data-surface-platform-unavailable={surface.surfaceId}>
+      <h1>{title}</h1>
+      <p>请在客户端中使用此功能</p>
     </main>;
   }
   const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");

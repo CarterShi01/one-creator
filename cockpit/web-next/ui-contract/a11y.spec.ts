@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
   await mockM9WorkbenchApi(page);
-  await page.route("**/api/device-authorizations/ABCD-EFGH", (route) => route.fulfill({ json: {
+  await page.route("**/v1/account/device-authorizations/ABCD-EFGH", (route) => route.fulfill({ json: {
     ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2",
     machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending",
   } }));

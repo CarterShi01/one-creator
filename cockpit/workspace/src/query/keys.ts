@@ -5,6 +5,7 @@ export const queryKeys = {
     catalog: () => ["home", "catalog"] as const,
     installOptions: () => ["home", "install-options"] as const,
   },
+  serverInfo: () => ["server-info"] as const,
   probe: {
     all: ["deployment-probe"] as const,
     health: () => ["deployment-probe", "health"] as const,

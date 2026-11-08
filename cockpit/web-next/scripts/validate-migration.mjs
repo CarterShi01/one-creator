@@ -37,7 +37,7 @@ for (const action of actionsDoc.actions) {
 
 for (const fixture of routesDoc.fixtures) {
   if (!knownSurfaces.has(fixture.surface)) failures.push(`${fixture.id}: unknown Surface ${fixture.surface}`);
-  const parsed = new URL(fixture.input, "https://oc.enjoyapier.cloud");
+  const parsed = new URL(fixture.input, "https://oc.example");
   for (const key of parsed.searchParams.keys()) {
     if (!routeParamSet.has(key)) failures.push(`${fixture.id}: unregistered route param ${key}`);
   }

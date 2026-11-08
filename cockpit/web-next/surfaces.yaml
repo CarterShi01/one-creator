@@ -4,7 +4,8 @@ generated_from:
   - ../frontend-core/src/route.ts
   - src/app/shell/CockpitNextApplication.tsx
 generated_at: "2026-09-01"
-canonical_origin: "https://oc.enjoyapier.cloud"
+# Neutral placeholder: each deployment serves the Web build on its own origin.
+canonical_origin: "https://oc.example"
 
 support_states: [pending, skeleton, read, write-preview, complete, default-next, retired-legacy]
 
@@ -14,6 +15,7 @@ surfaces:
     canonical_route: "/"
     legacy_match: "v absent|v=home"
     route_params: [v, today_view, act, f, mode, msg]
+    platforms: [desktop, web, mobile]
     floorplan: F1-attention-worklist
     reads: [overview, message.list, message.get, information.events]
     actions: [message.read, message.snooze, message.acknowledge, notebook.capture]
@@ -26,6 +28,7 @@ surfaces:
     canonical_route: "/?v=chat"
     legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
     route_params: [v, provider_target]
+    platforms: [desktop, web, mobile]
     floorplan: F5-dense-operations
     reads: [resident.providers, resident.connections]
     actions: []
@@ -38,6 +41,7 @@ surfaces:
     canonical_route: "/?v=agent"
     legacy_match: "v=workbench|v=runtime-center"
     route_params: [v, agent_view]
+    platforms: [desktop, web, mobile]
     floorplan: F5-dense-operations
     reads: [agent-center, runtime.workspaces]
     actions: [runtime.session-archive]
@@ -50,6 +54,7 @@ surfaces:
     canonical_route: "/?v=agent&agent_view=connections"
     legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add"
     route_params: [v, agent_view, agent]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [agent-center, runtime.onboarding]
     actions: [ui.select-object]
@@ -62,6 +67,7 @@ surfaces:
     canonical_route: "/?v=agent&agent_view=knowledge"
     legacy_match: "new"
     route_params: [v, agent_view, agent, run, binding]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [agent-knowledge, reconciliation.run, reconciliation.bindings]
     actions: [reconciliation.request, reconciliation.decision, reconciliation.resume, sync-binding.put, sync-binding.state, sync-binding.trigger]
@@ -74,6 +80,7 @@ surfaces:
     canonical_route: "/?v=agent&agent_view=automation"
     legacy_match: "v=workbench&runtime_view=schedules"
     route_params: [v, agent_view, automation_view, project]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [agent-center, runtime.workspaces]
     actions: [runtime.runner-create, runtime.runner-update, project.workspace-select, project.automation-set]
@@ -86,6 +93,7 @@ surfaces:
     canonical_route: "/?v=agent&agent_view=automation&automation_view=schedules"
     legacy_match: "v=automation|v=assistant&assistant=automation|v=cron"
     route_params: [v, agent_view, automation_view, job]
+    platforms: [desktop, web]
     floorplan: F3-index-reader
     reads: [automation, cron.job, cron.runs, cron.output]
     actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
@@ -98,6 +106,7 @@ surfaces:
     canonical_route: "/?v=agent&agent_view=execution"
     legacy_match: "v=workbench&workbench=execution|v=runtime"
     route_params: [v, agent_view, session, project, task, origin, lane, entry]
+    platforms: [desktop, web, mobile]
     floorplan: F9-embedded-workbench
     reads: [provider.omnigent]
     actions: [provider.open, provider.reload, provider.open-external]
@@ -110,6 +119,7 @@ surfaces:
     canonical_route: "/?v=map&kind=projects"
     legacy_match: "v=map&kind=projects|v=projects"
     route_params: [v, kind, tag, dim, group, q, obj]
+    platforms: [desktop, web]
     floorplan: F3-list-object
     reads: [space, create.options]
     actions: [ui.select-object]
@@ -122,6 +132,7 @@ surfaces:
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview"
     route_params: [v, kind, obj, ptab]
+    platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
     actions: [ui.reveal-evidence, notebook.capture]
@@ -134,6 +145,7 @@ surfaces:
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&extension=intent"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=intent"
     route_params: [v, kind, obj, extension, intent]
+    platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [resource, project-intent.node]
     actions: [intent.submit]
@@ -146,6 +158,7 @@ surfaces:
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=content"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents|resources|knowledge"
     route_params: [v, kind, obj, ptab, content_view, path, doc, promotion, q]
+    platforms: [desktop, web]
     floorplan: F3-index-reader
     reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
     actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.documents.policy-update, project.knowledge-decision]
@@ -158,6 +171,7 @@ surfaces:
     canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=work|v=map&kind=tasks"
     route_params: [v, kind, obj, ptab, work_view, task, sel, q]
+    platforms: [desktop, web]
     floorplan: F6-board-task-object
     reads: [resource, project.tasks, task.board, task.dag, task.context, task.execution, task.session-candidates]
     actions: [task.mutate, task.session-create, task.session-attach, task.session-activate, task.session-release, attempt.takeover, attempt.return]
@@ -170,6 +184,7 @@ surfaces:
     canonical_route: "/?v=map&kind=team"
     legacy_match: "v=map&kind=team&lens absent|panorama"
     route_params: [v, kind, q, team_node, team_view, team_item]
+    platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [space, system.role-map]
     actions: [ui.select-object]
@@ -182,6 +197,7 @@ surfaces:
     canonical_route: "/?v=map&kind=team&team_area=build"
     legacy_match: "v=map&kind=team&team_area=build|lens=build"
     route_params: [v, kind, team_area, team_task]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
     actions: [team.taskset-submit, team.evolution-run]
@@ -194,6 +210,7 @@ surfaces:
     canonical_route: "/?v=map&kind=team&team_area=governance"
     legacy_match: "v=map&kind=team&team_area=governance|lens=review|governance|drafts|health"
     route_params: [v, kind, team_area, obj]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
     actions: [team.draft-decision, team.run-promote]
@@ -206,6 +223,7 @@ surfaces:
     canonical_route: "/?v=map&kind=team&team_area=learning"
     legacy_match: "v=map&kind=team&team_area=learning|lens=run|capability-optimization"
     route_params: [v, kind, team_area]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
     actions: [team.routine-create, team.routine-disable, team.routine-restore, team.routine-run]
@@ -218,6 +236,7 @@ surfaces:
     canonical_route: "/?v=map&kind=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
     legacy_match: "v=map&kind=team&obj=role:*|team-resource:*"
     route_params: [v, kind, obj]
+    platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
     actions: [notebook.capture]
@@ -230,6 +249,7 @@ surfaces:
     canonical_route: "/?v=map&kind=architecture"
     legacy_match: "v=onboarding&system=map"
     route_params: [v, kind, role_surface, role_ref]
+    platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [system.role-map]
     actions: []
@@ -242,6 +262,7 @@ surfaces:
     canonical_route: "/?v=notebook&notebook=source"
     legacy_match: "v=memory&knowledge=notebook|v=notebook"
     route_params: [v, notebook, note]
+    platforms: [desktop, web]
     floorplan: F3-index-reader
     reads: [notebook.list-metadata, notebook.search, notebook.read]
     actions: [notebook.capture]
@@ -254,6 +275,7 @@ surfaces:
     canonical_route: "/?v=onboarding&system=connections"
     legacy_match: "v=onboarding&system=connections"
     route_params: [v, system, connection_view]
+    platforms: [desktop, web]
     floorplan: F10-settings-admission
     reads: [system, hands]
     actions: [auth.start, auth.logout, account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role, hand.issue, hand.revoke]
@@ -266,6 +288,7 @@ surfaces:
     canonical_route: "/?v=onboarding&system=integrations"
     legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
     route_params: [v, system, capability]
+    platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [information.connections]
     actions: []
@@ -278,6 +301,7 @@ surfaces:
     canonical_route: "/?v=onboarding&system=health"
     legacy_match: "v=onboarding&system=health|v=storage"
     route_params: [v, system, health_view, source]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [system]
     actions: []
@@ -290,6 +314,7 @@ surfaces:
     canonical_route: "/?v=onboarding&system=infra"
     legacy_match: "v=map&kind=infra|v=infra"
     route_params: [v, system, axis, q, bucket, obj]
+    platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space, resource]
     actions: [ui.select-object]

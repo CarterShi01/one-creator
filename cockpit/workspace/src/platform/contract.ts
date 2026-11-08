@@ -1,4 +1,4 @@
-export type PlatformKind = "browser" | "mobile-web";
+export type PlatformKind = "desktop" | "browser" | "mobile-web";
 
 export interface SafeAreaInsets { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number; }
 export interface PickedFile { readonly name: string; readonly type: string; readonly bytes: Uint8Array; }
@@ -14,6 +14,8 @@ export interface PlatformCapabilities {
   readonly notifications: boolean;
   readonly share: boolean;
   readonly embeddedWorkbench: boolean;
+  /** The host can show its own server-connection settings (native client only). */
+  readonly connectionSettings: boolean;
 }
 
 export interface PlatformBridge {
@@ -21,6 +23,10 @@ export interface PlatformBridge {
   readonly capabilities: PlatformCapabilities;
   readonly safeArea: SafeAreaInsets;
   openExternal(url: string): Promise<void>;
+  /** Open official Account management (browser: the official origin's /account). */
+  openAccount(): Promise<void>;
+  /** Open the host's server-connection settings; a no-op where unsupported. */
+  openConnection(): Promise<void>;
   copyText(text: string): Promise<void>;
   pickFile(accept?: readonly string[]): Promise<PickedFile | null>;
   saveFile(input: SaveFileInput): Promise<boolean>;

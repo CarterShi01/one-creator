@@ -1,9 +1,8 @@
 import type { AgentCenterPage } from "@oc/contract/agent-center";
-import { apiClient } from "./api-client";
+import { agentCenter } from "./views/runtime";
+import { currentPrincipal, deploymentAddresses, ocReader } from "./views/client";
 
 export const agentApi = {
-  center: (signal?: AbortSignal, cursor = "") => apiClient.get<AgentCenterPage>(
-    `/agent-center?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-    signal,
-  ),
+  center: async (signal?: AbortSignal, cursor = ""): Promise<AgentCenterPage> =>
+    agentCenter(ocReader, await currentPrincipal(signal), await deploymentAddresses(), cursor, 50, signal),
 };

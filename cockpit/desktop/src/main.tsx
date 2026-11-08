@@ -11,18 +11,18 @@ import "@/app/workspace/workspace-application.css";
 import { queryClient } from "@cockpit/workspace";
 import { completeProviderSsoReturn, resumeProviderOidcAuthorization } from "@/platform/provider-boundary";
 import { initializePlatformBridge } from "@/platform/runtime";
-import { initializeWorkspacePresentation, withWorkspacePresentation } from "@/platform/presentation";
+import { initializeWorkspacePresentation } from "@/platform/presentation";
+import { createDesktopPlatformBridge } from "./platform-bridge";
 import { DesktopApplication } from "./App";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Cockpit Desktop root element is missing");
 
 initializeWorkspacePresentation("desktop");
-if (["/", "/cockpit", "/cockpit/"].includes(window.location.pathname)) {
-  const href = `/cockpit${window.location.search}${window.location.hash}`;
-  window.history.replaceState(null, "", withWorkspacePresentation(href));
+if (["/", "/cockpit/"].includes(window.location.pathname)) {
+  window.history.replaceState(null, "", `/cockpit${window.location.search}${window.location.hash}`);
 }
-await initializePlatformBridge();
+await initializePlatformBridge(window, createDesktopPlatformBridge(window));
 if (!resumeProviderOidcAuthorization() && !completeProviderSsoReturn()) createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

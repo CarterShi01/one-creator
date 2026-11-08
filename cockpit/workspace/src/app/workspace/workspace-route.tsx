@@ -1,6 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { canonicalizeRoute, resolveSurface } from "@cockpit/frontend-core";
-import { getWorkspacePresentation, withWorkspacePresentation } from "@/platform/presentation";
 
 export function currentWorkspaceHref(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -11,19 +10,17 @@ export function requestFocusRestoration(): void {
 }
 
 export function navigateWorkspace(href: string, restoreFocus = false): void {
-  const next = withWorkspacePresentation(href);
-  window.history.pushState(null, "", canonicalizeRoute(next).href);
+  window.history.pushState(null, "", canonicalizeRoute(href).href);
   window.dispatchEvent(new Event("cockpit-route-change"));
   if (restoreFocus) window.setTimeout(requestFocusRestoration);
 }
 
 export function useWorkspaceRoute() {
-  getWorkspacePresentation();
   const [href, setHref] = useState(currentWorkspaceHref);
   useEffect(() => {
     const update = () => {
       const current = currentWorkspaceHref();
-      const canonical = canonicalizeRoute(withWorkspacePresentation(current));
+      const canonical = canonicalizeRoute(current);
       if (canonical.href !== current) window.history.replaceState(null, "", canonical.href);
       setHref(currentWorkspaceHref());
     };
@@ -46,7 +43,7 @@ export function WorkspaceLink({ href, current, className, children, onNavigate }
   readonly children: ReactNode;
   readonly onNavigate?: (() => void) | undefined;
 }) {
-  const target = withWorkspacePresentation(href);
+  const target = href;
   const follow = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

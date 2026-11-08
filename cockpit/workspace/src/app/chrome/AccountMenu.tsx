@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { PRODUCT_WEBSITE_URL } from "@/platform/product-entry";
-import { DESKTOP_ACCOUNT_HREF } from "@/platform/presentation";
 import "./account-menu.css";
 
 export function AccountMenu({
   email,
   managementHref,
+  onManage,
   managementLabel,
+  productSiteHref,
   handbookHref = "/handbook/",
   onLogout,
   placement = "below",
@@ -14,7 +14,11 @@ export function AccountMenu({
 }: {
   readonly email: string;
   readonly managementHref?: string;
+  /** Native hosts open Account management through the platform bridge instead of a link. */
+  readonly onManage?: () => void;
   readonly managementLabel?: string;
+  /** Official product site; hidden when this OC server announces none. */
+  readonly productSiteHref?: string | null;
   readonly handbookHref?: string;
   readonly onLogout: () => void;
   readonly placement?: "below" | "above";
@@ -52,8 +56,9 @@ export function AccountMenu({
     </button>
     {open ? <div className="oc-account-menu__popover" id={popoverId}>
       <header><span>Signed in as</span><strong>{email || label}</strong></header>
-      {managementHref && managementLabel ? <a href={managementHref} target={managementHref === DESKTOP_ACCOUNT_HREF ? "_blank" : undefined} rel={managementHref === DESKTOP_ACCOUNT_HREF ? "noopener noreferrer" : undefined}>{managementLabel}</a> : null}
-      <a href={PRODUCT_WEBSITE_URL}>Product site</a>
+      {onManage && managementLabel ? <button type="button" onClick={() => { setOpen(false); onManage(); }}>{managementLabel}</button>
+        : managementHref && managementLabel ? <a href={managementHref}>{managementLabel}</a> : null}
+      {productSiteHref ? <a href={productSiteHref}>Product site</a> : null}
       <a href={handbookHref}>Help &amp; docs</a>
       <button type="button" onClick={onLogout}>Sign out</button>
     </div> : null}

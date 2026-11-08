@@ -38,17 +38,17 @@ export function beginProviderSso(principalId: string, providerOrigin: string): b
   resetProviderSso();
   if (!storageWrite(RETURN_KEY, JSON.stringify({ principalId, providerOrigin, at: Date.now(),
     href: safeExecutionReturn(location.href, location.origin) }))) return false;
-  location.replace(`${String(import.meta.env.VITE_API_BASE ?? "/api").replace(/\/$/, "")}/workbench/auth/start`);
+  location.replace("/v1/workbench/auth/start");
   return true;
 }
 export function resetProviderSso(): void { storageRemove(READY_KEY); }
-export function providerOidcResumeUrl(href: string, apiBase: string): string | null {
+export function providerOidcResumeUrl(href: string, apiBase = ""): string | null {
   const current = new URL(href);
   if (current.searchParams.get("oidc_resume") !== "1") return null;
-  return `${apiBase.replace(/\/$/, "")}/oidc/resume`;
+  return `${apiBase.replace(/\/$/, "")}/v1/oidc/resume`;
 }
 export function resumeProviderOidcAuthorization(): boolean {
-  const target = providerOidcResumeUrl(location.href, String(import.meta.env.VITE_API_BASE ?? "/api"));
+  const target = providerOidcResumeUrl(location.href);
   if (!target) return false;
   location.replace(target); return true;
 }

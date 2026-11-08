@@ -1,7 +1,6 @@
 import { useEffect, type MouseEvent } from "react";
 import { NavigationIcon } from "@/ui/enterprise";
 import { PRODUCT_MARK } from "@/platform/product-entry";
-import { withWorkspacePresentation } from "@/platform/presentation";
 import { useWorkspaceUi } from "@/state";
 import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
@@ -44,7 +43,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
       const current = navigationNodeIsCurrent(item, currentSurfaceId);
       return <li key={item.id} data-current={current || undefined}>
         <div className="oc-application-navigation__section-row">
-          <a href={withWorkspacePresentation(item.href)} data-navigation-id={item.id} aria-current={current && !children.length ? "page" : undefined} onClick={(event) => follow(event, item.href, children.length ? key : undefined)}><span>{item.label}</span></a>
+          <a href={item.href} data-navigation-id={item.id} aria-current={current && !children.length ? "page" : undefined} onClick={(event) => follow(event, item.href, children.length ? key : undefined)}><span>{item.label}</span></a>
           {children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${item.label}`} aria-expanded={expanded} onClick={() => setNodeExpanded(key, !expanded)}><span aria-hidden>⌄</span></button> : null}
         </div>
         {children.length && expanded ? renderNodes(children, branchId, depth + 1) : null}
@@ -60,7 +59,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
         const current = branch.id === active;
         return <li key={branch.id} data-current={current || undefined}>
           <div className="oc-application-navigation__domain-row">
-            <a href={withWorkspacePresentation(branch.href)} data-navigation-id={branch.id} title={branch.label} onClick={(event) => follow(event, branch.href, key, branch.id)} aria-current={current && !branch.children.length ? "page" : undefined}>
+            <a href={branch.href} data-navigation-id={branch.id} title={branch.label} onClick={(event) => follow(event, branch.href, key, branch.id)} aria-current={current && !branch.children.length ? "page" : undefined}>
               <NavigationIcon name={branch.icon} /><span>{branch.label}</span>
             </a>
             {!collapsed && branch.children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${branch.label}`} aria-expanded={expanded} onClick={() => onExpandDomain ? onExpandDomain(expanded ? undefined : branch.id) : setNodeExpanded(key, !expanded)}><span aria-hidden>⌄</span></button> : null}

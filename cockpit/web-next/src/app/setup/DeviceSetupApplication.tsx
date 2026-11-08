@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-client";
-import { ACCOUNT_HOME_PATH, PRODUCT_MARK, PRODUCT_WEBSITE_URL } from "@/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_MARK } from "@/platform/product-entry";
+import { useOfficialOrigin } from "@/app/chrome/official-links";
 import { validateAgentSetup } from "@oc/contract/agent-setup";
 import "./device-setup.css";
 
@@ -13,6 +14,7 @@ function requestFromLocation(): string {
 }
 
 function SetupInstructions() {
+  const officialOrigin = useOfficialOrigin();
   const [copied, setCopied] = useState(false);
   const [copyFailure, setCopyFailure] = useState("");
   const setup = useQuery({
@@ -73,7 +75,7 @@ function SetupInstructions() {
         </section>
       </> : null}
       <p>Linux 无头机器使用同一 Agent 接入合同；中心部署复用 Deployment 安装路径。没有 Linux 桌面下载或开机自动恢复保证。</p>
-      <p><a href={`${PRODUCT_WEBSITE_URL}/#linux-headless`}>Linux 中心部署与无头 Agent 说明</a> · <a href={`${PRODUCT_WEBSITE_URL}/#downloads`}>Windows / Mac 桌面下载</a></p>
+      {officialOrigin ? <p><a href={`${officialOrigin}/#linux-headless`}>Linux 中心部署与无头 Agent 说明</a> · <a href={`${officialOrigin}/#downloads`}>Windows / Mac 桌面下载</a></p> : null}
     </section>
   </main>;
 }

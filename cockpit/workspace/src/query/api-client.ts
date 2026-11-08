@@ -1,4 +1,5 @@
 import { CockpitApiError, apiErrorKind, type MutationReceipt } from "@cockpit/frontend-core";
+import { browserLoginUrl, getAuthNavigator } from "../platform/auth";
 
 export interface ApiClientOptions {
   readonly baseUrl?: string;
@@ -12,15 +13,32 @@ function defaultAuthenticationFailure(): void {
   }
 }
 
+function defaultBaseUrl(): string {
+  const configured = (import.meta as { env?: { VITE_API_BASE?: string } }).env?.VITE_API_BASE;
+  return typeof configured === "string" ? configured.replace(/\/+$/, "") : "";
+}
+
+/**
+ * The single HTTP client for the OC App human API. Every path is a full
+ * `/v1/...` (or `/health/...`) path; `baseUrl` is empty for the same-origin
+ * web build. A native host may inject a `fetch` that proxies the request
+ * (for example through the Electron main process) via `configure`.
+ */
 export class ApiClient {
-  private readonly baseUrl: string;
-  private readonly fetcher: typeof globalThis.fetch;
-  private readonly onAuthenticationFailure: () => void;
+  private baseUrl: string;
+  private fetcher: typeof globalThis.fetch;
+  private onAuthenticationFailure: () => void;
 
   constructor(options: ApiClientOptions = {}) {
-    this.baseUrl = options.baseUrl ?? import.meta.env?.VITE_API_BASE ?? "/api";
-    this.fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.baseUrl = options.baseUrl ?? defaultBaseUrl();
+    this.fetcher = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.onAuthenticationFailure = options.onAuthenticationFailure ?? defaultAuthenticationFailure;
+  }
+
+  configure(options: ApiClientOptions): void {
+    if (options.baseUrl !== undefined) this.baseUrl = options.baseUrl;
+    if (options.fetch) this.fetcher = options.fetch;
+    if (options.onAuthenticationFailure) this.onAuthenticationFailure = options.onAuthenticationFailure;
   }
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -36,8 +54,9 @@ export class ApiClient {
     }
     if (!response.ok) {
       if (response.status === 401) this.onAuthenticationFailure();
-      const failure = await response.json().catch(() => null) as { detail?: unknown } | null;
-      const detail = typeof failure?.detail === "string" ? failure.detail.slice(0, 1000) : "";
+      const failure = await response.json().catch(() => null) as { detail?: unknown; error?: unknown } | null;
+      const detail = typeof failure?.detail === "string" ? failure.detail.slice(0, 1000)
+        : typeof failure?.error === "string" ? failure.error.slice(0, 1000) : "";
       throw new CockpitApiError(
         response.status,
         apiErrorKind(response.status),
@@ -67,6 +86,7 @@ export const apiClient = new ApiClient();
 export interface HealthProbe {
   ok?: boolean;
   facade?: string;
+  service?: string;
 }
 
 export interface PrincipalProbe {
@@ -86,13 +106,15 @@ export interface PrincipalProbe {
 }
 
 export const probeApi = {
-  health: (signal?: AbortSignal) => apiClient.get<HealthProbe>("/health", signal),
-  principal: (signal?: AbortSignal) => apiClient.get<PrincipalProbe>("/me", signal),
+  health: (signal?: AbortSignal) => apiClient.get<HealthProbe>("/health/live", signal),
+  principal: (signal?: AbortSignal) => apiClient.get<PrincipalProbe>("/v1/me", signal),
 };
 
 export const admissionApi = {
-  loginUrl: (returnTo: string) => `/api/auth/start?return_to=${encodeURIComponent(returnTo)}`,
-  logout: () => { window.location.assign("/api/auth/logout"); },
+  /** Browser sign-in URL (used for links); navigation goes through `signIn`. */
+  loginUrl: (returnTo: string) => browserLoginUrl(returnTo),
+  signIn: (returnTo: string) => { getAuthNavigator().signIn(returnTo); },
+  logout: () => { getAuthNavigator().signOut(); },
 };
 
 export interface DeviceAuthorization {
@@ -111,9 +133,9 @@ export interface ApprovedDeviceAuthorization extends DeviceAuthorization {
 
 export const deviceAuthorizationApi = {
   get: (code: string, signal?: AbortSignal) =>
-    apiClient.get<DeviceAuthorization>(`/device-authorizations/${encodeURIComponent(code)}`, signal),
+    apiClient.get<DeviceAuthorization>(`/v1/account/device-authorizations/${encodeURIComponent(code)}`, signal),
   approve: (code: string) => apiClient.request<ApprovedDeviceAuthorization>(
-    `/device-authorizations/${encodeURIComponent(code)}`,
+    `/v1/account/device-authorizations/${encodeURIComponent(code)}`,
     { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
   ),
 };

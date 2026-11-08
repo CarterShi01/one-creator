@@ -72,6 +72,6 @@ export type AuditStatus =
       state: "pending";
       receipt_id: string;
       detail: string;
+      /** Retrying re-posts this exact record to `/v1/receipts` with the caller's own credential. */
       record: RecordAppendRequest;
-      retry_token: string;
     };

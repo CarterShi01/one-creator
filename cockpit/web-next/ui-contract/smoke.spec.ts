@@ -320,20 +320,20 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
   const id = `nsub_${"b".repeat(32)}`;
   const summary = { subscription_id: id, enabled: true, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone: "Asia/Shanghai", target_path: "/" as const, created_at: "2026-09-15T00:00:00Z", updated_at: "2026-09-15T00:00:00Z", last_success_at: null, last_failure_at: null };
   let rows: typeof summary[] = [];
-  await page.unroute("**/api/notifications/capabilities");
-  await page.unroute("**/api/notifications/subscriptions");
-  await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: true, public_key: "B" + "A".repeat(86), minimum_severities: ["high", "critical"] } }));
-  await page.route("**/api/notifications/subscriptions", async (route) => {
+  await page.unroute("**/v1/notifications/capabilities");
+  await page.unroute("**/v1/notifications/subscriptions");
+  await page.route("**/v1/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: true, public_key: "B" + "A".repeat(86), minimum_severities: ["high", "critical"] } }));
+  await page.route("**/v1/notifications/subscriptions", async (route) => {
     if (route.request().method() === "POST") { rows = [summary]; return route.fulfill({ status: 201, json: { ok: true, created: true, subscription: summary } }); }
     return route.fulfill({ json: { ok: true, subscriptions: rows } });
   });
-  await page.route(`**/api/notifications/subscriptions/${id}`, async (route) => {
+  await page.route(`**/v1/notifications/subscriptions/${id}`, async (route) => {
     if (route.request().method() === "DELETE") { rows = []; return route.fulfill({ json: { ok: true, deleted: true } }); }
     const changes = route.request().postDataJSON() as Partial<typeof summary>;
     rows = [{ ...summary, ...changes }];
     return route.fulfill({ json: { ok: true, subscription: rows[0] } });
   });
-  await page.route("**/api/notifications/test", (route) => route.fulfill({ json: { ok: true, delivered: true } }));
+  await page.route("**/v1/notifications/test", (route) => route.fulfill({ json: { ok: true, delivered: true } }));
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "关键事项通知" })).toBeVisible();
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed))).toBe(false);
@@ -351,8 +351,8 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
 
 test("Agent Runtime Center starts a Project Session without creating a Task", async ({ page }) => {
   let request: Record<string, unknown> | null = null;
-  await page.unroute("**/api/runtime/project-sessions");
-  await page.route("**/api/runtime/project-sessions", async (route) => {
+  await page.unroute("**/v1/runtime-session/start");
+  await page.route("**/v1/runtime-session/start", async (route) => {
     request = route.request().postDataJSON() as Record<string, unknown>;
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
       schema_version: "oc.project-session-start/1", deduped: false,
@@ -387,8 +387,8 @@ test("Agent Runtime Center keeps every Project visible and explains unavailable 
   await page.route("**/api/agent-center?*", (route) => route.fulfill({
     contentType: "application/json", body: JSON.stringify(agentCenterWithRuntime(pending)),
   }));
-  await page.unroute("**/api/runtime/workspaces?*");
-  await page.route("**/api/runtime/workspaces?*", (route) => {
+  await page.unroute("**/v1/workspaces?*");
+  await page.route("**/v1/workspaces?*", (route) => {
     const selected = new URL(route.request().url()).searchParams.get("project");
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({
       count: 1, next_cursor: null, workspaces: selected === "one-creator" ? [{
@@ -485,10 +485,10 @@ test("Project Task creation reads focused automation readiness instead of Runtim
   let runtimeCenterReads = 0;
   let readinessReads = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/runtime-center") runtimeCenterReads += 1;
+    if (new URL(request.url()).pathname === "/v1/runtime-center") runtimeCenterReads += 1;
   });
-  await page.unroute("**/api/projects/*/automation-readiness");
-  await page.route("**/api/projects/algorithm_practice/automation-readiness", (route) => {
+  await page.unroute("**/v1/automation/project/readiness?*");
+  await page.route("**/v1/automation/project/readiness?project=algorithm_practice", (route) => {
     readinessReads += 1;
     return route.fulfill({ json: {
       schema_version: "oc.project-automation-readiness/1", observed_at: m9RuntimeCenterFixture.observed_at,
@@ -619,7 +619,7 @@ test("Notebook and Project Resources preserve 390px list-to-reader navigation", 
 
 test("reported Automation reads intent without offering native start control", async ({ page }) => {
   const writes: string[] = [];
-  page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/api/resident/")) writes.push(request.url()); });
+  page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/v1/resident/")) writes.push(request.url()); });
   await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
   await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=resident-automation/);
@@ -631,7 +631,7 @@ test("reported Automation reads intent without offering native start control", a
 });
 
 test("Automation with no Provider cannot create or imply an execution host", async ({ page }) => {
-  await page.route("**/api/resident/automations", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00Z", providers: [], automations: [], partial: false, sources: [] } }));
+  await page.route("**/v1/resident/{providers,automations?*}", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00Z", providers: [], automations: [], partial: false, sources: [] } }));
   await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
   await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
@@ -655,11 +655,11 @@ test("Information catalog retains inbound, application and outbound reports from
 test("Provider API authentication failure refreshes the principal instead of preserving false access", async ({ page }) => {
   let probes = 0;
   let loginReturn = "";
-  await page.unroute("**/api/me");
-  await page.route("**/api/me", (route) => { probes += 1; return route.fulfill({ json: probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null } }); });
-  await page.unroute("**/api/resident/connections");
-  await page.route("**/api/resident/connections", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
-  await page.route("**/api/auth/start?*", (route) => {
+  await page.unroute("**/v1/me");
+  await page.route("**/v1/me", (route) => { probes += 1; return route.fulfill({ json: probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null } }); });
+  await page.unroute("**/v1/resident/{providers,connections?*}");
+  await page.route("**/v1/resident/{providers,connections?*}", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
+  await page.route("**/v1/auth/start?*", (route) => {
     loginReturn = new URL(route.request().url()).searchParams.get("return_to") ?? "";
     return route.fulfill({ contentType: "text/html", body: "<h1>Identity provider</h1>" });
   });
@@ -739,7 +739,7 @@ test("M8 Team Build records reviewed evidence and starts only a bounded dry-run"
 
 test("M8 Team Review confirms one governance write and exposes its receipt", async ({ page }) => {
   let writes = 0;
-  await page.route("**/api/team/drafts/draft-m8/decision", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, decision: "approved", audit: { receipt_id: "review-once" } }) }); });
+  await page.route("**/v1/team/draft-decision", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, decision: "approved", audit: { receipt_id: "review-once" } }) }); });
   await page.goto("/cockpit?v=map&kind=team&lens=review");
   await page.getByRole("button", { name: "批准晋级" }).click();
   await expect(page.getByRole("alertdialog", { name: "确认团队治理动作" })).toBeVisible();
@@ -791,12 +791,12 @@ test("Team capability construction persists a record without starting a fixed Ag
   };
   const starts: string[] = [];
   page.on("request", (request) => { if (/\/api\/team\/ops\/(assistant\/|acquisitions\/start)/.test(request.url())) starts.push(request.url()); });
-  await page.route("**/api/team/ops/acquisitions", async (route) => {
+  await page.route("**/v1/team/ops/acquisitions", async (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: { tasks: [] } });
     expect(route.request().postDataJSON()).toEqual({ brief: task.brief, target_role: "architect", goal: "introduce", title: task.brief });
     return route.fulfill({ status: 201, json: { task, created: true } });
   });
-  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ json: { task } }));
+  await page.route("**/v1/team/ops/acquisition?**", (route) => route.fulfill({ json: { task } }));
   await page.goto("/cockpit?v=map&kind=team&lens=build");
   await expect(page.getByRole("heading", { name: "告诉团队，你希望它接下来会什么" })).toBeVisible();
   await expect(page.getByLabel("标题")).toHaveCount(0);
@@ -834,8 +834,8 @@ test("M8 Team catalogues a public Skill pack and pins one selected component", a
     steps: [{ id: "inspect", applicable: true, status: "done" }, { id: "prepare", applicable: true, status: "current" }, { id: "validate", applicable: true, status: "pending" }, { id: "review", applicable: true, status: "pending" }, { id: "effective", applicable: true, status: "pending" }],
   };
   let selected = "";
-  await page.route("**/api/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
-  await page.route("**/api/team/ops/acquisition/stage", async (route) => {
+  await page.route("**/v1/team/ops/acquisition?**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ task }) }));
+  await page.route("**/v1/team/ops/acquisition/stage", async (route) => {
     selected = route.request().postDataJSON().component_id;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ task: { ...task, candidates: [{ ...candidate, status: "staged", kind: "skill", selected_component: components[7], components: [], files: [{ path: "SKILL.md", bytes: 120, preview: "Test first" }] }] } }) });
   });
@@ -902,7 +902,7 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
   root.uses = [];
   source.surfaces[0]!.catalog.nodes = [root, ...roleNodes];
   const stressed = managedM8TeamTree(source as unknown as Parameters<typeof managedM8TeamTree>[0]);
-  await page.route("**/api/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  await page.route("**/v1/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=map&kind=team");
   const started = Date.now();
   await expect(page.getByRole("toolbar", { name: "Hierarchy browser 工具栏" }))
@@ -918,7 +918,7 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   root.members = roles.map((role) => ({ ref: role.ref, kind: "role", slot: "child" }));
   stressed.surfaces[1]!.catalog.nodes = [root, ...roles];
   stressed.surfaces[1]!.catalog.counts = { role: 1101, skill: 0, tool: 0 };
-  await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
+  await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=map&kind=architecture");
   const started = Date.now();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
@@ -978,8 +978,8 @@ test("M9 Agent connections are Agent-first and reveal machines only as runtime l
 
 test("M9 Agent automation keeps its fixed workspace read-only and confirms one Authority write", async ({ page }) => {
   let writes = 0;
-  await page.unroute("**/api/projects/*/automation");
-  await page.route("**/api/projects/*/automation", async (route) => {
+  await page.unroute("**/v1/automation/project");
+  await page.route("**/v1/automation/project", async (route) => {
     writes += 1;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) });
   });
@@ -1093,7 +1093,7 @@ test("M9 legacy top-level Automation replaces into Agent scheduled work", async 
 
 test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
   const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
-  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
+  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
   await page.goto("/cockpit?v=agent&agent_view=execution&session=session-m9");
   await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
   await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
@@ -1244,12 +1244,12 @@ test("M10 mobile network loss is explicit and offline shell is fail-closed", asy
 });
 
 test("M4 admission gate distinguishes logged-out from connection failure", async ({ page }) => {
-  await page.unroute("**/api/me");
-  await page.route("**/api/me", (route) => route.fulfill({
+  await page.unroute("**/v1/me");
+  await page.route("**/v1/me", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ login_required: true, authed: false, user: null, principal: null }),
   }));
-  await page.route("**/api/auth/start?*", async (route) => {
+  await page.route("**/v1/auth/start?*", async (route) => {
     const target = new URL(route.request().url());
     expect(target.searchParams.get("return_to")).toBe("/cockpit?v=map&kind=projects");
     await route.fulfill({
@@ -1260,13 +1260,13 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
   await page.goto("/cockpit?v=map&kind=projects");
   await expect(page.getByRole("alert")).toHaveText("你已取消登录；没有任何内容发生变化。");
   await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
-    "href", "/api/auth/start?return_to=%2Fcockpit%3Fv%3Dmap%26kind%3Dprojects",
+    "href", "/v1/auth/start?return_to=%2Fcockpit%3Fv%3Dmap%26kind%3Dprojects",
   );
   await expect(page.getByLabel("账号 ID")).toHaveCount(0);
   await expect(page.getByLabel("密码")).toHaveCount(0);
 
-  await page.unroute("**/api/me");
-  await page.route("**/api/me", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await page.unroute("**/v1/me");
+  await page.route("**/v1/me", (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "无法确认当前会话" })).toBeVisible();
   await expect(page.getByText("这是连接故障，不是“未登录”")).toBeVisible();

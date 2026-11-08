@@ -7,8 +7,13 @@ export type FloorplanId =
 export type SupportState = "pending" | "skeleton" | "read" | "write-preview" | "complete" | "default-next" | "retired-legacy";
 export type MigrationDisposition = "migrate" | "provider" | "redirect" | "retire" | "unknown";
 
+export type SurfacePlatform = "desktop" | "web" | "mobile";
+export const SURFACE_PLATFORMS: readonly SurfacePlatform[] = ["desktop", "web", "mobile"];
+
 export interface SurfaceDefinition {
   readonly id: string;
+  /** Where this surface is offered. Unsupported platforms show a client handoff notice. */
+  readonly platforms: readonly SurfacePlatform[];
   readonly floorplan: FloorplanId;
   readonly routeParams: readonly RouteParam[];
   readonly migration: MigrationDisposition;
@@ -42,6 +47,15 @@ const surfaces = [
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
 ] as const;
 
+/**
+ * Surfaces offered by the `/m` mobile app (messages, external Agent chat and
+ * work). Every surface is offered on desktop and web; the product narrows
+ * these lists later without touching routing.
+ */
+const MOBILE_SURFACES: ReadonlySet<string> = new Set([
+  "today.attention", "chat.conversation", "agent.runtime", "agent.execution",
+]);
+
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
   surfaces.map(([id]) => [id, "complete"]),
 );
@@ -50,9 +64,15 @@ export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id,
   id,
   floorplan,
   routeParams,
+  platforms: MOBILE_SURFACES.has(id) ? ["desktop", "web", "mobile"] : ["desktop", "web"],
   migration: id === "agent.execution" ? "provider" : "migrate",
   support: supportBySurface[id] ?? "pending",
 }));
+
+export function surfaceSupportsPlatform(id: string, platform: SurfacePlatform): boolean {
+  const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
+  return definition ? definition.platforms.includes(platform) : false;
+}
 
 export interface ContextSegment { readonly key: string; readonly value: string; }
 export interface DetailIntent { readonly kind: RouteParam; readonly value: string; }
@@ -151,6 +171,10 @@ export function validateSurfaceManifest(manifest: readonly SurfaceDefinition[]):
     if (ids.has(surface.id)) errors.push(`duplicate Surface id: ${surface.id}`);
     ids.add(surface.id);
     if (!surface.routeParams.includes("v")) errors.push(`${surface.id}: routeParams must include v`);
+    if (!surface.platforms.length) errors.push(`${surface.id}: platforms must not be empty`);
+    for (const platform of surface.platforms) {
+      if (!SURFACE_PLATFORMS.includes(platform)) errors.push(`${surface.id}: unknown platform ${platform}`);
+    }
   }
   return errors;
 }

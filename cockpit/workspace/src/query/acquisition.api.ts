@@ -1,7 +1,7 @@
 import type { AcquisitionResult, AcquisitionSourcesResult, AcquisitionSummary } from "@oc/contract/team-acquisition";
 import { apiClient } from "./api-client";
 
-const root = "/team/ops/";
+const root = "/v1/team/ops/";
 async function post(operation: string, body: unknown): Promise<AcquisitionResult> {
   return apiClient.request<AcquisitionResult>(root + operation, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),

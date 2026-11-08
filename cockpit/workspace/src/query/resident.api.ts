@@ -7,15 +7,17 @@ import type {
   ResidentRunOutput,
   ResidentRunPage,
 } from "@oc/contract/resident";
-import { apiClient } from "./api-client";
+import { ocReader } from "./views/client";
+import { residentAutomationAction, residentAutomationDetail, residentAutomations, residentConnections,
+  residentRunOutputView, residentRuns } from "./views/routes";
 
 export const residentApi = {
-  automations: (signal?: AbortSignal) => apiClient.get<ResidentAutomationPage>("/resident/automations", signal),
-  automation: (ref: string, signal?: AbortSignal) => apiClient.get<ResidentAutomation>(`/resident/automation?ref=${encodeURIComponent(ref)}`, signal),
-  runs: (automationRef: string, signal?: AbortSignal) => apiClient.get<ResidentRunPage>(`/resident/automation-runs?automation_ref=${encodeURIComponent(automationRef)}`, signal),
-  runOutput: (runRef: string, outputRef = "primary", signal?: AbortSignal) => apiClient.get<ResidentRunOutput>(`/resident/automation-run-output?run_ref=${encodeURIComponent(runRef)}&output_ref=${encodeURIComponent(outputRef)}`, signal),
-  connections: (signal?: AbortSignal) => apiClient.get<ResidentConnectionsPage>("/resident/connections", signal),
-  automationAction: (request: ResidentAutomationActionRequest) => apiClient.request<ResidentAutomationActionResult>("/resident/automation/action", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
-  }),
+  automations: (signal?: AbortSignal): Promise<ResidentAutomationPage> => residentAutomations(ocReader, signal),
+  automation: (ref: string, signal?: AbortSignal): Promise<ResidentAutomation> => residentAutomationDetail(ocReader, ref, signal),
+  runs: (automationRef: string, signal?: AbortSignal): Promise<ResidentRunPage> => residentRuns(ocReader, automationRef, signal),
+  runOutput: (runRef: string, outputRef = "primary", signal?: AbortSignal): Promise<ResidentRunOutput> =>
+    residentRunOutputView(ocReader, runRef, outputRef, signal),
+  connections: (signal?: AbortSignal): Promise<ResidentConnectionsPage> => residentConnections(ocReader, signal),
+  automationAction: (request: ResidentAutomationActionRequest): Promise<ResidentAutomationActionResult> =>
+    residentAutomationAction(ocReader, request),
 };

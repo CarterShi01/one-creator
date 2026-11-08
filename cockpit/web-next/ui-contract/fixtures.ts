@@ -2,11 +2,11 @@ import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page } from "@playwright/test";
 
 export async function mockProbeApi(page: Page) {
-  await page.route("**/api/health", (route) => route.fulfill({
+  await page.route("**/health/live", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ ok: true, facade: "OC App test facade" }),
   }));
-  await page.route("**/api/me", (route) => route.fulfill({
+  await page.route("**/v1/me", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
       login_required: true,
@@ -223,11 +223,11 @@ export async function mockM5Api(page: Page) {
       next_cursor: null, sources: m5SpacePageFixture.sources,
     }) });
   });
-  await page.route("**/api/tasks/board?*", (route) => {
+  await page.route("**/v1/work/board?*", (route) => {
     const url = new URL(route.request().url());
     const status = url.searchParams.get("status") ?? "todo";
     const project = url.searchParams.get("project");
-    const query = (url.searchParams.get("q") ?? "").toLowerCase();
+    const query = (url.searchParams.get("query") ?? url.searchParams.get("q") ?? "").toLowerCase();
     const task = { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" };
@@ -238,7 +238,7 @@ export async function mockM5Api(page: Page) {
       total: tasks.length, tasks, next_cursor: null,
     }) });
   });
-  await page.route("**/api/tasks/dag?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/work/dag?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-dag/2", project: "algorithm_practice", board: "algorithm", root_id: "305", selected_id: "305",
     cards: [{ id: "303", ref: "task://algorithm/303", project: "algorithm_practice", board: "algorithm", title: "整理三道题的耗时记录",
       description: "汇总状态定义、转移、实现和调试耗时。", status: "done", assignee: "researcher", dependencies: [], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
@@ -251,7 +251,7 @@ export async function mockM5Api(page: Page) {
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
   await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
-  await page.route("**/api/projects/algorithm_practice/resources/list?*", (route) => {
+  await page.route("**/v1/project-resources/list?*", (route) => {
     const path = new URL(route.request().url()).searchParams.get("path") ?? "";
     const entries = path === "resources" ? [{
       ref: "project://algorithm_practice/context/resources/memory.md", name: "memory.md",
@@ -269,31 +269,31 @@ export async function mockM5Api(page: Page) {
       kind: "listing", entries,
     }) });
   });
-  await page.route("**/api/projects/algorithm_practice/resources/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/project-resources/read?*", (route) => new URL(route.request().url()).searchParams.get("subject_ref") !== "project://algorithm_practice" ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ref: "project://algorithm_practice/context/resources/memory.md", kind: "file",
     content: "# 训练判断\n\n三次卡顿都发生在状态定义阶段。", encoding: "utf-8",
     bytes: 54, etag: "resource-memory", truncated: false,
   }) }));
-  await page.route("**/api/projects/algorithm_practice/documents/policy", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/project-documents/policy?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     project_ref: "project://algorithm_practice", revision: 1,
     document_policy: { enabled: true, product: { enabled: true, location: "project-resource" }, design: { enabled: true, location: "project-resource" }, adr: { enabled: true, location: "project-resource" }, research: { enabled: true, location: "project-resource" }, runbook: { enabled: true, location: "project-resource" }, reference: { enabled: true, location: "project-resource" } },
   }) }));
-  await page.route("**/api/project-intent/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ref: "project-intent://algorithm_practice/assumption-1", content: "记录状态选择、转移推导、实现和调试四段耗时。", bytes: 52, size: 52, truncated: false,
+  await page.route("**/v1/project-intent/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    ref: "project-intent://algorithm_practice/assumption-1", body: "记录状态选择、转移推导、实现和调试四段耗时。",
   }) }));
-  await page.route("**/api/projects/algorithm_practice/tasks", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice", board: "algorithm",
     tasks: [{ id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }],
   }) }));
-  await page.route("**/api/projects/algorithm_practice/tasks/305", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/work/task?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
     description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"],
     context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
   }) }));
-  await page.route("**/api/projects/algorithm_practice/tasks/305/execution", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/work/task-execution?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-execution/2", observed_at: "2026-09-01T20:11:00+08:00", partial: false,
     task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
@@ -304,7 +304,7 @@ export async function mockM5Api(page: Page) {
       outcome: "active", outcome_reason: null, completed_at: null }],
     resources: { availability: "available", agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code" }], hosts: [] },
   }) }));
-  await page.route("**/api/projects/algorithm_practice/tasks/305/context", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/work/context?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-context-view/2", task_ref: "kanban://algorithm_practice/_work/305",
     root_task_id: "305", scope: "task", trust: "working", context_ref: "project://algorithm_practice/work/tasks/305/context",
     documents: [
@@ -322,7 +322,7 @@ export async function mockM5Api(page: Page) {
         ref: "project://algorithm_practice/work/tasks/305/context/acceptance.md", content: "", bytes: 0, etag: null, truncated: false },
     ],
   }) }));
-  await page.route("**/api/projects/algorithm_practice/tasks/305/session-candidates", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
+  await page.route("**/v1/hands/task-session-candidates?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
 }
 
 const m8RoleMapFixtureSource = {
@@ -412,14 +412,18 @@ export function managedM8TeamTree(source: { surfaces: { id: string; catalog: { n
 export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
-  await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
+  await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
   for (const path of ["role/architect", "role/operator", "team-resource/source-grounding", "infra/assistant-stream", "infra/core-host"]) {
     await page.route(`**/api/space/${path}`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   }
-  await page.route("**/api/team/**", async (route) => {
+  await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/tree") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ schema: "oc.team-tree-source/1", source: "static" }) });
+      return;
+    }
+    if (path.endsWith("/roster") && route.request().method() === "GET") {
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ roles: m8TeamTreeFixture.roster }) });
       return;
     }
     if (path.endsWith("/acquisition-sources")) {
@@ -512,14 +516,14 @@ export const m9AgentKnowledgeFixture = {
 
 export async function mockM9WorkbenchApi(page: Page) {
   let knowledgeRun: Record<string, unknown> | null = null;
-  await page.route("**/api/agent-knowledge?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/reconciliation/overview?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ...m9AgentKnowledgeFixture, runs: knowledgeRun ? [knowledgeRun] : [],
   }) }));
-  await page.route("**/api/agent-knowledge/reconciliations", (route) => {
+  await page.route("**/v1/reconciliation/request", (route) => {
     knowledgeRun = structuredClone(m9KnowledgeRun) as unknown as Record<string, unknown>;
     return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(knowledgeRun) });
   });
-  await page.route("**/api/agent-knowledge/runs/**", (route) => {
+  await page.route("**/v1/reconciliation/{run?*,decision,resume}", (route) => {
     if (!knowledgeRun) knowledgeRun = structuredClone(m9KnowledgeRun) as unknown as Record<string, unknown>;
     if (route.request().url().endsWith("/decision")) {
       knowledgeRun = { ...knowledgeRun, state: "finalized", revision: 3, allowed_decisions: [],
@@ -528,9 +532,9 @@ export async function mockM9WorkbenchApi(page: Page) {
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
   });
   await page.route("**/api/agent-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9AgentCenterFixture) }));
-  await page.route("**/api/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
-  await page.route("**/api/projects/*/automation-readiness", (route) => {
-    const project = new URL(route.request().url()).pathname.split("/")[3] ?? "";
+  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await page.route("**/v1/automation/project/readiness?*", (route) => {
+    const project = new URL(route.request().url()).searchParams.get("project") ?? "";
     const policy = m9RuntimeCenterFixture.projects.find((row) => row.project === project)
       ?? { project, session_ready: false, enabled: false, max_concurrency: 1, default_runner_ref: null, revision: 0, workspace: null };
     const runner = m9RuntimeCenterFixture.runners.find((row) => row.runner_ref === policy.default_runner_ref) ?? null;
@@ -539,7 +543,7 @@ export async function mockM9WorkbenchApi(page: Page) {
       project, policy, runner, ready: Boolean(policy.enabled && runner?.availability === "ready"),
     }) });
   });
-  await page.route("**/api/runtime/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     count: 2, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
       workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
       observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" },
@@ -547,16 +551,16 @@ export async function mockM9WorkbenchApi(page: Page) {
       workspace: "/home/deploy/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
       observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" }],
   }) }));
-  await page.route("**/api/runtime/project-sessions", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/runtime-session/start", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.project-session-start/1", deduped: false,
     session: { ref: "project-session-new", title: null, status: "idle" },
     context: { kind: "project", project: "algorithm_practice", task_id: null,
       workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
   }) }));
-  await page.route("**/api/runtime/sessions/*/archive", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-session-archive" } }) }));
-  await page.route("**/api/runtime/runners/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
-  await page.route("**/api/runtime/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
-  await page.route("**/api/projects/*/automation", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));
+  await page.route("**/v1/runtime-session/archive", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-session-archive" } }) }));
+  await page.route("**/v1/automation/{runners/update,runner/probe?*}", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
+  await page.route("**/v1/automation/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
+  await page.route("**/v1/automation/project", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));
   await page.route("https://runtime.example.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main><h1>Omnigent Provider Fixture</h1><nav>Terminal · Files · Transcript · Diff</nav><button>Download artifact</button></main></body></html>" }));
 }
 
@@ -574,9 +578,9 @@ export async function mockM6TodayApi(page: Page) {
     withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),
   } as const;
   let disposition: Record<string, unknown> | null = null;
-  await page.route("**/api/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
-  await page.route("**/api/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
-  await page.route("**/api/resident/connections", (route) => route.fulfill({ json: {
+  await page.route("**/v1/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
+  await page.route("**/v1/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
+  await page.route("**/v1/resident/{providers,connections?*}", (route) => route.fulfill({ json: {
     schema: "oc.resident-connections-page/1", observed_at: "2026-09-06T09:30:00+08:00", partial: false, sources: [],
     providers: [{ ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "ready", control_mode: "agent-reported", offers: ["connection.inbound", "connection.application", "connection.outbound"], supported_actions: ["read"], observed_at: "2026-09-06T09:30:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }],
     connections: [
@@ -586,7 +590,7 @@ export async function mockM6TodayApi(page: Page) {
       { ref: "resident-connection://external-fixture/lark-outgress", provider_ref: "resident-provider://external-fixture", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
     ],
   } }));
-  await page.route("**/api/information", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/information/events?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ok: true, schema: "oc.information-overview/1", observed_at: "2026-09-06T09:30:00+08:00",
     owner: "information", provider: "external-information", officer: "info-interaction-officer",
     stages: ["received", "enriched", "triaged", "actioned", "delivered", "archived", "failed"],
@@ -595,13 +599,12 @@ export async function mockM6TodayApi(page: Page) {
     processor: { status: "configured", detail: "由获准外部 Agent 处理，Information 保留权威事件", instance_id: "information", role: "info-interaction-officer" },
     source: { ok: true, state: "ready" },
   }) }));
-  await page.route("**/api/information/process", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, event_id: "info_fixture", run: { run_id: "run_information_fixture", status: "queued" } }) }));
-  await page.route("**/api/overview", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    assembled_at: "2026-09-01T21:00:00+08:00",
-    focus: { mainline: "先解除算法训练的真实瓶颈", weekly: ["记录四段耗时", "完成三次复盘"], notdoing: ["盲目增加题量"] },
-    sources: { focus: { ok: true, state: "ok" }, projects: { ok: true, state: "ok" }, infra: { ok: true, state: "ok" } },
+  await page.route("**/v1/information/process", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, event_id: "info_fixture", run: { run_id: "run_information_fixture", status: "queued" } }) }));
+  await page.route("**/v1/project-resources/read?*", (route) => new URL(route.request().url()).searchParams.get("subject_ref") !== "project://focus" ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    ref: "project://focus/context/resources/focus.json", kind: "file", encoding: "utf-8", truncated: false,
+    content: JSON.stringify({ main_thread: "先解除算法训练的真实瓶颈", week_top: ["记录四段耗时", "完成三次复盘"], not_doing: ["盲目增加题量"] }),
   }) }));
-  await page.route("**/api/messages/*/*", async (route) => {
+  await page.route("**/v1/messages/*/*", async (route) => {
     const request = route.request();
     const operation = /\/(read|snooze|acknowledge)$/.exec(new URL(request.url()).pathname)?.[1];
     if (request.method() === "POST" && operation) {
@@ -616,7 +619,7 @@ export async function mockM6TodayApi(page: Page) {
     }
     return route.fallback();
   });
-  await page.route("**/api/messages?*", async (route) => {
+  await page.route("**/v1/messages?*", async (route) => {
     const view = { schema: "oc.message-view/1", message, disposition,
       effective_disposition: disposition ? "read" : "unread", observed_at: "2026-09-01T21:00:00+08:00" };
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true,
@@ -627,22 +630,21 @@ export async function mockM6TodayApi(page: Page) {
 
 export async function mockM6KnowledgeSystemApi(page: Page) {
   const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
-  await page.route("**/api/my-permissions", (route) => route.fulfill({ json: {
+  await page.route("**/v1/account/access", (route) => route.fulfill({ json: {
     ok: true, tenant_id: "oc", principal_id: "e2e", tenant_role: "owner",
     capabilities: ["account.manage", "automation.manage", "runtime.workbench"],
     access_revision: 1, permission_revision: 1,
     memberships: [{ scope_kind: "tenant", scope_ref: "tenant://oc", role: "owner", revision: 1 }],
   } }));
-  await page.route("**/api/notebook", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    observed_at: "2026-09-01T21:05:00+08:00",
-    notebook: [
-      { name: "daily/2026-09-01.md", ref: "notebook://daily/2026-09-01.md", bytes: 31 },
-      { name: "inbox/dp-review.md", ref: "notebook://inbox/dp-review.md", bytes: 54 },
+  await page.route("**/v1/notebook/list?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    entries: [
+      { path: "daily/2026-09-01.md", ref: "notebook://daily/2026-09-01.md", bytes: 31 },
+      { path: "inbox/dp-review.md", ref: "notebook://inbox/dp-review.md", bytes: 54 },
     ],
-    sources: { notebook: { ok: true, state: "ok" } },
   }) }));
-  await page.route("**/api/notebook/read?*", (route) => {
-    const path = new URL(route.request().url()).searchParams.get("path");
+  await page.route("**/v1/notebook/read?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const path = params.get("ref") ?? params.get("path");
     const content = path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。";
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({
       file: path, content, ref: `notebook://${path}`, bytes: content.length, returned_bytes: content.length, truncated: false,
@@ -681,15 +683,15 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
         { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
       ] },
   } }));
-  await page.route("**/api/hands", async (route) => {
+  await page.route("**/v1/account/hands", async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as { label: string; engine: string };
       hands.push({ label: body.label, engine: body.engine, issued_at: "2026-09-01T21:06:00+08:00", last_seen: "", revoked: false });
-      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, label: body.label, engine: body.engine, install_command: "curl -fsSL https://example.test/oc | OC_TOKEN=fixture-secret sh", token_shown_once: true }) });
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, label: body.label, engine: body.engine, token: "fixture-secret" }) });
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ hands }) });
   });
-  await page.route("**/api/hands/*", (route) => {
+  await page.route("**/v1/account/hands/*", (route) => {
     const label = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
     const hand = hands.find((item) => item.label === label); if (hand) hand.revoked = true;
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, note: "已撤销；最多 60 秒完全失效。" }) });
@@ -699,7 +701,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     sources: { memory: { ok: true, state: "ok", fetched_at: "2026-09-01T21:05:00+08:00" }, runner: { ok: false, state: "unavailable", detail: "runner authority unreachable", fetched_at: null } },
     storage: { available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } },
   }) }));
-  await page.route("**/api/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+  await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
     external_tools: [
       { binding_id: "a-win", target: "a-win", route: "/bindings/a-win", role_ref: "team/windows-vps-operation/windows-ui", state: "ready", declared_tool_count: 19, contract_digest: "sha256:declared", observed_tool_count: 19, observed_digest: "sha256:observed", last_initialized: "2026-09-01T21:04:00+08:00", last_success: "2026-09-01T21:04:30+08:00", last_failure: null, error: null, next_retry: null, deployed_unit_ref: "deployed-unit://core/agentgateway" },
@@ -711,8 +713,8 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
 export async function mockReportedAutomationApi(page: Page) {
   const provider = { ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "degraded", control_mode: "agent-reported", offers: ["automation.schedule"], supported_actions: ["read"], observed_at: "2026-09-04T12:00:00+08:00", freshness: { state: "stale", ttl_seconds: 60 } };
   const job = { ref: "resident-automation://external-fixture/daily-review", provider_ref: provider.ref, name: "每日复盘", state: "enabled", enabled: true, trigger: { type: "schedule", expression: "0 21 * * *", display: "每天 21:00" }, instruction_available: true, next_run_at: null, last_run_at: "2026-09-03T21:00:00+08:00", last_status: "completed", revision: "rev-reported", control_mode: "agent-reported", supported_actions: ["read"], observed_at: provider.observed_at, freshness: provider.freshness };
-  await page.route("**/api/resident/automations", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: provider.observed_at, providers: [provider], automations: [job], partial: true, sources: [] } }));
-  await page.route("**/api/resident/automation?*", (route) => route.fulfill({ json: { ...job, instruction: "复盘今日事实、判断和下一步。", instruction_kind: "agent", context_refs: ["project://one-creator"], output_policy: { mode: "local" }, runtime_overrides: {}, last_error: null } }));
-  await page.route("**/api/resident/automation-runs?*", (route) => route.fulfill({ json: { schema: "oc.resident-runs/1", automation_ref: job.ref, runs: [], total: 0, next_cursor: null } }));
-  await page.route("**/api/resident/automation/action", (route) => route.fulfill({ status: 405, json: { error: "reported_read_only" } }));
+  await page.route("**/v1/resident/{providers,automations?*}", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: provider.observed_at, providers: [provider], automations: [job], partial: true, sources: [] } }));
+  await page.route("**/v1/resident/automation?*", (route) => route.fulfill({ json: { ...job, instruction: "复盘今日事实、判断和下一步。", instruction_kind: "agent", context_refs: ["project://one-creator"], output_policy: { mode: "local" }, runtime_overrides: {}, last_error: null } }));
+  await page.route("**/v1/resident/automation-runs?*", (route) => route.fulfill({ json: { schema: "oc.resident-runs/1", automation_ref: job.ref, runs: [], total: 0, next_cursor: null } }));
+  await page.route("**/v1/resident/{automations,automation/*,automation-run/start}", (route) => route.fulfill({ status: 405, json: { error: "reported_read_only" } }));
 }

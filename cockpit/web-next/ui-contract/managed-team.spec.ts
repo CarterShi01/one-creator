@@ -3,7 +3,7 @@ import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tre
 import { mockHomeApi, mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 async function actorProbe(page: import("@playwright/test").Page) {
-  await page.route("**/api/me", (route) => route.fulfill({
+  await page.route("**/v1/me", (route) => route.fulfill({
     json: { login_required: true, authed: true, user: "actor",
       principal: { kind: "account", id: "actor", permissions: ["*"], permission_revision: 1, access_revision: 1 } },
   }));
@@ -17,8 +17,8 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
   await mockM8OperationsApi(page);
   const tree = managedTeamTreeFixture(true);
   let staticReads = 0;
-  await page.route("**/api/system/role-map", (route) => { staticReads += 1; return route.abort(); });
-  await page.route("**/api/team/tree", (route) => route.fulfill({ json: tree }));
+  await page.route("**/v1/system/role-map", (route) => { staticReads += 1; return route.abort(); });
+  await page.route("**/v1/team/tree", (route) => route.fulfill({ json: tree }));
   await page.goto("/cockpit?v=map&kind=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await expect(page.getByText("Accepted Graph · 当前授权 metadata · 只读候选接线")).toBeVisible();
@@ -43,7 +43,7 @@ test("managed partial payload is unavailable, and fresh reads replace old genera
   let second = false;
   let rejected = false;
   let reads = 0;
-  await page.route("**/api/team/tree", (route) => {
+  await page.route("**/v1/team/tree", (route) => {
     reads += 1;
     const value = managedTeamTreeFixture(second);
     return route.fulfill({ json: rejected ? { ...value, roster: [] } : value });
@@ -67,12 +67,12 @@ test("in-document actor and permission transition clears old managed Team query"
   await mockM8OperationsApi(page);
   let changed = false;
   let reads = 0;
-  await page.route("**/api/me", (route) => route.fulfill({
+  await page.route("**/v1/me", (route) => route.fulfill({
     json: { login_required: true, authed: true, user: changed ? "other" : "actor",
       principal: { kind: "account", id: changed ? "other" : "actor", permissions: ["*"],
         permission_revision: changed ? 2 : 1, access_revision: changed ? 2 : 1 } },
   }));
-  await page.route("**/api/team/tree", (route) => {
+  await page.route("**/v1/team/tree", (route) => {
     reads += 1;
     return route.fulfill(changed ? { status: 403, json: { error: "forbidden" } } : { json: managedTeamTreeFixture() });
   });
@@ -92,7 +92,7 @@ test("wrong actor and old generation refs are refused instead of name-retargeted
   await mockM5Api(page);
   await mockM8OperationsApi(page);
   let valid = false;
-  await page.route("**/api/team/tree", (route) => {
+  await page.route("**/v1/team/tree", (route) => {
     const tree = managedTeamTreeFixture(true);
     return route.fulfill({ json: valid ? tree : { ...tree, view: { ...tree.view, actor_id: "other" } } });
   });

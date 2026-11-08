@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
 import { PreferencesProvider, WorkspaceUiProvider } from "@/state";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { DESKTOP_CONNECTION_HREF, getWorkspacePresentation } from "@/platform/presentation";
+import { getPlatformBridge } from "@/platform/runtime";
 import { useWorkspaceController } from "./useWorkspaceController";
 
 export interface WorkspaceShellProps {
@@ -27,10 +27,10 @@ export function AdmissionGate() {
     const error = current.searchParams.get("auth_error");
     current.searchParams.delete("auth_error");
     const returnTo = `${current.pathname}${current.search}${current.hash}`;
-    return { error, loginUrl: admissionApi.loginUrl(returnTo) };
+    return { error, returnTo, loginUrl: admissionApi.loginUrl(returnTo) };
   }, []);
   useEffect(() => {
-    if (!entry.error) window.location.replace(entry.loginUrl);
+    if (!entry.error) admissionApi.signIn(entry.returnTo);
   }, [entry]);
   const message = entry.error === "identity_not_linked"
     ? "身份已经验证，但此邮箱尚未获准进入这个 ContextOctopus 实例。请联系实例 Owner。"
@@ -42,7 +42,10 @@ export function AdmissionGate() {
   return <main className="oc-admission-gate"><section>
     <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
     {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
-    <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
+    <a className="oc-admission-gate__continue" href={entry.loginUrl} onClick={(event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault(); admissionApi.signIn(entry.returnTo);
+    }}>继续登录</a>
   </section></main>;
 }
 
@@ -77,7 +80,7 @@ export function WorkspaceApplication({ shell }: { readonly shell: ComponentType<
     return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
   }, [refetchPrincipal]);
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getWorkspacePresentation() === "desktop" ? <a href={DESKTOP_CONNECTION_HREF} target="_blank" rel="noopener noreferrer">连接设置</a> : null}</main>;
+  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
   const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
   return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell shell={shell} principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;

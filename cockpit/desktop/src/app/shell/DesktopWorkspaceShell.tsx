@@ -8,7 +8,7 @@ import { WorkspaceCommandPalette } from "../chrome/WorkspaceCommandPalette";
 import { handbookLink } from "@/app/handbook";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
 import { WorkspaceLink, navigateWorkspace } from "@/app/workspace/workspace-route";
-import { DESKTOP_ACCOUNT_HREF, DESKTOP_CONNECTION_HREF } from "@/platform/presentation";
+import { getPlatformBridge } from "@/platform/runtime";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import "./desktop-workspace-shell.css";
 
@@ -48,10 +48,10 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         version="" buildRevision="" presentation="desktop" onNavigate={navigateWorkspace} expandedDomain={expandedDomain} onExpandDomain={setExpandedDomain} />
       <footer className="oc-desktop-workspace__footer" data-desktop-account>
         <div className="oc-desktop-workspace__utilities">
-          <a href={DESKTOP_CONNECTION_HREF} target="_blank" rel="noopener noreferrer" title="连接设置"><span aria-hidden="true">⛭</span><span>连接设置</span></a>
+          <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><span aria-hidden="true">⛭</span><span>连接设置</span></button>
           <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><span aria-hidden="true">?</span></a>
         </div>
-        <AccountMenu email={email} displayName={accountName} placement="above" managementHref={DESKTOP_ACCOUNT_HREF}
+        <AccountMenu email={email} displayName={accountName} placement="above" onManage={() => { void getPlatformBridge().openAccount(); }}
           managementLabel="Account & settings" handbookHref={handbook.href} onLogout={onLogout} />
       </footer>
     </aside>
@@ -70,7 +70,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
       </header>
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。<a href={DESKTOP_CONNECTION_HREF} target="_blank" rel="noopener noreferrer">检查连接</a></div> : null}
+      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。<button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button></div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} />
       </div>
