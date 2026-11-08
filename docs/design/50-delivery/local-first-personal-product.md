@@ -2,6 +2,8 @@
 
 Status: terminal product and delivery decision
 
+> **2026-11-08 frontend amendment:** the client's interface is bundled in the installer and reads only data from the server `/api`; the server no longer serves Desktop Workspace artifacts. This supersedes the client-interface source in §5.1 and the Desktop-artifact clause in §5.2. Directory and packaging terminal state: [frontend surface consolidation](../../briefs/contextoctopus-frontend-surface-consolidation.md).
+
 Date: 2026-11-08
 
 Authority: this document supersedes the Personal runtime selections in

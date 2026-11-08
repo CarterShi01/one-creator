@@ -2,6 +2,8 @@
 
 Status: terminal design approved; provider integration is verified and the private-instance data cutover is pending
 
+> **2026-11-08 amendment:** the route contract is superseded by §8 of [frontend surface consolidation](contextoctopus-frontend-surface-consolidation.md). Identity principles here remain valid.
+
 Date: 2026-10-29
 
 ## The one rule
