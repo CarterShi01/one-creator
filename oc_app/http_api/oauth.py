@@ -292,7 +292,7 @@ class OAuthHttpApplication:
                              if key != "decision"
                          }))
             return_to = "/oauth/authorize" + (("?" + raw_query) if raw_query else "")
-            await _redirect(send, "/api/auth/start?" + urlencode({"return_to": return_to}))
+            await _redirect(send, "/v1/auth/start?" + urlencode({"return_to": return_to}))
             return
         if method == "GET":
             await self._consent(send, params, str(client.get("client_name") or "MCP client"))

@@ -4,16 +4,18 @@ This directory is the immutable build boundary for the self-hosted Personal
 product. It contains the reviewed Compose, configuration schema, Dockerfiles,
 and Edge routing used by a signed release; it is not an operator checkout.
 
-The Compose project contains nine services:
+The Compose project contains eight services:
 
-- `edge`, `panel`, and `oc-app` keep browser, presentation, and domain
-  authority separated;
+- `edge` serves the static web build and forwards the OC App human API
+  (`/v1`, with the browser session cookie), MCP, and the generated machine
+  routes to `oc-app`, which owns the browser session, identity handoff,
+  desktop sign-in, the Workbench OIDC provider, and the domain;
 - `kanboard` owns the initial Work persistence adapter;
 - `omnigent-server` and `omnigent-postgres` provide the private Workbench;
 - `prefect-server` and `prefect-postgres` provide orchestration; and
 - `work-automation` executes product-owned flows.
 
-There are seven unique images because PostgreSQL is shared by two services and
+There are six unique images because PostgreSQL is shared by two services and
 the automation image is shared by the Prefect server and worker. Every signed
 release reference is an exact digest under the official website registry.
 

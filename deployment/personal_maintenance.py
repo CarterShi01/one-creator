@@ -16,11 +16,11 @@ from deployment.docker_environment import local_docker_environment
 from deployment.release import Release
 
 PERSONAL_SERVICES = (
-    "edge", "panel", "oc-app", "kanboard", "omnigent-postgres",
+    "edge", "oc-app", "kanboard", "omnigent-postgres",
     "omnigent-server", "prefect-postgres", "prefect-server", "work-automation",
 )
 PERSONAL_IMAGE_NAMES = frozenset({
-    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 })
 _OPERATION_ID = re.compile(r"[0-9a-f]{32}")

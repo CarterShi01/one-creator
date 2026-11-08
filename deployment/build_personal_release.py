@@ -23,7 +23,7 @@ BUILD_RESULT_SCHEMA = "contextoctopus.personal-release-build/1"
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 _REFERENCE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 _IMAGE_NAMES = (
-    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 )
 

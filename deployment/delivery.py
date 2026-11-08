@@ -16,7 +16,6 @@ OFFICIAL_REGISTRY: Final = "oc.enjoyapier.cloud"
 OFFICIAL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
     "installer": "contextoctopus/personal/installer",
     "edge": "contextoctopus/personal/edge",
-    "panel": "contextoctopus/personal/panel",
     "oc-app": "contextoctopus/personal/oc-app",
     "kanboard": "contextoctopus/mirror/kanboard",
     "omnigent": "contextoctopus/personal/omnigent",

@@ -46,7 +46,6 @@ _INSTALLER_IMAGE = re.compile(
 )
 _RELEASE_IMAGE_PREFIXES = {
     "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@",
-    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@",
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@",
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@",
     "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@",

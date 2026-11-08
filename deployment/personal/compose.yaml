@@ -12,7 +12,6 @@ services:
         host_ip: 127.0.0.1
         protocol: tcp
     depends_on:
-      panel: {condition: service_healthy}
       oc-app: {condition: service_healthy}
       omnigent-server: {condition: service_healthy}
     read_only: true
@@ -31,49 +30,6 @@ services:
         tmpfs: {size: 1048576, mode: 511}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    restart: unless-stopped
-    networks: [private]
-
-  panel:
-    image: ${CONTEXTOCTOPUS_PANEL_IMAGE:?digest-pinned Personal Panel image required}
-    environment:
-      OC_APP_BASE_URL: http://oc-app:8932
-      OC_PANEL_PUBLIC_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
-      OC_PANEL_HOST: 0.0.0.0
-      OC_PANEL_PORT: "8787"
-      OC_SESSION_TTL_SEC: "43200"
-      OC_COOKIE_SECURE: ${OC_COOKIE_SECURE:?explicit private cookie policy required}
-      OC_IDENTITY_PROVIDER: home_handoff
-      OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
-      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
-      OC_OFFICIAL_HOME_ORIGIN: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
-      OC_PRIVATE_PUBLIC_ORIGIN: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
-      CONTEXTOCTOPUS_INSTANCE_ID: ${CONTEXTOCTOPUS_INSTANCE_ID:?Instance ID required}
-      CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT: ${CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT:?Instance key thumbprint required}
-      OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64: ${OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64:?official handoff public key required}
-      OC_HOME_ENABLED: "0"
-      OC_OIDC_PROVIDER_ENABLED: "1"
-      OC_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/api/oidc
-      OC_OIDC_IDENTITY_DOMAIN: accounts.one-creator.local
-      OC_OIDC_SIGNING_PRIVATE_KEY_B64: ${OC_OIDC_SIGNING_PRIVATE_KEY_B64:?private OIDC signing key required}
-      OC_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}
-      OC_OMNIGENT_OIDC_CLIENT_ID: contextoctopus-personal
-      OC_OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:?private OIDC client secret required}
-      OC_OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}/auth/callback
-    read_only: true
-    volumes:
-      - type: tmpfs
-        target: /tmp
-        tmpfs: {size: 16777216, mode: 1023}
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 4s
-      retries: 12
-      start_period: 10s
-    stop_grace_period: 30s
     restart: unless-stopped
     networks: [private]
 
@@ -98,6 +54,25 @@ services:
       OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
       OC_ACCOUNT_SESSION_TTL_SECONDS: "43200"
+      # OC App serves the whole human API under /v1: the browser session
+      # cookie, the official identity handoff, desktop sign-in, and the
+      # Omnigent OIDC provider.
+      OC_COOKIE_SECURE: ${OC_COOKIE_SECURE:?explicit private cookie policy required}
+      OC_IDENTITY_PROVIDER: home_handoff
+      OC_OFFICIAL_HOME_ORIGIN: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+      OC_PRIVATE_PUBLIC_ORIGIN: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
+      CONTEXTOCTOPUS_INSTANCE_ID: ${CONTEXTOCTOPUS_INSTANCE_ID:?Instance ID required}
+      CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT: ${CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT:?Instance key thumbprint required}
+      CONTEXTOCTOPUS_RELEASE_VERSION: ${CONTEXTOCTOPUS_RELEASE_VERSION:-development}
+      OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64: ${OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64:?official handoff public key required}
+      OC_OIDC_PROVIDER_ENABLED: "1"
+      OC_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/v1/oidc
+      OC_OIDC_IDENTITY_DOMAIN: accounts.one-creator.local
+      OC_OIDC_SIGNING_PRIVATE_KEY_B64: ${OC_OIDC_SIGNING_PRIVATE_KEY_B64:?private OIDC signing key required}
+      OC_OMNIGENT_WORKBENCH_URL: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}
+      OC_OMNIGENT_OIDC_CLIENT_ID: contextoctopus-personal
+      OC_OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:?private OIDC client secret required}
+      OC_OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}/auth/callback
       OC_APP_HOST: 0.0.0.0
       OC_APP_PORT: "8932"
       # Account on this private instance owns MCP OAuth grants. Official Home
@@ -106,7 +81,9 @@ services:
       OC_APP_AUTH_RESOURCE: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/mcp
       OC_APP_PUBLIC_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
       OC_APP_ALLOWED_HOSTS: 127.0.0.1:8932,oc-app:8932,${OC_APP_ALLOWED_HOSTS:?explicit public hosts required}
-      OC_APP_ALLOWED_ORIGINS: ${OC_APP_ALLOWED_ORIGINS:-}
+      # Browser requests on /v1 carry Origin; the private Cockpit origin is
+      # always allowed, operators may append more.
+      OC_APP_ALLOWED_ORIGINS: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required},${OC_APP_ALLOWED_ORIGINS:-}
       OC_DEVICE_VERIFICATION_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/link
       CONTEXTOCTOPUS_INSTANCE_ROOT: /var/lib/contextoctopus
       CONTEXTOCTOPUS_CONFIG_ROOT: /var/lib/contextoctopus/config
@@ -197,11 +174,11 @@ services:
       OMNIGENT_NO_UPDATE_CHECK: "1"
       OMNIGENT_AUTH_ENABLED: "1"
       OMNIGENT_AUTH_PROVIDER: oidc
-      OMNIGENT_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/api/oidc
+      OMNIGENT_OIDC_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/v1/oidc
       # Browsers use the public issuer above. Omnigent itself uses this private
       # backchannel for discovery, token exchange, and JWKS validation so a
       # loopback-only local install does not point the container at itself.
-      OMNIGENT_OIDC_INTERNAL_BASE_URL: http://panel:8787
+      OMNIGENT_OIDC_INTERNAL_BASE_URL: http://oc-app:8932
       OMNIGENT_OIDC_CLIENT_ID: contextoctopus-personal
       OMNIGENT_OIDC_CLIENT_SECRET: ${OC_OMNIGENT_OIDC_CLIENT_SECRET:?private OIDC client secret required}
       OMNIGENT_OIDC_REDIRECT_URI: ${OC_OMNIGENT_PUBLIC_ORIGIN:?private Workbench origin required}/auth/callback

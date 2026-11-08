@@ -90,7 +90,7 @@ assert "create" in runtime.ACTIONS
                 self.assertNotIn("distribution/client/enrollment.py", selected)
         expected = {"deployment/personal/generate-machine-routes.mjs",
                     "deployment/personal/oc-app-proxy.conf",
-                    "cockpit/gateway/src/public-surface.generated.ts"}
+                    "deployment/personal/public-surface.generated.ts"}
         self.assertTrue(expected.issubset(set(rules["build_resources"]["edge"])))
 
 

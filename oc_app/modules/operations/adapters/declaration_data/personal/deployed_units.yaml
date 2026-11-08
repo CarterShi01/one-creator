@@ -10,18 +10,6 @@ deployed_units:
     critical: true
     doctor: {check: "container:contextoctopus-edge-1"}
     recovery: {how: Reconcile the signed Personal release, data: none}
-    depends_on_refs: [deployed-unit://core/panel]
-
-  - name: panel
-    owner_ref: cockpit/panel
-    layer: compose
-    area: cockpit
-    category: mechanism
-    domain: io-access
-    declared_in: deployment/personal/README.md
-    critical: true
-    doctor: {check: "container:contextoctopus-panel-1"}
-    recovery: {how: Reconcile the signed Personal release, data: private session state}
     depends_on_refs: [deployed-unit://core/oc-app]
 
   - name: oc-app

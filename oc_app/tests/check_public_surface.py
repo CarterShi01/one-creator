@@ -25,7 +25,7 @@ from oc_app.http_api.routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 
 
 REPO = Path(__file__).resolve().parents[2]
-GENERATED = REPO / "cockpit" / "gateway" / "src" / "public-surface.generated.ts"
+GENERATED = REPO / "deployment" / "personal" / "public-surface.generated.ts"
 
 #: Everything that runs on a user's machine and talks to the OC App endpoint.
 #: Hand providers talk to their own private Provider endpoints and are out of
@@ -54,7 +54,7 @@ def _client_calls() -> dict[str, set[str]]:
 
 def _generated_is_current() -> None:
     assert GENERATED.read_text(encoding="utf-8") == render_gateway_module(), (
-        "cockpit/gateway/src/public-surface.generated.ts is stale; run "
+        "deployment/personal/public-surface.generated.ts is stale; run "
         "tools/gateway/generate_public_surface.py"
     )
 

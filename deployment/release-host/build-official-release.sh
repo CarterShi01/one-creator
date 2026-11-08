@@ -108,7 +108,6 @@ PY
 
 "$python" distribution/package/build_omnigent_runtime.py >&2
 oc_app_digest="$(build_image oc-app deployment/personal/oc-app.Dockerfile)"
-panel_digest="$(build_image panel deployment/personal/panel.Dockerfile)"
 edge_digest="$(build_image edge deployment/personal/edge.Dockerfile)"
 # These audited build bases already live in the OC-owned registry. Rebuilding a
 # customer release must not reintroduce a GitHub/GHCR acquisition path.
@@ -161,7 +160,6 @@ release_root="$output_root/release"
   --created-at "$created_at" \
   --recovery-tested-at "$CONTEXTOCTOPUS_RECOVERY_TESTED_AT" \
   --edge-image "$official_registry/contextoctopus/personal/edge@$edge_digest" \
-  --panel-image "$official_registry/contextoctopus/personal/panel@$panel_digest" \
   --oc-app-image "$oc_app_image" \
   --kanboard-image "$official_registry/contextoctopus/mirror/kanboard@$kanboard_digest" \
   --omnigent-image "$official_registry/contextoctopus/personal/omnigent@$omnigent_digest" \

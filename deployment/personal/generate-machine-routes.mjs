@@ -16,8 +16,11 @@ export function machineSurface(source) {
         || seen.has(row.path)) throw new Error("Invalid canonical machine route");
     seen.add(row.path);
   }
-  // Personal already serves the shared browser setup page and MCP transport.
-  return rows.filter((row) => row.path !== "/setup" && row.path !== "/mcp");
+  // Personal already serves the shared browser setup page and MCP transport,
+  // and the Edge forwards all of /v1 (the OC App human API, which accepts the
+  // browser session cookie as well as Bearer tokens) through one location.
+  return rows.filter((row) => row.path !== "/setup" && row.path !== "/mcp"
+    && row.path !== "/v1" && !row.path.startsWith("/v1/"));
 }
 
 export function renderMachineRoutes(source) {
@@ -26,7 +29,7 @@ export function renderMachineRoutes(source) {
     locations.unshift({ path: "/health/live", match: "exact", auth: "anonymous" });
   }
   return [
-    "# Generated from cockpit/gateway/src/public-surface.generated.ts; upstream retains authentication.",
+    "# Generated from deployment/personal/public-surface.generated.ts; upstream retains authentication.",
     ...locations.map((row) => [
       `location ${row.match === "exact" ? "=" : "^~"} ${row.path} {`,
       ...(row.auth === "bearer"
@@ -36,8 +39,6 @@ export function renderMachineRoutes(source) {
       "    proxy_send_timeout 60s;",
       "}",
     ].join("\n")),
-    "location = /v1 { return 404; }",
-    "location /v1/ { return 404; }",
     "location = /bundle { return 404; }",
     "",
   ].join("\n\n");

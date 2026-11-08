@@ -149,7 +149,6 @@ def validate_compose_model(
                         "/etc/nginx/ssl": {0o700},
                         "/var/www/app/plugins": {0o777},
                     },
-                    "panel": {"/tmp": {0o777, 0o1777}},
                 }
                 allowed_modes = allowed_tmpfs.get(service_name, {}).get(
                     volume.get("target"),

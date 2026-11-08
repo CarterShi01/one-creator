@@ -35,7 +35,6 @@ INSTALLER = (
 )
 IMAGES = {
     "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "2" * 64,
-    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "3" * 64,
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "4" * 64,
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "5" * 64,
     "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "6" * 64,
@@ -171,21 +170,21 @@ def main() -> int:
         package = publication(root)
         images = publication_images(package)
         assert [image.name for image in images] == ["installer", *IMAGES]
-        assert images[4].registry == "oc.enjoyapier.cloud"
-        assert images[4].repository == "contextoctopus/mirror/kanboard"
+        assert images[3].registry == "oc.enjoyapier.cloud"
+        assert images[3].repository == "contextoctopus/mirror/kanboard"
 
         registry = AnonymousRegistry()
         verified = verify_publication_images(package, registry)
         assert verified["schema"] == PUBLIC_OCI_SCHEMA
         assert verified["ok"] is True
         assert verified["access"] == "anonymous-exact-digest"
-        assert verified["image_count"] == 8
-        assert len(verified["images"]) == 8
-        assert len(registry.requests) == 24
+        assert verified["image_count"] == 7
+        assert len(verified["images"]) == 7
+        assert len(registry.requests) == 21
         assert all("Basic " not in (request.get_header("Authorization") or "") for request in registry.requests)
 
         wrong = AnonymousRegistry()
-        wrong.wrong_digest_for = "personal/panel"
+        wrong.wrong_digest_for = "personal/oc-app"
         expect_error(
             lambda: verify_publication_images(package, wrong),
             "different manifest digest",

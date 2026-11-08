@@ -49,7 +49,7 @@
           "name": {"$ref": "#/$defs/id"},
           "reference": {
             "type": "string",
-            "pattern": "^oc\\.enjoyapier\\.cloud/contextoctopus/(?:personal/(?:edge|panel|oc-app|omnigent|work-automation)|mirror/(?:kanboard|postgres))@sha256:[0-9a-f]{64}$"
+            "pattern": "^oc\\.enjoyapier\\.cloud/contextoctopus/(?:personal/(?:edge|oc-app|omnigent|work-automation)|mirror/(?:kanboard|postgres))@sha256:[0-9a-f]{64}$"
           }
         }
       }

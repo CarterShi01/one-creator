@@ -172,7 +172,7 @@ def complete_first_boot(
         raise FirstBootError("docker path must be an absolute executable file")
     instance = inspect_instance(instance_root)
     endpoint = validated_endpoint(endpoint, instance["target"])
-    login_prefix = endpoint.rstrip("/") + "/api/auth/start?"
+    login_prefix = endpoint.rstrip("/") + "/v1/auth/start?"
     completed = _load_completion(instance_root)
     if completed is not None:
         if not completed["login_url"].startswith(login_prefix):

@@ -54,8 +54,8 @@ test("configured acquisition must bind the exact bootstrap and public verificati
           ...artifact, redirected: false, immutable_cache: true,
         })), {}, {}, {},
       ] },
-      images: { ok: true, access: "anonymous-exact-digest", image_count: 8,
-        images: ["installer", "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres", "work-automation"].map((name) => ({ name })) },
+      images: { ok: true, access: "anonymous-exact-digest", image_count: 7,
+        images: ["installer", "edge", "oc-app", "kanboard", "omnigent", "postgres", "work-automation"].map((name) => ({ name })) },
     };
     await writeFile(join(directory, "verification.json"), JSON.stringify(proof));
     assert.deepEqual((await loadServerEntry(directory)).catalog, catalog);

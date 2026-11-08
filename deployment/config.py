@@ -27,8 +27,8 @@ RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_KANBOARD_IMAGE",
     "CONTEXTOCTOPUS_OC_APP_IMAGE",
     "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
-    "CONTEXTOCTOPUS_PANEL_IMAGE",
     "CONTEXTOCTOPUS_POSTGRES_IMAGE",
+    "CONTEXTOCTOPUS_RELEASE_VERSION",
     "CONTEXTOCTOPUS_RUNTIME_GID",
     "CONTEXTOCTOPUS_RUNTIME_UID",
     "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
@@ -47,7 +47,7 @@ RUNTIME_OWNED_NAMES = frozenset({
 _DENIED_PREFIXES = ("COMPOSE_", "DOCKER_")
 _MAX_CONFIG_BYTES = 1024 * 1024
 PERSONAL_IMAGE_NAMES = frozenset({
-    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 })
 
@@ -127,25 +127,27 @@ def runtime_owned_environment(
 
 
 def release_owned_environment(release: Release) -> dict[str, str]:
-    """Derive immutable image inputs from the verified release, never user input."""
+    """Derive immutable image and version inputs from the verified release, never user input."""
     names = {
         "edge": "CONTEXTOCTOPUS_EDGE_IMAGE",
         "kanboard": "CONTEXTOCTOPUS_KANBOARD_IMAGE",
         "oc-app": "CONTEXTOCTOPUS_OC_APP_IMAGE",
         "omnigent": "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
-        "panel": "CONTEXTOCTOPUS_PANEL_IMAGE",
         "postgres": "CONTEXTOCTOPUS_POSTGRES_IMAGE",
         "work-automation": "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
     }
-    return {
+    environment = {
         names[image["name"]]: image["reference"]
         for image in release.images
         if image["name"] in names
     }
+    # The product version OC App reports on /v1/server-info.
+    environment["CONTEXTOCTOPUS_RELEASE_VERSION"] = release.version
+    return environment
 
 
 def is_full_personal_release(release: Release) -> bool:
-    """Identify the closed nine-service Personal release contract."""
+    """Identify the closed eight-service Personal release contract."""
     return (
         {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
         and set(release.recovery_owners) == {"personal-instance"}

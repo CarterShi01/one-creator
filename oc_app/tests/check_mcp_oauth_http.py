@@ -137,7 +137,7 @@ def main() -> int:
             }
             path = "/oauth/authorize?" + urlencode(authorize)
             status, headers, _ = _request(port, "GET", path)
-            assert status == 303 and headers["location"].startswith("/api/auth/start?")
+            assert status == 303 and headers["location"].startswith("/v1/auth/start?")
             status, headers, consent = _request(
                 port, "GET", path, headers={"cookie": f"oc_session={session}"},
             )

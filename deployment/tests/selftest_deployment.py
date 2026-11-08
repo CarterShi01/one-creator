@@ -270,7 +270,6 @@ def _release(
         "config_schema": {"path": "config.schema.json", "sha256": _digest(config_schema)},
         "images": [
             {"name": "edge", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64},
-            {"name": "panel", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64},
             {"name": "oc-app", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64},
             {"name": "kanboard", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "d" * 64},
             {"name": "omnigent", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "e" * 64},
@@ -303,10 +302,6 @@ def _personal_release(root: Path) -> Path:
         {
             "name": "edge",
             "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64,
-        },
-        {
-            "name": "panel",
-            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64,
         },
         {
             "name": "oc-app",
@@ -408,7 +403,7 @@ def main() -> int:
     assert image_contract["runtime_profile"] == "personal"
     assert image_contract["runtime_services"] == [
         "edge", "kanboard", "oc-app", "omnigent-postgres", "omnigent-server",
-        "panel", "prefect-postgres", "prefect-server", "work-automation",
+        "prefect-postgres", "prefect-server", "work-automation",
     ]
     assert image_contract["optional_provider_packages"] == []
     assert image_contract["user_setup_field_count"] == 6
@@ -996,7 +991,7 @@ def main() -> int:
             assert status == pairing_status
             owner_arguments.append(kwargs)
             return {
-                "login_url": "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
+                "login_url": "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fconsole",
             }
 
         setup_result = complete_first_boot(
@@ -1022,7 +1017,7 @@ def main() -> int:
         assert waited == [2.0]
         assert opened_urls == [
             "https://oc.example.com/console#claim=ABCD-EFGH",
-            "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
+            "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fconsole",
         ]
         assert owner_arguments[0]["user_id"] == "owner-123456789abc"
         assert setup_notifications[0]["claim_url"] == (
@@ -1999,7 +1994,7 @@ def main() -> int:
             assert built_release["schema"] == BUILD_RESULT_SCHEMA
             assert built_release["ok"] is True
             assert built_release["signed"] is False
-            assert built_release["image_count"] == 7
+            assert built_release["image_count"] == 6
             assembled_release = load_release(built_release_root)
             assert assembled_release.version == "2.1.0"
             assert {row["name"] for row in assembled_release.images} == set(personal_images)
@@ -2113,11 +2108,6 @@ def main() -> int:
                 "target": "/tmp",
                 "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
             }]
-            personal_model["services"]["panel"]["volumes"] = [{
-                "type": "tmpfs",
-                "target": "/tmp",
-                "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
-            }]
             personal_model["services"]["kanboard"]["volumes"] = [{
                 "type": "tmpfs",
                 "target": "/var/www/app/plugins",
@@ -2211,7 +2201,8 @@ def main() -> int:
                 personal_placement.instance_root / "config/runtime.env"
             ).read_text(encoding="utf-8")
             assert personal_images["edge"] in personal_runtime
-            assert personal_images["panel"] in personal_runtime
+            assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in personal_runtime
+            assert "CONTEXTOCTOPUS_RELEASE_VERSION=" in personal_runtime
             assert personal_images["oc-app"] in personal_runtime
             assert "OPENVIKING" not in personal_runtime
             personal_canonical = json.loads(
@@ -2569,7 +2560,7 @@ def main() -> int:
             )
             assert owner_plan["schema"] == OWNER_IDENTITY_PLAN_SCHEMA
             assert owner_plan["login_url"] == (
-                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fcockpit"
+                "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fcockpit"
             )
             assert owner_plan["authentication_authority"] == "workos"
             assert owner_plan["local_password_created"] is False

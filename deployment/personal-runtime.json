@@ -14,7 +14,7 @@
       "id": "cockpit",
       "purpose": "same-instance first-run, daily UI and System lifecycle surface",
       "source": "deployment/personal/compose.yaml",
-      "release_shape": "panel-plus-static-web-behind-one-edge"
+      "release_shape": "static-web-behind-one-edge"
     },
     {
       "id": "kanboard",

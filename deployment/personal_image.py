@@ -145,7 +145,6 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     if seed.get("schema") != "oc.graph-seed/1" or not seed.get("node_ids"):
         raise PersonalImageContractError("Personal managed graph seed is incomplete")
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
-    panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
     installer_dockerfile = root / "deployment" / "personal" / "installer.Dockerfile"
     omnigent_dockerfile = root / "hands" / "providers" / "omnigent" / "server.Dockerfile"
@@ -226,24 +225,19 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     if f"ARG CONTEXTURE_SOURCE={expected_source}" not in source:
         raise PersonalImageContractError("Personal Contexture source is not lock-bound")
 
-    panel_source = panel_dockerfile.read_text(encoding="utf-8")
     edge_source = edge_dockerfile.read_text(encoding="utf-8")
     installer_source = installer_dockerfile.read_text(encoding="utf-8")
     omnigent_source = omnigent_dockerfile.read_text(encoding="utf-8")
     automation_source = automation_dockerfile.read_text(encoding="utf-8")
-    if f"ARG NODE_IMAGE={_NODE_BASE}" not in panel_source \
-            or panel_source.count("FROM --platform=$BUILDPLATFORM ${NODE_IMAGE}") != 1 \
-            or panel_source.count("FROM ${NODE_IMAGE}") != 1 \
-            or 'USER node' not in panel_source \
-            or 'ENTRYPOINT ["node", "dist/panel/src/server.js"]' not in panel_source:
-        raise PersonalImageContractError("Personal Panel image contract is incomplete")
     if f"ARG NODE_IMAGE={_NODE_BASE}" not in edge_source \
             or f"ARG EDGE_IMAGE={_EDGE_BASE}" not in edge_source \
-            or edge_source.count("FROM --platform=$BUILDPLATFORM ${NODE_IMAGE}") != 3 \
+            or edge_source.count("FROM --platform=$BUILDPLATFORM ${NODE_IMAGE}") != 2 \
             or "FROM ${NODE_IMAGE}" in edge_source \
             or "FROM ${EDGE_IMAGE} AS runtime" not in edge_source \
             or "VITE_OMNIGENT_SSO_ENABLED=0" not in edge_source \
-            or "USER 101:101" not in edge_source:
+            or "USER 101:101" not in edge_source \
+            or "_oc_desktop" in edge_source \
+            or "cockpit/desktop" in edge_source:
         raise PersonalImageContractError("Personal edge image contract is incomplete")
     for required in (
         f"ARG DOCKER_CLI_IMAGE={_DOCKER_CLI_BASE}",
@@ -279,7 +273,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError) as error:
         raise PersonalImageContractError("Personal Compose is unreadable") from error
     if set(services) != {
-        "edge", "panel", "oc-app", "kanboard", "omnigent-postgres",
+        "edge", "oc-app", "kanboard", "omnigent-postgres",
         "omnigent-server", "prefect-postgres", "prefect-server",
         "work-automation",
     }:
@@ -331,8 +325,13 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "protocol": "tcp",
     }]:
         raise PersonalImageContractError("Personal Compose exposes an unexpected port")
-    if services["panel"].get("environment", {}).get("OC_OIDC_PROVIDER_ENABLED") != "1" \
-            or services["omnigent-server"].get("environment", {}).get("OMNIGENT_AUTH_PROVIDER") != "oidc":
+    oc_app_environment = services["oc-app"].get("environment", {})
+    omnigent_environment = services["omnigent-server"].get("environment", {})
+    if oc_app_environment.get("OC_OIDC_PROVIDER_ENABLED") != "1" \
+            or not str(oc_app_environment.get("OC_OIDC_ISSUER", "")).endswith("/v1/oidc") \
+            or omnigent_environment.get("OMNIGENT_AUTH_PROVIDER") != "oidc" \
+            or not str(omnigent_environment.get("OMNIGENT_OIDC_ISSUER", "")).endswith("/v1/oidc") \
+            or omnigent_environment.get("OMNIGENT_OIDC_INTERNAL_BASE_URL") != "http://oc-app:8932":
         raise PersonalImageContractError("Personal Workbench must reuse the OC Account through OIDC")
     networks = compose.get("networks") or {}
     if not isinstance(networks, dict) or any(
@@ -342,6 +341,9 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         raise PersonalImageContractError(
             "Personal networks must use instance-owned dynamic Docker IPAM",
         )
+    if oc_app_environment.get("OC_IDENTITY_PROVIDER") != "home_handoff" \
+            or "${OC_PRIVATE_PUBLIC_ORIGIN" not in str(oc_app_environment.get("OC_APP_ALLOWED_ORIGINS", "")):
+        raise PersonalImageContractError("Personal OC App must own the private browser session")
     return {
         "schema": IMAGE_CONTRACT_SCHEMA,
         "ok": True,

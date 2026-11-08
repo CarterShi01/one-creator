@@ -122,7 +122,7 @@ def check_contract(root: Path) -> dict:
     ignore = (root / ".dockerignore").read_text().splitlines()
     if "hermes" not in ignore:
         raise ProductBoundaryError("root context exposes Hermes engine")
-    for kind in ("oc-app", "installer", "panel", "edge"):
+    for kind in ("oc-app", "installer", "edge"):
         dockerfile = (root / f"deployment/personal/{kind}.Dockerfile").read_text()
         for line in dockerfile.splitlines():
             if not re.match(r"\s*(COPY|ADD)\s", line, re.I):
@@ -182,7 +182,7 @@ def main() -> int:
     parser.add_argument("--source", action="store_true")
     parser.add_argument("--directory", type=Path)
     parser.add_argument("--image")
-    parser.add_argument("--kind", choices=["oc-app", "installer", "panel", "edge"], default="oc-app")
+    parser.add_argument("--kind", choices=["oc-app", "installer", "edge"], default="oc-app")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--platform", choices=["linux/amd64", "linux/arm64"])
     parser.add_argument("--expected-receipts", type=Path,
