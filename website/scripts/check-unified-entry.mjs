@@ -134,6 +134,8 @@ assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed")
 assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), `service worker and unified edge disagree on application-root query keys: ${edgeQueryKeys.filter((key) => !serviceWorker.includes(`"${key}"`)).join(", ")}`);
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("contextoctopus-unified.last-good.conf"), "installer does not snapshot the immediate last-known-good route snippet");
+assert(installer.includes("oc-cockpit-desktop-map.conf") && installer.includes("DESKTOP_MAP_INCLUDE"), "installer does not install the HTTP document map required by the unified route");
+assert(installer.includes("/rollback/site") && installer.includes("/rollback/snippet") && installer.includes("/rollback/desktop-map"), "installer cannot restore the exact pre-attempt Nginx state");
 assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Nginx before reload");
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
 assert(rollback.includes("contextoctopus-unified.last-good.conf"), "rollback cannot restore the immediate last-known-good route snippet");

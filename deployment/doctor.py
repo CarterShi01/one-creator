@@ -14,6 +14,7 @@ from pathlib import Path
 
 from deployment.compose import COMPOSE_PROJECT
 from deployment.docker_environment import local_docker_environment
+from deployment.instance import InstanceError, inspect_instance
 from deployment.model import DOCTOR_SCHEMA, Check, DeploymentPlan
 from deployment.platforms import normalize_architecture
 from deployment.providers.digitalocean_ingress import (
@@ -239,13 +240,30 @@ def run_doctor(
         entries = list(plan.instance_root.iterdir())
         marker = plan.instance_root / "state" / "instance.json"
         if marker.is_file():
+            try:
+                owned_instance = inspect_instance(plan.instance_root)
+            except InstanceError:
+                owned_instance = None
+            resumable = (
+                owned_instance is not None
+                and owned_instance["target"] == plan.target
+                and owned_instance["current_release_id"] is None
+            )
             checks.append(Check(
                 "instance-root-ownership",
-                "fail",
-                "A managed instance already owns this root.",
-                "managed-instance-present",
-                "absent for first install",
-                "Use status or update for the existing instance; choose another root for a new instance.",
+                "warn" if resumable else "fail",
+                (
+                    "An incomplete owned install can be resumed."
+                    if resumable
+                    else "A managed instance already owns this root."
+                ),
+                "resumable-owned-install" if resumable else "managed-instance-present",
+                "absent or an owned install without a current release",
+                (
+                    "Retry the same signed install to resume from its retained private state."
+                    if resumable
+                    else "Use status or update for the existing instance; choose another root for a new instance."
+                ),
             ))
         elif entries:
             checks.append(Check(

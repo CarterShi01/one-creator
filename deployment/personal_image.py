@@ -193,8 +193,10 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "ARG OC_APP_IMAGE=contextoctopus-personal-oc-app:local",
         "FROM ${OC_APP_IMAGE} AS runtime",
         "--payload installer --destination /product",
-        "COPY --from=product-source /product/ /opt/contextoctopus/",
-        'ENTRYPOINT ["python", "-B", "deployment/contextoctopus.py"]',
+        "COPY --from=product-source /opt/contextoctopus/ /opt/contextoctopus-installer/",
+        "COPY --from=product-source /product/ /opt/contextoctopus-installer/",
+        "WORKDIR /opt/contextoctopus-installer",
+        'ENTRYPOINT ["python", "-B", "/opt/contextoctopus-installer/deployment/contextoctopus.py"]',
         "USER 10001:10001",
     ):
         if required not in installer_source:

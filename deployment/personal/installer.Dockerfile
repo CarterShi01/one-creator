@@ -22,11 +22,18 @@ USER root
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
-COPY --from=product-source /product/ /opt/contextoctopus/
+# Existing-server installs intentionally use /opt/contextoctopus as the host
+# instance root. Keep the lifecycle client at a distinct immutable path so the
+# required bind mount cannot hide its own entrypoint and imported modules.
+COPY --from=product-source /opt/contextoctopus/ /opt/contextoctopus-installer/
+COPY --from=product-source /product/ /opt/contextoctopus-installer/
+
+ENV PYTHONPATH=/opt/python/lib/python3.12/site-packages:/opt/contextoctopus-installer
+WORKDIR /opt/contextoctopus-installer
 
 RUN docker --version \
  && docker compose version \
  && python -B -c "import deployment.contextoctopus, ops.recovery.cli"
 
 USER 10001:10001
-ENTRYPOINT ["python", "-B", "deployment/contextoctopus.py"]
+ENTRYPOINT ["python", "-B", "/opt/contextoctopus-installer/deployment/contextoctopus.py"]

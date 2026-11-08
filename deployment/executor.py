@@ -135,6 +135,9 @@ def validate_compose_model(
                 raise InstallError("compose-volume-invalid")
             if volume.get("type") == "tmpfs":
                 options = volume.get("tmpfs")
+                size = options.get("size") if isinstance(options, dict) else None
+                if isinstance(size, str) and size.isascii() and size.isdecimal():
+                    size = int(size)
                 allowed_tmpfs = {
                     "edge": {
                         "/etc/nginx/conf.d",
@@ -148,8 +151,8 @@ def validate_compose_model(
                     volume.get("source") is not None
                     or volume.get("target") not in allowed_tmpfs.get(service_name, set())
                     or not isinstance(options, dict)
-                    or type(options.get("size")) is not int
-                    or not 1 <= options["size"] <= 64 * 1024 * 1024
+                    or type(size) is not int
+                    or not 1 <= size <= 64 * 1024 * 1024
                     or options.get("mode") not in {0o777, 0o1777}
                 ):
                     raise InstallError("compose-tmpfs-outside-closed-runtime-set")

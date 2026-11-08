@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import stat
+import sys
 import tarfile
 import urllib.error
 import urllib.request
@@ -16,6 +17,10 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlencode, urlsplit, urlunsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from deployment.delivery import (
     DeliveryPolicyError,

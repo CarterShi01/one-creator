@@ -171,6 +171,23 @@ def _human_connection(document: dict) -> str:
     return "\n".join(lines)
 
 
+def _install_attempt_identity(
+    instance_root: Path,
+    target: str,
+    *,
+    proposed_instance_id: str,
+    proposed_installed_at: str,
+) -> tuple[str, str]:
+    """Reuse only an owned, uncommitted install identity across CLI retries."""
+    try:
+        existing = inspect_instance(instance_root)
+    except RuntimeError:
+        return proposed_instance_id, proposed_installed_at
+    if existing["target"] == target and existing["current_release_id"] is None:
+        return existing["instance_id"], existing["created_at"]
+    return proposed_instance_id, proposed_installed_at
+
+
 @contextmanager
 def _install_configuration(
     *,
@@ -929,14 +946,22 @@ def main(argv: list[str] | None = None) -> int:
                         "reason": "docker-unavailable",
                     }, indent=2, sort_keys=True))
                     return 1
-                installed_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+                proposed_installed_at = datetime.datetime.now(
+                    datetime.UTC,
+                ).isoformat().replace("+00:00", "Z")
+                instance_id, installed_at = _install_attempt_identity(
+                    instance_root,
+                    args.target,
+                    proposed_instance_id=secrets.token_hex(16),
+                    proposed_installed_at=proposed_installed_at,
+                )
                 receipt = execute_install(
                     plan,
                     doctor,
                     release,
                     signature,
                     private_config=private_config,
-                    instance_id=secrets.token_hex(16),
+                    instance_id=instance_id,
                     installed_at=installed_at,
                     docker=Path(docker_name),
                     managed_ingress=managed_ingress,

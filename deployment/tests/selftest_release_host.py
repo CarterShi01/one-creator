@@ -121,6 +121,15 @@ def expect_error(action, message: str) -> None:
 
 
 def main() -> int:
+    registry_root = ROOT / "deployment" / "release-registry"
+    registry_installer = (registry_root / "install-host.sh").read_text(encoding="utf-8")
+    nginx_ordering = (registry_root / "nginx-after-release-registry.conf").read_text(
+        encoding="utf-8"
+    )
+    assert "nginx-after-release-registry.conf" in registry_installer
+    assert "/etc/systemd/system/nginx.service.d/contextoctopus-release-registry.conf" in registry_installer
+    assert "After=docker.service contextoctopus-release-registry.service" in nginx_ordering
+
     with tempfile.TemporaryDirectory(prefix="contextoctopus-release-host-") as raw:
         base = Path(raw)
         source = candidate(base / "candidate")
