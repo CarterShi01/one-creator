@@ -28,6 +28,8 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
   const hasProjectDirectory = surface.surfaceId.startsWith("space.project") && enabledComponents.has("projects");
   const directoryOpen = expandedNodes.has(DESKTOP_PROJECT_DIRECTORY_NODE);
   const handbook = handbookLink(surface.surfaceId, surface.route);
+  // Only the native client has its own connection screen; elsewhere these controls would be inert.
+  const connectionSettings = getPlatformBridge().capabilities.connectionSettings;
   useEffect(() => { setExpandedDomain(active); }, [active, surface.surfaceId]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -48,7 +50,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         version="" buildRevision="" presentation="desktop" onNavigate={navigateWorkspace} expandedDomain={expandedDomain} onExpandDomain={setExpandedDomain} />
       <footer className="oc-desktop-workspace__footer" data-desktop-account>
         <div className="oc-desktop-workspace__utilities">
-          <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><span aria-hidden="true">⛭</span><span>连接设置</span></button>
+          {connectionSettings ? <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><span aria-hidden="true">⛭</span><span>连接设置</span></button> : null}
           <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><span aria-hidden="true">?</span></a>
         </div>
         <AccountMenu email={email} displayName={accountName} placement="above" onManage={() => { void getPlatformBridge().openAccount(); }}
@@ -70,7 +72,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
       </header>
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。<button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button></div> : null}
+      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} />
       </div>

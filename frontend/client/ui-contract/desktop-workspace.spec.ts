@@ -341,7 +341,8 @@ test("bottom account opens upward with official native management, safe connecti
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
   await expect(popover.getByRole("button", { name: "Account & settings" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "连接设置", exact: true })).toBeVisible();
+  // Without a native host there is no connection screen, so no inert control is offered.
+  await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
   const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
   expect(boxes[1]!.y + boxes[1]!.height).toBeLessThan(boxes[0]!.y);
   await expect(popover).toBeInViewport();
@@ -394,7 +395,8 @@ test("offline and missing Provider remain explicit and never masquerade as avail
   await page.keyboard.press("Escape");
   await context.setOffline(true);
   await expect(page.locator(".oc-desktop-workspace__offline")).toContainText("当前离线");
-  await expect(page.getByRole("button", { name: "检查连接" })).toBeVisible();
+  // The offline notice never offers an inert reconnect control without a native connection screen.
+  await expect(page.getByRole("button", { name: "检查连接" })).toHaveCount(0);
   await screenshot(page, "offline-provider-unavailable");
   await context.setOffline(false);
 });
