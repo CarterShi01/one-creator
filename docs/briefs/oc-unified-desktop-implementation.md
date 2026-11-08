@@ -73,7 +73,7 @@ python3 -m unittest discover -s desktop/runtime_tests -v
 | Payload boundary | `distribution/package/build_client.py`, `deployment/product-source-manifest.json` | Native-only RPC stays out of normal Client/Core payloads; the owned bridge retains its complete implementation |
 | Native bundle | `desktop/build_runtime.py`, `desktop/scripts/build-runtime.cjs` | Native Python executable, bridge archive, adapter catalog, static launchers and Deployment resources |
 | Release gates | `desktop/scripts/release-gate.cjs`, `desktop/scripts/verify-signed-resources.cjs` | Approved public release coordinates, final verifier hash, native signing and notarization gates |
-| Platform validation | `.github/workflows/desktop-validate.yml` | Windows x64, Intel macOS and Apple Silicon native developer build/test jobs |
+| Platform validation | `.github/workflows/desktop-validate.yml` | Windows x64 native developer build/test job; macOS validation is manual (hosted macOS runners cost 10x and are not funded by the free allowance) |
 
 ### Platform paths
 
