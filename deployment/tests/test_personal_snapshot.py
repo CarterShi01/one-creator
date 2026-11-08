@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import tempfile
@@ -11,11 +12,14 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from deployment.personal_snapshot import _helper_command
+import deployment.personal_snapshot as personal_snapshot
+from deployment.personal_snapshot import PersonalSnapshotError, _helper_command
 from deployment.personal_snapshot_helper import archive, restore, rollback
 
 
 def _fixture(root: Path) -> None:
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root.chmod(0o700)
     for relative in (
         "data/oc/content", "data/kanboard", "data/omnigent/postgres",
         "data/prefect/postgres", "config", "state", "backups/snapshots",
@@ -75,11 +79,60 @@ def test_helper_has_only_the_capabilities_needed_for_provider_owned_files(tmp_pa
     assert "--read-only" in command
 
 
+def test_enter_failure_after_stop_still_resumes_stack(tmp_path: Path) -> None:
+    _fixture(tmp_path)
+    docker = Path("/usr/bin/docker")
+    if not docker.is_file():
+        return
+    release = SimpleNamespace(
+        release_id="fixture-release",
+        root=tmp_path,
+        images=[{"name": "oc-app", "reference": "fixture"}],
+    )
+    instance = {"instance_id": "3" * 32, "current_release_id": release.release_id}
+    calls: list[str] = []
+    original_current = personal_snapshot._current
+    original_maintenance = personal_snapshot.personal_writer_maintenance
+    original_lock = personal_snapshot.maintenance_lock
+    original_require_receipt = personal_snapshot.require_receipt_absent
+
+    def maintenance(action, *_args, **_kwargs):
+        calls.append(action)
+        if action == "enter":
+            raise RuntimeError("post-stop-observation-failed")
+        return {"state": "resumed"}
+
+    personal_snapshot._current = lambda _root: (instance, release)
+    personal_snapshot.personal_writer_maintenance = maintenance
+    personal_snapshot.maintenance_lock = lambda _root: contextlib.nullcontext()
+    personal_snapshot.require_receipt_absent = lambda _root, _name: None
+    try:
+        try:
+            personal_snapshot.create_personal_snapshot(
+                tmp_path,
+                operation_id="4" * 32,
+                created_at="2026-11-08T12:00:00Z",
+                docker=docker,
+                apply=True,
+            )
+        except PersonalSnapshotError as error:
+            assert str(error) == "snapshot-failed"
+        else:
+            raise AssertionError("failed maintenance entry was accepted")
+    finally:
+        personal_snapshot._current = original_current
+        personal_snapshot.personal_writer_maintenance = original_maintenance
+        personal_snapshot.maintenance_lock = original_lock
+        personal_snapshot.require_receipt_absent = original_require_receipt
+    assert calls == ["enter", "exit"]
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-snapshot-test-") as raw:
         root = Path(raw)
         test_whole_instance_snapshot_restore_and_rollback(root)
         test_helper_has_only_the_capabilities_needed_for_provider_owned_files(root)
+        test_enter_failure_after_stop_still_resumes_stack(root / "resume")
     print("ContextOctopus whole-instance snapshot selftest: PASS")
     return 0
 

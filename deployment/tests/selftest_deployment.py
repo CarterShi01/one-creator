@@ -2299,6 +2299,33 @@ def main() -> int:
                 assert str(error) == "writers-not-paused-and-drained"
             else:
                 raise AssertionError("unclean writer exit was reported drained")
+
+            def legacy_panel_stop_runner(command, cwd):
+                if command[-2:] == ("config", "--services"):
+                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                if "stop" in command or "/bin/chown" in command:
+                    return _done(command)
+                if command[-4:] == ("ps", "--all", "--format", "json"):
+                    return _done(command, stdout=json.dumps([
+                        {
+                            "Service": service,
+                            "State": "exited",
+                            "ExitCode": 137 if service == "panel" else 0,
+                        }
+                        for service in PERSONAL_SERVICES
+                    ]))
+                raise AssertionError(command)
+
+            legacy_panel_pause = personal_writer_maintenance(
+                "enter",
+                maintenance_instance,
+                personal_release,
+                "d" * 32,
+                instance_root=personal_placement.instance_root,
+                docker=docker,
+                runner=legacy_panel_stop_runner,
+            )
+            assert legacy_panel_pause["state"] == "paused-and-drained"
             status = instance_status(
                 local.instance_root,
                 docker=docker,

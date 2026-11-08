@@ -174,11 +174,13 @@ def create_personal_snapshot(
         primary: Exception | None = None
         helper: dict[str, Any] | None = None
         try:
+            # enter() can stop every writer and then fail a post-stop check.
+            # From this point onward recovery must always resume the stack.
+            entered = True
             personal_writer_maintenance(
                 "enter", instance, release, operation_id,
                 instance_root=instance_root, docker=docker, runner=runner,
             )
-            entered = True
             result = _invoke(
                 runner,
                 _helper_command(docker, instance_root, release, (
@@ -329,11 +331,13 @@ def restore_personal_snapshot(
         entered = False
         cutover = False
         try:
+            # Treat the window as entered before the call for the same reason:
+            # an observation failure must not strand all services stopped.
+            entered = True
             personal_writer_maintenance(
                 "enter", instance, release, operation_id,
                 instance_root=instance_root, docker=docker, runner=runner,
             )
-            entered = True
             result = _invoke(
                 runner,
                 _helper_command(docker, instance_root, release, (

@@ -307,6 +307,14 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     if services["panel"].get("environment", {}).get("OC_OIDC_PROVIDER_ENABLED") != "1" \
             or services["omnigent-server"].get("environment", {}).get("OMNIGENT_AUTH_PROVIDER") != "oidc":
         raise PersonalImageContractError("Personal Workbench must reuse the OC Account through OIDC")
+    networks = compose.get("networks") or {}
+    if not isinstance(networks, dict) or any(
+        not isinstance(spec, dict) or spec.get("external") is True or spec.get("ipam")
+        for spec in networks.values()
+    ):
+        raise PersonalImageContractError(
+            "Personal networks must use instance-owned dynamic Docker IPAM",
+        )
     return {
         "schema": IMAGE_CONTRACT_SCHEMA,
         "ok": True,
