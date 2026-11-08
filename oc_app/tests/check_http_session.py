@@ -221,6 +221,13 @@ def check_cross_site_guard() -> None:
     assert cross_site_rejection(scope("POST", cookie=cookie, origin="https://oc.private.example.evil", host="oc.private.example"), []) == "cross_site_request"
 
 
+def binder_of(response) -> str:
+    """The browser-binding cookie /v1/auth/start sets, as a Cookie header value."""
+    cookie = next(item for item in response["header"]["set-cookie"] if item.startswith("__Host-oc_login="))
+    assert "HttpOnly" in cookie and "SameSite=Lax" in cookie and "Secure" in cookie
+    return cookie.split(";", 1)[0]
+
+
 async def check_browser_login() -> None:
     signer, verifier, accounts = Signer(), Verifier(), Accounts()
     app = build(signer, verifier, accounts)
@@ -231,13 +238,25 @@ async def check_browser_login() -> None:
     params = {key: values[0] for key, values in parse_qs(target.query).items()}
     assert params["instance_id"] == INSTANCE
     token = signer.token(params["nonce"])
-    done = await call(app, "GET", "/v1/auth/callback", query=f"handoff={token}&state={params['state']}")
+    binder = binder_of(started)
+    # Login CSRF: the callback of a flow this browser did not start is refused.
+    stolen = await call(app, "GET", "/v1/auth/callback", query=f"handoff={token}&state={params['state']}")
+    assert location(stolen) == "/cockpit?v=agent&auth_error=sign_in_failed"
+    assert not any(item.startswith("oc_session=oc1") for item in stolen["header"]["set-cookie"])
+    started = await call(app, "GET", "/v1/auth/start", query="return_to=%2Fcockpit%3Fv%3Dagent")
+    params = {key: values[0] for key, values in parse_qs(urlsplit(location(started)).query).items()}
+    token = signer.token(params["nonce"])
+    binder = binder_of(started)
+    done = await call(app, "GET", "/v1/auth/callback", query=f"handoff={token}&state={params['state']}",
+                      headers={"cookie": binder})
     assert done["status"] == 303 and location(done) == "/cockpit?v=agent", done
     cookie = done["header"]["set-cookie"][0]
     assert cookie.startswith("oc_session=oc1.alice.0;") and "HttpOnly" in cookie
-    assert "SameSite=Strict" in cookie and "Secure" in cookie and "Max-Age=43200" in cookie
+    assert "SameSite=Lax" in cookie and "Secure" in cookie and "Max-Age=43200" in cookie
+    assert any(item.startswith("__Host-oc_login=;") and "Max-Age=0" in item for item in done["header"]["set-cookie"])
     # The flow is single use.
-    replay = await call(app, "GET", "/v1/auth/callback", query=f"handoff={token}&state={params['state']}")
+    replay = await call(app, "GET", "/v1/auth/callback", query=f"handoff={token}&state={params['state']}",
+                        headers={"cookie": binder})
     assert location(replay) == "/cockpit?auth_error=sign_in_failed"
 
     async def failing(**token_overrides):
@@ -247,8 +266,9 @@ async def check_browser_login() -> None:
         signed = signer.token(nonce, **token_overrides)
         if token_overrides.pop("_tamper", False):
             signed = signed[:-4] + "AAAA"
-        response = await call(app, "GET", "/v1/auth/callback", query=f"handoff={signed}&state={params['state']}")
-        assert "set-cookie" not in response["header"]
+        response = await call(app, "GET", "/v1/auth/callback", query=f"handoff={signed}&state={params['state']}",
+                              headers={"cookie": binder_of(started)})
+        assert not any(item.startswith("oc_session=oc1") for item in response["header"].get("set-cookie", []))
         return location(response)
 
     assert await failing(nonce="n" * 43) == "/cockpit?auth_error=sign_in_failed"
@@ -263,7 +283,8 @@ async def check_browser_login() -> None:
     started = await call(app, "GET", "/v1/auth/start")
     params = {key: values[0] for key, values in parse_qs(urlsplit(location(started)).query).items()}
     forged = other.token(params["nonce"], key_id=key_id(signer.key.public_key()))
-    response = await call(app, "GET", "/v1/auth/callback", query=f"handoff={forged}&state={params['state']}")
+    response = await call(app, "GET", "/v1/auth/callback", query=f"handoff={forged}&state={params['state']}",
+                          headers={"cookie": binder_of(started)})
     assert location(response) == "/cockpit?auth_error=sign_in_failed"
 
     logout = await call(app, "GET", "/v1/auth/logout")
@@ -314,6 +335,8 @@ async def check_desktop_login() -> None:
                       headers={"cookie": "oc_session=oc1.cookie"})
     assert page["status"] == 200 and b"alice-laptop" in page["body"]
     assert "frame-ancestors 'none'" in page["header"]["content-security-policy"][0]
+    # The approval POST redirects to the loopback callback, so the form may target exactly that origin.
+    assert "form-action 'self' http://127.0.0.1:53111;" in page["header"]["content-security-policy"][0]
     denied = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}".encode())
     assert denied["status"] == 401
     approved = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}".encode(),

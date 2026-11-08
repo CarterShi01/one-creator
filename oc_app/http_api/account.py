@@ -422,9 +422,12 @@ class AccountHttpApplication:
                 await _json(send, 403, {"error": "credential_manager_required"})
                 return
             relative = path[len(prefix):].split("/", 1)
-            if len(relative) != 2 or relative[0] not in {
-                "hand", "architecture", "client"
-            }:
+            # A person can end any of their own desktop application sessions
+            # (for example a lost laptop) from a browser or another device.
+            revocable = {"hand", "architecture", "client"} | (
+                {"app_session"} if account_session else set()
+            )
+            if len(relative) != 2 or relative[0] not in revocable:
                 await _json(send, 404, {"error": "not_found"})
                 return
             kind, label = relative

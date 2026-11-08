@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -13,6 +14,9 @@ from contexture import Principal
 
 from oc_app.platform.http import BearerAuthenticator
 from .account import LoginThrottle
+
+# An origin that is safe to place verbatim in a CSP source list.
+_CSP_ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$")
 
 
 MAX_BODY = 16 * 1024
@@ -344,8 +348,15 @@ class OAuthHttpApplication:
             '<button name="decision" value="deny" type="submit">拒绝</button></form>'
             "</main></html>"
         ).encode()
+        # Approving answers with a redirect to the client's registered
+        # redirect_uri; form-action must name that origin or browsers refuse
+        # the navigation after the form submission.
+        target = urlsplit(params.get("redirect_uri", ""))
+        client_origin = f"{target.scheme}://{target.netloc}"
+        allowed = "'self'" if not _CSP_ORIGIN.fullmatch(client_origin) else f"'self' {client_origin}"
+        policy = f"default-src 'none'; form-action {allowed}; base-uri 'none'; frame-ancestors 'none'"
         await _send(send, 200, body, b"text/html; charset=utf-8", (
-            (b"content-security-policy", b"default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
+            (b"content-security-policy", policy.encode("ascii")),
             (b"referrer-policy", b"no-referrer"), (b"x-frame-options", b"DENY"),
         ))
 

@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from contexture.web import WebRequest
 
 from oc_app.platform.http import BearerAuthenticator, web_request
-from oc_app.platform.http.authentication import SESSION_COOKIE, request_credential
+from oc_app.platform.http.authentication import SESSION_COOKIE, cookie_value, request_credential
 from oc_app.platform.http.internal import Handler, internal_request
 
 from .config import SessionConfig
@@ -158,15 +158,25 @@ class SessionHttpApplication:
 
     def _cookie(self, token: str) -> str:
         attributes = [
-            f"{SESSION_COOKIE}={token}", "Path=/", "HttpOnly", "SameSite=Strict",
+            f"{SESSION_COOKIE}={token}", "Path=/", "HttpOnly", "SameSite=Lax",
             f"Max-Age={int(self.session_ttl)}",
         ]
         if self.config.cookie_secure:
             attributes.append("Secure")
         return "; ".join(attributes)
 
+    def _binder_cookie_name(self) -> str:
+        return "__Host-oc_login" if self.config.cookie_secure else "oc_login"
+
+    def _binder_cookie(self, value: str, max_age: int) -> str:
+        attributes = [f"{self._binder_cookie_name()}={value}", "Path=/", "HttpOnly", "SameSite=Lax",
+                      f"Max-Age={max_age}"]
+        if self.config.cookie_secure:
+            attributes.append("Secure")
+        return "; ".join(attributes)
+
     def _cleared_cookie(self) -> str:
-        attributes = [f"{SESSION_COOKIE}=", "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=0"]
+        attributes = [f"{SESSION_COOKIE}=", "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"]
         if self.config.cookie_secure:
             attributes.append("Secure")
         return "; ".join(attributes)
@@ -247,7 +257,7 @@ class SessionHttpApplication:
         elif path == "/v1/auth/start" and method == "GET":
             await self._start(query, send)
         elif path == "/v1/auth/callback" and method == "GET":
-            await self._callback(query, send)
+            await self._callback(request, query, send)
         elif path == "/v1/auth/logout" and method in {"GET", "POST"}:
             await self._logout(send)
         elif path == "/v1/auth/client/start" and method == "GET":
@@ -287,11 +297,19 @@ class SessionHttpApplication:
             return
         state = _b64url(secrets.token_bytes(32))
         nonce = _b64url(secrets.token_bytes(32))
-        self._flows.put(state, {"nonce": nonce, "return_to": safe_return_to(query.get("return_to"))})
+        # The binder ties this flow to the browser that started it, so a
+        # callback URL captured from someone else's login cannot sign this
+        # browser into that other account (login CSRF / session fixation).
+        binder = _b64url(secrets.token_bytes(32))
+        self._flows.put(state, {
+            "nonce": nonce, "return_to": safe_return_to(query.get("return_to")),
+            "binder": hashlib.sha256(binder.encode()).hexdigest(),
+        })
         target = f"{handoff.official_origin}/api/home/identity-handoff?" + urlencode({
             "instance_id": handoff.instance_id, "state": state, "nonce": nonce,
         })
-        await self._redirect(send, target, status=302)
+        await self._redirect(send, target, status=302,
+                             cookies=[self._binder_cookie(binder, FLOW_TTL_SECONDS)])
 
     def _sign_in(self, identity) -> str:
         handoff = self.config.handoff
@@ -310,16 +328,20 @@ class SessionHttpApplication:
             result["account"], secret=self.session_secret, ttl_seconds=self.session_ttl,
         )
 
-    async def _callback(self, query: dict[str, str], send: Any) -> None:
+    async def _callback(self, request: WebRequest, query: dict[str, str], send: Any) -> None:
         handoff = self.config.handoff
         if handoff is None:
             await self._respond(send, 503, {"error": "identity_provider_not_configured"})
             return
         flow = self._flows.take(query.get("state", ""))
         return_to = flow["return_to"] if flow else DEFAULT_RETURN
+        binder = cookie_value(request.headers.get("cookie"), self._binder_cookie_name()) or ""
+        clear_binder = self._binder_cookie("", 0)
         try:
             if flow is None or "error" in query:
                 raise HandoffError("identity_handoff_failed")
+            if not hmac.compare_digest(hashlib.sha256(binder.encode()).hexdigest(), flow["binder"]):
+                raise HandoffError("identity_handoff_not_bound_to_browser")
             identity = verify_identity_handoff(
                 query.get("handoff", ""), self._verification_key,
                 HandoffExpectation(
@@ -335,9 +357,9 @@ class SessionHttpApplication:
         except (HandoffError, PermissionError, RuntimeError, ValueError) as error:
             reason = "identity_not_linked" if str(error) == "identity_not_linked" else "sign_in_failed"
             separator = "&" if "?" in return_to else "?"
-            await self._redirect(send, f"{return_to}{separator}auth_error={reason}")
+            await self._redirect(send, f"{return_to}{separator}auth_error={reason}", cookies=[clear_binder])
             return
-        await self._redirect(send, return_to, cookies=[self._cookie(token)])
+        await self._redirect(send, return_to, cookies=[self._cookie(token), clear_binder])
 
     async def _logout(self, send: Any) -> None:
         target = (f"{self.config.handoff.official_origin}/api/auth/logout"
@@ -402,11 +424,13 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
                 "return_to": f"/v1/auth/client/approve?flow={flow_id}",
             }))
             return
+        callback = urlsplit(flow["redirect_uri"])
+        policy = ("default-src 'none'; style-src 'unsafe-inline'; "
+                  f"form-action 'self' {callback.scheme}://{callback.netloc}; frame-ancestors 'none'")
         await self._respond(
             send, 200, self._approval_page(flow_id, flow["label"], principal.subject),
             content_type=b"text/html; charset=utf-8",
-            headers=[(b"content-security-policy",
-                      b"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")],
+            headers=[(b"content-security-policy", policy.encode("ascii"))],
         )
 
     async def _client_approve(self, request: WebRequest, receive: Any, send: Any) -> None:

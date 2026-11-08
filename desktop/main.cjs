@@ -16,7 +16,7 @@ const { navigateView } = require("./lib/view-navigation.cjs");
 const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, resolveAppFile } = require("./lib/app-protocol.cjs");
 const { createApiProxy } = require("./lib/api-proxy.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
-const { createDeviceAuth } = require("./lib/device-auth.cjs");
+const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 
 protocol.registerSchemesAsPrivileged([{
   scheme: APP_SCHEME,
@@ -96,8 +96,22 @@ const credentials = createCredentialStore({
   available: () => testMode || safeStorage.isEncryptionAvailable(),
 });
 
+/** A random id created once per installation profile; part of the device label. */
+function installId() {
+  const file = path.join(app.getPath("userData"), "oc-install-id");
+  try {
+    const existing = fs.readFileSync(file, "utf8").trim();
+    if (/^[a-f0-9]{32}$/.test(existing)) return existing;
+  } catch { /* first run */ }
+  const created = require("node:crypto").randomBytes(16).toString("hex");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, created, { mode: 0o600 });
+  return created;
+}
+
 const deviceAuth = createDeviceAuth({
   store: credentials,
+  label: deviceLabel(undefined, undefined, installId()),
   fetch: (url, init) => net.fetch(url, init),
   openBrowser: (url) => shell.openExternal(url),
   onChange: (state) => notify("oc:auth-state", state),
@@ -110,7 +124,19 @@ const apiProxy = createApiProxy({
     const saved = credentials.get(currentOrigin);
     return { origin: currentOrigin, token: saved?.token ?? null };
   },
-  onUnauthorized: (origin) => { deviceAuth.forget(origin); },
+  // A 401 from one route can mean "this route needs something else"; drop the
+  // device sign-in only when the session probe confirms it is no longer valid.
+  onUnauthorized: async (origin) => {
+    const saved = credentials.get(origin);
+    if (!saved) return;
+    try {
+      const response = await net.fetch(`${origin}/v1/me`, {
+        headers: { accept: "application/json", authorization: `Bearer ${saved.token}` }, redirect: "manual",
+      });
+      const probe = response.ok ? await response.json() : null;
+      if (probe && probe.authed === false) deviceAuth.forget(origin);
+    } catch { /* unreachable: keep the sign-in */ }
+  },
 });
 
 async function compatibility() {

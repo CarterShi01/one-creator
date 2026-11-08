@@ -43,6 +43,28 @@ function apiRequest(value) {
   return { path, method: verb, headers: safeHeaders, body: body ?? undefined };
 }
 
+/** Read a response body as text, or null once it exceeds `limit` bytes. */
+async function readCapped(response, limit) {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    const text = await response.text();
+    return Buffer.byteLength(text) > limit ? null : text;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   return async function request(value) {
     const validated = apiRequest(value);
@@ -53,26 +75,29 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
     const headers = { accept: "application/json", ...validated.headers };
     if (connection.token) headers.authorization = `Bearer ${connection.token}`;
     const controller = new AbortController();
+    // The timeout covers the whole exchange, including reading the body.
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response;
+    let text;
     try {
       response = await fetch(`${connection.origin}${validated.path}`, {
         method: validated.method, headers, body: validated.body, redirect: "manual", signal: controller.signal,
       });
+      // Redirects are never followed: the credential must not travel elsewhere.
+      if (response.status >= 300 && response.status < 400) {
+        return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "unexpected_redirect" }) };
+      }
+      text = await readCapped(response, MAX_RESPONSE);
+      if (text === null) {
+        controller.abort();
+        return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "response_too_large" }) };
+      }
     } catch (error) {
       return {
         status: 0, headers: {},
         body: JSON.stringify({ error: "network", detail: error?.name === "AbortError" ? "timeout" : "unreachable" }),
       };
     } finally { clearTimeout(timer); }
-    // Redirects are never followed: the credential must not travel elsewhere.
-    if (response.status >= 300 && response.status < 400) {
-      return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "unexpected_redirect" }) };
-    }
-    const text = await response.text();
-    if (Buffer.byteLength(text) > MAX_RESPONSE) {
-      return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "response_too_large" }) };
-    }
     if (response.status === 401 && connection.token) await onUnauthorized(connection.origin);
     const out = {};
     for (const name of RESPONSE_HEADERS) {

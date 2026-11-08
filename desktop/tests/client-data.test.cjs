@@ -82,6 +82,34 @@ test("the proxy attaches the device credential, never follows redirects and repo
   assert.equal((await none({ path: "/v1/me" })).status, 503);
 });
 
+test("device labels stay readable and unique per installation", () => {
+  assert.equal(deviceLabel("MacBook-Pro", "darwin"), "oc-mac-macbook-pro");
+  assert.equal(deviceLabel("MacBook-Pro", "darwin", "a1b2c3d4e5f6a7b8"), "oc-mac-macbook-pro-a1b2c3");
+  assert.notEqual(deviceLabel("MacBook-Pro", "darwin", "a1b2c3d4"), deviceLabel("MacBook-Pro", "darwin", "ffeedd00"));
+  assert.ok(deviceLabel("x".repeat(80), "win32", "abcdef0123").length <= 48);
+  assert.ok(deviceLabel("x".repeat(80), "win32", "abcdef0123").endsWith("-abcdef"));
+});
+
+test("oversized proxied responses are refused while streaming", async () => {
+  const chunk = new Uint8Array(1024 * 1024).fill(97);
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      if (sent >= 40) { controller.close(); return; }
+      sent += 1;
+      controller.enqueue(chunk);
+    },
+  });
+  const proxy = createApiProxy({
+    fetch: async () => new Response(body, { status: 200 }),
+    getConnection: async () => ({ origin: "https://oc.example", token: "t" }),
+  });
+  const result = await proxy({ path: "/v1/big" });
+  assert.equal(result.status, 502);
+  assert.match(result.body, /response_too_large/);
+  assert.ok(sent < 40, "the body is not read past the cap");
+});
+
 test("device sessions are sealed with the keychain before reaching disk", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "oc-cred-")), "sessions.json");
   const store = createCredentialStore({

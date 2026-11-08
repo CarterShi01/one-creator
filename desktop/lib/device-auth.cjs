@@ -14,9 +14,15 @@ const FLOW_TIMEOUT_MS = 10 * 60 * 1000;
 
 function base64url(buffer) { return Buffer.from(buffer).toString("base64url"); }
 
-function deviceLabel(hostname = os.hostname(), platform = process.platform) {
+/**
+ * A readable, per-install device label. The suffix keeps two machines with the
+ * same hostname from replacing each other's sign-in (labels are unique per owner).
+ */
+function deviceLabel(hostname = os.hostname(), platform = process.platform, installId = "") {
   const base = String(hostname || "device").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
-  return `oc-${platform === "darwin" ? "mac" : platform === "win32" ? "win" : platform}-${base || "device"}`.slice(0, 48);
+  const suffix = /^[a-f0-9]{6,}$/.test(installId) ? `-${installId.slice(0, 6)}` : "";
+  const prefix = `oc-${platform === "darwin" ? "mac" : platform === "win32" ? "win" : platform}-${base || "device"}`;
+  return `${prefix.slice(0, 48 - suffix.length)}${suffix}`;
 }
 
 function page(title, detail) {

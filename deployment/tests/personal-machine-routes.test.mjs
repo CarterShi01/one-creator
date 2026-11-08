@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { machineSurface, renderMachineRoutes } from "../personal/generate-machine-routes.mjs";
+import { BROWSER_SESSION_MACHINE_PATHS, machineSurface, renderMachineRoutes } from "../personal/generate-machine-routes.mjs";
 
 const source = await readFile(new URL("../personal/public-surface.generated.ts", import.meta.url), "utf8");
 
@@ -24,6 +24,14 @@ test("Personal machine routes preserve the canonical gateway projection and exis
   assert.ok(!/location\s+(?:=|\^~)?\s*\/v1[\s/]/.test(rendered));
   assert.ok(rendered.includes("location = /api/setup {"));
   assert.ok(rendered.includes("location = /bundle { return 404; }"));
+});
+
+test("MCP OAuth consent keeps the browser session while other machine routes strip cookies", () => {
+  const rendered = renderMachineRoutes(source);
+  const block = (path) => rendered.split("\n\n").find((item) => item.startsWith(`location = ${path} {`)) ?? "";
+  assert.match(block("/oauth/authorize"), /include \/etc\/nginx\/oc-app-human-proxy\.conf;/);
+  assert.doesNotMatch(block("/oauth/authorize"), /oc-app-proxy\.conf/);
+  assert.match(block("/oauth/token"), /include \/etc\/nginx\/oc-app-proxy\.conf;/);
 });
 
 test("the Edge forwards /v1 to OC App with the browser session and canonical forwarding headers", async () => {
@@ -67,7 +75,8 @@ test("only canonical anonymous entrances omit the bearer-presence guard", () => 
     const opening = `location ${row.match === "exact" ? "=" : "^~"} ${row.path} {`;
     const block = rendered.slice(rendered.indexOf(opening)).split("\n}")[0];
     assert.equal(block.includes("$http_authorization"), row.auth === "bearer", row.path);
-    assert.ok(block.includes("include /etc/nginx/oc-app-proxy.conf;"));
+    const proxy = BROWSER_SESSION_MACHINE_PATHS.has(row.path) ? "oc-app-human-proxy.conf" : "oc-app-proxy.conf";
+    assert.ok(block.includes(`include /etc/nginx/${proxy};`), row.path);
   }
 });
 

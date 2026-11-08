@@ -179,6 +179,24 @@ async def main() -> None:
                               headers={"cookie": "oc_session=oc1.alice"})
         assert rejected["status"] == 400, change
 
+    # Only a browser Account session can be turned into a Workbench login: an
+    # explicit bearer (machine, agent, MCP or desktop credential) is treated as
+    # anonymous, so no code is ever issued to it.
+    verifier_store["oc_hand_machine"] = Principal(subject="alice", claims={"credential_kind": "hand"})
+    verifier_store["oc_app_session_x"] = Principal(subject="alice", claims={"credential_kind": "app_session"})
+    for bearer in ("oc_hand_machine", "oc_app_session_x", "oc1.alice"):
+        attempt = await call(app, "GET", "/v1/oidc/authorize", query=query,
+                             headers={"authorization": f"Bearer {bearer}"})
+        assert attempt["headers"]["location"] == ["/?oidc_resume=1"], (bearer, attempt["headers"])
+    machine_cookie = await call(app, "GET", "/v1/oidc/authorize", query=query,
+                                headers={"cookie": "oc_session=oc_hand_machine"})
+    assert machine_cookie["headers"]["location"] == ["/?oidc_resume=1"]
+    # A member without runtime.workbench gets no code either.
+    permissions["value"] = []
+    unauthorized = await call(app, "GET", "/v1/oidc/authorize", query=query, headers={"cookie": "oc_session=oc1.alice"})
+    assert unauthorized["headers"]["location"] == ["/?oidc_resume=1"]
+    permissions["value"] = ["runtime.workbench"]
+
     # Workbench entry requires a session and runtime.workbench.
     assert (await call(app, "GET", "/v1/workbench/auth/start"))["status"] == 401
     started = await call(app, "GET", "/v1/workbench/auth/start", headers={"cookie": "oc_session=oc1.alice"})

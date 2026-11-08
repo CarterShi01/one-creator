@@ -23,6 +23,11 @@ export function machineSurface(source) {
     && row.path !== "/v1" && !row.path.startsWith("/v1/"));
 }
 
+// Machine routes that a person reaches in the browser with their OC session
+// (MCP OAuth consent). They keep the cookie and public Host; every other
+// machine route strips browser cookies.
+export const BROWSER_SESSION_MACHINE_PATHS = new Set(["/oauth/authorize"]);
+
 export function renderMachineRoutes(source) {
   const locations = machineSurface(source);
   if (!locations.some((row) => row.path === "/health/live")) {
@@ -34,7 +39,9 @@ export function renderMachineRoutes(source) {
       `location ${row.match === "exact" ? "=" : "^~"} ${row.path} {`,
       ...(row.auth === "bearer"
         ? ['    if ($http_authorization !~* "^Bearer [^[:space:]]+$") { return 401; }'] : []),
-      "    include /etc/nginx/oc-app-proxy.conf;",
+      BROWSER_SESSION_MACHINE_PATHS.has(row.path)
+        ? "    include /etc/nginx/oc-app-human-proxy.conf;"
+        : "    include /etc/nginx/oc-app-proxy.conf;",
       "    proxy_read_timeout 60s;",
       "    proxy_send_timeout 60s;",
       "}",

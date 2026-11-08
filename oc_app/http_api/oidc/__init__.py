@@ -42,6 +42,23 @@ class OidcHttpApplication:
         principal = await self.authenticate(web_request(scope))
         return principal.subject if principal is not None else None
 
+    async def _workbench_person(self, scope: dict) -> str | None:
+        """The signed-in person a Workbench code may be issued for.
+
+        Only a browser Account session (the ``oc_session`` cookie) qualifies:
+        an explicit bearer (machine, agent, MCP or desktop credential) must
+        never turn into a human Workbench login, and the person must hold
+        ``runtime.workbench``.
+        """
+
+        credential, from_cookie = request_credential(web_request(scope))
+        if not credential or not from_cookie:
+            return None
+        principal = await self.authenticate.verify_token(credential, from_cookie=True)
+        if principal is None or not await self._has_permission(scope, "runtime.workbench"):
+            return None
+        return principal.subject
+
     async def _has_permission(self, scope: dict, permission: str) -> bool:
         credential, _ = request_credential(web_request(scope))
         if not credential or self.handle is None:
@@ -104,7 +121,7 @@ class OidcHttpApplication:
         elif kind == "jwks":
             await self._send(send, provider.jwks())
         elif kind == "authorize":
-            await self._send(send, provider.authorize(query, await self._principal_id(scope)))
+            await self._send(send, provider.authorize(query, await self._workbench_person(scope)))
         else:
             cookie_header = ""
             for key, value in scope.get("headers") or ():
@@ -112,7 +129,7 @@ class OidcHttpApplication:
                     cookie_header = bytes(value).decode("latin-1")
             await self._send(send, provider.resume(
                 cookie_value(cookie_header, provider.pending_cookie_name),
-                await self._principal_id(scope),
+                await self._workbench_person(scope),
             ))
         return True
 
