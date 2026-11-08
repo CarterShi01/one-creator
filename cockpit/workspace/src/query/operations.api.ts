@@ -39,7 +39,49 @@ function post<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+/** Managed graph release state (C5); `null` when OC App runs the static Team. */
+export interface GraphStatus {
+  readonly mode: "managed";
+  readonly graph_id: string;
+  readonly state: "not_serving" | "preparing" | "failed" | "desired" | "active" | string;
+  readonly committed_revision?: string;
+  readonly desired_epoch?: string | null;
+  readonly serving_epoch?: string | null;
+  readonly generation_id?: string | null;
+  readonly readiness?: string;
+  readonly last_attempt?: readonly string[] | null;
+  readonly last_error?: string | null;
+}
+
+export interface GraphRevision {
+  readonly revision: string;
+  readonly journal_seq: string;
+  readonly type: string;
+  readonly reason: string | null;
+  readonly definition_digest: string;
+}
+
+export interface GraphHistory {
+  readonly graph_id: string;
+  readonly head: string;
+  readonly revisions: readonly GraphRevision[];
+}
+
+export interface GraphDiff {
+  readonly graph_id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly diff: Readonly<Record<string, readonly Record<string, unknown>[]>>;
+}
+
 export const operationsApi = {
+  graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/graph/status", signal),
+  graphHistory: (limit = 50, signal?: AbortSignal) =>
+    apiClient.get<GraphHistory>(`/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
+  graphDiff: (from: string, to: string, signal?: AbortSignal) =>
+    apiClient.get<GraphDiff>(`/graph/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
+  graphRevert: (targetRevision: string, reason: string) =>
+    post<Record<string, unknown>>("/graph/revert", { target_revision: targetRevision, reason }),
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/system/role-map", signal),
   teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
     const tree = await apiClient.request<TeamTreeSnapshot>("/team/tree", { cache: "no-store", ...(signal ? { signal } : {}) });

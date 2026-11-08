@@ -30,7 +30,7 @@ export type { NotificationCapabilities, NotificationSubscriptionSummary } from "
 export { operationsApi } from "./operations.api";
 export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
-export type { TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
+export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
 export { runtimeApi } from "./runtime.api";
 export { runtimeQueries } from "./runtime.queries";
 export { mobileNextQueries } from "./mobile-next.queries";

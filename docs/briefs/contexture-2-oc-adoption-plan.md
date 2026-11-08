@@ -220,9 +220,31 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
 - B9（完成）：`ManagedReconciliationVersions`——Reconciliation/`/adopt` 的 Owner 写入携带精确
   图钉（graph、revision、definition digest + 构建与种子身份摘要）；`hold` 对陈旧钉拒绝并在进程内
   串行化。此前 managed 模式会因无此来源而拒绝所有带 Owner 操作的对账。
-- C3（完成，自有多实例）：`graph_admin export --out` / `promote --bundle [--base 1]`：三方合并
+- C3（完成，自有多实例）：`graph_admin export > 文件` / `promote --bundle 文件 [--base 1]`：三方合并
   （共同基为已评审种子 revision 1），干净则作为一次 reconcile 事务提交（锁、屏障、admission 照常），
   冲突只报告不提交。测试覆盖 dev→prod 推广、重复推广 noop、同字段双方不同修改报冲突。
+
+### 收尾轮（完成）
+
+- 核心迁移：锁定核心 Tool 接口变化时，`graph_admin migration-export`（旧 store）→ 新构建 seed
+  新 store → `graph_admin migrate --bundle`：三方合并（旧种子→新种子、旧种子→旧 head）把运行时
+  Team 修改带到新核心上，冲突只报告。测试模拟锁定核心描述变化：新核心生效、Team 修改保留。
+- 后台消费者：进程内无后台 Team 读取；进程外的自动化 worker（Prefect）在 managed 模式下改为
+  `RemoteProfileCatalog` 读取 OC App 服务代花名册（`OC_AUTOMATION_TEAM_URL`/`_TOKEN`，缺失即
+  拒绝），不再从源码重建第二份 Team 权威。
+- C8：Storage Catalog 新增 `oc.runtime-graph`（`state/graph/runtime`，authority，snapshot 恢复），
+  owned-resources 清单登记 dataset `graph.runtime`、备份配方 `contexture-store` 与退役门；
+  `OC_GRAPH_STORE` 未设时取 Catalog 位置。测试：owned backup 以 `tree` 资源备份 → verify →
+  恢复到新根 → `graph_admin doctor` 通过、定义摘要一致。
+- A9：Personal compose 透传 `OC_GRAPH_MODE`（默认 static）；图存储位于既有存储卷，随 Personal
+  停写维护与备份流程。
+- B5：`GET /v1/graph/role-map-surface` 由服务代计划生成 Runtime 面（`contexture.node-catalog/v1`），
+  未修改的种子与评审的离线 Role Map 480 节点结构完全一致；Panel `/api/system/role-map` 在 managed
+  模式下用它替换 Runtime 面（同一严格校验，Python/TS 摘要一致），static 模式仍读离线文件。
+- C1 UI：Cockpit Team「治理」页新增「版本与回滚」（发布状态、修订历史、与上一版差异、确认后回滚；
+  static 模式显示未启用）。web-next/desktop 类型检查、lint、生产构建通过。
+- 修正：`graph_admin export` 改为输出到标准输出（仓库边界禁止 `oc_app` 直接写文件）；本地门禁加入
+  storage 自检。
 
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
@@ -231,10 +253,9 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
   版本的 Agent Task 会话按设计 fail-closed 拒绝；MCP/HTTP 请求按固定代服务不受影响。
 - C4 Project 导航图：导航快照按提交者可见性生成，单一共享图直接给 Agent 读会在多用户租户泄露
   不可见 Project；需要先设计按 Project 授权的读取过滤。
-- C8 / A9 部署集成：把图存储纳入 Storage Catalog 备份合同与 Docker 部署自检，需改数据合同并
-  在能运行 Docker 的环境验证。
 - B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
-- 决策 3 的“切换后删除静态 Team 双路径”：需要先在真实部署切换到 managed 并确认数据处理，
-  属不可逆操作，未执行；static 仍为默认。
-- 已知限制：managed 模式下，后台消费者（调度、自动化）读取 Team 必须进入显式 catalog
-  request 作用域，否则 `profile_scope_invalid`（static 模式不受影响）；B4/B5/B6/B7/C5 未开始。
+- 决策 3 的“切换后删除静态 Team 双路径”：需要在真实部署切到 managed 并确认数据处理，不可逆，
+  未执行；static 仍为默认。
+- Playwright UI 合约测试：本机磁盘不足以安装浏览器，未运行（类型检查/lint/构建已过）。
+- 约束（保留）：managed 模式下，任何新增的进程内 Team 读取都必须处在 catalog request 作用域内
+  （HTTP/MCP 已由宿主建立），否则 `profile_scope_invalid`；进程外消费者用 `RemoteProfileCatalog`。

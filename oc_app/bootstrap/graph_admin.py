@@ -6,8 +6,10 @@ Run with the service stopped (the journal has a single owner)::
         python -m oc_app.bootstrap.graph_admin seed      # once, from the reviewed seed
     ... graph_admin status                               # head, nodes, release state
     ... graph_admin doctor                               # verify chain, receipts, replay
-    ... graph_admin export --out team.bundle.json        # C3: bundle of the accepted head
+    ... graph_admin export > team.bundle.json            # C3: bundle of the accepted head
     ... graph_admin promote --bundle team.bundle.json [--base 1]   # three-way merge in
+    ... graph_admin migration-export > m.json            # old store, before a core change
+    ... graph_admin migrate --bundle m.json              # fresh store seeded by the new build
 
 ``seed`` acts as the deployment: the reviewed seed manifest and instruction
 reviews committed with this build are the approval. It never overwrites an
@@ -70,19 +72,21 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
         return doctor(settings)
     graph = _graph(compiled or compile_service_application(), settings)
     async with graph.administration():
-        if command in {"export", "promote"}:
-            if not bundle_path:
-                raise ValueError("a bundle path is required")
+        if command in {"export", "promote", "migration-export", "migrate"}:
             if not graph.initialized():
                 return {"ok": False, "graph_id": graph.graph_id, "error": "not_seeded"}
-            if command == "export":
-                value = graph.export_bundle()
-                with open(bundle_path, "x", encoding="utf-8") as handle:
-                    json.dump(value, handle, ensure_ascii=False, sort_keys=True)
-                return {"ok": True, "graph_id": graph.graph_id, "bundle": bundle_path,
-                        "revision": graph.head().revision}
+            if command in {"export", "migration-export"}:
+                # Printed, never written here: the operator redirects stdout.
+                value = graph.export_bundle() if command == "export" else graph.migration_bundle()
+                return {"ok": True, "graph_id": graph.graph_id, "revision": graph.head().revision,
+                        "bundle": value}
+            if not bundle_path:
+                raise ValueError("a bundle file is required")
             with open(bundle_path, encoding="utf-8") as handle:
-                return graph.promote(json.load(handle), base_revision=base)
+                value = json.load(handle)
+            if command == "migrate":
+                return graph.migrate_from(value)
+            return graph.promote(value, base_revision=base)
         if command == "seed":
             if graph.initialized():
                 head = graph.head()
@@ -99,8 +103,8 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Managed Runtime graph administration")
-    parser.add_argument("command", choices=("seed", "status", "doctor", "export", "promote"))
-    parser.add_argument("--out", help="export: new bundle file (never overwritten)")
+    parser.add_argument("command", choices=("seed", "status", "doctor", "export", "promote",
+                                             "migration-export", "migrate"))
     parser.add_argument("--bundle", help="promote: bundle file from another instance")
     parser.add_argument("--base", default="1", help="promote: common base revision (default: seed)")
     args = parser.parse_args(argv)
@@ -108,8 +112,10 @@ def main(argv: list[str] | None = None) -> int:
     if settings.mode != "managed":
         print(json.dumps({"ok": False, "error": "set OC_GRAPH_MODE=managed and OC_GRAPH_STORE"}))
         return 2
-    result = asyncio.run(run(args.command, settings, bundle_path=args.out or args.bundle,
-                             base=args.base))
+    result = asyncio.run(run(args.command, settings, bundle_path=args.bundle, base=args.base))
+    if args.command in {"export", "migration-export"} and result.get("ok"):
+        print(json.dumps(result["bundle"], ensure_ascii=False, sort_keys=True))
+        return 0
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0 if result.get("ok") else 1
 

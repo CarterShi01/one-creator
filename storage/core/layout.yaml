@@ -57,6 +57,13 @@ stores:
     backend: {kind: sqlite, format: relational, versioning: none}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
     recovery: {strategy: sqlite-export}
+  - id: oc.runtime-graph
+    authority: oc
+    scope: global
+    path: state/graph/runtime
+    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
+    custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: none}
+    recovery: {strategy: snapshot}
   - id: project.registry
     authority: project
     scope: project

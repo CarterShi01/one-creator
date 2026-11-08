@@ -90,7 +90,7 @@ import {
   taskRecordPage,
   taskMutationTarget,
 } from "./project-tasks.js";
-import { loadRoleMap } from "./role-map.js";
+import { loadRoleMap, withServedRuntime } from "./role-map.js";
 import {
   automationPageOf,
   createOptionsOf,
@@ -2212,11 +2212,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/system/role-map") {
     try {
-      const roleMap = loadRoleMap();
+      // Managed OC App serves its active Runtime surface; static OC App has no
+      // such route (404 -> null) and the reviewed offline map stays authoritative.
+      let served: unknown = null;
+      try {
+        served = await fetchOcApp("/v1/graph/role-map-surface", tunnelAs(principal));
+      } catch (error) {
+        if (!(error instanceof TunnelUnreachable)) throw error;
+      }
+      const roleMap = served === null ? loadRoleMap() : withServedRuntime(loadRoleMap(), served);
       const etag = `"${roleMap.content_digest}"`;
       const headers = {
-        "cache-control": "private, max-age=300, stale-while-revalidate=600",
+        "cache-control": served === null
+          ? "private, max-age=300, stale-while-revalidate=600" : "private, no-store",
         etag,
+        "x-oc-role-map-source": served === null ? "static" : "served",
       };
       if (req.headers["if-none-match"] === etag) {
         res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });

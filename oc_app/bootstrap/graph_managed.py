@@ -60,14 +60,28 @@ class ManagedGraphSettings:
             raise ValueError("OC_GRAPH_MODE must be static or managed")
         raw = (env.get("OC_GRAPH_STORE") or "").strip()
         store = Path(raw) if raw else None
+        if mode == "managed" and store is None:
+            store = cataloged_store()
         if mode == "managed" and (store is None or not store.is_absolute()):
-            raise ValueError("OC_GRAPH_MODE=managed requires an absolute OC_GRAPH_STORE")
+            raise ValueError("OC_GRAPH_MODE=managed requires OC_GRAPH_STORE or a configured storage root")
         instance = (env.get("OC_GRAPH_INSTANCE") or "oc-service").strip()
         return cls(mode=mode, store=store, instance_id=instance)
 
     @property
     def config(self) -> GraphRuntimeConfig:
         return GraphRuntimeConfig(self.mode)
+
+
+def cataloged_store() -> Path | None:
+    """C8: the Storage Catalog's ``oc.runtime-graph`` location, if a root is configured."""
+    from storage.api import StorageCatalog
+    from storage.model import StorageError
+    catalog = StorageCatalog()
+    try:
+        catalog.pin_root()
+    except StorageError:
+        return None
+    return catalog.location("oc.runtime-graph").path
 
 
 def load_seed_manifest(path: Path = SEED_PATH) -> SeedManifest:
@@ -212,6 +226,8 @@ class ManagedOCGraph:
         if settings.mode != "managed" or settings.store is None:
             raise ValueError("ManagedOCGraph requires managed settings with a store")
         self.compiled, self.settings, self.policy = compiled, settings, policy
+        self.locale = locale
+        self._wire: Any = None
         self.manifest = manifest or load_seed_manifest()
         self.manifest.validate(compiled, "runtime")
         self.build = build or build_identity()
@@ -345,6 +361,60 @@ class ManagedOCGraph:
             committed = self.owner.commit(preview, approval_ref="oc.deployment.promote")
             return {"ok": True, "merged": True, "revision": committed.get("revision"),
                     "protected_dependents": list(preview.prepared.protection.protected_dependents)}
+
+    # -- core migration (locked core changed in a new build) --------------
+
+    def migration_bundle(self) -> dict:
+        """Old store side: its reviewed seed and accepted head (definitions only)."""
+        with self.policy.deployment("export core migration"):
+            seed = self.owner.read(self.graph_id, "1").definition
+            head = self.owner.read(self.graph_id)
+        return {"schema": "oc.graph-migration/1", "graph_id": self.graph_id,
+                "head_revision": head.revision, "seed": seed.as_json(),
+                "head": head.definition.as_json()}
+
+    def migrate_from(self, bundle: Mapping[str, Any], *,
+                     resolutions: Mapping[str, Any] | None = None) -> dict:
+        """New store side: carry the old store's runtime edits onto the new core.
+
+        Locked core nodes cannot change through transactions, so a build that
+        changes them is deployed into a fresh store seeded from the new build;
+        this three-way merge (old seed -> new seed, old seed -> old head)
+        re-applies the governed Team edits. Conflicts are reported, nothing is
+        committed until they are resolved explicitly.
+        """
+        from contexture.core.graph.merge import merge
+        from contexture.core.graph.model import GraphDefinition
+
+        from .graph_policy import later, utc_now
+        if bundle.get("schema") != "oc.graph-migration/1" or bundle.get("graph_id") != self.graph_id:
+            raise ValueError("an oc.graph-migration/1 bundle of this graph is required")
+        base = GraphDefinition.from_json(bundle["seed"], verify_contracts=False)
+        theirs = GraphDefinition.from_json(bundle["head"], verify_contracts=False)
+        with self.policy.deployment("core migration"):
+            head = self.owner.read(self.graph_id)
+            if head.revision != "1":
+                raise GraphError("revision_conflict", "Core migration targets a freshly seeded store")
+            result = merge(base, head.definition, theirs, resolutions=resolutions)
+            if result.candidate is None:
+                return {"ok": False, "migrated": False,
+                        "conflicts": [conflict.as_json() for conflict in result.conflicts]}
+            if result.candidate.digest() == head.definition_digest:
+                return {"ok": True, "migrated": False, "noop": True}
+            old, new = set(head.definition.nodes), set(result.candidate.nodes)
+            key = "oc.migrate." + result.candidate.digest()[7:39]
+            envelope = {"schema": "contexture.transaction/v1", "graph_id": self.graph_id,
+                        "base_revision": head.revision, "idempotency_key": key,
+                        "reason": "core migration from revision " + str(bundle.get("head_revision")),
+                        "correlation_id": key, "approval_ref": "oc.deployment.migrate",
+                        "commands": [{"op": "reconcile", "scope_ids": sorted(old | new),
+                                      "id_mapping": {"retained_ids": sorted(old & new),
+                                                     "new_ids": sorted(new - old),
+                                                     "deleted_ids": sorted(old - new)},
+                                      "payload": {"inline": result.candidate.as_json()}}]}
+            preview = self.owner.preview(envelope, expires_at=later(utc_now(), 300))
+            committed = self.owner.commit(preview, approval_ref="oc.deployment.migrate")
+        return {"ok": True, "migrated": True, "revision": committed.get("revision")}
 
     # -- serving ----------------------------------------------------------
 
@@ -537,6 +607,15 @@ class ManagedOCGraph:
         return {"committed": True, "commit": committed, "preview": receipt,
                 "status": self.status_view()}
 
+    async def wire_names(self) -> tuple[list[str], list[str]]:
+        """Gateway tool and prompt names of the managed MCP wire."""
+        wire = self._wire
+        if wire is None:
+            from contexture.server.managed import ManagedMCPServer
+            wire = ManagedMCPServer(self.runtime, name=self.compiled.name).build()  # type: ignore[arg-type]
+        return ([tool.name for tool in await wire.list_tools()],
+                [prompt.name for prompt in await wire.list_prompts()])
+
     # -- MCP surface ------------------------------------------------------
 
     def build_mcp_surface(self, options, *, locale=None):
@@ -547,6 +626,7 @@ class ManagedOCGraph:
         server = ManagedMCPServer(self.runtime, name=self.compiled.name,  # type: ignore[arg-type]
                                   lifespan=lambda _server: self.serving())
         wire = server.build(auth=options.auth)
+        self._wire = wire
         transport = options.transport_kwargs()
         transport.pop("port", None)
         return McpSurface(server=server, application=wire.streamable_http_app(**transport),
@@ -619,7 +699,7 @@ class ManagedGraphHttp:
         method = str(scope.get("method") or "GET").upper()
         route = path[len(self.PREFIX):]
         expected = "POST" if route == "revert" else "GET"
-        if route not in {"status", "history", "diff", "node-history", "revert"}:
+        if route not in {"status", "history", "diff", "node-history", "revert", "role-map-surface"}:
             await send_json(send, 404, {"error": "not_found"})
             return True
         if method != expected:
@@ -645,6 +725,9 @@ class ManagedGraphHttp:
                     value = self.graph.diff_view(query["from"], query["to"])
                 elif route == "node-history":
                     value = self.graph.node_history_view(query["node_id"])
+                elif route == "role-map-surface":
+                    from .graph_role_map import runtime_surface
+                    value = await runtime_surface(self.graph, locale=self.graph.locale)
                 else:
                     value = await self.graph.revert(await _json_body(receive), context=context)
         except KeyError as error:

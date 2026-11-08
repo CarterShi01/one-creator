@@ -56,6 +56,9 @@ class ManagedSettingsTests(unittest.TestCase):
             ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "shadow"})
         managed = ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed", "OC_GRAPH_STORE": "/srv/g"})
         self.assertEqual((managed.mode, str(managed.store)), ("managed", "/srv/g"))
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": "/srv/oc"}):
+            cataloged = ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed"})
+        self.assertEqual(str(cataloged.store), "/srv/oc/state/graph/runtime")
 
     def test_committed_seed_covers_the_runtime(self):
         compiled, _, _ = cold_runtime()
@@ -384,8 +387,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             prod.seed()
         bundle = str(self.root / "dev.bundle.json")
         with patch.object(graph_admin, "_graph", return_value=self.graph):
-            exported = await graph_admin.run("export", self.settings, compiled=self.compiled, bundle_path=bundle)
+            exported = await graph_admin.run("export", self.settings, compiled=self.compiled)
         self.assertEqual((exported["ok"], exported["revision"]), (True, "2"))
+        Path(bundle).write_text(json.dumps(exported["bundle"]), encoding="utf-8")
         with patch.object(graph_admin, "_graph", return_value=prod):
             promoted = await graph_admin.run("promote", prod_settings, compiled=self.compiled, bundle_path=bundle)
             self.assertEqual((promoted["ok"], promoted["merged"], promoted["revision"]), (True, True, "2"), promoted)
@@ -426,6 +430,124 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 async with versions.hold(None, pinned):
                     pass
         self.assertIsNone(reconciliation.target_versions)
+
+    async def test_core_migration_carries_team_edits_onto_a_new_core(self):
+        old = self.graph
+        new = ManagedOCGraph(self.compiled, ManagedGraphSettings("managed", self.root / "new-graph"),
+                             self.policy, build="sha256:" + "3" * 64)
+        work_id = self.ids["work"]
+        async with old.administration():
+            old.seed()
+            with bound(FOUNDER):
+                receipt = self.preview(self.new_skill("oc.rt.skill.review", "team/dev"), "old-1")
+                old.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            bundle = old.migration_bundle()
+        # Simulate the previous build's locked core: its `work` description differed.
+        for side in ("seed", "head"):
+            for node in bundle[side]["nodes"]:
+                if node["node_id"] == work_id:
+                    node["description"] = "previous core wording"
+        async with new.administration():
+            new.seed()
+            core = new.head().definition.nodes[work_id].description
+            result = new.migrate_from(bundle)
+            self.assertEqual((result["ok"], result["migrated"], result["revision"]), (True, True, "2"), result)
+            head = new.head().definition
+            self.assertIn("oc.rt.skill.review", head.nodes)           # runtime Team edit kept
+            self.assertEqual(head.nodes[work_id].description, core)   # new locked core wins
+            with self.assertRaises(GraphError):
+                new.migrate_from(bundle)                              # only into a fresh store
+
+    async def test_owned_backup_captures_and_restores_the_graph_store(self):
+        """C8: the cataloged store is a `tree` resource of the owned backup."""
+        from storage.owned_backup import create_owned_backup, restore_owned_backup, verify_owned_backup
+
+        from oc_app.bootstrap import graph_admin
+        storage = self.root / "storage-root"
+        store = storage / "state/graph/runtime"
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(storage)}):
+            settings = ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed"})
+        self.assertEqual(settings.store, store)
+        graph = ManagedOCGraph(self.compiled, settings, self.policy, build="sha256:" + "1" * 64)
+        async with graph.administration():
+            graph.seed()
+            digest = graph.head().definition_digest
+        sources = {"schema": "oc.owned-backup-sources/1", "code_version": "oc-graph-test",
+                   "resources": [{"id": "runtime-graph", "kind": "tree", "path": "state/graph/runtime",
+                                  "datasets": ["graph.runtime"], "format_version": "contexture-file-journal-1",
+                                  "sensitivity": "private",
+                                  "exclusions": [{"path": "writer.lock", "reason": "single-owner lock, recreated on open"}]}],
+                   "uncovered": []}
+        bundle = self.root / "backup"
+        created = create_owned_backup(storage, sources, bundle, apply=True, source_stopped=True)
+        self.assertTrue(created["ok"], created)
+        self.assertTrue(verify_owned_backup(bundle, sources)["ok"])
+        restored_root = self.root / "restored-root"
+        self.assertTrue(restore_owned_backup(bundle, sources, restored_root, apply=True)["ok"])
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(restored_root)}):
+            restored = ManagedGraphSettings.from_env({"OC_GRAPH_MODE": "managed"})
+        checked = await graph_admin.run("doctor", restored)
+        self.assertTrue(checked["ok"], checked)
+        again = ManagedOCGraph(self.compiled, restored, self.policy, build="sha256:" + "1" * 64)
+        async with again.administration():
+            self.assertEqual(again.head().definition_digest, digest)
+
+    def assert_panel_accepts(self, served):
+        """The built Panel validates the served surface (digests recomputed in TS)."""
+        import json
+        import shutil
+        import subprocess
+        node = os.environ.get("OC_NODE") or shutil.which("node")
+        module = Path(__file__).resolve().parents[2] / "cockpit/panel/dist/panel/src/role-map.js"
+        if not node or not module.is_file():
+            self.fail("node and a built Panel are required (cockpit/panel: npm ci && npx tsc -p .)")
+        payload = self.root / "served.json"
+        payload.write_text(json.dumps(served), encoding="utf-8")
+        script = ("import {loadRoleMap, withServedRuntime} from %s; import {readFileSync} from 'node:fs';"
+                  "const map = withServedRuntime(loadRoleMap(), JSON.parse(readFileSync(%s, 'utf8')));"
+                  "console.log(JSON.stringify({ok: true, surfaces: map.surfaces.map((s) => s.id),"
+                  " nodes: map.surfaces[0].catalog.nodes.length}));") % (
+                      json.dumps(module.as_uri()), json.dumps(str(payload)))
+        result = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True,
+                                cwd=module.parents[3], timeout=60,
+                                env={**os.environ, "OC_ROLE_MAP_PATH": str(
+                                    module.parents[3] / "resources/role-map/current.v2.json")})
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+        report = json.loads(result.stdout)
+        self.assertEqual(report["surfaces"], ["runtime", "architecture"])
+        self.assertEqual(report["nodes"], len(served["surface"]["catalog"]["nodes"]))
+
+    async def test_served_runtime_role_map_surface_matches_the_reviewed_map(self):
+        import json
+
+        from oc_app.bootstrap.graph_role_map import runtime_surface
+        offline = json.loads((Path(__file__).resolve().parents[2]
+                              / "cockpit/panel/resources/role-map/current.v2.json").read_text(encoding="utf-8"))
+        expected = next(item for item in offline["surfaces"] if item["id"] == "runtime")["catalog"]
+        async with self.graph.administration():
+            self.graph.seed()
+        async with self.graph.serving():
+            with bound(FOUNDER):
+                served = await runtime_surface(self.graph, locale="zh-CN")
+                catalog = served["surface"]["catalog"]
+                self.assertEqual((catalog["counts"], catalog["roots"]), (expected["counts"], expected["roots"]))
+                fields = ("ref", "kind", "name", "description", "parent_ref", "ordinal", "members",
+                          "uses", "dependents", "plane", "presentation", "tool")
+                mismatched = [node["ref"] for node, want in zip(catalog["nodes"], expected["nodes"])
+                              if {k: node[k] for k in fields} != {k: want[k] for k in fields}]
+                self.assertEqual(mismatched, [])
+                self.assertEqual(served["generation_id"], self.graph.status().generation_id)
+                receipt = self.preview(self.new_skill("oc.rt.skill.review", "team/dev"), "role-map")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            await self.graph.publish_head(reason="publish")
+            with bound(FOUNDER):
+                served = await runtime_surface(self.graph, locale="zh-CN")
+            refs = {node["ref"] for node in served["surface"]["catalog"]["nodes"]}
+            self.assertIn("team/dev/review", refs)
+            self.assert_panel_accepts(served)
+            self.assertEqual(served["surface"]["catalog"]["counts"]["skill"], expected["counts"]["skill"] + 1)
 
 
 class _Tokens:
@@ -506,6 +628,8 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((status, view["state"], view["committed_revision"]), (200, "active", "1"))
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
+            from oc_app.modules.team.adapters.remote_catalog import profile_from_row
+            self.assertTrue(all(profile_from_row(role).graph_version for role in roster["roles"]))
             names = {role["name"] for role in roster["roles"]}
             self.assertIn("dev", names)
             self.assertNotIn("reviewer-bot", names)
