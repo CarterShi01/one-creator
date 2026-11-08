@@ -118,7 +118,6 @@ class FilesReview(unittest.TestCase):
         self.assertEqual(calls, [('demo', False)])
 
     def test_public_discovery_without_file_activation_and_internal_authorize_once(self):
-        from storage.api import OpenVikingNotReady
         from oc_app.tests.content_fixture import content_fixture
         from oc_app.modules.project.context_storage import ProjectContextStorage
         from oc_app.modules.project.domain import ProjectDocumentPolicy
@@ -136,7 +135,7 @@ class FilesReview(unittest.TestCase):
         self.assertEqual(asyncio.run(tool.invoke('demo', 'design', 'a.md'))['relative_path'], 'docs/design/a.md')
         self.assertEqual(calls, [('demo', False)])
         calls.clear()
-        with self.assertRaises(OpenVikingNotReady):
+        with self.assertRaisesRegex(RuntimeError, 'content storage is not ready'):
             store.read('demo', 'design/a.md', byte_budget=10)
         self.assertEqual(calls, [('demo', False)])
         self.assertEqual(before, sorted(str(p) for p in self.root.rglob('*')))

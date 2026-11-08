@@ -23,10 +23,16 @@
       "release_shape": "digest-pinned-image"
     },
     {
-      "id": "openviking",
-      "purpose": "Project, task context and Expert content authority",
-      "source": "storage/providers/openviking/compose.yaml",
-      "release_shape": "digest-pinned-image"
+      "id": "omnigent",
+      "purpose": "private execution sessions and Workbench engine",
+      "source": "hands/providers/omnigent/server.Dockerfile",
+      "release_shape": "owned-image-plus-postgresql"
+    },
+    {
+      "id": "prefect-automation",
+      "purpose": "private automation orchestration and product worker",
+      "source": "automation/runtime/Dockerfile",
+      "release_shape": "owned-image-plus-postgresql"
     },
     {
       "id": "distribution-handoff",
@@ -36,11 +42,7 @@
     }
   ],
   "deferred_optional": [
-    "omnigent-server",
-    "omnigent-postgres",
-    "prefect-server",
-    "prefect-postgres",
-    "work-automation",
+    "openviking-vector-content",
     "provider-studio",
     "enterprise-identity",
     "fleet-management",

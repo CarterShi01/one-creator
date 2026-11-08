@@ -42,7 +42,7 @@ export async function loadServerEntry(directory) {
       proof.publication.artifact_count !== 5 || !Array.isArray(files) || files.length !== 5 ||
       proof.images?.ok !== true || proof.images.access !== "anonymous-exact-digest" || proof.images.image_count !== 6 ||
       !Array.isArray(proof.images.images) ||
-      proof.images.images.map((image) => image.name).join(",") !== "installer,edge,panel,oc-app,kanboard,openviking" ||
+      proof.images.images.map((image) => image.name).join(",") !== "installer,edge,panel,oc-app,kanboard,omnigent,postgres,work-automation" ||
       [catalog.installer, catalog.release].some((artifact) =>
         !files.some((file) => file.url === artifact.url && file.sha256 === artifact.sha256 &&
           file.redirected === false && file.immutable_cache === true))) {

@@ -173,6 +173,11 @@ def select(root: Path, payload: str) -> tuple[dict, dict[str, bytes]]:
             directories[:] = [d for d in directories if d not in {"tests", "__pycache__", ".git", ".gen"}]
     for pattern in patterns:
         names.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
+    inherited = rules["payloads"][payload].get("inherits")
+    if inherited:
+        if inherited == payload or inherited not in rules["payloads"]:
+            raise ProductBoundaryError("invalid inherited product payload")
+        names.difference_update(select(root, inherited)[1])
     selected = {}
     errors = []
     for name in sorted(names):
@@ -183,6 +188,14 @@ def select(root: Path, payload: str) -> tuple[dict, dict[str, bytes]]:
             continue
         path = regular(root, name)
         data = path.read_bytes()
+        lowered_name = name.casefold()
+        lowered_data = data.lower()
+        configured_terms = rules.get("payload_forbidden_terms", ())
+        terms = configured_terms.get(payload, ()) if isinstance(configured_terms, dict) else configured_terms
+        for term in terms:
+            encoded = str(term).casefold().encode()
+            if str(term).casefold() in lowered_name or encoded in lowered_data:
+                errors.append(f"retired or optional feature leaked into product payload: {name}")
         errors.extend(f"{name}: {issue}" for issue in violations(name, data, rules))
         selected[name] = data
     if not selected:

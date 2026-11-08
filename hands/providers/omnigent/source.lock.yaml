@@ -17,11 +17,13 @@ patches:
   - hands/providers/omnigent/patches/0011-translate-claude-bundle-path-for-win32.patch
   - hands/providers/omnigent/patches/0012-expose-claude-bundle-to-linux-sandbox.patch
   - hands/providers/omnigent/patches/0013-dedupe-retried-session-messages.patch
+  - hands/providers/omnigent/patches/0014-support-private-oidc-backchannel.patch
+  - hands/providers/omnigent/patches/0015-disable-selected-native-agents.patch
 short_commit: fc89a3ba3
 package_version: 0.14.0
 license: Apache-2.0
 status: alpha
 server_dockerfile: deploy/docker/Dockerfile
-server_image: ghcr.io/omnigent-ai/omnigent-server:v0.14.0@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
+server_image: oc.enjoyapier.cloud/contextoctopus/mirror/omnigent-server@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
 web_embed: web/src/embed.tsx
 python_client: sdks/python-client

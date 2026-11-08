@@ -26,7 +26,7 @@ SUPPORTED_RECOVERY_OWNERS = frozenset({
     "kanboard-owned",
     "notebook-dr",
     "oc-owned",
-    "openviking-content",
+    "personal-instance",
 })
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
@@ -302,7 +302,10 @@ def load_release(root: Path) -> Release:
         "invalid recovery owners",
     )
     _require(set(owners) <= SUPPORTED_RECOVERY_OWNERS, "unsupported recovery owner")
-    _require("oc-owned" in owners, "OC-owned recovery is required")
+    _require(
+        "oc-owned" in owners or "personal-instance" in owners,
+        "complete OC recovery ownership is required",
+    )
 
     return Release(
         root=root,

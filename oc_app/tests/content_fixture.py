@@ -4,18 +4,18 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from storage import OpenVikingConfig, OpenVikingStore
+from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
 from storage.providers.openviking.test_openviking import FAKE_KEY, ROOT, FakeOV
-from oc_app.modules.project.adapters.openviking import OpenVikingProjectContextStorage
-from oc_app.modules.project.adapters.openviking_resources import OpenVikingTaskContextStorage
+from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
+from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
 
 
 @dataclass(frozen=True)
 class ContentFixture:
     store: OpenVikingStore
-    tasks: OpenVikingTaskContextStorage
+    tasks: ContentTaskContextStorage
     environment: dict[str, str]
-    projects: OpenVikingProjectContextStorage
+    projects: ContentProjectContextStorage
 
     def project_context_factory(self, principal, slug, collection):
         return self.projects.project_context(principal, slug, collection)
@@ -36,8 +36,8 @@ def content_fixture(root):
             "OC_OPENVIKING_COORDINATION_DIR": str(coordination),
         }
         yield ContentFixture(
-            store, OpenVikingTaskContextStorage(store), environment,
-            OpenVikingProjectContextStorage(store),
+            store, ContentTaskContextStorage(store), environment,
+            ContentProjectContextStorage(store),
         )
     finally:
         http.close()

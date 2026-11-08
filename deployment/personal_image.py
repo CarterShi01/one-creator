@@ -36,9 +36,17 @@ _KANBOARD_IMAGE = (
     "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@"
     "sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29"
 )
-_OPENVIKING_IMAGE = (
-    "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@"
-    "sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b"
+_POSTGRES_IMAGE = (
+    "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@"
+    "sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139"
+)
+_OMNIGENT_BASE = (
+    "oc.enjoyapier.cloud/contextoctopus/mirror/omnigent-server@"
+    "sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f"
+)
+_UV_BASE = (
+    "oc.enjoyapier.cloud/contextoctopus/mirror/uv@"
+    "sha256:4de5495181a281bc744845b9579acf7b221d6791f99bcc211b9ec13f417c2853"
 )
 _DIRECT = {
     "anyio": "4.14.2",
@@ -119,12 +127,20 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     root = repository_root.resolve()
     from deployment.product_sources import select
     # Runtime profile switches do not prove artifact separation.
-    select(root, "oc-app")
+    product_receipt, product_files = select(root, "oc-app")
     select(root, "installer")
+    if any(
+        term in name.casefold() or term.encode() in body.lower()
+        for name, body in product_files.items()
+        for term in ("hermes", "openviking")
+    ):
+        raise PersonalImageContractError("Personal source payload contains an optional provider")
     dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
     panel_dockerfile = root / "deployment" / "personal" / "panel.Dockerfile"
     edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
     installer_dockerfile = root / "deployment" / "personal" / "installer.Dockerfile"
+    omnigent_dockerfile = root / "hands" / "providers" / "omnigent" / "server.Dockerfile"
+    automation_dockerfile = root / "automation" / "runtime" / "Dockerfile"
     compose_file = root / "deployment" / "personal" / "compose.yaml"
     config_schema_file = root / "deployment" / "personal" / "config.schema.json"
     lockfile = root / "deployment" / "personal" / "requirements.lock"
@@ -180,11 +196,8 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     if required_input != {
         "OC_APP_ALLOWED_HOSTS",
         "OC_COOKIE_SECURE",
-        "OC_EMBEDDING_API_BASE",
-        "OC_EMBEDDING_API_KEY",
-        "OC_EMBEDDING_DIMENSION",
-        "OC_EMBEDDING_MODEL",
         "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64",
+        "OC_OMNIGENT_PUBLIC_ORIGIN",
         "OC_OFFICIAL_HOME_ORIGIN",
         "OC_PRIVATE_PUBLIC_ORIGIN",
     } or declared_input & {
@@ -207,6 +220,8 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     panel_source = panel_dockerfile.read_text(encoding="utf-8")
     edge_source = edge_dockerfile.read_text(encoding="utf-8")
     installer_source = installer_dockerfile.read_text(encoding="utf-8")
+    omnigent_source = omnigent_dockerfile.read_text(encoding="utf-8")
+    automation_source = automation_dockerfile.read_text(encoding="utf-8")
     if f"ARG NODE_IMAGE={_NODE_BASE}" not in panel_source \
             or panel_source.count("FROM ${NODE_IMAGE}") != 2 \
             or 'USER node' not in panel_source \
@@ -236,25 +251,40 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "curl ", "wget ", "apt-get", "copy hermes", "copy vendor/omnigent",
     )):
         raise PersonalImageContractError("Personal installer image contains an untrusted bootstrap path")
+    if f"FROM {_OMNIGENT_BASE}" not in omnigent_source \
+            or "distribution/.gen/releases/omnigent-runtime.tar.gz" not in omnigent_source:
+        raise PersonalImageContractError("Personal Omnigent image is not source-lock-bound")
+    if f"ARG PYTHON_IMAGE={_BASE}" not in automation_source \
+            or f"ARG UV_IMAGE={_UV_BASE}" not in automation_source \
+            or "prefect==3.8.3" not in automation_source \
+            or "--payload oc-app" not in automation_source \
+            or "COPY --from=product-source /product/ /one-creator/" not in automation_source \
+            or "COPY vendor/omnigent" in automation_source:
+        raise PersonalImageContractError("Personal automation image contract is incomplete")
 
     try:
         compose = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
         services = compose["services"]
     except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError) as error:
         raise PersonalImageContractError("Personal Compose is unreadable") from error
-    if set(services) != {"edge", "panel", "oc-app", "kanboard", "openviking"}:
-        raise PersonalImageContractError("Personal Compose service selection is not minimal")
+    if set(services) != {
+        "edge", "panel", "oc-app", "kanboard", "omnigent-postgres",
+        "omnigent-server", "prefect-postgres", "prefect-server",
+        "work-automation",
+    }:
+        raise PersonalImageContractError("Personal Compose service selection is not terminal")
     if services["kanboard"].get("image") != (
         "${CONTEXTOCTOPUS_KANBOARD_IMAGE:?digest-pinned Kanboard image required}"
-    ) or services["openviking"].get("image") != (
-        "${CONTEXTOCTOPUS_OPENVIKING_IMAGE:?digest-pinned OpenViking image required}"
     ):
         raise PersonalImageContractError("Personal provider image is not release-owned")
     compose_text = compose_file.read_text(encoding="utf-8").lower()
     if any(name in compose_text for name in (
-        "hermes", "prefect", "omnigent", "skillopt", "network_mode: host", "privileged: true",
+        "hermes", "openviking", "skillopt",
+        "network_mode: host", "privileged: true",
     )):
         raise PersonalImageContractError("Personal Compose contains a forbidden provider")
+    if services["oc-app"].get("environment", {}).get("OC_CONTENT_PROVIDER") != "local":
+        raise PersonalImageContractError("Personal Compose must use the base local content provider")
     ports = [
         port
         for service in services.values()
@@ -265,8 +295,16 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "published": "8787",
         "host_ip": "127.0.0.1",
         "protocol": "tcp",
+    }, {
+        "target": 8000,
+        "published": "6767",
+        "host_ip": "127.0.0.1",
+        "protocol": "tcp",
     }]:
-        raise PersonalImageContractError("Personal Compose must expose one loopback edge")
+        raise PersonalImageContractError("Personal Compose exposes an unexpected port")
+    if services["panel"].get("environment", {}).get("OC_OIDC_PROVIDER_ENABLED") != "1" \
+            or services["omnigent-server"].get("environment", {}).get("OMNIGENT_AUTH_PROVIDER") != "oidc":
+        raise PersonalImageContractError("Personal Workbench must reuse the OC Account through OIDC")
     return {
         "schema": IMAGE_CONTRACT_SCHEMA,
         "ok": True,
@@ -276,11 +314,12 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         "contexture_commit": contexture.commit,
         "contexture_materialization_key": contexture.materialization_key,
         "optional_provider_packages": contaminated,
+        "product_source_file_count": len(product_receipt["files"]),
         "runtime_profile": "personal",
         "runtime_services": sorted(services),
         "provider_images": {
             "kanboard": _KANBOARD_IMAGE,
-            "openviking": _OPENVIKING_IMAGE,
+            "postgres": _POSTGRES_IMAGE,
         },
         "user_setup_field_count": len(required_input),
         "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},

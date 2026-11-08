@@ -40,7 +40,10 @@ _VERSION = re.compile(
 _INSTALLER_IMAGE = re.compile(
     re.escape(official_image_prefix("installer")) + r"@sha256:[0-9a-f]{64}",
 )
-_RELEASE_IMAGE_NAMES = ("edge", "panel", "oc-app", "kanboard", "openviking")
+_RELEASE_IMAGE_NAMES = (
+    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "work-automation",
+)
 _MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 _MAX_RELEASE_BYTES = 32 * 1024 * 1024
 _MAX_INSTALLER_BYTES = 1024 * 1024

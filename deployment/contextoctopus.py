@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import functools
 import json
 import os
 import secrets
@@ -27,11 +26,6 @@ from deployment.acquire import (
     acquire_release_archive,
     acquire_release_url,
     plan_release_acquisition,
-)
-from deployment.backup import BackupError, backup_plan, execute_backup
-from deployment.browser_onboarding import (
-    BrowserOnboardingUnavailable,
-    collect_model_provider_in_browser,
 )
 from deployment.config import (
     ConfigError,
@@ -57,8 +51,6 @@ from deployment.onboarding import (
     OnboardingError,
     build_personal_user_environment,
     discover_handoff_public_key,
-    load_model_provider,
-    prompt_model_provider,
     prompt_private_public_origin,
 )
 from deployment.owner import (
@@ -72,7 +64,13 @@ from deployment.pairing import (
     pair_instance,
     refresh_activation,
 )
-from deployment.personal_maintenance import personal_writer_maintenance
+from deployment.personal_snapshot import (
+    PersonalSnapshotError,
+    SNAPSHOT_COVERAGE,
+    create_personal_snapshot,
+    load_snapshot_receipt,
+    restore_personal_snapshot,
+)
 from deployment.providers.digitalocean import launch_plan as digitalocean_launch_plan
 from deployment.providers.digitalocean_ingress import (
     DigitalOceanIngressError,
@@ -80,12 +78,6 @@ from deployment.providers.digitalocean_ingress import (
 )
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
 from deployment.release import Release, ReleaseError, load_release, rejected_inspection
-from deployment.restore import RestoreError, execute_restore, restore_plan
-from deployment.restore_cutover import (
-    RestoreCutoverError,
-    execute_restore_cutover,
-    plan_restore_cutover,
-)
 from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
@@ -192,11 +184,9 @@ def _install_attempt_identity(
 def _install_configuration(
     *,
     provided: Path | None,
-    model_file: Path | None,
     target: str,
     official_home: str | None,
     private_public_origin: str | None,
-    browser_setup: bool,
 ) -> Iterator[Path]:
     """Materialize derived onboarding input only in an owner-private temp dir."""
     if provided is not None:
@@ -204,15 +194,6 @@ def _install_configuration(
         return
     if official_home is None:
         raise OnboardingError("official Home is required for local onboarding")
-    if model_file is not None:
-        model = load_model_provider(model_file)
-    elif browser_setup:
-        try:
-            model = collect_model_provider_in_browser()
-        except BrowserOnboardingUnavailable:
-            model = prompt_model_provider()
-    else:
-        model = prompt_model_provider()
     if private_public_origin is None and target != "local" and sys.stdin.isatty():
         private_public_origin = prompt_private_public_origin(target)
     handoff_key = discover_handoff_public_key(official_home)
@@ -220,7 +201,6 @@ def _install_configuration(
         target=target,
         official_home=official_home,
         private_public_origin=private_public_origin,
-        model_provider=model,
         handoff_public_key_base64=handoff_key,
     )
     with tempfile.TemporaryDirectory(prefix="contextoctopus-onboarding-") as raw:
@@ -259,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "restore-cutover", "status", "diagnostics", "handoff", "connection",
+            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff", "connection",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
             "pair", "claim-status", "activation-refresh", "finish-setup",
         ),
@@ -271,21 +251,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-archive", type=Path)
     parser.add_argument("--release-destination", type=Path)
     parser.add_argument("--config", type=Path)
-    parser.add_argument(
-        "--model-config",
-        type=Path,
-        help="owner-only local model provider file; its key is never sent to Home",
-    )
     parser.add_argument("--private-public-origin")
     parser.add_argument("--backup-evidence", type=Path)
-    parser.add_argument("--recovery-config", type=Path)
     parser.add_argument(
         "--managed-ingress-receipt",
         type=Path,
         help="owner-only prepared ingress evidence for recommended-cloud install",
     )
-    parser.add_argument("--restore-operation")
-    parser.add_argument("--confirm-operation")
     parser.add_argument("--provider", choices=("digitalocean",), default="digitalocean")
     parser.add_argument("--endpoint")
     parser.add_argument("--owner-id")
@@ -309,11 +281,6 @@ def main(argv: list[str] | None = None) -> int:
         "--no-open-browser",
         action="store_true",
         help="print claim and login URLs without trying to open a local browser",
-    )
-    parser.add_argument(
-        "--terminal-setup",
-        action="store_true",
-        help="collect local model settings in the terminal instead of a loopback page",
     )
     parser.add_argument(
         "--defer-finish-setup",
@@ -589,47 +556,79 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     if args.command == "backup":
-        if args.recovery_config is None:
-            parser.error("backup requires --recovery-config")
         try:
             instance = inspect_instance(instance_root)
             current_id = instance.get("current_release_id")
             if not isinstance(current_id, str):
-                raise BackupError("current-release-unavailable")
+                raise PersonalSnapshotError("current-release-unavailable")
             current_release = load_release(instance_root / "releases" / current_id)
             docker_name = shutil.which("docker")
-            writer_maintenance_available = (
-                docker_name is not None and is_full_personal_release(current_release)
-            )
-            document = backup_plan(
-                instance_root,
-                args.recovery_config,
-                ROOT,
-                writer_maintenance_available=writer_maintenance_available,
-            )
-            if args.apply and document["allowed"]:
+            document = {
+                "schema": "contextoctopus.personal-snapshot-plan/1",
+                "action": "backup",
+                "allowed": docker_name is not None and is_full_personal_release(current_release),
+                "release_id": current_release.release_id,
+                "coverage": list(SNAPSHOT_COVERAGE),
+                "consistency": "all-nine-services-source-stopped",
+                "destination": str(instance_root / "backups" / "snapshots"),
+            }
+            if args.apply:
+                if not document["allowed"]:
+                    raise PersonalSnapshotError("snapshot-plan-blocked")
                 if docker_name is None:
-                    raise BackupError("docker-unavailable")
-                verified_at = datetime.datetime.now(datetime.UTC).isoformat().replace(
+                    raise PersonalSnapshotError("docker-unavailable")
+                created_at = datetime.datetime.now(datetime.UTC).isoformat().replace(
                     "+00:00", "Z",
                 )
-                document = execute_backup(
+                document = create_personal_snapshot(
                     instance_root,
-                    args.recovery_config,
-                    ROOT,
                     operation_id=secrets.token_hex(16),
-                    verified_at=verified_at,
-                    maintenance=functools.partial(
-                        personal_writer_maintenance,
-                        instance_root=instance_root,
-                        docker=Path(docker_name),
-                    ),
+                    created_at=created_at,
+                    docker=Path(docker_name),
                     apply=True,
                 )
-        except (BackupError, ReleaseError, RuntimeError, ValueError) as error:
+        except (PersonalSnapshotError, ReleaseError, RuntimeError, ValueError) as error:
             document = {
-                "schema": "contextoctopus.recovery-plan/1",
+                "schema": "contextoctopus.personal-snapshot-plan/1",
                 "action": "backup",
+                "allowed": False,
+                "blockers": [str(error)],
+            }
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
+    if args.command == "restore":
+        if args.backup_evidence is None:
+            parser.error("restore requires --backup-evidence")
+        try:
+            source = load_snapshot_receipt(args.backup_evidence, instance_root)
+            document = {
+                "schema": "contextoctopus.personal-snapshot-restore-plan/1",
+                "action": "restore",
+                "allowed": True,
+                "source_operation_id": source["operation_id"],
+                "coverage": list(SNAPSHOT_COVERAGE),
+                "cutover": "atomic-data-root-swap",
+                "rollback": "retained-until-explicit-cleanup",
+            }
+            if args.apply:
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise PersonalSnapshotError("docker-unavailable")
+                restored_at = datetime.datetime.now(datetime.UTC).isoformat().replace(
+                    "+00:00", "Z",
+                )
+                document = restore_personal_snapshot(
+                    instance_root,
+                    args.backup_evidence,
+                    operation_id=secrets.token_hex(16),
+                    restored_at=restored_at,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (PersonalSnapshotError, ReleaseError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.personal-snapshot-restore-plan/1",
+                "action": "restore",
                 "allowed": False,
                 "blockers": [str(error)],
             }
@@ -665,82 +664,6 @@ def main(argv: list[str] | None = None) -> int:
         except (ReleaseError, RollbackError, RuntimeError, ValueError) as error:
             document = {
                 "schema": "contextoctopus.rollback-result/1",
-                "ok": False,
-                "reason": str(error),
-            }
-            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
-            return 1
-        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
-        return 0 if document.get("allowed", document.get("ok")) is True else 1
-    if args.command == "restore":
-        if args.recovery_config is None or args.backup_evidence is None:
-            parser.error("restore requires --recovery-config and --backup-evidence")
-        try:
-            instance = inspect_instance(instance_root)
-            current_id = instance.get("current_release_id")
-            if not isinstance(current_id, str):
-                raise RestoreError("current-release-unavailable")
-            current = load_release(instance_root / "releases" / current_id)
-            evidence = load_backup_evidence(
-                args.backup_evidence,
-                current,
-                instance_id=instance["instance_id"],
-            )
-            document = restore_plan(
-                instance_root, args.recovery_config, ROOT, evidence,
-            )
-            if args.apply:
-                if not document["allowed"]:
-                    raise RestoreError("restore-plan-blocked")
-                docker_name = shutil.which("docker") if is_full_personal_release(current) else None
-                if is_full_personal_release(current) and docker_name is None:
-                    raise RestoreError("docker-unavailable")
-                restored_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
-                document = execute_restore(
-                    instance_root,
-                    args.recovery_config,
-                    ROOT,
-                    evidence,
-                    operation_id=secrets.token_hex(16),
-                    restored_at=restored_at,
-                    docker=Path(docker_name) if docker_name is not None else None,
-                    apply=True,
-                )
-        except (RecoveryEvidenceError, ReleaseError, RestoreError, RuntimeError, ValueError) as error:
-            document = {
-                "schema": "contextoctopus.restore-result/1",
-                "ok": False,
-                "reason": str(error),
-            }
-            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
-            return 1
-        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
-        return 0 if document.get("allowed", document.get("ok")) is True else 1
-    if args.command == "restore-cutover":
-        if args.restore_operation is None:
-            parser.error("restore-cutover requires --restore-operation")
-        try:
-            document = plan_restore_cutover(instance_root, args.restore_operation)
-            if args.apply:
-                if args.confirm_operation is None:
-                    raise RestoreCutoverError("restore-cutover-confirmation-required")
-                if not document["allowed"]:
-                    raise RestoreCutoverError("restore-cutover-plan-blocked")
-                docker_name = shutil.which("docker")
-                if docker_name is None:
-                    raise RestoreCutoverError("docker-unavailable")
-                switched_at = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
-                document = execute_restore_cutover(
-                    instance_root,
-                    operation_id=args.restore_operation,
-                    confirmed_operation_id=args.confirm_operation,
-                    switched_at=switched_at,
-                    docker=Path(docker_name),
-                    apply=True,
-                )
-        except (RestoreCutoverError, RuntimeError, ValueError) as error:
-            document = {
-                "schema": "contextoctopus.restore-cutover-result/1",
                 "ok": False,
                 "reason": str(error),
             }
@@ -883,12 +806,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "install":
         if (args.release_dir is None) == (args.release_url is None):
             parser.error("install requires exactly one of --release-dir or --release-url")
-        if args.config is not None and args.model_config is not None:
-            parser.error("install accepts only one of --config or --model-config")
         if args.config is None and not args.official_home:
             parser.error("derived install configuration requires --official-home")
-        if args.config is None and args.model_config is None and not sys.stdin.isatty():
-            parser.error("non-interactive install requires --model-config")
         if args.target == "recommended-cloud" and managed_ingress is None:
             print(json.dumps({
                 "schema": "contextoctopus.install-result/1",
@@ -903,15 +822,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             configuration = _install_configuration(
                 provided=args.config,
-                model_file=args.model_config,
                 target=args.target,
                 official_home=args.official_home,
                 private_public_origin=args.private_public_origin,
-                browser_setup=(
-                    args.target == "local"
-                    and sys.stdin.isatty()
-                    and not args.terminal_setup
-                ),
             )
         except (AcquisitionError, ConfigError, OnboardingError, ReleaseError) as error:
             print(json.dumps({

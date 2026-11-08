@@ -22,8 +22,8 @@ from ..modules.project.application import (
 )
 from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
-from ..modules.project.adapters.openviking import OpenVikingProjectContextStorage
-from ..modules.project.adapters.resource_search import OpenVikingProjectResourceSearch
+from ..modules.project.adapters.content_storage import ContentProjectContextStorage
+from ..modules.project.adapters.resource_search import ProjectResourceSearch
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from ..modules.project_intent.application import ProjectIntentApplication
@@ -99,8 +99,8 @@ from ..modules.operations.adapters import (
 from ..modules.operations.application import OperationsApplication
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
-from ..modules.project.adapters.openviking_resources import (
-    OpenVikingTaskContextStorage,
+from ..modules.project.adapters.task_context_storage import (
+    ContentTaskContextStorage,
 )
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
@@ -121,7 +121,7 @@ from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
 )
-from storage.api import OpenVikingStore
+from storage.api import content_store_from_env
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import Caller, caller_from_current_principal
@@ -187,10 +187,14 @@ class ApplicationServices:
         self.relational = self.storage_runtime.relational
         self._storage_catalog = catalog
         self.storage_health_api = StorageHealthApplication(catalog)
-        self.content_store = content_store if content_store is not None else OpenVikingStore()
-        task_context = OpenVikingTaskContextStorage(self.content_store)
-        self.project_content_repository = OpenVikingProjectContextStorage(self.content_store)
-        self.project_resource_search = OpenVikingProjectResourceSearch(self.content_store)
+        if content_store is None:
+            content_environment = dict(os.environ)
+            content_environment.setdefault("OC_STORAGE_ROOT", str(catalog.instance_root))
+            content_store = content_store_from_env(content_environment)
+        self.content_store = content_store
+        task_context = ContentTaskContextStorage(self.content_store)
+        self.project_content_repository = ContentProjectContextStorage(self.content_store)
+        self.project_resource_search = ProjectResourceSearch(self.content_store)
 
         def context_factory(principal, slug, collection):
             return self.project_content_repository.project_context(

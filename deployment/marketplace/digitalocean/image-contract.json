@@ -80,7 +80,7 @@
   "secrets": {
     "baked": false,
     "cloud_api_token_persisted": false,
-    "model_key_transport": "hidden-terminal-to-private-instance-only"
+    "model_configuration_required": false
   },
   "publication_gates": [
     "packer-build-success",

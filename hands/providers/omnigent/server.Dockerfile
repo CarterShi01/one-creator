@@ -1,4 +1,4 @@
-FROM ghcr.io/omnigent-ai/omnigent-server:v0.14.0@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
+FROM oc.enjoyapier.cloud/contextoctopus/mirror/omnigent-server@sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
 
 # The upstream server image remains the pinned base, while OC's reviewed
 # source patches are installed from the same deterministic wheel shipped to

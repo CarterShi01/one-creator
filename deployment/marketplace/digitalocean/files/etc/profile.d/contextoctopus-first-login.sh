@@ -12,7 +12,7 @@ esac
 CONTEXTOCTOPUS_FIRST_LOGIN_ACTIVE=1
 export CONTEXTOCTOPUS_FIRST_LOGIN_ACTIVE
 printf '\nContextOctopus private instance setup\n'
-printf 'Your model credential stays on this Droplet and is entered in a hidden prompt.\n\n'
+printf 'Base setup uses local content and asks for no model or vector credential.\n\n'
 if ! /usr/local/sbin/contextoctopus-first-login; then
   printf '\nSetup did not finish. Fix the reported issue, then reconnect or run:\n'
   printf '  sudo /usr/local/sbin/contextoctopus-first-login\n\n'

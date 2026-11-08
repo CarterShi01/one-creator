@@ -2,6 +2,6 @@
   "component": "omnigent-runtime",
   "schema": "oc.component-release/1",
   "tar": "omnigent-runtime.tar.gz",
-  "tar_digest": "sha256:95b007549da3d402a5b48c0d5fc3d1a2bd4d49c00c602b9cc014d539e30f7946",
-  "version": "sha256:4aa65ff6cb7fbf9a5a3cf15df009e6718fc97f09873fbaab31cb0d8e8e5733e8"
+  "tar_digest": "sha256:936bbd5c4a91815fcb81e9ab8c3106180b5fbab33f776b25da98abd6ce5920e6",
+  "version": "sha256:925ea9ab235a74616015369d58149866b37f37e92aa8414c59f8bf75aabd1923"
 }

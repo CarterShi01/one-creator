@@ -49,7 +49,9 @@ _RELEASE_IMAGE_PREFIXES = {
     "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@",
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@",
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@",
-    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@",
+    "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@",
+    "postgres": "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@",
+    "work-automation": "oc.enjoyapier.cloud/contextoctopus/personal/work-automation@",
 }
 _MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 _MAX_RELEASE_BYTES = 32 * 1024 * 1024

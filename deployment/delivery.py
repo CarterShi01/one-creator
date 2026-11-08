@@ -19,7 +19,9 @@ OFFICIAL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
     "panel": "contextoctopus/personal/panel",
     "oc-app": "contextoctopus/personal/oc-app",
     "kanboard": "contextoctopus/mirror/kanboard",
-    "openviking": "contextoctopus/mirror/openviking",
+    "omnigent": "contextoctopus/personal/omnigent",
+    "postgres": "contextoctopus/mirror/postgres",
+    "work-automation": "contextoctopus/personal/work-automation",
 }
 
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")

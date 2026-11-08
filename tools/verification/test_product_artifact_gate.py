@@ -34,7 +34,7 @@ class ProductBoundaryTests(unittest.TestCase):
             (self.root / folder).mkdir(parents=True, exist_ok=True)
         for name in policy()["required_files"]["oc-app"]:
             self.write(name, b'pass\n' if name.endswith('.py') else b'{}\n')
-        self.write("oc_app/__init__.py", b'"""History mentions Hermes; not an adapter."""\n')
+        self.write("oc_app/__init__.py", b'"""Product package fixture."""\n')
         self.write("oc_app/ports.py", b'class AgentPort: pass\n')
 
     def inventory(self, files):
@@ -233,7 +233,7 @@ class ProductBoundaryTests(unittest.TestCase):
         with self.assertRaises(ProductBoundaryError): select(self.root, "oc-app")
 
     def test_real_docker_contract_not_full_source_pass(self):
-        self.assertEqual(len(check_contract(ROOT)["services"]), 5)
+        self.assertEqual(len(check_contract(ROOT)["services"]), 9)
 
     def test_export_tar_link_rejected_without_extract(self):
         archive = self.root.parent / "image.tar"

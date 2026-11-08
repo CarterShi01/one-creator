@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import base64
-import ipaddress
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -13,63 +14,67 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 PERSONAL_SECRETS_SCHEMA = "contextoctopus.personal-secrets/1"
 PERSONAL_SECRET_FILE = "personal-secrets.json"
-OPENVIKING_CONFIG_FILE = "openviking.json"
-
-_GENERATED_NAMES = (
+_PREVIOUS_GENERATED_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
-    "OC_OPENVIKING_ACCOUNT_SEED",
-    "OC_OPENVIKING_ROOT_API_KEY",
 )
-_INPUT_NAMES = (
-    "OC_EMBEDDING_API_BASE",
-    "OC_EMBEDDING_API_KEY",
-    "OC_EMBEDDING_DIMENSION",
-    "OC_EMBEDDING_MODEL",
+_GENERATED_NAMES = _PREVIOUS_GENERATED_NAMES + (
+    "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
+    "OC_OMNIGENT_OIDC_CLIENT_SECRET",
+    "OC_OMNIGENT_OIDC_COOKIE_SECRET",
+    "OC_OMNIGENT_POSTGRES_PASSWORD",
+    "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
+    "OC_PREFECT_POSTGRES_PASSWORD",
 )
 _DIRECTORIES = (
     "data/oc",
-    "data/oc/providers",
-    "data/oc/providers/openviking",
-    "data/oc/providers/openviking/coordination",
-    "data/openviking",
+    "data/oc/content",
     "data/kanboard",
     "data/kanboard/files",
+    "data/omnigent",
+    "data/omnigent/data",
+    "data/omnigent/postgres",
+    "data/prefect",
+    "data/prefect/postgres",
+    "data/prefect/server",
+    "data/prefect/worker",
 )
 _MAX_FILE_BYTES = 64 * 1024
+_POSTGRES_CONTAINER_UID = 70
 
 
 class PersonalPreparationError(RuntimeError):
     """Personal state is incomplete, unsafe, or conflicts with owned state."""
 
 
-def _private_directory(path: Path) -> None:
+def _private_directory(path: Path, *, allowed_uids: frozenset[int] | None = None) -> None:
     try:
         info = path.lstat()
     except OSError as error:
         raise PersonalPreparationError("Personal directory is unavailable") from error
     if not (
         stat.S_ISDIR(info.st_mode)
-        and info.st_uid == os.geteuid()
+        and info.st_uid in (allowed_uids or frozenset({os.geteuid()}))
         and stat.S_IMODE(info.st_mode) == 0o700
     ):
         raise PersonalPreparationError("Personal directory ownership or mode is invalid")
 
 
-def _ensure_directory(path: Path) -> None:
+def _ensure_directory(path: Path, *, allowed_uids: frozenset[int] | None = None) -> None:
     if path.exists() or path.is_symlink():
-        _private_directory(path)
+        _private_directory(path, allowed_uids=allowed_uids)
         return
     try:
         path.mkdir(mode=0o700)
     except OSError as error:
         raise PersonalPreparationError("Personal directory cannot be created") from error
-    _private_directory(path)
+    _private_directory(path, allowed_uids=allowed_uids)
 
 
 def _read_private_json(path: Path) -> dict[str, Any]:
@@ -120,41 +125,6 @@ def _safe_text(value: Any, label: str, *, maximum: int = 4096) -> str:
     return value
 
 
-def _model_endpoint(value: Any) -> str:
-    endpoint = _safe_text(value, "embedding API endpoint", maximum=2048)
-    try:
-        parsed = urlsplit(endpoint)
-        port = parsed.port
-    except ValueError as error:
-        raise PersonalPreparationError("embedding API endpoint is invalid") from error
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-        or port == 0
-    ):
-        raise PersonalPreparationError("embedding API endpoint is invalid")
-    if parsed.scheme == "http":
-        local_names = {"localhost", "host.docker.internal"}
-        try:
-            address = ipaddress.ip_address(parsed.hostname)
-        except ValueError:
-            private = parsed.hostname in local_names
-        else:
-            private = address.is_loopback or address.is_private
-        if not private:
-            raise PersonalPreparationError("public embedding API endpoints must use HTTPS")
-    return endpoint
-
-
-def validate_model_endpoint(value: Any) -> str:
-    """Validate one local onboarding model endpoint without retaining credentials."""
-    return _model_endpoint(value)
-
-
 def _origin(value: Any, label: str, *, allow_local_http: bool) -> str:
     origin = _safe_text(value, label, maximum=2048)
     try:
@@ -181,6 +151,7 @@ def _origin(value: Any, label: str, *, allow_local_http: bool) -> str:
 def _validate_public_input(environment: dict[str, str]) -> None:
     _origin(environment.get("OC_OFFICIAL_HOME_ORIGIN"), "official Home origin", allow_local_http=False)
     _origin(environment.get("OC_PRIVATE_PUBLIC_ORIGIN"), "private Cockpit origin", allow_local_http=True)
+    _origin(environment.get("OC_OMNIGENT_PUBLIC_ORIGIN"), "private Workbench origin", allow_local_http=True)
     if environment.get("OC_COOKIE_SECURE") not in {"0", "1"}:
         raise PersonalPreparationError("private cookie policy must be explicit")
     hosts = _safe_text(environment.get("OC_APP_ALLOWED_HOSTS"), "allowed hosts", maximum=2048)
@@ -189,21 +160,14 @@ def _validate_public_input(environment: dict[str, str]) -> None:
     validate_handoff_public_key(environment)
 
 
-def _dimension(value: Any) -> int:
-    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
-        raise PersonalPreparationError("embedding dimension must be a decimal integer")
-    result = int(value)
-    if not 1 <= result <= 65536:
-        raise PersonalPreparationError("embedding dimension is outside the supported range")
-    return result
-
-
 def _load_generated(path: Path) -> dict[str, str]:
     document = _read_private_json(path)
     if set(document) != {"schema", "environment"} or document.get("schema") != PERSONAL_SECRETS_SCHEMA:
         raise PersonalPreparationError("Personal generated secret schema is invalid")
     environment = document.get("environment")
-    if not isinstance(environment, dict) or set(environment) != set(_GENERATED_NAMES):
+    if not isinstance(environment, dict) or frozenset(environment) not in {
+        frozenset(_GENERATED_NAMES), frozenset(_PREVIOUS_GENERATED_NAMES),
+    }:
         raise PersonalPreparationError("Personal generated secret set is invalid")
     for value in environment.values():
         if not isinstance(value, str) or len(value) < 48 or not value.isascii():
@@ -225,68 +189,69 @@ def load_personal_runtime_environment(
     generated = load_personal_secrets(instance_root)
     environment = {
         name: generated[name]
-        for name in (
-            "OC_ACCOUNT_SESSION_SECRET",
-            "OC_IDENTITY_ASSERTION_SECRET",
-            "OC_KANBOARD_API_TOKEN",
-        )
+        for name in _GENERATED_NAMES
     }
-    from deployment.openviking_bootstrap import (
-        OPENVIKING_CLIENT_FILE,
-        load_openviking_client,
-    )
-
-    client_path = instance_root / "config" / OPENVIKING_CLIENT_FILE
-    if allow_unprovisioned and not client_path.exists() and not client_path.is_symlink():
-        environment["OC_OPENVIKING_API_KEY"] = "bootstrap-pending"
-        return environment
-    try:
-        environment["OC_OPENVIKING_API_KEY"] = load_openviking_client(instance_root)
-    except (OSError, RuntimeError, ValueError):
-        raise PersonalPreparationError("OpenViking Instance account is not provisioned") from None
+    environment["OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH"] = hmac.new(
+        bytes.fromhex(generated["OC_OMNIGENT_OIDC_COOKIE_SECRET"]),
+        generated["OC_OMNIGENT_MACHINE_CLIENT_SECRET"].encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
     return environment
+
+
+def _new_generated_value(name: str) -> str:
+    if name == "OC_OMNIGENT_OIDC_COOKIE_SECRET":
+        return secrets.token_hex(32)
+    if name == "OC_OIDC_SIGNING_PRIVATE_KEY_B64":
+        key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+        body = key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        return base64.b64encode(body).decode("ascii")
+    return secrets.token_urlsafe(48)
+
+
+def _replace_generated(path: Path, environment: dict[str, str]) -> None:
+    temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}"
+    _write_private_json(temporary, {
+        "schema": PERSONAL_SECRETS_SCHEMA,
+        "environment": environment,
+    })
+    try:
+        os.replace(temporary, path)
+        os.chmod(path, 0o600, follow_symlinks=False)
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+    except OSError as error:
+        raise PersonalPreparationError("Personal generated secrets cannot be upgraded") from error
+    finally:
+        if temporary.exists():
+            temporary.unlink()
 
 
 def _ensure_generated(instance_root: Path) -> tuple[dict[str, str], bool]:
     path = instance_root / "config" / PERSONAL_SECRET_FILE
     if path.exists() or path.is_symlink():
-        return _load_generated(path), False
-    environment = {name: secrets.token_urlsafe(48) for name in _GENERATED_NAMES}
+        environment = _load_generated(path)
+        changed = False
+        for name in _GENERATED_NAMES:
+            if name not in environment:
+                environment[name] = _new_generated_value(name)
+                changed = True
+        if changed:
+            _replace_generated(path, environment)
+        return environment, False
+    environment = {name: _new_generated_value(name) for name in _GENERATED_NAMES}
     _write_private_json(path, {
         "schema": PERSONAL_SECRETS_SCHEMA,
         "environment": environment,
     })
     return environment, True
-
-
-def _openviking_document(environment: dict[str, str], generated: dict[str, str]) -> dict[str, Any]:
-    missing = [name for name in _INPUT_NAMES if name not in environment]
-    if missing:
-        raise PersonalPreparationError("embedding provider setup is incomplete")
-    dimension = _dimension(environment["OC_EMBEDDING_DIMENSION"])
-    return {
-        "server": {
-            "host": "0.0.0.0",
-            "port": 1933,
-            "auth_mode": "api_key",
-            "root_api_key": generated["OC_OPENVIKING_ROOT_API_KEY"],
-        },
-        "storage": {
-            "workspace": "/var/lib/openviking/workspace",
-            "agfs": {"backend": "local"},
-            "vectordb": {"backend": "local", "dimension": dimension},
-        },
-        "embedding": {
-            "dense": {
-                "provider": "openai",
-                "model": _safe_text(environment["OC_EMBEDDING_MODEL"], "embedding model", maximum=256),
-                "api_base": _model_endpoint(environment["OC_EMBEDDING_API_BASE"]),
-                "api_key": _safe_text(environment["OC_EMBEDDING_API_KEY"], "embedding API key"),
-                "dimension": dimension,
-                "encoding_format": "float",
-            },
-        },
-    }
 
 
 def prepare_personal_runtime(
@@ -303,22 +268,27 @@ def prepare_personal_runtime(
     _private_directory(instance_root)
     _validate_public_input(environment)
     for relative in _DIRECTORIES:
-        _ensure_directory(instance_root / relative)
-    generated, secrets_created = _ensure_generated(instance_root)
-    config = _openviking_document(environment, generated)
-    config_path = instance_root / "config" / OPENVIKING_CONFIG_FILE
-    if config_path.exists() or config_path.is_symlink():
-        if _read_private_json(config_path) != config:
-            raise PersonalPreparationError("OpenViking configuration conflicts with existing Instance state")
-        config_created = False
-    else:
-        _write_private_json(config_path, config)
-        config_created = True
+        allowed_uids = None
+        if relative in {"data/omnigent/postgres", "data/prefect/postgres"}:
+            # The pinned Alpine PostgreSQL entrypoint starts as root exactly to
+            # hand its bind root to uid 70, then drops privilege. A resumed
+            # install/update accepts that known transition while every other
+            # instance directory remains owned by the installing user.
+            allowed_uids = frozenset({os.geteuid(), _POSTGRES_CONTAINER_UID})
+        _ensure_directory(instance_root / relative, allowed_uids=allowed_uids)
+    _generated, secrets_created = _ensure_generated(instance_root)
+    from storage.providers.local import LocalContentConfig, LocalContentStore
+
+    try:
+        LocalContentStore(LocalContentConfig(instance_root / "data/oc/content")).initialize()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise PersonalPreparationError("local content storage cannot be initialized") from error
     return {
         "schema": "contextoctopus.personal-preparation/1",
         "prepared": True,
         "secrets_created": secrets_created,
-        "openviking_config_created": config_created,
+        "content_provider": "local",
+        "local_content_initialized": True,
         "directory_count": len(_DIRECTORIES),
     }
 

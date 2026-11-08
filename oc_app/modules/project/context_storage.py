@@ -6,7 +6,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import yaml
-from storage.api import OpenVikingNotReady
 from storage.model import validate_scope_value
 
 from oc_app.platform.context_storage import ContextTree
@@ -65,7 +64,7 @@ class ProjectContextStorage:
             if self._require_content_ready is not None:
                 self._require_content_ready()
             else:
-                raise OpenVikingNotReady("Project content requires the OpenViking provider")
+                raise RuntimeError("Project content storage is not ready")
         return principal
 
     def list(self, slug: str, path: str = "", *, limit: int = 200) -> dict:
@@ -175,10 +174,10 @@ class ProjectContextStorage:
                     + str(target["relative_path"])
                 )
         if self._context_factory is None:
-            raise OpenVikingNotReady("Project content requires the OpenViking provider")
+            raise RuntimeError("Project content storage is not ready")
         tree = self._context_factory(principal, slug, collection)
         if tree is None:
-            raise OpenVikingNotReady("remote content route is unavailable; local backend is retired")
+            raise RuntimeError("Project content route is unavailable")
         return tree, tail if separator else ""
 
     def _genre_policy(self, slug: str, genre: str):

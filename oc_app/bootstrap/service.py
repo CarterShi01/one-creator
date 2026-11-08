@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import os
 from typing import Any
 
 from contexture.server import ContextureOptions, compile_application
@@ -11,7 +12,7 @@ from oc_app.hosts.service.application import ServiceHost, transport_security
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api import build_http_api
 from oc_app.platform.http import BearerAuthenticator
-from storage import OpenVikingConfig, OpenVikingStore
+from storage import content_store_from_env
 
 from .application import app as oc_application
 
@@ -64,11 +65,12 @@ def build_service_host(
         or not callable(getattr(reconciliation_versions, "hold", None))
     ):
         raise ValueError("Managed Reconciliation requires trusted version capture and async fence")
-    config = OpenVikingConfig.from_env()
-    content_store = OpenVikingStore(config)
     from .runtime import OcApplicationRuntime
     from .storage import configure_storage
     catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
+    content_environment = dict(os.environ)
+    content_environment.setdefault("OC_STORAGE_ROOT", str(catalog.instance_root))
+    content_store = content_store_from_env(content_environment)
 
     class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):

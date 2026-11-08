@@ -55,7 +55,7 @@ test("configured acquisition must bind the exact bootstrap and public verificati
         })), {}, {}, {},
       ] },
       images: { ok: true, access: "anonymous-exact-digest", image_count: 6,
-        images: ["installer", "edge", "panel", "oc-app", "kanboard", "openviking"].map((name) => ({ name })) },
+        images: ["installer", "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres", "work-automation"].map((name) => ({ name })) },
     };
     await writeFile(join(directory, "verification.json"), JSON.stringify(proof));
     assert.deepEqual((await loadServerEntry(directory)).catalog, catalog);

@@ -90,7 +90,7 @@ stores:
     scope: project
     path: durable/git/projects/{project}/memory
     backend: {kind: filesystem, format: markdown-tree, versioning: git}
-    # Retained read-only migration source; runtime bodies live in OpenViking.
+    # Retained read-only migration source; runtime bodies live in the selected content store.
     custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
   - id: goal.context
@@ -177,22 +177,6 @@ stores:
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
     custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: provider.openviking.home
-    authority: provider-openviking
-    scope: provider
-    path: providers/openviking/home
-    backend: {kind: filesystem, format: provider-native, versioning: provider}
-    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: contains-secrets}
-    recovery: {strategy: provider-policy}
-    provider: openviking
-  - id: provider.openviking.coordination
-    authority: storage
-    scope: provider
-    path: providers/openviking/coordination
-    backend: {kind: filesystem, format: arbitrary-files, versioning: none}
-    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: exclude}
-    recovery: {strategy: provider-policy}
-    provider: openviking
   - id: provider.skillopt-sleep.home
     authority: provider-skillopt-sleep
     scope: provider

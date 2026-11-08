@@ -7,15 +7,18 @@ from pathlib import Path
 import sys
 import tempfile
 from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 from hands.control.domain import RuntimeProviderUnavailable
+from hands.providers.omnigent import provider
 from hands.providers.omnigent.provider import _token_from_environment
 
 
 def check() -> None:
     original = {key: os.environ.get(key) for key in (
         "OC_OMNIGENT_API_TOKEN", "OC_OMNIGENT_API_TOKEN_FILE",
-        "OC_OMNIGENT_AUTH_FILE",
+        "OC_OMNIGENT_AUTH_FILE", "OC_OMNIGENT_MACHINE_CLIENT_ID",
+        "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
     )}
     prior_module = sys.modules.get("omnigent")
     with tempfile.TemporaryDirectory(prefix="oc-omnigent-auth-") as directory:
@@ -37,6 +40,8 @@ def check() -> None:
         try:
             os.environ.pop("OC_OMNIGENT_API_TOKEN", None)
             os.environ.pop("OC_OMNIGENT_API_TOKEN_FILE", None)
+            os.environ.pop("OC_OMNIGENT_MACHINE_CLIENT_ID", None)
+            os.environ.pop("OC_OMNIGENT_MACHINE_CLIENT_SECRET", None)
             os.environ["OC_OMNIGENT_AUTH_FILE"] = str(auth_file)
             assert _token_from_environment("https://runtime.example.test") == "scoped-token"
             assert fake._token_file_path() == auth_file.resolve()
@@ -57,6 +62,44 @@ def check() -> None:
                 assert "only one" in str(error)
             else:
                 raise AssertionError("multiple Omnigent credential sources were accepted")
+
+            os.environ.pop("OC_OMNIGENT_API_TOKEN", None)
+            os.environ.pop("OC_OMNIGENT_AUTH_FILE", None)
+            os.environ["OC_OMNIGENT_MACHINE_CLIENT_ID"] = "contextoctopus-runtime"
+            os.environ["OC_OMNIGENT_MACHINE_CLIENT_SECRET"] = "machine-secret"
+            provider._MACHINE_TOKEN_CACHE.clear()
+
+            class _Response:
+                status = 200
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    return None
+
+                def read(self, _limit):
+                    return b'{"access_token":"scoped-machine-token","expires_in":900}'
+
+            requests = []
+
+            def _open(request, timeout):
+                requests.append((request, timeout))
+                return _Response()
+
+            with patch.object(provider, "urlopen", _open):
+                assert _token_from_environment(
+                    "http://omnigent-server:8000"
+                ) == "scoped-machine-token"
+                # The second read is served from the bounded in-process cache.
+                assert _token_from_environment(
+                    "http://omnigent-server:8000"
+                ) == "scoped-machine-token"
+            assert len(requests) == 1
+            request, timeout = requests[0]
+            assert request.full_url == "http://omnigent-server:8000/oauth/token"
+            assert timeout == 5.0
+            assert b"machine-secret" in request.data
         finally:
             if prior_module is None:
                 sys.modules.pop("omnigent", None)

@@ -1,15 +1,12 @@
-"""Build one minimal private Instance config without sending model secrets Home."""
+"""Build one minimal private Instance config from placement and public Home data."""
 
 from __future__ import annotations
 
 import base64
-import getpass
 import hashlib
 import ipaddress
 import json
-import os
 import re
-import stat
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,15 +16,10 @@ from urllib.parse import urlsplit
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from deployment.personal_first_run import (
-    validate_handoff_public_key,
-    validate_model_endpoint,
-)
+from deployment.personal_first_run import validate_handoff_public_key
 
-MODEL_PROVIDER_SCHEMA = "contextoctopus.model-provider/1"
 HANDOFF_KEYS_SCHEMA = "contextoctopus.identity-handoff-keys/1"
 ONBOARDING_SCHEMA = "contextoctopus.personal-onboarding/1"
-_MAX_PRIVATE_BYTES = 64 * 1024
 _MAX_HOME_BYTES = 32 * 1024
 _KEY_ID = re.compile(r"[a-f0-9]{16,64}")
 
@@ -128,78 +120,14 @@ def _private_origin(target: str, value: str | None) -> tuple[str, str, str]:
     return f"https://{parsed.netloc}", parsed.netloc, "1"
 
 
-def load_model_provider(path: Path) -> dict[str, str]:
-    """Read one owner-only model input file; never accept keys on argv."""
-    if not path.is_absolute():
-        raise OnboardingError("model provider file must be absolute")
-    try:
-        info = path.lstat()
-        if not (
-            stat.S_ISREG(info.st_mode)
-            and info.st_uid == os.geteuid()
-            and info.st_nlink == 1
-            and stat.S_IMODE(info.st_mode) == 0o600
-            and info.st_size <= _MAX_PRIVATE_BYTES
-        ):
-            raise OnboardingError("model provider file must be owner-only")
-        document = json.loads(path.read_bytes())
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise OnboardingError("model provider file is unreadable") from error
-    required = {"schema", "provider", "endpoint", "api_key", "model", "dimension"}
-    if not isinstance(document, dict) or set(document) != required:
-        raise OnboardingError("model provider file has invalid fields")
-    if document.get("schema") != MODEL_PROVIDER_SCHEMA or document.get("provider") != "openai-compatible":
-        raise OnboardingError("model provider type is unsupported")
-    return model_provider_from_values(
-        endpoint=document.get("endpoint"),
-        api_key=document.get("api_key"),
-        model=document.get("model"),
-        dimension=document.get("dimension"),
-    )
-
-
-def model_provider_from_values(
-    *,
-    endpoint: Any,
-    api_key: Any,
-    model: Any,
-    dimension: Any,
-) -> dict[str, str]:
-    """Validate model values collected by a local file, terminal, or loopback UI."""
-    try:
-        validated_endpoint = validate_model_endpoint(endpoint)
-    except RuntimeError as error:
-        raise OnboardingError("model provider endpoint is invalid") from error
-    validated_api_key = _safe_text(api_key, "model API key", maximum=4096)
-    validated_model = _safe_text(model, "embedding model", maximum=256)
-    if isinstance(dimension, str) and dimension.isascii() and dimension.isdecimal():
-        dimension = int(dimension)
-    if type(dimension) is not int or not 1 <= dimension <= 65536:
-        raise OnboardingError("embedding dimension is invalid")
-    return {
-        "endpoint": validated_endpoint,
-        "api_key": validated_api_key,
-        "model": validated_model,
-        "dimension": str(dimension),
-    }
-
-
-def prompt_model_provider(
-    *,
-    input_fn=input,
-    secret_fn=getpass.getpass,
-) -> dict[str, str]:
-    """Collect four local values; the secret prompt never echoes or enters argv."""
-    endpoint = input_fn("Embedding API endpoint: ").strip()
-    model = input_fn("Embedding model: ").strip()
-    dimension = input_fn("Embedding dimension: ").strip()
-    api_key = secret_fn("Embedding API key (input hidden): ").strip()
-    return model_provider_from_values(
-        endpoint=endpoint,
-        api_key=api_key,
-        model=model,
-        dimension=dimension,
-    )
+def _workbench_origin(target: str, private_origin: str) -> str:
+    """Derive the internal engine origin without another novice prompt."""
+    if target == "local":
+        return "http://127.0.0.1:6767"
+    parsed = urlsplit(private_origin)
+    hostname = parsed.hostname or ""
+    port = "" if parsed.port is None else f":{parsed.port}"
+    return f"https://workbench.{hostname}{port}"
 
 
 def prompt_private_public_origin(
@@ -290,36 +218,23 @@ def build_personal_user_environment(
     target: str,
     official_home: str,
     private_public_origin: str | None,
-    model_provider: dict[str, str],
     handoff_public_key_base64: str,
 ) -> dict[str, str]:
-    """Derive every non-model field locally from placement and public Home data."""
+    """Derive the complete base-product input without provider prompts."""
     origin = _official_origin(official_home)
     private_origin, allowed_hosts, cookie_secure = _private_origin(
         target,
         private_public_origin,
     )
-    expected_model = {"endpoint", "api_key", "model", "dimension"}
-    if (
-        set(model_provider) != expected_model
-        or any(not isinstance(model_provider[name], str) for name in expected_model)
-        or not model_provider["dimension"].isascii()
-        or not model_provider["dimension"].isdecimal()
-    ):
-        raise OnboardingError("model provider input is incomplete")
     environment = {
         "OC_APP_ALLOWED_HOSTS": allowed_hosts,
         "OC_COOKIE_SECURE": cookie_secure,
-        "OC_EMBEDDING_API_BASE": model_provider["endpoint"],
-        "OC_EMBEDDING_API_KEY": model_provider["api_key"],
-        "OC_EMBEDDING_DIMENSION": model_provider["dimension"],
-        "OC_EMBEDDING_MODEL": model_provider["model"],
         "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64": handoff_public_key_base64,
+        "OC_OMNIGENT_PUBLIC_ORIGIN": _workbench_origin(target, private_origin),
         "OC_OFFICIAL_HOME_ORIGIN": origin,
         "OC_PRIVATE_PUBLIC_ORIGIN": private_origin,
     }
     try:
-        validate_model_endpoint(environment["OC_EMBEDDING_API_BASE"])
         validate_handoff_public_key(environment)
     except RuntimeError as error:
         raise OnboardingError("local onboarding input is invalid") from error
@@ -338,9 +253,11 @@ def onboarding_summary(
         "target": target,
         "official_home": environment["OC_OFFICIAL_HOME_ORIGIN"],
         "private_origin": environment["OC_PRIVATE_PUBLIC_ORIGIN"],
-        "model_endpoint": environment["OC_EMBEDDING_API_BASE"],
-        "model": environment["OC_EMBEDDING_MODEL"],
-        "dimension": int(environment["OC_EMBEDDING_DIMENSION"]),
+        "content_provider": "local",
+        "model_configured": False,
+        "model_endpoint": None,
+        "model": None,
+        "dimension": None,
         "model_key_disclosed": False,
         "official_home_received_model_key": False,
     }

@@ -18,7 +18,7 @@ from deployment.product_sources import (
 
 
 def ignored(name: str) -> bool:
-    return any(p in {".git", "node_modules", "__pycache__", ".venv", "dist", "output"}
+    return any(p in {".git", ".gen", "node_modules", "__pycache__", ".venv", "dist", "output"}
                for p in Path(name).parts)
 
 

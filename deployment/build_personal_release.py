@@ -22,7 +22,10 @@ from deployment.timestamps import validate_utc_timestamp
 BUILD_RESULT_SCHEMA = "contextoctopus.personal-release-build/1"
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 _REFERENCE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
-_IMAGE_NAMES = ("edge", "panel", "oc-app", "kanboard", "openviking")
+_IMAGE_NAMES = (
+    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "work-automation",
+)
 
 
 class PersonalReleaseBuildError(RuntimeError):
@@ -98,7 +101,7 @@ def build_personal_release(
             }],
             "recovery": {
                 "complete": True,
-                "owners": ["oc-owned", "kanboard-owned", "openviking-content"],
+                "owners": ["personal-instance"],
                 "last_tested_at": recovery_tested_at,
             },
         }

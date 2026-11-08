@@ -88,21 +88,12 @@ from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_restore, plan_
 from deployment.model import DOCTOR_SCHEMA, PLAN_SCHEMA, build_plan
 from deployment.onboarding import (
     HANDOFF_KEYS_SCHEMA,
-    MODEL_PROVIDER_SCHEMA,
     ONBOARDING_SCHEMA,
     OnboardingError,
     build_personal_user_environment,
     discover_handoff_public_key,
-    load_model_provider,
     onboarding_summary,
-    prompt_model_provider,
     prompt_private_public_origin,
-)
-from deployment.openviking_bootstrap import (
-    OPENVIKING_CLIENT_FILE,
-    OpenVikingBootstrapError,
-    load_openviking_client,
-    provision_openviking,
 )
 from deployment.owner import (
     OWNER_IDENTITY_PLAN_SCHEMA,
@@ -124,7 +115,6 @@ from deployment.pairing import (
     refresh_activation,
 )
 from deployment.personal_first_run import (
-    OPENVIKING_CONFIG_FILE,
     PERSONAL_SECRET_FILE,
     PersonalPreparationError,
     load_personal_runtime_environment,
@@ -167,12 +157,6 @@ from deployment.recovery import (
     validate_recovery_bindings,
 )
 from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
-from deployment.restore import (
-    RESTORE_RECEIPT_SCHEMA,
-    RestoreError,
-    execute_restore,
-    restore_plan,
-)
 from deployment.rollback import (
     ROLLBACK_RECEIPT_SCHEMA,
     RollbackError,
@@ -280,14 +264,16 @@ def _release(
             {"name": "panel", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64},
             {"name": "oc-app", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64},
             {"name": "kanboard", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "d" * 64},
-            {"name": "openviking", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "e" * 64},
+            {"name": "omnigent", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "e" * 64},
+            {"name": "postgres", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@sha256:" + "f" * 64},
+            {"name": "work-automation", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/work-automation@sha256:" + "1" * 64},
         ],
         "probes": [{
             "id": "app-ready", "url": "http://127.0.0.1:8787/health/ready", "statuses": [200],
         }],
         "recovery": {
             "complete": True,
-            "owners": ["oc-owned", "openviking-content"],
+            "owners": ["oc-owned", "kanboard-owned"],
             "last_tested_at": "2026-10-29T09:00:00Z",
         },
     }
@@ -322,8 +308,16 @@ def _personal_release(root: Path) -> Path:
             "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
         },
         {
-            "name": "openviking",
-            "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
+            "name": "omnigent",
+            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "e" * 64,
+        },
+        {
+            "name": "postgres",
+            "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/postgres@sha256:" + "f" * 64,
+        },
+        {
+            "name": "work-automation",
+            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/work-automation@sha256:" + "1" * 64,
         },
     ]
     manifest = {
@@ -344,7 +338,7 @@ def _personal_release(root: Path) -> Path:
         }],
         "recovery": {
             "complete": True,
-            "owners": ["oc-owned", "kanboard-owned", "openviking-content"],
+            "owners": ["personal-instance"],
             "last_tested_at": "2026-10-29T09:00:00Z",
         },
     }
@@ -404,10 +398,11 @@ def main() -> int:
     assert image_contract["ok"] is True
     assert image_contract["runtime_profile"] == "personal"
     assert image_contract["runtime_services"] == [
-        "edge", "kanboard", "oc-app", "openviking", "panel",
+        "edge", "kanboard", "oc-app", "omnigent-postgres", "omnigent-server",
+        "panel", "prefect-postgres", "prefect-server", "work-automation",
     ]
     assert image_contract["optional_provider_packages"] == []
-    assert image_contract["user_setup_field_count"] == 9
+    assert image_contract["user_setup_field_count"] == 6
     assert image_contract["dependency_count"] >= len(
         image_contract["direct_dependencies"],
     )
@@ -424,10 +419,6 @@ def main() -> int:
         personal_input = {
             "OC_APP_ALLOWED_HOSTS": "127.0.0.1:8787,localhost:8787",
             "OC_COOKIE_SECURE": "0",
-            "OC_EMBEDDING_API_BASE": "https://models.example.com/v1",
-            "OC_EMBEDDING_API_KEY": "fixture-embedding-credential",
-            "OC_EMBEDDING_DIMENSION": "1024",
-            "OC_EMBEDDING_MODEL": "fixture-embedding-model",
             "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64": base64.b64encode(
                 Ed25519PrivateKey.generate().public_key().public_bytes(
                     serialization.Encoding.PEM,
@@ -435,6 +426,7 @@ def main() -> int:
                 ),
             ).decode(),
             "OC_OFFICIAL_HOME_ORIGIN": "https://contextoctopus.example",
+            "OC_OMNIGENT_PUBLIC_ORIGIN": "http://127.0.0.1:6767",
             "OC_PRIVATE_PUBLIC_ORIGIN": "http://127.0.0.1:8787",
         }
         prepared = prepare_personal_runtime(
@@ -446,130 +438,40 @@ def main() -> int:
             "schema": "contextoctopus.personal-preparation/1",
             "prepared": True,
             "secrets_created": True,
-            "openviking_config_created": True,
-            "directory_count": 7,
+            "content_provider": "local",
+            "local_content_initialized": True,
+            "directory_count": 11,
         }
         generated = load_personal_secrets(prepared_root)
         assert set(generated) == {
             "OC_ACCOUNT_SESSION_SECRET",
             "OC_IDENTITY_ASSERTION_SECRET",
             "OC_KANBOARD_API_TOKEN",
-            "OC_OPENVIKING_ACCOUNT_SEED",
-            "OC_OPENVIKING_ROOT_API_KEY",
+            "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
+            "OC_OMNIGENT_OIDC_CLIENT_SECRET",
+            "OC_OMNIGENT_OIDC_COOKIE_SECRET",
+            "OC_OMNIGENT_POSTGRES_PASSWORD",
+            "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
+            "OC_PREFECT_POSTGRES_PASSWORD",
         }
         assert all(len(value) >= 48 for value in generated.values())
         assert (prepared_root / "config" / PERSONAL_SECRET_FILE).stat().st_mode & 0o777 == 0o600
-        openviking = json.loads(
-            (prepared_root / "config" / OPENVIKING_CONFIG_FILE).read_text(encoding="utf-8"),
-        )
-        assert openviking["server"]["root_api_key"] == generated["OC_OPENVIKING_ROOT_API_KEY"]
-        assert openviking["embedding"]["dense"]["dimension"] == 1024
-        assert "vlm" not in openviking
+        assert (prepared_root / "data/oc/content").is_dir()
         repeated = prepare_personal_runtime(prepared_root, personal_input, apply=True)
         assert repeated["secrets_created"] is False
-        assert repeated["openviking_config_created"] is False
+        assert repeated["content_provider"] == "local"
+        assert repeated["local_content_initialized"] is True
         assert load_personal_secrets(prepared_root) == generated
-        pending_runtime = load_personal_runtime_environment(
-            prepared_root,
-            allow_unprovisioned=True,
-        )
-        assert pending_runtime["OC_OPENVIKING_API_KEY"] == "bootstrap-pending"
-        assert not set(pending_runtime) & {
-            "OC_OPENVIKING_ACCOUNT_SEED",
-            "OC_OPENVIKING_ROOT_API_KEY",
+        assert set(load_personal_runtime_environment(prepared_root)) == {
+            "OC_ACCOUNT_SESSION_SECRET", "OC_IDENTITY_ASSERTION_SECRET",
+            "OC_KANBOARD_API_TOKEN", "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
+            "OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH",
+            "OC_OMNIGENT_OIDC_CLIENT_SECRET", "OC_OMNIGENT_OIDC_COOKIE_SECRET",
+            "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
+            "OC_PREFECT_POSTGRES_PASSWORD",
         }
-        client_state = prepared_root / "config" / OPENVIKING_CLIENT_FILE
-        client_state.write_text("{}\n", encoding="utf-8")
-        client_state.chmod(0o600)
-        try:
-            load_personal_runtime_environment(
-                prepared_root,
-                allow_unprovisioned=True,
-            )
-        except PersonalPreparationError:
-            pass
-        else:
-            raise AssertionError("invalid existing OpenViking client state was ignored")
-        client_state.unlink()
-        user_key = "u" * 64
-        with mock.patch(
-            "deployment.openviking_bootstrap._post",
-            return_value=(200, {"status": "ok", "result": {"user_key": user_key}}),
-        ) as create_account:
-            account = provision_openviking(
-                prepared_root,
-                "http://172.30.0.3:1933",
-                apply=True,
-            )
-        assert account["operation"] == "created"
-        assert account["credential_disclosed"] is False
-        assert user_key not in json.dumps(account)
-        assert load_openviking_client(prepared_root) == user_key
-        assert load_personal_runtime_environment(prepared_root)["OC_OPENVIKING_API_KEY"] == user_key
-        assert (prepared_root / "config" / OPENVIKING_CLIENT_FILE).stat().st_mode & 0o777 == 0o600
-        assert create_account.call_args.args[1] == "/api/v1/admin/accounts"
-        rotated_key = "r" * 64
-        with mock.patch(
-            "deployment.openviking_bootstrap._post",
-            side_effect=(
-                (409, {"status": "error"}),
-                (200, {"status": "ok", "result": {"user_key": rotated_key}}),
-            ),
-        ) as rotate_account:
-            rotated = provision_openviking(
-                prepared_root,
-                "http://172.30.0.3:1933/",
-                apply=True,
-            )
-        assert rotated["operation"] == "rotated"
-        assert load_openviking_client(prepared_root) == rotated_key
-        assert rotate_account.call_args_list[1].args[1].endswith(
-            "/users/contextoctopus/key",
-        )
-        try:
-            provision_openviking(
-                prepared_root,
-                "https://172.30.0.3:1933",
-                apply=True,
-            )
-        except OpenVikingBootstrapError:
-            pass
-        else:
-            raise AssertionError("unsafe OpenViking bootstrap endpoint was accepted")
-        for unsafe_endpoint in (
-            "http://models.example.com/v1",
-            "https://credential@models.example.com/v1",
-        ):
-            conflicting = dict(personal_input, OC_EMBEDDING_API_BASE=unsafe_endpoint)
-            try:
-                prepare_personal_runtime(prepared_root, conflicting, apply=True)
-            except PersonalPreparationError:
-                pass
-            else:
-                raise AssertionError("unsafe embedding endpoint was accepted")
 
-        model_path = root / "model-provider.json"
         model_key = "fixture-model-key-never-sent-home"
-        model_path.write_text(json.dumps({
-            "schema": MODEL_PROVIDER_SCHEMA,
-            "provider": "openai-compatible",
-            "endpoint": "https://models.example.com/v1",
-            "api_key": model_key,
-            "model": "fixture-embedding-model",
-            "dimension": 1024,
-        }), encoding="utf-8")
-        model_path.chmod(0o600)
-        model_provider = load_model_provider(model_path)
-        prompts = iter((
-            "https://models.example.com/v1",
-            "fixture-embedding-model",
-            "1024",
-        ))
-        prompted_provider = prompt_model_provider(
-            input_fn=lambda label: next(prompts),
-            secret_fn=lambda label: model_key,
-        )
-        assert prompted_provider == model_provider
         assert prompt_private_public_origin("local", input_fn=lambda label: "unused") is None
         assert prompt_private_public_origin(
             "existing-server",
@@ -626,21 +528,21 @@ def main() -> int:
             target="local",
             official_home="https://contextoctopus.example",
             private_public_origin=None,
-            model_provider=model_provider,
             handoff_public_key_base64=discovered_key,
         )
         assert onboarding_environment["OC_PRIVATE_PUBLIC_ORIGIN"] == "http://127.0.0.1:8787"
         assert onboarding_environment["OC_COOKIE_SECURE"] == "0"
-        assert onboarding_environment["OC_EMBEDDING_API_KEY"] == model_key
+        assert onboarding_environment["OC_OMNIGENT_PUBLIC_ORIGIN"] == "http://127.0.0.1:6767"
+        assert "OC_EMBEDDING_API_KEY" not in onboarding_environment
         remote_environment = build_personal_user_environment(
             target="existing-server",
             official_home="https://contextoctopus.example",
             private_public_origin="https://brain.example.com",
-            model_provider=model_provider,
             handoff_public_key_base64=discovered_key,
         )
         assert remote_environment["OC_COOKIE_SECURE"] == "1"
         assert remote_environment["OC_APP_ALLOWED_HOSTS"] == "brain.example.com"
+        assert remote_environment["OC_OMNIGENT_PUBLIC_ORIGIN"] == "https://workbench.brain.example.com"
         onboarding_evidence = onboarding_summary(
             target="local",
             environment=onboarding_environment,
@@ -653,7 +555,6 @@ def main() -> int:
                 target="existing-server",
                 official_home="https://contextoctopus.example",
                 private_public_origin="http://brain.example.com",
-                model_provider=model_provider,
                 handoff_public_key_base64=discovered_key,
             )
         except OnboardingError:
@@ -669,14 +570,6 @@ def main() -> int:
             pass
         else:
             raise AssertionError("numeric official Home origin was accepted")
-        model_path.chmod(0o644)
-        try:
-            load_model_provider(model_path)
-        except OnboardingError:
-            pass
-        else:
-            raise AssertionError("non-private model provider file was accepted")
-        model_path.chmod(0o600)
         assert validate_utc_timestamp(
             "2026-10-29T10:00:00.123456Z", "test_time",
         ).endswith("Z")
@@ -719,8 +612,10 @@ def main() -> int:
         assert runtime_selection["schema"] == RUNTIME_SELECTION_SCHEMA
         assert runtime_selection["status"] == "blocked"
         assert {row["id"] for row in runtime_selection["required"]} == {
-            "oc-app", "cockpit", "kanboard", "openviking", "distribution-handoff",
+            "oc-app", "cockpit", "kanboard", "omnigent",
+            "prefect-automation", "distribution-handoff",
         }
+        assert "openviking-vector-content" in runtime_selection["deferred_optional"]
         runtime_release_gate = runtime_gate(ROOT)
         assert runtime_release_gate["release_allowed"] is False
         assert "personal-dependency-lock" not in runtime_release_gate["blockers"]
@@ -734,7 +629,7 @@ def main() -> int:
         assert runtime_selection["required"][0]["source"] == (
             "deployment/personal/oc-app.Dockerfile"
         )
-        assert "omnigent-server" in runtime_release_gate["deferred_optional"]
+        assert "omnigent" not in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
         forbidden_runtime_root = root / "forbidden-runtime-selection"
         (forbidden_runtime_root / "deployment").mkdir(parents=True)
@@ -1257,7 +1152,7 @@ def main() -> int:
         assert inspection["installable"] is False
         assert inspection["blockers"] == ["signature-not-verified"]
         assert release_v1.release_id.startswith("1.1.0-")
-        assert release_v1.recovery_owners == ("oc-owned", "openviking-content")
+        assert release_v1.recovery_owners == ("oc-owned", "kanboard-owned")
         missing_signature = verify_release_signature(release_v1)
         assert missing_signature == {
             "schema": SIGNATURE_SCHEMA,
@@ -1435,7 +1330,7 @@ def main() -> int:
         bindings = validate_recovery_bindings(ROOT)
         assert bindings["ok"] is True
         assert set(bindings["checks"]) == {
-            "kanboard-owned", "notebook-dr", "oc-owned", "openviking-content",
+            "kanboard-owned", "notebook-dr", "oc-owned",
         }
         recovery_plan = plan_backup(release_v1, root / "private-recovery.json")
         assert recovery_plan["schema"] == RECOVERY_PLAN_SCHEMA
@@ -1443,7 +1338,7 @@ def main() -> int:
         assert recovery_plan["automatic_resume"] is False
         assert recovery_plan["complete_instance_checkpoint"] is False
         assert [job["id"] for job in recovery_plan["jobs"]] == [
-            "oc-owned", "openviking-content",
+            "oc-owned", "kanboard-owned",
         ]
         capture_receipt, verification_receipts = _recovery_receipts(release_v1)
         backup_evidence = build_backup_evidence(
@@ -1457,7 +1352,7 @@ def main() -> int:
         assert backup_evidence["schema"] == BACKUP_EVIDENCE_SCHEMA
         assert backup_evidence["release_id"] == release_v1.release_id
         assert [row["owner"] for row in backup_evidence["owners"]] == [
-            "oc-owned", "openviking-content",
+            "oc-owned", "kanboard-owned",
         ]
         assert validate_backup_evidence(release_v1, backup_evidence) == backup_evidence
         wrong_release_evidence = {**backup_evidence, "release_id": release_v2.release_id}
@@ -1510,25 +1405,11 @@ def main() -> int:
         )
         assert restore_argv[-2:] == ("--apply", "--approved-window")
         assert "--source-stopped" not in restore_argv
-        relocation_argv = recovery_command(
-            "restore",
-            config=root / "private-recovery.json",
-            jobs=("openviking-content",),
-            run_id="retained-run-id",
-            target=root / "isolated-openviking-restore",
-            restore_destination=root / "private-destination.json",
-            destination_approval="f" * 64,
-            python=Path("/usr/bin/python3"),
-        )
-        assert relocation_argv[-4:] == (
-            "--restore-destination", str(root / "private-destination.json"),
-            "--approve-destination", "f" * 64,
-        )
         try:
             recovery_command(
                 "restore",
                 config=root / "private-recovery.json",
-                jobs=("oc-owned", "openviking-content"),
+                jobs=("oc-owned", "kanboard-owned"),
                 run_id="retained-run-id",
                 target=root / "isolated-restore",
                 python=Path("/usr/bin/python3"),
@@ -1928,6 +1809,9 @@ def main() -> int:
                         **({"ports": [{
                             "host_ip": "127.0.0.1", "published": "8787", "target": 8787,
                         }]} if image["name"] == "edge" else {}),
+                        **({"ports": [{
+                            "host_ip": "127.0.0.1", "published": "6767", "target": 8000,
+                        }]} if image["name"] == "omnigent" else {}),
                     }
                     for image in release_v1.images
                 },
@@ -2000,7 +1884,7 @@ def main() -> int:
             assert "literal$$token" in runtime_environment
             assert str(local.instance_root / "data") in runtime_environment
             assert 'OC_PLAN_ENFORCED="1"' in runtime_environment
-            assert 'OC_PLAN_AUTO_REFRESH="1"' in runtime_environment
+            assert "OC_PLAN_AUTO_REFRESH" not in runtime_environment
             flattened_commands = [call[0] for call in install_calls]
             assert any("pull" in command for command in flattened_commands)
             assert any("up" in command for command in flattened_commands)
@@ -2035,7 +1919,7 @@ def main() -> int:
             assert built_release["schema"] == BUILD_RESULT_SCHEMA
             assert built_release["ok"] is True
             assert built_release["signed"] is False
-            assert built_release["image_count"] == 5
+            assert built_release["image_count"] == 7
             assembled_release = load_release(built_release_root)
             assert assembled_release.version == "2.1.0"
             assert {row["name"] for row in assembled_release.images} == set(personal_images)
@@ -2130,6 +2014,13 @@ def main() -> int:
                                 "target": 8080,
                             }],
                         } if name == "edge" else {}),
+                        **({
+                            "ports": [{
+                                "host_ip": "127.0.0.1",
+                                "published": "6767",
+                                "target": 8000,
+                            }],
+                        } if name == "omnigent" else {}),
                     }
                     for name in personal_images
                 },
@@ -2165,26 +2056,10 @@ def main() -> int:
                 raise AssertionError("non-decimal Compose tmpfs size was accepted")
             personal_calls = []
 
-            def provision_fixture_account(instance_root: Path, marker: str) -> None:
-                with mock.patch(
-                    "deployment.openviking_bootstrap._post",
-                    return_value=(
-                        200,
-                        {"status": "ok", "result": {"user_key": marker * 64}},
-                    ),
-                ):
-                    provision_openviking(
-                        instance_root,
-                        "http://172.30.0.3:1933",
-                        apply=True,
-                    )
-
             def personal_runner(command, cwd):
                 personal_calls.append((tuple(command), cwd))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(personal_model))
-                if "deployment.openviking_bootstrap" in command:
-                    provision_fixture_account(personal_placement.instance_root, "p")
                 return _done(command)
 
             personal_receipt = execute_install(
@@ -2206,9 +2081,6 @@ def main() -> int:
                     {"id": "sql-schema", "ok": True},
                     {"id": "sql-activation", "ok": True},
                     {"id": "sql-owners", "ok": True},
-                    {"id": "content-provider", "ok": True},
-                    {"id": "content-account", "ok": True},
-                    {"id": "content-binding", "ok": True},
                 ],
             }
             personal_receipt_json = json.dumps(personal_receipt)
@@ -2229,26 +2101,18 @@ def main() -> int:
                 index for index, command in enumerate(personal_commands)
                 if "deployment.personal_owner_bootstrap" in command
             )
-            provider_index = next(
-                index for index, command in enumerate(personal_commands)
-                if command[-1:] == ("openviking",) and "up" in command
+            assert schema_index < activation_index < owners_index
+            assert not any(
+                "openviking" in " ".join(command).lower()
+                for command in personal_commands
             )
-            account_index = next(
-                index for index, command in enumerate(personal_commands)
-                if "deployment.openviking_bootstrap" in command
-            )
-            binding_index = next(
-                index for index, command in enumerate(personal_commands)
-                if "storage.providers.openviking.operations" in command
-            )
-            assert schema_index < activation_index < owners_index < provider_index < account_index < binding_index
             personal_runtime = (
                 personal_placement.instance_root / "config/runtime.env"
             ).read_text(encoding="utf-8")
             assert personal_images["edge"] in personal_runtime
             assert personal_images["panel"] in personal_runtime
             assert personal_images["oc-app"] in personal_runtime
-            assert "OC_OPENVIKING_API_KEY" in personal_runtime
+            assert "OPENVIKING" not in personal_runtime
             personal_canonical = json.loads(
                 (personal_placement.instance_root / "config/instance.json").read_text(encoding="utf-8"),
             )
@@ -2262,16 +2126,14 @@ def main() -> int:
                 "instance_root": str(retry_placement.instance_root),
             }
             retry_calls = []
-            fail_binding = [True]
+            fail_owners = [True]
 
             def retry_runner(command, cwd):
                 retry_calls.append((tuple(command), cwd))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(personal_model))
-                if "deployment.openviking_bootstrap" in command:
-                    provision_fixture_account(retry_placement.instance_root, "q")
-                if "storage.providers.openviking.operations" in command and fail_binding[0]:
-                    fail_binding[0] = False
+                if "deployment.personal_owner_bootstrap" in command and fail_owners[0]:
+                    fail_owners[0] = False
                     return _done(command, returncode=2)
                 return _done(command)
 
@@ -2290,9 +2152,9 @@ def main() -> int:
                     apply=True,
                 )
             except InstallError as error:
-                assert str(error) == "personal-content-binding-failed"
+                assert str(error) == "personal-sql-owners-failed"
             else:
-                raise AssertionError("failed Personal content binding committed an install")
+                raise AssertionError("failed Personal owner bootstrap committed an install")
             retry_secrets = load_personal_secrets(retry_placement.instance_root)
             assert any(command[-1:] == ("down",) for command, _ in retry_calls)
             assert not (retry_placement.instance_root / "releases/current").exists()
@@ -2389,9 +2251,8 @@ def main() -> int:
             )
             assert resumed["state"] == "resumed"
             assert any(
-                command[-8:] == (
-                    "stop", "--timeout", "60", "edge", "panel", "oc-app", "kanboard",
-                    "openviking",
+                command[-(3 + len(PERSONAL_SERVICES)):] == (
+                    "stop", "--timeout", "60", *PERSONAL_SERVICES,
                 )
                 for command, _ in maintenance_calls
             )
@@ -2418,7 +2279,7 @@ def main() -> int:
                         {
                             "Service": service,
                             "State": "exited",
-                            "ExitCode": 137 if service == "openviking" else 0,
+                            "ExitCode": 137 if service == "oc-app" else 0,
                         }
                         for service in PERSONAL_SERVICES
                     ]))
@@ -2625,7 +2486,7 @@ def main() -> int:
 
             def failed_recovery_runner(command, cwd):
                 result = recovery_runner(command, cwd)
-                if command[3] == "verify" and command[command.index("--job") + 1] == "openviking-content":
+                if command[3] == "verify" and command[command.index("--job") + 1] == "kanboard-owned":
                     return _done(command, returncode=1)
                 return result
 
@@ -2683,83 +2544,6 @@ def main() -> int:
             assert partial_receipt["failure"] == "writers-pause-failed"
             assert partial_receipt["writers"] == "resumed"
 
-            def restore_runner(command, cwd):
-                assert cwd == ROOT
-                owner = command[command.index("--job") + 1]
-                target = Path(command[command.index("--target") + 1])
-                target.mkdir(mode=0o700)
-                source = verification_by_owner[owner]
-                document = {
-                    **source,
-                    "run_id": ("9" if owner == "oc-owned" else "a") * 32,
-                    "action": "restore",
-                    "jobs": [{
-                        **source["jobs"][0],
-                        "restored": True,
-                        "verification_level": "isolated-owner-restore",
-                        "business_probes": "owner-required-not-run",
-                    }],
-                }
-                return _done(command, stdout=json.dumps(document))
-
-            restored = execute_restore(
-                local.instance_root,
-                recovery_config,
-                ROOT,
-                executed_backup,
-                operation_id="9" * 32,
-                restored_at="2026-10-29T11:50:00Z",
-                runner=restore_runner,
-                apply=True,
-            )
-            assert restored["schema"] == RESTORE_RECEIPT_SCHEMA
-            assert restored["ok"] is True
-            assert restored["isolated"] is True
-            assert restored["overwrites_live_root"] is False
-            assert restored["starts_business_services"] is False
-            assert restored["business_probes"] == "not-run"
-            assert restored["cutover_allowed"] is False
-            assert [row["owner"] for row in restored["owners"]] == [
-                "oc-owned", "openviking-content",
-            ]
-            assert all("/" not in row["target"] for row in restored["owners"])
-            planned_restore = restore_plan(
-                local.instance_root,
-                recovery_config,
-                ROOT,
-                executed_backup,
-            )
-            assert planned_restore["allowed"] is True
-            assert planned_restore["target"] == "new-instance-owned-isolated-directory"
-            assert planned_restore["overwrites_live_root"] is False
-            assert planned_restore["starts_business_services"] is False
-            assert planned_restore["cutover_included"] is False
-
-            def failed_restore_runner(command, cwd):
-                owner = command[command.index("--job") + 1]
-                if owner == "openviking-content":
-                    return _done(command, returncode=1)
-                return restore_runner(command, cwd)
-
-            try:
-                execute_restore(
-                    local.instance_root,
-                    recovery_config,
-                    ROOT,
-                    executed_backup,
-                    operation_id="a" * 32,
-                    restored_at="2026-10-29T11:55:00Z",
-                    runner=failed_restore_runner,
-                    apply=True,
-                )
-            except RestoreError as error:
-                assert str(error) == "isolated-owner-restore-failed"
-                assert error.receipt is not None
-                assert error.receipt["ok"] is False
-                assert error.receipt["failed_owner"] == "openviking-content"
-                assert error.receipt["cutover_allowed"] is False
-            else:
-                raise AssertionError("partial isolated restore was reported successful")
             handoff = connection_handoff(
                 local.instance_root, "http://127.0.0.1:8787/", status,
             )
@@ -3019,7 +2803,7 @@ def main() -> int:
             try:
                 validate_compose_model(no_edge_model, release_v1, local)
             except InstallError as error:
-                assert str(error) == "compose-must-expose-one-loopback-product-edge"
+                assert str(error) == "compose-must-expose-only-loopback-product-surfaces"
             else:
                 raise AssertionError("Personal release without a product edge was accepted")
             extra_edge_model = json.loads(json.dumps(compose_model))
@@ -3029,11 +2813,12 @@ def main() -> int:
             try:
                 validate_compose_model(extra_edge_model, release_v1, local)
             except InstallError as error:
-                assert str(error) == "compose-must-expose-one-loopback-product-edge"
+                assert str(error) == "compose-must-expose-only-loopback-product-surfaces"
             else:
                 raise AssertionError("second host product port was accepted")
             cloud_evidence = validate_compose_model(compose_model, release_v1, cloud)
             assert cloud_evidence["published_edge_count"] == 1
+            assert cloud_evidence["published_workbench_count"] == 1
             cloud_public_edge = json.loads(json.dumps(compose_model))
             cloud_public_edge["services"]["edge"]["ports"].append({
                 "host_ip": "0.0.0.0", "published": "443", "target": 8787,
@@ -3051,7 +2836,7 @@ def main() -> int:
             try:
                 validate_compose_model(cloud_extra_edge, release_v1, cloud)
             except InstallError as error:
-                assert str(error) == "compose-must-expose-one-loopback-product-edge"
+                assert str(error) == "compose-must-expose-only-loopback-product-surfaces"
             else:
                 raise AssertionError("cloud release published an internal MCP port")
             cloud_udp_edge = json.loads(json.dumps(compose_model))
@@ -3097,6 +2882,7 @@ def main() -> int:
             )
             assert cloud_receipt["target"] == "recommended-cloud"
             assert cloud_receipt["compose"]["published_edge_count"] == 1
+            assert cloud_receipt["compose"]["published_workbench_count"] == 1
             assert cloud_receipt["managed_ingress"]["schema"] == INGRESS_PREPARED_SCHEMA
             mismatched_plan = build_plan(
                 "recommended-cloud", root / "cloud-ingress-mismatch",
@@ -3325,7 +3111,7 @@ def main() -> int:
             disk.return_value = mock.Mock(free=21 * 1024 ** 3)
             desktop = run_doctor(local, port_checker=lambda host, port: True)
             assert desktop["host_ready"] is False
-            assert set(desktop["warnings"]) >= {"cpu", "memory", "disk"}
+            assert set(desktop["warnings"]) >= {"cpu", "memory"}
             assert "docker-cli" in desktop["failures"]
 
         with mock.patch("deployment.contextoctopus.Path.home", return_value=root):
@@ -3552,7 +3338,6 @@ def main() -> int:
                     "install",
                     "--target", "local",
                     "--release-dir", str(release_v1.root),
-                    "--model-config", str(model_path),
                     "--official-home", "https://contextoctopus.example",
                     "--json",
                 ]) == 0
@@ -3591,7 +3376,6 @@ def main() -> int:
                     "install",
                     "--target", "local",
                     "--release-dir", str(release_v1.root),
-                    "--model-config", str(model_path),
                     "--official-home", "https://contextoctopus.example",
                     "--apply",
                     "--json",
@@ -3665,9 +3449,6 @@ def main() -> int:
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
-                "deployment.contextoctopus.prompt_model_provider",
-                return_value=model_provider,
-            ) as prompt_provider, mock.patch(
                 "deployment.contextoctopus.discover_handoff_public_key",
                 return_value=discovered_key,
             ), mock.patch(
@@ -3678,24 +3459,16 @@ def main() -> int:
                     "--target", "local",
                     "--release-url", "https://releases.contextoctopus.com/personal.tar",
                     "--official-home", "https://contextoctopus.example",
-                    "--terminal-setup",
                     "--json",
                 ]) == 0
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["action"] == "install"
                 assert emitted["allowed"] is True
-                prompt_provider.assert_called_once_with()
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
-            ), mock.patch(
-                "deployment.contextoctopus.collect_model_provider_in_browser",
-                return_value=model_provider,
-            ) as browser_provider, mock.patch(
-                "deployment.contextoctopus.prompt_model_provider",
-                side_effect=AssertionError("browser setup unexpectedly used the terminal"),
             ), mock.patch(
                 "deployment.contextoctopus.discover_handoff_public_key",
                 return_value=discovered_key,
@@ -3712,21 +3485,12 @@ def main() -> int:
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["action"] == "install"
                 assert emitted["allowed"] is True
-                browser_provider.assert_called_once_with()
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
-                "deployment.contextoctopus.collect_model_provider_in_browser",
-                side_effect=contextoctopus.BrowserOnboardingUnavailable(
-                    "local browser is unavailable",
-                ),
-            ), mock.patch(
-                "deployment.contextoctopus.prompt_model_provider",
-                return_value=model_provider,
-            ) as fallback_prompt, mock.patch(
                 "deployment.contextoctopus.discover_handoff_public_key",
                 return_value=discovered_key,
             ), mock.patch(
@@ -3741,15 +3505,11 @@ def main() -> int:
                 ]) == 0
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["allowed"] is True
-                fallback_prompt.assert_called_once_with()
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
-            ), mock.patch(
-                "deployment.contextoctopus.prompt_model_provider",
-                return_value=model_provider,
             ), mock.patch(
                 "deployment.contextoctopus.prompt_private_public_origin",
                 return_value="https://brain.example.com",
@@ -3805,20 +3565,28 @@ def main() -> int:
                 assert contextoctopus.main([
                     "backup",
                     "--instance-root", str(local.instance_root),
-                    "--recovery-config", str(recovery_config),
                     "--json",
                 ]) == 1
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["action"] == "backup"
-                assert emitted["blockers"] == [
-                    "trusted-writer-maintenance-unavailable",
-                ]
+                assert emitted["allowed"] is False
+                assert set(emitted["coverage"]) == {
+                    "oc-app-data",
+                    "kanboard-data",
+                    "omnigent-artifacts",
+                    "omnigent-postgres",
+                    "prefect-server-data",
+                    "prefect-postgres",
+                    "prefect-worker-data",
+                    "private-instance-config",
+                    "instance-identity",
+                }
             with mock.patch(
                 "deployment.contextoctopus.shutil.which", return_value=str(docker),
             ), mock.patch(
-                "deployment.contextoctopus.execute_backup",
+                "deployment.contextoctopus.create_personal_snapshot",
                 return_value={
-                    "schema": BACKUP_EVIDENCE_SCHEMA,
+                    "schema": "contextoctopus.personal-snapshot-receipt/1",
                     "ok": True,
                     "operation_id": "d" * 32,
                 },
@@ -3826,20 +3594,20 @@ def main() -> int:
                 assert contextoctopus.main([
                     "backup",
                     "--instance-root", str(personal_placement.instance_root),
-                    "--recovery-config", str(recovery_config),
                     "--apply",
                     "--json",
                 ]) == 0
                 emitted = json.loads(output.call_args.args[0])
-                assert emitted["schema"] == BACKUP_EVIDENCE_SCHEMA
+                assert emitted["schema"] == "contextoctopus.personal-snapshot-receipt/1"
                 assert emitted["ok"] is True
                 assert cli_backup.call_args.kwargs["apply"] is True
-                assert callable(cli_backup.call_args.kwargs["maintenance"])
-            with mock.patch("builtins.print") as output:
+            with mock.patch(
+                "deployment.contextoctopus.load_snapshot_receipt",
+                return_value={"operation_id": "7" * 32},
+            ), mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
                     "restore",
                     "--instance-root", str(local.instance_root),
-                    "--recovery-config", str(recovery_config),
                     "--backup-evidence", str(
                         local.instance_root / "state/receipts" / ("backup-" + "7" * 32 + ".json")
                     ),
@@ -3848,7 +3616,7 @@ def main() -> int:
                 emitted = json.loads(output.call_args.args[0])
                 assert emitted["action"] == "restore"
                 assert emitted["allowed"] is True
-                assert emitted["cutover_included"] is False
+                assert emitted["cutover"] == "atomic-data-root-swap"
             with mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
                     "acquire-release",

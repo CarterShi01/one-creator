@@ -10,6 +10,18 @@ deployed_units:
     critical: true
     doctor: {check: "container:contextoctopus-edge-1"}
     recovery: {how: Reconcile the signed Personal release, data: none}
+    depends_on_refs: [deployed-unit://core/panel]
+
+  - name: panel
+    owner_ref: cockpit/panel
+    layer: compose
+    area: cockpit
+    category: mechanism
+    domain: io-access
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-panel-1"}
+    recovery: {how: Reconcile the signed Personal release, data: private session state}
     depends_on_refs: [deployed-unit://core/oc-app]
 
   - name: oc-app
@@ -24,7 +36,8 @@ deployed_units:
     recovery: {how: Reconcile the signed Personal release, data: OC-owned backup}
     depends_on_refs:
       - deployed-unit://core/kanboard
-      - deployed-unit://core/openviking
+      - deployed-unit://core/omnigent-server
+      - deployed-unit://core/prefect-server
     surfaces: [oc-app://private/mcp]
 
   - name: kanboard
@@ -38,13 +51,64 @@ deployed_units:
     doctor: {check: "container:contextoctopus-kanboard-1"}
     recovery: {how: Restore the verified Work owner backup, data: Kanboard database}
 
-  - name: openviking
-    owner_ref: project
+  - name: omnigent-postgres
+    owner_ref: hands/omnigent
     layer: compose
-    area: context
+    area: runtime
     category: mechanism
     domain: knowledge-storage
     declared_in: deployment/personal/README.md
     critical: true
-    doctor: {check: "container:contextoctopus-openviking-1"}
-    recovery: {how: Restore the verified content owner backup, data: OpenViking content}
+    doctor: {check: "container:contextoctopus-omnigent-postgres-1"}
+    recovery: {how: Restore the stopped runtime owner backup, data: Omnigent PostgreSQL}
+
+  - name: omnigent-server
+    owner_ref: hands/omnigent
+    layer: compose
+    area: runtime
+    category: mechanism
+    domain: runtime-substrate
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-omnigent-server-1"}
+    recovery: {how: Restore the stopped runtime owner backup, data: Omnigent sessions and artifacts}
+    depends_on_refs: [deployed-unit://core/omnigent-postgres]
+
+  - name: prefect-postgres
+    owner_ref: automation
+    layer: compose
+    area: automation
+    category: mechanism
+    domain: knowledge-storage
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-prefect-postgres-1"}
+    recovery: {how: Restore the stopped runtime owner backup, data: Prefect PostgreSQL}
+
+  - name: prefect-server
+    owner_ref: automation
+    layer: compose
+    area: automation
+    category: mechanism
+    domain: scheduling
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-prefect-server-1"}
+    recovery: {how: Restore the stopped runtime owner backup, data: Prefect orchestration}
+    depends_on_refs: [deployed-unit://core/prefect-postgres]
+
+  - name: work-automation
+    owner_ref: automation
+    layer: compose
+    area: automation
+    category: mechanism
+    domain: scheduling
+    declared_in: deployment/personal/README.md
+    critical: true
+    doctor: {check: "container:contextoctopus-work-automation-1"}
+    recovery: {how: Reconcile the signed Personal release, data: Prefect results in runtime backup}
+    depends_on_refs:
+      - deployed-unit://core/oc-app
+      - deployed-unit://core/kanboard
+      - deployed-unit://core/omnigent-server
+      - deployed-unit://core/prefect-server

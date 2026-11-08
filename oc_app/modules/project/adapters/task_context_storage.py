@@ -1,8 +1,10 @@
-"""OpenViking adapter for task files inside the unified Project Resource tree."""
+"""Task files inside the selected unified Project Resource tree."""
 
 from __future__ import annotations
 
-from storage import OpenVikingStore, UnsafePath, normalize_relative_path
+from typing import Any
+
+from storage import UnsafePath, normalize_relative_path
 from storage.api import validate_scope_value
 
 from oc_app.platform.context_storage import ContextTree
@@ -44,10 +46,10 @@ class _VisibleFiles:
         )
 
 
-class OpenVikingTaskContextStorage:
+class ContentTaskContextStorage:
     """Task collaboration files addressed as a branch of their Project."""
 
-    def __init__(self, store: OpenVikingStore):
+    def __init__(self, store: Any):
         if store.prefix:
             raise ValueError("Task Resources require the shared root Store")
         self.store = store
@@ -78,4 +80,4 @@ class OpenVikingTaskContextStorage:
         )
 
 
-__all__ = ["OpenVikingTaskContextStorage"]
+__all__ = ["ContentTaskContextStorage"]

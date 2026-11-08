@@ -106,11 +106,24 @@ print(digest)
 PY
 }
 
+"$python" distribution/package/build_omnigent_runtime.py >&2
 oc_app_digest="$(build_image oc-app deployment/personal/oc-app.Dockerfile)"
 panel_digest="$(build_image panel deployment/personal/panel.Dockerfile)"
 edge_digest="$(build_image edge deployment/personal/edge.Dockerfile)"
+# These audited build bases already live in the OC-owned registry. Rebuilding a
+# customer release must not reintroduce a GitHub/GHCR acquisition path.
+omnigent_base_digest=sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
+uv_base_digest=sha256:4de5495181a281bc744845b9579acf7b221d6791f99bcc211b9ec13f417c2853
+for image in \
+  "$official_registry/contextoctopus/mirror/omnigent-server@$omnigent_base_digest" \
+  "$official_registry/contextoctopus/mirror/uv@$uv_base_digest"; do
+  docker buildx imagetools inspect "$image" >/dev/null 2>&1 || \
+    die "official build base is unavailable: $image"
+done
+omnigent_digest="$(build_image omnigent hands/providers/omnigent/server.Dockerfile)"
+work_automation_digest="$(build_image work-automation automation/runtime/Dockerfile)"
 kanboard_digest="$(mirror_image kanboard 'kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29')"
-openviking_digest="$(mirror_image openviking 'ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b')"
+postgres_digest="$(mirror_image postgres 'postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139')"
 
 # The installer build reads the already-public official OC App image. No
 # customer-facing reference points at the loopback publication transport.
@@ -151,7 +164,9 @@ release_root="$output_root/release"
   --panel-image "$official_registry/contextoctopus/personal/panel@$panel_digest" \
   --oc-app-image "$oc_app_image" \
   --kanboard-image "$official_registry/contextoctopus/mirror/kanboard@$kanboard_digest" \
-  --openviking-image "$official_registry/contextoctopus/mirror/openviking@$openviking_digest"
+  --omnigent-image "$official_registry/contextoctopus/personal/omnigent@$omnigent_digest" \
+  --postgres-image "$official_registry/contextoctopus/mirror/postgres@$postgres_digest" \
+  --work-automation-image "$official_registry/contextoctopus/personal/work-automation@$work_automation_digest"
 "$python" -m deployment.signature sign \
   --release-dir "$release_root" \
   --private-key "$signing_key"

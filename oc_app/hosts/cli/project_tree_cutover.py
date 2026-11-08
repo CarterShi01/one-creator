@@ -8,7 +8,7 @@ import sqlite3
 
 from oc_app.bootstrap.project_tree_cutover import build_project_tree_cutover
 from oc_app.bootstrap.storage import storage_runtime
-from storage import OpenVikingConfig, OpenVikingStore, StorageError
+from storage import StorageError
 
 
 def execute(
@@ -27,6 +27,7 @@ def execute(
             "authorization": cutover.authorization.cutover_status(),
         }
 
+    from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
     content = OpenVikingStore(OpenVikingConfig.from_env())
     content.require_ready()
     cutover = build_project_tree_cutover(

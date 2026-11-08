@@ -392,7 +392,7 @@ class TransactionTests(unittest.TestCase):
             services = ApplicationServices(storage_catalog=self.catalog, sql_runtime=self.runtime)
             worker = build_information_delivery_worker(worker_id="test", batch_size=1,
                                                        storage_catalog=self.catalog, sql_runtime=self.runtime)
-            from storage import OpenVikingStore
+            from storage.providers.openviking import OpenVikingStore
             automation = build_automation_application(storage_catalog=self.catalog, sql_runtime=self.runtime,
                                                       content_store=OpenVikingStore())
             self.assertIs(worker.store._factory, self.factory)
@@ -437,7 +437,7 @@ class TransactionTests(unittest.TestCase):
         # Includes Team consolidation, Account recovery/identity/passwordless,
         # Notifications, Message, Assistant bindings, Authorization, Project
         # Tree, Resident reports, and Reconciliation state.
-        self.assertEqual(current.upgrade()["registered"], 16)
+        self.assertEqual(current.upgrade()["registered"], 17)
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)
@@ -492,11 +492,10 @@ class TransactionTests(unittest.TestCase):
     def test_service_compile_uses_supplied_runtime_without_io(self):
         from contexture.server import ContextureOptions
         from oc_app.bootstrap.service import build_service_host
-        environment = {"OC_OPENVIKING_URL": "http://127.0.0.1:1",
-                   "OC_OPENVIKING_API_KEY": "cold-contract-fixture",
-                   "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
-                   "OC_OPENVIKING_COORDINATION_DIR": str(Path(self.temp.name) / "coord"),
-                   "OC_CONTENT_PROVIDER": "openviking"}
+        environment = {
+            "OC_CONTENT_PROVIDER": "local",
+            "OC_STORAGE_ROOT": str(self.catalog.instance_root),
+        }
         with patch.dict(os.environ, environment), \
             patch("sqlite3.connect", side_effect=AssertionError("cold service DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold service network")):

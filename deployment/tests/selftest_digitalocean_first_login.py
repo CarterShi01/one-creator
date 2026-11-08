@@ -85,8 +85,8 @@ def main() -> int:
     plan = first_login_plan(official_home="https://home.example.com")
     assert plan["schema"] == FIRST_LOGIN_PLAN_SCHEMA
     assert plan["actions_applied"] is False
-    assert plan["model_key_transport"] == "hidden-terminal-to-local-installer-only"
-    assert plan["official_home_receives_model_key"] is False
+    assert plan["base_content_provider"] == "local-filesystem"
+    assert plan["model_configuration_required"] is False
     assert "HTTPS" in _raises(first_login_plan, official_home="http://home.example.com")
 
     with tempfile.TemporaryDirectory() as raw:
@@ -267,7 +267,7 @@ def main() -> int:
         assert result["cockpit_url"] == "https://8.8.8.8/cockpit"
         install_command = next(command for command in commands if command[1] == "install")
         assert "--defer-finish-setup" in install_command
-        assert "--terminal-setup" in install_command
+        assert "--terminal-setup" not in install_command
         assert "--private-public-origin" in install_command
         assert not any("api_key" in argument.lower() for argument in install_command)
         assert any(command[1] == "pair" for command in commands)

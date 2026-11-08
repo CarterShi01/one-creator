@@ -24,7 +24,6 @@ _OWNER_RECIPES = {
     "kanboard-owned": "storage/providers/kanboard/recovery.json",
     "oc-owned": "storage/storage-ops/recovery.json",
     "notebook-dr": "oc_app/modules/notebook/operations/recovery.json",
-    "openviking-content": "storage/providers/openviking/recovery.json",
 }
 
 
@@ -171,6 +170,53 @@ def validate_backup_evidence(
 ) -> dict[str, Any]:
     """Validate the small product receipt before update or restore planning."""
     _require(isinstance(evidence, dict), "backup evidence must be an object")
+    if evidence.get("schema") == "contextoctopus.personal-snapshot-receipt/1":
+        required = {
+            "schema", "ok", "instance_id", "release_id", "manifest_sha256",
+            "operation_id", "created_at", "archive", "archive_sha256",
+            "archive_bytes", "file_count", "payload_bytes", "coverage",
+            "consistency", "verified", "services_resumed",
+        }
+        _require(set(evidence) == required, "invalid Personal snapshot evidence fields")
+        _require(evidence.get("ok") is True, "Personal snapshot is not successful")
+        evidence_instance = evidence.get("instance_id")
+        _require(
+            isinstance(evidence_instance, str) and bool(_INSTANCE_ID.fullmatch(evidence_instance)),
+            "invalid backup instance ID",
+        )
+        if instance_id is not None:
+            _require(evidence_instance == instance_id, "backup evidence belongs to a different instance")
+        _run_id(evidence.get("operation_id"), "backup operation ID")
+        _utc(evidence.get("created_at"))
+        _require(
+            evidence.get("release_id") == release.release_id
+            and evidence.get("manifest_sha256") == release.manifest_sha256,
+            "backup evidence belongs to a different release",
+        )
+        _require(
+            evidence.get("coverage") == [
+                "oc-app-data", "kanboard-data", "omnigent-artifacts",
+                "omnigent-postgres", "prefect-server-data", "prefect-postgres",
+                "prefect-worker-data", "private-instance-config", "instance-identity",
+            ]
+            and evidence.get("consistency") == "all-nine-services-source-stopped"
+            and evidence.get("verified") is True
+            and evidence.get("services_resumed") is True,
+            "Personal snapshot does not prove complete consistent coverage",
+        )
+        _require(
+            isinstance(evidence.get("archive"), str)
+            and isinstance(evidence.get("archive_sha256"), str)
+            and bool(re.fullmatch(r"[0-9a-f]{64}", evidence["archive_sha256"]))
+            and type(evidence.get("archive_bytes")) is int
+            and evidence["archive_bytes"] > 0
+            and type(evidence.get("file_count")) is int
+            and evidence["file_count"] >= 1
+            and type(evidence.get("payload_bytes")) is int
+            and evidence["payload_bytes"] >= 0,
+            "Personal snapshot archive evidence is invalid",
+        )
+        return evidence
     _require(set(evidence) == {
         "schema", "ok", "instance_id", "operation_id", "release_id",
         "manifest_sha256", "capture_run_id", "verified_at", "owners",
@@ -237,6 +283,16 @@ def load_backup_evidence(
         document = json.loads(path.read_bytes(), object_pairs_hook=_pairs)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise RecoveryEvidenceError("backup evidence file is unreadable") from error
+    if isinstance(document, dict) and document.get("schema") == "contextoctopus.personal-snapshot-receipt/1":
+        # A snapshot receipt is useful only while its owner-only archive still
+        # has the exact bytes it attests.  Derive the Instance root from the
+        # canonical state/receipts location and perform the stronger check.
+        try:
+            instance_root = path.parents[2]
+        except IndexError as error:
+            raise RecoveryEvidenceError("Personal snapshot receipt location is invalid") from error
+        from deployment.personal_snapshot import load_snapshot_receipt
+        return load_snapshot_receipt(path, instance_root)
     return validate_backup_evidence(release, document, instance_id=instance_id)
 
 
@@ -287,8 +343,6 @@ def recovery_command(
     jobs: Sequence[str],
     run_id: str | None = None,
     target: Path | None = None,
-    restore_destination: Path | None = None,
-    destination_approval: str | None = None,
     python: Path | None = None,
 ) -> tuple[str, ...]:
     """Build fixed argv for the trusted Ops CLI; never accept command text."""
@@ -317,8 +371,6 @@ def recovery_command(
         if (
             run_id is not None
             or target is not None
-            or restore_destination is not None
-            or destination_approval is not None
         ):
             raise ValueError("backup does not accept a run ID or restore target")
         command.extend(("--apply", "--source-stopped", "--approved-window"))
@@ -326,8 +378,6 @@ def recovery_command(
         if (
             not run_id
             or target is not None
-            or restore_destination is not None
-            or destination_approval is not None
         ):
             raise ValueError("verify requires a run ID and no restore target")
         command.extend((
@@ -343,20 +393,6 @@ def recovery_command(
             "--apply",
             "--approved-window",
         ))
-        relocating = restore_destination is not None or destination_approval is not None
-        if relocating:
-            if (
-                tuple(jobs) != ("openviking-content",)
-                or restore_destination is None
-                or not restore_destination.is_absolute()
-                or not isinstance(destination_approval, str)
-                or not re.fullmatch(r"[0-9a-f]{64}", destination_approval)
-            ):
-                raise ValueError("restore destination requires one approved OpenViking job")
-            command.extend((
-                "--restore-destination", str(restore_destination),
-                "--approve-destination", destination_approval,
-            ))
     return tuple(command)
 
 

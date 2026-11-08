@@ -14,7 +14,7 @@ import hashlib
 import json
 from typing import Any
 
-from storage import FileConflict, OpenVikingStore
+from storage import FileConflict
 from storage.relational import SQLiteFactory
 
 from oc_app.modules.authorization.adapters import SqlAuthorizationRepository
@@ -172,7 +172,7 @@ class ProjectTreePlan:
 
 
 class ProjectTreeCutover:
-    def __init__(self, factory: SQLiteFactory, *, content: OpenVikingStore | None = None,
+    def __init__(self, factory: SQLiteFactory, *, content: Any = None,
                  memory_owner_ref: str = "principal://founder", authorization: Any | None = None,
                  tenant_id: str = "oc", clock=_utc_now) -> None:
         self.factory = factory
@@ -667,7 +667,7 @@ class ProjectTreeCutover:
 
 
 def build_project_tree_cutover(
-    factory: SQLiteFactory, *, content: OpenVikingStore | None = None,
+    factory: SQLiteFactory, *, content: Any = None,
     tenant_id: str = "oc",
 ) -> ProjectTreeCutover:
     """Compose the one-off cutover without leaking module adapters to a Host."""
