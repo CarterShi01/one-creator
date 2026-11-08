@@ -38,14 +38,14 @@ OCI digest、installer 版本、官网 origin 和一条 release note。三个原
 逐字使用同一组值。`OC_DESKTOP_BUILD_ID` 是发行者分配的正整数，例如
 `2026110901`；它不是 GitHub run ID。
 
-当前 rc.6 坐标为：
+当前 rc.7 坐标为：
 
 ```text
-Personal version: 0.2.2-rc.6
-Release ID: 0.2.2-rc.6-83010ff4f000
-Release URL: https://oc.enjoyapier.cloud/releases/personal/0.2.2-rc.6/contextoctopus-personal-0.2.2-rc.6.tar.gz
-Installer: oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:1499d78ebc64ef7074bfd6cf281f56bd812a3fe2ec0ea7263c4afe912345132d
-Manifest: sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05
+Personal version: 0.2.2-rc.7
+Release ID: 0.2.2-rc.7-a1ab80b08dd6
+Release URL: https://oc.enjoyapier.cloud/releases/personal/0.2.2-rc.7/contextoctopus-personal-0.2.2-rc.7.tar.gz
+Installer: oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:42e2c2576dae0c76b0624146068be618048ed4bb5e10da29459645bffc22a8f9
+Manifest: sha256:a1ab80b08dd6054e80af26ba958b1fdaab0c1381c6f8760e20d67b1b6025ee28
 ```
 
 ## 2. 每台原生构建机的共同门禁

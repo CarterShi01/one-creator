@@ -358,6 +358,16 @@ The desktop security/release suite passed 43/43, the independent Desktop
 frontend built and passed lint/architecture boundaries, and all ten viewer and
 private-browser transport tests passed.
 
+After the rc.7 cutover, the Linux publisher refreshed the shared native-build
+preflight from its stale local rc.4 input to the exact public rc.7 URL and
+installer digest. The desktop verifier independently downloaded the website
+archive, verified its embedded Ed25519 signature, and matched release ID
+`0.2.2-rc.7-a1ab80b08dd6` and manifest
+`sha256:a1ab80b08dd6054e80af26ba958b1fdaab0c1381c6f8760e20d67b1b6025ee28`.
+The current desktop security/release contract suite passed 45/45 and the
+release-candidate Python checks passed 2/2. This prepares the common input but
+does not substitute for a signed native build or real-machine acceptance.
+
 Against the live rc.7 installation, the stable `connection --json` contract
 returned release ID `0.2.2-rc.7-a1ab80b08dd6`,
 `https://mcp.enjoyapier.cloud`, the `/cockpit` Workspace URL, no credential,
