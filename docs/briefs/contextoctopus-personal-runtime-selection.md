@@ -1,5 +1,12 @@
 # ContextOctopus Personal 最小 Runtime 选择
 
+> **2026-11-08 terminal amendment:** this historical minimum selection is
+> superseded by the [local-first Personal product design](../design/50-delivery/local-first-personal-product.md).
+> The base release now uses the owned local content provider, excludes base
+> OpenViking and Hermes, and includes the internal Omnigent, Prefect, and
+> automation services behind one OC lifecycle. The analysis below is retained
+> as decision history and is not the current release contract.
+
 状态：reviewed selection，release blocked
 
 日期：2026-10-29

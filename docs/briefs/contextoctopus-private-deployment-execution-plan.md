@@ -1,5 +1,11 @@
 # ContextOctopus 私有部署实施计划
 
+> **2026-11-08 terminal amendment:** the active implementation sequence is now
+> the [local-first Personal delivery execution plan](contextoctopus-local-first-personal-delivery-execution-plan.md),
+> governed by the [terminal product design](../design/50-delivery/local-first-personal-product.md).
+> This earlier plan remains useful implementation history but no longer owns
+> the base runtime selection where it conflicts with that authority.
+
 状态：in progress
 
 日期：2026-10-29
