@@ -16,7 +16,7 @@ from contexture.web import WebRequest
 
 from oc_app.modules.account.api import AccountAPI
 
-from oc_app.platform.http import BearerAuthenticator
+from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
 from .account_session_config import secret_from_environment, ttl_from_environment
 from .identity_assertion import IdentityAssertionVerifier
 
@@ -272,7 +272,9 @@ class AccountHttpApplication:
             await _json(send, 401, {"error": "unauthorized"})
             return
         credential_kind = str(principal.claims.get("credential_kind") or "")
-        account_session = credential_kind == "account_session"
+        # A browser session and a desktop application session both act as the
+        # human Account; every other credential kind is a machine or agent.
+        account_session = credential_kind in HUMAN_SESSION_KINDS
         client_manager = credential_kind == "client" and "client:manage" in principal.scopes
         credential_manager = account_session or client_manager
         access_context = None

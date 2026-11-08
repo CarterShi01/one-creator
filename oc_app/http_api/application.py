@@ -17,6 +17,9 @@ from .distribution import DistributionHttpApplication
 from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
 from .message_commands import MessageCommandHttpApplication
+from .oidc import OidcHttpApplication, build_oidc_application
+from .server_info import ServerInfoHttpApplication
+from .session import SessionHttpApplication
 
 
 @dataclass(slots=True)
@@ -65,9 +68,30 @@ class HttpApiApplication:
     notifications: NotificationHttpApplication
     messages: MessageHttpApplication
     message_commands: MessageCommandHttpApplication
+    session: SessionHttpApplication | None = None
+    oidc: OidcHttpApplication | None = None
+    server_info: ServerInfoHttpApplication | None = None
+
+    def __post_init__(self) -> None:
+        # The session and OIDC surfaces compose existing human routes (the
+        # Account self projection) through in-process sub-requests.
+        if self.session is not None:
+            self.session.handle = self.try_handle
+        if self.oidc is not None:
+            self.oidc.handle = self.try_handle
+
+    @property
+    def browser_origins(self) -> tuple[str, ...]:
+        return self.session.config.allowed_browser_origins if self.session is not None else ()
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
+        if self.server_info is not None and await self.server_info.try_handle(scope, receive, send):
+            return True
+        if self.session is not None and await self.session.try_handle(scope, receive, send):
+            return True
+        if self.oidc is not None and await self.oidc.try_handle(scope, receive, send):
+            return True
         if await self.oauth.try_handle(scope, receive, send):
             return True
         if await self.message_commands.try_handle(scope, receive, send):
@@ -160,6 +184,14 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
         message_commands=MessageCommandHttpApplication(
             non_mcp, channels.idea_top3_message_sink,
         ),
+        session=SessionHttpApplication(
+            authenticate=authenticate,
+            account_api=channels.account_api,
+            session_secret=channels.account_session_secret,
+            session_ttl=channels.account_session_ttl,
+        ),
+        oidc=build_oidc_application(authenticate),
+        server_info=ServerInfoHttpApplication(human),
     )
 
 

@@ -253,4 +253,4 @@ Role、Skill 与 Tool 的标准字段来自 `contexture.node-catalog/v1`；外�
 框架的 loopback Debug inspector 是开发工具，不是 Architecture MCP，也不会增加 Agent 可见内容。
 
 代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、
-`tools/architecture/generate_mcp_role_map.py:1`、`cockpit/panel/src/role-map.ts:1`。
+`tools/architecture/generate_mcp_role_map.py:1`、`oc_app/http_api/role_map.py:1`。

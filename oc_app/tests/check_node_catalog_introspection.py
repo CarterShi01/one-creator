@@ -22,7 +22,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CATALOG_SCHEMA = (
     REPOSITORY_ROOT / "vendor/contexture/spec/node-catalog.schema.json"
 )
-ROLE_MAP = REPOSITORY_ROOT / "cockpit/panel/resources/role-map/current.v2.json"
+ROLE_MAP = REPOSITORY_ROOT / "oc_app/architecture/mcp-role-map.v2.json"
 
 
 def _catalogs() -> tuple[dict[str, Any], dict[str, Any]]:

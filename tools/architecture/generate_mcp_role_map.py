@@ -24,7 +24,7 @@ from oc_app.architecture import ArchitectureSourceContributor, compile_architect
 from oc_app.bootstrap.application import app as runtime_app
 
 
-DEFAULT_JSON = REPOSITORY_ROOT / "cockpit/panel/resources/role-map/current.v2.json"
+DEFAULT_JSON = REPOSITORY_ROOT / "oc_app/architecture/mcp-role-map.v2.json"
 DEFAULT_MARKDOWN = REPOSITORY_ROOT / "docs/design/30-interfaces/mcp-role-map.md"
 
 
@@ -205,7 +205,7 @@ def markdown(role_map: dict[str, Any]) -> str:
         "框架的 loopback Debug inspector 是开发工具，不是 Architecture MCP，也不会增加 Agent 可见内容。",
         "",
         "代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、",
-        "`tools/architecture/generate_mcp_role_map.py:1`、`cockpit/panel/src/role-map.ts:1`。",
+        "`tools/architecture/generate_mcp_role_map.py:1`、`oc_app/http_api/role_map.py:1`。",
         "",
     ])
     return "\n".join(lines)

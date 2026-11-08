@@ -205,10 +205,10 @@ one-creator/
 4. `GET /v1/auth/client/approve?flow=<id>`（需要浏览器会话）：签发一次性授权码（60 秒），
    303 到 `redirect_uri?code=<code>&state=<s>`。
 5. 客户端 `POST /v1/auth/client/exchange {code, code_verifier, device_label}`：校验 PKCE S256，
-   在 Account 中签发 `kind="device"` 凭证（`oc_device_<random>`，仅存 SHA-256），返回
+   在 Account 中签发 `kind="app_session"` 凭证（`oc_app_session_<random>`，仅存 SHA-256，默认 90 天、上限 180 天），返回
    `{token, label, account}`。客户端存入系统钥匙串（Electron `safeStorage` 加密后落盘）。
-6. `device` 凭证的 principal：`credential_kind="device"`，scopes 与浏览器会话相同；所有要求
-   `account_session` 的人类操作同样接受 `device`；在"成员 → 凭证"中可见并可单独吊销；
+6. `app_session` 凭证的 principal：`credential_kind="app_session"`，无机器/MCP scope；所有要求
+   `account_session` 的人类操作同样接受 `app_session`（`HUMAN_SESSION_KINDS`）；不进入机器准入哈希表；在"成员 → 凭证"中可见并可单独吊销；
    账户停用或 `revoke-sessions` 时一并失效。
 
 ### 3.5 Omnigent OIDC provider（`oc_app/http_api/oidc/`）
@@ -230,9 +230,9 @@ Python 实现，与原 `oidc-provider.ts` 行为一致：
 - `GET /v1/server-info`（公开）：`{schema:"oc.server-info/1", product_version, api_contract:1,
   official_origin, public_origin, workbench:{url, sso_enabled}}`。客户端用它做版本兼容检查；
   前端用它替代原 Panel 从环境变量注入的地址（安装命令、Workbench 地址）。
-- `GET /v1/system/role-map`（需要登录）：进程内由已编译应用计算（与 `tools/architecture/generate_mcp_role_map.py`
-  的 `build()` 同一实现，首次请求时计算并缓存），`ETag = content_digest`，支持 304。
-  离线 JSON 文件删除；生成工具只继续产出 `docs/design/30-interfaces/mcp-role-map.md`。
+- `GET /v1/system/role-map`（需要登录）：提供由 `tools/architecture/generate_mcp_role_map.py` 生成、CI 以 `--check`
+  校验的 `oc_app/architecture/mcp-role-map.v2.json`（原位于 Panel 目录），`ETag = content_digest`，支持 304。
+  不在运行时重新编译应用，避免启动期副作用与额外内存。
 
 ### 3.7 删除的 Panel 能力
 

@@ -89,7 +89,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("distribution-entrypoints", [py, "-m", "unittest", "oc_app.tests.test_distribution_entrypoints"], 60),
         ("product-release-entrypoint", [py, "-m", "unittest", "tools.verification.test_release_product_entrypoint"], 60),
         ("product-topology", [py, "-m", "oc_app.tests.check_product_topology"], 180),
-        ("panel-single-facade", [py, "-m", "oc_app.tests.check_panel_single_facade"], 300),
+        ("human-single-facade", [py, "-m", "oc_app.tests.check_human_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),
         ("client-release-freshness", [py, "distribution/package/build_client.py", "--check"], 300),
         ("runtime-release-freshness", [py, "distribution/package/build_release.py", "--profile", "runtime", "--check"], 600),

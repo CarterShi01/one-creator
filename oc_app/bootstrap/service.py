@@ -63,9 +63,11 @@ def build_service_host(
     authenticate = BearerAuthenticator(options.auth)
     from .graph_http import ManagedHttpApiApplication
     from .graph_managed import GraphStatusHttp
+    human_api = build_http_api(compiled.index.channels.services, authenticate)
+    browser_origins = getattr(human_api, "browser_origins", ())
     # Team reads come from the served generation (single authority).
     http_surface = ManagedHttpApiApplication(
-        build_http_api(compiled.index.channels.services, authenticate),
+        human_api,
         runtime=managed_graph.runtime, team_catalog=team_catalog,
         contexts=managed_graph.http_contexts(),
     )
@@ -77,6 +79,7 @@ def build_service_host(
         http=http_surface,
         authenticate=authenticate,
         security=transport_security(options, mcp_surface.transport),
+        browser_origins=browser_origins,
     )
 
 
