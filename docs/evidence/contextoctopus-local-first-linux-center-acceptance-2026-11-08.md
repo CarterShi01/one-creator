@@ -330,6 +330,22 @@ credential, and `agent_authorized=false`. It correctly reports
 claim remains an explicit prerequisite rather than a hidden second account or
 an Agent token.
 
+The repository now also has a GitHub-independent operator-owned native release
+path. A controlled Windows x64, Intel Mac, or Apple Silicon Mac builder must
+prove a clean checkout at the approved `master` SHA, use an explicitly
+disposable build environment, run the same signing/notarization and packaged
+runtime gates, and export one source-bound handoff containing no signing
+credential. The Linux publisher accepts only the exact three-target set,
+rehashes all bytes, verifies their native and Personal-release receipts agree,
+and emits a closed import receipt before website assembly. Candidate sealing
+accepts explicit operator-owned source/build coordinates, so neither native
+production nor website publication requires a GitHub-hosted runner or artifact.
+
+This new path is contract-tested, not represented as native acceptance: no real
+Windows/macOS signing identity or three-platform handoff has yet passed through
+it. The public catalog therefore remains correctly unavailable for Windows and
+macOS.
+
 ## Retirement and host hygiene
 
 The following exact historical product-owned runtime was removed after route

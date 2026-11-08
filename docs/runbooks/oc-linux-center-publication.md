@@ -153,6 +153,8 @@ Nginx unified、fallback 和 staging 都增加了精确 `/install.sh` 与 `/serv
 
 使用包含本次 UI 修改的客户端；旧公开预览包不会因官网改动自动获得新 UI。
 客户端独立签名、notarization 和发布验收继续按既有 runbook。
+自有 Windows/Mac 构建机和本 Linux 发行机之间的无 GitHub 依赖正式路径见
+[`oc-desktop-owned-native-release.md`](oc-desktop-owned-native-release.md)。
 
 每个平台在没有 Docker、WSL、Agent 或 workload token 的清洁环境验收：
 

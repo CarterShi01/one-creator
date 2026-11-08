@@ -30,7 +30,8 @@ try {
   await writeFile(join(html, "_oc_desktop", "assets", "client.js"), 'export const clientRevision = "new-client";');
   await writeFile(join(html, "assets", "web.js"), 'export const webRevision = "older-web";');
   const template = (await readFile(new URL("deployment/personal/nginx.conf.template", root), "utf8"))
-    .replaceAll("${OC_OFFICIAL_HOME_ORIGIN}", "https://home.example");
+    .replaceAll("${OC_OFFICIAL_HOME_ORIGIN}", "https://home.example")
+    .replaceAll("${OC_OMNIGENT_PUBLIC_ORIGIN}", "https://workbench.example");
   await writeFile(join(directory, "default.conf"), template);
   await writeFile(join(directory, "oc-machine-routes.conf"), renderMachineRoutes(
     await readFile(new URL("cockpit/gateway/src/public-surface.generated.ts", root), "utf8"),

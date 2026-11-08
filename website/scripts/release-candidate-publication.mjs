@@ -4,9 +4,12 @@ import { createReadStream } from "node:fs";
 import { lstat, mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
 import { validateReleaseDescriptor } from "../src/release-contract.js";
 
 const website = fileURLToPath(new URL("../", import.meta.url));
+const require = createRequire(import.meta.url);
+const { releaseAuthority } = require("../../desktop/scripts/release-authority.cjs");
 const manifestRelative = "test-results/release-candidate/publication.json";
 const controlled = [
   "dist",
@@ -119,6 +122,18 @@ function candidateIdentity(version, sourceSha, runId) {
   return `oc-${version}-${sourceSha.slice(0, 12)}-${runId}`;
 }
 
+function sealCoordinates(env = process.env) {
+  const authority = releaseAuthority(env);
+  if (authority.kind === "operator-owned") {
+    const sourceSha = String(env.OC_DESKTOP_SOURCE_SHA || "");
+    const runId = String(env.OC_DESKTOP_BUILD_ID || "");
+    assert(/^[a-f0-9]{40}$/.test(sourceSha), "Operator-owned candidate requires an exact lowercase source SHA.");
+    assert(/^[1-9][0-9]*$/.test(runId), "Operator-owned candidate build ID must be a positive integer.");
+    return { authority: authority.kind, sourceSha, runId };
+  }
+  return { authority: authority.kind, sourceSha: env.GITHUB_SHA, runId: env.GITHUB_RUN_ID };
+}
+
 export async function sealPublicationCandidate({ candidateRoot = website, sourceSha, runId, publicOrigin,
   createdAt = new Date().toISOString(), output = manifestRelative }) {
   const origin = canonicalCandidateOrigin(publicOrigin);
@@ -220,12 +235,13 @@ async function run() {
   if (mode === "seal") {
     assert.equal(process.env.OC_DESKTOP_SEAL_RELEASE_CANDIDATE, "1",
       "Set OC_DESKTOP_SEAL_RELEASE_CANDIDATE=1 only in the candidate assembly job.");
+    const coordinates = sealCoordinates();
     const manifest = await sealPublicationCandidate({
-      sourceSha: process.env.GITHUB_SHA,
-      runId: process.env.GITHUB_RUN_ID,
+      sourceSha: coordinates.sourceSha,
+      runId: coordinates.runId,
       publicOrigin: process.env.OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN,
     });
-    console.log(`Sealed publication candidate ${manifest.candidate_id} with ${manifest.file_count} files.`);
+    console.log(`Sealed publication candidate ${manifest.candidate_id} with ${manifest.file_count} files by ${coordinates.authority}.`);
     return;
   }
   if (mode === "dist-checksums") {
@@ -243,4 +259,4 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   });
 }
 
-export { manifestRelative };
+export { manifestRelative, sealCoordinates };

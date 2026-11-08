@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { nativeTarget } = require("../lib/public-acquisition.cjs");
 const { verifyReleaseMetadata } = require("./release-gate.cjs");
+const { releaseAuthority } = require("./release-authority.cjs");
 
 const desktop = path.resolve(__dirname, "..");
 
@@ -38,7 +39,7 @@ function digest(file) {
 }
 
 async function verifyReleaseArtifact() {
-  assert.equal(process.env.CI, "true", "Production artifact verification runs only in CI.");
+  const authority = releaseAuthority(process.env, { requireEphemeral: true });
   assert.equal(process.env.OC_DESKTOP_RELEASE, "1", "Production artifact verification requires OC_DESKTOP_RELEASE=1.");
   assert.equal(process.env.OC_DESKTOP_LIFECYCLE_CI, "ephemeral-only", "Use only an explicitly disposable native runner.");
   const version = require(path.join(desktop, "package.json")).version;

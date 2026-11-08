@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const { releaseMetadata } = require("./prepare-release-inputs.cjs");
+const { releaseAuthority } = require("./release-authority.cjs");
 const sourceVersion = require("../package.json").version;
 
 function canonicalPublicOrigin(value) {
@@ -17,7 +18,7 @@ function canonicalPublicOrigin(value) {
 }
 
 function checkReleaseRequest(env = process.env) {
-  assert.equal(env.GITHUB_REF, "refs/heads/master", "Signed desktop candidates assemble only from master.");
+  const authority = releaseAuthority(env);
   assert.equal(env.OC_CANDIDATE_VERSION, sourceVersion,
     `Candidate ${env.OC_CANDIDATE_VERSION || "(missing)"} differs from desktop source ${sourceVersion}.`);
   const releaseNote = String(env.OC_CANDIDATE_RELEASE_NOTE || "").trim();
@@ -28,13 +29,14 @@ function checkReleaseRequest(env = process.env) {
     installerVersion: env.OC_DESKTOP_PERSONAL_INSTALLER_VERSION,
     officialHome: env.OC_DESKTOP_OFFICIAL_HOME,
   });
-  return { version: sourceVersion, publicOrigin: canonicalPublicOrigin(env.OC_DESKTOP_PUBLIC_ORIGIN), metadata, releaseNote };
+  return { version: sourceVersion, publicOrigin: canonicalPublicOrigin(env.OC_DESKTOP_PUBLIC_ORIGIN),
+    metadata, releaseNote, authority: authority.kind };
 }
 
 if (require.main === module) {
   try {
     const result = checkReleaseRequest();
-    console.log(`Release request accepted for OC ${result.version} at ${result.publicOrigin}.`);
+    console.log(`Release request accepted for OC ${result.version} at ${result.publicOrigin} by ${result.authority}.`);
   } catch (error) {
     console.error(`FAIL: signed desktop release request: ${error.message}`);
     process.exitCode = 1;

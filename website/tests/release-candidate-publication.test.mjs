@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
-  canonicalCandidateOrigin, manifestRelative, publicationDistChecksums, sealPublicationCandidate,
+  canonicalCandidateOrigin, manifestRelative, publicationDistChecksums, sealCoordinates, sealPublicationCandidate,
   verifyPublicationCandidate,
 } from "../scripts/release-candidate-publication.mjs";
 import { checkStagingCandidate, stagingAllowedHosts, stagingDeployHost, stagingOrigin } from "../scripts/check-staging-candidate.mjs";
@@ -17,6 +17,17 @@ const runId = "123456";
 const version = "1.2.3";
 const origin = "https://staging.example.test/";
 const remoteInstaller = fileURLToPath(new URL("../operations/install-staging-candidate.sh", import.meta.url));
+
+test("publication sealing accepts operator-owned or GitHub producer coordinates", () => {
+  assert.deepEqual(sealCoordinates({ OC_DESKTOP_RELEASE_AUTHORITY: "operator-owned",
+    OC_DESKTOP_SOURCE_REF: "refs/heads/master", OC_DESKTOP_SOURCE_SHA: sourceSha,
+    OC_DESKTOP_BUILD_ID: runId }), { authority: "operator-owned", sourceSha, runId });
+  assert.deepEqual(sealCoordinates({ GITHUB_ACTIONS: "true", CI: "true", GITHUB_REF: "refs/heads/master",
+    GITHUB_SHA: sourceSha, GITHUB_RUN_ID: runId }), { authority: "github-actions", sourceSha, runId });
+  assert.throws(() => sealCoordinates({ OC_DESKTOP_RELEASE_AUTHORITY: "operator-owned",
+    OC_DESKTOP_SOURCE_REF: "refs/heads/master", OC_DESKTOP_SOURCE_SHA: sourceSha,
+    OC_DESKTOP_BUILD_ID: "0" }), /positive integer/);
+});
 
 function descriptor() {
   const artifacts = [
