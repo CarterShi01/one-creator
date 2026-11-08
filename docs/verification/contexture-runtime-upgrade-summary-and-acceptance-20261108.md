@@ -168,8 +168,9 @@ disclosure-only 图不 resolve 执行 binding/Channels，Runtime 与 Architectur
 | Go | [`490bc221ec4a4ddac2327e60b6ffcd1b4403d5f5`](https://github.com/CarterShi01/contexture-mcp-go/commit/490bc221ec4a4ddac2327e60b6ffcd1b4403d5f5) |
 | OC | [`31704aad1e459af4d545194aa066863a32cccf93`](https://github.com/CarterShi01/one-creator/commit/31704aad1e459af4d545194aa066863a32cccf93) |
 
-这些 tip 在提交交付时均经 `ls-remote refs/heads/master` 与本地 HEAD 独立核对。
-本文随后单独作为 OC 文档提交，其父代码基准是上表 OC；文档提交不把历史 tests 自动升级为当前通过。
+这些 tip 在代码检查点交付时均经 `ls-remote refs/heads/master` 与本地 HEAD 独立核对。
+上表是本文证据对比的固定代码基准，不表示随后 OC master 不再变化。本文首次单独文档提交的父代码
+基准是上表 OC；文档交付期间另合入了 §5.3 所述并发来源修复。文档或 merge 不把历史 tests 升级为当前通过。
 
 ### 4.2 主要阶段与偏差
 
@@ -235,9 +236,9 @@ disclosure-only 图不 resolve 执行 binding/Channels，Runtime 与 Architectur
 
 ### 5.3 实际安装来源：必须单独验收
 
-在本次总结核对时：
+首次按 OC `31704aad` 代码基准核读及本机环境诊断时：
 
-- [OC source lock](../../oc_app/runtime/contexture.source.lock.yaml) 仍为
+- 该基准的 [OC source lock](../../oc_app/runtime/contexture.source.lock.yaml) 为
   `27f20868fe74ed4ebe7807c2f5f65572301c8745`，checkout 为 `vendor/contexture`，不是上表新 Python tip。
 - [OC pyproject](../../pyproject.toml) 的 Contexture 范围仍为 `>=1.1,<1.2`，
   uv source 指向 `vendor/contexture`。不能仅凭 package version `1.1.0` 推断 managed 候选已安装。
@@ -248,6 +249,14 @@ disclosure-only 图不 resolve 执行 binding/Channels，Runtime 与 Architectur
 **所以：候选源码在远端、本地受控环境已加载，不等于仅 clone OC + 按仓库 lock 安装就会获得同一候选，
 更不等于生产已启用 managed。** 安装/依赖闭包/source lock/registry artifact 一致性属于未关闭的本地交付项；
 不能全部推给部署机器。本文记录现状，没有擅自修改 pin 或替用户批准规范。
+
+**文档交付期间的并发更新：**推送前远端新增
+[`8e208bda` 来源/构建闭包修复](https://github.com/CarterShi01/one-creator/commit/8e208bda870c626ff7e48625cb3bce8dba2e197d)，
+已非强制合入。其 source lock 已将上述旧 pin 更新为 `b7778e77fb6b408158449269899174dbfad7acfb`；
+同时修改 product-source manifest 与 personal edge Docker 构建路径，纳入新 frontend/Distribution 来源。
+因此“pin 仍旧”是先前固定基准的事实，**不再是合并后源码的事实**。
+该修复属于并行上游工作，不是本文新增实现；本次没有对合并后的安装/构建/managed 全链路重新执行资格门。
+审核者应对比两个基准，认可已经完成的 pin 修改，同时保留“实际安装/产物/运行证据尚待验证”的区别。
 
 ## 6. 已有验证证据及其适用边界
 
