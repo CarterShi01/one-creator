@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "../../web-next/ui-contract/fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "../../web-next/ui-contract/fixtures";
 
 test("standalone client without a URL hint keeps Desktop composition and canonical reload", async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);

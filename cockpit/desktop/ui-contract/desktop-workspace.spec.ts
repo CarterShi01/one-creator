@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import {
-  m5SpacePageFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi,
+  m5SpacePageFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockAgentCenter, mockM5Api, mockSpaceAuthorities, mockM6KnowledgeSystemApi,
   mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi,
 } from "../../web-next/ui-contract/fixtures";
 
@@ -15,7 +15,6 @@ const screenshot = (page: Page, name: string) => page.screenshot({ path: join("o
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
@@ -237,7 +236,7 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   const data = structuredClone(m5SpacePageFixture);
   const project = data.projects[0]!.projects.find((item) => item.slug === "algorithm_practice")!;
   project.title = "超级个体上下文管理与动态规划训练长期项目—保留完整业务意图";
-  await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({ json: { ...data, messages: [] } }));
+  await mockSpaceAuthorities(page, data);
   await page.route("**/v1/me", (route) => route.fulfill({ json: {
     login_required: true, authed: true, user: "founder",
     principal: { kind: "founder", id: "e2e", identity: { email: "long-context-owner@example.com", display_name: "超级个体上下文编译器的长期项目负责人" }, permissions: ["runtime.workbench"] },
@@ -342,39 +341,22 @@ test("bottom account opens upward with official native management, safe connecti
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
   await expect(popover.getByRole("button", { name: "Account & settings" })).toBeVisible();
-  await expect(popover.getByRole("link", { name: "Account & settings" })).toHaveAttribute("target", "_blank");
-  await expect(popover.getByRole("link", { name: "Account & settings" })).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "连接设置", exact: true })).toHaveAttribute("target", "_blank");
-  await expect(page.getByRole("link", { name: "连接设置", exact: true })).toHaveAttribute("rel", "noopener noreferrer");
   const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
   expect(boxes[1]!.y + boxes[1]!.height).toBeLessThan(boxes[0]!.y);
   await expect(popover).toBeInViewport();
   await screenshot(page, "900-account-menu");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+  // Without a native host, Account management opens the official site's Account page in a new window.
+  await page.context().route("https://contextoctopus.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Official Account</title>" }));
+  await trigger.click();
+  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("button", { name: "Account & settings" }).click()]);
+  await account.waitForURL("https://contextoctopus.example/account");
+  await account.close();
   await trigger.click();
   await popover.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => logout).toBe(1);
-});
-
-test("component preferences filter sidebar and palette while hidden deep links retain recovery", async ({ page }) => {
-  await page.route("**/api/home", (route) => route.fulfill({ json: {
-    schema: "contextoctopus.home/1", account: { id: "acct_builder", email: "builder@example.com" },
-    instances: [{ id: "private", enabled_components: ["core", "projects"] }], primary_instance_id: "private",
-    next_action: "open_cockpit", catalog_version: 1, billing_mode: "preview",
-  } }));
-  await page.goto(desktop("/cockpit?v=map&kind=projects"));
-  const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await expect(navigation.locator('[data-navigation-id="agent"], [data-navigation-id="today"], [data-navigation-id="chat"], [data-navigation-id="team"]')).toHaveCount(0);
-  await page.keyboard.press("Control+k");
-  await page.getByRole("combobox").fill("agent");
-  await expect(page.getByRole("option")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await page.goto(desktop("/cockpit?v=agent&agent_view=knowledge"), { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Work is hidden in this Workspace." })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Manage Components in Account settings" })).toBeVisible();
-  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test("expired identity retains the desktop login return without mounting privileged business UI", async ({ page }) => {
@@ -402,7 +384,7 @@ test("offline and missing Provider remain explicit and never masquerade as avail
   runtime.partial = true;
   runtime.sources.omnigent = { availability: "unavailable", observed_at: runtime.observed_at, error: { code: "provider_unavailable", message: "Omnigent auth file has no usable credential" } };
   runtime.resources.agents = []; runtime.resources.hosts = []; runtime.sessions = [];
-  await page.route("**/api/agent-center?*", (route) => route.fulfill({ json: { ...structuredClone(m9AgentCenterFixture), observed_at: runtime.observed_at, runtime } }));
+  await mockAgentCenter(page, { ...structuredClone(m9AgentCenterFixture), runtime });
   await page.goto(desktop("/cockpit?v=agent"));
   await expect(page.getByText("运行凭证不可用，Agent 与历史现场暂时无法读取。", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "开始新工作" }).click();
@@ -421,7 +403,9 @@ test("connection fault is not silently converted into a login gate and keeps saf
   await page.route("**/v1/me", (route) => route.abort("failed"));
   await page.goto(desktop("/cockpit?v=agent"));
   await expect(page.getByRole("heading", { name: "无法确认当前会话" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "连接设置" })).toBeVisible();
+  // Without a native host there is no connection screen; recovery is a reconnect on the same origin.
+  await expect(page.getByRole("button", { name: "重新连接" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "连接设置" })).toHaveCount(0);
   await expect(page.locator(".oc-admission-gate")).toHaveCount(0);
 });
 
