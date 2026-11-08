@@ -1,6 +1,6 @@
 # ContextOctopus 前端终态：官网、客户端、网页版
 
-Status: owner 已确认的终态设计，待落地
+Status: 已在分支 `feat/panel-into-oc-app` 实现（见[实施计划](contextoctopus-frontend-restructure-plan.md)的执行状态），待 owner 确认合入与部署
 
 Date: 2026-11-08
 

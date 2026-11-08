@@ -1,6 +1,6 @@
 # ContextOctopus 前端改造详细设计
 
-Status: owner 已确认目标，实施中（分支 `feat/panel-into-oc-app`）
+Status: 已在分支 `feat/panel-into-oc-app` 实现，待 owner 确认合入（实现与本文的差异见"实施结果"）
 
 Date: 2026-11-08
 
@@ -12,6 +12,21 @@ Date: 2026-11-08
 所有"现状"描述都可在该日期的 `master@fd5462c9` 上复核。
 
 ---
+
+## 实施结果（2026-11-08，rebase 到 `master@50708515` 之后）
+
+本文第 1–8 节保留为设计依据。实际落地与设计的差异如下，以代码为准：
+
+| 设计 | 实际 | 原因 |
+|---|---|---|
+| 设备凭证 `kind="device"`、`oc_device_` 前缀 | `kind="app_session"`、`oc_app_session_` 前缀，默认 90 天、上限 180 天；`HUMAN_SESSION_KINDS = {account_session, app_session}`；不进入机器准入哈希表 | 与机器凭证在命名上明确区分 |
+| role-map 运行时由已编译应用计算 | 服务静态产物 `oc_app/architecture/mcp-role-map.v2.json`（生成器 `--check` 校验）；托管图开启时以 `/v1/graph/role-map-surface` 的 Runtime 面替换（与 master 的 Panel 行为一致），`x-oc-role-map-source` 标明来源 | 避免启动期副作用；承接 master 新增的托管图能力 |
+| 浏览器会话 cookie `SameSite=Lax` | `SameSite=Strict` + 主机级跨站防护：带 cookie 的写请求须有允许的 `Origin`、与 `Host` 同源的 `Origin` 或 `Sec-Fetch-Site: same-origin` | 收紧 CSRF 面 |
+| 官方身份服务监听 8787 | `127.0.0.1:18787`（与私有 OC 的 `127.0.0.1:8787` 隔离），由 `deployment/release-host/official-home.compose.yaml` 部署 | 与 master 同期的官方 Home 隔离一致 |
+| P8 全量目录搬迁 | 只完成 `cockpit/*` → `frontend/{workspace,contract,frontend-core,web,client}`（包作用域 `@frontend/*`）；`desktop/`、`website/`、`deployment/personal` 保持原路径 | 其余搬迁牵涉 6 条发布/签名工作流与官网发布脚本，本机无法验证，列为后续事项 |
+| 旧版 Personal（含 `panel` 服务）无专门处理 | 维护、回滚、恢复仍识别含 `panel` 服务/镜像的已安装旧版本，保证可快照、升级与回滚 | 升级路径不能被新合同阻断 |
+| 官网"打开客户端"链接 | `contextoctopus://connect?origin=<cockpit origin>`，客户端只预填连接，仍需本人确认与登录 | — |
+| 客户端内嵌 Workbench | 原生客户端在系统浏览器打开 Workbench（设备凭证不是浏览器 cookie，跨源嵌入无法复用会话） | — |
 
 ## 0. 结论摘要
 
