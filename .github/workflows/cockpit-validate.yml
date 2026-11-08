@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: [self-hosted, linux, x64, oc-ci]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
           npm --prefix cockpit/web-next run lint
       - name: Install Playwright Chromium
         working-directory: cockpit/web-next
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
       - name: Cockpit Next UI contracts
         working-directory: cockpit/web-next
         run: npm run test:ui-contract

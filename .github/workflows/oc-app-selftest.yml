@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   selftest:
-    runs-on: [self-hosted, linux, x64, oc-ci]
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
           npm ci --prefix cockpit/web-next
       - name: Install Playwright Chromium
         working-directory: cockpit/web-next
-        run: npx playwright install chromium
+        run: npx playwright install --with-deps chromium
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
