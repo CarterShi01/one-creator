@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { assets, cosignVersion, license, parseArgs, releaseMetadata, targetAsset, valuesFromEnvironment } = require("../scripts/prepare-release-inputs.cjs");
+const { parseArgs, releaseMetadata, targetAsset, valuesFromEnvironment } = require("../scripts/prepare-release-inputs.cjs");
 const { releaseArtifactPaths } = require("../scripts/verify-release-artifact.cjs");
 const { checkReleaseEnvironment } = require("../scripts/check-release-environment.cjs");
 const { canonicalPublicOrigin, checkReleaseRequest } = require("../scripts/check-release-request.cjs");
@@ -10,19 +10,16 @@ const desktopVersion = require("../package.json").version;
 
 const fixture = {
   releaseUrl: "https://releases.contextoctopus.com/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz",
-  installerImage: `ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:${"a".repeat(64)}`,
+  installerImage: `oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:${"a".repeat(64)}`,
   installerVersion: "1.2.3",
   officialHome: "https://oc.enjoyapier.cloud/",
-  cosignSha256: assets["windows:x64"].sha256,
 };
 
-test("release inputs pin one immutable verifier per verification and native architecture", () => {
-  assert.equal(cosignVersion, "v3.1.4");
-  assert.match(license.sha256, /^[a-f0-9]{64}$/);
-  assert.equal(targetAsset("linux:x64", "linux", "x64").sourceName, "cosign-linux-amd64");
-  assert.equal(targetAsset("windows:x64", "win32", "x64").filename, "cosign.exe");
-  assert.equal(targetAsset("macos:x64", "darwin", "x64").sourceName, "cosign-darwin-amd64");
-  assert.equal(targetAsset("macos:arm64", "darwin", "arm64").sourceName, "cosign-darwin-arm64");
+test("release inputs use embedded OC trust and require the native architecture", () => {
+  assert.equal(targetAsset("linux:x64", "linux", "x64").platform, "linux");
+  assert.equal(targetAsset("windows:x64", "win32", "x64").arch, "x64");
+  assert.equal(targetAsset("macos:x64", "darwin", "x64").platform, "darwin");
+  assert.equal(targetAsset("macos:arm64", "darwin", "arm64").arch, "arm64");
   assert.throws(() => targetAsset("macos:arm64", "darwin", "x64"), /does not match/);
   assert.throws(() => targetAsset("linux:arm64", "linux", "arm64"), /Target must/);
   assert.match(releaseArtifactPaths("/desktop", "1.2.3", "win32", "x64").artifact, /OC-1\.2\.3-win-x64\.exe$/);
@@ -37,10 +34,9 @@ test("production release metadata accepts only public immutable coordinates", ()
     { ...fixture, releaseUrl: "https://user:secret@releases.example.test/release.tar.gz" },
     { ...fixture, releaseUrl: "https://releases.example.test/releases/personal/latest/contextoctopus-personal-1.2.3.tar.gz" },
     { ...fixture, releaseUrl: "https://attacker.example/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz" },
-    { ...fixture, installerImage: "ghcr.io/cartershi01/contextoctopus-personal-installer:latest" },
+    { ...fixture, installerImage: "oc.enjoyapier.cloud/contextoctopus/personal/installer:latest" },
     { ...fixture, installerVersion: "latest" },
     { ...fixture, officialHome: "https://oc.enjoyapier.cloud/account" },
-    { ...fixture, cosignSha256: "0" },
   ]) assert.throws(() => releaseMetadata(changed));
 });
 

@@ -17,6 +17,13 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
+from deployment.delivery import (
+    DeliveryPolicyError,
+    OFFICIAL_REGISTRY,
+    official_image_prefix,
+    parse_official_image,
+)
+
 PUBLIC_OCI_SCHEMA = "contextoctopus.public-oci-verification/1"
 PUBLICATION_SCHEMA = "contextoctopus.personal-release-publication/1"
 RELEASE_SCHEMA = "contextoctopus.release/1"
@@ -25,12 +32,8 @@ _VERSION = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?",
 )
-_REFERENCE = re.compile(
-    r"(?P<name>[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*)"
-    r"@(?P<digest>sha256:[0-9a-f]{64})",
-)
 _INSTALLER_IMAGE = re.compile(
-    r"ghcr\.io/cartershi01/contextoctopus-personal-installer@sha256:[0-9a-f]{64}",
+    re.escape(official_image_prefix("installer")) + r"@sha256:[0-9a-f]{64}",
 )
 _RELEASE_IMAGE_NAMES = ("edge", "panel", "oc-app", "kanboard", "openviking")
 _MAX_PACKAGE_BYTES = 64 * 1024 * 1024
@@ -46,10 +49,7 @@ _MANIFEST_ACCEPT = ", ".join((
     "application/vnd.docker.distribution.manifest.v2+json",
 ))
 _MANIFEST_TYPES = frozenset(part.strip() for part in _MANIFEST_ACCEPT.split(","))
-_TOKEN_HOSTS = {
-    "ghcr.io": frozenset({"ghcr.io"}),
-    "registry-1.docker.io": frozenset({"auth.docker.io"}),
-}
+_TOKEN_HOSTS = {OFFICIAL_REGISTRY: frozenset({OFFICIAL_REGISTRY})}
 
 
 class PublicOciError(RuntimeError):
@@ -138,24 +138,11 @@ def _bounded_members(raw: bytes, expected: set[str], label: str) -> dict[str, by
 
 
 def _parse_reference(name: str, reference: Any) -> ImageReference:
-    if not isinstance(reference, str):
-        raise PublicOciError(f"{name} image reference is not a string")
-    match = _REFERENCE.fullmatch(reference)
-    if match is None:
-        raise PublicOciError(f"{name} image is not digest-pinned")
-    location = match.group("name")
-    digest = match.group("digest")
-    first, separator, rest = location.partition("/")
-    if separator and ("." in first or ":" in first or first == "localhost"):
-        source_registry = first
-        repository = rest
-    else:
-        source_registry = "docker.io"
-        repository = location if separator else f"library/{location}"
-    registry = "registry-1.docker.io" if source_registry == "docker.io" else source_registry
-    if registry not in _TOKEN_HOSTS or not repository:
-        raise PublicOciError(f"{name} image uses an unsupported public registry")
-    return ImageReference(name, reference, registry, repository, digest)
+    try:
+        repository, digest = parse_official_image(name, reference)
+    except DeliveryPolicyError as error:
+        raise PublicOciError(str(error)) from error
+    return ImageReference(name, str(reference), OFFICIAL_REGISTRY, repository, digest)
 
 
 def publication_images(package: Path) -> list[ImageReference]:
@@ -223,7 +210,7 @@ def publication_images(package: Path) -> list[ImageReference]:
     if len(installer_matches) != 1:
         raise PublicOciError("installer launcher does not contain one fixed runtime image")
 
-    inner_expected = {"compose.yaml", "config.schema.json", "release.json", "release.sigstore.json"}
+    inner_expected = {"compose.yaml", "config.schema.json", "release.json", "release.signature.json"}
     release_members = _bounded_members(outer[release_name], inner_expected, "Personal release archive")
     release = _json_object(release_members["release.json"], "Personal release manifest")
     if (

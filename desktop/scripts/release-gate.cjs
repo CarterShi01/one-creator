@@ -2,22 +2,22 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { createHash } = require("node:crypto");
 
-function verifyPinnedVerifier(directory, platform = process.platform) {
-  const manifest = JSON.parse(fs.readFileSync(path.join(directory, "personal-release.json"), "utf8"));
-  const verifier = path.join(directory, "tools", platform === "win32" ? "cosign.exe" : "cosign");
-  const notice = path.join(directory, "tools", "COSIGN-LICENSE");
-  if (!fs.existsSync(notice) || fs.statSync(notice).size === 0) {
-    throw new Error("The bundled verifier's upstream license notice is required.");
+function verifyReleaseMetadata(directory) {
+  const manifestPath = path.join(directory, "personal-release.json");
+  if (!fs.existsSync(manifestPath) || !fs.lstatSync(manifestPath).isFile()
+      || fs.lstatSync(manifestPath).isSymbolicLink()) {
+    throw new Error("Production desktop release requires owned Personal release metadata.");
   }
-  if (!fs.existsSync(verifier) || !/^[a-f0-9]{64}$/.test(manifest.cosignSha256 ?? "")) {
-    throw new Error("Production desktop release requires its approved native Cosign verifier and SHA-256.");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const publicFields = new Set(["releaseUrl", "installerImage", "installerVersion", "officialHome"]);
+  if (Object.keys(manifest).some((key) => !publicFields.has(key))) {
+    throw new Error("Production metadata may contain public release coordinates only.");
   }
-  const digest = createHash("sha256").update(fs.readFileSync(verifier)).digest("hex");
-  if (digest !== manifest.cosignSha256) {
-    throw new Error("Bundled verifier bytes changed. Approve and pin the final OS-signed verifier; do not bypass integrity verification.");
+  if (!/^oc\.enjoyapier\.cloud\/contextoctopus\/personal\/installer@sha256:[a-f0-9]{64}$/.test(manifest.installerImage ?? "")) {
+    throw new Error("Production metadata requires the official digest-pinned installer image.");
   }
+  return manifest;
 }
 
 module.exports = async function releaseGate() {
@@ -31,12 +31,7 @@ module.exports = async function releaseGate() {
     }
   }
   const metadata = path.resolve(__dirname, "..", "build", "runtime", "oc-runtime", "personal-release.json");
-  if (!fs.existsSync(metadata)) throw new Error("Production desktop release requires approved Personal release metadata.");
-  const manifest = JSON.parse(fs.readFileSync(metadata, "utf8"));
-  const publicFields = new Set(["releaseUrl", "cosignSha256", "installerImage", "installerVersion", "officialHome"]);
-  if (Object.keys(manifest).some((key) => !publicFields.has(key))) {
-    throw new Error("Production metadata may contain public release coordinates only, not private paths or credentials.");
-  }
+  const manifest = verifyReleaseMetadata(path.dirname(metadata));
   const release = new URL(manifest.releaseUrl);
   if (release.protocol !== "https:" || release.username || release.password || release.search || release.hash) {
     throw new Error("Personal release metadata must contain a credential-free immutable HTTPS releaseUrl.");
@@ -52,11 +47,5 @@ module.exports = async function releaseGate() {
   if (home.protocol !== "https:" || home.username || home.password || home.pathname !== "/" || home.search || home.hash) {
     throw new Error("Production metadata requires the approved HTTPS account-service origin.");
   }
-  verifyPinnedVerifier(path.dirname(metadata));
-  if (process.platform === "win32"
-      && (!/^ghcr\.io\/cartershi01\/contextoctopus-personal-installer@sha256:[a-f0-9]{64}$/.test(manifest.installerImage ?? "")
-        || !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.installerVersion ?? ""))) {
-    throw new Error("Production Windows metadata requires the approved digest-pinned installer image and version.");
-  }
 };
-module.exports.verifyPinnedVerifier = verifyPinnedVerifier;
+module.exports.verifyReleaseMetadata = verifyReleaseMetadata;

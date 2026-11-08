@@ -163,7 +163,7 @@ class ProductBridgeTests(unittest.TestCase):
             self.assertNotIn("secret", output.getvalue())
 
     def test_windows_create_uses_digest_pinned_existing_installer_route(self):
-        image = "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:" + "a" * 64
+        image = "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:" + "a" * 64
         (self.bundle / "personal-release.json").write_text(json.dumps({
             "releaseUrl": "https://releases.contextoctopus.com/personal.tar",
             "installerImage": image, "installerVersion": "1.2.3",
@@ -208,7 +208,7 @@ class ProductBridgeTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_MODEL_KEY", json.dumps(created))
 
     def test_failed_windows_install_preflight_cannot_configure_success(self):
-        image = "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:" + "b" * 64
+        image = "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:" + "b" * 64
         (self.bundle / "personal-release.json").write_text(json.dumps({
             "releaseUrl": "https://releases.contextoctopus.com/personal.tar",
             "installerImage": image, "installerVersion": "1.2.3",

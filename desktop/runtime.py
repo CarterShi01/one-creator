@@ -58,7 +58,7 @@ FIELDS = {
     "join": {"confirm", "confirmed", "endpoint", "authorizationCode", "code"},
     "connect-agent": {"agent", "confirm", "confirmed", "code"},
     "create": {"confirm", "confirmed", "releaseUrl", "releaseArchive", "releaseDir",
-               "configPath", "configFile", "cosignPath", "modelProvider", "officialHome"},
+               "configPath", "configFile", "modelProvider", "officialHome"},
 }
 
 
@@ -928,7 +928,7 @@ class Effects:
                 if not isinstance(metadata, dict):
                     fail("release_invalid", "Packaged release metadata is invalid.")
                 values.update({k: v for k, v in metadata.items()
-                               if k in sources | {"configPath", "cosignPath", "cosignSha256", "installerImage", "installerVersion", "officialHome"}
+                               if k in sources | {"configPath", "installerImage", "installerVersion", "officialHome"}
                                and k not in values and (not supplied or k not in sources)})
                 break
         return values
@@ -947,26 +947,6 @@ class Effects:
         if not normalized.startswith("https://"):
             fail("official_home_invalid", "The official account service must be a public HTTPS origin.")
         return {"available": True, "officialOrigin": normalized}
-
-    @staticmethod
-    def _cosign(values):
-        if values.get("cosignPath"):
-            return values["cosignPath"]
-        if getattr(sys, "frozen", False):
-            tool = Path(sys.executable).parent / "tools" / ("cosign.exe" if sys.platform == "win32" else "cosign")
-            if tool.exists():
-                expected = values.get("cosignSha256", "")
-                if not isinstance(expected, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
-                    fail("signature_verifier_unapproved", "The bundled verifier has no approved SHA256 in Personal release metadata.")
-                absolute_path(str(tool), "Bundled verifier")
-                if not tool.is_file() or tool.stat().st_size > 128 * 1024 * 1024:
-                    fail("signature_verifier_invalid", "The bundled verifier file is invalid.")
-                with tool.open("rb") as stream:
-                    actual = hashlib.file_digest(stream, "sha256").hexdigest()
-                if actual != expected.lower():
-                    fail("signature_verifier_invalid", "The bundled verifier did not match its approved SHA256.")
-                return str(tool)
-        return shutil.which("cosign")
 
     @staticmethod
     def _docker_path():
@@ -1070,7 +1050,7 @@ class Effects:
         sources = [k for k in ("releaseUrl", "releaseArchive", "releaseDir") if k in values]
         if len(sources) != 1:
             fail("release_required", "Supply exactly one signed Personal release URL, absolute archive or absolute release directory.")
-        for name in ("releaseArchive", "releaseDir", "configPath", "cosignPath"):
+        for name in ("releaseArchive", "releaseDir", "configPath"):
             if name in values:
                 absolute_path(values[name], name)
         if model_input is None:
@@ -1089,10 +1069,6 @@ class Effects:
             return values
         if not self._docker_path():
             fail("docker_unavailable", "Docker is not installed or is not in PATH.")
-        cosign = self._cosign(values)
-        if not cosign or not Path(cosign).is_absolute() or not Path(cosign).is_file():
-            fail("signature_verifier_missing", "The trusted cosign verifier is unavailable.")
-        values["cosignPath"] = cosign
         report = self.doctor(root, values)
         if not report.get("host_ready"):
             ids = report.get("failures", [])
@@ -1116,24 +1092,20 @@ class Effects:
         from deployment.model import build_plan
         from deployment.release import load_release
         from deployment.signature import verify_release_signature
-        runner = lambda c: self.run(c, timeout=40, env={"PATH": os.environ.get("PATH", "")})
-        cosign = Path(values["cosignPath"])
         if "releaseDir" in values:
             release = load_release(Path(values["releaseDir"]))
-            signature = verify_release_signature(release, cosign=cosign, runner=runner)
+            signature = verify_release_signature(release)
         else:
             staging.mkdir(mode=0o700, parents=True, exist_ok=True)
             destination = staging / ("release-" + secrets.token_hex(8))
             if "releaseUrl" in values:
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()).open
                 release, signature = acquire_release_url(
-                    values["releaseUrl"], destination, cosign=cosign,
-                    signature_runner=runner, opener=opener, apply=True,
+                    values["releaseUrl"], destination, opener=opener, apply=True,
                 )
             else:
                 release, signature = acquire_release_archive(
-                    Path(values["releaseArchive"]), destination, cosign=cosign,
-                    signature_runner=runner, apply=True,
+                    Path(values["releaseArchive"]), destination, apply=True,
                 )
         if signature.get("verified") is not True:
             fail("signature_invalid", "The selected Personal release did not pass the existing signature trust gate.")
@@ -1272,7 +1244,7 @@ def _load_state(root):
             fail("unsafe_state", "A joined machine cannot own a local brain.")
         if saved["installerImage"] is not None or saved["installerVersion"] is not None:
             if (saved["mode"] != "create" or not isinstance(saved["installerImage"], str)
-                    or not re.fullmatch(r"ghcr\.io/cartershi01/contextoctopus-personal-installer@sha256:[0-9a-f]{64}", saved["installerImage"])
+                    or not re.fullmatch(r"oc\.enjoyapier\.cloud/contextoctopus/personal/installer@sha256:[0-9a-f]{64}", saved["installerImage"])
                     or not isinstance(saved["installerVersion"], str)
                     or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", saved["installerVersion"])):
                 fail("unsafe_state", "The saved signed-installer metadata is invalid.")

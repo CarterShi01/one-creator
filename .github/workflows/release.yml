@@ -1,51 +1,38 @@
-name: Personal release candidate
+name: Personal source verification
 
+# GitHub is an internal source/CI convenience only. It has no production
+# registry credentials, release signing key, package publication permission or
+# official-host mutation path. Formal releases are built and signed on the
+# controlled deployment machine with build-official-release.sh.
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: SemVer for the Personal release candidate
-        required: true
-        type: string
-      build_marketplace_snapshot:
-        description: Create a billable DigitalOcean Marketplace candidate snapshot
-        required: true
-        default: false
-        type: boolean
-      publish_official_release:
-        description: Publish immutable bytes through the restricted official release host
-        required: true
-        default: false
-        type: boolean
-      official_home:
-        description: HTTPS official Home origin baked into an optional Marketplace snapshot
-        required: true
-        default: https://oc.enjoyapier.cloud
-        type: string
+  pull_request:
+    paths:
+      - "deployment/**"
+      - "oc_app/**"
+      - "cockpit/**"
+      - "ops/**"
+      - "tools/verification/**"
+      - ".github/workflows/release.yml"
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
-  attestations: write
 
 concurrency:
-  group: contextoctopus-personal-release
-  cancel-in-progress: false
+  group: contextoctopus-personal-source-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  release:
-    if: github.ref == 'refs/heads/master'
+  verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      IMAGE_ROOT: ghcr.io/cartershi01/contextoctopus-personal
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
       - name: Verify source and deployment contracts
         run: |
+          set -euo pipefail
           uv venv
           uv pip install PyYAML
           .venv/bin/python ops/source_manager.py prepare --id contexture
@@ -53,7 +40,9 @@ jobs:
           uv run python tools/verification/test_product_artifact_gate.py
           uv run python tools/verification/product_source_boundary.py
           uv run python tools/verification/product_artifact_gate.py --source
-          uv run python deployment/tests/check_product_staging.py --contexture-source vendor/contexture --receipts-directory dist/trusted-product-receipts
+          uv run python deployment/tests/check_product_staging.py \
+            --contexture-source vendor/contexture \
+            --receipts-directory dist/trusted-product-receipts
           uv run python deployment/personal_image.py
           uv run python ops/tests/selftest_kanboard_recovery.py
           uv run python deployment/tests/selftest_digitalocean_ingress.py
@@ -63,309 +52,3 @@ jobs:
           uv run python deployment/tests/selftest_release_host.py
           uv run python deployment/tests/selftest_public_oci.py
           uv run python deployment/tests/selftest_deployment.py
-
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and publish OC App
-        id: oc_app
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deployment/personal/oc-app.Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ env.IMAGE_ROOT }}-oc-app:sha-${{ github.sha }}
-          build-args: SOURCE_REVISION=${{ github.sha }}
-          sbom: true
-          provenance: mode=max
-          cache-from: type=gha,scope=personal-oc-app
-          cache-to: type=gha,mode=max,scope=personal-oc-app
-
-      - name: Build and publish Panel
-        id: panel
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deployment/personal/panel.Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ env.IMAGE_ROOT }}-panel:sha-${{ github.sha }}
-          build-args: SOURCE_REVISION=${{ github.sha }}
-          sbom: true
-          provenance: mode=max
-          cache-from: type=gha,scope=personal-panel
-          cache-to: type=gha,mode=max,scope=personal-panel
-
-      - name: Build and publish edge
-        id: edge
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deployment/personal/edge.Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ env.IMAGE_ROOT }}-edge:sha-${{ github.sha }}
-          build-args: SOURCE_REVISION=${{ github.sha }}
-          sbom: true
-          provenance: mode=max
-          cache-from: type=gha,scope=personal-edge
-          cache-to: type=gha,mode=max,scope=personal-edge
-
-      - name: Build and publish installer runtime
-        id: installer
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deployment/personal/installer.Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ env.IMAGE_ROOT }}-installer:sha-${{ github.sha }}
-          build-args: |
-            OC_APP_IMAGE=${{ env.IMAGE_ROOT }}-oc-app@${{ steps.oc_app.outputs.digest }}
-            SOURCE_REVISION=${{ github.sha }}
-          sbom: true
-          provenance: mode=max
-          cache-from: type=gha,scope=personal-installer
-          cache-to: type=gha,mode=max,scope=personal-installer
-
-      - name: Verify immutable product payloads before release signing
-        env:
-          OC_APP_DIGEST: ${{ steps.oc_app.outputs.digest }}
-          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
-          EDGE_DIGEST: ${{ steps.edge.outputs.digest }}
-          INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist/artifact-gates
-          for platform in linux/amd64 linux/arm64; do
-            for kind in oc-app panel edge installer; do
-              case "$kind" in
-                oc-app) digest="$OC_APP_DIGEST" ;;
-                panel) digest="$PANEL_DIGEST" ;;
-                edge) digest="$EDGE_DIGEST" ;;
-                installer) digest="$INSTALLER_DIGEST" ;;
-              esac
-              image="${IMAGE_ROOT}-${kind}@${digest}"
-              docker pull --platform "$platform" "$image"
-              receipt_args=()
-              if [[ "$kind" == oc-app || "$kind" == installer ]]; then
-                receipt_args=(--expected-receipts "dist/trusted-product-receipts/$kind.json")
-              fi
-              uv run python tools/verification/product_artifact_gate.py \
-                --image "$image" --kind "$kind" --platform "$platform" \
-                "${receipt_args[@]}" \
-                --report "dist/artifact-gates/${kind}-${platform#linux/}.json"
-            done
-          done
-
-      - name: Retain exact artifact inventories
-        uses: actions/upload-artifact@v4
-        with:
-          name: product-artifact-boundary-${{ github.sha }}
-          path: dist/artifact-gates/*.json
-          if-no-files-found: error
-
-      - uses: sigstore/cosign-installer@v3
-
-      - name: Assemble and sign the immutable release
-        env:
-          VERSION: ${{ inputs.version }}
-          OC_APP_DIGEST: ${{ steps.oc_app.outputs.digest }}
-          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
-          EDGE_DIGEST: ${{ steps.edge.outputs.digest }}
-          INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/master
-          created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          release_root="$GITHUB_WORKSPACE/dist/release"
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          python3 deployment/build_personal_release.py \
-            --destination "$release_root" \
-            --version "$VERSION" \
-            --created-at "$created_at" \
-            --recovery-tested-at "$created_at" \
-            --edge-image "${IMAGE_ROOT}-edge@$EDGE_DIGEST" \
-            --panel-image "${IMAGE_ROOT}-panel@$PANEL_DIGEST" \
-            --oc-app-image "${IMAGE_ROOT}-oc-app@$OC_APP_DIGEST" \
-            --kanboard-image "kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29" \
-            --openviking-image "ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b"
-          cosign sign-blob --yes \
-            --bundle "$release_root/release.sigstore.json" \
-            "$release_root/release.json"
-          archive="$GITHUB_WORKSPACE/dist/contextoctopus-personal-$VERSION.tar.gz"
-          tar --sort=name --owner=0 --group=0 --numeric-owner \
-            --mtime='UTC 2020-01-01' -C "$release_root" -czf "$archive" \
-            compose.yaml config.schema.json release.json release.sigstore.json
-          installer="$GITHUB_WORKSPACE/dist/contextoctopus-installer-$VERSION"
-          python3 deployment/build_personal_installer.py \
-            --destination "$installer" \
-            --version "$VERSION" \
-            --image "${IMAGE_ROOT}-installer@${INSTALLER_DIGEST}"
-          (
-            cd "$GITHUB_WORKSPACE/dist"
-            sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256"
-            sha256sum "$(basename "$installer")" > "$(basename "$installer").sha256"
-          )
-          publication="$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.tar.gz"
-          python3 deployment/release_host.py build \
-            --candidate-dir "$GITHUB_WORKSPACE/dist" \
-            --destination "$publication" \
-            --version "$VERSION" \
-            --source-revision "$GITHUB_SHA" \
-            --created-at "$created_at"
-          (
-            cd "$GITHUB_WORKSPACE/dist"
-            sha256sum "$(basename "$publication")" > "$(basename "$publication").sha256"
-          )
-          # GitHub Artifact Attestations are unavailable to user-owned private
-          # repositories. These keyless Sigstore bundles are always produced;
-          # the native GitHub attestations below are an additional public-repo
-          # index, never the only provenance evidence.
-          cosign sign-blob --yes --bundle "$archive.sigstore.json" "$archive"
-          cosign sign-blob --yes --bundle "$installer.sigstore.json" "$installer"
-          cosign sign-blob --yes --bundle "$publication.sigstore.json" "$publication"
-
-      - name: Prove every published OCI image is anonymously pullable
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          package="dist/contextoctopus-publication-$VERSION.tar.gz"
-          for attempt in 1 2 3 4 5 6; do
-            if python3 deployment/public_oci.py --publication-package "$package"; then
-              exit 0
-            fi
-            test "$attempt" != 6
-            sleep 5
-          done
-          exit 1
-
-      - name: Attest the release archive
-        if: ${{ !github.event.repository.private }}
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
-
-      - name: Attest the installer launcher
-        if: ${{ !github.event.repository.private }}
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/contextoctopus-installer-${{ inputs.version }}
-
-      - name: Attest the closed official-host publication package
-        if: ${{ !github.event.repository.private }}
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
-
-      - name: Retain the candidate for official-host publication
-        uses: actions/upload-artifact@v4
-        with:
-          name: contextoctopus-personal-${{ inputs.version }}
-          path: |
-            dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
-            dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sha256
-            dist/contextoctopus-personal-${{ inputs.version }}.tar.gz.sigstore.json
-            dist/contextoctopus-installer-${{ inputs.version }}
-            dist/contextoctopus-installer-${{ inputs.version }}.sha256
-            dist/contextoctopus-installer-${{ inputs.version }}.sigstore.json
-            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
-            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz.sha256
-            dist/contextoctopus-publication-${{ inputs.version }}.tar.gz.sigstore.json
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Publish through the restricted official release host
-        if: ${{ inputs.publish_official_release }}
-        id: official_publication
-        env:
-          CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE: "YES"
-          RELEASE_PUBLISH_HOST: ${{ vars.RELEASE_PUBLISH_HOST }}
-          RELEASE_PUBLISH_PORT: ${{ vars.RELEASE_PUBLISH_PORT }}
-          RELEASE_PUBLISH_USER: ${{ vars.RELEASE_PUBLISH_USER }}
-          RELEASE_PUBLISH_SSH_PRIVATE_KEY: ${{ secrets.RELEASE_PUBLISH_SSH_PRIVATE_KEY }}
-          RELEASE_PUBLISH_KNOWN_HOSTS: ${{ secrets.RELEASE_PUBLISH_KNOWN_HOSTS }}
-          RELEASE_PUBLICATION_PACKAGE_PATH: ${{ github.workspace }}/dist/contextoctopus-publication-${{ inputs.version }}.tar.gz
-          RELEASE_PUBLICATION_RECEIPT_PATH: ${{ github.workspace }}/dist/contextoctopus-publication-${{ inputs.version }}.receipt.json
-        run: |
-          set -euo pipefail
-          test -n "$RELEASE_PUBLISH_HOST"
-          test -n "$RELEASE_PUBLISH_USER"
-          test -n "$RELEASE_PUBLISH_SSH_PRIVATE_KEY"
-          test -n "$RELEASE_PUBLISH_KNOWN_HOSTS"
-          credential_root="$(mktemp -d)"
-          trap 'rm -rf -- "$credential_root"' EXIT
-          printf '%s\n' "$RELEASE_PUBLISH_SSH_PRIVATE_KEY" > "$credential_root/publisher-key"
-          printf '%s\n' "$RELEASE_PUBLISH_KNOWN_HOSTS" > "$credential_root/known-hosts"
-          chmod 0600 "$credential_root/publisher-key" "$credential_root/known-hosts"
-          export RELEASE_PUBLISH_KEY_PATH="$credential_root/publisher-key"
-          export RELEASE_PUBLISH_KNOWN_HOSTS_PATH="$credential_root/known-hosts"
-          deployment/release-host/publish-package.sh
-
-      - name: Retain the verified official-host receipt
-        if: ${{ inputs.publish_official_release && success() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: contextoctopus-official-publication-${{ inputs.version }}
-          path: dist/contextoctopus-publication-${{ inputs.version }}.receipt.json
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Prepare the verified Linux website entry
-        if: ${{ inputs.publish_official_release && success() }}
-        env:
-          VERSION: ${{ inputs.version }}
-          OFFICIAL_HOME: ${{ inputs.official_home }}
-        run: |
-          set -euo pipefail
-          python3 deployment/server_acquisition.py \
-            --receipt "$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.receipt.json" \
-            --package "$GITHUB_WORKSPACE/dist/contextoctopus-publication-$VERSION.tar.gz" \
-            --official-origin "$OFFICIAL_HOME" \
-            --destination "$GITHUB_WORKSPACE/dist/server-entry"
-
-      - name: Retain the Linux website input and public verification evidence
-        if: ${{ inputs.publish_official_release && success() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: contextoctopus-server-entry-${{ inputs.version }}
-          path: dist/server-entry/
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Build the opt-in DigitalOcean Marketplace snapshot
-        if: ${{ inputs.build_marketplace_snapshot }}
-        id: marketplace
-        env:
-          CONTEXTOCTOPUS_CREATE_BILLABLE_SNAPSHOT: "YES"
-          DIGITALOCEAN_API_TOKEN: ${{ secrets.DIGITALOCEAN_API_TOKEN }}
-          SOURCE_REVISION: ${{ github.sha }}
-          IMAGE_VERSION: ${{ inputs.version }}
-          OFFICIAL_HOME: ${{ inputs.official_home }}
-          HOST_BUNDLE_PATH: ${{ github.workspace }}/dist/contextoctopus-host-${{ github.sha }}.tar.gz
-          INSTALLER_PATH: ${{ github.workspace }}/dist/contextoctopus-installer-${{ inputs.version }}
-          RELEASE_ARCHIVE_PATH: ${{ github.workspace }}/dist/contextoctopus-personal-${{ inputs.version }}.tar.gz
-        run: |
-          set -euo pipefail
-          test -n "$DIGITALOCEAN_API_TOKEN"
-          uv run python deployment/marketplace/digitalocean/host_bundle.py build \
-            --source-root "$GITHUB_WORKSPACE" \
-            --source-revision "$GITHUB_SHA" \
-            --destination "$HOST_BUNDLE_PATH"
-          deployment/marketplace/digitalocean/scripts/build-marketplace-snapshot.sh
-
-      - name: Retain the DigitalOcean snapshot manifest
-        if: ${{ inputs.build_marketplace_snapshot && success() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: contextoctopus-digitalocean-snapshot-${{ inputs.version }}
-          path: deployment/marketplace/digitalocean/manifest.json
-          if-no-files-found: error
-          retention-days: 30

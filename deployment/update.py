@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -43,11 +42,7 @@ from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import load_personal_runtime_environment
 from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
-from deployment.signature import (
-    CERTIFICATE_IDENTITY,
-    CERTIFICATE_ISSUER,
-    SIGNATURE_SCHEMA,
-)
+from deployment.signature import signature_matches_release
 from deployment.timestamps import validate_utc_timestamp
 
 UPDATE_RECEIPT_SCHEMA = "contextoctopus.update-receipt/1"
@@ -66,14 +61,7 @@ class UpdateError(RuntimeError):
 
 
 def _signature_ok(signature: dict[str, Any], release: Release) -> bool:
-    return bool(
-        signature.get("schema") == SIGNATURE_SCHEMA
-        and signature.get("verified") is True
-        and signature.get("release_id") == release.release_id
-        and signature.get("manifest_sha256") == release.manifest_sha256
-        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
-        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
-    )
+    return signature_matches_release(signature, release)
 
 
 def _runtime_environment(path: Path) -> None:
@@ -101,15 +89,9 @@ def _compose(
         raise UpdateError(failure)
 
 
-def _verify_staged_bundle(release: Release, signature: dict[str, Any]) -> None:
-    try:
-        digest = "sha256:" + hashlib.sha256(
-            (release.root / "release.sigstore.json").read_bytes(),
-        ).hexdigest()
-    except OSError as error:
-        raise UpdateError("staged-signature-bundle-unreadable") from error
-    if digest != signature.get("bundle_sha256"):
-        raise UpdateError("staged-signature-bundle-mismatch")
+def _verify_staged_signature(release: Release, signature: dict[str, Any]) -> None:
+    if not signature_matches_release(signature, release):
+        raise UpdateError("staged-signature-mismatch")
 
 
 def _probe_release(release: Release, probe: Probe) -> list[dict[str, Any]]:
@@ -200,7 +182,7 @@ def execute_update(
         _runtime_environment(instance_root / "config" / "runtime.env")
         staged_root = stage_release(instance_root, release, apply=True)
         target = load_release(staged_root)
-        _verify_staged_bundle(target, signature)
+        _verify_staged_signature(target, signature)
         user_environment = load_config(
             instance_root / "config" / "instance.json",
             target,

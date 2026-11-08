@@ -46,7 +46,7 @@ class DeploymentContainer:
             facade.fail("configuration_conflict", "Choose wizard values or an advanced private configuration, not both.")
         image, version = inputs.get("installerImage"), inputs.get("installerVersion")
         if (not isinstance(image, str) or not re.fullmatch(
-                r"ghcr\.io/cartershi01/contextoctopus-personal-installer@sha256:[0-9a-f]{64}", image)
+                r"oc\.enjoyapier\.cloud/contextoctopus/personal/installer@sha256:[0-9a-f]{64}", image)
                 or not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version)):
             facade.fail("installer_metadata_required", "Approved digest-pinned installer image and version are required in Personal release metadata.")
         key = inputs.get("key")

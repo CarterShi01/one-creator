@@ -433,22 +433,8 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
         self.assert_error(result, "installer_metadata_required")
         self.assertFalse((self.root / "state.json").exists())
 
-    def test_frozen_verifier_uses_approved_bundled_hash_before_path(self):
-        bundle = Path(self.directory.name) / "frozen"
-        tool = bundle / "tools" / "cosign"
-        tool.parent.mkdir(parents=True)
-        tool.write_bytes(b"owned verifier fixture")
-        import hashlib
-        digest = hashlib.sha256(tool.read_bytes()).hexdigest()
-        with mock.patch.object(runtime.sys, "platform", "linux"), mock.patch.object(runtime.sys, "frozen", True, create=True), mock.patch.object(runtime.sys, "executable", str(bundle / "oc-runtime")), mock.patch("shutil.which", return_value="must-not-win") as located:
-            self.assertEqual(runtime.Effects._cosign({"cosignSha256": digest}), str(tool))
-            located.assert_not_called()
-            with self.assertRaises(runtime.FacadeError) as raised:
-                runtime.Effects._cosign({"cosignSha256": "0" * 64})
-            self.assertEqual(raised.exception.code, "signature_verifier_invalid")
-            with self.assertRaises(runtime.FacadeError) as raised:
-                runtime.Effects._cosign({})
-            self.assertEqual(raised.exception.code, "signature_verifier_unapproved")
+    def test_release_trust_does_not_require_an_external_verifier(self):
+        self.assertFalse(hasattr(runtime.Effects, "_cosign"))
 
     def test_missing_execution_provider_never_guesses_brain_url(self):
         self.ready_join()
@@ -476,7 +462,7 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
                 result = runtime.dispatch({"action": "create", "input": {
                     "confirmed": True, "releaseUrl": "https://releases.contextoctopus.com/personal.tar", "configFile": str(config)},
                     "stateRoot": str(self.root)}, effects)
-            self.assert_error(result, "signature_verifier_missing")
+            self.assert_error(result, "prerequisite_missing")
             self.assertFalse((self.root / "state.json").exists())
 
 

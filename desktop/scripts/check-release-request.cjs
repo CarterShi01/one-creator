@@ -1,7 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { assets, releaseMetadata } = require("./prepare-release-inputs.cjs");
+const { releaseMetadata } = require("./prepare-release-inputs.cjs");
 const sourceVersion = require("../package.json").version;
 
 function canonicalPublicOrigin(value) {
@@ -27,7 +27,6 @@ function checkReleaseRequest(env = process.env) {
     installerImage: env.OC_DESKTOP_PERSONAL_INSTALLER_IMAGE,
     installerVersion: env.OC_DESKTOP_PERSONAL_INSTALLER_VERSION,
     officialHome: env.OC_DESKTOP_OFFICIAL_HOME,
-    cosignSha256: assets["windows:x64"].sha256,
   });
   return { version: sourceVersion, publicOrigin: canonicalPublicOrigin(env.OC_DESKTOP_PUBLIC_ORIGIN), metadata, releaseNote };
 }

@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from deployment.release import Release, load_release
-from deployment.signature import Runner, verify_release_signature
+from deployment.signature import SIGNATURE_FILE, verify_release_signature
 
 _MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 _MAX_MEMBER_BYTES = 16 * 1024 * 1024
@@ -40,7 +40,6 @@ def plan_release_acquisition(
     *,
     url: str | None = None,
     archive: Path | None = None,
-    cosign: Path | None = None,
 ) -> dict[str, Any]:
     """Validate one download/offline input without fetching or extracting it."""
     blockers: list[str] = []
@@ -66,13 +65,6 @@ def plan_release_acquisition(
             _private_parent(destination.parent)
         except AcquisitionError as error:
             blockers.append(str(error))
-    if (
-        cosign is None
-        or not cosign.is_absolute()
-        or not cosign.is_file()
-        or not os.access(cosign, os.X_OK)
-    ):
-        blockers.append("trusted-verifier-unavailable")
     blockers = list(dict.fromkeys(blockers))
     return {
         "schema": ACQUISITION_PLAN_SCHEMA,
@@ -84,13 +76,13 @@ def plan_release_acquisition(
         "network_access": url is not None,
         "credentials_allowed_in_url": False,
         "destination_must_be_absent": True,
-        "trust_gate": "fixed-sigstore-workflow-identity",
+        "trust_gate": "pinned-contextoctopus-release-key",
         "steps": [
             "download-bounded-archive" if url is not None else "open-local-bounded-archive",
             "extract-to-private-staging",
             "reject-links-devices-traversal-duplicates-and-extra-files",
             "validate-manifest-and-artifact-digests",
-            "verify-fixed-sigstore-identity",
+            "verify-pinned-contextoctopus-release-key",
             "atomically-commit-absent-destination",
         ],
     }
@@ -242,8 +234,6 @@ def acquire_release_archive(
     archive: Path,
     destination: Path,
     *,
-    cosign: Path,
-    signature_runner: Runner,
     apply: bool = False,
 ) -> tuple[Release, dict[str, Any]]:
     """Extract, content-validate and signature-verify before atomic commit."""
@@ -263,17 +253,13 @@ def acquire_release_archive(
         release = load_release(staging)
         expected = {
             Path("release.json"),
-            Path("release.sigstore.json"),
+            Path(SIGNATURE_FILE),
             release.compose_path.relative_to(staging),
             release.config_schema_path.relative_to(staging),
         }
         if files != expected:
             raise AcquisitionError("release archive files do not match the manifest")
-        signature = verify_release_signature(
-            release,
-            cosign=cosign,
-            runner=signature_runner,
-        )
+        signature = verify_release_signature(release)
         if signature.get("verified") is not True:
             raise AcquisitionError("release archive signature is not trusted")
         try:
@@ -291,8 +277,6 @@ def acquire_release_url(
     url: str,
     destination: Path,
     *,
-    cosign: Path,
-    signature_runner: Runner,
     opener: Opener = urllib.request.urlopen,
     apply: bool = False,
 ) -> tuple[Release, dict[str, Any]]:
@@ -354,8 +338,6 @@ def acquire_release_url(
         return acquire_release_archive(
             temporary,
             destination,
-            cosign=cosign,
-            signature_runner=signature_runner,
             apply=True,
         )
     finally:

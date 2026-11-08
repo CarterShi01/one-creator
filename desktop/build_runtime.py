@@ -46,8 +46,7 @@ def main() -> None:
         python, str(desktop / "scripts" / "package-notices.py"),
         "--destination", str(output / "third-party-notices"),
     ], cwd=root, check=True)
-    verifier = "cosign.exe" if os.name == "nt" else "cosign"
-    for relative in [Path("personal-release.json"), Path("tools") / verifier, Path("tools") / "COSIGN-LICENSE"]:
+    for relative in [Path("personal-release.json")]:
         source = release_inputs / relative
         if source.is_symlink():
             raise ValueError(f"Release input must be an owned regular file: {relative}")

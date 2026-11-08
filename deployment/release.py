@@ -13,6 +13,11 @@ from urllib.parse import urlparse
 
 import yaml  # pyright: ignore[reportMissingModuleSource]
 
+from deployment.delivery import (
+    DeliveryPolicyError,
+    OFFICIAL_IMAGE_REPOSITORIES,
+    parse_official_image,
+)
 from deployment.timestamps import validate_utc_timestamp
 
 RELEASE_SCHEMA = "contextoctopus.release/1"
@@ -223,7 +228,15 @@ def load_release(root: Path) -> Release:
             "hermes" not in reference.lower(),
             "Personal release cannot contain a resident Hermes image",
         )
+        try:
+            parse_official_image(image["name"], reference)
+        except DeliveryPolicyError as error:
+            raise ReleaseError(str(error)) from error
         normalized_images.append({"name": image["name"], "reference": reference})
+    _require(
+        image_names == set(OFFICIAL_IMAGE_REPOSITORIES) - {"installer"},
+        "Personal release must contain the exact official image set",
+    )
 
     probes = document["probes"]
     _require(

@@ -5,7 +5,7 @@ const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { nativeTarget } = require("../lib/public-acquisition.cjs");
-const { verifyPinnedVerifier } = require("./release-gate.cjs");
+const { verifyReleaseMetadata } = require("./release-gate.cjs");
 
 const desktop = path.resolve(__dirname, "..");
 
@@ -56,8 +56,7 @@ async function verifyReleaseArtifact() {
   const runtimeDirectory = process.platform === "win32"
     ? path.join(path.dirname(paths.executable), "resources", "runtime", "oc-runtime")
     : path.join(paths.executable, "Contents", "Resources", "runtime", "oc-runtime");
-  verifyPinnedVerifier(runtimeDirectory, process.platform);
-  const runtimeMetadata = JSON.parse(fs.readFileSync(path.join(runtimeDirectory, "personal-release.json"), "utf8"));
+  verifyReleaseMetadata(runtimeDirectory);
   const details = fs.statSync(paths.artifact);
   const receipt = {
     schema: "oc.desktop-release-artifact/1",
@@ -67,7 +66,7 @@ async function verifyReleaseArtifact() {
     filename: path.basename(paths.artifact),
     size: details.size,
     sha256: digest(paths.artifact),
-    runtime_verifier_sha256: runtimeMetadata.cosignSha256,
+    release_trust: "embedded-contextoctopus-ed25519-public-key",
     security,
   };
   const outputDirectory = path.join(desktop, "test-results", "release-candidate");

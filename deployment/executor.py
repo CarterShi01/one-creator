@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
@@ -45,11 +44,7 @@ from deployment.providers.digitalocean_ingress import (
     validate_prepared_ingress_receipt,
 )
 from deployment.release import Release, load_release
-from deployment.signature import (
-    CERTIFICATE_IDENTITY,
-    CERTIFICATE_ISSUER,
-    SIGNATURE_SCHEMA,
-)
+from deployment.signature import signature_matches_release
 from deployment.timestamps import validate_utc_timestamp
 
 INSTALL_RECEIPT_SCHEMA = "contextoctopus.install-receipt/1"
@@ -218,13 +213,8 @@ def _install_owned(
     )
     staged_root = stage_release(placement.instance_root, release, apply=True)
     staged_release = load_release(staged_root)
-    staged_bundle = staged_root / "release.sigstore.json"
-    try:
-        staged_bundle_sha256 = "sha256:" + hashlib.sha256(staged_bundle.read_bytes()).hexdigest()
-    except OSError as error:
-        raise InstallError("staged-signature-bundle-unreadable") from error
-    if staged_bundle_sha256 != signature.get("bundle_sha256"):
-        raise InstallError("staged-signature-bundle-mismatch")
+    if not signature_matches_release(signature, staged_release):
+        raise InstallError("staged-signature-mismatch")
     environment_file = placement.instance_root / "config" / "runtime.env"
     write_private_config(
         placement.instance_root / "config" / "instance.json",
@@ -351,8 +341,8 @@ def _install_owned(
         "version": staged_release.version,
         "data_format": staged_release.data_format,
         "manifest_sha256": staged_release.manifest_sha256,
-        "signature_identity": signature.get("certificate_identity"),
-        "signature_issuer": signature.get("certificate_issuer"),
+        "signature_authority": signature.get("authority"),
+        "signature_key_id": signature.get("key_id"),
         "compose": compose_evidence,
         "initialization": initialization,
         "probes": probe_evidence,
@@ -395,14 +385,7 @@ def execute_install(
         validate_utc_timestamp(installed_at, "installed_at")
     except ValueError as error:
         raise InstallError("install-time-must-be-utc-rfc3339") from error
-    if not (
-        signature.get("schema") == SIGNATURE_SCHEMA
-        and signature.get("verified") is True
-        and signature.get("release_id") == release.release_id
-        and signature.get("manifest_sha256") == release.manifest_sha256
-        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
-        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
-    ):
+    if not signature_matches_release(signature, release):
         raise InstallError("release-signature-not-verified")
     if placement.target == "recommended-cloud":
         try:

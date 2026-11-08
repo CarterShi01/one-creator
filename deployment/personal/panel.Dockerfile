@@ -17,7 +17,7 @@ FROM ${NODE_IMAGE} AS runtime
 ARG SOURCE_REVISION=unknown
 LABEL org.opencontainers.image.title="ContextOctopus Personal Panel" \
       org.opencontainers.image.description="Private Cockpit API and identity handoff verifier" \
-      org.opencontainers.image.source="https://github.com/CarterShi01/one-creator" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 WORKDIR /app
 ENV NODE_ENV=production \

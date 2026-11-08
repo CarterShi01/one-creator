@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from deployment.delivery import DeliveryPolicyError, parse_official_image
 from deployment.release import ReleaseError, load_release
 from deployment.timestamps import validate_utc_timestamp
 
@@ -35,6 +36,10 @@ def _digest(path: Path) -> str:
 def _reference(value: str, name: str) -> dict[str, str]:
     if not _REFERENCE.fullmatch(value) or "hermes" in value.lower():
         raise PersonalReleaseBuildError(f"{name} image must be digest-pinned")
+    try:
+        parse_official_image(name, value)
+    except DeliveryPolicyError as error:
+        raise PersonalReleaseBuildError(str(error)) from error
     return {"name": name, "reference": value}
 
 

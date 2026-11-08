@@ -249,39 +249,30 @@ real installation or copy client credentials between machines.
 signing identity and approved Personal release metadata; macOS also requires
 Apple signing/notarization configuration. Do not supply fake identities.
 Stage approved public assets in the ignored `desktop/release-inputs/` directory:
-`personal-release.json` and `tools/cosign.exe` (Windows) or `tools/cosign` (macOS).
-Include the verifier's upstream license as `tools/COSIGN-LICENSE`.
-The build copies only these named assets beside the facade. Do not put signing
+`personal-release.json` only. The build copies that named asset beside the
+facade. Do not put signing
 credentials in this directory; signing credentials remain in the native build
 environment.
 
 The metadata is placed beside the facade as `personal-release.json`, with an
-approved HTTPS `releaseUrl`; existing signature verification still applies.
-Production also bundles the approved native Cosign executable under `tools/`;
-its SHA-256 must match `cosignSha256` in that metadata. A missing verifier is a
-packaging failure, not a prerequisite silently transferred to a novice user.
+approved HTTPS `releaseUrl`; the runtime verifies the OC-owned Ed25519 release
+signature with its embedded public key and requires no external verifier.
 Windows also requires `installerImage` (the approved Personal installer OCI
 digest) and `installerVersion`. The approved HTTPS `officialHome` origin supplies
 the existing account/owner flow without asking a novice for another server URL.
-Production metadata accepts only these five
+Production metadata accepts only these four
 public fields. Private configuration, credentials and machine-specific paths
 must never be shipped in it; advanced development inputs remain local requests.
-The verifier digest must describe its final OS-signed bytes. Production packaging
-therefore seals the packaged verifier before the outer application signature:
-Windows records the copied verifier after Authenticode processing; macOS signs the
-inner verifier with the selected Developer ID identity, records that digest, and
-excludes only that exact path from the later recursive signer. The existing
-`afterSign` hook rechecks the final bytes. Do not repair a mismatch by disabling
-verification or editing a sealed app.
 
 `scripts/prepare-release-inputs.cjs` is the only automated input preparer. It
-downloads the exact Cosign v3.1.4 asset and license from Sigstore's immutable
-release, enforces checked-in SHA-256 values, and accepts only the versioned
-Personal archive path, digest-pinned installer image and approved public origins.
+accepts only the versioned official Personal archive path, the official-registry
+digest-pinned installer image and approved public origins.
 The Linux x64 asset is used only by the candidate trust preflight; Windows and
 macOS builds embed their matching native asset. `verify_personal_release.py`
-then performs the existing bounded acquisition and fixed GitHub Actions identity
-verification once before any signed native jobs are allocated.
+then performs the existing bounded acquisition and fixed OC-owned Ed25519
+signature verification once before any signed native jobs are allocated. This
+verification is offline after download and does not depend on a Git-hosting
+identity, transparency service or external verifier binary.
 
 The native runtime includes Python and dependency notices under
 `third-party-notices/`. Electron/Chromium notices remain in the application

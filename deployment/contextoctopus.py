@@ -10,11 +10,10 @@ import json
 import os
 import secrets
 import shutil
-import subprocess
 import sys
 import tempfile
 import webbrowser
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -91,13 +90,6 @@ from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
 from deployment.update import UpdateError, execute_update
-
-
-def _run_cosign(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        list(command), check=False, capture_output=True, text=True, timeout=30,
-        env={"PATH": os.environ.get("PATH", "")},
-    )
 
 
 def _human_plan(document: dict) -> str:
@@ -235,18 +227,12 @@ def _install_release(
         return
     if release_url is None:
         raise AcquisitionError("signed Personal release is required")
-    cosign_name = shutil.which("cosign")
-    if cosign_name is None:
-        raise AcquisitionError("trusted verifier is unavailable")
-    cosign = Path(cosign_name)
     with tempfile.TemporaryDirectory(prefix="contextoctopus-release-") as raw:
         directory = Path(raw)
         os.chmod(directory, 0o700)
         release, signature = acquire_release_url(
             release_url,
             directory / "release",
-            cosign=cosign,
-            signature_runner=_run_cosign,
             apply=True,
         )
         yield release, signature
@@ -353,18 +339,15 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("acquire-release requires --release-destination")
         if (args.release_url is None) == (args.release_archive is None):
             parser.error("acquire-release requires exactly one of --release-url or --release-archive")
-        cosign_name = shutil.which("cosign")
-        cosign = Path(cosign_name) if cosign_name else None
         document = plan_release_acquisition(
             args.release_destination,
             url=args.release_url,
             archive=args.release_archive,
-            cosign=cosign,
         )
         if not args.apply:
             print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
             return 0 if document["allowed"] else 1
-        if not document["allowed"] or cosign is None:
+        if not document["allowed"]:
             print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
             return 1
         try:
@@ -372,8 +355,6 @@ def main(argv: list[str] | None = None) -> int:
                 release, signature = acquire_release_url(
                     args.release_url,
                     args.release_destination,
-                    cosign=cosign,
-                    signature_runner=_run_cosign,
                     apply=True,
                 )
             else:
@@ -381,8 +362,6 @@ def main(argv: list[str] | None = None) -> int:
                 release, signature = acquire_release_archive(
                     args.release_archive,
                     args.release_destination,
-                    cosign=cosign,
-                    signature_runner=_run_cosign,
                     apply=True,
                 )
             document = {

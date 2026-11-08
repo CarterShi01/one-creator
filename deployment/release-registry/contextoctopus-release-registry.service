@@ -1,0 +1,18 @@
+[Unit]
+Description=ContextOctopus official OCI registry backend
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=5s
+ExecStartPre=-/usr/bin/docker rm -f contextoctopus-release-registry
+ExecStart=/usr/bin/docker run --rm --name contextoctopus-release-registry --network host --read-only --security-opt no-new-privileges --cap-drop ALL --tmpfs /tmp:rw,noexec,nosuid,size=64m --mount type=bind,src=/var/lib/contextoctopus-registry,dst=/var/lib/registry --mount type=bind,src=/etc/contextoctopus-release-registry/config.yml,dst=/etc/distribution/config.yml,readonly registry:3.1.2@sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c /etc/distribution/config.yml
+ExecStop=/usr/bin/docker stop -t 20 contextoctopus-release-registry
+TimeoutStartSec=180
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

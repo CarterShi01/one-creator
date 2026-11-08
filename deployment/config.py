@@ -137,7 +137,14 @@ def release_owned_environment(release: Release) -> dict[str, str]:
 
 def is_full_personal_release(release: Release) -> bool:
     """Identify the closed five-service Personal release contract."""
-    return {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
+    return (
+        {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
+        and set(release.recovery_owners) == {
+            "oc-owned",
+            "kanboard-owned",
+            "openviking-content",
+        }
+    )
 
 
 def render_environment(environment: dict[str, str]) -> bytes:

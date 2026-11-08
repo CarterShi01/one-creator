@@ -49,7 +49,7 @@
           "name": {"$ref": "#/$defs/id"},
           "reference": {
             "type": "string",
-            "pattern": "^.+@sha256:[0-9a-f]{64}$"
+            "pattern": "^oc\\.enjoyapier\\.cloud/contextoctopus/(?:personal/(?:edge|panel|oc-app)|mirror/(?:kanboard|openviking))@sha256:[0-9a-f]{64}$"
           }
         }
       }

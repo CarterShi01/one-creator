@@ -52,8 +52,8 @@
       "reason": "the loopback-only runtime, ingress contract, restart-safe first-login algorithm and pinned Marketplace image/systemd build candidate pass offline gates, but no real snapshot or certificate issuance/renewal/reboot drill is published"
     },
     {
-      "id": "release-ci",
-      "reason": "release 0.1.0-rc.1 has multi-architecture indexes, SBOM/provenance records, keyless Sigstore bundles and byte-identical immutable public release-host files, but the four product GHCR packages remain private until GitHub's irreversible package-visibility confirmation; Marketplace remains a separate personal-ingress gate"
+      "id": "official-release",
+      "reason": "historical release 0.1.0-rc.1 uses the retired external-registry and CI-signature path; a new OC-owned-key release must be built on the controlled deployment machine, mirrored to oc.enjoyapier.cloud, published, and accepted through anonymous exact-digest and full install tests before availability"
     }
   ]
 }

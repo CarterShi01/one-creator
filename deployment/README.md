@@ -108,7 +108,7 @@ python3 deployment/contextoctopus.py ingress-plan --target existing-server \
 `plan` is declarative and `doctor` is read-only. Without `--release-dir`, doctor
 reports host readiness separately from the expected `not-supplied` release
 gate. With a release directory, it validates the closed manifest and fixed
-Sigstore identity, distinguishing an invalid/untrusted package from a trusted
+ContextOctopus release key, distinguishing an invalid/untrusted package from a trusted
 install candidate. The JSON forms are stable
 machine interfaces; the default form is for a human at a terminal. A doctor
 report separates `host_ready` from `install_ready`, so a suitable machine can
@@ -120,14 +120,16 @@ file/OCI gates and a supplied release's signature determine actual availability.
 `acquire-release` is the shared online/offline trust boundary used before
 `install`. It accepts exactly one credential-free HTTPS URL or one bounded
 local archive, an absent destination under a private parent and the trusted
-`cosign` verifier on PATH. The default command only prints the plan. `--apply`
+ContextOctopus public key embedded in the installer. The default command only
+prints the plan. `--apply`
 downloads if needed, manually extracts into private staging, verifies the
-closed manifest, every byte digest and the fixed GitHub Actions identity, then
+closed manifest, every byte digest and the OC-owned Ed25519 signature, then
 atomically commits the destination. It never treats TLS or a caller-provided
-checksum as release provenance.
+checksum as release provenance. Signature verification is offline and has no
+GitHub, CI, account or external transparency-service dependency.
 
 `install` is also dry by default. It accepts only a local release directory and
-private config, verifies the fixed CI signing identity, runs the same doctor and
+private config, verifies the pinned OC release key, runs the same doctor and
 prints the lifecycle plan. `--apply` is required before it may initialize the
 instance or call Compose. The public download/URL wrapper remains gated on the
 first published Personal release; this command does not make the operator core
@@ -231,11 +233,11 @@ checklist. It never edits or reloads the user's edge, changes a firewall, or
 publishes the internal OC App/MCP port.
 
 `inspect-release` verifies the closed manifest shape, local artifact digests,
-digest-pinned images, local-only health probes and declared complete owner
-recovery. It then verifies `release.json` against a Sigstore bundle and the
-fixed ContextOctopus GitHub Actions workflow identity. A missing trusted
-verifier, missing bundle or wrong signing identity is non-success; matching
-hashes without a trusted signature do not establish release provenance.
+official-registry digest-pinned images, local-only health probes and declared
+complete owner recovery. It then verifies `release.json` against
+`release.signature.json` and the pinned ContextOctopus Ed25519 public key. A
+missing signature or wrong key is non-success; matching hashes without a
+trusted signature do not establish release provenance.
 The portable structural contract lives at
 `deployment/schemas/release.schema.json`; the Python loader additionally
 enforces duplicate-key rejection, safe real files, size limits, byte digests,
@@ -256,7 +258,7 @@ installer rejects on those portable fields.
 future installers. It manually extracts a bounded archive into a private
 staging directory, rejects traversal, links/devices, duplicates, undeclared
 files and expansion limits, validates every manifest digest, then verifies the
-fixed Sigstore identity. Only a fully trusted release is atomically committed
+fixed ContextOctopus release key. Only a fully trusted release is atomically committed
 to its absent destination. HTTPS or an archive checksum alone is not release
 provenance. Its URL layer accepts only credential-free public HTTPS without a
 query/fragment, rejects localhost, `.local` and non-public IP literals,
@@ -437,32 +439,33 @@ For `existing-server`, the same local prompt asks for that machine's public
 Cockpit HTTPS origin; unattended runs provide `--private-public-origin`
 explicitly. This placement value also remains local and is not a model secret.
 
-The install engine and its dry-first CLI are implemented. The release workflow
-now builds a digest-pinned amd64/arm64 installer runtime containing the fixed
-Docker/Compose and Cosign clients, then emits and attests an architecture-neutral
-launcher. The launcher is bound to that digest, ignores ambient remote Docker
-selection, runs read-only without Linux capabilities and mounts only the local
-Docker socket plus explicitly requested paths. It therefore installs without a
-Git checkout and without curl-to-shell execution inside the runtime.
+The install engine and its dry-first CLI are implemented. The controlled
+deployment machine now builds a digest-pinned amd64/arm64 installer runtime
+containing the fixed Docker/Compose clients and the embedded OC public release
+key, then emits an architecture-neutral launcher. The launcher is bound to that
+digest, ignores ambient remote Docker selection, runs read-only without Linux
+capabilities and mounts only the local Docker socket plus explicitly requested
+paths. It therefore installs without a Git checkout, an external signature
+binary or curl-to-shell execution inside the runtime.
 
 The official-host path now has a separate closed publication package and a
 standard-library receiver under `deployment/release-host/`. It accepts only a
 bounded five-file set through a dedicated OpenSSH forced command, serializes
 concurrent writers, atomically creates `/personal/<version>/`, treats identical
-retries as success and refuses divergent overwrite. The manual workflow can
-attest and transmit this package only when its independent external-mutation
-input is explicitly enabled; it otherwise retains the candidate as before.
+retries as success and refuses divergent overwrite. Formal candidates are
+built and signed only on the controlled deployment machine. Static publication
+requires a separate explicit mutation and a dedicated restricted SSH key.
 
-Release `0.1.0-rc.1` is now publicly retrievable as immutable bytes on the
-trusted release host. `deployment/public_oci.py` independently parses that
-closed publication and obtains only registry-issued anonymous pull tokens; it
-requires the installer plus every runtime dependency to return the exact
-manifest digest. The release workflow and the Home offer publisher both run
-this guard, so ambient Docker or GitHub credentials cannot make a private image
-look public. Home continues to emit no install command until this anonymous
-six-image proof passes. Marketplace snapshot acceptance gates only the
-recommended-cloud placement and does not hold local or existing-server closed.
-The signed release must
+The historical `0.1.0-rc.1` bytes are not a current install offer because they
+use the retired external-registry and CI-signature route.
+`deployment/public_oci.py` independently parses a new closed publication and
+uses only anonymous reads against the official OC registry; it requires the
+installer plus every runtime dependency to return the exact manifest digest.
+The controlled release builder and the Home offer publisher both run this
+guard, so ambient Docker credentials cannot make a private image look public.
+Home continues to emit no install command until this anonymous six-image proof
+passes. Marketplace snapshot acceptance gates only the recommended-cloud
+placement and does not hold local or existing-server closed. The signed release must
 contain pinned OCI image digests, a config schema, data-format version, health
 probes and owner recovery compatibility.
 

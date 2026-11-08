@@ -6,8 +6,7 @@ const releaseGate = require("../scripts/release-gate.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { createHash } = require("node:crypto");
-const { updateManifestDigest, verifierDirectory } = require("../scripts/seal-release-verifier.cjs");
+const { verifierDirectory } = require("../scripts/seal-release-verifier.cjs");
 
 test("the effective installer configuration registers the OC scheme on both platforms", () => {
   const config = require("../electron-builder.config.cjs");
@@ -52,8 +51,8 @@ test("native signing and macOS notarization are required in production configura
     const config = require(configPath);
     assert.equal(config.forceCodeSigning, true);
     assert.equal(config.mac.notarize, true);
-    assert.equal(config.afterPack, "./scripts/seal-release-verifier.cjs");
-    assert.deepEqual(config.mac.signIgnore, ["/Resources/runtime/oc-runtime/tools/cosign$"]);
+    assert.equal(config.afterPack, undefined);
+    assert.equal(config.mac.signIgnore, undefined);
   } finally {
     delete require.cache[configPath];
     if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
@@ -61,23 +60,18 @@ test("native signing and macOS notarization are required in production configura
   }
 });
 
-test("the packaged manifest is sealed to final platform-signed verifier bytes before outer signing", () => {
+test("the packaged manifest uses embedded OC trust without an external verifier", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-verifier-seal-test-"));
   try {
     const directory = path.join(root, "runtime", "oc-runtime");
-    fs.mkdirSync(path.join(directory, "tools"), { recursive: true });
-    const verifier = path.join(directory, "tools", "cosign.exe");
-    fs.writeFileSync(verifier, "final-platform-signed-verifier");
+    fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, "personal-release.json"), JSON.stringify({
-      releaseUrl: "https://release.example.test/immutable.tar.gz",
-      cosignSha256: "0".repeat(64),
-      installerImage: `ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:${"a".repeat(64)}`,
+      releaseUrl: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz",
+      installerImage: `oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:${"a".repeat(64)}`,
       installerVersion: "1.2.3",
       officialHome: "https://oc.enjoyapier.cloud/",
     }));
-    const sealed = updateManifestDigest(directory, "win32");
-    assert.equal(sealed.sha256, createHash("sha256").update("final-platform-signed-verifier").digest("hex"));
-    assert.equal(JSON.parse(fs.readFileSync(sealed.manifestPath, "utf8")).cosignSha256, sealed.sha256);
+    assert.equal(releaseGate.verifyReleaseMetadata(directory).installerVersion, "1.2.3");
     assert.equal(verifierDirectory({ electronPlatformName: "win32", appOutDir: root }),
       path.join(root, "resources", "runtime", "oc-runtime"));
     assert.equal(verifierDirectory({ electronPlatformName: "darwin", appOutDir: root }),
@@ -85,19 +79,16 @@ test("the packaged manifest is sealed to final platform-signed verifier bytes be
   } finally { fs.rmSync(root, { recursive: true }); }
 });
 
-test("post-sign verifier changes cannot create a release that fails on first install", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "oc-verifier-test-"));
+test("external verifier metadata is rejected", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "oc-release-trust-test-"));
   try {
-    fs.mkdirSync(path.join(directory, "tools"));
-    fs.writeFileSync(path.join(directory, "tools", "COSIGN-LICENSE"), "explicit-license-fixture");
-    const verifier = path.join(directory, "tools", "cosign.exe");
-    const bytes = Buffer.from("explicit-verifier-fixture");
-    fs.writeFileSync(verifier, bytes);
     fs.writeFileSync(path.join(directory, "personal-release.json"), JSON.stringify({
-      cosignSha256: createHash("sha256").update(bytes).digest("hex"),
+      releaseUrl: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz",
+      installerImage: `oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:${"a".repeat(64)}`,
+      installerVersion: "1.2.3",
+      officialHome: "https://oc.enjoyapier.cloud/",
+      cosignSha256: "0".repeat(64),
     }));
-    releaseGate.verifyPinnedVerifier(directory, "win32");
-    fs.appendFileSync(verifier, "changed-by-a-signing-stage");
-    assert.throws(() => releaseGate.verifyPinnedVerifier(directory, "win32"), /final OS-signed verifier/);
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /public release coordinates only/);
   } finally { fs.rmSync(directory, { recursive: true }); }
 });
