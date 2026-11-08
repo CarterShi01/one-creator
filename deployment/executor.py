@@ -228,7 +228,11 @@ def _install_owned(
         },
         apply=True,
     )
-    write_environment(environment_file, environment, apply=True)
+    # A failed first install may already have persisted a safe runtime file.
+    # The canonical private input was checked immediately above, so replacing
+    # only installer-owned/release-owned interpolation values is the guarded
+    # resume path (for example, when retrying with a fixed signed release).
+    write_environment(environment_file, environment, replace=True, apply=True)
     prefix = command_prefix(docker, placement.instance_root, staged_release)
 
     rendered = _invoke(

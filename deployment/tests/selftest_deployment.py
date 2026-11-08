@@ -55,6 +55,7 @@ from deployment.config import (
     load_config,
     render_environment,
     write_environment,
+    write_private_config,
 )
 from deployment.diagnostics import DIAGNOSTICS_SCHEMA, diagnostics_report
 from deployment.docker_environment import local_docker_environment
@@ -1901,6 +1902,23 @@ def main() -> int:
             docker = root / "docker"
             docker.write_text("fixture", encoding="utf-8")
             docker.chmod(0o700)
+            initialize_instance(
+                local.instance_root,
+                target=local.target,
+                instance_id="d" * 32,
+                created_at="2026-10-29T11:00:00Z",
+                apply=True,
+            )
+            write_private_config(
+                local.instance_root / "config/instance.json",
+                loaded_environment,
+                apply=True,
+            )
+            write_environment(
+                local.instance_root / "config/runtime.env",
+                {"CONTEXTOCTOPUS_EDGE_IMAGE": "stale-partial-release"},
+                apply=True,
+            )
             install_calls = []
             install_lock_observed = []
             compose_model = {
@@ -1978,6 +1996,7 @@ def main() -> int:
                 "environment": {"API_TOKEN": "literal$token'quote"},
             }
             runtime_environment = (local.instance_root / "config/runtime.env").read_text(encoding="utf-8")
+            assert "stale-partial-release" not in runtime_environment
             assert "literal$$token" in runtime_environment
             assert str(local.instance_root / "data") in runtime_environment
             assert 'OC_PLAN_ENFORCED="1"' in runtime_environment
