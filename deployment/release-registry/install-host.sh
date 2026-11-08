@@ -16,7 +16,7 @@ die() {
 source_root="$1"
 [[ "$source_root" == /* && "$source_root" != / && -d "$source_root" && ! -L "$source_root" ]] || \
   die 'source root must be one absolute real directory'
-for name in config.yml contextoctopus-release-registry.service; do
+for name in config.yml contextoctopus-release-registry.service nginx-after-release-registry.conf; do
   [[ -f "$source_root/$name" && ! -L "$source_root/$name" ]] || die "missing $name"
 done
 for command in curl docker systemctl; do
@@ -31,6 +31,10 @@ install -o root -g root -m 0644 \
 install -o root -g root -m 0644 \
   "$source_root/contextoctopus-release-registry.service" \
   /etc/systemd/system/contextoctopus-release-registry.service
+install -d -o root -g root -m 0755 /etc/systemd/system/nginx.service.d
+install -o root -g root -m 0644 \
+  "$source_root/nginx-after-release-registry.conf" \
+  /etc/systemd/system/nginx.service.d/contextoctopus-release-registry.conf
 
 docker pull \
   registry:3.1.2@sha256:38907510915c3f1604c7e83d6ab602ab3020d092f73bdaed8696773693ff768c
