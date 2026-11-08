@@ -135,7 +135,7 @@ python3 deployment/public_oci.py \
 
 It accesses only `oc.enjoyapier.cloud` and requires the registry's
 `Docker-Content-Digest` to equal every
-signed reference. `cockpit/operations/publish-personal-offer.sh` runs both
+signed reference. `deployment/release-host/publish-personal-offer.sh` runs both
 verifiers before opening SSH or changing production Home configuration.
 
 Run the complete offline acceptance with:

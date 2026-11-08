@@ -1,34 +1,26 @@
 name: contextoctopus-official-home
 
 # Official Home is the small operator-owned Account/pairing authority behind
-# oc.enjoyapier.cloud.  It is deliberately a different Compose project,
-# storage root, network boundary and loopback port from every private OC.
+# oc.enjoyapier.cloud, served by the official identity service
+# (official/identity).  It is deliberately a different Compose project,
+# storage root, network boundary and loopback port from every private OC: it
+# never calls an Instance's OC App and never writes an Instance cookie.
 services:
   official-home:
-    image: ${OC_OFFICIAL_HOME_IMAGE:?exact Official Home image required}
+    image: ${OC_OFFICIAL_HOME_IMAGE:?exact official identity image required}
     container_name: contextoctopus-official-home
     user: ${OC_OFFICIAL_HOME_RUNTIME_UID:?runtime uid required}:${OC_OFFICIAL_HOME_RUNTIME_GID:?runtime gid required}
     network_mode: host
     environment:
-      OC_APP_BASE_URL: http://127.0.0.1:9
-      OC_TUNNEL_TIMEOUT_MS: ${OC_TUNNEL_TIMEOUT_MS:-120000}
-      OC_ACCOUNT_API_TIMEOUT_MS: ${OC_ACCOUNT_API_TIMEOUT_MS:-30000}
-      OC_PANEL_HOST: 127.0.0.1
-      OC_PANEL_PORT: "18787"
+      OC_IDENTITY_HOST: 127.0.0.1
+      OC_IDENTITY_PORT: "18787"
       OC_SESSION_TTL_SEC: ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE: "1"
       OC_IDENTITY_PROVIDER: ${OC_IDENTITY_PROVIDER:-workos}
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
-      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?identity assertion secret required}
       OC_HOME_ENABLED: "1"
       OC_HOME_STATE_DIR: /var/lib/contextoctopus-home
       OC_HOME_CLAIM_HASH_SECRET_B64: ${OC_HOME_CLAIM_HASH_SECRET_B64:?claim hash secret required}
-      OC_HOME_BOOTSTRAP_INSTANCE_ID: ${OC_HOME_BOOTSTRAP_INSTANCE_ID:-}
-      OC_HOME_BOOTSTRAP_INSTANCE_NAME: ${OC_HOME_BOOTSTRAP_INSTANCE_NAME:-Private Instance}
-      OC_HOME_BOOTSTRAP_INSTANCE_PLACEMENT: ${OC_HOME_BOOTSTRAP_INSTANCE_PLACEMENT:-existing_server}
-      OC_HOME_BOOTSTRAP_COCKPIT_PATH: ${OC_HOME_BOOTSTRAP_COCKPIT_PATH:-/cockpit}
-      OC_HOME_BOOTSTRAP_INSTANCE_VERSION: ${OC_HOME_BOOTSTRAP_INSTANCE_VERSION:-}
-      OC_HOME_BOOTSTRAP_INSTANCE_PUBLIC_KEY_B64: ${OC_HOME_BOOTSTRAP_INSTANCE_PUBLIC_KEY_B64:-}
       OC_HOME_PUBLIC_ORIGIN: ${OC_HOME_PUBLIC_ORIGIN:?official public origin required}
       OC_HOME_HANDOFF_SIGNING_PRIVATE_KEY_B64: ${OC_HOME_HANDOFF_SIGNING_PRIVATE_KEY_B64:?handoff signing key required}
       OC_HOME_INSTALLER_URL: ${OC_HOME_INSTALLER_URL:?installer URL required}
@@ -43,9 +35,6 @@ services:
       WORKOS_API_KEY: ${WORKOS_API_KEY:?WorkOS API key required}
       WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:?WorkOS callback required}
       WORKOS_LOGOUT_RETURN_URI: ${WORKOS_LOGOUT_RETURN_URI:?WorkOS logout return URI required}
-      OC_PANEL_PUBLIC_URL: ${OC_HOME_PUBLIC_ORIGIN:?official public origin required}
-      OC_OMNIGENT_WORKBENCH_URL: ""
-      OC_OIDC_PROVIDER_ENABLED: "0"
     volumes:
       - type: bind
         source: ${OC_OFFICIAL_HOME_STATE_ROOT:?Official Home state root required}
@@ -62,4 +51,5 @@ services:
       timeout: 4s
       retries: 12
       start_period: 10s
+    stop_grace_period: 30s
     restart: unless-stopped

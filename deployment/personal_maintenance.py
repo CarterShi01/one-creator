@@ -23,6 +23,15 @@ PERSONAL_IMAGE_NAMES = frozenset({
     "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 })
+# Releases before the Panel moved into OC App ran a separate stateless
+# ``panel`` presentation process.  An installed release of that shape must
+# still be snapshotted and stopped so it can be updated to the current one.
+LEGACY_PANEL_SERVICE = "panel"
+_SERVICE_SETS = (
+    frozenset(PERSONAL_SERVICES),
+    frozenset((*PERSONAL_SERVICES, LEGACY_PANEL_SERVICE)),
+)
+_IMAGE_SETS = (PERSONAL_IMAGE_NAMES, PERSONAL_IMAGE_NAMES | {LEGACY_PANEL_SERVICE})
 _OPERATION_ID = re.compile(r"[0-9a-f]{32}")
 _MAX_OUTPUT_BYTES = 64 * 1024
 
@@ -86,7 +95,7 @@ def _validate_services(
     prefix: tuple[str, ...],
     release: Release,
     runner: Runner,
-) -> None:
+) -> tuple[str, ...]:
     result = _invoke(
         runner,
         (*prefix, "config", "--services"),
@@ -94,13 +103,14 @@ def _validate_services(
         "compose-service-contract-unavailable",
     )
     services = tuple(line.strip() for line in result.stdout.splitlines() if line.strip())
-    if len(services) != len(set(services)) or set(services) != set(PERSONAL_SERVICES):
+    if len(services) != len(set(services)) or frozenset(services) not in _SERVICE_SETS:
         raise PersonalMaintenanceError("compose-service-contract-mismatch")
+    return tuple(name for name in (*PERSONAL_SERVICES, LEGACY_PANEL_SERVICE) if name in services)
 
 
-def _stopped_cleanly(rows: list[dict[str, Any]]) -> bool:
+def _stopped_cleanly(rows: list[dict[str, Any]], expected: tuple[str, ...]) -> bool:
     services = [_service(row) for row in rows]
-    if len(services) != len(PERSONAL_SERVICES) or set(services) != set(PERSONAL_SERVICES):
+    if len(services) != len(expected) or set(services) != set(expected):
         return False
     for row in rows:
         service = _service(row)
@@ -112,7 +122,7 @@ def _stopped_cleanly(rows: list[dict[str, Any]]) -> bool:
         # process, so accepting its legacy SIGKILL/SIGTERM result is safe and
         # lets that installed release take the snapshot required to update.
         # Every persistent writer remains fail-closed on anything but exit 0.
-        allowed_exit_codes = {0, 137, 143} if service == "panel" else {0}
+        allowed_exit_codes = {0, 137, 143} if service == LEGACY_PANEL_SERVICE else {0}
         if (
             state != "exited"
             or type(exit_code) is not int
@@ -122,9 +132,9 @@ def _stopped_cleanly(rows: list[dict[str, Any]]) -> bool:
     return True
 
 
-def _running_ready(rows: list[dict[str, Any]]) -> bool:
+def _running_ready(rows: list[dict[str, Any]], expected: tuple[str, ...]) -> bool:
     services = [_service(row) for row in rows]
-    if len(services) != len(PERSONAL_SERVICES) or set(services) != set(PERSONAL_SERVICES):
+    if len(services) != len(expected) or set(services) != set(expected):
         return False
     for row in rows:
         state = str(row.get("State") or row.get("state") or "").lower()
@@ -154,18 +164,18 @@ def personal_writer_maintenance(
         and docker.is_absolute()
         and docker.is_file()
         and os.access(docker, os.X_OK)
-        and {image.get("name") for image in release.images} == PERSONAL_IMAGE_NAMES
+        and {image.get("name") for image in release.images} in _IMAGE_SETS
         and instance.get("current_release_id") == release.release_id
         and isinstance(instance.get("instance_id"), str)
     ):
         raise PersonalMaintenanceError("writer-maintenance-boundary-invalid")
 
     prefix = command_prefix(docker, instance_root, release)
-    _validate_services(prefix, release, runner)
+    services = _validate_services(prefix, release, runner)
     if action == "enter":
         _invoke(
             runner,
-            (*prefix, "stop", "--timeout", "60", *PERSONAL_SERVICES),
+            (*prefix, "stop", "--timeout", "60", *services),
             release.root,
             "writers-stop-failed",
         )
@@ -175,7 +185,7 @@ def personal_writer_maintenance(
             release.root,
             "writers-stop-observation-failed",
         )
-        if not _stopped_cleanly(_rows(status.stdout)):
+        if not _stopped_cleanly(_rows(status.stdout), services):
             raise PersonalMaintenanceError("writers-not-paused-and-drained")
         # The reviewed upstream Kanboard entrypoint recursively owns its data as
         # nginx. Hand the stopped tree back to the non-root Instance owner so the
@@ -214,7 +224,7 @@ def personal_writer_maintenance(
             release.root,
             "writers-resume-observation-failed",
         )
-        if not _running_ready(_rows(status.stdout)):
+        if not _running_ready(_rows(status.stdout), services):
             raise PersonalMaintenanceError("writers-not-resumed")
         state = "resumed"
 

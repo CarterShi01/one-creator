@@ -72,6 +72,10 @@ def build_service_host(
         contexts=managed_graph.http_contexts(),
     )
     http_surface = GraphStatusHttp(http_surface, managed_graph, authenticate)
+    if getattr(human_api, "server_info", None) is not None:
+        # The served Runtime role map is answered by the outermost (managed
+        # graph) surface, so role-map composition must route through it.
+        human_api.server_info.handle = http_surface.try_handle
     return ServiceHost(
         compiled=compiled,
         server=mcp_surface.server,

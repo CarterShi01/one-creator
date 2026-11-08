@@ -27,6 +27,7 @@ RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_KANBOARD_IMAGE",
     "CONTEXTOCTOPUS_OC_APP_IMAGE",
     "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
+    "CONTEXTOCTOPUS_PANEL_IMAGE",
     "CONTEXTOCTOPUS_POSTGRES_IMAGE",
     "CONTEXTOCTOPUS_RELEASE_VERSION",
     "CONTEXTOCTOPUS_RUNTIME_GID",
@@ -50,6 +51,10 @@ PERSONAL_IMAGE_NAMES = frozenset({
     "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 })
+# Personal releases published before the Panel moved into OC App also carried
+# a ``panel`` image. Installed releases of that shape remain recoverable:
+# rollback, restore and maintenance must still recognise and configure them.
+LEGACY_PERSONAL_IMAGE_NAMES = PERSONAL_IMAGE_NAMES | {"panel"}
 
 
 class ConfigError(ValueError):
@@ -133,6 +138,7 @@ def release_owned_environment(release: Release) -> dict[str, str]:
         "kanboard": "CONTEXTOCTOPUS_KANBOARD_IMAGE",
         "oc-app": "CONTEXTOCTOPUS_OC_APP_IMAGE",
         "omnigent": "CONTEXTOCTOPUS_OMNIGENT_IMAGE",
+        "panel": "CONTEXTOCTOPUS_PANEL_IMAGE",
         "postgres": "CONTEXTOCTOPUS_POSTGRES_IMAGE",
         "work-automation": "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
     }
@@ -147,9 +153,9 @@ def release_owned_environment(release: Release) -> dict[str, str]:
 
 
 def is_full_personal_release(release: Release) -> bool:
-    """Identify the closed eight-service Personal release contract."""
+    """Identify the closed Personal release contract (current or legacy Panel shape)."""
     return (
-        {image["name"] for image in release.images} == PERSONAL_IMAGE_NAMES
+        {image["name"] for image in release.images} in (PERSONAL_IMAGE_NAMES, LEGACY_PERSONAL_IMAGE_NAMES)
         and set(release.recovery_owners) == {"personal-instance"}
     )
 

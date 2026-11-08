@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import io
 import json
+from dataclasses import replace
 import os
 import subprocess
 import sys
@@ -52,6 +53,7 @@ from deployment.build_personal_release import (
 from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
+    is_full_personal_release,
     load_config,
     release_owned_environment,
     render_environment,
@@ -2202,6 +2204,17 @@ def main() -> int:
             ).read_text(encoding="utf-8")
             assert personal_images["edge"] in personal_runtime
             assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in personal_runtime
+            # A release published before the Panel moved into OC App stays a
+            # full Personal release, so rollback and restore can still render
+            # its environment, including the legacy Panel image.
+            legacy_panel_reference = "registry.example/contextoctopus/panel@sha256:" + "f" * 64
+            legacy_release = replace(personal_release, images=(
+                *personal_release.images,
+                {"name": "panel", "reference": legacy_panel_reference},
+            ))
+            assert is_full_personal_release(legacy_release)
+            assert release_owned_environment(legacy_release)["CONTEXTOCTOPUS_PANEL_IMAGE"] == legacy_panel_reference
+            assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in release_owned_environment(personal_release)
             assert "CONTEXTOCTOPUS_RELEASE_VERSION=" in personal_runtime
             assert personal_images["oc-app"] in personal_runtime
             assert "OPENVIKING" not in personal_runtime
@@ -2502,9 +2515,13 @@ def main() -> int:
             else:
                 raise AssertionError("unclean writer exit was reported drained")
 
+            # An installed release from before the Panel moved into OC App
+            # still runs the legacy ``panel`` service; it must stay updatable.
+            legacy_services = (*PERSONAL_SERVICES, "panel")
+
             def legacy_panel_stop_runner(command, cwd):
                 if command[-2:] == ("config", "--services"):
-                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                    return _done(command, stdout="\n".join(legacy_services) + "\n")
                 if "stop" in command or "/bin/chown" in command:
                     return _done(command)
                 if command[-4:] == ("ps", "--all", "--format", "json"):
@@ -2514,7 +2531,7 @@ def main() -> int:
                             "State": "exited",
                             "ExitCode": 137 if service == "panel" else 0,
                         }
-                        for service in PERSONAL_SERVICES
+                        for service in legacy_services
                     ]))
                 raise AssertionError(command)
 

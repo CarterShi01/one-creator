@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => {
     server: {
       fs: { allow: [resolve(import.meta.dirname, "..")] },
       proxy: {
-        "/api": { target: env.OC_OFFICIAL_IDENTITY_ORIGIN || "http://127.0.0.1:8787", changeOrigin: false },
+        "/api": { target: env.OC_OFFICIAL_IDENTITY_ORIGIN || "http://127.0.0.1:18787", changeOrigin: false },
       },
     },
     build: {

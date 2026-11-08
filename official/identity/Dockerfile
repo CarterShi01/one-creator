@@ -26,9 +26,9 @@ ENV NODE_ENV=production
 COPY --from=build /src/dist ./dist
 
 USER node
-EXPOSE 8787
+EXPOSE 18787
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.OC_IDENTITY_PORT||8787)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.OC_IDENTITY_PORT||18787)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "dist/src/server.js"]

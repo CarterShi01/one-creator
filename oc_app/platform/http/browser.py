@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from urllib.parse import urlsplit
 
 from .asgi import headers
 from .authentication import SESSION_COOKIE, cookie_value
@@ -36,6 +37,11 @@ def cross_site_rejection(scope: dict, allowed_origins: Iterable[str]) -> str | N
     origin = normalize_origin(request.get("origin", ""))
     allowed = {normalize_origin(item) for item in allowed_origins if normalize_origin(item)}
     if origin and origin in allowed:
+        return None
+    # Same-origin by construction: the page's Origin names the very host the
+    # browser sent this request to. Neither header can be set by page script.
+    host = request.get("host", "").strip().lower()
+    if origin and host and urlsplit(origin).netloc.lower() == host:
         return None
     return "cross_site_request"
 

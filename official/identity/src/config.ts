@@ -103,7 +103,8 @@ const home = homeEnabled ? {
 
 export const config = {
   host: envStr("OC_IDENTITY_HOST", envStr("OC_PANEL_HOST", "127.0.0.1")),
-  port: envNum("OC_IDENTITY_PORT", envNum("OC_PANEL_PORT", 8787)),
+  // 18787: never the product-standard private OC Edge port 127.0.0.1:8787.
+  port: envNum("OC_IDENTITY_PORT", envNum("OC_PANEL_PORT", 18787)),
   login,
   identity,
   home,

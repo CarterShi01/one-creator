@@ -215,6 +215,10 @@ def check_cross_site_guard() -> None:
     assert cross_site_rejection(scope("DELETE", cookie=cookie, sec_fetch_site="same-origin"), [PUBLIC]) is None
     assert cross_site_rejection(scope("POST", cookie=cookie, authorization="Bearer x"), [PUBLIC]) is None
     assert cross_site_rejection(scope("POST", origin="https://evil.example"), [PUBLIC]) is None
+    # Same-origin by Host, even with no configured origins.
+    assert cross_site_rejection(scope("POST", cookie=cookie, origin="http://127.0.0.1:8932", host="127.0.0.1:8932"), []) is None
+    assert cross_site_rejection(scope("POST", cookie=cookie, origin="https://evil.example", host="oc.private.example"), []) == "cross_site_request"
+    assert cross_site_rejection(scope("POST", cookie=cookie, origin="https://oc.private.example.evil", host="oc.private.example"), []) == "cross_site_request"
 
 
 async def check_browser_login() -> None:
