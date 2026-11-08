@@ -112,6 +112,25 @@ OC 的 Team/能力体系从"代码发布"推进到"受治理的在线编辑"，�
   需标注。
 - 部署机专项（真实身份、TLS、多机、物理断电）保持"递延、未通过"。
 
+## 4.1 managed 模式运行手册（当前实现）
+
+```bash
+# 1. 停服务（journal 单写者），首次 seed（只做一次；已存在则不覆盖）
+export OC_GRAPH_MODE=managed OC_GRAPH_STORE=/srv/oc/graph   # 绝对路径、本地盘
+uv run python -m oc_app.bootstrap.graph_admin seed
+uv run python -m oc_app.bootstrap.graph_admin status          # revision / nodes / watermark
+# 2. 启动服务：启动时以部署身份把已接受 head 按当前构建发布并开始服务
+uv run python -m oc_app.hosts.service.main
+```
+
+- 不设 `OC_GRAPH_MODE`（或 `static`）时行为与之前完全一致。
+- Team 变更：提交 `oc.team-graph-draft/1` 草稿 → `POST /v1/team/draft-graph/review`
+  （`proposal_id` 留空自动生成）→ Founder `decide_draft(approve, reviewed_digest)` → 自动提交并发布。
+- 回滚到旧代码：旧构建以其接口重新发布 head；若新构建期间新增了旧代码没有的 Tool 绑定，
+  发布会 `binding_unavailable` 拒绝（不会静默降级），需先 revert 对应图修订。
+- 校验与备份（停服务后）：`uv run contexture store doctor --root "$OC_GRAPH_STORE"`（链、回执、语义重放），
+  `contexture store backup` / `restore`。接入部署自检属 A9（未做）。
+
 ## 5. 进展记录
 
 （按阶段追加：提交、证据、偏差与待决事项。GitHub CI 已停用，以下证据均为本机门禁：
@@ -147,7 +166,7 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
   重启不重 seed；未 seed 拒绝服务；Founder 新增 Skill → 审批 → 提交 → 热发布（新代可见，
   进行中请求保持旧代），Agent 提交/审批被拒、成员不能提案、`work/*` 屏障拒绝；service host
   managed 模式完整 ASGI lifespan；admin CLI。
-- 框架侧顺带修复（contexture 2.0.1）：发布被拒时 `ReleaseManager.wait()` 立即返回 `failed`
+- 框架侧顺带修复（contexture 2.0.1，OC 已升级到 `c1b7645`）：发布被拒时 `ReleaseManager.wait()` 立即返回 `failed`
   而非等到超时报 `pending`。
 
 ### P2 Team 动态核心（进行中）
@@ -164,9 +183,12 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
   代码发布路径。
 - 证据：`test_graph_team_drafts`（3 项）；`test_graph_managed` 新增 Team 草稿一次审批自动
   发布、HTTP roster 随服务代变化（新 Profile 带新代 `graph_version`，未服务 503）。
-- B3（发现，待改）：Profile `graph_version` 坐标含整图 revision/generation，任何一次发布都会
-  让所有进行中的分配在再校验时报 `upgrade_required`，与决策 3“已开始的保持原代”冲突。
-  建议坐标改为 Profile 子树内容摘要（profile 节点 + skills 的 canonical digest），generation
-  只作为执行时的固定句柄。
+- B3（发现，待改，managed 模式下的已知缺陷）：Profile `graph_version` 坐标含整图
+  revision/definition/generation；`WorkApplication.task_execution` 与创建 Task 都会
+  `_revalidate_allocation_versions`（固定值 != 当前值 → `upgrade_required`）。因此任何一次
+  发布（哪怕改的是别的 Profile）之后，既有 Task 取执行描述都会被拒。决策 3 要求“已开始的保持
+  原代”，正确做法是：执行按固定代进行（generation 作为执行句柄，需保留该代可服务/可重建），
+  仅在用户主动升级（C6）时比较 Profile 子树内容摘要。涉及 Work/TaskSession/Automation 与 worker
+  执行路径，属产品语义改动，留待下一步实现。
 - 已知限制：managed 模式下，后台消费者（调度、自动化）读取 Team 必须进入显式 catalog
   request 作用域，否则 `profile_scope_invalid`（static 模式不受影响）；B4/B5/B6/B7/C5 未开始。
