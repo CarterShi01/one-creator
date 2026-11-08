@@ -84,8 +84,8 @@ class NativeChannels:
             finally:
                 self.active = False
                 if self.borrowers:
-                    from contexture.application.managed_generation import _settle
-                    await _settle(asyncio.create_task(self._idle.wait()))
+                    from contexture.application.managed_generation import settle
+                    await settle(asyncio.create_task(self._idle.wait()))
 
 
 @dataclass
@@ -297,11 +297,11 @@ def capture_native_bindings(compiled, manifest, *, artifact_digest, dependency,
             continue
         native = compiled.index.binding_of(ref)
         if type(native) is TypeHintBinding:
-            derived = native._derived
-            if derived.resolved_params or derived.context_kwarg is not None:
+            contract = native.call_contract
+            if contract.uses_resolvers or contract.context_kwarg is not None:
                 raise TypeError("SDK resolver/context ABI needs explicit support: " + ref)
             abi = "oc-typehint-binding/v1"
-            decoder = derived.fn_metadata.validate_arguments
+            decoder = contract.validate_arguments
             validator_id = "oc-sdk-pydantic-validation-v1"
             decoder_id = "oc-sdk-pre-parse-json-v1"
             defaults_id = "oc-sdk-arg-model-defaults-v1"

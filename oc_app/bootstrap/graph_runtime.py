@@ -193,7 +193,7 @@ def bootstrap_graph(compiled, *, dataset: str, config=None, manifest=None,
             raise ValueError("managed requires trusted real GraphOwner and ManagedRuntime")
         # Candidate API currently exposes no public graph identity accessor.
         # Check the captured coordinator rather than trusting an adapter label.
-        if adapter.runtime._coordinator.graph_id != manifest.graph_id:
+        if adapter.runtime.graph_id != manifest.graph_id:
             raise ValueError("managed runtime graph identity mismatch")
         state = adapter.owner.read(manifest.graph_id)
         # A seeded journal is the authority on restart. Never re-lower or

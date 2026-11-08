@@ -77,8 +77,11 @@ def _structure() -> None:
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
     assert facade.compiled.index.channels.services is facade.http.hands_control_routes.channels
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}
-    assert len(HUMAN_ROUTES) == 162
-    assert len(human_routes) == 162
+    # 162 + the three Team draft-graph routes (review/dispatch/status).
+    assert len(HUMAN_ROUTES) == 165
+    assert len(human_routes) == 165
+    assert {("POST", "/v1/team/draft-graph/review"), ("POST", "/v1/team/draft-graph/dispatch"),
+            ("GET", "/v1/team/draft-graph/status")} <= human_routes
     assert ("GET", "/v1/plan") in human_routes
     assert ("GET", "/v1/automation/project/readiness") in human_routes
     assert ("POST", "/v1/reconciliation/request") in human_routes

@@ -293,7 +293,7 @@ class AcceptedTeamCatalog:
 
     async def to_thread(self, call: Callable[[], object]) -> object:
         """Transfer one owned read explicitly; cancellation joins the real worker."""
-        from contexture.application.managed_generation import _settle
+        from contexture.application.managed_generation import settle
         projection, evidence = self._current()
         parent = self._scope.get()
         assert parent is not None
@@ -310,7 +310,7 @@ class AcceptedTeamCatalog:
                 scope.active = False
                 self._scope.reset(token)
 
-        result = await _settle(asyncio.create_task(asyncio.to_thread(invoke)))
+        result = await settle(asyncio.create_task(asyncio.to_thread(invoke)))
         from contexture.core.graph.errors import GraphError
         _, refreshed = self._current()
         if not parent.disclosed_ids <= refreshed.selection:
