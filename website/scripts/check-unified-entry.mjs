@@ -108,7 +108,8 @@ assert(nginx.includes("return 308 /account$is_args$args;"), "legacy application 
 assert(nginx.includes("location = /start {"), "unified edge does not own the legacy get-started route");
 assert(nginx.includes('return 308 "/#downloads";'), "legacy get-started route does not enter public download guidance");
 assert(nginx.includes("location = /account {") && nginx.includes("location = /desktop-auth {"), "public edge does not route account/native approval to the application");
-assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "native-auth API no longer reaches the existing Panel authority");
+assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:18787;"), "native-auth API no longer reaches the isolated Official Home authority");
+assert(!appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "Official Home still collides with the private OC Edge port");
 assert(!nginx.includes("location /api/native-auth/"), "website overrides the existing Panel API authority");
 assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
 for (const artifact of catalog.artifacts) {

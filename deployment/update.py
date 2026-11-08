@@ -94,6 +94,28 @@ def _verify_staged_signature(release: Release, signature: dict[str, Any]) -> Non
         raise UpdateError("staged-signature-mismatch")
 
 
+def _backup_receipt_fields(backup_evidence: dict[str, Any]) -> dict[str, Any]:
+    """Normalize both supported backup schemas before any update side effect.
+
+    Owner-recovery evidence has a separate capture run, while the complete
+    Personal snapshot is itself the capture.  Keep the capture field nullable
+    instead of treating the Personal operation ID as a different identifier.
+    """
+    operation_id = backup_evidence.get("operation_id")
+    if not isinstance(operation_id, str) or not _OPERATION_ID.fullmatch(operation_id):
+        raise UpdateError("backup-operation-id-invalid")
+    capture_run_id = backup_evidence.get("capture_run_id")
+    if capture_run_id is not None and (
+        not isinstance(capture_run_id, str)
+        or not _OPERATION_ID.fullmatch(capture_run_id)
+    ):
+        raise UpdateError("backup-capture-run-id-invalid")
+    return {
+        "backup_operation_id": operation_id,
+        "backup_capture_run_id": capture_run_id,
+    }
+
+
 def _probe_release(release: Release, probe: Probe) -> list[dict[str, Any]]:
     evidence = [{"id": item["id"], "ok": bool(probe(item))} for item in release.probes]
     if not all(item["ok"] for item in evidence):
@@ -177,6 +199,9 @@ def execute_update(
         )
         if not action["allowed"]:
             raise UpdateError("update-plan-blocked")
+        # Materialize every value needed by either success or failure receipts
+        # before staging, rewriting runtime.env, or stopping the current release.
+        backup_receipt_fields = _backup_receipt_fields(backup_evidence)
         if current.data_format != release.data_format and migration is None:
             raise UpdateError("trusted-data-migration-unavailable")
         _runtime_environment(instance_root / "config" / "runtime.env")
@@ -284,7 +309,7 @@ def execute_update(
                 "to_release_id": target.release_id,
                 "from_data_format": current.data_format,
                 "to_data_format": target.data_format,
-                "backup_capture_run_id": backup_evidence["capture_run_id"],
+                **backup_receipt_fields,
                 "migration": migration_evidence,
                 "result": result,
                 "failure": str(failure),
@@ -310,7 +335,7 @@ def execute_update(
             "to_release_id": target.release_id,
             "from_data_format": current.data_format,
             "to_data_format": target.data_format,
-            "backup_capture_run_id": backup_evidence["capture_run_id"],
+            **backup_receipt_fields,
             "migration": migration_evidence,
             "result": "updated",
             "compose": compose_evidence,

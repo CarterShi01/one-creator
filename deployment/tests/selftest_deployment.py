@@ -178,6 +178,7 @@ from deployment.update import (
     MIGRATION_EVIDENCE_SCHEMA,
     UPDATE_RECEIPT_SCHEMA,
     UpdateError,
+    _backup_receipt_fields,
     execute_update,
 )
 
@@ -922,6 +923,35 @@ def main() -> int:
         claim_review = pairing_review(instance_root)
         assert claim_review["claim_url"] == "https://oc.example.com/console#claim=ABCD-EFGH"
         assert "claim_secret" not in claim_review
+        try:
+            pair_instance(
+                instance_root,
+                "https://oc.example.com",
+                pairing_status,
+                instance_name="My private brain",
+                cockpit_url="https://brain.example.com/cockpit",
+                post=pairing_post,
+                now=lambda: datetime.datetime(
+                    2026, 10, 29, 10, 14, tzinfo=datetime.UTC,
+                ),
+            )
+        except PairingError as error:
+            assert str(error) == "an Instance claim is already pending"
+        else:
+            raise AssertionError("live Instance claim was replaced")
+        renewed_pair = pair_instance(
+            instance_root,
+            "https://oc.example.com",
+            pairing_status,
+            instance_name="My private brain",
+            cockpit_url="https://brain.example.com/cockpit",
+            post=pairing_post,
+            now=lambda: datetime.datetime(
+                2026, 10, 29, 10, 16, tzinfo=datetime.UTC,
+            ),
+        )
+        assert renewed_pair["state"] == "waiting_for_owner"
+        assert renewed_pair["human_code"] == "ABCD-EFGH"
         setup_plan = first_boot_plan(instance_root)
         assert setup_plan["schema"] == FIRST_BOOT_PLAN_SCHEMA
         assert setup_plan["local_password_created"] is False
@@ -1040,6 +1070,20 @@ def main() -> int:
             assert str(error) == "Instance claim was not accepted before the timeout"
         else:
             raise AssertionError("first boot waited without a bounded claim timeout")
+        try:
+            claim_status(
+                instance_root,
+                post=lambda *args: (_ for _ in ()).throw(
+                    AssertionError("expired local claim reached Home"),
+                ),
+                now=lambda: datetime.datetime(
+                    2026, 10, 29, 10, 16, tzinfo=datetime.UTC,
+                ),
+            )
+        except PairingError as error:
+            assert str(error) == "Instance claim has expired; start pairing again"
+        else:
+            raise AssertionError("expired local claim was polled")
         pending_pair = claim_status(
             instance_root,
             post=pairing_post,
@@ -1944,6 +1988,8 @@ def main() -> int:
             assert "--security-opt no-new-privileges" in installer_source
             assert "--cap-drop ALL" in installer_source
             assert "--managed-ingress-receipt" in installer_source
+            assert '"$parent" != "$instance_mount/"*' in installer_source
+            assert "nested read-only bind" in installer_source
             assert "eval " not in installer_source
             assert subprocess.run(
                 ["bash", "-n", str(installer_path)],
@@ -2299,6 +2345,33 @@ def main() -> int:
                 assert str(error) == "writers-not-paused-and-drained"
             else:
                 raise AssertionError("unclean writer exit was reported drained")
+
+            def legacy_panel_stop_runner(command, cwd):
+                if command[-2:] == ("config", "--services"):
+                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                if "stop" in command or "/bin/chown" in command:
+                    return _done(command)
+                if command[-4:] == ("ps", "--all", "--format", "json"):
+                    return _done(command, stdout=json.dumps([
+                        {
+                            "Service": service,
+                            "State": "exited",
+                            "ExitCode": 137 if service == "panel" else 0,
+                        }
+                        for service in PERSONAL_SERVICES
+                    ]))
+                raise AssertionError(command)
+
+            legacy_panel_pause = personal_writer_maintenance(
+                "enter",
+                maintenance_instance,
+                personal_release,
+                "d" * 32,
+                instance_root=personal_placement.instance_root,
+                docker=docker,
+                runner=legacy_panel_stop_runner,
+            )
+            assert legacy_panel_pause["state"] == "paused-and-drained"
             status = instance_status(
                 local.instance_root,
                 docker=docker,
@@ -2595,6 +2668,8 @@ def main() -> int:
             assert update_receipt["ok"] is True
             assert update_receipt["result"] == "updated"
             assert update_receipt["migration"] is None
+            assert update_receipt["backup_operation_id"] == "7" * 32
+            assert update_receipt["backup_capture_run_id"] == "1" * 32
             assert update_receipt["release_pointer"] == {
                 "current": release_v1_patch.release_id,
                 "previous": release_v1.release_id,
@@ -2603,6 +2678,13 @@ def main() -> int:
                 release_v1_patch.release_id,
             )
             assert any(call[0][-1] == "down" for call in update_calls)
+            assert _backup_receipt_fields({
+                "schema": "contextoctopus.personal-snapshot-receipt/1",
+                "operation_id": "9" * 32,
+            }) == {
+                "backup_operation_id": "9" * 32,
+                "backup_capture_run_id": None,
+            }
             write_receipt(
                 local.instance_root,
                 "install-redaction-fixture.json",

@@ -2983,6 +2983,23 @@ const server = createServer((req, res) => {
   });
 });
 
+let shuttingDown = false;
+function shutdown(): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  server.close((error) => process.exit(error ? 1 : 0));
+  const closeIdle = setTimeout(() => server.closeIdleConnections(), 2_000);
+  closeIdle.unref();
+  const forceClose = setTimeout(() => {
+    server.closeAllConnections();
+    process.exit(1);
+  }, 25_000);
+  forceClose.unref();
+}
+
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
+
 server.listen(config.port, config.host, () => {
   console.log(`oc-cockpit panel ${config.host}:${config.port} · OC App=${TUNNEL.appUrl || "(未配置)"} · Account 准入 · Workbench SSO=${OIDC ? "on" : "off"}`);
 });

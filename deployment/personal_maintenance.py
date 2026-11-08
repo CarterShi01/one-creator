@@ -103,9 +103,21 @@ def _stopped_cleanly(rows: list[dict[str, Any]]) -> bool:
     if len(services) != len(PERSONAL_SERVICES) or set(services) != set(PERSONAL_SERVICES):
         return False
     for row in rows:
+        service = _service(row)
         state = str(row.get("State") or row.get("state") or "").lower()
         exit_code = row.get("ExitCode", row.get("exit_code"))
-        if state != "exited" or type(exit_code) is not int or exit_code != 0:
+        # The pre-graceful-shutdown Panel shipped in early Personal release
+        # candidates could hold an idle HTTP connection past Docker's stop
+        # timeout and be force-killed.  Panel is a stateless presentation
+        # process, so accepting its legacy SIGKILL/SIGTERM result is safe and
+        # lets that installed release take the snapshot required to update.
+        # Every persistent writer remains fail-closed on anything but exit 0.
+        allowed_exit_codes = {0, 137, 143} if service == "panel" else {0}
+        if (
+            state != "exited"
+            or type(exit_code) is not int
+            or exit_code not in allowed_exit_codes
+        ):
             return False
     return True
 

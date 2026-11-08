@@ -54,6 +54,17 @@ if (
 print(document["image_count"])
 ' <<<"$image_verification")" || die 'anonymous OCI verification result is invalid'
 [[ "$image_count" == 8 ]] || die 'Personal publication must expose the installer and seven runtime OCI images'
+home_image="$(python3 -c '
+import json, sys
+document = json.load(sys.stdin)
+rows = [row for row in document.get("images", []) if row.get("name") == "panel"]
+if len(rows) != 1:
+    raise SystemExit("Personal publication does not contain one Panel image")
+row = rows[0]
+if row.get("registry") != "oc.enjoyapier.cloud" or row.get("repository") != "contextoctopus/personal/panel":
+    raise SystemExit("Personal Panel image is outside the official registry boundary")
+print("{}/{}@{}".format(row["registry"], row["repository"], row["digest"]))
+' <<<"$image_verification")" || die 'official Home image selection failed'
 
 mapfile -t offer < <(python3 -c '
 import json, sys
@@ -75,7 +86,7 @@ print(artifacts[release_name]["url"])
 [[ "${#offer[@]}" == 4 ]] || die 'public verification did not yield one closed offer'
 
 remote_receipt="$(ssh "$deploy_host" bash -s -- \
-  "${offer[0]}" "${offer[1]}" "${offer[2]}" "${offer[3]}" "$expected_version" "$image_count" <<'REMOTE_SCRIPT'
+  "${offer[0]}" "${offer[1]}" "${offer[2]}" "${offer[3]}" "$expected_version" "$image_count" "$home_image" <<'REMOTE_SCRIPT'
 set -Eeuo pipefail
 umask 077
 
@@ -85,9 +96,13 @@ installer_sha="$3"
 release_url="$4"
 expected_version="$5"
 image_count="$6"
-root=/home/deploy/oc-cockpit
-env_file="$root/.env"
-state_file="$root/home-state/home-state.json"
+home_image="$7"
+root=/home/deploy/contextoctopus-official-home
+compose_file="$root/compose.yaml"
+env_file=/home/deploy/oc-cockpit/.env
+runtime_env="$root/runtime.env"
+state_file=/home/deploy/oc-cockpit/home-state/home-state.json
+container=contextoctopus-official-home
 backup_parent=/home/deploy/oc-cockpit-backups
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup="$backup_parent/personal-offer-$version-$timestamp"
@@ -105,17 +120,129 @@ test -f "$state_file" && test ! -L "$state_file"
 test "$(stat -c %U:%G "$state_file")" = deploy:deploy
 test "$(stat -c %a "$state_file")" = 600
 effective_home="$(
-  docker inspect oc-panel --format '{{range .Config.Env}}{{println .}}{{end}}' |
+  docker inspect "$container" --format '{{range .Config.Env}}{{println .}}{{end}}' |
     sed -n 's/^OC_HOME_ENABLED=//p'
 )"
 test "$effective_home" = 1
+test "$(docker inspect "$container" --format '{{index .Config.Labels "com.docker.compose.project"}}')" = contextoctopus-official-home
+test "$(docker inspect "$container" --format '{{index .Config.Labels "com.docker.compose.service"}}')" = official-home
 test "$image_count" = 8
+[[ "$home_image" =~ ^oc\.enjoyapier\.cloud/contextoctopus/personal/panel@sha256:[0-9a-f]{64}$ ]]
+
+# The initial Official Home separation intentionally reused the existing
+# secret-bearing Home env file and supplied four non-secret Compose inputs at
+# the operator shell. Persist those exact observed inputs once so future offer
+# publication and host reboot recovery never depend on that transient shell.
+current_image="$(docker inspect "$container" --format '{{.Config.Image}}')"
+current_user="$(docker inspect "$container" --format '{{.Config.User}}')"
+current_state_root="$(
+  docker inspect "$container" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/contextoctopus-home"}}{{.Source}}{{end}}{{end}}'
+)"
+[[ "$current_image" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]
+[[ "$current_user" =~ ^[0-9]+:[0-9]+$ ]]
+test "$current_state_root" = /home/deploy/oc-cockpit/home-state
+export CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE="$current_image"
+export CONTEXTOCTOPUS_OFFICIAL_HOME_USER="$current_user"
+export CONTEXTOCTOPUS_OFFICIAL_HOME_STATE_ROOT="$current_state_root"
+python3 - "$runtime_env" <<'PY'
+import os
+import stat
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+uid, gid = os.environ["CONTEXTOCTOPUS_OFFICIAL_HOME_USER"].split(":", 1)
+rendered = (
+    f"OC_OFFICIAL_HOME_IMAGE={os.environ['CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE']}\n"
+    f"OC_OFFICIAL_HOME_RUNTIME_UID={uid}\n"
+    f"OC_OFFICIAL_HOME_RUNTIME_GID={gid}\n"
+    f"OC_OFFICIAL_HOME_STATE_ROOT={os.environ['CONTEXTOCTOPUS_OFFICIAL_HOME_STATE_ROOT']}\n"
+)
+if path.exists():
+    if path.is_symlink() or not path.is_file() or path.read_text(encoding="utf-8") != rendered:
+        raise SystemExit("Official Home runtime env does not match the live boundary")
+    if stat.S_IMODE(path.stat().st_mode) != 0o600:
+        raise SystemExit("Official Home runtime env mode is unsafe")
+else:
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(descriptor, rendered.encode())
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+PY
+unset CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE CONTEXTOCTOPUS_OFFICIAL_HOME_USER \
+  CONTEXTOCTOPUS_OFFICIAL_HOME_STATE_ROOT
 
 for key in OC_HOME_INSTALLER_URL OC_HOME_INSTALLER_SHA256 \
   OC_HOME_PERSONAL_RELEASE_URL OC_HOME_PERSONAL_RELEASE_VERSION OC_HOME_MARKETPLACE_URL; do
   test "$(grep -Ec "^${key}=" "$env_file")" = 1
 done
 current_version="$(sed -n 's/^OC_HOME_PERSONAL_RELEASE_VERSION=//p' "$env_file")"
+if [[ -z "$current_version" ]]; then
+  # One-time migration from the initial plane-separation launch, where the
+  # already-verified offer was supplied to Compose by the operator shell. Read
+  # it only from the healthy Official Home container, validate every field,
+  # then persist it before taking the rollback backup.
+  live_env() {
+    docker inspect "$container" --format '{{range .Config.Env}}{{println .}}{{end}}' |
+      sed -n "s/^$1=//p"
+  }
+  live_version="$(live_env OC_HOME_PERSONAL_RELEASE_VERSION)"
+  live_installer_url="$(live_env OC_HOME_INSTALLER_URL)"
+  live_installer_sha="$(live_env OC_HOME_INSTALLER_SHA256)"
+  live_release_url="$(live_env OC_HOME_PERSONAL_RELEASE_URL)"
+  test "$live_version" = "$expected_version"
+  live_base="https://oc.enjoyapier.cloud/releases/personal/$live_version"
+  test "$live_installer_url" = "$live_base/contextoctopus-installer-$live_version"
+  test "$live_release_url" = "$live_base/contextoctopus-personal-$live_version.tar.gz"
+  [[ "$live_installer_sha" =~ ^[0-9a-f]{64}$ ]]
+  export CONTEXTOCTOPUS_LIVE_VERSION="$live_version"
+  export CONTEXTOCTOPUS_LIVE_INSTALLER_URL="$live_installer_url"
+  export CONTEXTOCTOPUS_LIVE_INSTALLER_SHA="$live_installer_sha"
+  export CONTEXTOCTOPUS_LIVE_RELEASE_URL="$live_release_url"
+  python3 - "$env_file" <<'PY'
+import os
+import stat
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+updates = {
+    "OC_HOME_PERSONAL_RELEASE_VERSION": os.environ["CONTEXTOCTOPUS_LIVE_VERSION"],
+    "OC_HOME_INSTALLER_URL": os.environ["CONTEXTOCTOPUS_LIVE_INSTALLER_URL"],
+    "OC_HOME_INSTALLER_SHA256": os.environ["CONTEXTOCTOPUS_LIVE_INSTALLER_SHA"],
+    "OC_HOME_PERSONAL_RELEASE_URL": os.environ["CONTEXTOCTOPUS_LIVE_RELEASE_URL"],
+}
+rendered = []
+seen = set()
+for line in path.read_text(encoding="utf-8").splitlines():
+    key = line.split("=", 1)[0] if "=" in line and not line.startswith("#") else ""
+    if key in updates:
+        if key in seen:
+            raise SystemExit("duplicate Home offer setting")
+        seen.add(key)
+        rendered.append(f"{key}={updates[key]}")
+    else:
+        rendered.append(line)
+if seen != set(updates):
+    raise SystemExit("Home offer settings are incomplete")
+temporary = path.with_name(f".{path.name}.offer-migration-{os.getpid()}")
+descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+try:
+    with os.fdopen(descriptor, "w", encoding="utf-8", closefd=False) as output:
+        output.write("\n".join(rendered) + "\n")
+        output.flush()
+    os.fsync(descriptor)
+finally:
+    os.close(descriptor)
+os.replace(temporary, path)
+os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+PY
+  unset CONTEXTOCTOPUS_LIVE_VERSION CONTEXTOCTOPUS_LIVE_INSTALLER_URL \
+    CONTEXTOCTOPUS_LIVE_INSTALLER_SHA CONTEXTOCTOPUS_LIVE_RELEASE_URL
+  current_version="$live_version"
+fi
 test "$current_version" = "$expected_version" || {
   printf 'expected current release %q but found %q\n' "$expected_version" "$current_version" >&2
   exit 2
@@ -123,23 +250,42 @@ test "$current_version" = "$expected_version" || {
 
 install -d -m 0700 "$backup_parent" "$backup"
 cp -a "$env_file" "$backup/env.before"
-state_before="$(sha256sum "$state_file" | cut -d' ' -f1)"
+cp -a "$runtime_env" "$backup/runtime.env.before"
+state_backup_ready=0
 
 rollback() {
   local status=$?
   local failed_line="${1:-unknown}"
   trap - ERR
   set +e
-  docker inspect oc-panel > "$backup/panel.failed.inspect.json" 2>/dev/null
-  docker logs oc-panel > "$backup/panel.failed.log" 2>&1
-  cp -a "$backup/env.before" "$env_file"
+  docker inspect "$container" > "$backup/official-home.failed.inspect.json" 2>/dev/null
+  docker logs "$container" > "$backup/official-home.failed.log" 2>&1
   cd "$root"
-  docker compose up -d --no-deps --force-recreate panel >/dev/null
+  docker compose --env-file "$env_file" --env-file "$runtime_env" \
+    -f "$compose_file" stop --timeout 30 official-home >/dev/null 2>&1
+  if [[ "$state_backup_ready" == 1 ]]; then
+    cp -a "$backup/home-state.before.json" "$state_file"
+  fi
+  cp -a "$backup/env.before" "$env_file"
+  cp -a "$backup/runtime.env.before" "$runtime_env"
+  docker compose --env-file "$env_file" --env-file "$runtime_env" \
+    -f "$compose_file" up -d --no-deps --force-recreate official-home >/dev/null
   printf 'Personal offer publication rolled back at remote line %s; backup=%s\n' \
     "$failed_line" "$backup" >&2
   exit "$status"
 }
 trap 'rollback "$LINENO"' ERR
+
+# Stop the authority before copying its state. A newer Panel may migrate the
+# Home schema as it starts; the source-stopped byte copy is what makes rollback
+# to the previous image possible if that migration or a later smoke check
+# fails. A successful migration is allowed to change the state digest.
+cd "$root"
+docker compose --env-file "$env_file" --env-file "$runtime_env" \
+  -f "$compose_file" stop --timeout 30 official-home >/dev/null
+cp -a "$state_file" "$backup/home-state.before.json"
+state_backup_ready=1
+state_before="$(sha256sum "$backup/home-state.before.json" | cut -d' ' -f1)"
 
 export CONTEXTOCTOPUS_OFFER_VERSION="$version"
 export CONTEXTOCTOPUS_OFFER_INSTALLER_URL="$installer_url"
@@ -192,28 +338,67 @@ PY
 unset CONTEXTOCTOPUS_OFFER_VERSION CONTEXTOCTOPUS_OFFER_INSTALLER_URL \
   CONTEXTOCTOPUS_OFFER_INSTALLER_SHA CONTEXTOCTOPUS_OFFER_RELEASE_URL
 
+export CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE="$home_image"
+python3 - "$runtime_env" <<'PY'
+import os
+import stat
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+rendered = []
+seen = 0
+for line in lines:
+    if line.startswith("OC_OFFICIAL_HOME_IMAGE="):
+        rendered.append(f"OC_OFFICIAL_HOME_IMAGE={os.environ['CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE']}")
+        seen += 1
+    else:
+        rendered.append(line)
+if seen != 1:
+    raise SystemExit("Official Home runtime image setting is invalid")
+temporary = path.with_name(f".{path.name}.offer-{os.getpid()}")
+descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+try:
+    with os.fdopen(descriptor, "w", encoding="utf-8", closefd=False) as output:
+        output.write("\n".join(rendered) + "\n")
+        output.flush()
+    os.fsync(descriptor)
+finally:
+    os.close(descriptor)
+os.replace(temporary, path)
+os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+PY
+unset CONTEXTOCTOPUS_OFFICIAL_HOME_IMAGE
+
 cd "$root"
-docker compose config >/dev/null
-docker compose up -d --no-deps --force-recreate panel >/dev/null
+docker compose --env-file "$env_file" --env-file "$runtime_env" \
+  -f "$compose_file" config >/dev/null
+docker compose --env-file "$env_file" --env-file "$runtime_env" \
+  -f "$compose_file" up -d --no-deps --force-recreate official-home >/dev/null
 for _ in $(seq 1 60); do
-  state="$(docker inspect oc-panel --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' 2>/dev/null || true)"
+  state="$(docker inspect "$container" --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' 2>/dev/null || true)"
   [[ "$state" == running/healthy ]] && break
   sleep 1
 done
 test "${state:-}" = running/healthy
-test "$(sha256sum "$state_file" | cut -d' ' -f1)" = "$state_before"
+test "$(docker inspect "$container" --format '{{.Config.Image}}')" = "$home_image"
+test -f "$state_file" && test ! -L "$state_file"
+test "$(stat -c %U:%G "$state_file")" = deploy:deploy
+test "$(stat -c %a "$state_file")" = 600
+state_after="$(sha256sum "$state_file" | cut -d' ' -f1)"
 test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/health)" = 200
 home_body="$backup/home-anonymous.json"
 test "$(curl --silent --show-error --output "$home_body" --write-out '%{http_code}' --max-time 20 https://oc.enjoyapier.cloud/api/home)" = 401
 grep -Fq 'official_session_required' "$home_body"
 
-python3 - "$backup/receipt.json" "$backup" "$version" "$installer_url" "$installer_sha" "$release_url" "$image_count" <<'PY'
+python3 - "$backup/receipt.json" "$backup" "$version" "$installer_url" "$installer_sha" "$release_url" "$image_count" "$home_image" "$state_before" "$state_after" <<'PY'
 import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-receipt, backup, version, installer_url, installer_sha, release_url, image_count = sys.argv[1:]
+receipt, backup, version, installer_url, installer_sha, release_url, image_count, home_image, state_before, state_after = sys.argv[1:]
 document = {
     "schema": "contextoctopus.official-home-personal-offer/1",
     "published_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -224,6 +409,10 @@ document = {
     "marketplace_available": False,
     "anonymous_image_access": True,
     "public_image_count": int(image_count),
+    "official_home_image": home_image,
+    "state_before_sha256": state_before,
+    "state_after_sha256": state_after,
+    "state_migrated": state_before != state_after,
     "billing_provider": "disabled",
     "backup": backup,
 }

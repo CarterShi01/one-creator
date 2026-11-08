@@ -329,8 +329,8 @@ test("Next CSP and Provider frame-ancestors permit only the declared cross-origi
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
   const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
   expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
-  expect(providerNginx).toContain("frame-ancestors 'self' https://oc.enjoyapier.cloud");
-  expect(providerNginx).toContain("return 302 https://oc.enjoyapier.cloud/cockpit?omnigent_auth=complete");
+  expect(providerNginx).toContain("frame-ancestors 'self' https://mcp.enjoyapier.cloud");
+  expect(providerNginx).toContain("return 302 https://mcp.enjoyapier.cloud/cockpit?omnigent_auth=complete");
   expect(providerNginx).toContain("/__oc/workbench/c/");
   expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
   expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');

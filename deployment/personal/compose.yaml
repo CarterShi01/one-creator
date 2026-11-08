@@ -73,6 +73,7 @@ services:
       timeout: 4s
       retries: 12
       start_period: 10s
+    stop_grace_period: 30s
     restart: unless-stopped
     networks: [private]
 
@@ -332,6 +333,6 @@ services:
     networks: [private]
 
 networks:
-  private:
-    ipam:
-      config: [{subnet: 172.30.0.0/24}]
+  # Let the local Docker IPAM select a non-overlapping RFC1918 subnet. A
+  # Personal install must coexist with arbitrary user-owned Docker networks.
+  private: {}
