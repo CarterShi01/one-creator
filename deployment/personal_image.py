@@ -223,13 +223,15 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     omnigent_source = omnigent_dockerfile.read_text(encoding="utf-8")
     automation_source = automation_dockerfile.read_text(encoding="utf-8")
     if f"ARG NODE_IMAGE={_NODE_BASE}" not in panel_source \
-            or panel_source.count("FROM ${NODE_IMAGE}") != 2 \
+            or panel_source.count("FROM --platform=$BUILDPLATFORM ${NODE_IMAGE}") != 1 \
+            or panel_source.count("FROM ${NODE_IMAGE}") != 1 \
             or 'USER node' not in panel_source \
             or 'ENTRYPOINT ["node", "dist/panel/src/server.js"]' not in panel_source:
         raise PersonalImageContractError("Personal Panel image contract is incomplete")
     if f"ARG NODE_IMAGE={_NODE_BASE}" not in edge_source \
             or f"ARG EDGE_IMAGE={_EDGE_BASE}" not in edge_source \
-            or "FROM ${NODE_IMAGE} AS build" not in edge_source \
+            or edge_source.count("FROM --platform=$BUILDPLATFORM ${NODE_IMAGE}") != 3 \
+            or "FROM ${NODE_IMAGE}" in edge_source \
             or "FROM ${EDGE_IMAGE} AS runtime" not in edge_source \
             or "VITE_OMNIGENT_SSO_ENABLED=0" not in edge_source \
             or "USER 101:101" not in edge_source:

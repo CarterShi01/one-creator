@@ -47,13 +47,13 @@ if (
     document.get("schema") != "contextoctopus.public-oci-verification/1"
     or document.get("ok") is not True
     or document.get("access") != "anonymous-exact-digest"
-    or document.get("image_count") != 6
-    or len(document.get("images", [])) != 6
+    or document.get("image_count") != 8
+    or len(document.get("images", [])) != 8
 ):
     raise SystemExit("anonymous OCI verification result is invalid")
 print(document["image_count"])
 ' <<<"$image_verification")" || die 'anonymous OCI verification result is invalid'
-[[ "$image_count" == 6 ]] || die 'Personal publication must expose exactly six OCI images'
+[[ "$image_count" == 8 ]] || die 'Personal publication must expose the installer and seven runtime OCI images'
 
 mapfile -t offer < <(python3 -c '
 import json, sys
@@ -109,7 +109,7 @@ effective_home="$(
     sed -n 's/^OC_HOME_ENABLED=//p'
 )"
 test "$effective_home" = 1
-test "$image_count" = 6
+test "$image_count" = 8
 
 for key in OC_HOME_INSTALLER_URL OC_HOME_INSTALLER_SHA256 \
   OC_HOME_PERSONAL_RELEASE_URL OC_HOME_PERSONAL_RELEASE_VERSION OC_HOME_MARKETPLACE_URL; do

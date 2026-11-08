@@ -3,14 +3,14 @@
 ARG NODE_IMAGE=node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85
 ARG EDGE_IMAGE=nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
 
-FROM ${NODE_IMAGE} AS workspace-dependencies
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS workspace-dependencies
 WORKDIR /src/workspace
 COPY cockpit/workspace/package.json cockpit/workspace/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY cockpit/workspace/tsconfig.json ./
 COPY cockpit/workspace/src ./src
 
-FROM ${NODE_IMAGE} AS desktop-build
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS desktop-build
 WORKDIR /src/desktop
 COPY --from=workspace-dependencies /src/workspace /src/workspace
 COPY cockpit/desktop/package.json cockpit/desktop/package-lock.json ./
@@ -30,7 +30,7 @@ ENV VITE_APP_CHANNEL=personal \
     VITE_OMNIGENT_SSO_ENABLED=0
 RUN npm run build
 
-FROM ${NODE_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 WORKDIR /src/web-next
 COPY cockpit/web-next/package.json cockpit/web-next/package-lock.json ./
 RUN npm ci --ignore-scripts

@@ -2,7 +2,7 @@
 
 ARG NODE_IMAGE=node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85
 
-FROM ${NODE_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 WORKDIR /src
 COPY cockpit/panel/package.json cockpit/panel/package-lock.json ./panel/
 RUN cd panel && npm ci --ignore-scripts
