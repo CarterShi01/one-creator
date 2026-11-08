@@ -136,6 +136,9 @@ case "$target" in
   *) die "unsupported deployment target: $target" ;;
 esac
 safe_path "$instance_root" "instance root"
+while [[ "$instance_root" == */ ]]; do
+  instance_root="${instance_root%/}"
+done
 instance_mount="$instance_root"
 mount_mode=''
 pull_policy=always
@@ -178,7 +181,13 @@ for value in "${readonly_paths[@]}"; do
   safe_path "$value" "installer input"
   parent="$(dirname -- "$value")"
   [[ -d "$parent" && ! -L "$parent" ]] || die "installer input parent is unavailable"
-  if [[ -z "${mounted_readonly[$parent]+x}" && "$parent" != "$instance_root" ]]; then
+  # The Instance root is already mounted with the lifecycle command's required
+  # access. A nested read-only bind (for example state/receipts when supplying
+  # --backup-evidence) would shadow that writable tree and make the final
+  # update/restore receipt impossible to commit after a successful cutover.
+  if [[ -z "${mounted_readonly[$parent]+x}" \
+        && "$parent" != "$instance_mount" \
+        && "$parent" != "$instance_mount/"* ]]; then
     run+=(--mount "type=bind,src=$parent,dst=$parent,readonly")
     mounted_readonly[$parent]=1
   fi
@@ -189,7 +198,9 @@ for value in "${writable_paths[@]}"; do
   safe_path "$value" "installer output"
   parent="$(dirname -- "$value")"
   mkdir -p -- "$parent" || die "installer output parent cannot be created"
-  if [[ -z "${mounted_writable[$parent]+x}" && "$parent" != "$instance_root" ]]; then
+  if [[ -z "${mounted_writable[$parent]+x}" \
+        && "$parent" != "$instance_mount" \
+        && "$parent" != "$instance_mount/"* ]]; then
     run+=(--mount "type=bind,src=$parent,dst=$parent")
     mounted_writable[$parent]=1
   fi

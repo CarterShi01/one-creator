@@ -1945,6 +1945,8 @@ def main() -> int:
             assert "--security-opt no-new-privileges" in installer_source
             assert "--cap-drop ALL" in installer_source
             assert "--managed-ingress-receipt" in installer_source
+            assert '"$parent" != "$instance_mount/"*' in installer_source
+            assert "nested read-only bind" in installer_source
             assert "eval " not in installer_source
             assert subprocess.run(
                 ["bash", "-n", str(installer_path)],
