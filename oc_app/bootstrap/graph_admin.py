@@ -5,6 +5,9 @@ Run with the service stopped (the journal has a single owner)::
     OC_GRAPH_MODE=managed OC_GRAPH_STORE=/srv/oc/graph \\
         python -m oc_app.bootstrap.graph_admin seed      # once, from the reviewed seed
     ... graph_admin status                               # head, nodes, release state
+    ... graph_admin doctor                               # verify chain, receipts, replay
+    ... graph_admin export --out team.bundle.json        # C3: bundle of the accepted head
+    ... graph_admin promote --bundle team.bundle.json [--base 1]   # three-way merge in
 
 ``seed`` acts as the deployment: the reviewed seed manifest and instruction
 reviews committed with this build are the approval. It never overwrites an
@@ -49,9 +52,37 @@ def _graph(compiled, settings) -> ManagedOCGraph:
                           locale=os.environ.get("OC_MCP_LOCALE", "zh-CN"))
 
 
-async def run(command: str, settings: ManagedGraphSettings, compiled=None) -> dict:
+def doctor(settings: ManagedGraphSettings) -> dict:
+    """Offline integrity check of a stopped store (framework store doctor)."""
+    from dataclasses import asdict
+
+    from contexture.server.managed_journal import managed_schema
+    from contexture.server.managed_store_ops import StoreOperations
+
+    assert settings.store is not None
+    result = StoreOperations(schema=managed_schema()).doctor(settings.store.resolve())
+    return {"ok": result.code == "ok", **asdict(result)}
+
+
+async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
+              bundle_path: str | None = None, base: str = "1") -> dict:
+    if command == "doctor":
+        return doctor(settings)
     graph = _graph(compiled or compile_service_application(), settings)
     async with graph.administration():
+        if command in {"export", "promote"}:
+            if not bundle_path:
+                raise ValueError("a bundle path is required")
+            if not graph.initialized():
+                return {"ok": False, "graph_id": graph.graph_id, "error": "not_seeded"}
+            if command == "export":
+                value = graph.export_bundle()
+                with open(bundle_path, "x", encoding="utf-8") as handle:
+                    json.dump(value, handle, ensure_ascii=False, sort_keys=True)
+                return {"ok": True, "graph_id": graph.graph_id, "bundle": bundle_path,
+                        "revision": graph.head().revision}
+            with open(bundle_path, encoding="utf-8") as handle:
+                return graph.promote(json.load(handle), base_revision=base)
         if command == "seed":
             if graph.initialized():
                 head = graph.head()
@@ -68,13 +99,17 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None) -> di
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Managed Runtime graph administration")
-    parser.add_argument("command", choices=("seed", "status"))
+    parser.add_argument("command", choices=("seed", "status", "doctor", "export", "promote"))
+    parser.add_argument("--out", help="export: new bundle file (never overwritten)")
+    parser.add_argument("--bundle", help="promote: bundle file from another instance")
+    parser.add_argument("--base", default="1", help="promote: common base revision (default: seed)")
     args = parser.parse_args(argv)
     settings = ManagedGraphSettings.from_env()
     if settings.mode != "managed":
         print(json.dumps({"ok": False, "error": "set OC_GRAPH_MODE=managed and OC_GRAPH_STORE"}))
         return 2
-    result = asyncio.run(run(args.command, settings))
+    result = asyncio.run(run(args.command, settings, bundle_path=args.out or args.bundle,
+                             base=args.base))
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     return 0 if result.get("ok") else 1
 

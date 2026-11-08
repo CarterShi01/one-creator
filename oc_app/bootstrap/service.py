@@ -155,6 +155,9 @@ def build_service_host(
             http_surface, runtime=graph_adapter.runtime, team_catalog=team_catalog,
             contexts=graph_http_contexts,
         )
+    if managed_graph is not None:
+        from .graph_managed import GraphStatusHttp
+        http_surface = GraphStatusHttp(http_surface, managed_graph, authenticate)
     return ServiceHost(
         compiled=compiled,
         server=mcp_surface.server,

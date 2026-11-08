@@ -116,6 +116,15 @@ class CatalogEvidence:
     selection: frozenset[str]
 
 
+def _profile_digest(plan, identity: str) -> str:
+    """Canonical digest of one Profile's accepted subtree (node, Skills, Tools)."""
+    import hashlib
+
+    from contexture.core.graph.canonical import canonical_json
+    content = {node.node_id: node.as_json() for node in plan.index.subtree(identity)}
+    return "sha256:" + hashlib.sha256(canonical_json(content)).hexdigest()
+
+
 @dataclass(frozen=True)
 class TeamGraphProjection:
     plan: StructuralPlan
@@ -171,6 +180,7 @@ class TeamGraphProjection:
                     plan.definition.graph_id, identity, revision, plan.definition_digest,
                     plan.manifest.manifest_digest, generation_uuid, skills,
                     format_reference(plan.definition.graph_id, generation_uuid, identity),
+                    profile_digest=_profile_digest(plan, identity),
                 ),
             ))
         return cls(plan, revision, generation_uuid, tuple(profiles), tuple(hands))
@@ -443,7 +453,7 @@ class AcceptedTeamCatalog:
                 # This is metadata, not proof of installed worker capabilities.
                 "assignable": False,
                 "graph_version": {key: value for key, value in version.to_dict().items()
-                                  if key not in {"definition_digest", "manifest_digest"}},
+                                  if key not in {"definition_digest", "manifest_digest", "profile_digest"}},
             })
         result: dict[str, object] = {
             "schema": "oc.team-tree/2", "source": "accepted-graph", "readiness": "read-only-metadata",

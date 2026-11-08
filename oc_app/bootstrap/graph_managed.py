@@ -128,6 +128,38 @@ def _owner_contracts(registry):
     return contract
 
 
+class ManagedReconciliationVersions:
+    """B9: Reconciliation / ``/adopt`` Owner writes carry an exact graph pin.
+
+    ``capture`` pins the accepted head (graph, revision, definition, serving
+    manifest) together with this build and the seed identity; ``hold`` refuses
+    a stale pin (``reconciliation_target_version_stale``) and serializes the
+    Owner writes and final coverage against other holders in this process.
+    """
+
+    def __init__(self, graph):
+        import asyncio
+        self.graph = graph
+        self._lock = asyncio.Lock()
+        self.identity_digest = "sha256:" + hashlib.sha256(json.dumps(
+            [list(pair) for pair in graph.manifest.node_ids], separators=(",", ":")).encode()).hexdigest()
+
+    def capture(self, target):
+        from oc_app.modules.reconciliation.application.versions import GraphPin, ReconciliationTargetVersion
+        head = self.graph.head()
+        return ReconciliationTargetVersion(
+            source_digest=self.graph.build, identity_digest=self.identity_digest,
+            graph_pins=(GraphPin(graph_id=self.graph.graph_id, revision=head.revision,
+                                 definition_digest=head.definition_digest),))
+
+    @asynccontextmanager
+    async def hold(self, target, expected):
+        async with self._lock:
+            if self.capture(target) != expected:
+                raise ValueError("reconciliation_target_version_stale")
+            yield
+
+
 class LateRuntime:
     """The MCP wire is built before serving starts; requests resolve at call time."""
 
@@ -196,6 +228,7 @@ class ManagedOCGraph:
         self.releases: Any = None
         self.journal: Any = None
         self.team_authoring: Any = None
+        self.reconciliation_versions: Any = None
 
     @property
     def graph_id(self) -> str:
@@ -273,6 +306,46 @@ class ManagedOCGraph:
         with self.policy.deployment(reason):
             return seed_graph_once(self.owner, self.manifest, envelope, expires_at=later(utc_now(), 300))
 
+    # -- C3 environment promotion (own instances: personal / dev / prod) ---
+
+    def export_bundle(self) -> dict:
+        """Whole-graph bundle of the accepted head (business-neutral, digested)."""
+        with self.policy.deployment("export graph bundle"):
+            return self.owner.export_bundle(self.graph_id).as_json()
+
+    def promote(self, bundle: Mapping[str, Any], *, base_revision: str = "1",
+                resolutions: Mapping[str, Any] | None = None) -> dict:
+        """Three-way merge another instance's bundle into this store's head.
+
+        Instances share the reviewed seed, so revision 1 is the default common
+        base. A clean merge is committed as one reconcile transaction (locks,
+        barriers and admission still apply); conflicts are reported, never
+        auto-resolved. Run offline by the operator who owns both stores.
+        """
+        from contexture.core.graph.bundles import GraphBundle
+
+        from .graph_policy import later, utc_now
+        theirs = GraphBundle.from_json(bundle)
+        key = "oc.promote." + str(theirs.value.get("bundle_digest", ""))[7:39]
+        with self.policy.deployment("promote graph bundle"):
+            base = self.owner.read(self.graph_id, base_revision)
+            if base.definition.graph_id != theirs.definition().graph_id:
+                raise GraphError("schema_invalid", "Bundle belongs to another graph")
+            result, envelope = self.owner.merge_envelope(
+                self.graph_id, theirs.definition(), base_revision=base_revision,
+                resolutions=resolutions, idempotency_key=key,
+                reason=f"promote bundle {key} onto base revision {base_revision}", correlation_id=key)
+            if envelope is None:
+                return {"ok": False, "merged": False,
+                        "conflicts": [conflict.as_json() for conflict in result.conflicts]}
+            if self.owner.read(self.graph_id).definition_digest == result.candidate.digest():
+                return {"ok": True, "merged": False, "noop": True}
+            envelope = {**envelope, "approval_ref": "oc.deployment.promote"}
+            preview = self.owner.preview(envelope, expires_at=later(utc_now(), 300))
+            committed = self.owner.commit(preview, approval_ref="oc.deployment.promote")
+            return {"ok": True, "merged": True, "revision": committed.get("revision"),
+                    "protected_dependents": list(preview.prepared.protection.protected_dependents)}
+
     # -- serving ----------------------------------------------------------
 
     @asynccontextmanager
@@ -301,10 +374,15 @@ class ManagedOCGraph:
                     await self.publish_head(reason="serve deployed build")
                     self.runtime.current = runtime
                     team = self._attach_team_authoring()
+                    reconciliation = self._attach_reconciliation_versions()
                     try:
                         yield self
                     finally:
                         self.runtime.current = None
+                        if (reconciliation is not None
+                                and reconciliation.target_versions is self.reconciliation_versions):
+                            reconciliation.target_versions = None
+                        self.reconciliation_versions = None
                         if team is not None and team.managed_authoring is self.team_authoring:
                             team.managed_authoring = None
                         self.team_authoring = None
@@ -342,6 +420,17 @@ class ManagedOCGraph:
             return NativeTransportEvidence(context, principal, self.evidence.selection)
         return TrustedHttpContexts(resolve)
 
+    def _attach_reconciliation_versions(self):
+        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
+        reconciliation = getattr(services, "reconciliation_api", None)
+        if reconciliation is None:
+            return None
+        if reconciliation.target_versions is not None:
+            raise ValueError("Reconciliation permits one trusted target-version source")
+        self.reconciliation_versions = ManagedReconciliationVersions(self)
+        reconciliation.target_versions = self.reconciliation_versions
+        return reconciliation
+
     def head(self):
         with self.policy.deployment("read head"):
             return self.owner.read(self.graph_id)
@@ -376,6 +465,78 @@ class ManagedOCGraph:
         with self.policy.deployment("read release status"):
             return self.releases.status()
 
+    def status_view(self) -> dict:
+        """C5: committed / desired / preparing / active / failed, for humans."""
+        if self.owner is None or self.releases is None:
+            return {"mode": "managed", "graph_id": self.graph_id, "state": "not_serving"}
+        head = self.head()
+        status = self.status()
+        if status.running_epoch is not None or status.pending_epoch is not None:
+            state = "preparing"
+        elif (status.last_attempt is not None and status.last_attempt[1] not in
+              ("local_observed", "serving_unobserved")):
+            state = "failed"
+        elif status.desired_epoch is not None and status.desired_epoch != status.serving_epoch:
+            state = "desired"
+        else:
+            state = "active" if status.readiness == "ready" else status.readiness
+        return {"mode": "managed", "graph_id": self.graph_id, "state": state,
+                "committed_revision": head.revision, "definition_digest": head.definition_digest,
+                "desired_epoch": status.desired_epoch, "serving_epoch": status.serving_epoch,
+                "running_epoch": status.running_epoch, "pending_epoch": status.pending_epoch,
+                "generation_id": status.generation_id, "readiness": status.readiness,
+                "last_attempt": list(status.last_attempt) if status.last_attempt else None,
+                "last_error": status.last_error, "build": self.build}
+
+    # -- C1 history / diff / revert ---------------------------------------
+
+    def history_view(self, *, limit: int = 50) -> dict:
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be 1..500")
+        history = self.owner.history(self.graph_id)
+        rows = []
+        for record in reversed(history.records[-limit:]):
+            event = dict(record.event or {})
+            rows.append({"revision": record.state.revision, "journal_seq": record.journal_seq,
+                         "type": event.get("type", "Bootstrap"), "reason": event.get("reason"),
+                         "definition_digest": record.state.definition_digest})
+        return {"graph_id": self.graph_id, "head": history.head.revision, "revisions": rows}
+
+    def diff_view(self, before: str, after: str) -> dict:
+        from contexture.core.graph.diff import definition_diff
+        a, b = self.owner.read(self.graph_id, before), self.owner.read(self.graph_id, after)
+        return {"graph_id": self.graph_id, "from": a.revision, "to": b.revision,
+                "diff": definition_diff(a.definition, b.definition).as_json()}
+
+    def node_history_view(self, node_id: str) -> dict:
+        history = self.owner.history(self.graph_id)
+        return {"graph_id": self.graph_id, "node_id": node_id,
+                "revisions": [record.state.revision for record in history.for_node(node_id)]}
+
+    async def revert(self, body: Mapping[str, Any], *, context) -> dict:
+        """Revert the graph (or ``node_ids``) to ``target_revision``.
+
+        Founder: one decision -> approval, commit and release. Agent: preview only.
+        """
+        from .graph_policy import later, utc_now
+        target = str(body["target_revision"])
+        nodes = body.get("node_ids")
+        if nodes is not None and (not isinstance(nodes, list) or not all(isinstance(n, str) for n in nodes)):
+            raise ValueError("node_ids must be a list of node IDs")
+        reason = str(body.get("reason") or f"revert to revision {target}")
+        key = "oc.revert." + uuid4().hex
+        preview = self.owner.preview_revert(self.graph_id, target, idempotency_key=key, reason=reason,
+                                            correlation_id=key, expires_at=later(utc_now(), 300),
+                                            node_ids=tuple(nodes) if nodes else None)
+        receipt = preview.as_json()
+        if "graph.approve" not in context.host_permissions:
+            return {"committed": False, "proposal": receipt}
+        approval = self.policy.approve(preview.prepared.approval_subject_digest, context=context)
+        committed = self.owner.commit(preview, approval_ref=approval)
+        await self.publish_head(reason=reason)
+        return {"committed": True, "commit": committed, "preview": receipt,
+                "status": self.status_view()}
+
     # -- MCP surface ------------------------------------------------------
 
     def build_mcp_surface(self, options, *, locale=None):
@@ -403,5 +564,107 @@ def managed_graph_factory(settings: ManagedGraphSettings, *, locale: str = "zh-C
     return factory
 
 
-__all__ = ["LateRuntime", "ManagedGraphSettings", "ManagedOCGraph", "build_identity",
+_MAX_BODY = 64 * 1024
+
+
+async def _json_body(receive) -> dict:
+    import json as _json
+    chunks, size = [], 0
+    while True:
+        message = await receive()
+        chunk = message.get("body", b"")
+        size += len(chunk)
+        if size > _MAX_BODY:
+            raise ValueError("request body too large")
+        chunks.append(chunk)
+        if not message.get("more_body"):
+            break
+    value = _json.loads(b"".join(chunks) or b"{}")
+    if not isinstance(value, dict):
+        raise ValueError("JSON object body required")
+    return value
+
+
+class ManagedGraphHttp:
+    """C1/C5 human graph management over the served OC graph.
+
+    ``GET  /v1/graph/status``                   release state (any signed-in caller)
+    ``GET  /v1/graph/history?limit=N``          revisions, newest first
+    ``GET  /v1/graph/diff?from=A&to=B``         definition diff between revisions
+    ``GET  /v1/graph/node-history?node_id=X``   revisions that changed one node
+    ``POST /v1/graph/revert``                   {target_revision, node_ids?, reason?}
+
+    Reads need graph read permission; a Founder's revert is one decision
+    (preview -> approval -> commit -> release). Agents receive the preview
+    only (propose, never commit). Locks and barriers still apply.
+    """
+
+    PREFIX = "/v1/graph/"
+
+    def __init__(self, inner, graph: ManagedOCGraph, authenticate):
+        self.inner, self.graph, self.authenticate = inner, graph, authenticate
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    async def try_handle(self, scope, receive, send) -> bool:
+        path = str(scope.get("path") or "")
+        if not path.startswith(self.PREFIX):
+            return await self.inner.try_handle(scope, receive, send)
+        from urllib.parse import parse_qs
+
+        from contexture.core.principal import bound
+
+        from oc_app.platform.http import send_json, web_request
+        method = str(scope.get("method") or "GET").upper()
+        route = path[len(self.PREFIX):]
+        expected = "POST" if route == "revert" else "GET"
+        if route not in {"status", "history", "diff", "node-history", "revert"}:
+            await send_json(send, 404, {"error": "not_found"})
+            return True
+        if method != expected:
+            await send_json(send, 405, {"error": "method_not_allowed"})
+            return True
+        principal = await self.authenticate(web_request(scope))
+        if principal is None:
+            await send_json(send, 401, {"error": "unauthorized"})
+            return True
+        query = {k: v[-1] for k, v in parse_qs(scope.get("query_string", b"").decode()).items()}
+        try:
+            with bound(principal):
+                context = self.graph.policy.principal_context(principal)
+                if "graph.read" not in context.host_permissions:
+                    raise GraphError("permission_denied", "Graph read permission required")
+                if route == "status":
+                    value = self.graph.status_view()
+                elif self.graph.owner is None:
+                    raise GraphError("not_ready", "Managed graph is not serving")
+                elif route == "history":
+                    value = self.graph.history_view(limit=int(query.get("limit", "50")))
+                elif route == "diff":
+                    value = self.graph.diff_view(query["from"], query["to"])
+                elif route == "node-history":
+                    value = self.graph.node_history_view(query["node_id"])
+                else:
+                    value = await self.graph.revert(await _json_body(receive), context=context)
+        except KeyError as error:
+            await send_json(send, 400, {"error": "missing_parameter", "detail": str(error)})
+            return True
+        except (ValueError, TypeError) as error:
+            await send_json(send, 400, {"error": "invalid_request", "detail": str(error)[:200]})
+            return True
+        except GraphError as error:
+            status = {"permission_denied": 403, "mutation_protected": 409, "revision_conflict": 409,
+                      "approval_stale": 409, "not_ready": 503, "history_unavailable": 404,
+                      "reference_not_found": 404}.get(error.code, 400)
+            await send_json(send, status, {"error": error.code})
+            return True
+        await send_json(send, 200, value)
+        return True
+
+
+GraphStatusHttp = ManagedGraphHttp
+
+
+__all__ = ["GraphStatusHttp", "ManagedGraphHttp", "LateRuntime", "ManagedGraphSettings", "ManagedOCGraph", "build_identity",
            "load_seed_manifest", "managed_graph_factory", "seed_mutability"]

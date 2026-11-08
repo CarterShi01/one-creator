@@ -33,6 +33,7 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/hands/onboarding", "hands_api", "onboarding"),
     ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
     ApiRoute("POST", "/v1/work/tasks/update", "work_api", "update_task"),
+    ApiRoute("POST", "/v1/work/tasks/upgrade-profiles", "work_api", "upgrade_task_profiles"),
     ApiRoute("POST", "/v1/work/tasks/move", "work_api", "move_task"),
     ApiRoute("POST", "/v1/work/dependencies/add", "work_api", "add_dependency"),
     ApiRoute("POST", "/v1/work/dependencies/remove", "work_api", "remove_dependency"),

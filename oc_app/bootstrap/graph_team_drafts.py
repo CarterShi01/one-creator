@@ -4,10 +4,12 @@ A Team Draft targets the managed graph when its body is a typed
 ``oc.team-graph-draft/1`` document::
 
     schema: oc.team-graph-draft/1
-    op: add_skill            # add_skill | update_skill | add_profile | update_profile
+    op: add_skill            # add_skill | update_skill | add_profile | update_profile | bind_tool
     profile: dev             # Team Profile name (team/<profile>)
     hand: claude-code        # add_profile only: the runtime Hand that runs it
     project: one-creator     # add_profile only (optional)
+    tool: read-repo-file     # bind_tool: the new Tool's name in this Profile
+    binding_of: team/dev/read-file   # bind_tool: an existing deployed Tool (by path)
     skill: review-diff       # add_skill / update_skill only
     description: Review a diff before merge
     instructions: |          # literal text (a Text-only instruction template)
@@ -41,7 +43,8 @@ from .graph_authoring import (
 )
 
 DRAFT_SCHEMA = "oc.team-graph-draft/1"
-OPS = frozenset({"add_skill", "update_skill", "add_profile", "update_profile"})
+OPS = frozenset({"add_skill", "update_skill", "add_profile", "update_profile", "bind_tool"})
+_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
 _NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _MAX_TEXT = 64 * 1024
 
@@ -58,21 +61,27 @@ def parse_graph_draft(body: str) -> dict[str, str] | None:
     if op not in OPS:
         raise ValueError("graph draft op must be one of " + ", ".join(sorted(OPS)))
     required = ({"op", "profile", "description"} | ({"skill"} if "skill" in op else set())
-                | ({"hand"} if op == "add_profile" else set()))
+                | ({"hand"} if op == "add_profile" else set())
+                | ({"tool", "binding_of"} if op == "bind_tool" else set()))
     allowed = required | {"schema", "instructions"} | ({"project"} if op == "add_profile" else set())
     if not required <= set(value) or not set(value) <= allowed:
         raise ValueError("graph draft fields: " + ", ".join(sorted(allowed)))
     result = {key: value[key] for key in value if key != "schema"}
-    for key in ("profile", "skill", "hand"):
+    for key in ("profile", "skill", "hand", "tool"):
         if key in result and (not isinstance(result[key], str) or not _NAME.fullmatch(result[key])):
             raise ValueError(f"graph draft {key} must be a lowercase name")
     for key in ("description", "instructions"):
         if key in result and (not isinstance(result[key], str) or not result[key].strip()
                               or len(result[key]) > _MAX_TEXT):
             raise ValueError(f"graph draft {key} must be non-empty text")
+    if "binding_of" in result and (not isinstance(result["binding_of"], str)
+                                   or not _REF.fullmatch(result["binding_of"])):
+        raise ValueError("graph draft binding_of must be an existing Tool path")
+    if op == "bind_tool" and "instructions" in result:
+        raise ValueError("bound Tools take no instructions")
     if "project" in result and not isinstance(result["project"], str):
         raise ValueError("graph draft project must be text")
-    if op.startswith("add_") and "instructions" not in result:
+    if op in {"add_skill", "add_profile"} and "instructions" not in result:
         raise ValueError("new Skills and Profiles need instructions")
     return result
 
@@ -103,7 +112,7 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
     fields: dict[str, Any] = {"description": spec["description"]}
     if "instructions" in spec:
         fields["instruction_template"] = _template(spec["instructions"])
-    if op in {"update_profile", "add_skill", "update_skill"} and profile_path not in paths:
+    if op in {"update_profile", "add_skill", "update_skill", "bind_tool"} and profile_path not in paths:
         raise GraphError("reference_not_found", "Unknown Team Profile: " + spec["profile"])
     if op == "add_profile":
         if profile_path in paths:
@@ -125,6 +134,24 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
     if op == "update_profile":
         return [{"op": "update_node", "node_id": paths[profile_path], "set_fields": fields,
                  "unset_fields": []}]
+    if op == "bind_tool":
+        # B8: reuse a deployed binding (no code upload); a new Tool node with the
+        # same exact binding descriptor executes without a restart.
+        source = paths.get(spec["binding_of"])
+        node = definition.nodes.get(source) if source else None
+        if node is None or node.kind != "tool" or getattr(node, "binding", None) is None:
+            raise GraphError("reference_not_found", "Unknown deployed Tool: " + spec["binding_of"])
+        tool_path = profile_path + "/" + spec["tool"]
+        if tool_path in paths:
+            raise GraphError("identity_conflict", "Tool already exists: " + tool_path)
+        node_id = "oc.rt.tool." + seed
+        profile = definition.nodes[paths[profile_path]]
+        position = len(profile.members.tools) if profile.members else 0
+        return [{"op": "create_node", "node": {"node_id": node_id, "kind": "tool", "name": spec["tool"],
+                                               "description": spec["description"],
+                                               "binding": node.binding.as_json()}},
+                {"op": "attach_node", "node_id": node_id,
+                 "target": {"parent_id": paths[profile_path], "slot": "tools", "position": position}}]
     skill_path = profile_path + "/" + spec["skill"]
     if op == "update_skill":
         if skill_path not in paths:

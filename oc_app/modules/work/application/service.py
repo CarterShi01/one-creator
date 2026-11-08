@@ -7,13 +7,14 @@ import binascii
 import hashlib
 import json
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass, field
 from re import fullmatch
 from threading import Lock
 from time import monotonic
 from typing import Any
 
-from oc_app.modules.team.api.types import ProfileGraphVersion
+from oc_app.modules.team.api.types import ProfileGraphVersion, same_profile_version
 
 from ..domain import (
     annotate_dag_membership,
@@ -664,7 +665,7 @@ class WorkApplication:
             if resolved is not None:
                 version = resolved.get("graph_version")
                 if "graph_version" in raw and (
-                    version is None or raw["graph_version"] != version
+                    version is None or not same_profile_version(raw["graph_version"], version)
                 ):
                     problems.append({
                         "path": f"{item_path}.graph_version",
@@ -983,6 +984,35 @@ class WorkApplication:
             created["task"] = self._publish_materials(slug, created["task"])
         self._invalidate_board_cache(slug)
         return created
+
+    def upgrade_task_profiles(self, project: str, task_id: str, *,
+                              expected_revision: str) -> dict:
+        """C6: the user explicitly moves one Task to the current Profile versions.
+
+        Pins are re-resolved from the current Team authority and applied as one
+        reviewed allocation change at the caller's Task revision; nothing else
+        about the Task changes. Unchanged Profiles report ``unchanged``.
+        """
+        slug = self._project(project, action="update")
+        selected = self._require_task(slug, task_id)
+        allocation = selected.get("allocation")
+        if not isinstance(allocation, dict) or not allocation.get("assignments"):
+            raise ValueError("Task has no Profile allocation to upgrade")
+        upgraded, changes = deepcopy(allocation), []
+        for row in upgraded["assignments"]:
+            profile = str(row.get("profile_ref") or "").removeprefix("team/")
+            current = self._resolve_plan_profile(slug, profile).get("graph_version")
+            if current is None:
+                raise RuntimeError("unsupported: the Profile has no managed version")
+            changed = not same_profile_version(row.get("graph_version"), current)
+            changes.append({"profile_ref": row.get("profile_ref"),
+                            "status": "upgraded" if changed else "unchanged"})
+            row["graph_version"] = current
+        if not any(item["status"] == "upgraded" for item in changes):
+            return {"ok": True, "task": selected, "profiles": changes}
+        updated = self.update_task(slug, task_id, allocation=upgraded,
+                                   expected_revision=expected_revision)
+        return {**updated, "profiles": changes}
 
     def update_task(
         self, project: str, task_id: str, *, title: str | None = None,
@@ -1323,7 +1353,9 @@ class WorkApplication:
                 continue
             profile = str(row.get("profile_ref") or "").removeprefix("team/")
             current = self._resolve_plan_profile(project, profile).get("graph_version")
-            if pinned != current:
+            # Decision 3: a pinned Task keeps its version across unrelated
+            # releases; only a change to this Profile needs an explicit upgrade.
+            if not same_profile_version(pinned, current):
                 raise RuntimeError(
                     "upgrade_required: approved Profile version changed; "
                     "review a new exact allocation and create a new Attempt"

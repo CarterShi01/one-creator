@@ -94,6 +94,7 @@ class _Borrow:
     binding: object
     active: bool = True
     team_projection: TeamGraphProjection | None = None
+    node_id: str = ""
 
 
 class NativeToolAdapter:
@@ -111,11 +112,15 @@ class NativeToolAdapter:
         self.team_catalog = team_catalog
 
     def prepare(self, *, binding, node_id, context, team_projection=None):
-        if (node_id != self.node_id or binding.registration.contract_digest != self.contract_digest
-                or context.graph_id == ""):
+        # Attested per exact binding contract (R10): any accepted Tool node that
+        # names this deployed binding is prepared, so runtime-created Tools run
+        # without a restart. The borrow remembers the node it serves.
+        if (binding.registration.binding_id != self.node_id
+                or binding.registration.contract_digest != self.contract_digest
+                or context.graph_id == "" or not node_id):
             raise ValueError("native preparation identity mismatch")
         self._check_schema(binding)
-        return self._borrow(binding, team_projection)
+        return self._borrow(binding, team_projection, node_id)
 
     def _check_schema(self, binding):
         from contexture.core.graph.canonical import canonical_json
@@ -124,10 +129,10 @@ class NativeToolAdapter:
             raise GraphError("binding_contract_invalid", "Native schema changed after capture")
 
     @asynccontextmanager
-    async def _borrow(self, binding, team_projection=None):
+    async def _borrow(self, binding, team_projection=None, node_id=""):
         if not self.channels.active:
             raise RuntimeError("native Host channels are not serving")
-        handle = _Borrow(self.channels, binding, team_projection=team_projection)
+        handle = _Borrow(self.channels, binding, team_projection=team_projection, node_id=node_id)
         self.channels.borrowers += 1
         self.channels._idle.clear()
         try:
@@ -145,8 +150,8 @@ class NativeToolAdapter:
         evidence = self.evidence.current()
         if (not isinstance(evidence, NativeTransportEvidence) or evidence.context != context
                 or not isinstance(evidence.principal, Principal)
-                or self.node_id not in evidence.selection
                 or not isinstance(resource, _Borrow) or not resource.active
+                or resource.node_id not in evidence.selection
                 or resource.owner is not self.channels or not self.channels.active
                 or resource.binding is not binding
                 or binding.registration.contract_digest != self.contract_digest):
@@ -245,10 +250,11 @@ class NativeGraphProvider:
         from contexture.application.managed_generation import prepare_generation
         from contexture.core.graph.errors import GraphError
         plan = self.compile(captured.snapshot)
+        deployed = {node: entry.entry.binding.binding_id for node, entry in plan.bindings.items()}
         if (plan.manifest.manifest_digest != captured.request.manifest_digest
-                or not set(plan.bindings) <= self.bridge.preparation.keys()):
+                or not set(deployed.values()) <= self.bridge.preparation.keys()):
             raise GraphError("binding_unavailable", "Pinned native bridge differs")
-        adapters = {node: self.bridge.preparation[node] for node in plan.bindings}
+        adapters = {node: self.bridge.preparation[binding] for node, binding in deployed.items()}
         if self.bridge.team_catalog is not None:
             from dataclasses import replace
 
@@ -317,8 +323,10 @@ def capture_native_bindings(compiled, manifest, *, artifact_digest, dependency,
             raise TypeError("exact supported native binding required: " + ref)
         if native.tool is not tool:
             raise TypeError("native Tool identity mismatch: " + ref)
+        # Interface identity only: the exact interpreter is pinned per release
+        # in environment_compatibility, never in the stored graph.
         portability = Portability.from_json({"kind": "native", "language": "python",
-            "version": platform.python_version(), "factory": abi.replace("/", "-")})
+            "version": platform.python_version_tuple()[0], "factory": abi.replace("/", "-")})
         node_id = identities[ref]
         adapter = NativeToolAdapter(channels=channels, native=native,
                                     node_id=node_id, evidence=evidence, team_catalog=team_catalog)
@@ -352,7 +360,7 @@ def capture_native_bindings(compiled, manifest, *, artifact_digest, dependency,
         descriptors[node_id] = descriptor
         preparations[node_id] = PreparationAdapterRegistration(node_id, artifact_digest,
             registration.abi, registration.contract_digest, adapter)
-        executions.append(ExecutionAdapterRegistration(node_id, node_id, artifact_digest,
+        executions.append(ExecutionAdapterRegistration(None, node_id, artifact_digest,
             registration.abi, registration.contract_digest, adapter))
     registry = RegistryGeneration(build=compiler_build, registrations=registrations)
     extensions = {}

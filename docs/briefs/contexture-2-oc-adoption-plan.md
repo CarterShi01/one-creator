@@ -128,8 +128,10 @@ uv run python -m oc_app.hosts.service.main
   （`proposal_id` 留空自动生成）→ Founder `decide_draft(approve, reviewed_digest)` → 自动提交并发布。
 - 回滚到旧代码：旧构建以其接口重新发布 head；若新构建期间新增了旧代码没有的 Tool 绑定，
   发布会 `binding_unavailable` 拒绝（不会静默降级），需先 revert 对应图修订。
-- 校验与备份（停服务后）：`uv run contexture store doctor --root "$OC_GRAPH_STORE"`（链、回执、语义重放），
-  `contexture store backup` / `restore`。接入部署自检属 A9（未做）。
+- 校验与备份（停服务后）：`uv run python -m oc_app.bootstrap.graph_admin doctor`（链、回执、
+  语义重放；等价于 `contexture store doctor --root "$OC_GRAPH_STORE"`），备份/恢复用
+  `contexture store backup` / `restore`。尚未接入 Docker 部署自检（`deployment/doctor.py`）与
+  Storage Catalog 备份合同（C8）：二者都改部署与数据合同，需在可运行 Docker 的环境验证。
 
 ## 5. 进展记录
 
@@ -183,12 +185,56 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
   代码发布路径。
 - 证据：`test_graph_team_drafts`（3 项）；`test_graph_managed` 新增 Team 草稿一次审批自动
   发布、HTTP roster 随服务代变化（新 Profile 带新代 `graph_version`，未服务 503）。
-- B3（发现，待改，managed 模式下的已知缺陷）：Profile `graph_version` 坐标含整图
-  revision/definition/generation；`WorkApplication.task_execution` 与创建 Task 都会
-  `_revalidate_allocation_versions`（固定值 != 当前值 → `upgrade_required`）。因此任何一次
-  发布（哪怕改的是别的 Profile）之后，既有 Task 取执行描述都会被拒。决策 3 要求“已开始的保持
-  原代”，正确做法是：执行按固定代进行（generation 作为执行句柄，需保留该代可服务/可重建），
-  仅在用户主动升级（C6）时比较 Profile 子树内容摘要。涉及 Work/TaskSession/Automation 与 worker
-  执行路径，属产品语义改动，留待下一步实现。
+- B3（完成，按决策 3）：`ProfileGraphVersion` 增加 `profile_digest`（Profile 子树——节点、Skills、
+  Tools——的 canonical 摘要）；Work 用 `same_profile_version` 比较固定值与当前值：无关发布不再让
+  既有 Task 报 `upgrade_required`，`task_execution` 返回原固定版本（按固定代执行）；只有该 Profile
+  本身变化才需显式升级。无摘要的旧坐标仍按精确坐标比较。Team tree 人类视图不含该摘要（TS 合约不变）。
+- C6（完成）：`POST /v1/work/tasks/upgrade-profiles`（`upgrade_task_profiles`）由用户在当前 Task
+  修订上一次性把各分配升级到当前 Profile 版本，未变化的 Profile 报 `unchanged`。
+- C5（完成）：`GET /v1/graph/status`（任一已登录调用者）返回 `state`
+  = `not_serving`/`preparing`/`failed`/`desired`/`active`，以及已提交修订、desired/serving
+  epoch、generation、最近一次尝试与错误码、构建摘要。UI 展示属 C1/P4。
+- B7（验证）：Profile 业务 ID 为图扩展中的 `profile_id`（provider 拒绝变更），Project Type 与
+  分配按它解析；测试把 `team/dev` 节点改名为 `backend` 后花名册仍以 `dev` 解析同一节点。
+- B5/B6（Team 部分完成）：Panel `/api/team/tree` 已优先读取 OC App `/v1/team/tree`；managed
+  模式下它返回服务代的 `oc.team-tree/2`（测试覆盖新 Profile 可见），不再拼接 `current.v2.json`。
+  `/api/system/role-map`（全应用 Role Map）仍读离线 `current.v2.json`：按决策 5 Architecture
+  暂保持源码审阅静态事实，后续若改需另立项。
+- B8（完成）：原生适配器按“绑定契约”认证（R10，`node_id=None`），运行时新建、引用已部署绑定的
+  Tool 节点免重启即可准备与执行；草稿新增 `bind_tool`（`binding_of` 指向已部署 Tool，复制其精确
+  绑定描述符，不能上传代码）。同时修正：绑定 `portability.version` 由 Python 补丁版本（如 3.12.3）
+  改为主版本 `3`——补丁版本只在发布清单的 environment 中固定，否则换机器/升级 Python 后图即不可发布。
+
+### P3/P4 进展
+
+- A7（完成）：`tools/architecture/check_managed_shadow.py`：把当前静态 Runtime 降成 managed 种子
+  并与 `current.v2.json` 的 Runtime 面逐 ref 比较（kind/name/description/parent/members），零差异
+  才通过。首次运行发现离线 Role Map 已陈旧（master 新增 6 个节点未重新生成）；已用仓库生成器重新生成，
+  现 480/480 零差异。本地门禁新增 seed `--check`、role-map `--check` 与 shadow 三项。
+- A9（部分）：`graph_admin doctor`（框架 store doctor：链、回执、语义重放）。
+- C1（完成，HTTP 面）：`GET /v1/graph/history|diff|node-history`，`POST /v1/graph/revert`
+  （Founder 一次决策 → 审批 → 提交 → 发布；Agent 只得到提案）；Cockpit 页面未做。
+- C1/C5/C6 BFF：Panel 新增 `/api/graph/{status,history,diff,node-history}`（GET）与
+  `/api/graph/revert`、`/api/work/tasks/upgrade-profiles`（POST）转发到 OC App；授权仍在 OC App。
+  Cockpit 页面本身（React）未做。
+- B9（完成）：`ManagedReconciliationVersions`——Reconciliation/`/adopt` 的 Owner 写入携带精确
+  图钉（graph、revision、definition digest + 构建与种子身份摘要）；`hold` 对陈旧钉拒绝并在进程内
+  串行化。此前 managed 模式会因无此来源而拒绝所有带 Owner 操作的对账。
+- C3（完成，自有多实例）：`graph_admin export --out` / `promote --bundle [--base 1]`：三方合并
+  （共同基为已评审种子 revision 1），干净则作为一次 reconcile 事务提交（锁、屏障、admission 照常），
+  冲突只报告不提交。测试覆盖 dev→prod 推广、重复推广 noop、同字段双方不同修改报冲突。
+
+### 本轮未做（需要外部条件或产品/安全决策，已绕过）
+
+- B4 worker 可信已安装能力来源：Host/harness 就绪只能由外部 Provider（Omnigent）证明，目前
+  没有“已安装 Profile/图版本”的证明接口。OC 自己不能伪造证据。后果：managed 模式下带 managed
+  版本的 Agent Task 会话按设计 fail-closed 拒绝；MCP/HTTP 请求按固定代服务不受影响。
+- C4 Project 导航图：导航快照按提交者可见性生成，单一共享图直接给 Agent 读会在多用户租户泄露
+  不可见 Project；需要先设计按 Project 授权的读取过滤。
+- C8 / A9 部署集成：把图存储纳入 Storage Catalog 备份合同与 Docker 部署自检，需改数据合同并
+  在能运行 Docker 的环境验证。
+- B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
+- 决策 3 的“切换后删除静态 Team 双路径”：需要先在真实部署切换到 managed 并确认数据处理，
+  属不可逆操作，未执行；static 仍为默认。
 - 已知限制：managed 模式下，后台消费者（调度、自动化）读取 Team 必须进入显式 catalog
   request 作用域，否则 `profile_scope_invalid`（static 模式不受影响）；B4/B5/B6/B7/C5 未开始。

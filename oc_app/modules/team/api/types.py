@@ -36,6 +36,10 @@ class ProfileGraphVersion:
     generation_uuid: str
     skill_node_ids: tuple[str, ...] = ()
     reference: str = ""
+    # Digest of this Profile's own accepted content (its node and Skills).
+    # Present on managed projections; lets unrelated graph releases keep a
+    # pinned Task valid while a change to this Profile still needs an upgrade.
+    profile_digest: str | None = None
 
     @classmethod
     def from_dict(cls, value: object) -> "ProfileGraphVersion":
@@ -45,8 +49,12 @@ class ProfileGraphVersion:
             "graph_id", "node_id", "revision", "definition_digest",
             "manifest_digest", "generation_uuid", "skill_node_ids", "reference",
         }
-        if set(value) != required:
+        if set(value) - {"profile_digest"} != required:
             raise ValueError("graph_version has missing or unsupported coordinates")
+        digest = value.get("profile_digest")
+        if digest is not None and (not isinstance(digest, str) or not digest.startswith("sha256:")
+                                   or len(digest) != 71):
+            raise ValueError("graph_version.profile_digest must be an exact SHA256 digest")
         strings: dict[str, str] = {}
         for name in required - {"skill_node_ids"}:
             coordinate = value[name]
@@ -63,8 +71,15 @@ class ProfileGraphVersion:
             revision=strings["revision"], definition_digest=strings["definition_digest"],
             manifest_digest=strings["manifest_digest"],
             generation_uuid=strings["generation_uuid"], reference=strings["reference"],
-            skill_node_ids=tuple(skills),
+            skill_node_ids=tuple(skills), profile_digest=digest,
         )
+
+    def same_profile(self, other: "ProfileGraphVersion") -> bool:
+        """Same accepted Profile content (exact coordinates without a digest)."""
+        if self.profile_digest is not None and other.profile_digest is not None:
+            return (self.graph_id, self.node_id, self.profile_digest) == (
+                other.graph_id, other.node_id, other.profile_digest)
+        return self == other
 
     def to_dict(self) -> dict:
         return {
@@ -73,7 +88,15 @@ class ProfileGraphVersion:
             "manifest_digest": self.manifest_digest, "generation_uuid": self.generation_uuid,
             "skill_node_ids": list(self.skill_node_ids),
             "reference": self.reference,
+            **({} if self.profile_digest is None else {"profile_digest": self.profile_digest}),
         }
+
+
+def same_profile_version(left: object, right: object) -> bool:
+    """Compare two serialized Profile pins by Profile content (None == None)."""
+    if left is None or right is None:
+        return left is right
+    return ProfileGraphVersion.from_dict(left).same_profile(ProfileGraphVersion.from_dict(right))
 
 
 @dataclass(frozen=True, slots=True)

@@ -218,6 +218,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
             self.assertEqual((status["ok"], status["nodes"]), (True, 480))
+            checked = await graph_admin.run("doctor", self.settings)
+            self.assertEqual((checked["ok"], checked["storage_verified"]), (True, True), checked)
 
     async def test_team_draft_one_approval_publishes_automatically(self):
         import asyncio
@@ -267,6 +269,163 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("review-diff", names)
         self.assertIsNone(team.managed_authoring)
 
+
+    async def test_history_diff_node_history_and_governed_revert_over_http(self):
+        import json
+
+        from oc_app.bootstrap.graph_managed import ManagedGraphHttp
+
+        class Inner:
+            async def try_handle(self, scope, receive, send):
+                return False
+        tokens = {"founder": FOUNDER, "agent": AGENT}
+
+        async def authenticate(request):
+            value = request.headers.get("authorization", "").removeprefix("Bearer ")
+            return tokens.get(value)
+        http = ManagedGraphHttp(Inner(), self.graph, authenticate)
+
+        async def call(method, path, token, body=None):
+            sent = []
+            payload = json.dumps(body or {}).encode()
+
+            async def receive():
+                return {"type": "http.request", "body": payload, "more_body": False}
+
+            async def send(message):
+                sent.append(message)
+            path, _, query = path.partition("?")
+            scope = {"type": "http", "method": method, "path": path, "query_string": query.encode(),
+                     "headers": [(b"authorization", f"Bearer {token}".encode())]}
+            self.assertTrue(await http.try_handle(scope, receive, send))
+            status = next(m["status"] for m in sent if m["type"] == "http.response.start")
+            return status, json.loads(b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body"))
+
+        async with self.graph.administration():
+            self.graph.seed()
+        async with self.graph.serving():
+            with bound(FOUNDER):
+                receipt = self.preview(self.new_skill("oc.rt.skill.review", "team/dev"), "founder-1")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            await self.graph.publish_head(reason="publish Skill")
+            status, history = await call("GET", "/v1/graph/history?limit=10", "founder")
+            self.assertEqual((status, [row["revision"] for row in history["revisions"]]), (200, ["2", "1"]))
+            status, diff = await call("GET", "/v1/graph/diff?from=1&to=2", "agent")
+            self.assertEqual(status, 200)
+            self.assertIn("oc.rt.skill.review", json.dumps(diff["diff"]))
+            status, nodes = await call("GET", "/v1/graph/node-history?node_id=oc.rt.skill.review", "founder")
+            self.assertEqual(nodes["revisions"], ["2"])
+            status, proposal = await call("POST", "/v1/graph/revert", "agent", {"target_revision": "1"})
+            self.assertEqual((status, proposal["committed"]), (200, False))
+            self.assertEqual(self.graph.head().revision, "2")
+            status, _ = await call("POST", "/v1/graph/revert", "nobody", {"target_revision": "1"})
+            self.assertEqual(status, 401)
+            status, reverted = await call("POST", "/v1/graph/revert", "founder", {"target_revision": "1"})
+            self.assertEqual((status, reverted["committed"]), (200, True), reverted)
+            head = self.graph.head()
+            self.assertEqual(head.revision, "3")
+            self.assertNotIn("oc.rt.skill.review", head.definition.nodes)
+            self.assertEqual(reverted["status"]["state"], "active")
+            self.assertEqual(reverted["status"]["committed_revision"], "3")
+            status, missing = await call("GET", "/v1/graph/diff?from=1", "founder")
+            self.assertEqual(status, 400)
+
+    async def test_runtime_tool_reuses_a_deployed_binding_without_restart(self):
+        import yaml
+
+        from oc_app.bootstrap.graph_team_drafts import draft_commands, parse_graph_draft
+        async with self.graph.administration():
+            self.graph.seed()
+        async with self.graph.serving():
+            spec = parse_graph_draft(yaml.safe_dump({
+                "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa",
+                "tool": "read-repo-file", "binding_of": "team/dev/read-file",
+                "description": "Read a repository file while testing"}))
+            with bound(FOUNDER):
+                commands = draft_commands({"draft_id": "trd_tool"}, spec, self.graph.head().definition)
+                receipt = self.preview(commands, "bind-tool")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            await self.graph.publish_head(reason="bind deployed Tool")  # same process, no restart
+            current = self.graph.status()
+            with bound(FOUNDER):
+                async with self.graph.runtime.request() as request:
+                    qa = str(ManagedReference(self.graph.graph_id, current.generation_id, self.ids["team/qa"]))
+                    tools = {tool["name"]: tool for tool in (await request.open(qa))["tools"]}
+            self.assertIn("read-repo-file", tools)
+            self.assertIn("repo", tools["read-repo-file"]["input_schema"]["properties"])
+            with self.assertRaises(GraphError):
+                draft_commands({"draft_id": "x"}, parse_graph_draft(yaml.safe_dump({
+                    "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa", "tool": "x",
+                    "binding_of": "team/qa", "description": "not a Tool"})), self.graph.head().definition)
+
+    async def test_promote_team_changes_between_own_instances(self):
+        import json
+
+        from oc_app.bootstrap import graph_admin
+        prod_settings = ManagedGraphSettings("managed", self.root / "prod-graph")
+        prod = ManagedOCGraph(self.compiled, prod_settings, self.policy, build="sha256:" + "1" * 64)
+
+        def commit(graph, commands, key):
+            with bound(FOUNDER):
+                receipt = graph.owner.preview({
+                    "schema": "contexture.transaction/v1", "graph_id": graph.graph_id,
+                    "base_revision": graph.owner.read(graph.graph_id).revision, "idempotency_key": key,
+                    "reason": "instance change", "correlation_id": key, "commands": commands,
+                }, expires_at=later(utc_now(), 300))
+                graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+        dev_id = self.ids["team/dev"]
+        async with self.graph.administration():
+            self.graph.seed()
+            commit(self.graph, self.new_skill("oc.rt.skill.review", "team/dev"), "dev-1")
+        async with prod.administration():
+            prod.seed()
+        bundle = str(self.root / "dev.bundle.json")
+        with patch.object(graph_admin, "_graph", return_value=self.graph):
+            exported = await graph_admin.run("export", self.settings, compiled=self.compiled, bundle_path=bundle)
+        self.assertEqual((exported["ok"], exported["revision"]), (True, "2"))
+        with patch.object(graph_admin, "_graph", return_value=prod):
+            promoted = await graph_admin.run("promote", prod_settings, compiled=self.compiled, bundle_path=bundle)
+            self.assertEqual((promoted["ok"], promoted["merged"], promoted["revision"]), (True, True, "2"), promoted)
+            again = await graph_admin.run("promote", prod_settings, compiled=self.compiled, bundle_path=bundle)
+            self.assertTrue(again.get("noop"), again)
+        async with prod.administration():
+            self.assertIn("oc.rt.skill.review", prod.head().definition.nodes)
+            commit(prod, [{"op": "update_node", "node_id": dev_id,
+                           "set_fields": {"description": "prod wording"}, "unset_fields": []}], "prod-2")
+        async with self.graph.administration():
+            commit(self.graph, [{"op": "update_node", "node_id": dev_id,
+                                 "set_fields": {"description": "dev wording"}, "unset_fields": []}], "dev-2")
+            conflicting = self.graph.export_bundle()
+        async with prod.administration():
+            before = prod.head().revision
+            result = prod.promote(conflicting, base_revision="1")
+            self.assertEqual((result["ok"], result["merged"]), (False, False))
+            self.assertIn(f"node:{dev_id}:description", json.dumps(result["conflicts"]))
+            self.assertEqual(prod.head().revision, before)
+
+    async def test_reconciliation_owner_writes_hold_an_exact_graph_pin(self):
+        async with self.graph.administration():
+            self.graph.seed()
+        reconciliation = self.compiled.index.channels.services.reconciliation_api
+        async with self.graph.serving():
+            versions = reconciliation.target_versions
+            self.assertIs(versions, self.graph.reconciliation_versions)
+            pinned = versions.capture(None)
+            self.assertEqual((pinned.graph_pins[0].graph_id, pinned.graph_pins[0].revision),
+                             (self.graph.graph_id, "1"))
+            async with versions.hold(None, pinned):
+                pass
+            with bound(FOUNDER):
+                receipt = self.preview(self.new_skill("oc.rt.skill.review", "team/dev"), "b9")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            with self.assertRaisesRegex(ValueError, "stale"):
+                async with versions.hold(None, pinned):
+                    pass
+        self.assertIsNone(reconciliation.target_versions)
 
 
 class _Tokens:
@@ -334,6 +493,8 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
 
         status, _ = await get("/v1/team/roster")
         self.assertEqual(status, 503)  # not serving yet: never a static fallback
+        status, view = await get("/v1/graph/status")
+        self.assertEqual((status, view["state"]), (200, "not_serving"))
         inbox: asyncio.Queue = asyncio.Queue()
         outbox: asyncio.Queue = asyncio.Queue()
         await inbox.put({"type": "lifespan.startup"})
@@ -341,6 +502,8 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                                                 inbox.get, outbox.put))
         self.assertEqual((await asyncio.wait_for(outbox.get(), 120))["type"], "lifespan.startup.complete")
         try:
+            status, view = await get("/v1/graph/status")
+            self.assertEqual((status, view["state"], view["committed_revision"]), (200, "active", "1"))
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
             names = {role["name"] for role in roster["roles"]}
@@ -349,6 +512,8 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             first = graph.status().generation_id
             dev = next(role for role in roster["roles"] if role["name"] == "dev")
             self.assertEqual(dev["graph_version"]["generation_uuid"], first)
+            dev_pin = dev["graph_version"]
+            self.assertTrue(dev_pin["profile_digest"].startswith("sha256:"))
             body = yaml.safe_dump({"schema": "oc.team-graph-draft/1", "op": "add_profile",
                                    "profile": "reviewer-bot", "hand": "codex",
                                    "description": "Reviews pull requests",
@@ -367,9 +532,40 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0.1)
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
+            status, view = await get("/v1/graph/status")
+            self.assertEqual((view["state"], view["committed_revision"]), ("active", "2"))
+            self.assertEqual(view["generation_id"], graph.status().generation_id)
+            # B5/B6: the Panel's Team tree comes from the served generation.
+            status, tree = await get("/v1/team/tree")
+            self.assertEqual((status, tree.get("schema")), (200, "oc.team-tree/2"), tree)
+            self.assertIn("reviewer-bot", json.dumps(tree, ensure_ascii=False))
+            from oc_app.modules.team.api.types import same_profile_version
+            dev_now = next(role for role in roster["roles"] if role["name"] == "dev")["graph_version"]
+            # B3 / decision 3: an unrelated release keeps a pinned dev Task valid.
+            self.assertNotEqual(dev_now["generation_uuid"], dev_pin["generation_uuid"])
+            self.assertTrue(same_profile_version(dev_pin, dev_now))
             bot = next(role for role in roster["roles"] if role["name"] == "reviewer-bot")
             self.assertEqual(bot["hand"], "codex")
             self.assertNotEqual(bot["graph_version"]["generation_uuid"], first)
+            # B7: renaming a Profile node keeps its business identity (profile_id),
+            # so Project Types and assignments that name "dev" still resolve.
+            dev_id = dict(graph.manifest.node_ids)["team/dev"]
+            with bound(governor):
+                receipt = graph.owner.preview({
+                    "schema": "contexture.transaction/v1", "graph_id": graph.graph_id,
+                    "base_revision": graph.head().revision, "idempotency_key": "rename-dev",
+                    "reason": "rename the dev Profile node", "correlation_id": "rename-dev",
+                    "commands": [{"op": "rename_node", "node_id": dev_id, "new_name": "backend"}],
+                }, expires_at=later(utc_now(), 300))
+                approval = graph.policy.approve(receipt.prepared.approval_subject_digest)
+                graph.owner.commit(receipt, approval_ref=approval)
+            await graph.publish_head(reason="publish rename")
+            status, roster = await get("/v1/team/roster")
+            dev = next(role for role in roster["roles"] if role["name"] == "dev")
+            self.assertEqual(dev["graph_version"]["node_id"], dev_id)
+            # A change to the dev Profile itself needs an explicit upgrade.
+            self.assertFalse(same_profile_version(dev_pin, dev["graph_version"]))
+            self.assertNotIn("backend", {role["name"] for role in roster["roles"]})
         finally:
             await inbox.put({"type": "lifespan.shutdown"})
             await asyncio.wait_for(outbox.get(), 60)
