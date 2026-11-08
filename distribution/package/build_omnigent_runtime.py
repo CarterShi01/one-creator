@@ -16,6 +16,7 @@ DIST = Path(__file__).resolve().parents[1]
 REPO = DIST.parent
 OUT = DIST / ".gen" / "releases"
 SOURCE_DATE_EPOCH = "315532800"  # 1980-01-01, also valid for ZIP members.
+BUILD_UMASK = 0o002
 
 if str(DIST / "package") not in sys.path:
     sys.path.insert(0, str(DIST / "package"))
@@ -24,6 +25,11 @@ if str(REPO) not in sys.path:
 
 import managed_unit_release  # noqa: E402
 from ops import source_manager  # noqa: E402
+
+
+def _set_build_umask() -> None:
+    """Keep wheel metadata independent of the release caller's umask."""
+    os.umask(BUILD_UMASK)
 
 
 def _source() -> tuple[source_manager.SourceLock, Path]:
@@ -44,6 +50,7 @@ def sources() -> dict[str, bytes]:
             ["uv", "build", "--quiet", "--wheel", "--out-dir", str(output), str(source)],
             check=True,
             env=environment,
+            preexec_fn=_set_build_umask,
         )
         wheels = list(output.glob("omnigent-*.whl"))
         if len(wheels) != 1:
