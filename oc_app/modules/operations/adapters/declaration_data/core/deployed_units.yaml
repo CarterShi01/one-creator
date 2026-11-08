@@ -368,7 +368,7 @@ deployed_units:
     area: project-content
     category: mechanism
     domain: knowledge-storage
-    declared_in: oc_app/modules/project/adapters/openviking.py
+    declared_in: oc_app/modules/project/adapters/content_storage.py
     critical: true
     doctor: { check: declared }
     recovery: { how: "按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文", data: "provider-native；生产恢复演练待完成" }

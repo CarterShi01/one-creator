@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-import os
 from typing import Any
 
 from contexture.server import ContextureOptions, compile_application
@@ -68,9 +67,7 @@ def build_service_host(
     from .runtime import OcApplicationRuntime
     from .storage import configure_storage
     catalog, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime)
-    content_environment = dict(os.environ)
-    content_environment.setdefault("OC_STORAGE_ROOT", str(catalog.instance_root))
-    content_store = content_store_from_env(content_environment)
+    content_store = content_store_from_env(storage_root=catalog.instance_root)
 
     class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):

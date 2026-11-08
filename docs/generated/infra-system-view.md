@@ -66,7 +66,7 @@
 |---|---|---|---|---|---|
 | `lark-credentials` | account | info-gateway |  | ops/compose/stack.yml | 飞书开放平台重新申请 app 凭证并只注入使用它的外部 Agent 或工具 runtime |
 | `notebook` | mechanism | knowledge |  | oc_app/modules/notebook/providers/silverbullet/runtime.yaml | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
-| `project-resource-space` | mechanism | project-content | ★ | oc_app/modules/project/adapters/openviking.py | 按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文 |
+| `project-resource-space` | mechanism | project-content | ★ | oc_app/modules/project/adapters/content_storage.py | 按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文 |
 | `router-config` | account | router | ★ | substrate/inference/router/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |
 | `storage-root` | mechanism | storage |  | storage/core/layout.yaml | ADR 0113 M4/M5：backup_git 单向 Git + Desk snapshot + provider policy 三通道恢复 |

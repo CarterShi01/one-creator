@@ -145,9 +145,8 @@ class GraphBootstrapTests(unittest.TestCase):
         c = SimpleNamespace(index=SimpleNamespace(channels=SimpleNamespace(services=object())))
         surface = SimpleNamespace(server=object(), application=object(), transport={})
         opts = SimpleNamespace(transport="streamable-http", auth=None)
-        with patch.object(service.OpenVikingConfig, "from_env"), \
-             patch.object(service, "OpenVikingStore"), \
-             patch("oc_app.bootstrap.storage.configure_storage", return_value=(object(), object())), \
+        with patch.object(service, "content_store_from_env"), \
+             patch("oc_app.bootstrap.storage.configure_storage", return_value=(SimpleNamespace(instance_root="/tmp/oc-unused-root"), object())), \
              patch.object(service, "compile_application", return_value=c) as compiler, \
              patch.object(service, "build_mcp_surface", return_value=surface) as build_surface, \
              patch.object(service, "build_http_api", return_value=object()), \

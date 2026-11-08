@@ -188,9 +188,7 @@ class ApplicationServices:
         self._storage_catalog = catalog
         self.storage_health_api = StorageHealthApplication(catalog)
         if content_store is None:
-            content_environment = dict(os.environ)
-            content_environment.setdefault("OC_STORAGE_ROOT", str(catalog.instance_root))
-            content_store = content_store_from_env(content_environment)
+            content_store = content_store_from_env(storage_root=catalog.instance_root)
         self.content_store = content_store
         task_context = ContentTaskContextStorage(self.content_store)
         self.project_content_repository = ContentProjectContextStorage(self.content_store)

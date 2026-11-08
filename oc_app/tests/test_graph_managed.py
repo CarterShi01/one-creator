@@ -9,6 +9,7 @@ No business Tool is invoked.
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -181,9 +182,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.graph.seed()
         options = ContextureOptions(transport="streamable-http", host="127.0.0.1", port=18932,
                                     allow_anonymous=True)
-        with patch.object(service.OpenVikingConfig, "from_env"), \
-             patch.object(service, "OpenVikingStore"), \
-             patch("oc_app.bootstrap.storage.configure_storage", return_value=(object(), object())), \
+        with patch.object(service, "content_store_from_env"), \
+             patch("oc_app.bootstrap.storage.configure_storage", return_value=(SimpleNamespace(instance_root="/tmp/oc-unused-root"), object())), \
              patch.object(service, "compile_application", return_value=self.compiled), \
              patch.object(service, "build_http_api", return_value=object()), \
              patch.object(service, "transport_security", return_value=object()):
@@ -590,9 +590,8 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
         auth = Auth(verifier=_Tokens({"founder-token": governor}), issuer="https://issuer.test",
                     resource="https://oc.test/mcp")
         options = ContextureOptions(transport="streamable-http", host="127.0.0.1", port=18933, auth=auth)
-        with patch.object(service.OpenVikingConfig, "from_env"), \
-             patch.object(service, "OpenVikingStore"), \
-             patch("oc_app.bootstrap.storage.configure_storage", return_value=(object(), object())), \
+        with patch.object(service, "content_store_from_env"), \
+             patch("oc_app.bootstrap.storage.configure_storage", return_value=(SimpleNamespace(instance_root="/tmp/oc-unused-root"), object())), \
              patch.object(service, "compile_application", return_value=compiled), \
              patch.object(service, "transport_security", return_value=object()):
             host = service.build_service_host(options, graph_config=GraphRuntimeConfig("managed"),

@@ -246,6 +246,16 @@ selftest 命令清单 + graph/runtime-review 单测，2 核 arm64。）
 - 修正：`graph_admin export` 改为输出到标准输出（仓库边界禁止 `oc_app` 直接写文件）；本地门禁加入
   storage 自检。
 
+### 合入 master（local-first Personal runtime）后的修复
+
+master 新提交引入的、在 master 本身也失败的检查，已在本分支一并修复：内容存储改为 local-only
+后测试夹具仍用 OpenViking（`content_fixture` 与 5 个 check 改为 local）；`service.py`/`services.py`
+直接写存储根环境变量违反路径边界（改由 `content_store_from_env(storage_root=...)` 在 storage 包内
+处理）；project 适配器重命名后 owned-resources 清单、运维声明与文档的引用失效；新增的 release-registry
+systemd 单元未登记到 startup catalog；`test_graph_bootstrap` 仍 patch 已删除的 `OpenVikingConfig`。
+未修：`check_project_tree_cutover` 测的是要求 OpenViking 的一次性迁移工具，与 local-only 方向矛盾，
+属 master 自身取舍。
+
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
 - B4 worker 可信已安装能力来源：Host/harness 就绪只能由外部 Provider（Omnigent）证明，目前

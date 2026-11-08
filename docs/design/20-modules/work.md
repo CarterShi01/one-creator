@@ -183,5 +183,5 @@ Workspace 是远端 Project 目录；中央 Project Resource 与原生 Project G
 Task Context 是 Task 的内部子能力，不拥有业务状态或调度权。运行代码不得增加平行 Task 表、第二 DAG、
 Session 镜像或机器 claim 协议。
 
-代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/project/adapters/openviking_resources.py`、
+代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/project/adapters/task_context_storage.py`、
 `hands/task_sessions/application.py`、`automation/application.py`、`automation/prefect_flows.py`。

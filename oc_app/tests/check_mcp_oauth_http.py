@@ -80,11 +80,7 @@ def main() -> int:
             "OC_APP_AUTH_ISSUER": origin, "OC_APP_AUTH_RESOURCE": resource,
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
             "OC_PLATFORM_ROOT": directory, "OC_STORAGE_ROOT": directory,
-            "OC_CONTENT_PROVIDER": "openviking",
-            "OC_OPENVIKING_URL": "http://127.0.0.1:1",
-            "OC_OPENVIKING_API_KEY": "oauth-http-no-content-call",
-            "OC_OPENVIKING_ROOT_URI": "viking://resources/oc-content",
-            "OC_OPENVIKING_COORDINATION_DIR": str(Path(directory) / "openviking"),
+            "OC_CONTENT_PROVIDER": "local",
             "OC_AUTHORIZATION_ENFORCED": "0",
         })
         environment.pop("OC_APP_TOKEN_VERIFIER", None)
