@@ -82,7 +82,9 @@ test("public entry keeps downloads independent from authentication", async () =>
   assert.match(index, /href="\/account"/);
   assert.match(start, /href="\/#downloads"/);
   assert.doesNotMatch(index + main + start, /Open Console|create-cockpit|\/console|VITE_PRIMARY_URL|VITE_CONSOLE_URL/);
-  assert.doesNotMatch(main, /\/api\/home/);
+  // The account label probes only the official session; the website never probes an Instance.
+  assert.match(main, /fetch\("\/api\/home"/);
+  assert.doesNotMatch(main, /\/api\/me\b/);
   const accountFunction = main.slice(main.indexOf("async function reflectAccountState"), main.indexOf("async function refreshDownloads"));
   assert.doesNotMatch(accountFunction, /data-download-cta|data-native-download|hidden\s*=/);
   assert.match(index, /href="contextoctopus:\/\/open"/);

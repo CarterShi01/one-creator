@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
+import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { desktopDownloads } from "./scripts/desktop-downloads.mjs";
 import { serverDownloads } from "./scripts/server-downloads.mjs";
@@ -76,8 +77,25 @@ export default defineConfig(({ mode }) => {
       serverDownloads({
         directory: env.OC_SERVER_DOWNLOAD_DIR ? resolve(import.meta.dirname, env.OC_SERVER_DOWNLOAD_DIR) : undefined,
       }),
+      react(),
       inlineWebsiteStyles(),
     ],
+    resolve: {
+      alias: {
+        // Brand tokens and BrandMark only: the official site must not import the product kernel.
+        "@oc-brand/design/styles": resolve(import.meta.dirname, "../cockpit/workspace/src/design/styles"),
+        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../cockpit/workspace/src/ui/primitives"),
+        "@oc/contract/home": resolve(import.meta.dirname, "../official/identity/contract/home.ts"),
+      },
+      // Aliased brand sources live outside this package; resolve React from here.
+      dedupe: ["react", "react-dom"],
+    },
+    server: {
+      fs: { allow: [resolve(import.meta.dirname, "..")] },
+      proxy: {
+        "/api": { target: env.OC_OFFICIAL_IDENTITY_ORIGIN || "http://127.0.0.1:8787", changeOrigin: false },
+      },
+    },
     build: {
       modulePreload: { polyfill: false },
       sourcemap: true,
@@ -87,6 +105,7 @@ export default defineConfig(({ mode }) => {
           home: resolve(import.meta.dirname, "index.html"),
           start: resolve(import.meta.dirname, "start.html"),
           privacy: resolve(import.meta.dirname, "privacy.html"),
+          account: resolve(import.meta.dirname, "account.html"),
         },
       },
     },

@@ -14,10 +14,10 @@ document.querySelector("[data-platform-hint]").textContent =
 
 async function reflectAccountState() {
   try {
-    const response = await fetch("/api/me", { credentials: "same-origin", headers: { accept: "application/json" } });
-    if (!response.ok) return;
-    const session = await response.json();
-    if (session.authed !== true) return;
+    // The official session probe: 200 means signed in to the official Account,
+    // anything else (401 anonymous, 404 disabled, network failure) leaves the label alone.
+    const response = await fetch("/api/home", { credentials: "same-origin", headers: { accept: "application/json" } });
+    if (response.status !== 200) return;
     // Account status is secondary. It never changes or hides the download actions.
     document.querySelectorAll("[data-account-label]").forEach((label) => {
       label.textContent = "My account";

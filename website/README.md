@@ -6,6 +6,13 @@ application imports, analytics, embedded password form, or payment collection.
 An authenticated website session changes only the secondary Account label.
 Downloads never become “Open Console.”
 
+The static pages stay dependency-free. The separate `account.html` entry
+(`account/`) is the React Account area backed by the official identity service
+(`official/identity`, same-origin `/api/home*` and `/api/auth/*`). It imports
+only brand tokens and `BrandMark` from the product UI (Vite alias `@oc-brand`)
+and the Home contract from `official/identity/contract/home.ts`. The homepage
+Account label probes `GET /api/home` (official session) and never an OC instance.
+
 ## Agent-led and Linux entry
 
 The Linux center card is independent of the three native desktop downloads.

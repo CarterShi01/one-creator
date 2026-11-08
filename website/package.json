@@ -21,13 +21,21 @@
     "sync:download-routes": "node scripts/sync-download-edge.mjs --write",
     "check:download-routes": "node scripts/sync-download-edge.mjs --check",
     "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "check:account": "tsc -p account/tsconfig.json"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "5.2.8",
-    "@fontsource-variable/source-sans-3": "5.2.8"
+    "@fontsource-variable/source-sans-3": "5.2.8",
+    "@tanstack/react-query": "5.102.6",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
   },
   "devDependencies": {
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.3",
+    "typescript": "6.0.2",
     "vite": "8.3.5"
   }
 }

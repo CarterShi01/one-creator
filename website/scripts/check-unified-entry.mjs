@@ -65,10 +65,8 @@ assert(!index.includes('href="https://oc.enjoyapier.cloud"'), "homepage retains 
 assert(!index.includes("github.com/CarterShi01/one-creator"), "homepage exposes the private source repository");
 assert(!homeScript.includes("github.com/CarterShi01/one-creator"), "public bundle exposes the private source repository");
 assert(!homeScript.includes("setInterval"), "homepage starts an unpausable automatic agent rotation");
-const publicSessionIndex = homeScript.indexOf("/api/me");
-assert(publicSessionIndex >= 0, "homepage does not check its public login-state projection first");
-assert(homeScript.includes("authed"), "homepage ignores the public authenticated-state projection");
-assert(!homeScript.includes("/api/home"), "homepage fetches protected Account management unnecessarily");
+assert(homeScript.includes("/api/home"), "homepage does not probe the official session");
+assert(!homeScript.includes("/api/me"), "homepage still probes an Instance session instead of the official one");
 assert(index.includes("data-account-label"), "homepage has no secondary account-state label");
 assert(homeScript.includes("My account"), "homepage does not reflect authenticated account status");
 assert(!homeScript.includes("Open Console") && !homeScript.includes("Set up Workspace"), "authentication can replace the download CTA");
