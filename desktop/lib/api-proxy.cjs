@@ -1,0 +1,86 @@
+"use strict";
+
+// Data requests from the bundled interface to the connected OC server.  The
+// main process attaches the device credential, so the credential never enters
+// page JavaScript, and only the human ``/v1`` API of the selected server can be
+// reached.
+
+const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
+const REQUEST_HEADERS = new Set(["accept", "content-type", "if-none-match", "if-match"]);
+const RESPONSE_HEADERS = ["content-type", "etag", "cache-control", "retry-after", "last-modified"];
+const MAX_BODY = 8 * 1024 * 1024;
+const MAX_RESPONSE = 32 * 1024 * 1024;
+const DEFAULT_TIMEOUT_MS = 60_000;
+
+function apiRequest(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("无效的数据请求。");
+  const { path, method = "GET", headers = {}, body } = value;
+  if (typeof path !== "string" || path.length > 4096 || !path.startsWith("/v1/")
+      || /[\s\\\x00-\x1f\x7f#]/.test(path)) {
+    throw new Error("只允许访问 OC 服务端的 /v1 数据接口。");
+  }
+  const pathname = path.split("?", 1)[0];
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { throw new Error("数据请求路径无效。"); }
+  if (decoded.split("/").some((segment) => segment === ".." || segment === ".")) {
+    throw new Error("数据请求路径无效。");
+  }
+  const verb = String(method).toUpperCase();
+  if (!METHODS.has(verb)) throw new Error("不支持的请求方法。");
+  if (!headers || typeof headers !== "object" || Array.isArray(headers)) throw new Error("请求头无效。");
+  const safeHeaders = {};
+  for (const [name, raw] of Object.entries(headers)) {
+    const key = name.toLowerCase();
+    if (!REQUEST_HEADERS.has(key)) continue;
+    if (typeof raw !== "string" || raw.length > 1024 || /[\r\n]/.test(raw)) throw new Error("请求头无效。");
+    safeHeaders[key] = raw;
+  }
+  if (body !== undefined && body !== null) {
+    if (typeof body !== "string") throw new Error("请求体必须是文本。");
+    if (Buffer.byteLength(body) > MAX_BODY) throw new Error("请求体过大。");
+    if (verb === "GET" || verb === "HEAD") throw new Error("GET 请求不能携带请求体。");
+  }
+  return { path, method: verb, headers: safeHeaders, body: body ?? undefined };
+}
+
+function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+  return async function request(value) {
+    const validated = apiRequest(value);
+    const connection = await getConnection();
+    if (!connection || !connection.origin) {
+      return { status: 503, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "not_connected" }) };
+    }
+    const headers = { accept: "application/json", ...validated.headers };
+    if (connection.token) headers.authorization = `Bearer ${connection.token}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetch(`${connection.origin}${validated.path}`, {
+        method: validated.method, headers, body: validated.body, redirect: "manual", signal: controller.signal,
+      });
+    } catch (error) {
+      return {
+        status: 0, headers: {},
+        body: JSON.stringify({ error: "network", detail: error?.name === "AbortError" ? "timeout" : "unreachable" }),
+      };
+    } finally { clearTimeout(timer); }
+    // Redirects are never followed: the credential must not travel elsewhere.
+    if (response.status >= 300 && response.status < 400) {
+      return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "unexpected_redirect" }) };
+    }
+    const text = await response.text();
+    if (Buffer.byteLength(text) > MAX_RESPONSE) {
+      return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "response_too_large" }) };
+    }
+    if (response.status === 401 && connection.token) await onUnauthorized(connection.origin);
+    const out = {};
+    for (const name of RESPONSE_HEADERS) {
+      const header = response.headers.get(name);
+      if (header) out[name] = header;
+    }
+    return { status: response.status, headers: out, body: text };
+  };
+}
+
+module.exports = { apiRequest, createApiProxy };

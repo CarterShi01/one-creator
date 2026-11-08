@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 release-inputs/
 *.spec
+# Bundled interface copied from the client app build (scripts/build-app.cjs).
+/app/

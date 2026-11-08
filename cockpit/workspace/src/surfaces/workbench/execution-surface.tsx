@@ -27,10 +27,12 @@ export function WorkbenchExecutionSurface({ route, onNavigate }: { readonly rout
   const platform = getPlatformBridge(); const externalOnly = !platform.capabilities.embeddedWorkbench;
   const [frameKey, setFrameKey] = useState(0); const [frameState, setFrameState] = useState<FrameState>(navigator.onLine ? "loading" : "offline");
   useEffect(() => {
-    if (providerOrigin && principalId && canUseWorkbench && ssoNeeded) {
+    // A host that cannot embed the Workbench opens it in the system browser,
+    // which performs its own sign-in; no in-page SSO hop happens here.
+    if (!externalOnly && providerOrigin && principalId && canUseWorkbench && ssoNeeded) {
       if (!beginProviderSso(principalId, providerOrigin)) setHandoffError(true);
     }
-  }, [providerOrigin, principalId, canUseWorkbench, ssoNeeded]);
+  }, [externalOnly, providerOrigin, principalId, canUseWorkbench, ssoNeeded]);
   useEffect(() => {
     if (ssoNeeded || !providerUrl) return;
     setFrameState(navigator.onLine ? "loading" : "offline");

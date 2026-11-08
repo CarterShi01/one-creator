@@ -1,38 +1,34 @@
 import { createBrowserPlatformBridge, type PlatformBridge } from "@/platform";
+import type { NativeHost } from "./native";
+
+/** The client's connection screen, bundled with the Workspace in the same app. */
+export const CONNECTION_PATH = "/connect";
 
 /**
- * Native host bridge as exposed by the Electron preload (reworked in P4).
- * Only the members this entry uses are declared here.
+ * Platform bridge for the OC desktop client.
+ *
+ * Inside the Electron client every native action goes through `window.oc`.
+ * Without a native host (development server, UI contract tests) it behaves like
+ * the browser bridge with the desktop presentation.
  */
-interface NativeHost {
-  readonly account?: { open(): Promise<void> | void };
-  readonly connection?: { open(): Promise<void> | void };
-}
-
-function nativeHost(target: Window): NativeHost | undefined {
-  return (target as Window & { oc?: NativeHost }).oc;
-}
-
-/** Legacy main-process interception of the custom protocol, used until the P4 preload lands. */
-function openLegacyHostLink(target: Window, href: string): void {
-  target.open(href, "_blank", "noopener,noreferrer");
-}
-
-export function createDesktopPlatformBridge(target: Window = window): PlatformBridge {
+export function createDesktopPlatformBridge(target: Window = window, host: NativeHost | null = null): PlatformBridge {
   const browser = createBrowserPlatformBridge(target);
   return {
     ...browser,
     kind: "desktop",
-    capabilities: { ...browser.capabilities, connectionSettings: true },
+    // The native client authenticates with a device credential, not a browser
+    // cookie, so the Workbench (a separate origin) opens in the system browser.
+    capabilities: { ...browser.capabilities, connectionSettings: host !== null, embeddedWorkbench: host === null },
+    openExternal: async (url) => {
+      if (host) await host.openExternal(url);
+      else await browser.openExternal(url);
+    },
     openAccount: async () => {
-      const host = nativeHost(target);
-      if (host?.account) await host.account.open();
-      else openLegacyHostLink(target, "contextoctopus://account");
+      if (host) await host.openAccount();
+      else await browser.openAccount();
     },
     openConnection: async () => {
-      const host = nativeHost(target);
-      if (host?.connection) await host.connection.open();
-      else openLegacyHostLink(target, "contextoctopus://connection");
+      if (host) target.location.assign(CONNECTION_PATH);
     },
   };
 }

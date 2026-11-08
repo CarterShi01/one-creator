@@ -14,9 +14,9 @@
   "scripts": {
     "start": "electron .",
     "icon:generate": "node scripts/render-icon.cjs",
-    "test": "node --check main.cjs && node --check preload.cjs && node --check ui/app.js && node --test tests/*.test.cjs",
+    "test": "node --check main.cjs && node --check preload.cjs && node --test tests/*.test.cjs",
+    "app:build": "node scripts/build-app.cjs",
     "test:ui": "playwright test",
-    "test:workspace": "playwright test --config playwright.workspace.config.cjs",
     "test:packaged": "node scripts/test-packaged.cjs",
     "build:upgrade-fixture": "node scripts/build-upgrade-fixture.cjs",
     "test:lifecycle": "node scripts/test-lifecycle.cjs",
@@ -28,8 +28,8 @@
     "verify:release-artifact": "node scripts/verify-release-artifact.cjs",
     "export:owned-release": "node scripts/export-owned-release.cjs",
     "runtime:build": "node scripts/build-runtime.cjs",
-    "build": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs --dir",
-    "dist": "npm run test && npm run runtime:build && electron-builder --config electron-builder.config.cjs",
+    "build": "npm run test && npm run app:build && npm run runtime:build && electron-builder --config electron-builder.config.cjs --dir",
+    "dist": "npm run test && npm run app:build && npm run runtime:build && electron-builder --config electron-builder.config.cjs",
     "dist:check": "node scripts/check-package.cjs"
   },
   "devDependencies": {
@@ -56,7 +56,7 @@
       "main.cjs",
       "preload.cjs",
       "lib/**",
-      "ui/**",
+      "app/**",
       "assets/**",
       "package.json"
     ],

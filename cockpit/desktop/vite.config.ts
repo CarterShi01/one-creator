@@ -2,8 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
-export default defineConfig(({ command }) => ({
-  base: command === "build" ? "/_oc_desktop/" : "/",
+export default defineConfig(() => ({
+  // The client serves this build from its own oc-app://workspace/ protocol.
+  base: "/",
   cacheDir: process.env.OC_VITE_CACHE_DIR,
   plugins: [
     {

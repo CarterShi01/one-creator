@@ -76,6 +76,28 @@ function trustedSender(event, contents, documentUrl) {
   } catch { return false; }
 }
 
+/** Only the bundled interface's main frame (``oc-app://workspace``) gets product IPC. */
+function trustedAppSender(event, contents, origin = "oc-app://workspace") {
+  if (event.sender !== contents || event.senderFrame !== contents.mainFrame) return false;
+  try {
+    const actual = new URL(event.senderFrame.url);
+    return `${actual.protocol}//${actual.host}` === origin && !actual.username && !actual.password;
+  } catch { return false; }
+}
+
+/** API contracts of the OC server this client release can operate. */
+const SUPPORTED_API_CONTRACTS = new Set([1]);
+
+function serverCompatibility(info) {
+  if (!info || typeof info !== "object" || info.schema !== "oc.server-info/1") {
+    return { compatible: false, reason: "unknown_server" };
+  }
+  if (!SUPPORTED_API_CONTRACTS.has(info.api_contract)) {
+    return { compatible: false, reason: "unsupported_api_contract", apiContract: info.api_contract ?? null };
+  }
+  return { compatible: true, productVersion: info.product_version ?? null };
+}
+
 function productState(argv, home) {
   const delimiter = argv.indexOf("--");
   const options = (delimiter < 0 ? argv : argv.slice(0, delimiter))
@@ -92,4 +114,7 @@ function productState(argv, home) {
   return { root, custom: true };
 }
 
-module.exports = { ACTIONS, endpoint, externalUrl, request, trustedSender, productState };
+module.exports = {
+  ACTIONS, SUPPORTED_API_CONTRACTS, endpoint, externalUrl, request, serverCompatibility,
+  trustedAppSender, trustedSender, productState,
+};

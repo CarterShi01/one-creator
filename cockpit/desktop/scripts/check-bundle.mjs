@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 
 const dist = fileURLToPath(new URL("../dist", import.meta.url));
 const html = await readFile(resolve(dist, "index.html"), "utf8");
-assert.match(html, /(?:src|href)="\/_oc_desktop\/assets\//);
+assert.match(html, /(?:src|href)="\/assets\//);
+assert.doesNotMatch(html, /_oc_desktop/);
 assert.match(html, /name="oc-frontend-surface" content="desktop"/);
 assert.doesNotMatch(html, /\/src\/|serviceWorker|web-next/);
 const assets = await readdir(resolve(dist, "assets"));
@@ -21,4 +22,5 @@ for (const name of maps) {
 }
 assert.ok([...sources].some((source) => source.includes("workspace/src/")), "Shared product kernel missing");
 assert.ok([...sources].some((source) => source.includes("DesktopWorkspaceShell.tsx")), "Desktop shell missing");
-process.stdout.write(`✓ independent Desktop artifact: ${sources.size} mapped sources, no Web modules, /_oc_desktop/ assets\n`);
+assert.ok([...sources].some((source) => source.includes("ConnectionApplication.tsx")), "Connection screen missing");
+process.stdout.write(`✓ independent Desktop artifact: ${sources.size} mapped sources, no Web modules, bundled for the oc-app protocol\n`);

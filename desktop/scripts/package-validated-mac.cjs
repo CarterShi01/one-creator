@@ -133,7 +133,7 @@ async function main(args) {
     assert(info.CFBundleURLTypes.some((item) => item.CFBundleURLSchemes.includes("contextoctopus")));
     const asar = require("@electron/asar");
     const asarPath = path.join(current, "Resources", "app.asar");
-    for (const file of ["main.cjs", "preload.cjs", "lib/account-auth.cjs", "lib/policy.cjs", "lib/app-link.cjs", "ui/app.js", "ui/index.html", "ui/style.css"]) {
+    for (const file of ["main.cjs", "preload.cjs", "lib/policy.cjs", "lib/app-link.cjs", "lib/app-protocol.cjs", "lib/api-proxy.cjs", "lib/device-auth.cjs", "lib/credential-store.cjs"]) {
       assert.deepEqual(asar.extractFile(asarPath, file), fs.readFileSync(path.join(source, "desktop", file)), `Stale application resource: ${file}`);
     }
     const packed = JSON.parse(asar.extractFile(asarPath, "package.json").toString("utf8"));
