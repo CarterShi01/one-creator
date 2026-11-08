@@ -5,9 +5,14 @@ name: comment-hygiene
 on:
   pull_request:
     paths: ["**.py", "**.ts", "**.tsx", "**.js", "**.jsx"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   hygiene:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

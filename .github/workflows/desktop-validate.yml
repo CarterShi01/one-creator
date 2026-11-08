@@ -3,8 +3,7 @@ name: OC desktop native validation
 on:
   push:
     branches: ["master", "feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
-  pull_request:
-    paths:
+    paths: &paths
       - "desktop/**"
       - "deployment/**"
       - "distribution/**"
@@ -20,7 +19,13 @@ on:
       - ".github/workflows/desktop-release-stage.yml"
       - ".github/workflows/public-native-acquisition-validate.yml"
       - ".github/workflows/interactive-native-acceptance.yml"
+  pull_request:
+    paths: *paths
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read

@@ -11,9 +11,14 @@ on:
     paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
   push:
     paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

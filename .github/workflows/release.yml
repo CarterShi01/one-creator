@@ -37,6 +37,7 @@ jobs:
   release:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
       IMAGE_ROOT: ghcr.io/cartershi01/contextoctopus-personal
     steps:

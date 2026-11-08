@@ -11,9 +11,14 @@ on:
     paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", "oc_app/modules/operations/**", "oc_app/tests/check_infra_*.py", "docs/generated/infra-system-view.md", "oc_app/runtime/contexture.source.lock.yaml", "patches/contexture/**", "pyproject.toml", "uv.lock", ".github/workflows/infra-validate.yml"]
   push:
     paths: ["ops/**", "tools/infra/**", "substrate/machines/**", "oc_app/capabilities/infrastructure/**", "oc_app/modules/operations/**", "oc_app/tests/check_infra_*.py", "docs/generated/infra-system-view.md", "oc_app/runtime/contexture.source.lock.yaml", "patches/contexture/**", "pyproject.toml", "uv.lock", ".github/workflows/infra-validate.yml"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

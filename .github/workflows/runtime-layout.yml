@@ -28,9 +28,14 @@ on:
       - "docs/briefs/hermes-ops-runtime-boundary-spec-and-plan.md"
       - ".github/workflows/runtime-layout.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   ownership:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
