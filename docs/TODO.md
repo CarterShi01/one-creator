@@ -8,6 +8,21 @@
 
 ---
 
+## 官方 Home 切换到 official/identity 镜像
+
+- **状态**:⏳ 部署前必须完成 · **归属**:deployment / operator
+- **当前事实**:生产官方 Home（`deployment/release-host/official-home.compose.yaml`）运行的是 Personal 发布物里的
+  旧 Panel 镜像；`deployment/release-host/publish-personal-offer.sh` 发布 offer 时也从发布物中选取 Panel 镜像作为
+  Home 镜像。本分支的 Personal 发布物不再包含 Panel 镜像。
+- **堵点**:官方身份服务（`official/identity`）的镜像构建与发布尚未接入 release host 流程。
+- **下一步**:在 release host 构建并发布 `official/identity` 镜像（`official/identity/Dockerfile`，监听 18787）；
+  把 `OC_OFFICIAL_HOME_IMAGE` 切到该镜像并验证 `/api/health`、WorkOS 登录、认领与身份交接；随后让
+  `publish-personal-offer.sh` 改为固定使用官方身份镜像，而不是从 Personal 发布物里选 Panel 镜像。
+  在此之前发布不含 Panel 的 Personal 版本，脚本会拒绝（失败即停）。
+- **验收**:官方 Home 以 identity 镜像运行，私有 OC 的"打开 Workspace"经 `/v1/auth/start` 与身份交接登录成功。
+
+---
+
 ## 前端改造 P8b：剩余目录迁移
 
 - **状态**:⏸ 已定方向，延期 · **归属**:architect / desktop / deployment

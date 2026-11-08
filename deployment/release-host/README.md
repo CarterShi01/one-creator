@@ -34,11 +34,16 @@ through an operator SSH tunnel to the host's loopback listener.
 
 ## Official Home service
 
-`official-home.compose.yaml` runs the official identity service
+`official-home.compose.yaml` runs the official Home as its own Compose project
+on `127.0.0.1:18787`, with a separate storage root from every private OC. Its
+target image is the official identity service
 ([`official/identity`](../../official/identity/README.md): WorkOS sign-in, Home
-account, claims/activation, preview billing and identity-handoff issuing) as its
-own Compose project on `127.0.0.1:18787`, with a separate storage root from every
-private OC. The official site's Nginx snippets in `website/operations/` proxy
+account, claims/activation, preview billing and identity-handoff issuing).
+Production still runs the legacy Panel image taken from a Personal publication;
+the Compose environment is a superset that serves both images. Switch
+`OC_OFFICIAL_HOME_IMAGE` to a published identity image before publishing a
+Personal release without a Panel image: `publish-personal-offer.sh` still
+selects the Home image from the publication and refuses such a release. The official site's Nginx snippets in `website/operations/` proxy
 `/api/` to that port. It never calls an Instance's OC App and never sets an
 Instance cookie; "open Workspace" redirects to `<instance>/v1/auth/start`.
 
