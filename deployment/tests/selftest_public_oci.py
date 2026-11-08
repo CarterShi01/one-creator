@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -156,6 +157,15 @@ def expect_error(action, message: str) -> None:
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="contextoctopus-public-oci-") as raw:
         root = Path(raw)
+        cli = subprocess.run(
+            [sys.executable, str(ROOT / "deployment/public_oci.py"), "--help"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert cli.returncode == 0, cli.stderr
+        assert "--publication-package" in cli.stdout
         package = publication(root)
         images = publication_images(package)
         assert [image.name for image in images] == ["installer", *IMAGES]
