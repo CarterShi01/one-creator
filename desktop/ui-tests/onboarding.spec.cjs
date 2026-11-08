@@ -59,8 +59,8 @@ test("viewer joins without Agent enrollment and keeps native chrome around the i
     expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("workspace-reload").enabled)).toBe(false);
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(origin);
-    await page.locator("#join-consent").check();
-    await page.getByRole("button", { name: "连接 OC", exact: true }).click();
+    await expect(page.locator("#join-consent")).toHaveCount(0);
+    await page.getByRole("button", { name: "连接并继续登录", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("可达");
     await expect(page.locator("#role-label")).toHaveText("连接态 OC");
     await expect(page.locator("#local-content")).toBeHidden();
@@ -200,8 +200,7 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
     await expect(page.locator("#phase")).toHaveText("尚未连接");
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
-    await page.locator("#join-consent").check();
-    await page.getByRole("button", { name: "连接 OC", exact: true }).click();
+    await page.getByRole("button", { name: "连接并继续登录", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("可达");
     await expect(page.locator("#local-content")).toBeHidden();
     expect(await page.evaluate(() => window.oc.invoke("status"))).toMatchObject({ viewerOnly: true, agents: [] });

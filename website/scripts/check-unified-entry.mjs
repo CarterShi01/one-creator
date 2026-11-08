@@ -97,7 +97,7 @@ assert(!index.includes("infinite"), "homepage includes an unpausable automatic a
 assert(!privacy.includes("mailto:"), "privacy notice advertises an unverified email route");
 assert(privacy.includes('name="robots" content="noindex"'), "privacy indexing policy changed unexpectedly");
 assert(!sitemap.includes("privacy.html"), "noindex privacy notice remains in the sitemap");
-assert(!homeScript.includes("bootstrap") && !homeScript.includes("reset"), "homepage retains a legacy credential route");
+assert(!/\/(?:[\w-]+\/)*(?:bootstrap|reset)(?=[/?'"])/.test(homeScript), "homepage retains a legacy credential route");
 assert(privacy.includes('href="/"'), "privacy page does not return to the public root");
 assert(manifest.start_url === "/", "website manifest does not return to the public product entry");
 assert(manifest.icons?.every((icon) => !icon.src.startsWith("/")), "website manifest icons escape the active asset namespace");

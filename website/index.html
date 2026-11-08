@@ -93,10 +93,12 @@
 
         <section class="downloads" id="downloads" aria-labelledby="downloads-title">
           <div class="download-heading"><div><p class="utility-label">START WITH THE APPLICATION</p><h2 id="downloads-title">Download OC</h2></div><p data-platform-hint>Choose your computer. On a Mac, check Apple menu → About This Mac for your chip.</p></div>
+          <nav class="delivery-choice" aria-label="Choose what to install"><a href="#downloads" aria-current="location">Desktop application</a><a href="#linux-headless">Linux center <span aria-hidden="true">↗</span></a><span>Recommended cloud · Coming later</span></nav>
           <div class="download-grid" data-download-grid><!-- OC_DOWNLOADS --></div>
           <p class="download-status" data-download-status role="status">Installers are checked against the public release catalog before publication.</p>
           <div class="download-warning"><strong>%OC_RELEASE_WARNING_TITLE%</strong><p>%OC_RELEASE_WARNING_BODY%</p><a class="text-link" href="/downloads/catalog.json">Public release catalog <span aria-hidden="true">↗</span></a></div>
           %OC_RELEASE_SOURCE_NOTE%
+          <p class="setup-note">Your center can live elsewhere. <a class="text-link" href="#linux-headless">Deploy on your Linux server ↓</a> · Recommended cloud coming later.</p>
           <noscript><p>Download links above reflect this website build. For the latest availability, open the <a href="/downloads/catalog.json">public catalog</a>. JavaScript is not required to download an available installer.</p></noscript>
         </section>
       </section>
@@ -137,12 +139,17 @@
       </section>
 
       <section class="headless-section shell" id="linux-headless" aria-labelledby="headless-title">
-        <div class="section-heading"><p class="eyebrow"><span aria-hidden="true"></span>Linux · no desktop required</p><h2 id="headless-title">A Linux center. A headless Agent.</h2><p>Two different jobs, with separate authority. There is no Linux native desktop download in this catalog.</p></div>
-        <div class="principle-grid">
-          <article><h3>Start an OC center on Linux.</h3><p>Reuse the existing Deployment installer and an approved, signed or pinned Personal release for the <code>existing-server</code> target. Have your Agent check the published installer checksum and release before installation, then complete the existing owner and identity setup.</p><p>If no verified center installer is published, stop and report it as unavailable. Documentation is guidance, not a downloadable or verified release.</p><a class="text-link" href="/handbook/">Deployment installation &amp; recovery ↗</a></article>
+        <div class="section-heading"><p class="eyebrow"><span aria-hidden="true"></span>Linux server · amd64 / arm64</p><h2 id="headless-title">Your center stays online.<br />Your computer stays light.</h2><p>One OC on your own server. Open it from Windows, Mac or a browser. There is no Linux native desktop download in this catalog.</p></div>
+        <div class="server-acquisition-grid">
+          <article class="server-center-card"><span class="utility-label">ESTABLISH YOUR CENTER</span><h3>One command. Your Linux server.</h3><p>Copy into an interactive SSH terminal. The verified installer guides you through configuration and Owner setup; your work stays on your server.</p><!-- OC_SERVER_INSTALL --><p class="server-requirements">Prepare Docker Engine 24+ / Compose 2.24+, 2 cores, 8 GiB RAM, 20 GiB free disk and your HTTPS edge to <code>127.0.0.1:8787</code>. Existing proxies, firewalls and applications are not changed.</p><a class="text-link" href="/handbook/">Server prerequisites &amp; recovery ↗</a></article>
+          <article class="server-cloud-card"><span class="utility-label">RECOMMENDED CLOUD · COMING LATER</span><h3>No server yet?</h3><p>A provider-hosted cloud setup is planned. You will pay the cloud provider directly and keep your own private instance.</p><p class="server-cloud-status">Not available yet. No checkout or cloud credentials requested.</p><p>Already have a Linux cloud machine? Use the same server command; you do not need to wait.</p></article>
+        </div>
+        <p class="server-next-step"><strong>Then open your daily window.</strong> Copy the HTTPS OC address printed by setup into the Windows or Mac application's “Connect to an existing OC” field, then sign in. No Docker, WSL, Agent or API token is required on that computer.</p>
+        <details class="server-advanced"><summary>Advanced: server coexistence &amp; separate Agent setup</summary><div class="principle-grid">
+          <article><h3>Keep server setup separate.</h3><p>The existing Deployment installer uses the <code>existing-server</code> target and a verified Personal release. Review the HTTPS edge configuration before installing; no internal Brain port is exposed publicly.</p><p>If no verified center installer is published, stop and report it as unavailable. Documentation is guidance, not a downloadable or verified release.</p><a class="text-link" href="/handbook/">Deployment installation &amp; recovery ↗</a></article>
           <article><h3>Enroll an Agent on Linux.</h3><p>Already have an OC? Enter its HTTPS origin above and copy the instruction to the Agent on your Linux machine. It reads that OC's anonymous <code>/api/setup</code> contract and executes the existing command-line installer; it does not create another Brain.</p><p>No OC desktop is required. MCP access is separate from optional Provider Host execution. Your selected OC authorizes the machine; this official website supplies generic software information, never private workload keys.</p></article>
           <article><h3>Know what the next Session can do.</h3><p>MCP registration may require a new Agent Session. A live Host alone does not prove native IDE or CLI automatic capture. Declared <code>oc agent</code> managed launches can be reused without enrollment; unsupported native entrypoints remain unsupported.</p><p>Linux user services, Windows/WSL startup and Provider credentials have their own checks. No universal reboot or automatic-session guarantee is promised.</p></article>
-        </div>
+        </div></details>
       </section>
 
       <section class="pricing-section" id="pricing" aria-labelledby="pricing-title">

@@ -1,6 +1,7 @@
 import { platformHint, renderDownloads } from "./download-view.js";
 import { validateReleaseDescriptor } from "./release-contract.js";
 import { wireAgentInstruction, wireInstanceForm } from "./workspace-url.js";
+import { wireServerInstall } from "./server-install.js";
 import release from "../downloads/release.json";
 
 validateReleaseDescriptor(release);
@@ -63,6 +64,7 @@ void reflectAccountState();
 void refreshDownloads();
 wireInstanceForm(document);
 wireAgentInstruction(document);
+void wireServerInstall(document);
 
 const nav = document.querySelector("[data-nav]");
 const navToggle = document.querySelector("[data-nav-toggle]");

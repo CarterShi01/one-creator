@@ -23,6 +23,9 @@ acceptance_questions:
 ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
 接入该实例。两者可以出现在同一个引导流程中，但不共享 owned-state 或成功收据。
 
+官网的一条命令、Linux 中心与 Windows/Mac 远程访问的完整旅程见
+[Linux 中心获取与远程客户端旅程](linux-center-acquisition.md)。云 Marketplace 独立验收，不阻塞已有服务器安装。
+
 Distribution 把 Claude Code、Codex 等通用 Agent Client 连接到 OC App 的 live MCP endpoint。它只管理
 宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务
 Role、Profile、Task 状态或服务端执行器。Codex 直接写官方原生 MCP registry；OC 的五个 Contexture

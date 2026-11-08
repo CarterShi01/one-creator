@@ -54,10 +54,10 @@
       </div>
       <form id="join-form" hidden>
         <h2>连接已有 OC</h2>
-        <label>OC 地址<input id="endpoint" type="url" required placeholder="https://oc.example.com" autocomplete="url" spellcheck="false"></label>
-        <p>无需 Docker、WSL 或本机 Agent。连接后的浏览器登录决定业务访问权限。</p>
-        <label class="consent"><input id="join-consent" type="checkbox" required>我确认连接这个 OC；这不会配置 Agent 或启用本机执行。</label>
-        <button type="submit">连接 OC</button>
+        <label>OC 地址<input id="endpoint" type="url" required placeholder="https://oc.example.com" autocomplete="url" spellcheck="false" aria-describedby="remote-connection-help"></label>
+        <p id="remote-connection-help">粘贴 Linux 安装完成后显示的 HTTPS OC 地址，不需要密码、API token 或配对码。点击即确认连接此 OC，再由工作面登录决定业务权限；不会新建主脑、配置 Agent 或启用本机执行。</p>
+        <p>无需 Docker、WSL 或本机 Agent。服务器尚未认领时，请先在服务器继续首次身份设置。</p>
+        <button type="submit">连接并继续登录</button>
       </form>
       <form id="create-form" hidden>
         <h2>在这里启动主 OC</h2>

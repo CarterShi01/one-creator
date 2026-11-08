@@ -46,9 +46,10 @@ from deployment.executor import InstallError, execute_install
 from deployment.first_boot import (
     FirstBootError,
     complete_first_boot,
+    first_boot_complete,
     first_boot_plan,
 )
-from deployment.handoff import HandoffError, connection_handoff
+from deployment.handoff import HandoffError, connection_handoff, viewer_connection
 from deployment.ingress import existing_ingress_plan
 from deployment.instance import inspect_instance
 from deployment.lifecycle import STATE_SCHEMA, plan_install, plan_update
@@ -144,6 +145,40 @@ def _notify_first_boot(document: dict) -> None:
         print(f"Review this Instance in your browser:\n{claim_url}", file=sys.stderr, flush=True)
 
 
+def _viewer_connection(instance_root: Path) -> dict:
+    status = instance_status(instance_root)
+    if not status.get("ready"):
+        raise HandoffError("instance must be ready before reporting a connection")
+    instance = inspect_instance(instance_root)
+    release = load_release(instance_root / "releases" / instance["current_release_id"])
+    environment = load_config(instance_root / "config" / "instance.json", release)
+    endpoint = environment.get("OC_PRIVATE_PUBLIC_ORIGIN")
+    if not endpoint:
+        if instance["target"] != "local":
+            raise HandoffError("the remote instance has no configured HTTPS origin")
+        endpoint = "http://127.0.0.1:8787"
+    return viewer_connection(
+        instance_root, endpoint, status,
+        owner_setup_complete=first_boot_complete(instance_root),
+    )
+
+
+def _human_connection(document: dict) -> str:
+    lines = [
+        "Your OC center",
+        f"OC address: {document['endpoint']}",
+        f"Workspace: {document['workspace_url']}",
+        f"Sign in: {document['login_url']}",
+        "",
+        "Windows / Mac: open OC -> Connect to an existing OC -> paste OC address -> sign in.",
+        "No Docker, WSL, Agent or API token is required on that computer.",
+        "The private OC decides membership and permissions; Agent enrollment is separate.",
+    ]
+    if document["owner_setup"] != "complete":
+        lines.append("Owner setup is still required. Resume finish-setup --apply --no-open-browser first.")
+    return "\n".join(lines)
+
+
 @contextmanager
 def _install_configuration(
     *,
@@ -221,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command", choices=(
-            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "restore-cutover", "status", "diagnostics", "handoff",
+            "plan", "doctor", "install", "update", "rollback", "backup", "restore", "restore-cutover", "status", "diagnostics", "handoff", "connection",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
             "pair", "claim-status", "activation-refresh", "finish-setup",
         ),
@@ -397,11 +432,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if document["installable"] else 1
 
     instance_root = args.instance_root or default_instance_root(args.target, Path.home())
+    if args.command == "connection":
+        try:
+            document = _viewer_connection(instance_root)
+        except (HandoffError, FirstBootError, ConfigError, ReleaseError, RuntimeError, ValueError) as error:
+            print(json.dumps({
+                "schema": "contextoctopus.viewer-connection/1", "ok": False, "reason": str(error),
+            }, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, indent=2, sort_keys=True) if args.json else _human_connection(document))
+        return 0
     if args.command == "status":
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
     if args.command == "finish-setup":
+        connection = None
         try:
             document = first_boot_plan(instance_root)
             if args.apply:
@@ -430,6 +476,8 @@ def main(argv: list[str] | None = None) -> int:
                     review_notifier=_notify_first_boot,
                     apply=True,
                 )
+                if args.target != "local" and not args.json:
+                    connection = _viewer_connection(instance_root)
         except (
             ConfigError,
             FirstBootError,
@@ -448,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
             return 1
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        if connection is not None:
+            print(_human_connection(connection), file=sys.stderr, flush=True)
         return 0
     if args.command == "pair":
         if not args.official_home:
@@ -971,6 +1021,10 @@ def main(argv: list[str] | None = None) -> int:
                         review_notifier=_notify_first_boot,
                         apply=True,
                     )
+                    connection = (
+                        _viewer_connection(instance_root)
+                        if args.target != "local" and not args.json else None
+                    )
                 except (
                     FirstBootError,
                     OwnerBootstrapError,
@@ -996,6 +1050,8 @@ def main(argv: list[str] | None = None) -> int:
                     "installed": True,
                     "release_id": receipt["release_id"],
                 }, ensure_ascii=False, indent=2, sort_keys=True))
+                if connection is not None:
+                    print(_human_connection(connection), file=sys.stderr, flush=True)
                 return 0
             print(json.dumps({
                 "schema": "contextoctopus.first-boot-result/1",

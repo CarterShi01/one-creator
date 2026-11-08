@@ -37,6 +37,9 @@ test("Agent instruction targets only the selected private OC and separates MCP f
 test("Linux guidance is visible and honest, without fabricating a fourth native download", async () => {
   const index = transformReleaseHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"));
   assert.match(index, /id="linux-headless"/);
+  assert.match(index, /aria-label="Choose what to install"/);
+  assert.match(index, /Linux center <span/);
+  assert.match(index, /Recommended cloud · Coming later/);
   assert.match(index, /existing-server/);
   assert.match(index, /Deployment installer/);
   assert.match(index, /There is no Linux native desktop download/);

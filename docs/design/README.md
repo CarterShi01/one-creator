@@ -116,6 +116,7 @@ Prefect ── Task Automation ─┘                    │
 | &nbsp;&nbsp;↳ [`50-delivery/external-source-supply.md`](50-delivery/external-source-supply.md) | 外部来源按包依赖、固定源码、运行时工具和研究引用四种模式供给；上游正文不以普通 Git 文件混入 OC 自有源码。 |
 | &nbsp;&nbsp;↳ [`50-delivery/hand-installation.md`](50-delivery/hand-installation.md) | 下载 OC 后启动或连接主脑；Agent 按同一指引主动执行一次接入，Client/MCP 与明确批准的 Host 各自保留可恢复事务。 |
 | &nbsp;&nbsp;↳ [`50-delivery/instance-deployment.md`](50-delivery/instance-deployment.md) | 三种入口共用同一套私有实例生命周期；Deployment 安装服务端，Distribution 只连接 Agent，版本与付费不改变基础运维能力。 |
+| &nbsp;&nbsp;↳ [`50-delivery/linux-center-acquisition.md`](50-delivery/linux-center-acquisition.md) | 官网以一条经校验的安装命令交付 Linux 中心；桌面只粘贴 HTTPS origin 并登录，云 Marketplace 独立保持未开放。 |
 
 ### 60-data/ — 每类事实由谁解释、物理上放在哪里、怎样隔离、备份与恢复
 

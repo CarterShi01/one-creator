@@ -1705,7 +1705,8 @@ def main() -> int:
         assert cloud.observed_ports == (("127.0.0.1", 8787),)
         assert existing.required_ports == ()
         assert existing.agent_connection == "remote-distribution"
-        assert local.to_dict()["release"]["reason"] == "personal-runtime-not-published"
+        assert local.to_dict()["release"]["reason"] == "release-input-required"
+        assert local.to_dict()["release"]["status"] == "not-supplied"
         assert "install" in local.to_dict()["included_lifecycle"]
         assert local.to_dict()["steps"] == [
             "doctor", "install", "first-run-owner", "connect-agent", "use",

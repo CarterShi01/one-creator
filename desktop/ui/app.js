@@ -181,7 +181,7 @@ $("create-form").onsubmit = async (event) => {
 };
 $("join-form").onsubmit = async (event) => {
   event.preventDefault();
-  const result = await operation("连接已有 OC", () => invoke("connect-view", { endpoint: $("endpoint").value.trim(), confirmed: $("join-consent").checked }));
+  const result = await operation("连接已有 OC", () => invoke("connect-view", { endpoint: $("endpoint").value.trim(), confirmed: true }));
   if ((result?.state ?? result)?.phase === "ready") await operation("打开 Workspace", () => window.oc.openWorkspace());
 };
 $("start").onclick = () => operation("启动主 OC", () => invoke("start"));

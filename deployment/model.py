@@ -78,11 +78,11 @@ class DeploymentPlan:
                 "use",
             ],
             "release": {
-                "status": "blocked",
-                "reason": "personal-runtime-not-published",
+                "status": "not-supplied",
+                "reason": "release-input-required",
                 "detail": (
-                    "The repository core stack is an operator environment, not a "
-                    "ContextOctopus Personal release."
+                    "Select a verified signed Personal release. A placement plan "
+                    "does not establish public release availability."
                 ),
             },
         }
