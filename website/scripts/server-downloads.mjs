@@ -40,7 +40,7 @@ export async function loadServerEntry(directory) {
   const files = proof.publication?.artifacts;
   if (proof.publication?.ok !== true || proof.publication.version !== catalog.version ||
       proof.publication.artifact_count !== 5 || !Array.isArray(files) || files.length !== 5 ||
-      proof.images?.ok !== true || proof.images.access !== "anonymous-exact-digest" || proof.images.image_count !== 8 ||
+      proof.images?.ok !== true || proof.images.access !== "anonymous-exact-digest" || proof.images.image_count !== 7 ||
       !Array.isArray(proof.images.images) ||
       proof.images.images.map((image) => image.name).join(",") !== "installer,edge,oc-app,kanboard,omnigent,postgres,work-automation" ||
       [catalog.installer, catalog.release].some((artifact) =>
