@@ -178,6 +178,7 @@ from deployment.update import (
     MIGRATION_EVIDENCE_SCHEMA,
     UPDATE_RECEIPT_SCHEMA,
     UpdateError,
+    _backup_receipt_fields,
     execute_update,
 )
 
@@ -2622,6 +2623,8 @@ def main() -> int:
             assert update_receipt["ok"] is True
             assert update_receipt["result"] == "updated"
             assert update_receipt["migration"] is None
+            assert update_receipt["backup_operation_id"] == "7" * 32
+            assert update_receipt["backup_capture_run_id"] == "1" * 32
             assert update_receipt["release_pointer"] == {
                 "current": release_v1_patch.release_id,
                 "previous": release_v1.release_id,
@@ -2630,6 +2633,13 @@ def main() -> int:
                 release_v1_patch.release_id,
             )
             assert any(call[0][-1] == "down" for call in update_calls)
+            assert _backup_receipt_fields({
+                "schema": "contextoctopus.personal-snapshot-receipt/1",
+                "operation_id": "9" * 32,
+            }) == {
+                "backup_operation_id": "9" * 32,
+                "backup_capture_run_id": None,
+            }
             write_receipt(
                 local.instance_root,
                 "install-redaction-fixture.json",
