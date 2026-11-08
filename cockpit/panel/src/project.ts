@@ -232,6 +232,7 @@ function buildTeamPortal(reads: AuthorityReadSet): TeamPortal | undefined {
 
     return {
       name: r.name,
+      ...(r.graph_version === undefined ? {} : { graph_version: r.graph_version }),
       division: r.division || "未分组",
       hand: r.hand || "未指定",
       project: r.project && r.project !== "*" ? r.project : undefined,

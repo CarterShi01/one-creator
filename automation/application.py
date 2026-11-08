@@ -5,18 +5,32 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
+from hands.control.domain import runtime_mapping
 from hands.task_sessions import TaskSessionApplication
+from hands.task_sessions.version_admission import (
+    VerifiedWorkerCapability,
+    WorkerSelection,
+    admitted_execution,
+    freeze_admission,
+    is_managed_execution,
+    require_supported_execution,
+)
 from oc_app.modules.work.api import WorkAPI
 from oc_app.modules.work.policies import completion_decision as decide_task_completion
 
 from .domain import AutomationAttemptBinding
 from .policies import (
-    AUTOMATION_EXECUTION_POLICY, dispatch_decision, placement_identity,
-    recovery_message, require_dispatchable, session_signal,
+    AUTOMATION_EXECUTION_POLICY,
+    dispatch_decision,
+    placement_identity,
+    recovery_message,
+    require_dispatchable,
+    session_signal,
 )
 from .repository import AutomationAttemptRepository
 
@@ -61,14 +75,17 @@ class TaskAutomationApplication:
         static Runner row exists.
         """
         require_dispatchable(task)
-        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        descriptor = self.work.task_execution(project, str(task["id"]))
+        self._require_execution(descriptor)
+        execution = task.get("execution")
+        if not isinstance(execution, dict):
+            execution = {}
         if self.resource_resolver is None:
             raise RuntimeError("Automation Runner resolver is unavailable")
         selected = self.resource_resolver(
             project, task.get("assignee"), execution.get("hand")
         )
-        resource = (selected.model_dump(mode="json")
-                    if callable(getattr(selected, "model_dump", None)) else dict(selected))
+        resource = runtime_mapping(selected)
         _workspace, machine_ref, _workspace_path = placement_identity(resource)
         if self.host_resolver is None:
             raise RuntimeError("Automation Host-link resolver is unavailable")
@@ -78,18 +95,19 @@ class TaskAutomationApplication:
         if self.agent_resolver is None:
             raise RuntimeError("automation Agent resolver is unavailable")
         resolved_agent = self.agent_resolver(str(resource["agent_ref"]))
-        agent = (resolved_agent.as_dict()
-                 if callable(getattr(resolved_agent, "as_dict", None))
-                 else dict(resolved_agent))
+        agent = runtime_mapping(resolved_agent)
         if self.host_probe is None:
             raise RuntimeError("Automation Host readiness probe is unavailable")
         selected_host = self.host_probe(host_ref)
-        host = (selected_host.as_dict()
-                if callable(getattr(selected_host, "as_dict", None))
-                else dict(selected_host))
+        host = runtime_mapping(selected_host)
         decision = dispatch_decision(
             resource=resource, host_ref=host_ref, agent=agent, host=host,
         )
+        with self._worker_execution(
+            descriptor, str(resource["agent_ref"]), decision["host_ref"],
+        ) as capability:
+            if capability is not None:
+                decision = {**decision, "worker_admission": capability.to_dict()}
         return {
             **resource,
             "resolved_machine_ref": decision["machine_ref"],
@@ -101,7 +119,9 @@ class TaskAutomationApplication:
     def begin(self, project: str, task_id: str, task_revision: str, *,
               flow_run_ref: str, idempotency_key: str) -> dict:
         task = self.work.get_task(project, task_id)
-        execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
+        execution = task.get("execution")
+        if not isinstance(execution, dict):
+            execution = {}
         mode = execution.get("mode")
         if mode != "automatic":
             return {"signal": "skipped", "reason": "task is not automatic", "task": task}
@@ -111,6 +131,8 @@ class TaskAutomationApplication:
                     "task": task}
         if task.get("status") in {"done", "archived"}:
             return {"signal": "skipped", "reason": "task is terminal", "task": task}
+        descriptor = self.work.task_execution(project, str(task["id"]))
+        self._require_execution(descriptor)
         if existing is not None:
             if existing.prefect_flow_run_ref != str(flow_run_ref):
                 return {"signal": "deduped", "reason": "another Prefect run owns this attempt",
@@ -119,12 +141,13 @@ class TaskAutomationApplication:
                 return {"signal": "stale", "reason": "attempt Task state changed",
                         "attempt": existing.model_dump(mode="json"), "task": task}
             if existing.task_session_binding_id:
-                joined = self.task_sessions.get(existing.task_session_binding_id)
-                return {
-                    "signal": "running", "task": task,
-                    "attempt": existing.model_dump(mode="json"),
-                    "binding": joined["binding"], "session": joined["session"],
-                }
+                with self._attempt_execution(existing, descriptor):
+                    joined = self.task_sessions.get(existing.task_session_binding_id)
+                    return {
+                        "signal": "running", "task": task,
+                        "attempt": existing.model_dump(mode="json"),
+                        "binding": joined["binding"], "session": joined["session"],
+                    }
         if existing is None and task.get("status") not in {"ready", "running"}:
             return {"signal": "skipped", "reason": "task is not ready", "task": task}
         if task.get("status") == "ready" and str(task.get("revision")) != str(task_revision):
@@ -135,9 +158,7 @@ class TaskAutomationApplication:
             if self.workspace_resolver is None:
                 raise RuntimeError("Project workspace resolver is unavailable")
             current_workspace = self.workspace_resolver(project)
-            workspace = (current_workspace.model_dump(mode="json")
-                         if callable(getattr(current_workspace, "model_dump", None))
-                         else dict(current_workspace))
+            workspace = runtime_mapping(current_workspace)
             digest = hashlib.sha256(str(workspace.get("workspace") or "").encode()).hexdigest()
             if (int(workspace.get("revision") or 0) != existing.project_workspace_revision
                     or workspace.get("machine_ref") != existing.resolved_machine_ref
@@ -175,6 +196,24 @@ class TaskAutomationApplication:
         if existing is None:
             agent_harness = str(resource.get("resolved_agent_harness") or "")
 
+        with self._worker_execution(
+            descriptor, str(resource["agent_ref"]), host_ref,
+            prior=existing.execution_policy if existing is not None else None,
+        ) as capability:
+            return self._begin_verified(
+                project, task, existing, resource, workspace, placement,
+                task_revision, flow_run_ref, idempotency_key, agent_harness,
+                descriptor, capability,
+            )
+
+    def _begin_verified(
+        self, project: str, task: dict, existing: AutomationAttemptBinding | None,
+        resource: dict, workspace: dict, placement: dict, task_revision: str,
+        flow_run_ref: str, idempotency_key: str, agent_harness: str,
+        descriptor: dict, capability: VerifiedWorkerCapability | None,
+    ) -> dict:
+        machine_ref = str(resource.get("machine_ref") or workspace.get("machine_ref") or "")
+        workspace_path = str(workspace.get("workspace") or "")
         now = self.clock()
         attempt = existing or self.repository.reserve(AutomationAttemptBinding(
             attempt_id=f"pat_{secrets.token_hex(16)}", project=str(project),
@@ -191,7 +230,8 @@ class TaskAutomationApplication:
             resolved_hand=(str(resource.get("resolved_hand") or "") or None),
             resolved_agent_harness=(agent_harness or None),
             dispatch_policy=(dict(resource.get("dispatch_policy") or {}) or None),
-            execution_policy=dict(AUTOMATION_EXECUTION_POLICY),
+            execution_policy=freeze_admission(dict(AUTOMATION_EXECUTION_POLICY),
+                                              descriptor, capability),
             created_at=now, updated_at=now,
         ))
         if attempt.prefect_flow_run_ref != str(flow_run_ref):
@@ -229,7 +269,9 @@ class TaskAutomationApplication:
             raise RuntimeError("automation attempt has no Session binding")
         joined = self.task_sessions.get(attempt.task_session_binding_id)
         session = joined["session"]
-        usage = joined.get("usage") if isinstance(joined.get("usage"), dict) else {}
+        usage = joined.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
         delivery = None
         delivery_reader = getattr(self.task_sessions, "automatic_delivery_state", None)
         if callable(delivery_reader):
@@ -249,6 +291,44 @@ class TaskAutomationApplication:
             "usage": joined.get("usage"),
             "delivery": delivery,
         }
+
+    def _require_execution(self, execution: dict) -> None:
+        require_supported_execution(
+            execution, source=getattr(self.task_sessions, "execution_support", None),
+        )
+
+    def _worker_execution(self, execution: dict, agent_ref: str, host_ref: str | None,
+                          *, prior: dict | None = None):
+        worker = None
+        if is_managed_execution(execution):
+            if not host_ref:
+                raise RuntimeError("unsupported: exact managed worker Host required")
+            worker = WorkerSelection(
+                self.task_sessions.provider.name,
+                TaskSessionApplication._agent_ref(agent_ref), host_ref,
+            )
+        return admitted_execution(
+            execution, source=getattr(self.task_sessions, "execution_support", None),
+            worker=worker, prior=prior,
+        )
+
+    @contextmanager
+    def _attempt_execution(self, attempt: AutomationAttemptBinding, execution: dict,
+                           *, upgrade: bool = False):
+        with self._worker_execution(
+            execution, attempt.resolved_agent_ref or "", attempt.resolved_host_ref,
+            prior=None if upgrade else attempt.execution_policy,
+        ) as capability:
+            if capability is not None and attempt.task_session_binding_id and not upgrade:
+                joined = self.task_sessions.get(attempt.task_session_binding_id)
+                session = joined.get("session")
+                if not isinstance(session, dict):
+                    raise TypeError("Provider Session view must be a mapping")
+                if (session.get("provider"), session.get("agent_ref"), session.get("host_ref")) != (
+                    capability.worker.provider, capability.worker.agent_ref, capability.worker.host_ref,
+                ):
+                    raise RuntimeError("unsupported: Attempt Session differs from admitted worker")
+            yield capability
 
     def block(self, attempt_id: str, reason: str) -> dict:
         attempt = self._attempt(attempt_id)
@@ -279,6 +359,12 @@ class TaskAutomationApplication:
 
     def resume(self, attempt_id: str) -> dict:
         attempt = self._attempt(attempt_id)
+        descriptor = self.work.task_execution(attempt.project, attempt.task_id)
+        self._require_execution(descriptor)
+        with self._attempt_execution(attempt, descriptor):
+            return self._resume_verified(attempt_id, attempt)
+
+    def _resume_verified(self, attempt_id: str, attempt: AutomationAttemptBinding) -> dict:
         observed = self.observe(attempt_id)
         if observed["signal"] in {"waiting_human", "human_control"}:
             return observed
@@ -308,9 +394,15 @@ class TaskAutomationApplication:
         attempt = self._attempt(attempt_id)
         if attempt.control_mode != "automation_control":
             raise RuntimeError("Attempt completion is forbidden under human control")
+        descriptor = self.work.task_execution(attempt.project, attempt.task_id)
+        self._require_execution(descriptor)
+        with self._attempt_execution(attempt, descriptor):
+            return self._complete_verified(attempt_id, attempt)
+
+    def _complete_verified(self, attempt_id: str, attempt: AutomationAttemptBinding) -> dict:
         task = self.work.get_task(attempt.project, attempt.task_id)
         evidence = self._task_completion_decision(attempt.project, attempt.task_id)
-        missing = list(evidence.get("missing") or ())
+        missing: list[str] = list(evidence.get("missing") or ())
         if missing:
             joined = self.task_sessions.get(str(attempt.task_session_binding_id))
             binding = joined.get("binding") if isinstance(joined, dict) else {}
@@ -387,7 +479,7 @@ class TaskAutomationApplication:
     def _task_completion_decision(self, project: str, task_id: str) -> dict:
         operation = getattr(self.work, "completion_decision", None)
         if callable(operation):
-            return operation(project, task_id)
+            return runtime_mapping(operation(project, task_id))
         try:
             view = self.work.context_view(project, task_id, byte_budget=262_144)
         except (FileNotFoundError, RuntimeError, ValueError):
@@ -462,6 +554,13 @@ class TaskAutomationApplication:
         attempt = self._authorized_attempt(attempt_id)
         if attempt.control_mode != "human_control":
             raise RuntimeError("Attempt is not under human control")
+        descriptor = self.work.task_execution(attempt.project, attempt.task_id)
+        self._require_execution(descriptor)
+        with self._attempt_execution(attempt, descriptor):
+            return self._return_control_verified(attempt, expected_revision)
+
+    def _return_control_verified(self, attempt: AutomationAttemptBinding,
+                                 expected_revision: int) -> dict:
         if self.resume_flow is None:
             raise RuntimeError("Prefect resume control is unavailable")
         binding_id = attempt.task_session_binding_id
@@ -636,6 +735,13 @@ class TaskAutomationApplication:
             raise RuntimeError("retry requires a blocked Task")
         if str(task.get("revision")) != str(expected_task_revision):
             raise RuntimeError("Task revision conflict")
+        descriptor = self.work.task_execution(attempt.project, attempt.task_id)
+        self._require_execution(descriptor)
+        with self._attempt_execution(attempt, descriptor, upgrade=True):
+            return self._retry_verified(attempt, task, reason, expected_task_revision)
+
+    def _retry_verified(self, attempt: AutomationAttemptBinding, task: dict, reason: str,
+                        expected_task_revision: str) -> dict:
         # A stopped Attempt remains durable history, but it must relinquish
         # human control before the Task becomes dispatchable.  Otherwise the
         # resident stop reconciler can race this move and put the freshly

@@ -1,5 +1,8 @@
+from collections.abc import Mapping
+
 from .errors import (
-    RuntimeBindingConflict, RuntimeProviderError,
+    RuntimeBindingConflict,
+    RuntimeProviderError,
     RuntimeProviderInvalidResponse,
     RuntimeProviderNotFound,
     RuntimeProviderRejected,
@@ -7,23 +10,60 @@ from .errors import (
     RuntimeProviderUnavailable,
 )
 from .model import (
-    RuntimeAgentView, RuntimeCapabilities, RuntimeCreateIntent, RuntimeHarnessView,
-    RuntimeHostView, RuntimeHostLink,
-    RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionItemView,
-    RuntimeElicitationChoiceView, RuntimeElicitationQuestionView,
+    RuntimeAgentView,
+    RuntimeCapabilities,
+    RuntimeCreateIntent,
+    RuntimeElicitationChoiceView,
+    RuntimeElicitationQuestionView,
     RuntimeElicitationView,
+    RuntimeHarnessView,
+    RuntimeHostLink,
+    RuntimeHostView,
+    RuntimeSessionItemView,
+    RuntimeSessionQuery,
+    RuntimeSessionUsageView,
     RuntimeSessionView,
 )
 from .permissions import HandsPermissionRequired, require_permission
 
+
+def runtime_mapping(value: object) -> dict:
+    if isinstance(value, Mapping):
+        return dict(value)
+    model_dump = getattr(value, "model_dump", None)
+    as_dict = getattr(value, "as_dict", None)
+    if callable(model_dump):
+        result = model_dump(mode="json")
+    elif callable(as_dict):
+        result = as_dict()
+    else:
+        raise TypeError("Runtime resolver must return a mapping or a typed runtime view")
+    if not isinstance(result, dict):
+        raise TypeError("Runtime resolver serialization must return a mapping")
+    return result
+
 __all__ = [
-    "RuntimeAgentView", "RuntimeCapabilities", "RuntimeCreateIntent", "RuntimeHarnessView", "RuntimeHostLink", "RuntimeHostView",
+    "HandsPermissionRequired",
+    "RuntimeAgentView",
     "RuntimeBindingConflict",
-    "RuntimeProviderError", "RuntimeProviderInvalidResponse",
-    "RuntimeProviderNotFound", "RuntimeProviderUnauthorized",
-    "RuntimeProviderRejected", "RuntimeProviderUnavailable", "RuntimeSessionQuery",
-    "RuntimeSessionUsageView", "RuntimeSessionView", "RuntimeSessionItemView",
-    "RuntimeElicitationChoiceView", "RuntimeElicitationQuestionView",
+    "RuntimeCapabilities",
+    "RuntimeCreateIntent",
+    "RuntimeElicitationChoiceView",
+    "RuntimeElicitationQuestionView",
     "RuntimeElicitationView",
-    "HandsPermissionRequired", "require_permission",
+    "RuntimeHarnessView",
+    "RuntimeHostLink",
+    "RuntimeHostView",
+    "RuntimeProviderError",
+    "RuntimeProviderInvalidResponse",
+    "RuntimeProviderNotFound",
+    "RuntimeProviderRejected",
+    "RuntimeProviderUnauthorized",
+    "RuntimeProviderUnavailable",
+    "RuntimeSessionItemView",
+    "RuntimeSessionQuery",
+    "RuntimeSessionUsageView",
+    "RuntimeSessionView",
+    "require_permission",
+    "runtime_mapping",
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from .sources import BY_KEY, NODE_SOURCE_KEYS
@@ -39,4 +40,23 @@ class ArchitectureSourceContributor:
         return {"items": items}
 
 
-__all__ = ["ArchitectureSourceContributor"]
+def managed_node_extensions(compiled, node_ids: Mapping[str, str]) -> dict[str, dict[str, object]]:
+    """Preserve the complete legacy metadata namespaces inside one inert key."""
+    from contexture.core.graph.canonical import validate_id
+
+    snapshot = compiled.catalog(
+        view="application", detail="summary", contributors=(ArchitectureSourceContributor(),),
+    ).snapshot()
+    if set(node_ids) != {node.ref for node in snapshot.nodes}:
+        raise ValueError("Architecture metadata requires exact stable identity coverage")
+    if len(set(node_ids.values())) != len(node_ids):
+        raise ValueError("Architecture metadata requires unique stable identities")
+    for identity in node_ids.values():
+        validate_id(identity)
+    return {
+        node_ids[node.ref]: {"one-creator:node-catalog": node.as_json()["extensions"]}
+        for node in snapshot.nodes
+    }
+
+
+__all__ = ["ArchitectureSourceContributor", "managed_node_extensions"]

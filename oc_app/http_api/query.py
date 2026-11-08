@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
-import inspect
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import parse_qs
 
-from contexture.core.principal import bound
-
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
+from oc_app.platform.http.operations import execute_operation
 
 
 def query_values(scope: dict) -> dict[str, str]:
@@ -34,10 +32,7 @@ class QueryController:
             return
 
         try:
-            with bound(principal):
-                value = await asyncio.to_thread(call)
-                if inspect.isawaitable(value):
-                    value = await value
+            value = await execute_operation(principal, call)
         except (KeyError, PermissionError):
             await send_json(send, 404, {"error": "not_found"})
         except ValueError as error:

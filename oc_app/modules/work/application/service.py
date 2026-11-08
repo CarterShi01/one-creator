@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import base64
 import binascii
+import hashlib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from re import fullmatch
@@ -13,8 +13,13 @@ from threading import Lock
 from time import monotonic
 from typing import Any
 
+from oc_app.modules.team.api.types import ProfileGraphVersion
+
 from ..domain import (
-    annotate_dag_membership, cycle_problem, graph_projection, ready_ids,
+    annotate_dag_membership,
+    cycle_problem,
+    graph_projection,
+    ready_ids,
     task_family,
 )
 from ..policies import (
@@ -95,7 +100,9 @@ class WorkApplication:
     def task_execution(self, project: str, task_id: str) -> dict:
         """Return the canonical Agent execution and publication refs for one Task."""
 
-        return task_execution_descriptor(self.get_task(project, task_id))
+        task = self.get_task(project, task_id)
+        self._revalidate_allocation_versions(self._project(project), task.get("allocation"))
+        return task_execution_descriptor(task)
 
     def ready_tasks(self, project: str, *, limit: int = 200) -> dict:
         slug = self._project(project)
@@ -433,7 +440,7 @@ class WorkApplication:
                     hand = str(self._resolve_plan_profile(
                         slug, str(lead["profile_ref"]).removeprefix("team/"),
                     )["hand"])
-                except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                except (KeyError, PermissionError, RuntimeError, TypeError, ValueError) as error:
                     problems.append({"path": f"{path}.allocation", "message": str(error)})
             normalized.append({
                 "key": key,
@@ -519,7 +526,7 @@ class WorkApplication:
             advisor_names.append(name)
             try:
                 advisor_rows.append(self._resolve_plan_profile(slug, name))
-            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+            except (KeyError, PermissionError, RuntimeError, TypeError, ValueError) as error:
                 problems.append({"path": f"advisors[{index}]", "message": str(error)})
 
         inspection_evidence = self._plan_inspection(
@@ -644,15 +651,32 @@ class WorkApplication:
                 problems.append({"path": f"{item_path}.participation", "message": "must be lead, contributor, or reviewer"})
             if not responsibility:
                 problems.append({"path": f"{item_path}.responsibility", "message": "is required"})
+            resolved = None
             try:
-                self._resolve_plan_profile(project, profile)
-            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+                resolved = self._resolve_plan_profile(project, profile)
+            except (KeyError, PermissionError, RuntimeError, TypeError, ValueError) as error:
                 problems.append({"path": f"{item_path}.profile_ref", "message": str(error)})
-            assignments.append({
+            assignment = {
                 "profile_ref": f"team/{profile}",
                 "responsibility": responsibility,
                 "participation": participation,
-            })
+            }
+            if resolved is not None:
+                version = resolved.get("graph_version")
+                if "graph_version" in raw and (
+                    version is None or raw["graph_version"] != version
+                ):
+                    problems.append({
+                        "path": f"{item_path}.graph_version",
+                        "message": (
+                            "unsupported: the Profile has no managed version"
+                            if version is None else
+                            "upgrade_required: review the current exact Profile version"
+                        ),
+                    })
+                if version is not None:
+                    assignment["graph_version"] = version
+            assignments.append(assignment)
         alternatives = self._plan_string_list(
             source.get("alternatives", []), f"{path}.alternatives", problems,
         )
@@ -661,7 +685,7 @@ class WorkApplication:
             profile = raw.removeprefix("team/")
             try:
                 self._resolve_plan_profile(project, profile)
-            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+            except (KeyError, PermissionError, RuntimeError, TypeError, ValueError) as error:
                 problems.append({"path": f"{path}.alternatives[{index}]", "message": str(error)})
             normalized_alternatives.append(f"team/{profile}")
         if state == "assigned" and not assignments:
@@ -711,7 +735,7 @@ class WorkApplication:
                 continue
             try:
                 self._resolve_plan_profile(project, profile)
-            except (KeyError, PermissionError, RuntimeError, ValueError) as error:
+            except (KeyError, PermissionError, RuntimeError, TypeError, ValueError) as error:
                 problems.append({"path": f"inspection.candidate_refs[{index}]", "message": str(error)})
             normalized_candidates.append(f"team/{profile}")
         for index, ref in enumerate(inspected):
@@ -998,6 +1022,9 @@ class WorkApplication:
                 raise ValueError("; ".join(
                     f"{item['path']}: {item['message']}" for item in allocation_problems
                 ))
+            self._require_reviewed_upgrade(
+                selected, normalized_allocation, allocation, expected_revision,
+            )
             metadata = self._execution_metadata(
                 slug,
                 allocation=normalized_allocation,
@@ -1269,12 +1296,69 @@ class WorkApplication:
         profile = assignment.get("profile") if isinstance(assignment, dict) else None
         if not isinstance(profile, dict) or not str(profile.get("hand") or ""):
             raise RuntimeError("Team assignment resolver returned no Hand")
-        return {
+        result: dict[str, Any] = {
             "name": str(profile.get("name") or name),
             "hand": str(profile["hand"]),
             "division": str(profile.get("division") or ""),
             "description": str(profile.get("description") or ""),
         }
+        if "graph_version" in profile:
+            result["graph_version"] = ProfileGraphVersion.from_dict(
+                profile["graph_version"],
+            ).to_dict()
+        return result
+
+    def _revalidate_allocation_versions(self, project: str, allocation: object) -> None:
+        if not isinstance(allocation, dict):
+            return
+        for row in allocation.get("assignments", []):
+            if not isinstance(row, dict):
+                raise TypeError("invalid allocation assignment metadata")
+            pinned = row.get("graph_version")
+            if "graph_version" in row:
+                ProfileGraphVersion.from_dict(pinned)
+            if self.team is None:
+                if "graph_version" in row:
+                    raise RuntimeError("unsupported: managed Team resolver is unavailable")
+                continue
+            profile = str(row.get("profile_ref") or "").removeprefix("team/")
+            current = self._resolve_plan_profile(project, profile).get("graph_version")
+            if pinned != current:
+                raise RuntimeError(
+                    "upgrade_required: approved Profile version changed; "
+                    "review a new exact allocation and create a new Attempt"
+                )
+
+    @staticmethod
+    def _require_reviewed_upgrade(
+        selected: dict, normalized: dict, supplied: dict | None, revision: str | None,
+    ) -> None:
+        old_versions = [
+            row.get("graph_version")
+            for row in (selected.get("allocation") or {}).get("assignments", [])
+        ]
+        new_versions = [row.get("graph_version") for row in normalized["assignments"]]
+        if old_versions == new_versions or not any(
+            version is not None for version in [*old_versions, *new_versions]
+        ):
+            return
+        if (supplied is None or revision is None
+                or str(revision) != str(selected.get("revision"))):
+            raise ValueError(
+                "upgrade_required: an explicit reviewed allocation and current "
+                "Task revision are required"
+            )
+        supplied_by_ref = {
+            row.get("profile_ref"): row for row in supplied.get("assignments", [])
+        }
+        for row in normalized["assignments"]:
+            if row.get("graph_version") is not None and (
+                supplied_by_ref.get(row["profile_ref"], {}).get("graph_version")
+                != row["graph_version"]
+            ):
+                raise ValueError(
+                    "upgrade_required: review the exact new allocation version"
+                )
 
     @staticmethod
     def _plan_cycle(tasks: list[dict]) -> list[str] | None:
@@ -1396,6 +1480,7 @@ class WorkApplication:
             )
             if problems:
                 raise ValueError("; ".join(item["message"] for item in problems))
+        self._revalidate_allocation_versions(project, allocation)
         lead = next((row for row in allocation.get("assignments", [])
                      if row.get("participation") == "lead"), None)
         assignee = (

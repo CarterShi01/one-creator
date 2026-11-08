@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:f82710c9fc8dd5b348f3513245e4581ecf1d8b7612eabe54e27824176d2ed986",
+  "content_digest": "sha256:a27f1c72cbeaf9e78feaaeae4c4b1e924a87c1a292a4230a51899e51f60bfffb",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2387,6 +2387,22 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "team/ops/govern/dispatch-draft-graph",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/dispatch-draft-graph",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/govern/draft-graph-status",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/ops/govern/draft-graph-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "team/ops/govern/get-draft",
       "primitive": "tool",
       "read_only": true,
@@ -2415,6 +2431,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/team/ops/govern/promote-run",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "team/ops/govern/review-draft-graph",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/team/ops/govern/review-draft-graph",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -3352,5 +3376,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:85f2a9c6df8fca6a4d3341213227434066befb39a29f2d31d8010bd1a964a63f"
+  "source_revision": "sha256:3a5d70f6257d2d697e1f3df0fd22ecf9afcf3ddcdb2de12bf29d00b836c0786d"
 }

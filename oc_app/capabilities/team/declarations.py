@@ -2,7 +2,11 @@
 
 from functools import cache
 
-from oc_app.modules.team.api import HandDescriptor, McpBindingDescriptor, ProfileDescriptor
+from oc_app.modules.team.api import (
+    HandDescriptor,
+    McpBindingDescriptor,
+    ProfileDescriptor,
+)
 
 from . import bodies
 from .hands import HANDS
@@ -11,12 +15,14 @@ from .profiles import ROSTER
 
 @cache
 def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
-    rows = []
-    for factory in ROSTER:
-        profile = factory()
-        declared = type(profile)
-        bindings = tuple(binding.to_dict() for binding in declared.mcp_bindings)
-        rows.append(ProfileDescriptor(
+    return tuple(profile_descriptor(factory()) for factory in ROSTER)
+
+
+def profile_descriptor(profile) -> ProfileDescriptor:
+    """Project an existing compiled/authored Profile without constructing another."""
+    declared = type(profile)
+    bindings = tuple(binding.to_dict() for binding in declared.mcp_bindings)
+    return ProfileDescriptor(
             name=profile.name,
             hand=declared.hand.name,
             project=declared.project,
@@ -35,8 +41,7 @@ def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
             plugins=tuple(sorted(declared.plugins)),
             is_orchestrator=any(skill.name == "kanban-orchestrator" for skill in profile.skills),
             compatible_harnesses=tuple(sorted(declared.hand.harnesses)),
-        ))
-    return tuple(rows)
+        )
 
 
 @cache
@@ -56,4 +61,7 @@ def skill_body(name: str) -> bytes | None:
     except FileNotFoundError: return None
 
 
-__all__ = ["ROSTER", "hand_descriptors", "profile_body", "profile_descriptors", "skill_body"]
+__all__ = [
+    "ROSTER", "hand_descriptors", "profile_body", "profile_descriptor", "profile_descriptors",
+    "skill_body",
+]

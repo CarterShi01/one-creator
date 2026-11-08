@@ -8,9 +8,12 @@ collaboration contract.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Iterable
 
+from oc_app.modules.team.api.types import ProfileGraphVersion
 
 TASK_COLLABORATION_POLICY = {
     "policy_id": "oc.work.task-collaboration",
@@ -74,7 +77,7 @@ def task_execution_descriptor(task: dict) -> dict:
         )
     task_ref = str(task.get("ref") or "")
     context_ref = str(task.get("context_ref") or "")
-    return {
+    descriptor = {
         "schema_version": "oc.task-execution-descriptor/1",
         **TASK_COLLABORATION_POLICY,
         "task_ref": task_ref,
@@ -84,6 +87,28 @@ def task_execution_descriptor(task: dict) -> dict:
         "root_task_id": str((dag or {}).get("root_id") or ""),
         **selected,
     }
+    versions = []
+    allocation = task.get("allocation") or {}
+    for row in allocation.get("assignments", []):
+        if "graph_version" in row:
+            versions.append({
+                "profile_ref": row["profile_ref"],
+                "participation": row["participation"],
+                "graph_version": ProfileGraphVersion.from_dict(
+                    row["graph_version"],
+                ).to_dict(),
+            })
+    if versions:
+        digest = str(task.get("allocation_digest") or "")
+        actual_digest = hashlib.sha256(json.dumps(
+            allocation, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")).hexdigest()
+        if digest != actual_digest:
+            raise RuntimeError("managed execution allocation digest is missing or invalid")
+        descriptor["schema_version"] = "oc.task-execution-descriptor/2"
+        descriptor["allocation_digest"] = digest
+        descriptor["profile_versions"] = versions
+    return descriptor
 
 
 def completion_decision(context_view: dict) -> dict:

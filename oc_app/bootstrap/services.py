@@ -47,6 +47,7 @@ from ..modules.team.adapters import (
     JsonTeamOpsRepository, expertcompose_catalog_loader, published_blueprint_loader,
 )
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
+from ..modules.team.application.ports import ProfileCatalog
 from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
 from ..modules.team.providers.discovery import DiscoverySources
 from ..modules.team.application.acquisition import TeamAcquisition
@@ -154,7 +155,8 @@ class ApplicationServices:
                  account_session_secret=None, account_session_ttl=None,
                  tenant_id: str | None = None,
                  authorization_enforced: bool | None = None,
-                 external_tool_status_registry: ExternalToolStatusRegistry | None = None) -> None:
+                 external_tool_status_registry: ExternalToolStatusRegistry | None = None,
+                 team_catalog: ProfileCatalog | None = None) -> None:
         if external_tool_status_registry is None:
             from ..capabilities.team.external_mcp.catalog import declared_bindings
             external_tool_status_registry = ExternalToolStatusRegistry(declared_bindings())
@@ -232,7 +234,10 @@ class ApplicationServices:
             "OC_EXPERTCOMPOSE_RELEASE_MANIFEST", ""
         ).strip()
         expertcompose_writer = None
-        if expertcompose_url:
+        if team_catalog is not None:
+            if expertcompose_url or expertcompose_manifest:
+                raise ValueError("An injected Team catalog rejects parallel ExpertCompose authority")
+        elif expertcompose_url:
             if not expertcompose_scope:
                 raise ValueError(
                     "OC_EXPERTCOMPOSE_SCOPE_REF is required with OC_EXPERTCOMPOSE_URL"

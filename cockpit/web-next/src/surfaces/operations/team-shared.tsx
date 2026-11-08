@@ -20,9 +20,11 @@ export function sourceState(page: SpacePage): "normal" | "partial" {
 }
 export function errorText(value: unknown): string { return value instanceof Error ? value.message : "Authority 没有完成这次操作。"; }
 
-export function TeamIdentity({ page, lens }: { readonly page: SpacePage; readonly lens: string }) {
+export function TeamIdentity({ page, lens, snapshot }: { readonly page: SpacePage; readonly lens: string; readonly snapshot?: import("@oc/contract/team-tree").ManagedTeamTreeSnapshot }) {
   const portal = page.team.portal;
-  return <IdentityBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={<span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
+  return <IdentityBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={snapshot
+    ? <span>{snapshot.catalog.counts.role - 1} Role · {snapshot.catalog.counts.skill + snapshot.catalog.counts.tool} 成员实例 · {new Set(snapshot.roster.map((profile) => profile.division).filter(Boolean)).size} 职能 · accepted metadata</span>
+    : <span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
 }
 
 export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {

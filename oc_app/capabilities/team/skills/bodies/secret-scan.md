@@ -1,0 +1,10 @@
+# secret-scan
+
+Security owns this Gitleaks CLI-backed procedure. This Skill is not a Tool, scanner implementation or automatic permission to inspect private files. Opening it does not run a scan or approve a change.
+
+1. Confirm the authorized repository/root, exact revision or file range, and whether Git history or the current directory is in scope. Do not widen a diff-only request into all history, home directories or other repositories. Missing scope or permission is a blocker.
+2. Check the existing `gitleaks` executable, version and installed help. Use the repository's existing configuration and a supported mode matching the confirmed scope; do not install a replacement, add a service or change exclusions automatically. If Gitleaks is unavailable or cannot express the scope, report that limitation rather than claiming a clean result.
+3. Run only the confirmed, read-only scan with redaction enabled. The existing Git-history convention is `gitleaks detect --source "<confirmed Git repository>" --redact`; use it only when that history is authorized and the installed CLI supports it. A directory-only scan uses the installed CLI's supported directory mode. Neither CLI spelling is a graph NodeRef.
+4. Keep secret values, tokens, raw credential files and unredacted scanner output out of chat, OC state and committed reports. Report only necessary path/line, rule, non-secret finding fingerprint, scanned scope, revision, version and result status. Do not upload source or findings to an external service.
+5. Interpret the actual completion and exit status. No findings means only that this completed scan found none in its stated scope; it does not prove the repository or history is secret-free. Findings remain blocking evidence until a human resolves them, including any suspected false positive. Errors, partial coverage and unavailable checks remain unknown/blocked.
+6. Report remediation needs without editing credentials, allowlists or business code. Rotation, revocation, quarantine, repository-history changes and merge/publish decisions need separate explicit authorization. Do not waive a finding or declare approval because the scan command ran.

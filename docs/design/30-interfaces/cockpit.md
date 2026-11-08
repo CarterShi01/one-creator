@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Cockpit 业务页经 Panel 查询 OC App；自动化与 Agent 状态读取 OC 投影，工作台直连可选执行 origin。"
 canon_ref: interfaces
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: [cockpit]
 ---
 
@@ -52,7 +52,7 @@ Project、Team、Infra、Knowledge 等库存。响应中的 `assembled_at` 只�
 Provider。页面先切换 Runtime/Architecture 命令面，再用可搜索、可展开的树选择节点；详情按需显示职责、
 边界、source contract、子 Role、Skill 与 Tool。Architecture Tool 统一标成“结构事实”，不能从页面执行。
 
-Team 页面以「能力全景」承载 Role、资源目录与复用关系：以 Runtime Role Map 的 Team
+Team 页面以「能力全景」承载 Role、资源目录与复用关系：**static 模式**以 offline Runtime Role Map 的 Team
 子树为归属骨架，展示 Team → Role → Skill/Tool，并把同名 Skill/Tool 聚合为共享节点；聚合只服务人类
 理解，详情仍保留全部真实 ref。搜索、Role/Skill/Tool 分层、平移缩放和键盘节点索引共同支持从全景下钻；
 点击节点显示说明、程序、执行边界、依赖和所有消费 Role。业务 Team Portal 只补充 Hand、division、草案
@@ -60,6 +60,46 @@ Team 页面以「能力全景」承载 Role、资源目录与复用关系：以 
 已审证据并发起 stage-only 优化；审核合并 Provider candidate、`/learn` drafts 与结构体检；运行管理
 Provider 状态、原生 cron routine 和统一 RunReceipt。日/周任务不另建一级 Tab，因为频率是运行方式，
 不是新的 Team 对象。
+
+**本地 opt-in managed 候选**改为 `OC GET /v1/team/tree → Panel GET /api/team/tree →
+oc.team-tree/2 → Web Team directory`，不拼接构建期 Role Map 与 managed roster。OC producer 在真实
+`AcceptedTeamCatalog.request` pin 内，先通过现有 Team domain read，再从同一 accepted plan 构造授权
+过滤的 summary NodeCatalog 和 roster，响应仍经 worker transfer、current credential/routing 与 Core
+exit fence。`one-creator:team` 的 typed root marker 由实际编译 Index 中的 Team 实例捕获并进入 accepted
+声明；root/ref 不按 `team` 名称推断。旧 accepted 声明缺少 marker、未授权 root、缺失祖先或部分 Profile
+subtree 都显式拒绝，不能用静态图或空 roster 伪造成功。没有配置 trusted managed context 的默认 OC
+返回经 Team read 授权的 static source marker，Panel 保留 `oc.team-tree/1` DTO 字节；旧后端没有 source
+endpoint 时仅允许部署者明确设置 `OC_TEAM_TREE_LEGACY_STATIC=1` 的 legacy static 模式，404 本身不证明
+static authority。即便明确 static，任何含 `graph_version` 的 roster 都不能与 offline artifact 合成。
+
+`/2` 保留 graph/node/revision/generation、returned ref、Skill IDs 和独立业务 Profile ID；角色改名只改变
+display label。Panel/Browser 校验重复 IDs、完整树、counts/member/parent、Profile/Skill/ref 与同代约束。
+View digest 只标识当前 actor/authority revision 的**可见、脱敏响应**，不是全局 Graph version、签名或
+permission；隐藏节点不进入 counts、uses/dependents 或 digest。graph/node/revision/generation 是经
+Team read 授权的版本 metadata，definition/manifest 全局 digest 仍属于 owner Profile API 的受权字段，
+不出现在这个 human DTO。Panel 验证上游 digest 后仅脱敏展示文字，保留所有身份/ref，并重算可见 digest。
+metadata-only catalog 不携带 instruction material 或可执行 Tool 合同，managed Profile 显示不可分配：
+尚未签收 installed worker capabilities，不能把目录可见性变成执行授权。
+
+Web 身份与计数来自同一 `/2` snapshot，不使用另一个 Portal 请求中的旧 roster、MCP/resource consumer
+列表补全 accepted 结构；草案/健康仍是明确标注的独立治理读取。同名成员聚合只是 presentation，真实 ref
+全部保留；路由以 graph + stable node ID 定位 Role，成员用 backend returned generation ref。旧 version
+链接若不属于新读取得到的当前授权代则明确拒绝，不按名字改指向。请求内旧 pin 可保留旧材料，但每次新 GET
+读取新的 accepted 代。managed HTTP 不返回 304，Panel 与 browser API 均 no-store，Team query
+`staleTime=0/gcTime=0`；拒绝时清掉旧 Team data，401/403 或 actor 漂移在该 rejection settle 后清除
+其他业务 data：inactive query 移除，active query 保留 observer 并 reset/refetch 当前 owner，不能删除
+active 父 query 把页面困在 pending。失败 Team query 不因 ancestor remount 自动重试，身份探针保留并
+刷新。前端判断只是防错，最终权限仍由 OC 裁决。
+
+该接线尚未宣称生产激活、部署签收或 worker adoption。Node/BFF、browser fixture、type/lint/build 与
+不创建 Journal/SQL 的 projection unit gate 在本机执行；完整 native Journal/SQL、实际 OC + Node Panel
+loopback 与 captured-wire browser gate 必须由 parent 执行
+`docs/verification/devbox-team-cockpit-20261107-run2/run-parent-native.py`，写入新的独立 parent label，
+不能用旧 HTTP receipt 或 synthetic wire 代签本轮 native journey。
+run1 的 repository TMPDIR 全 gate 失败与中断证据保留，不作为 native 资格。run2 基于 `febf5a24`
+master，要求 native local 的 7 producer tests、40 Graph、16 HTTP/executor、94 Panel、14 web script +
+19 core、96 UI 和 captured-wire browser；部署豁免不覆盖这些本地验证。集成浏览器的显式 fixture 已确认
+改名 Role、稳定 Profile、new Skill、精确 ref、键盘与旧代拒绝，但不代签完整 browser suite 或授权 journey。
 
 Team Ops 写动作经 Panel 收窄后进入 OC App Human HTTP，与 Agent Contexture Tool 调用相同的
 [Application](../glossary.md#application) `TeamOpsApplication`。界面必须明确展示 Provider 权限上限、`adopt` 是否暴露与 scheduler availability；

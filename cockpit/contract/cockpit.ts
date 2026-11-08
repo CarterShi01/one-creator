@@ -212,6 +212,7 @@ export interface TeamResourceDraft {
 
 export interface TeamRole {
   name: string;
+  graph_version?: import("./team-tree.js").TeamGraphVersion;
   division: string;
   hand: string;
   project?: string;

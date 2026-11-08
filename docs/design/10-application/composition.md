@@ -60,6 +60,27 @@ MCP 由 Contexture Host 绑定 principal；HTTP adapter 用 `contexture.bound` �
 时请求拒绝，不从 token、Account permission 字段或 `Project.members` 回退。Account 生命周期与 Authorization
 投影的跨模块编排位于 `bootstrap/access_administration.py`，两个 owner Module 不互相读取私表。
 
+显式 managed Team 组合须同时注入 `team_catalog` 与 `graph_http_contexts: TrustedHttpContexts`。
+`build_service_host` 在唯一一次 compile 后直接构造实际 `ManagedHttpApiApplication`，使用同一个
+trusted adapter 的真实 `ManagedRuntime`；不再把任意返回 `HttpApiApplication` 的 wrapper 当成接线证明。
+HTTP operation executor 仍把同步 Module API 放到 worker，不阻塞 event loop；managed scope 显式
+委托 `AcceptedTeamCatalog.to_thread`，静态默认继续 `asyncio.to_thread`，payload/awaitable 返回语义不变。
+普通响应在有界预算内暂存，真实 worker 完成、credential/live routing 与 Core request-exit authority
+复核后才发送；反复取消也不能在 worker 完成前释放 generation。静态 launcher、Account/bootstrap 与
+Notification/Message 无限流不取得 graph lease、不进入响应暂存。
+
+2026-11-07 parent2 已通过本地 native HTTP qualification（12 gates、16 HTTP/executor tests +
+40 related Graph tests、35 measured inputs source-stable）。实际 `build_service_host` 配置面是：
+`options.transport="streamable-http"`、显式 `GraphRuntimeConfig("managed")`、reviewed `graph_manifest`、
+唯一 `graph_adapter` 或 `graph_adapter_factory(compiled)`，以及同一 `AcceptedTeamCatalog` 和
+`graph_http_contexts=TrustedHttpContexts(trusted_sync_resolver)`。Factory 接收唯一一次编译的结果，
+wrapper 使用实际 adapter 的 `runtime`；同一 Host resolver 必须提供匹配的 request context 与
+native transport evidence，controller 不得借再认证改绑身份。缺少 trusted contexts 不启动此接线；
+不能以 no-op wrapper 或静态 ROSTER 兜底。
+Native HTTP tests 使用真实 `ApplicationServices` 与直接装配的 HTTP wrapper、真实 Journal/runtime；
+它们不等于整个 managed `build_service_host` + MCP 生产 listener 的部署验收。生产 trusted Graph
+policy、credential/configuration rollout、外部 Provider 与完整 source/dependency closure 仍未签收。
+
 ## 3. 启动与惰性
 
 Contexture 编译只能解析 Python 声明和 schema，不能打开 SQLite、访问 Provider 或执行 Git。

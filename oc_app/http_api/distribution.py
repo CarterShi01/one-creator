@@ -10,6 +10,7 @@ from contexture import Principal
 from contexture.web import WebRequest
 
 from oc_app.platform.http import BearerAuthenticator
+from oc_app.platform.http.operations import execute_operation
 from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
 
 
@@ -131,7 +132,7 @@ class DistributionHttpApplication:
             return
 
         principal = await self.authenticate(_web_request(scope))
-        if principal is None:
+        if principal is None or principal.subject is None:
             await _json(send, 401, {"error": "unauthorized"})
             return
         if self.access_resolver is not None:
@@ -152,19 +153,27 @@ class DistributionHttpApplication:
             if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/targets/") and path.endswith("/manifest"):
                 target = path[len("/v1/distribution/targets/"):-len("/manifest")]
                 query = parse_qs(bytes(scope.get("query_string") or b"").decode())
-                payload = self.api.manifest(target, (query.get("channel") or ["stable"])[0], actor)
+                payload = await execute_operation(
+                    principal,
+                    lambda: self.api.manifest(target, (query.get("channel") or ["stable"])[0], actor),
+                    threaded=False,
+                )
                 await _bytes(send, 200, payload.body, payload.content_type, head=head)
                 return
             if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/artifacts/"):
                 digest = path[len("/v1/distribution/artifacts/"):]
-                payload = self.api.artifact(digest, actor)
+                payload = await execute_operation(
+                    principal, lambda: self.api.artifact(digest, actor), threaded=False,
+                )
                 await _bytes(send, 200, payload.body, payload.content_type, head=head)
                 return
             if method in {"GET", "HEAD"} and path.startswith("/bundle/"):
                 rest = path[len("/bundle/"):]
                 manifest = rest.endswith("/manifest")
                 target = rest[:-len("/manifest")] if manifest else rest
-                payload = self.api.bundle(target, manifest, actor)
+                payload = await execute_operation(
+                    principal, lambda: self.api.bundle(target, manifest, actor), threaded=False,
+                )
                 await _bytes(send, 200, payload.body, payload.content_type, head=head)
                 return
             if method == "POST" and path == "/v1/distribution/receipts":

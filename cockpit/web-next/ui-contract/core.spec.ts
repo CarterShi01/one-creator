@@ -14,10 +14,17 @@ import {
 } from "../../frontend-core/src/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
 import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
-import { mockM5Api, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, mockM5Api, mockProbeApi } from "./fixtures";
 import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
 import { handbookLink } from "../src/app/handbook";
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../src/platform/product-entry";
+import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
+import { parseManagedTeamTree } from "../../contract/team-tree";
+import { buildTeamGraph } from "../src/surfaces/operations/team-graph";
+import { operationsQueries } from "../src/query/operations.queries";
+import { operationsApi } from "../src/query/operations.api";
+import { queryKeys } from "../src/query/keys";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 
 test("the product entry keeps account settings and private Workspace distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
@@ -26,6 +33,75 @@ test("the product entry keeps account settings and private Workspace distinct", 
   expect(WORKSPACE_HOME_PATH).toBe("/cockpit");
   expect(canonicalizeRoute(ACCOUNT_HOME_PATH).href).toBe(ACCOUNT_HOME_PATH);
   expect(canonicalizeRoute(WORKSPACE_HOME_PATH).href).toBe(WORKSPACE_HOME_PATH);
+});
+
+test("managed Team projection keeps stable node identity and exact returned version refs", () => {
+  const before = buildTeamGraph(parseManagedTeamTree(managedTeamTreeFixture()))!;
+  const after = buildTeamGraph(parseManagedTeamTree(managedTeamTreeFixture(true)), m5SpacePageFixture.team.portal)!;
+  expect(before.rootId).toBe("role:oc.runtime.team-fixture:team-id");
+  expect(after.rootId).toBe(before.rootId);
+  const worker = after.byId.get("role:oc.runtime.team-fixture:profile-id")!;
+  expect(worker.label).toBe("renamed");
+  expect(worker.portalRole?.name).toBe("worker");
+  expect(worker.members.map((member) => member.name)).toEqual(["procedure", "extra"]);
+  expect(worker.members.every((member) => member.refs.every((ref) => ref.includes(managedTeamTreeFixture(true).view.generation_uuid)))).toBe(true);
+  expect(worker.objectRef).toBe(managedTeamTreeFixture(true).roster[0]!.graph_version.reference);
+  expect(worker.members.every((member) => member.metadataOnly)).toBe(true);
+  expect(after.counts.uniqueMcp).toBe(0);
+  expect(operationsQueries.teamTree().staleTime).toBe(0);
+  expect(operationsQueries.teamTree().gcTime).toBe(0);
+});
+
+test("wrong actor clears accepted Team data and every other business query, not the identity probe", async () => {
+  const client = new QueryClient();
+  const original = operationsApi.teamTree;
+  const tree = managedTeamTreeFixture();
+  client.setQueryData(queryKeys.probe.principal(), {
+    login_required: true, authed: true, user: "actor", principal: { kind: "account", id: "actor" },
+  });
+
+  client.setQueryData(queryKeys.operations.teamTree(), tree);
+  client.setQueryData(["space", "page"], { private: "old actor data" });
+  operationsApi.teamTree = async () => ({ ...tree, view: { ...tree.view, actor_id: "other" } });
+  try {
+    await expect(client.fetchQuery(operationsQueries.teamTree())).rejects.toThrow("actor differs");
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(client.getQueryData(queryKeys.operations.teamTree())).toBeUndefined();
+    expect(client.getQueryData(["space", "page"])).toBeUndefined();
+    expect(client.getQueryData(queryKeys.probe.principal())).toBeTruthy();
+  } finally {
+    operationsApi.teamTree = original;
+    client.clear();
+  }
+});
+
+test("wrong actor clears an active ancestor without detaching its observer or leaving pending", async () => {
+  const client = new QueryClient();
+  const original = operationsApi.teamTree;
+  const tree = managedTeamTreeFixture();
+  client.setQueryData(queryKeys.probe.principal(), {
+    login_required: true, authed: true, user: "actor", principal: { kind: "account", id: "actor" },
+  });
+  client.setQueryData(["space", "page"], { private: "old actor data" });
+  const parent = new QueryObserver(client, {
+    queryKey: ["space", "page"], staleTime: Infinity,
+    queryFn: async () => ({ fresh: "owner-authorized response" }),
+  });
+  const unsubscribe = parent.subscribe(() => {});
+  const originalQuery = client.getQueryCache().find({ queryKey: ["space", "page"] });
+  operationsApi.teamTree = async () => ({ ...tree, view: { ...tree.view, actor_id: "other" } });
+  try {
+    await expect(client.fetchQuery(operationsQueries.teamTree())).rejects.toThrow("actor differs");
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(client.getQueryCache().find({ queryKey: ["space", "page"] })).toBe(originalQuery);
+    expect(parent.getCurrentResult().data).toEqual({ fresh: "owner-authorized response" });
+    expect(parent.getCurrentResult().isError).toBe(false);
+    expect(parent.getCurrentResult().isPending).toBe(false);
+  } finally {
+    operationsApi.teamTree = original;
+    unsubscribe();
+    client.clear();
+  }
 });
 
 test("Project tree keeps visible children, detects broken hierarchy and derives paths", () => {

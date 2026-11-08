@@ -25,6 +25,58 @@ class McpBindingDescriptor:
 
 
 @dataclass(frozen=True, slots=True)
+class ProfileGraphVersion:
+    """Exact accepted-generation coordinates, never permission or a run token."""
+
+    graph_id: str
+    node_id: str
+    revision: str
+    definition_digest: str
+    manifest_digest: str
+    generation_uuid: str
+    skill_node_ids: tuple[str, ...] = ()
+    reference: str = ""
+
+    @classmethod
+    def from_dict(cls, value: object) -> "ProfileGraphVersion":
+        if not isinstance(value, dict):
+            raise TypeError("graph_version must be a typed Profile version object")
+        required = {
+            "graph_id", "node_id", "revision", "definition_digest",
+            "manifest_digest", "generation_uuid", "skill_node_ids", "reference",
+        }
+        if set(value) != required:
+            raise ValueError("graph_version has missing or unsupported coordinates")
+        strings: dict[str, str] = {}
+        for name in required - {"skill_node_ids"}:
+            coordinate = value[name]
+            if not isinstance(coordinate, str) or not coordinate:
+                raise ValueError(f"graph_version.{name} must be a nonempty string")
+            strings[name] = coordinate
+        skills = value["skill_node_ids"]
+        if (not isinstance(skills, (list, tuple))
+                or any(not isinstance(item, str) or not item for item in skills)
+                or len(skills) != len(set(skills))):
+            raise ValueError("graph_version.skill_node_ids must be unique node IDs")
+        return cls(
+            graph_id=strings["graph_id"], node_id=strings["node_id"],
+            revision=strings["revision"], definition_digest=strings["definition_digest"],
+            manifest_digest=strings["manifest_digest"],
+            generation_uuid=strings["generation_uuid"], reference=strings["reference"],
+            skill_node_ids=tuple(skills),
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "graph_id": self.graph_id, "node_id": self.node_id,
+            "revision": self.revision, "definition_digest": self.definition_digest,
+            "manifest_digest": self.manifest_digest, "generation_uuid": self.generation_uuid,
+            "skill_node_ids": list(self.skill_node_ids),
+            "reference": self.reference,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class ProfileDescriptor:
     name: str
     hand: str
@@ -39,9 +91,10 @@ class ProfileDescriptor:
     plugins: tuple[str, ...] = ()
     is_orchestrator: bool = False
     compatible_harnesses: tuple[str, ...] = ()
+    graph_version: ProfileGraphVersion | None = None
 
     def to_dict(self) -> dict:
-        return {"name": self.name, "hand": self.hand, "project": self.project,
+        value = {"name": self.name, "hand": self.hand, "project": self.project,
                 "division": self.division, "model": self.model,
                 "description": self.description,
                 "execution": {"fallback_hands": list(self.fallback_hands)},
@@ -51,6 +104,9 @@ class ProfileDescriptor:
                 "oc_app_grants": [], "plugins": list(self.plugins), "toolsets": [],
                 "is_orchestrator": self.is_orchestrator,
                 "compatible_harnesses": list(self.compatible_harnesses)}
+        if self.graph_version is not None:
+            value["graph_version"] = self.graph_version.to_dict()
+        return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,5 +137,6 @@ class ResourceDescriptor:
 
 
 __all__ = [
-    "HandDescriptor", "McpBindingDescriptor", "ProfileDescriptor", "ResourceDescriptor",
+    "HandDescriptor", "McpBindingDescriptor", "ProfileDescriptor", "ProfileGraphVersion",
+    "ResourceDescriptor",
 ]

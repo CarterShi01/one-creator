@@ -89,6 +89,16 @@ source refs；它写入 Root 的 `spec.md`，不复制成新的 WorkItem 对象�
 提交先完整建立全部节点、依赖和 brief，再从 Root 向上游发布 automatic Task；源 Task 最后开放，
 避免 dispatcher 消费半张 DAG。
 
+2026-11-07 候选 managed 接缝：approved allocation 从真实 request-pinned Team 派生可选
+`graph_version`，纳入 Plan digest 与 Kanboard allocation JSON；旧 pin 的材料发布和 execution
+descriptor 读取先复核当前 Team，版本变更报告 `upgrade_required`，不重写旧事实。
+显式升级既有 allocation 必须携带新精确版本与当前 Task CAS revision，或另行 review/commit
+新 Plan。managed execution descriptor `/2` 只新增 allocation digest、Profile typed versions 与
+既有 Resource/Role refs；正文仍归 Project/Memory，不进入 Attempt/Session 表。
+当前 Provider 没有可信 installed graph capability，managed 自动执行在副作用前明确
+`unsupported`；Attempt `/6`、TaskSessionBinding `/4` 不增造已成功冻结/采纳的新版本字段。
+该链路 native Journal/SQL 验证待 parent 跑，不能继承既有 HTTP qualification。
+
 ### 看板、详情与 DAG 读面
 
 - 用户看到两层 Kanban 语义，但底层只有一个 Kanboard authority。上层是“完整任务看板”：每张卡只投影

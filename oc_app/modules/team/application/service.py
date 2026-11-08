@@ -14,6 +14,7 @@ from oc_app.platform.invocation.permissions import require_permission
 
 from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
 from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
+from .graph_authoring import ManagedTeamAuthoring, require_managed
 from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
 
 
@@ -34,6 +35,11 @@ class TeamApplication:
     authorize: Callable[[str], None] | None = None
     expertcompose: ExpertComposeWriter | None = None
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
+    managed_authoring: ManagedTeamAuthoring | None = None
+
+    def __post_init__(self) -> None:
+        if self.managed_authoring is not None and self.expertcompose is not None:
+            raise ValueError("Team managed Graph and ExpertCompose writers are mutually exclusive")
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
         """Typed declaration view for peer modules; never expose Role objects."""
@@ -77,13 +83,17 @@ class TeamApplication:
             if profile is None:
                 unresolved.append(project_type)
                 continue
-            required_roles.append({
+            required: dict[str, object] = {
                 "type": project_type,
                 "role_ref": f"team/{profile.name}",
                 "name": profile.name,
                 "description": profile.description,
                 "skills": list(profile.skills),
-            })
+            }
+            if profile.graph_version is not None:
+                required["graph_version"] = profile.graph_version.to_dict()
+                required["capability_ref"] = profile.graph_version.reference
+            required_roles.append(required)
         return {
             "types": requested,
             "required_roles": required_roles,
@@ -249,7 +259,8 @@ class TeamApplication:
                 if row.get("source") == source]
 
     def decide_draft(self, *, draft_id: str, decision: str,
-                     note: str | None = None) -> dict:
+                     note: str | None = None, reviewed_digest: str = "",
+                     approval_ref: str = "", release_approval_ref: str = "") -> dict:
         actor = self.actor()
         require_permission(actor.permissions, "team.govern")
         self.require_tenant("approve")
@@ -260,6 +271,12 @@ class TeamApplication:
             return {"ok": False, "error": "not_found"}
         if rows[index].get("status") != "pending":
             return {"ok": False, "error": "not_pending"}
+        if self.managed_authoring is not None:
+            return self._decide_managed(rows, index, decision=decision, note=note,
+                reviewed_digest=reviewed_digest, approval_ref=approval_ref,
+                release_approval_ref=release_approval_ref)
+        if reviewed_digest or approval_ref or release_approval_ref:
+            raise ValueError("managed_team_authoring_unavailable")
         if decision == "approve" and not isinstance(yaml.safe_load(rows[index]["body"]), dict):
             raise ValueError("Team draft body must be a YAML mapping")
         expertcompose = rows[index].get("expertcompose")
@@ -292,6 +309,100 @@ class TeamApplication:
         result = (updated.get("decision") or {}).get("result")
         return {"ok": True, "draft_id": draft_id, "result": result,
                 "draft": self._public_draft(updated)}
+
+    def review_draft_graph(self, *, draft_id: str, proposal_id: str) -> dict:
+        """Review a trusted explicit transaction; never translate YAML into commands."""
+        require_permission(self.actor().permissions, "team.govern")
+        self.require_tenant("create")
+        port = require_managed(self.managed_authoring)
+        port.require_actor(self.actor().principal_id)
+        rows = self.drafts.rows()
+        index = next((i for i, row in enumerate(rows) if row["draft_id"] == draft_id), None)
+        if index is None:
+            return {"ok": False, "error": "not_found"}
+        row = rows[index]
+        if row["status"] != "pending":
+            return {"ok": False, "error": "not_pending"}
+        review = port.review(row, proposal_id)
+        row["graph"] = {"review": review, "outbox": "unapproved"}
+        self.drafts.save(rows)
+        return {"ok": True, "draft_id": draft_id, "review": review}
+
+    def _decide_managed(self, rows: list[dict], index: int, *, decision: str,
+                        note: str | None, reviewed_digest: str, approval_ref: str,
+                        release_approval_ref: str) -> dict:
+        row = rows[index]
+        updated = decide_draft(row, decision=decision,
+            decided_by=self.actor().principal_id, at=self.clock(), note=note)
+        if decision == "approve":
+            graph = row.get("graph")
+            if not isinstance(graph, dict) or not isinstance(graph.get("review"), dict):
+                raise ValueError("exact_graph_review_required")
+            port = require_managed(self.managed_authoring)
+            port.require_actor(self.actor().principal_id)
+            port.approve(row, graph["review"],
+                reviewed_digest=reviewed_digest, approval_ref=approval_ref,
+                release_approval_ref=release_approval_ref)
+            updated["graph"] = {**graph, "outbox": "pending",
+                "approved_digest": reviewed_digest, "approval_ref": approval_ref,
+                "release_approval_ref": release_approval_ref}
+            updated["decision"]["result"] = {
+                "approved_digest": reviewed_digest, "outbox": "pending",
+                "next_step": "Dispatch the approved exact Graph outbox; approval is not commit or serving.",
+            }
+        elif "graph" in updated:
+            updated["graph"] = {**updated["graph"], "outbox": "cancelled"}
+        rows[index] = updated
+        # One existing Team SQL CAS persists the decision and pending outbox.
+        self.drafts.save(rows)
+        return {"ok": True, "draft_id": row["draft_id"],
+            "result": updated["decision"]["result"], "draft": self._public_draft(updated)}
+
+    def dispatch_draft_graph(self, *, draft_id: str) -> dict:
+        """Explicit authorized recovery; no background grant or business-command replay."""
+        require_permission(self.actor().permissions, "team.govern")
+        self.require_tenant("approve")
+        port = require_managed(self.managed_authoring)
+        port.require_actor(self.actor().principal_id)
+        rows = self.drafts.rows()
+        row = next((row for row in rows if row["draft_id"] == draft_id), None)
+        if row is None:
+            return {"ok": False, "error": "not_found"}
+        graph = row.get("graph")
+        if (row["status"] != "approved" or not isinstance(graph, dict)
+                or graph.get("outbox") not in {"pending", "committed", "requested"}):
+            raise ValueError("approved_graph_outbox_required")
+        review = graph["review"]
+        if graph["approved_digest"] != review["review_digest"]:
+            raise ValueError("approved_graph_digest_mismatch")
+        if graph["outbox"] == "pending":
+            receipt = port.commit(row, review, approval_ref=graph["approval_ref"])
+            graph.update(commit_receipt=receipt, outbox="committed")
+            self.drafts.save(rows)
+            # Reload the SQL baseline; never reuse the pre-commit list snapshot.
+            rows = self.drafts.rows()
+            row = next(row for row in rows if row["draft_id"] == draft_id)
+            graph = row["graph"]
+        if graph["outbox"] == "committed":
+            receipt = port.request_release(row, review,
+                approval_ref=graph["release_approval_ref"])
+            graph.update(release_receipt=receipt, outbox="requested")
+            self.drafts.save(rows)
+        return self.draft_graph_status(draft_id=draft_id)
+
+    def draft_graph_status(self, *, draft_id: str) -> dict:
+        require_permission(self.actor().permissions, "team.govern")
+        self.require_tenant("read")
+        port = require_managed(self.managed_authoring)
+        port.require_actor(self.actor().principal_id)
+        row = next((row for row in self.drafts.rows() if row["draft_id"] == draft_id), None)
+        if row is None:
+            return {"ok": False, "error": "not_found"}
+        graph = row.get("graph")
+        if not isinstance(graph, dict):
+            raise TypeError("exact_graph_review_required")
+        return {"ok": True, "draft_id": draft_id, "approved": row["status"] == "approved",
+            "outbox": graph["outbox"], "native": port.status(graph["review"])}
 
     def placements(self) -> dict[str, tuple[str, tuple[str, ...]]]:
         return {profile.name: (profile.hand, profile.fallback_hands)

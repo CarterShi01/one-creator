@@ -1,5 +1,6 @@
 import type { CronJobProjection } from "./board.js";
 import type { NotebookIndexEntry } from "./notebook.js";
+import type { TeamGraphVersion } from "./team-tree.js";
 
 /**
  * Ephemeral responses read from OC App authorities and composed by Panel.
@@ -248,6 +249,7 @@ export interface TeamResourceDraftRaw {
 
 export interface TeamRoleRaw {
   name: string;
+  graph_version?: TeamGraphVersion;
   division?: string;
   hand?: string;
   project?: string;

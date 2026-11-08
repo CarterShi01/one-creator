@@ -1,0 +1,419 @@
+"""Real cold Runtime review; native Journal gates live in a separate test module."""
+
+import hashlib
+import json
+import os
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from contexture import Role, Skill, Tool
+from contexture.core.graph.bindings import AppDependencyContract
+from contexture.core.graph.disclosure import ManagedDisclosure
+from contexture.core.graph.errors import GraphError
+from contexture.core.graph.model import InstructionTemplate
+from contexture.core.graph.presentation_format import candidate_process_instruction
+from contexture.core.graph.references import format_reference
+from contexture.server.application import compile_application
+
+from oc_app.bootstrap.application import app
+from oc_app.bootstrap.graph_native import capture_native_bindings
+from oc_app.bootstrap.graph_runtime import (
+    GraphRuntimeConfig,
+    InstructionReview,
+    SeedManifest,
+    bootstrap_graph,
+)
+from oc_app.bootstrap.graph_team import AcceptedTeamCatalog
+from oc_app.bootstrap.presentation import RUNTIME_PRESENTATION
+from oc_app.bootstrap.runtime import OcApplicationRuntime
+from oc_app.bootstrap.runtime_instruction_reviews import (
+    _NAVIGATION,
+    _PINS,
+    _UNRESOLVED,
+    IncompleteRuntimeInstructionReview,
+    review_inventory,
+    reviewed_contracts,
+    reviewed_instructions,
+)
+from oc_app.capabilities.team.declarations import hand_descriptors
+
+PROOF = Path(__file__).resolve().parents[2] / "docs/verification/devbox-runtime-reviews-20261107-agent1"
+COMPLETION_PROOF = Path(__file__).resolve().parents[2] / "docs/verification/devbox-runtime-review-completion-20261107-agent1"
+RESOLVED_REFS = {
+    "team/architect", "team/architect/architecture-review-rubric",
+    "team/security/owasp-asvs-review", "team/social-media",
+}
+NEW_FIXTURE_IDS = {
+    "team/architect/write-adr-from-decision": "review-fixture-added-adr",
+    "team/architect/threat-modeling": "review-fixture-added-threat-model",
+    "team/security/secret-scan": "review-fixture-added-secret-scan",
+}
+NEW_TOOL_FIXTURE_IDS = {
+    "team/ops/govern/review-draft-graph": "review-fixture-authoring-review",
+    "team/ops/govern/dispatch-draft-graph": "review-fixture-authoring-dispatch",
+    "team/ops/govern/draft-graph-status": "review-fixture-authoring-status",
+}
+
+
+def cold_runtime(*, storage_root=None, gateway=None, plan_lease_refresher=None, observed_effects=None):
+    """Actual application/services, an unused explicit path, and test-only IDs.
+
+    The path is configuration only, never created or opened. Native persistence
+    tests separately supply their parent-runner-owned native Storage root.
+    """
+    catalog = AcceptedTeamCatalog(hand_descriptors())
+
+    class ColdRuntime(OcApplicationRuntime):
+        def __init__(self):
+            super().__init__(storage_root=storage_root or str(COMPLETION_PROOF / "never-opened-storage"),
+                             team_catalog=catalog, gateway=gateway,
+                             plan_lease_refresher=plan_lease_refresher)
+
+    with patch.dict(os.environ, {
+        "OC_RUNTIME_PROFILE": "personal",
+        "OC_ACCOUNT_SESSION_SECRET": "runtime-review-test-session-secret-32-bytes",
+        "OC_EXPERTCOMPOSE_URL": "",
+        "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
+    }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")) as sql:
+        compiled = compile_application(replace(app, channels=ColdRuntime))
+    if observed_effects is not None:
+        observed_effects["cold_compile_sql_connect_calls"] = sql.call_count
+    entries = tuple(compiled.index.walk())
+    original = json.loads((PROOF / "authored-inventory.json").read_text())
+    identities = {
+        row["ref"]: f"review-fixture-node-{ordinal}"
+        for ordinal, row in enumerate(original["index"])
+    }
+    identities.update(NEW_FIXTURE_IDS)
+    identities.update(NEW_TOOL_FIXTURE_IDS)
+    manifest = SeedManifest(
+        "runtime", "oc.runtime.semantic-review-fixture", compiled.name,
+        tuple((ref, identities[ref]) for ref, _ in entries),
+        tuple(f"review-fixture-publication-{ordinal}" for ordinal in range(
+            len(compiled.prompts) + len(compiled.resources),
+        )),
+    )
+    return compiled, manifest, catalog
+
+
+def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
+    evidence_calls = 0
+
+    def no_evidence():
+        nonlocal evidence_calls
+        evidence_calls += 1
+        raise AssertionError("No transport callback during cold review")
+
+    with (
+        patch("sqlite3.connect", side_effect=AssertionError("No business SQL")) as sql,
+        patch.object(OcApplicationRuntime, "open", side_effect=AssertionError("No Channels")) as channels,
+        patch("contexture.server.binding.TypeHintBinding.call",
+              side_effect=AssertionError("No native Tool callback")) as native,
+        patch("contexture.server.binding.ExplicitSchemaBinding.call",
+              side_effect=AssertionError("No native proxy callback")) as proxy,
+        patch("contexture.server.managed_journal.FileJournal.open",
+              side_effect=AssertionError("No Journal during review")) as journal,
+        patch("contexture.application.managed.GraphOwner.commit_bootstrap",
+              side_effect=AssertionError("No seed approval during review")) as seed,
+        patch("contexture.application.managed.GraphOwner.commit",
+              side_effect=AssertionError("No graph write during review")) as write,
+    ):
+        bridge = capture_native_bindings(
+            compiled, manifest,
+            artifact_digest="sha256:" + "b" * 64,
+            dependency=AppDependencyContract("runtime-review-test-closure", "1"),
+            evidence=SimpleNamespace(current=no_evidence),
+            compiler_build="runtime-review-test-closure",
+            locale=RUNTIME_PRESENTATION.default_locale,
+            team_catalog=catalog,
+        )
+        result = bootstrap_graph(
+            compiled, dataset="runtime", config=GraphRuntimeConfig("shadow"),
+            manifest=manifest, contracts=replace(bridge.contracts, instruction_reviews=reviews),
+        )
+    if observed_effects is not None:
+        observed_effects.update(
+            review_sql_connect_calls=sql.call_count,
+            channels_open_calls=channels.call_count,
+            native_handler_calls=native.call_count,
+            proxy_handler_calls=proxy.call_count,
+            journal_open_calls=journal.call_count,
+            seed_commit_calls=seed.call_count,
+            graph_commit_calls=write.call_count,
+            transport_evidence_calls=evidence_calls,
+        )
+    return result, bridge
+
+
+class RuntimeInstructionReviewTests(unittest.TestCase):
+    def test_all_144_programs_pinned_and_original_141_bodies_and_ids_unchanged(self):
+        compiled, manifest, _ = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
+        snapshot = json.loads((PROOF / "authored-inventory.json").read_text())
+        self.assertEqual(len(nodes), 144)
+        self.assertEqual(len(inventory.source_digests), 144)
+        self.assertEqual(len(inventory.reviews), 144)
+        self.assertEqual(set(nodes), set(_PINS))
+        self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]}, set(NEW_FIXTURE_IDS))
+        ids = dict(manifest.node_ids)
+        for ordinal, row in enumerate(snapshot["index"]):
+            self.assertEqual(ids[row["ref"]], f"review-fixture-node-{ordinal}")
+        for ref, identity in NEW_TOOL_FIXTURE_IDS.items():
+            self.assertIsInstance(dict(compiled.index.walk())[ref], Tool)
+            self.assertEqual(ids[ref], identity)
+        for row in snapshot["programs"]:
+            source = nodes[row["ref"]].instructions
+            self.assertEqual(source, row["instructions"])
+            self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), _PINS[row["ref"]])
+            self.assertEqual(inventory.source_digests[row["ref"]], "sha256:" + row["source_sha256"])
+        self.assertEqual(inventory.gaps, ())
+        self.assertEqual(
+            set(inventory.reviews),
+            {identity for ref, identity in manifest.node_ids if ref in nodes},
+        )
+
+    def test_real_cold_shadow_preserves_source_uses_and_has_zero_pending_inventory(self):
+        compiled, manifest, catalog = cold_runtime()
+        original = compiled.catalog(view="application", detail="definition").snapshot().as_json()
+        inventory = review_inventory(compiled, manifest)
+        effects = {}
+        result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews, observed_effects=effects)
+        self.assertTrue(effects)
+        self.assertTrue(all(count == 0 for count in effects.values()))
+        identities = dict(manifest.node_ids)
+        self.assertEqual(result.pending_instruction_reviews, ())
+        self.assertEqual(len(result.lowered.literal_inventory), 144)
+        self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
+        self.assertEqual(len(result.plan.definition.nodes), 480)
+        self.assertEqual(len(bridge.execution), 336)
+        self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
+        self.assertEqual(bridge.contracts.locale, "zh-CN")
+        for ref, node in compiled.index.walk():
+            lowered = result.plan.definition.nodes[identities[ref]]
+            self.assertEqual(lowered.uses, tuple(identities[target] for target in node.uses))
+            if identities[ref] in inventory.reviews:
+                self.assertEqual(lowered.instruction_template, inventory.reviews[identities[ref]].template)
+        self.assertEqual(
+            compiled.catalog(view="application", detail="definition").snapshot().as_json(), original,
+        )
+        self.assertFalse(bridge.channels.active)
+        self.assertEqual(bridge.channels.borrowers, 0)
+        self.assertFalse(compiled.index.channels.services.storage_runtime.relational.path.exists())
+        self.assertFalse((COMPLETION_PROOF / "never-opened-storage").exists())
+
+    def test_owned_completion_and_exact_content_writer_reuse_without_copy_or_new_tool(self):
+        compiled, manifest, catalog = cold_runtime()
+        nodes = dict(compiled.index.walk())
+        original = json.loads((PROOF / "authored-inventory.json").read_text())
+        for row in original["programs"]:
+            expected = ("team/content-writer/creative",) if row["ref"] == "team/social-media" else tuple(row["uses"])
+            self.assertEqual(tuple(nodes[row["ref"]].uses), expected)
+        architect = nodes["team/architect"]
+        security = nodes["team/security"]
+        social = nodes["team/social-media"]
+        assert isinstance(architect, Role) and isinstance(security, Role) and isinstance(social, Role)
+        self.assertTrue({"write-adr-from-decision", "threat-modeling"} <= {node.name for node in architect.skills})
+        self.assertIn("secret-scan", {node.name for node in security.skills})
+        self.assertEqual(tuple(social.skills), ())
+        self.assertEqual(tuple(social.uses), ("team/content-writer/creative",))
+        for ref in NEW_FIXTURE_IDS:
+            node = nodes[ref]
+            assert isinstance(node, Skill)
+            self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
+        inventory = review_inventory(compiled, manifest)
+        result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
+        self.assertEqual(len(bridge.execution), 336)
+        self.assertEqual(result.pending_instruction_reviews, ())
+        scan = nodes["team/security/secret-scan"]
+        assert isinstance(scan, Skill)
+        self.assertIn('gitleaks detect --source "<confirmed Git repository>" --redact', scan.instructions)
+        self.assertIn("does not run a scan or approve", scan.instructions)
+        self.assertIn("not a Tool", scan.instructions)
+        adr = nodes["team/architect/write-adr-from-decision"]
+        assert isinstance(adr, Skill)
+        self.assertIn("preserve the previously accepted body", adr.instructions)
+        self.assertIn("fresh human approval", adr.instructions)
+
+    def test_reviewed_ownership_and_uses_drift_requires_fresh_review(self):
+        compiled, manifest, _ = cold_runtime()
+        social = dict(compiled.index.walk())["team/social-media"]
+        social.uses = ("team/designer/creative",)
+        with self.assertRaisesRegex(ValueError, "ownership/uses changed"):
+            review_inventory(compiled, manifest)
+
+    def test_only_reviewed_navigation_spans_convert_and_original_text_reconstructs(self):
+        compiled, manifest, _ = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        identities = dict(manifest.node_ids)
+        converted = 0
+        for ref, node in compiled.index.walk():
+            if identities[ref] not in inventory.reviews:
+                continue
+            assert isinstance(node, (Role, Skill))
+            parts = inventory.reviews[identities[ref]].template.as_json()["parts"]
+            assert isinstance(parts, list)
+            expected = sorted(
+                (node.instructions.index(context) + context.index(literal), literal, identities[target])
+                for context, literal, target in _NAVIGATION.get(ref, ())
+            )
+            targets = [part["target_id"] for part in parts if part["kind"] == "NodeRef"]
+            self.assertEqual(targets, [target for _, _, target in expected])
+            literals = iter(literal for _, literal, _ in expected)
+            rebuilt = "".join(
+                part["text"] if part["kind"] == "Text" else next(literals)
+                for part in parts
+            )
+            self.assertEqual(rebuilt, node.instructions)
+            self.assertTrue(set(targets) <= set(identities.values()))
+            converted += len(targets)
+        self.assertEqual(converted, 172)
+
+    def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
+        compiled, manifest, _ = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        ids = dict(manifest.node_ids)
+
+        def text(ref):
+            parts = inventory.reviews[ids[ref]].template.as_json()["parts"]
+            assert isinstance(parts, list)
+            return "".join(
+                part["text"] for part in parts
+                if part["kind"] == "Text"
+            )
+
+        for literal in (
+            "/project", "/work", "project://index", "~/.local/bin/oc project inspect",
+            "~/.local/bin/oc project apply", ".oc/project.json", "AGENTS.md",
+            "required_roles[].role_ref", "contexture_open",
+        ):
+            self.assertIn(literal, text("oc/project"))
+        for literal in ("/do", "contexture_inspect", "root_key", "brief.md"):
+            self.assertIn(literal, text("oc/do"))
+        for literal in ("choose-engine", "writing-plans", "CC", "Codex"):
+            self.assertIn(literal, text("team/dev"))
+        for literal in ("$slides", "$doc", "$pdf", "$spreadsheet", "AppleScript/iwork-mcp"):
+            self.assertIn(literal, text("team/office-docs-codex"))
+        self.assertIn("ticnote-api", text("team/personal-assistant"))
+        self.assertIn("team://surface/{project}", text("team/cto"))
+        self.assertIn("notebook://", text("notebook"))
+        self.assertEqual(
+            [(prompt.name, prompt.opens) for prompt in compiled.prompts],
+            [(name, "oc/" + name) for name in
+             ("do", "next", "ask", "result", "learn", "adopt", "oc", "work", "project", "team")],
+        )
+        self.assertEqual(
+            [(resource.uri, resource.opens) for resource in compiled.resources],
+            [("project://index", "project/list-projects"), ("resident://manifest", "resident/manifest")],
+        )
+
+    def test_all_144_templates_render_exact_refs_and_formal_processes_without_execution(self):
+        compiled, manifest, catalog = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        result, _ = cold_shadow(compiled, manifest, catalog, inventory.reviews)
+        generation = "00000000-0000-4000-8000-000000000001"
+        disclosure = ManagedDisclosure(
+            plan=result.plan, generation_uuid=generation,
+            authorized_ids=frozenset(dict(manifest.node_ids).values()),
+            current_view_evidence="1", audience="person",
+        )
+        for identity, review in inventory.reviews.items():
+            parts = review.template.as_json()["parts"]
+            assert isinstance(parts, list)
+            expected = "".join(
+                part["text"] if part["kind"] == "Text" else
+                "'" + format_reference(manifest.graph_id, generation, part["target_id"]) + "'"
+                for part in parts
+            )
+            opened = disclosure.open(format_reference(manifest.graph_id, generation, identity))
+            if result.plan.definition.nodes[identity].kind == "role":
+                process = result.plan.processes[identity]
+                if process.pre_process is not None:
+                    target = format_reference(manifest.graph_id, generation, process.pre_process)
+                    self.assertEqual(opened["pre_process"], target)
+                    expected = candidate_process_instruction("PreProcess", target) + "\n\n" + expected
+                if process.post_process is not None:
+                    target = format_reference(manifest.graph_id, generation, process.post_process)
+                    self.assertEqual(opened["post_process"], target)
+                    expected += "\n\n" + candidate_process_instruction("PostProcess", target)
+            self.assertEqual(opened["instructions"], expected)
+        self.assertEqual(result.pending_instruction_reviews, ())
+
+    def test_full_opt_in_uses_existing_contracts_and_refuses_new_gaps_or_parallel_authority(self):
+        compiled, manifest, catalog = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        _, bridge = cold_shadow(compiled, manifest, catalog, {})
+        complete = reviewed_contracts(compiled, manifest, bridge.contracts)
+        self.assertEqual(complete.instruction_reviews, inventory.reviews)
+        self.assertEqual(reviewed_instructions(compiled, manifest), inventory.reviews)
+        with (
+            patch.dict(_UNRESOLVED, {"oc/do": (("planning/context", "Explicit unresolved test evidence"),)}),
+            self.assertRaises(IncompleteRuntimeInstructionReview) as failure,
+        ):
+            reviewed_instructions(compiled, manifest)
+        self.assertEqual(failure.exception.gaps[0].program_ref, "oc/do")
+        with self.assertRaisesRegex(ValueError, "one explicit"):
+            reviewed_contracts(
+                compiled, manifest, replace(bridge.contracts, instruction_reviews=inventory.reviews),
+            )
+        self.assertRaises(TypeError, reviewed_contracts, compiled, manifest, None)
+
+    def test_source_drift_partial_review_new_program_and_unknown_target_refuse(self):
+        compiled, manifest, _ = cold_runtime()
+        nodes = dict(compiled.index.walk())
+        node = nodes["oc/do"]
+        assert isinstance(node, Skill)
+        node.instructions += "\nnew unreviewed/target"
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            review_inventory(compiled, manifest)
+        compiled, manifest, _ = cold_runtime()
+        with patch.dict(_PINS, {"oc/do": "0" * 64}), self.assertRaisesRegex(ValueError, "source changed"):
+            review_inventory(compiled, manifest)
+        with (
+            patch.dict("oc_app.bootstrap.runtime_instruction_reviews._PINS",
+                       {key: value for key, value in _PINS.items() if key != "oc/do"}, clear=True),
+            self.assertRaisesRegex(ValueError, "inventory changed"),
+        ):
+            review_inventory(compiled, manifest)
+        with (
+            patch.dict(_NAVIGATION, {"oc/do": (("`work/planning/plan-work`",
+                                               "work/planning/plan-work", "unknown/exact-ref"),)}),
+            self.assertRaisesRegex(ValueError, "exact seed target"),
+        ):
+            review_inventory(compiled, manifest)
+        with self.assertRaisesRegex(ValueError, "exactly cover"):
+            review_inventory(compiled, replace(manifest, node_ids=manifest.node_ids[:-1]))
+        with patch.dict(_PINS, {"new-program": "0" * 64}), self.assertRaisesRegex(ValueError, "inventory changed"):
+            review_inventory(compiled, manifest)
+
+    def test_downstream_dangling_noderef_and_stale_attestation_never_fall_back(self):
+        compiled, manifest, catalog = cold_runtime()
+        inventory = review_inventory(compiled, manifest)
+        ids = dict(manifest.node_ids)
+        review = inventory.reviews[ids["oc/do"]]
+        dangling = InstructionReview(review.source_digest, InstructionTemplate.from_json({
+            "parts": [{"kind": "NodeRef", "target_id": "missing-id"}],
+        }))
+        with self.assertRaises(GraphError):
+            cold_shadow(compiled, manifest, catalog, {**inventory.reviews, ids["oc/do"]: dangling})
+        node = dict(compiled.index.walk())["oc/do"]
+        assert isinstance(node, Skill)
+        node.instructions += "\nChanged after review"
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            cold_shadow(compiled, manifest, catalog, inventory.reviews)
+
+    def test_static_default_does_not_review_or_infer_acceptance(self):
+        compiled, _, _ = cold_runtime()
+        with patch("oc_app.bootstrap.runtime_instruction_reviews.review_inventory",
+                   side_effect=AssertionError("Static must not review")):
+            result = bootstrap_graph(compiled, dataset="runtime")
+        self.assertEqual(result.mode, "static")
+        self.assertIsNone(result.lowered)
+        self.assertIsNone(result.plan)
+
+
+if __name__ == "__main__":
+    unittest.main()

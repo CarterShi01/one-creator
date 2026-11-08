@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 import uuid
@@ -23,6 +24,11 @@ from ..domain import (
     canonical_digest,
 )
 from .ports import ReconciliationRepository
+from .versions import (
+    VERSION_FIELD,
+    ReconciliationTargetVersion,
+    ReconciliationVersionSource,
+)
 
 
 def _now() -> str:
@@ -69,6 +75,8 @@ class ReconciliationApplication:
     team_api: Any
     schedule_api: Any
     clock: Callable[[], str] = _now
+    target_versions: ReconciliationVersionSource | None = None
+    managed_targets: bool = False
 
     def overview(self, agent_ref: str = "", limit: int = 100) -> dict:
         owner = self.actor_ref()
@@ -215,7 +223,7 @@ class ReconciliationApplication:
         if current.plan_digest != str(plan_digest):
             raise ValueError("decision does not match the current exact plan digest")
         if decision not in current.allowed_decisions and not (
-            current.state == "failed_retriable" and decision == "approve_exact"
+            current.state in {"failed_retriable", "applying"} and decision == "approve_exact"
         ):
             raise ValueError("decision is not allowed for this run")
         if decision == "request_changes":
@@ -249,6 +257,22 @@ class ReconciliationApplication:
             return self._run_view(aborted, include_plan=True)
 
         plan = self.repository.plan(current.run_ref, str(plan_digest))
+        if decision == "approve_exact":
+            operations = [operation for operation in plan.operations if operation.action != "skip_evidence"]
+            versions = [operation.payload.get(VERSION_FIELD) for operation in operations]
+            if versions and (self.managed_targets or self.target_versions is not None
+                             or any(value is not None for value in versions)):
+                if self.target_versions is None:
+                    raise RuntimeError("managed_reconciliation_versions_unavailable")
+                if versions[0] is None or any(value != versions[0] for value in versions):
+                    raise ValueError("managed reconciliation requires one frozen exact target version")
+                pinned = ReconciliationTargetVersion.model_validate(versions[0])
+                async with self.target_versions.hold(current.target_policy, pinned):
+                    return await self._decide_verified(current, plan, decision)
+        return await self._decide_verified(current, plan, decision)
+
+    async def _decide_verified(self, current: ReconcileRun, plan: ReconcilePlan, decision: str) -> dict:
+        owner = current.owner_ref
         receipts = list(current.receipts)
         applying = current
         if decision == "approve_exact":
@@ -260,6 +284,8 @@ class ReconciliationApplication:
             try:
                 for operation in plan.operations:
                     prior = self.repository.receipt(current.run_ref, operation.operation_id)
+                    if prior and prior.get("plan_digest") != plan.plan_digest:
+                        raise RuntimeError("operation receipt belongs to another plan")
                     if prior and prior.get("outcome") == "ok":
                         if not any(row.get("operation_id") == operation.operation_id for row in receipts):
                             receipts.append(prior)
@@ -275,7 +301,7 @@ class ReconciliationApplication:
                     )
                     if prior.get("plan_digest") != plan.plan_digest:
                         raise RuntimeError("operation receipt belongs to another plan")
-                    result = await self._dispatch(current, operation)
+                    result = await self._dispatch(current, operation, recovering=not _created)
                     receipt = {**started, "outcome": "ok", "result": result}
                     self.repository.complete_operation(
                         current.run_ref, operation.operation_id, receipt, at=self.clock(),
@@ -307,7 +333,7 @@ class ReconciliationApplication:
 
     async def resume(self, run_ref: str, plan_digest: str) -> dict:
         current = self.repository.run(str(run_ref), self.actor_ref())
-        if current.state != "failed_retriable":
+        if current.state not in {"failed_retriable", "applying"}:
             return self._run_view(current, include_plan=True)
         return await self.decide(
             run_ref=run_ref, plan_digest=plan_digest, decision="approve_exact",
@@ -526,6 +552,8 @@ class ReconciliationApplication:
         if selector.upload_ref != f"upload://{digest}":
             raise ValueError("upload content does not match its source ref")
         source_ref = selector.upload_ref
+        if source_ref is None:
+            raise ValueError("upload source ref is required")
         checkpoint = self.repository.coverage(owner, source_ref)
         committed = set(checkpoint.committed_item_refs if checkpoint else ())
         evidence = []
@@ -572,8 +600,12 @@ class ReconciliationApplication:
                 message = node.get("message") if isinstance(node, dict) else None
                 if not isinstance(message, dict):
                     continue
-                author = message.get("author") if isinstance(message.get("author"), dict) else {}
-                payload = message.get("content") if isinstance(message.get("content"), dict) else {}
+                author = message.get("author")
+                if not isinstance(author, dict):
+                    author = {}
+                payload = message.get("content")
+                if not isinstance(payload, dict):
+                    payload = {}
                 parts = payload.get("parts")
                 text_parts = []
                 if isinstance(parts, list):
@@ -715,7 +747,19 @@ class ReconciliationApplication:
                 "reason": "没有新证据或尚未选择结构化落点",
             })
         normalized = []
+        pinned = None
+        has_owner_operations = any(operation["action"] != "skip_evidence" for operation in operations)
+        if self.managed_targets and self.target_versions is None and has_owner_operations:
+            raise RuntimeError("managed_reconciliation_versions_unavailable")
+        if self.target_versions is not None and has_owner_operations:
+            captured = self.target_versions.capture(target)
+            if not isinstance(captured, ReconciliationTargetVersion):
+                raise TypeError("trusted Reconciliation target-version capture required")
+            pinned = ReconciliationTargetVersion.model_validate(
+                captured.model_dump(mode="json")).model_dump(mode="json")
         for operation in operations:
+            if pinned is not None and operation["action"] != "skip_evidence":
+                operation["payload"] = {**operation["payload"], VERSION_FIELD: pinned}
             normalized.append(ReconcileOperation.model_validate({
                 **operation,
                 # Stable across equivalent runs, not just retries of one run.
@@ -769,7 +813,8 @@ class ReconciliationApplication:
         ))
         return "\n".join(lines)
 
-    async def _dispatch(self, run: ReconcileRun, operation: ReconcileOperation) -> dict:
+    async def _dispatch(self, run: ReconcileRun, operation: ReconcileOperation, *,
+                        recovering: bool = False) -> dict:
         if operation.action == "skip_evidence":
             return {"skipped": True, **operation.payload}
         if operation.action == "write_project_context":
@@ -788,7 +833,7 @@ class ReconciliationApplication:
             result = self.project_api.write_resource(subject_ref, ref=ref, body=body)
             return {"ref": ref, "result": result}
         if operation.action == "create_team_draft":
-            payload = dict(operation.payload)
+            payload = {key: value for key, value in operation.payload.items() if key != VERSION_FIELD}
             payload.setdefault("kind", "reconciliation-candidate")
             payload.setdefault("title", "Agent context candidate")
             payload.setdefault("reason", operation.reason)
@@ -800,10 +845,10 @@ class ReconciliationApplication:
             payload["idempotency_key"] = operation.operation_id
             return self.team_api.submit_draft(**payload)
         if operation.action == "create_schedule":
-            existing = await self._existing_schedule(operation.operation_id)
+            existing = await self._existing_schedule(operation.operation_id, required=recovering)
             if existing is not None:
                 return {"ok": True, "job": existing, "deduped": True}
-            payload = dict(operation.payload)
+            payload = {key: value for key, value in operation.payload.items() if key != VERSION_FIELD}
             label = str(payload.get("name") or "OC reconciliation schedule")
             payload["name"] = f"{label[:72]} [OC:{operation.operation_id}]"
             result = await self.schedule_api.create_schedule(**payload)
@@ -812,13 +857,18 @@ class ReconciliationApplication:
             return result
         raise ValueError(f"unsupported reconciliation operation: {operation.action}")
 
-    async def _existing_schedule(self, marker: str) -> dict | None:
+    async def _existing_schedule(self, marker: str, *, required: bool = False) -> dict | None:
         listing = getattr(self.schedule_api, "list_schedules", None)
         if not callable(listing):
+            if required:
+                raise RuntimeError("owner_receipt_unknown: Schedule recovery lookup is unavailable")
             return None
-        result = await listing()
+        pending = listing()
+        if not inspect.isawaitable(pending):
+            raise TypeError("Schedule recovery lookup must be asynchronous")
+        result = await pending
         if not isinstance(result, dict) or result.get("ok") is not True:
-            return None
+            raise RuntimeError("owner_receipt_unknown: Schedule recovery lookup failed")
         token = f"[OC:{marker}]"
         for row in result.get("jobs") or []:
             if isinstance(row, dict) and token in str(row.get("name") or "") and row.get("id"):

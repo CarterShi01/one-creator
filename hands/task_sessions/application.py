@@ -9,18 +9,31 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-
-from oc_app.platform.invocation.permissions import require_permission
-from typing import Protocol
+from typing import Literal, Protocol
 
 from hands.control.domain import (
-    RuntimeCreateIntent, RuntimeSessionQuery, RuntimeSessionUsageView, RuntimeSessionView,
+    RuntimeCreateIntent,
+    RuntimeSessionQuery,
+    RuntimeSessionUsageView,
+    RuntimeSessionView,
+    runtime_mapping,
 )
 from oc_app.modules.work.api import WorkAPI
+from oc_app.platform.invocation.permissions import require_permission
 
 from .domain import TaskSessionBinding
 from .policies import activation_receipt, task_collaboration_message
 from .repository import TaskSessionRepository
+from .version_admission import (
+    VerifiedWorkerCapability,
+    WorkerCapabilitySource,
+    WorkerSelection,
+    admitted_execution,
+    freeze_admission,
+    frozen_worker,
+    is_managed_execution,
+    require_supported_execution,
+)
 
 
 def _now() -> str:
@@ -43,6 +56,8 @@ class SessionProvider(Protocol):
     def get_session(self, ref: str) -> RuntimeSessionView: ...
     def set_session_archived(self, ref: str, archived: bool) -> RuntimeSessionView: ...
     def get_session_usage(self, ref: str) -> RuntimeSessionUsageView: ...
+    def list_sessions(self, query: RuntimeSessionQuery
+                      ) -> tuple[list[RuntimeSessionView], str | None]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +79,7 @@ class TaskSessionApplication:
     host_resolver: Callable[[str], str] | None = None
     session_owner: Callable[[TaskSessionActor, RuntimeSessionView], bool] | None = None
     access_authorize: Callable[[str, str], None] | None = None
+    execution_support: WorkerCapabilitySource | None = None
 
     _create_lock = threading.Lock()
 
@@ -114,12 +130,19 @@ class TaskSessionApplication:
         self._authorize(binding.project, "execute")
         if binding.origin != "automation" or binding.released_at is not None:
             raise PermissionError("only an active automatic Session can be continued")
+        self.require_execution(
+            (binding.collaboration_policy or {}).get("execution") or {},
+        )
+        execution = self.work.task_execution(binding.project, binding.task_id)
+        self.require_execution(execution)
         if not callable(getattr(self.provider, "ensure_message", None)):
             raise RuntimeError("Omnigent Hands provider lacks recoverable message control")
-        state = self.provider.ensure_message(
-            binding.provider_session_ref, str(message), str(delivery_key),
-            reconcile_unmarked=True,
-        )
+        with self.binding_execution(binding, execution) as capability:
+            self.check_worker_session(capability, binding.provider_session_ref)
+            state = self.provider.ensure_message(
+                binding.provider_session_ref, str(message), str(delivery_key),
+                reconcile_unmarked=True,
+            )
         if state not in {"posted", "pending", "responded", "failed"}:
             raise RuntimeError("Omnigent message delivery returned an invalid state")
         return {
@@ -149,11 +172,14 @@ class TaskSessionApplication:
         }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         candidates = [("continuation", str(key)) for key in continuation_keys]
         candidates.append(("initial", initial_key))
-        states = (
-            reader_many(binding.provider_session_ref, tuple(key for _, key in candidates))
-            if callable(reader_many)
-            else {key: reader(binding.provider_session_ref, key) for _, key in candidates}
-        )
+        if callable(reader_many):
+            states = reader_many(binding.provider_session_ref, tuple(key for _, key in candidates))
+        elif callable(reader):
+            states = {key: reader(binding.provider_session_ref, key) for _, key in candidates}
+        else:
+            raise RuntimeError("Omnigent Hands provider lacks delivery-state reads")
+        if not isinstance(states, dict):
+            raise TypeError("Omnigent delivery-state response must be a mapping")
         for kind, key in candidates:
             state = states.get(key)
             if state not in {"absent", "pending", "responded", "failed"}:
@@ -178,18 +204,33 @@ class TaskSessionApplication:
         self._authorize(binding.project, "execute")
         if binding.released_at is not None:
             raise RuntimeError("a released Task Session cannot enter collaboration")
-        if binding.collaboration_state == "active" or (
-            binding.collaboration_state == "legacy_unknown" and binding.origin == "automation"
-        ):
-            return {"deduped": True, "binding": binding.model_dump(mode="json")}
-        task = self.work.get_task(binding.project, binding.task_id)
-        if task.get("status") in {"done", "archived"}:
-            raise ValueError("a terminal Task cannot activate a Session")
-        execution = self.work.task_execution(binding.project, binding.task_id)
-        prepared = self.work.prepare_context(binding.project, binding.task_id)
-        receipt = activation_receipt(
-            task=task, context=prepared, execution=execution, automatic=False,
+        self.require_execution(
+            (binding.collaboration_policy or {}).get("execution") or {},
         )
+        execution = self.work.task_execution(binding.project, binding.task_id)
+        self.require_execution(execution)
+        with self.binding_execution(binding, execution) as capability:
+            self.check_worker_session(capability, binding.provider_session_ref)
+            if binding.collaboration_state == "active" or (
+                binding.collaboration_state == "legacy_unknown" and binding.origin == "automation"
+            ):
+                return {"deduped": True, "binding": binding.model_dump(mode="json")}
+            task = self.work.get_task(binding.project, binding.task_id)
+            if task.get("status") in {"done", "archived"}:
+                raise ValueError("a terminal Task cannot activate a Session")
+            return self._activate_verified(binding, task, execution, capability, expected_revision)
+
+    def _activate_verified(self, binding: TaskSessionBinding, task: dict, execution: dict,
+                           capability: VerifiedWorkerCapability | None,
+                           expected_revision: int | None) -> dict:
+        prepared = self.work.prepare_context(binding.project, binding.task_id)
+        receipt = freeze_admission(activation_receipt(
+            task=task, context=prepared, execution=execution, automatic=False,
+        ), execution, capability)
+        previous = (binding.collaboration_policy or {}).get("worker_admission")
+        if capability is not None and previous is not None:
+            receipt["worker_admission"] = dict(previous)
+            receipt["activation_worker_admission"] = capability.to_dict()
         message = task_collaboration_message(
             task, context_ref=str(prepared.get("context_ref") or ""),
             execution=execution, automatic=False,
@@ -241,10 +282,25 @@ class TaskSessionApplication:
                idempotency_key: str) -> dict:
         slug = self._authorize(project, "execute")
         task = self.work.get_task(slug, task_id)
+        allocation = task.get("allocation")
+        if allocation is not None and not isinstance(allocation, dict):
+            raise TypeError("Task allocation must be a mapping")
+        assignments = (allocation or {}).get("assignments", [])
+        if not isinstance(assignments, list):
+            raise TypeError("Task assignments must be a list")
+        managed = any(isinstance(row, dict) and "graph_version" in row for row in assignments)
+        execution = self.work.task_execution(slug, str(task["id"])) if managed else {}
+        self.require_execution(execution)
         key = self._key(idempotency_key)
         existing = self.repository.by_key(slug, str(task["id"]), key)
         if existing is not None:
-            return {"deduped": True, "binding": existing.model_dump(mode="json")}
+            self.require_execution(
+                (existing.collaboration_policy or {}).get("execution") or {},
+            )
+            if is_managed_execution(execution) and provider_session_ref != existing.provider_session_ref:
+                raise RuntimeError("idempotency_conflict: requested managed Session differs")
+            with self.binding_execution(existing, execution):
+                return {"deduped": True, "binding": existing.model_dump(mode="json")}
         if not all(callable(getattr(self.provider, operation, None)) for operation in (
             "find_session_by_intent", "create_session", "get_session",
             "get_session_usage",
@@ -256,11 +312,14 @@ class TaskSessionApplication:
             raise RuntimeError("Session already has an active Task binding")
         if not self._owns_unbound_session(self.actor(), live):
             raise PermissionError("Session is not owned by the current principal")
-        binding = self._binding(
-            slug, task, live, key, agent_ref=live.agent_ref,
-            origin="manual_attached",
-        )
-        self.repository.put(binding)
+        with self.execution_boundary(execution, live.agent_ref or "", live.host_ref) as capability:
+            self.check_worker_identity(capability, live)
+            policy = freeze_admission({}, execution, capability) if capability is not None else None
+            binding = self._binding(
+                slug, task, live, key, agent_ref=live.agent_ref,
+                origin="manual_attached", collaboration_policy=policy, active=False,
+            )
+            self.repository.put(binding)
         return {"deduped": False, "binding": binding.model_dump(mode="json"),
                 "session": live.as_dict()}
 
@@ -270,23 +329,51 @@ class TaskSessionApplication:
         workspace: str | None = None, initial_message: str | None = None,
         model_override: str | None = None, reasoning_effort: str | None = None,
         dispatch_initial: bool = True,
-        origin: str = "manual_created", runner_ref: str | None = None,
+        origin: Literal["manual_created", "manual_attached", "automation", "legacy_unknown"] = "manual_created",
+        runner_ref: str | None = None,
         runner_revision: int | None = None, attempt_ref: str | None = None,
     ) -> dict:
         slug = self._authorize(project, "execute")
         task = self.work.get_task(slug, task_id)
         if task.get("status") in {"done", "archived"}:
             raise ValueError("a terminal Task cannot start a new Session")
+        execution = self.work.task_execution(slug, str(task["id"]))
+        self.require_execution(execution)
         key = self._key(idempotency_key)
         existing = self.repository.by_key(slug, str(task["id"]), key)
         if existing is not None:
-            return {"deduped": True, "binding": existing.model_dump(mode="json")}
+            self.require_execution(
+                (existing.collaboration_policy or {}).get("execution") or {},
+            )
+            if is_managed_execution(execution):
+                worker = frozen_worker(existing.collaboration_policy)
+                if (provider_agent_ref is not None
+                        and self._agent_ref(provider_agent_ref) != worker.agent_ref):
+                    raise RuntimeError("idempotency_conflict: requested managed worker differs")
+                if provider_host_ref is not None and provider_host_ref != worker.host_ref:
+                    raise RuntimeError("idempotency_conflict: requested managed Host differs")
+            with self.binding_execution(existing, execution):
+                return {"deduped": True, "binding": existing.model_dump(mode="json")}
 
         agent_ref = self._agent_ref(provider_agent_ref)
         host_ref = str(provider_host_ref or "").strip() or None
         if (host_ref is None) != (workspace is None):
             raise ValueError("provider_host_ref and workspace must be supplied together")
-        execution = self.work.task_execution(slug, str(task["id"]))
+        with self.execution_boundary(execution, agent_ref, host_ref) as capability:
+            return self._start_verified(
+                slug, task, key, execution, agent_ref, host_ref, workspace,
+                initial_message, model_override, reasoning_effort, dispatch_initial,
+                origin, runner_ref, runner_revision, attempt_ref, capability,
+            )
+
+    def _start_verified(
+        self, slug: str, task: dict, key: str, execution: dict, agent_ref: str,
+        host_ref: str | None, workspace: str | None, initial_message: str | None,
+        model_override: str | None, reasoning_effort: str | None, dispatch_initial: bool,
+        origin: Literal["manual_created", "manual_attached", "automation", "legacy_unknown"],
+        runner_ref: str | None, runner_revision: int | None,
+        attempt_ref: str | None, capability: VerifiedWorkerCapability | None,
+    ) -> dict:
         prepared_context = self.work.prepare_context(slug, str(task["id"]))
         message = (task_collaboration_message(
             task,
@@ -303,6 +390,8 @@ class TaskSessionApplication:
                 automatic=origin == "automation",
             ) if dispatch_initial else None
         )
+        if capability is not None:
+            policy_receipt = freeze_admission(policy_receipt or {}, execution, capability)
         intent = RuntimeCreateIntent(
             provider_agent_ref=agent_ref, executor_kind=agent_ref,
             title=str(task.get("title") or "Task")[:200],
@@ -338,11 +427,14 @@ class TaskSessionApplication:
         with self._create_lock:
             existing = self.repository.by_key(slug, str(task["id"]), key)
             if existing is not None:
+                with self.binding_execution(existing, execution):
+                    pass
                 return {"deduped": True, "binding": existing.model_dump(mode="json")}
             live = self.provider.find_session_by_intent(digest)
             recovered = live is not None
             if live is None:
                 live = self.provider.create_session(intent, digest)
+            self.check_worker_identity(capability, live)
             if message:
                 # Session identity and first-turn delivery are two upstream
                 # writes. Reconcile a stable delivery marker before publishing
@@ -352,6 +444,7 @@ class TaskSessionApplication:
                 slug, task, live, key, agent_ref=agent_ref, origin=origin,
                 runner_ref=runner_ref, runner_revision=runner_revision,
                 collaboration_policy=policy_receipt,
+                active=dispatch_initial,
             )
             try:
                 self.repository.put(binding)
@@ -378,8 +471,7 @@ class TaskSessionApplication:
             if self.workspace_resolver is None or self.host_resolver is None:
                 raise RuntimeError("Project workspace routing is unavailable")
             selected = self.workspace_resolver(project)
-            value = (selected.model_dump(mode="json")
-                     if callable(getattr(selected, "model_dump", None)) else dict(selected))
+            value = runtime_mapping(selected)
             machine_ref = str(value.get("machine_ref") or "")
             workspace = str(value.get("workspace") or "")
             provider_host_ref = self.host_resolver(machine_ref)
@@ -423,6 +515,41 @@ class TaskSessionApplication:
 
         return bool(self.session_owner and self.session_owner(actor, session))
 
+    def require_execution(self, execution: dict) -> None:
+        require_supported_execution(execution, source=self.execution_support)
+
+    def execution_boundary(self, execution: dict, agent_ref: str, host_ref: str | None,
+                           *, prior: dict | None = None):
+        worker = None
+        if is_managed_execution(execution):
+            if not host_ref:
+                raise RuntimeError("unsupported: managed worker Host identity required")
+            worker = WorkerSelection(self.provider.name, self._agent_ref(agent_ref), host_ref)
+        return admitted_execution(execution, source=self.execution_support,
+                                  worker=worker, prior=prior)
+
+    def binding_execution(self, binding: TaskSessionBinding, execution: dict):
+        policy = binding.collaboration_policy
+        worker = (frozen_worker(policy) if is_managed_execution(execution)
+                  or (policy is not None and "worker_admission" in policy) else None)
+        return admitted_execution(execution, source=self.execution_support, worker=worker,
+                                  prior=policy if worker is not None else None)
+
+    @staticmethod
+    def check_worker_identity(capability: VerifiedWorkerCapability | None,
+                              session: RuntimeSessionView) -> None:
+        if capability is not None and (
+            session.provider, session.agent_ref, session.host_ref,
+        ) != (
+            capability.worker.provider, capability.worker.agent_ref, capability.worker.host_ref,
+        ):
+            raise RuntimeError("unsupported: Provider Session differs from admitted worker")
+
+    def check_worker_session(self, capability: VerifiedWorkerCapability | None,
+                             session_ref: str) -> None:
+        if capability is not None:
+            self.check_worker_identity(capability, self.provider.get_session(session_ref))
+
     @staticmethod
     def _key(value: str) -> str:
         key = str(value or "").strip()
@@ -441,10 +568,13 @@ class TaskSessionApplication:
         return selected
 
     def _binding(self, project: str, task: dict, session: RuntimeSessionView,
-                 key: str, *, agent_ref: str | None, origin: str,
+                 key: str, *, agent_ref: str | None,
+                 origin: Literal["manual_created", "manual_attached", "automation", "legacy_unknown"],
                  runner_ref: str | None = None,
                  runner_revision: int | None = None,
-                 collaboration_policy: dict | None = None) -> TaskSessionBinding:
+                 collaboration_policy: dict | None = None,
+                 active: bool | None = None) -> TaskSessionBinding:
+        activated = bool(collaboration_policy) if active is None else active
         return TaskSessionBinding(
             binding_id=f"tsb_{secrets.token_hex(16)}", project=project,
             task_id=str(task["id"]), provider=self.provider.name,
@@ -452,9 +582,9 @@ class TaskSessionApplication:
             provider_agent_ref=agent_ref or session.agent_ref,
             origin=origin,
             runner_ref=runner_ref, runner_revision=runner_revision,
-            collaboration_state="active" if collaboration_policy else "pending",
+            collaboration_state="active" if activated else "pending",
             collaboration_policy=collaboration_policy,
-            activated_at=self.clock() if collaboration_policy else None,
+            activated_at=self.clock() if activated else None,
             idempotency_key=key, created_by=self.actor().principal_id,
             created_at=self.clock(),
         )

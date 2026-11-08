@@ -12,14 +12,15 @@ import { currentPatch, errorText, replacePatch, sourceState, TeamIdentity } from
 
 type TeamView = "overview" | "skills" | "mcp" | "tools";
 
-function TeamStatsStrip({ page, model }: { readonly page: SpacePage; readonly model: TeamGraphModel }) {
+function TeamStatsStrip({ page, model, managed }: { readonly page: SpacePage; readonly model: TeamGraphModel; readonly managed: boolean }) {
   const portal = page.team.portal!;
+  const divisions = managed ? new Set(model.nodes.flatMap((node) => node.portalRole?.division ? [node.portalRole.division] : [])).size : page.team.divisions.length;
   const items = [
-    ["ROLES", model.counts.roles, `${page.team.divisions.length} divisions`],
+    ["ROLES", model.counts.roles, `${divisions} divisions`],
     ["SKILLS", model.counts.uniqueSkills, `${model.counts.skillInstances} bindings`],
     ["MCP", model.counts.uniqueMcp, `${model.counts.mcpInstances} bindings`],
     ["TOOLS", model.counts.uniqueTools, `${model.counts.toolInstances} bindings`],
-    ["ATTENTION", (portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) + portal.health.length, `${portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} drafts · ${portal.health.length} health`],
+    ["ATTENTION", (portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) + portal.health.length, `${portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} drafts · ${portal.health.length} health${managed ? " · 独立治理读取" : ""}`],
   ] as const;
   return <section className="oc-m8-team-stats" aria-label="团队能力读数">{items.map(([label, value, note]) => <div key={label} data-tone={label === "ATTENTION" && value > 0 ? "attention" : undefined}><span>{label}</span><strong>{value}</strong><small title={note}>{note}</small></div>)}</section>;
 }
@@ -90,8 +91,8 @@ function MemberDetail({ member }: { readonly member: TeamGraphMember }) {
   return <article className="oc-m8-capability-detail">
     <header><span>{member.kind.toUpperCase()}</span><h3>{member.name}</h3><small>{member.instances > 1 ? `${member.instances} 个 Role 绑定` : "当前 Role 绑定"}</small></header>
     <p>{member.description || "未声明能力说明。"}</p>
-    {member.kind === "skill" ? <section><h4>完整执行流程</h4>{member.instructions ? <ProcedureDocument value={member.instructions} /> : <p>Role Map 未携带流程正文。</p>}</section> : null}
-    {member.kind === "tool" ? <><DisclosurePath kind="tool" /><section><h4>调用参数</h4><ToolInputContract {...(member.inputSchema ? { schema: member.inputSchema } : {})} /></section><p className="oc-m8-capability-origin">来源：Role Tool · {member.readOnly ? "只读" : "可能写入"}</p></> : null}
+    {member.kind === "skill" ? <section><h4>完整执行流程</h4>{member.instructions ? <ProcedureDocument value={member.instructions} /> : <p>{member.metadataOnly ? "当前目录仅披露 metadata，未签收流程正文；不会回退静态说明。" : "Role Map 未携带流程正文。"}</p>}</section> : null}
+    {member.kind === "tool" ? <><DisclosurePath kind="tool" /><section><h4>调用参数</h4><ToolInputContract {...(member.inputSchema ? { schema: member.inputSchema } : {})} /></section><p className="oc-m8-capability-origin">来源：Role Tool · {member.metadataOnly ? "只读目录；未签收执行合同" : member.readOnly ? "只读" : "可能写入"}</p></> : null}
     {member.kind === "mcp" ? <section><h4>MCP 服务边界</h4><p>这是 Role 使用的 MCP server/connection，不是组织树节点。其提供的具体 Tool 仍在 Tools 中披露并标注调用边界。</p></section> : null}
     {member.uses.length ? <section><h4>Uses</h4>{member.uses.map((ref) => <code key={ref}>{ref}</code>)}</section> : null}
     <details><summary>事实来源与引用 · {member.refs.length + member.sources.length}</summary>{member.refs.map((ref) => <code key={ref}>{ref}</code>)}{member.sources.map((source) => <code key={source}>{source}</code>)}</details>
@@ -127,11 +128,12 @@ function ObjectOverview({ model, node, onSelect }: { readonly model: TeamGraphMo
   return <article className="oc-m8-node-detail" aria-label={label}>
     <header><span>{node.kind}</span><h2>{node.label}</h2>{node.kind === "role" ? <strong>{value.skills} Skills · {value.mcp} MCP · {value.tools} Tools</strong> : null}</header>
     <p>{node.description || "未声明路由描述。"}</p>
-    {node.kind === "role" ? <section><h3>运行身份</h3><div className="oc-m8-detail-tags">{node.portalRole ? <><small>{node.portalRole.division}</small><small>Hand · {node.portalRole.hand}</small>{node.portalRole.is_orchestrator ? <small>编排器</small> : null}</> : null}<small>{assignable ? "可分配工作" : "结构 Role"}</small></div></section> : <section><h3>团队范围</h3><p>这里汇总团队的 Role 分布与能力覆盖；选择左侧具体 Role 后，再查看它的 Skills、MCP 和 Tools。</p></section>}
+    {node.kind === "role" ? <section><h3>运行身份</h3><div className="oc-m8-detail-tags">{node.portalRole ? <><small>Profile · {node.portalRole.name}</small><small>{node.portalRole.division}</small><small>Hand · {node.portalRole.hand}</small>{node.portalRole.is_orchestrator ? <small>编排器</small> : null}</> : null}<small>{assignable ? "可分配工作" : "结构 Role"}</small></div></section> : <section><h3>团队范围</h3><p>这里汇总团队的 Role 分布与能力覆盖；选择左侧具体 Role 后，再查看它的 Skills、MCP 和 Tools。</p></section>}
     {children.length ? <section><h3>子 Role · {children.length}</h3><div className="oc-m8-node-buttons">{children.map((child) => <button key={child.id} type="button" onClick={() => onSelect(child.id)}>{child.label}</button>)}</div></section> : null}
     {node.uses.length ? <section><h3>Uses 依赖</h3><div className="oc-m8-detail-tags">{node.uses.map((ref) => <small key={ref}>{ref}</small>)}</div></section> : null}
     {node.instructions ? <details className="oc-m8-node-instructions"><summary>边界与完整说明</summary><ProcedureDocument value={node.instructions} /></details> : null}
     <section><h3>Contexture 地址</h3><div className="oc-m8-node-refs">{node.refs.map((ref) => <code key={ref}>{ref}</code>)}</div></section>
+    {node.portalRole && "graph_version" in node.portalRole && node.portalRole.graph_version ? <section><h3>Accepted Profile version</h3><p>Node · {node.portalRole.graph_version.node_id} · Revision · {node.portalRole.graph_version.revision}</p><code>{node.portalRole.graph_version.generation_uuid}</code></section> : null}
   </article>;
 }
 
@@ -143,6 +145,11 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
   const itemOwner = requestedItem && model ? model.nodes.find((node) => node.kind === "role" && node.members.some((member) => member.objectRef === requestedItem || member.id === requestedItem)) : undefined;
   const selectedId = model?.byId.has(route.params.team_node ?? "") ? route.params.team_node! : itemOwner?.id ?? model?.rootId ?? "";
   const selected = model?.byId.get(selectedId);
+  const invalidManagedSelection = roleMap.data?.schema === "oc.team-tree/2" && (
+    Boolean(route.params.team_node && !model?.byId.has(route.params.team_node))
+    || Boolean(requestedItem && !model?.nodes.some((node) =>
+      node.refs.includes(requestedItem) || node.members.some((member) => member.refs.includes(requestedItem))))
+  );
   const requestedView = (route.params.team_view ?? "overview") as TeamView;
   const view: TeamView = selected?.kind === "role" ? requestedView : "overview";
   const projection = useMemo(() => model ? projectTeamGraph(model, query, selectedId) : null, [model, query, selectedId]);
@@ -151,13 +158,16 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
     : { team_node: id, team_item: null }));
 
   useEffect(() => {
-    if (selected?.kind !== "team" || (!route.params.team_view && !route.params.team_item)) return;
+    if (invalidManagedSelection || selected?.kind !== "team" || (!route.params.team_view && !route.params.team_item)) return;
     replacePatch({ team_view: null, team_item: null });
-  }, [route.params.team_item, route.params.team_view, selected?.kind]);
+  }, [invalidManagedSelection, route.params.team_item, route.params.team_view, selected?.kind]);
 
   if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><span>TEAM DIRECTORY</span><h1>正在读取 Team Role 目录</h1></section>;
   if (roleMap.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP</span><h1>Team Role 目录不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
-  if (!model || !projection || !selected) return <section className="oc-m8-state" role="alert"><span>TEAM ROOT</span><h1>Runtime Role Map 中没有 Team 子树</h1><p>不会用其他运行根伪造成团队关系。</p></section>;
+  if (invalidManagedSelection) {
+    return <section className="oc-m8-state" role="alert"><span>ACCEPTED VERSION REFUSED</span><h1>所选引用不属于当前授权 generation</h1><p>旧 pin 不会被名称或静态 ref 替换；请明确选择当前版本。</p><button type="button" onClick={() => onNavigate(currentPatch({ team_node: null, team_item: null, team_view: null }))}>读取当前授权目录</button></section>;
+  }
+  if (!model || !projection || !selected) return <section className="oc-m8-state" role="alert"><span>TEAM ROOT</span><h1>当前授权目录中没有 Team 子树</h1><p>不会用其他运行根或静态目录伪造成团队关系。</p></section>;
 
   const value = counts(selected);
   const sectionItems = [
@@ -167,10 +177,19 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
     { id: "tools", label: `Tools ${value.tools}`, href: currentPatch({ team_view: "tools", team_item: null }) },
   ];
   return <F4HierarchyBrowser label="Team 角色与能力" state={sourceState(page)} route={{ canonicalHref: "/cockpit?v=map&kind=team", secondarySelectionActive: selected.kind === "role", restorationKey: "team-directory-title" }} onNavigate={onNavigate}
-    identity={<TeamIdentity page={page} lens="角色与能力" />}
+    identity={<TeamIdentity page={page} lens="角色与能力" {...(roleMap.data!.schema === "oc.team-tree/2" ? { snapshot: roleMap.data! } : {})} />}
     tertiaryNavigation={selected.kind === "role" ? <SectionNavigation label={`${selected.label} Role 分区`} current={view} items={sectionItems} onNavigate={onNavigate} /> : undefined}
     toolbar={<div className="oc-m8-graph-tools"><label>搜索 Role 或成员能力<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="Role、Skill、MCP、Tool…" /></label><span>{projection.nodes.filter((node) => node.kind === "role").length} / {model.counts.roles} Roles</span></div>}
     secondary={<TeamRoleDirectory model={model} visibleIds={projection.visibleIds} selectedId={selectedId} query={query} onSelect={select} />}
-    primary={<div className="oc-m8-directory-primary" id="team-directory-title" tabIndex={-1}>{selected.kind === "team" ? <TeamStatsStrip page={page} model={model} /> : null}{view === "overview" ? <ObjectOverview model={model} node={selected} onSelect={select} /> : <CapabilitySection node={selected} view={view} selectedItem={requestedItem} onSelect={(member) => onNavigate(currentPatch({ team_view: member.kind === "skill" ? "skills" : member.kind === "mcp" ? "mcp" : "tools", team_item: member.objectRef ?? member.id }))} />}</div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + compiled Role Map" }, { label: "Digest", value: roleMap.data!.content_digest }, { label: "Capability bindings", value: String(model.counts.bindings) }]} />} />;
+    primary={<div className="oc-m8-directory-primary" id="team-directory-title" tabIndex={-1}>{selected.kind === "team" ? <TeamStatsStrip page={page} model={model} managed={roleMap.data!.schema === "oc.team-tree/2"} /> : null}{view === "overview" ? <ObjectOverview model={model} node={selected} onSelect={select} /> : <CapabilitySection node={selected} view={view} selectedItem={requestedItem} onSelect={(member) => onNavigate(currentPatch({ team_view: member.kind === "skill" ? "skills" : member.kind === "mcp" ? "mcp" : "tools", team_item: member.objectRef ?? member.id }))} />}</div>}
+    evidence={<EvidenceFooter observedAt={roleMap.data!.schema === "oc.team-tree/2" ? roleMap.data!.observed_at : page.observed_at} items={[
+      { label: "Authority", value: roleMap.data!.schema === "oc.team-tree/2" ? "Accepted Graph · 当前授权 metadata · 只读候选接线" : "Static Role Map · offline artifact" },
+      ...(roleMap.data!.schema === "oc.team-tree/2" ? [
+        { label: "Generation", value: roleMap.data!.view.generation_uuid },
+        { label: "Revision / permission", value: `${roleMap.data!.view.revision} / ${roleMap.data!.view.authority_revision}` },
+        { label: "Readiness", value: "metadata only · 非生产激活 / 非执行权限" },
+      ] : []),
+      { label: "Authorized view digest", value: roleMap.data!.content_digest },
+      { label: "Capability bindings", value: String(model.counts.bindings) },
+    ]} />} />;
 }

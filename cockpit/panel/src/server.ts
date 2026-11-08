@@ -3,7 +3,8 @@ import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { enrolledMachines, onboardingSetup, optionalAdapterCatalog, type ClientCredentialRow } from "./runtime-onboarding.js";
 import { agentCenterPage } from "./agent-center.js";
-import { buildTeamTreeSnapshot } from "./team-tree.js";
+import { readTeamTreeSnapshot } from "./team-tree.js";
+import { TeamTreeActorMismatch } from "../../contract/team-tree.js";
 import type { EnrolledMachine, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
 import type { RuntimeCenterPage } from "../../contract/runtime-center.js";
 import { createOidcProvider, type OidcHttpResponse } from "./oidc-provider.js";
@@ -2221,12 +2222,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   if (req.method === "GET" && path === "/api/team/tree") {
     try {
-      const roleMap = loadRoleMap();
-      const rosterResponse = await fetchOcApp("/v1/team/roster", tunnelAs(principal));
-      const response = buildTeamTreeSnapshot(roleMap, rosterResponse);
+      const response = await readTeamTreeSnapshot(
+        loadRoleMap, (path) => fetchOcApp(path, tunnelAs(principal)), principal.id,
+        process.env.OC_TEAM_TREE_LEGACY_STATIC === "1",
+      );
       const etag = `"${response.content_digest}"`;
-      const headers = { "cache-control": "private, max-age=60, stale-while-revalidate=120", etag };
-      if (req.headers["if-none-match"] === etag) {
+      const headers = { "cache-control": "private, no-store", etag, vary: "Cookie, Authorization" };
+      if (response.schema === "oc.team-tree/1" && req.headers["if-none-match"] === etag) {
         res.writeHead(304, { ...headers, "x-content-type-options": "nosniff" });
         res.end();
         return;
@@ -2234,6 +2236,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, response, headers);
     } catch (error) {
       if (error instanceof TunnelUnreachable) return send(res, 503, { error: "backend_unreachable", detail: error.detail });
+      if (error instanceof TeamTreeActorMismatch) return send(res, 403, { error: "team_tree_rejected", detail: error.message }, { "cache-control": "no-store" });
+      if (error instanceof TunnelRejected) return send(res, error.status, { error: "team_tree_rejected", detail: error.message }, { "cache-control": "no-store" });
       return send(res, 503, { error: "team_tree_unavailable", detail: error instanceof Error ? error.message : String(error) });
     }
   }

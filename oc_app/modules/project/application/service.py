@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import re
 from typing import Any
 from urllib.parse import unquote
 
 from . import commands
-from .ports import ProjectRepository
 from .binding import ProjectBindingApplication
+from .navigation import ManagedProjectNavigation
+from .ports import ProjectRepository
 
 
 def utc_now() -> str:
@@ -34,6 +35,24 @@ class ProjectApplication:
     actor_ref: Callable[[], str] | None = None
     on_project_created: Callable[[Any], None] | None = None
     type_role_resolver: Callable[[list[str]], dict] | None = None
+    navigation_producer: ManagedProjectNavigation | None = None
+
+    def navigation_snapshot(self) -> dict:
+        from .navigation import navigation_snapshot
+        return navigation_snapshot(self)
+
+    def review_navigation(self, *, idempotency_key: str, correlation_id: str,
+                          expires_at: str) -> dict:
+        if self.navigation_producer is None:
+            raise ValueError("managed_project_navigation_unavailable")
+        return self.navigation_producer.review(
+            idempotency_key=idempotency_key, correlation_id=correlation_id, expires_at=expires_at,
+        )
+
+    def commit_navigation(self, review: dict, *, approval_ref: str) -> dict:
+        if self.navigation_producer is None:
+            raise ValueError("managed_project_navigation_unavailable")
+        return self.navigation_producer.commit(review, approval_ref=approval_ref)
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()

@@ -4,7 +4,7 @@ title: "交付与分发架构"
 status: current
 summary: "Deployment 维护私有实例；Distribution 只安装 Hand 连接 OC App 所需的静态引导物，服务端自动化不下发到客户端。"
 canon: delivery
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: [distribution]
 acceptance_questions:
   - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
@@ -32,6 +32,14 @@ Role、Profile、Task 状态或服务端执行器。Codex 直接写官方原生 
 capability manifest → resolve → plan → render → package
                     → install / reconcile / rollback / uninstall
 ```
+
+Hand package 和外部 release manifest 保存同一个 `bootstrap_source`：输入 capability manifest 的
+content digest、Runtime/Architecture profile 和唯一 MCP server ref；这份来源参与 immutable package
+version。ReleaseCatalog 在返回新格式 artifact 前同时验证 tar digest、内外 package version、安装计划
+digest 和来源闭包，不能用新 manifest 给旧 tar 换标签。构建 `--check` 仍按当前输入逐字节检查生成物。
+旧 component/Hand artifact 保持兼容；新发布物须重新构建后再切换。这个来源锁只证明静态连接入口的
+构建来源，不是 live accepted Graph/Profile、worker 安装证明或执行权限；Team 变化仍由在线 MCP 获取，
+离线包不新增业务正文、Tree authority 或第二个 catalog。
 
 安装事务只覆盖 installed-state ledger 明确认领且摘要匹配的文件；用户配置、Provider 登录态、Session
 正文和仓库文件不在清单中。Client 可变状态位于 `~/.oc/client/`，包括 connection、credential、

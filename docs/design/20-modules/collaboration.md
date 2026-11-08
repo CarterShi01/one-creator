@@ -89,6 +89,115 @@ DraftDecision，最后仍由 PR/apply 修改 Contexture 声明。
 已审 Taskset、运行参数、权限上限与状态；当前支持粒度就是上游的每日时分。没有系统 cron 的部署会如实
 报告 unavailable，而不会落一条仅存在于 OC 的伪日程。
 
+### 3.4 候选 managed Graph 的 Team projection 接缝
+
+本地 opt-in native bridge 从**同一个已编译 Index**里的真实 Profile 捕获惰性 metadata，
+不再为 managed generation 重新调用 ROSTER factory。`NativeGraphProvider.prepare` 只从 accepted
+Journal snapshot 编译计划，并将该代 `TeamGraphProjection` 放进真实 generation borrow。
+Native Tool 分派期间显式绑定 `AcceptedTeamCatalog`；Team 的 Project Type resolver、roster 和
+assignment 读取同一 snapshot。Profile 的现有业务 ID 不随框架 Role 的 display name/path 改名，
+新增 `ProfileGraphVersion` 携带稳定 node ID、revision、definition/manifest digest、generation、
+Skill node IDs 和 returned ref。普通 metadata 更新不能偷偷改变已捕获业务身份，必须显式迁移。
+Orchestrator 分类按该代实际 Skill members 派生，不沿用 seed 中的旧标记。
+`external-agent` 保留 provider-neutral 业务身份，但不因此变成可安装 Hand 或获得执行权限；
+未知 runtime 与不受支持的 fallback 仍显式拒绝。
+
+Scope 是单 task 的**生命周期 pin，不是 permission**：读前刷新可信 Host routing evidence，
+仍必须执行原有 Team/Project domain authorization；跨 task、关闭 scope、身份/authority 漂移和
+不完整 Profile subtree 不得暴露 equipment DTO。instruction material 必须来自显式审阅的 typed
+template；不能回落静态正文、按名字拼 ref 或重建另一棵树。没有配置时 static 路径与 DTO 字节不变。
+显式 Host/control-plane 读可用 `AcceptedTeamCatalog.request`：它拥有真实
+`ManagedRuntime.request` lease，以公开的 trusted projection snapshot 取得实际 revision/generation
+与当前授权 ID，再从该 pinned plan 构造同一 Team DTO。旧 scope 在发布后保留旧材料但不能扩权；
+它不是 HTTP worker thread 的隐式授权，也不替代原业务 owner 的权限检查。
+同步 owner 读必须显式经 `AcceptedTeamCatalog.to_thread` 移交到实际 worker：
+直接继承 ContextVar 的 `asyncio.to_thread`、子 task 与逃逸 scope 均拒绝。
+已移交 worker 会刷新 routing evidence，记录已披露 subtree IDs，并在返回前拒绝撤权后的
+equipment 响应；反复取消调用方也必须等真实 worker 完成后才释放 scope。显式 request
+scope 结束前还复核当前 Core authority 与已披露 IDs。Human HTTP 现在有具体候选接线：
+`ManagedHttpApiApplication` + `TrustedHttpContexts` + 共享 operation executor，覆盖 Team/TeamOps、
+Project Type、Work assignment 与 authenticated Distribution generator，而不是删除 worker thread。
+响应有界暂存至 credential/live routing 与 Core fence 均完成；scope/thread 原语没有被放宽。
+trusted resolver 必须明确注入，没有自动生成生产 graph policy 或授权；native HTTP 完整证据仍须
+新 label 的 parent-run Journal/SQL/loopback runner，不能把静态 type/lint green 当 journey green。
+
+Composition root 允许明确注入 Team catalog，并拒绝同时启用可编辑 ExpertCompose authority。
+Managed adapter factory 在**唯一一次**实际应用编译之后接收那个 Index；涉及 Human HTTP 的
+managed catalog 还要求 trusted contexts，组合根直接构造 request-pinned wrapper，不能混入静态来源
+或让任意 no-op `HttpApiApplication` 返回值冒充集成。产品 prebuilt Distribution artifact 仍按 immutable
+digest 读取，graph pin 不签收构建工具链与包内容的版本化迁移。
+这些是候选接缝，不代表生产已激活：完整 HTTP/background scope provider、Team decision→Graph
+commit/outbox、真正 worker Attempt 冻结/升级、Panel/BFF/frontend 同版、141 Runtime 与24 Architecture
+instruction 审阅和全部 deployment journeys 仍未签收。真实 native Journal 两代 fixture 已证明
+新增 Skill、Role 改名、同代 DTO/Type/assignment、旧 pin 保真以及身份漂移拒绝，不冒充完整 WP12。
+完整 Runtime 的冷构造验证还使用真实 `ApplicationServices`/`OcApplicationRuntime`，
+以显式临时 Storage root 和 Personal 配置编译一次、捕获同一 Index 的全部绑定与 Profile，
+按应用原有 `zh-CN` locale 完成 shadow plan，并确认没有打开 Channels 或创建业务 DB。
+这关闭了 NoBusinessServices 替身造成的构造验证缺口，不代表 live Authorization、外部 Provider、
+源 artifact 全闭包证明或生产 HTTP/background/worker journey 已通过。
+
+2026-11-07 **parent2 qualification 增量**：本节此前待跑的 bounded Human HTTP native journey
+现已通过真实 native/tmp（approved FileJournal 两代 release、真实 ManagedRuntime、SQL Project/
+Authorization、Account credential、actual loopback HTTP）。12 gates 全绿，16 HTTP/executor tests +
+40 related Graph tests 无 skip，35 当前 measured inputs source-stable 且经 parent 逐项 SHA 核对。
+它关闭的是本地 request-pinned HTTP/thread/Type/assignment/material 缺口，不更改上文 production
+HTTP/background/worker、authoring/outbox、Panel、instruction 审阅与 deployment 的未签收限制。
+Distribution 的 injected material generator 同版已测；`PrebuiltReleaseCatalog` 的生产 package/version
+构建迁移仍未证明。证据与 API 配置索引：
+`docs/verification/devbox-oc-http-20261107-run1/parent2-qualification.json`。
+
+2026-11-07 **Team human metadata 候选增量**：`AcceptedTeamCatalog.tree` 在同一个真实 request pin
+内从 accepted plan 生产 readonly summary NodeCatalog、filtered roster 与实际 graph/node/generation
+refs，`ManagedHttpApiApplication` 将它接到 authenticated `/v1/team/tree`，先通过现有 Team domain
+read，再沿现有 worker/current authority fence 返回。根身份是实际编译 Team 类型捕获并被 accepted
+声明保存的 `one-creator:team` marker，不是 source path/name 查询；既有 accepted graph 没有这个
+marker 时诚实报告 unsupported，不能偷偷从 source Index 或 ROSTER 补齐。
+Panel `/api/team/tree` 与 Web 只接受同一个 `/2` 版本化授权视图；静态 `/1` authority 保留在明确 static
+模式。human digest 不包含隐藏结构，global definition/manifest digests 不进入这个 DTO；这些公开 owner
+Profile 字段不是权限。所有 managed metadata 标成只读候选，`assignable=false`，无 installed worker
+capability / adoption 承诺。协议、identity/cache/refusal 与 static compatibility 见
+[`30-interfaces/cockpit.md`](../30-interfaces/cockpit.md)。本轮无 Journal unit、Node 与 fixture browser
+gate 不替代 native Journal/SQL + actual Node BFF；独立 parent runner 与全量 raw log/fingerprint label
+是 `docs/verification/devbox-team-cockpit-20261107-run2/run-parent-native.py`（latest master 后的独立
+23 local gates，含真正 native tmp 与完整 Node/browser regression）。run1 的 9p TMPDIR failure 和中断
+保留，不作为 native proof；inactive/active browser query 的 actor 拒绝回归已分别加测。本段不修改原 HTTP
+parent2 历史 receipt，也不签收 production/deployment、authoring outbox 或实际 worker 升级。
+
+2026-11-07 Work candidate 增量：Team 的 accepted `graph_version` 不再被 Work assignment
+normalization 丢弃，而是进入 approved digest、allocation metadata 与有界 execution descriptor。
+新的 author assertion 只能与真实 Team snapshot 比对，不能代替它；更换旧 allocation 要重新
+review 精确版本并提供当前 Task revision。Provider 的现有 Agent/Host inventory 尚无可信
+installed per-worker graph capability，因此 managed Automation/TaskSession 明确 fail closed，
+不补造 Attempt adoption evidence。Work native Journal/SQL receipt 仍待 parent 跑独立新 label，
+本节上面的 12-gate HTTP qualification 与 40-test 证据保持原样，不转作 worker acceptance。
+
+2026-11-07 **Runtime 指令与 Team authoring 本地资格增量**：最新确认后恢复此前完整实施方案，
+保留原 141 个程序正文与原 fixture identities，增加三个显式归属的薄 Skill：
+Architect 的 `write-adr-from-decision`、`threat-modeling` 和 Security 的 `secret-scan`；
+SocialMedia 显式 uses 现有 ContentWriter creative。它们是程序声明，不是新增扫描器、Tool 实现、
+自动审批或自动发布。144 个程序均完成 source-pinned typed-template 审阅；冷构造 11 tests、
+instruction regressions 5 tests、types/lint 与真实 native Journal 两个 tests 通过。
+原 Runtime 创建时的 locked flags 没有放宽：即使 fixture 提供 approval，修改 locked 程序仍以
+`mutation_protected` 拒绝且不追加 Journal；同一 accepted definition 的两次真实 release
+正确重绑定 generation refs。审阅不是写入审批或生产 source adoption。
+证据：[Runtime parent-restored3 receipt](../../verification/devbox-runtime-review-completion-20261107-agent1/parent-restored3/receipt.json)。
+
+Team 治理接缝由唯一 native GraphOwner、其 NativeGraphProvider/ReleaseIntentCoordinator 和
+显式注入的 trusted `AuthoringSources` 组成。新增 review/dispatch/status 公开面及 managed-mode
+`decide_draft` 使用 exact review/approval subjects；原 Team SQL CAS 保存 decision 与 outbox，
+不保存第二棵 live graph。恢复先查询原 native receipt，再决定是否 preview/commit/request release，
+不把 approved、committed、requested、desired、historical observed 或 worker adoption 混为同一状态。
+19 个真实 native Journal/registered SQL/HTTP tests 已通过，包括新增 Skill 后真实读取、
+Role rename 后稳定业务 Profile/Type、Tool 退役拒绝旧 ref、approval/source/registry/policy 撤回、
+failed prepare 保留旧服务、unknown commit、重复 dispatch 和 commit/release 后 SQL receipt 丢失恢复。
+另有 45 个 graph/HTTP regressions、原 static draft/ops/domain/assignment/selectors/source-pack/
+Copilot-Hand 七个脚本、types 与 scoped lint 通过且 source-stable；
+lint 只保留已逐句确认存在于 upstream HEAD 的 routing TRY004/BLE001 baseline，不屏蔽新增问题。
+证据：[Team authoring parent4 receipt](../../verification/devbox-team-authoring-20261107-parent4/receipt.json)；
+此前 parent3 的两脚本资格保留为历史证据。
+这些关闭的是本地 candidate authoring 闭环与明确边界，不提供生产 source resolver、worker installed
+capability、实际 Session adoption 或部署通过证据；WP12 的其余 owner/consumer/journey 仍需逐项验收。
+
 ## 4. Hands 与 Omnigent
 
 Omnigent 原生拥有 Agent、Host、Harness、Session、消息、批准、终端、文件与 usage。用户在 Workbench

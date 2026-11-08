@@ -5,12 +5,21 @@ from contexture import Role, Skill, Tool
 from oc_app.capabilities.access import services
 
 from .acquisition_tools import (
-    AcquisitionSources, ListAcquisitions, GetAcquisition, CreateAcquisition,
-    ControlAcquisition, RefineCapabilityConstruction,
-    SearchCapabilities, ImportCapability, StageCapability, CheckCapability,
-    PrepareCapabilityChange, RecordTargetValidation, SubmitCapabilityChange,
+    AcquisitionSources,
+    CheckCapability,
     CloseCapabilityConstruction,
+    ControlAcquisition,
+    CreateAcquisition,
+    GetAcquisition,
+    ImportCapability,
+    ListAcquisitions,
+    PrepareCapabilityChange,
     PromoteCapability,
+    RecordTargetValidation,
+    RefineCapabilityConstruction,
+    SearchCapabilities,
+    StageCapability,
+    SubmitCapabilityChange,
 )
 
 
@@ -129,11 +138,39 @@ class GetDraft(Tool):
 
 
 class DecideDraft(Tool):
-    def __init__(self): super().__init__(name="decide-draft", description="Record a founder decision; applying the declaration remains a PR.")
+    def __init__(self): super().__init__(name="decide-draft", description="Record a governance decision. Static approval permits PR/apply; managed approval requires the exact reviewed digest and native Graph/release approval refs, and only queues an outbox.")
     async def invoke(self, draft_id: str, decision: str,
-                     note: str | None = None) -> dict:
-        return services(self).team_api.decide_draft(
-            draft_id=draft_id, decision=decision, note=note)
+                     note: str | None = None, reviewed_digest: str = "",
+                     approval_ref: str = "", release_approval_ref: str = "") -> dict:
+        command = {"draft_id": draft_id, "decision": decision, "note": note}
+        if reviewed_digest or approval_ref or release_approval_ref:
+            command.update(reviewed_digest=reviewed_digest, approval_ref=approval_ref,
+                           release_approval_ref=release_approval_ref)
+        return services(self).team_api.decide_draft(**command)
+
+
+class ReviewDraftGraph(Tool):
+    def __init__(self):
+        super().__init__(name="review-draft-graph", description="Review one trusted operator/source proposal ID against the exact Team Draft/Eval, source, registry and current identity. Never translates a draft body into executable commands.")
+
+    async def invoke(self, draft_id: str, proposal_id: str) -> dict:
+        return services(self).team_api.review_draft_graph(draft_id=draft_id, proposal_id=proposal_id)
+
+
+class DispatchDraftGraph(Tool):
+    def __init__(self):
+        super().__init__(name="dispatch-draft-graph", description="Explicitly dispatch or recover an approved exact Graph outbox under current policy. Commit/requested/observed remain separate; this never prepares a deployment or claims worker adoption.")
+
+    async def invoke(self, draft_id: str) -> dict:
+        return services(self).team_api.dispatch_draft_graph(draft_id=draft_id)
+
+
+class DraftGraphStatus(Tool):
+    def __init__(self):
+        super().__init__(name="draft-graph-status", read_only=True, description="Read Team approval/outbox and exact native commit/release/observation receipts; historical observation is not a live worker-adoption claim.")
+
+    async def invoke(self, draft_id: str) -> dict:
+        return services(self).team_api.draft_graph_status(draft_id=draft_id)
 
 
 class PromoteRun(Tool):
@@ -229,7 +266,8 @@ class Govern(Role):
         super().__init__(name="govern", description="Promote, review, and decide Team changes.",
             instructions="Keep candidate promotion separate from the founder's final decision.",
             skills=[GovernTeam()], tools=[CreateDraft(), ListDrafts(), GetDraft(),
-                                         PromoteRun(), DecideDraft(), PromoteCapability()])
+                                         PromoteRun(), DecideDraft(), PromoteCapability(),
+                                         ReviewDraftGraph(), DispatchDraftGraph(), DraftGraphStatus()])
 
 
 class Operate(Role):

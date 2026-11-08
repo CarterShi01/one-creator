@@ -26,6 +26,7 @@ export interface TeamGraphMember {
   readonly instances: number;
   readonly readOnly?: boolean;
   readonly objectRef?: string;
+  readonly metadataOnly?: boolean;
 }
 
 export interface TeamGraphNode {
@@ -91,18 +92,25 @@ function searchable(node: Omit<TeamGraphNode, "searchText">, extra: readonly str
 }
 
 export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: TeamPortal): TeamGraphModel | null {
-  const runtime = value.surfaces.find((surface) => surface.id === "runtime");
-  const catalog = runtime?.catalog;
+  const managed = value.schema === "oc.team-tree/2" ? value : null;
+  const runtime = "surfaces" in value ? value.surfaces.find((surface) => surface.id === "runtime") : undefined;
+  const catalog = managed?.catalog ?? runtime?.catalog;
   if (!catalog) return null;
-  const sourceRoot = catalogByRef(catalog).get("team");
+  const sourceRoot = catalogByRef(catalog).get(managed?.root_ref ?? "team");
   if (!sourceRoot) return null;
 
-  const rosterRows = value.schema === "oc.team-tree/1" ? value.roster : portal?.roster ?? [];
-  const roster = new Map(rosterRows.map((role) => [role.name, role]));
+  const rosterRows = value.schema === "oc.team-tree/1" ? value.roster : managed?.roster ?? portal?.roster ?? [];
+  const roster = new Map(rosterRows.map((role) => [
+    managed && "graph_version" in role ? role.graph_version.reference : role.name, role,
+  ]));
+  const identityByRef = new Map(managed?.identities.map((identity) => [identity.ref, identity.node_id]) ?? []);
+  const nodeId = (ref: string): string => managed
+    ? `role:${encodeURIComponent(managed.view.graph_id)}:${encodeURIComponent(identityByRef.get(ref) ?? "")}`
+    : roleId(ref);
   const nodes = new Map<string, TeamGraphNode>();
   const edges = new Map<string, TeamGraphEdge>();
   const rootBase: Omit<TeamGraphNode, "searchText"> = {
-    id: "team-root", ref: sourceRoot.ref, label: sourceRoot.name || "Team", kind: "team",
+    id: managed ? nodeId(sourceRoot.ref) : "team-root", ref: sourceRoot.ref, label: sourceRoot.name || "Team", kind: "team",
     description: sourceRoot.description || "组织能力根", instructions: catalogInstructions(sourceRoot),
     uses: sourceRoot.uses, refs: [sourceRoot.ref], sources: sourceLabels(sourceRoot), parentIds: [], childIds: [], members: [], instances: 1,
   };
@@ -148,10 +156,11 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
         instances: 1,
         ...(member.kind === "tool" && readOnly !== undefined ? { readOnly } : {}),
         ...(inputSchema ? { inputSchema } : {}),
-        objectRef: `${member.kind}:${member.name}`,
+        objectRef: managed ? member.ref : `${member.kind}:${member.name}`,
+        ...(managed ? { metadataOnly: true } : {}),
       });
     }
-    for (const resource of portal?.resources ?? []) {
+    for (const resource of managed ? [] : portal?.resources ?? []) {
       if (resource.kind !== "mcp" || !resource.consumers.includes(role.name)) continue;
       const id = `mcp:${encodeURIComponent(resource.name)}`;
       uniqueMcp.add(resource.name);
@@ -174,15 +183,15 @@ export function buildTeamGraph(value: McpRoleMap | TeamTreeSnapshot, portal?: Te
   };
 
   const visit = (role: ContextureNodeDescriptorV1, parentId: string): void => {
-    const id = roleId(role.ref);
-    const portalRole = roster.get(role.name);
+    const id = nodeId(role.ref);
+    const portalRole = roster.get(managed ? role.ref : role.name);
     const members = compileMembers(role);
     const children = catalogChildren(catalog, role.ref, { kind: "role" });
     const base: Omit<TeamGraphNode, "searchText"> = {
       id, ref: role.ref, label: role.name, kind: "role", description: role.description,
       instructions: catalogInstructions(role), uses: role.uses, refs: [role.ref], sources: sourceLabels(role),
-      parentIds: [parentId], childIds: children.map((child) => roleId(child.ref)), members,
-      instances: 1, ...(portalRole ? { portalRole, objectRef: `role:${role.name}` } : {}),
+      parentIds: [parentId], childIds: children.map((child) => nodeId(child.ref)), members,
+      instances: 1, ...(portalRole ? { portalRole, objectRef: managed ? role.ref : `role:${role.name}` } : {}),
     };
     const memberSearch = members.flatMap((member) => [member.kind, member.name, member.description, member.instructions, ...member.uses, ...member.refs, ...member.sources]);
     nodes.set(id, { ...base, searchText: searchable(base, [...memberSearch, ...(portalRole ? [portalRole.division, portalRole.hand, portalRole.project ?? ""] : [])]) });

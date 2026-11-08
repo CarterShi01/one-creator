@@ -15,6 +15,26 @@ class WriteADesignDoc(Skill):
         )
 
 
+class WriteAdrFromDecision(Skill):
+    def __init__(self) -> None:
+        super().__init__(
+            name="write-adr-from-decision",
+            description="Architect 将明确决策写成待审 ADR；保留既有记录，接受需人批准，现状设计另行更新。",
+            instructions=bodies.skill("write-adr-from-decision"),
+            uses=("team/architect/write-design-doc",),
+        )
+
+
+class ThreatModeling(Skill):
+    def __init__(self) -> None:
+        super().__init__(
+            name="threat-modeling",
+            description="Architect 在已授权材料上分析资产、信任边界、滥用场景与控制缺口；不攻击或自动批准实现。",
+            instructions=bodies.skill("threat-modeling"),
+            uses=("team/architect/mcp-builder",),
+        )
+
+
 class ReviewAnArchitecture(Skill):
     def __init__(self) -> None:
         super().__init__(
@@ -42,4 +62,7 @@ class McpBuilder(Skill):
         )
 
 
-__all__ = ["Diagramming", "McpBuilder", "ReviewAnArchitecture", "WriteADesignDoc"]
+__all__ = [
+    "Diagramming", "McpBuilder", "ReviewAnArchitecture", "ThreatModeling",
+    "WriteADesignDoc", "WriteAdrFromDecision",
+]

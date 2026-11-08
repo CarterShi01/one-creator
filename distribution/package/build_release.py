@@ -18,13 +18,15 @@ for path in (DIST, DIST / "model", DIST / "resolve", DIST / "plan",
              DIST / "render", DIST / "targets"):
     if str(path) not in sys.path: sys.path.insert(0, str(path))
 
-from release_resolver import resolve  # noqa:E402
-from planner import plan as compile_plan  # noqa:E402
-from renderer import TARGET_HAND, render  # noqa:E402
 import loader as target_loader  # noqa:E402
+from planner import plan as compile_plan  # noqa:E402
+from release_resolver import bootstrap_source, resolve  # noqa:E402
+from renderer import TARGET_HAND, render  # noqa:E402
+
 
 def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime"):
-    servers, digest, _ = resolve(mcp_manifest, TARGET_HAND[target], profile=profile)
+    servers, digest, source_manifest = resolve(mcp_manifest, TARGET_HAND[target], profile=profile)
+    source = bootstrap_source(source_manifest, profile)
     plan = compile_plan(target, servers, digest)
     tree = render(plan, target)
     applier = DIST / "apply" / "package_applier.py"
@@ -35,7 +37,12 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
     # Removal ships with the install: a machine that can be joined offline must
     # be leavable offline, so the runtime-path declaration and the remover both
     # travel inside the package rather than living only in the repo.
-    runtime_paths = list((target_loader.load(target).get("uninstall") or {}).get("runtime_paths") or [])
+    uninstall = target_loader.load(target).get("uninstall")
+    if uninstall is None:
+        uninstall = {}
+    if not isinstance(uninstall, dict):
+        raise TypeError("target uninstall declaration must be an object")
+    runtime_paths = list(target_loader.validate_uninstall(target, uninstall))
     package_release = _sha(json.dumps({
         "schema": "oc.distribution-release/2",
         "installation_plan": plan.release_digest,
@@ -43,6 +50,7 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
         "adapter_digest": _sha(applier_body + migration_body + remover_body),
         "adapter_version": 2,
         "runtime_paths": runtime_paths,
+        "bootstrap_source": source,
     }, sort_keys=True, separators=(",", ":")).encode())
     files = {f"payload/{item.path}": item.body for item in tree.files}
     payload_modes = {f"payload/{item.path}": item.mode for item in tree.files}
@@ -52,6 +60,7 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
                "rendered_tree_digest": tree.release_digest,
                "adapter_digest": _sha(applier_body + migration_body + remover_body), "adapter_version": 2,
                "runtime_paths": runtime_paths,
+               "bootstrap_source": source,
                "profiles": list(plan.profiles),
                "entrypoints": list(plan.entrypoints),
                "files": [{"path": item.path, "digest": _sha(item.body), "owner": item.owner,
@@ -78,7 +87,7 @@ def build(target: str, out: Path, mcp_manifest: Path, *, profile: str = "runtime
     with tar_path.open("wb") as fp:
         with gzip.GzipFile(fileobj=fp, mode="wb", filename="", mtime=0) as gz: gz.write(raw.getvalue())
     manifest={"schema":"oc.bundle/2","target":target,"version":package_release,"files":len(files),
-              "installation_plan_digest":plan.release_digest,
+              "installation_plan_digest":plan.release_digest,"bootstrap_source":source,
               "tar":tar_path.name,"tar_digest":_sha(tar_path.read_bytes())}
     (out/f"{stem}.manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
     return manifest

@@ -104,3 +104,28 @@ being rewritten until an explicit mutation occurs.
 Code anchors: `oc_app/modules/work/application/service.py`,
 `oc_app/modules/work/application/receipts.py`, and
 `oc_app/modules/work/api/facade.py`.
+
+## Candidate accepted Graph version evidence (2026-11-07)
+
+When Team is explicitly bound to an accepted managed request, Work derives each
+assignment's optional `graph_version` from that actual Team DTO. It includes the
+coordinates in the normalized plan/digest and durable `oc_allocation_json`;
+author-supplied coordinates are comparison evidence only and cannot override the
+trusted version. A supplied old or unsupported version makes validation fail.
+The compatibility `profile_ref` remains `team/<business-id>`; the returned
+managed ref stays in typed version evidence, not in Hand/Runner permissions.
+Alternatives and inspection remain non-binding evidence.
+
+Commit recomputes the exact preview; a different version requires a different
+reviewed digest. Publishing materials revalidates the saved pin rather than
+replacing it. Changing a saved managed allocation requires an explicit new
+allocation carrying the reviewed exact coordinates and the current Task CAS
+revision; unrelated edits cannot silently upgrade it. Legacy/static normalization
+and execution descriptor bytes remain unchanged when version evidence is absent.
+
+This bounded candidate **does not yet support managed worker adoption**. The
+existing Provider inventory does not prove installed per-worker graph capability;
+automatic admission and TaskSession start/continue refuse managed execution
+before Provider effects. Native Journal/SQL qualification is parent-run pending,
+not covered by the earlier HTTP receipt. The exact runner is
+`docs/verification/devbox-oc-work-version-20261107-run1/runner.py`.

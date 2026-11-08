@@ -2,23 +2,35 @@
 
 from __future__ import annotations
 
-import asyncio
 import inspect
 import json
-from urllib.parse import parse_qsl
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import parse_qsl
 
-from contexture.core.principal import bound
+from contexture.core.graph.errors import GraphError
 
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
+from oc_app.platform.http.operations import execute_operation
 from oc_app.platform.invocation.permissions import PermissionRequired
 
 from .query import query_values
 from .routes import ApiRoute
 
-
 _MAX_BODY_BYTES = 12 * 1024 * 1024
+
+
+def authoring_error_status(code: str) -> int:
+    if code == "permission_denied":
+        return 403
+    if code in {"approval_stale", "revision_conflict", "idempotency_conflict",
+                "identity_conflict", "profile_identity_migration_required"}:
+        return 409
+    if code in {"schema_invalid", "contract_mismatch", "binding_contract_invalid"}:
+        return 422
+    if code in {"unsupported_contract", "semantic_unsupported"}:
+        return 501
+    return 503
 
 
 async def _json_body(receive: Any) -> dict[str, Any]:
@@ -95,20 +107,11 @@ class ModuleRouteHttpApplication:
                 if route.method == "GET"
                 else await _json_body(receive)
             )
-            with bound(principal):
-                # Module APIs are predominantly synchronous and may read
-                # Kanboard, Omnigent, SQLite or the filesystem. Running them
-                # on the ASGI event loop serializes unrelated Cockpit reads
-                # behind the slowest source. asyncio.to_thread copies the
-                # current Context, preserving the bound Principal while
-                # allowing independent HTTP requests to make progress.
-                value = (
-                    await asyncio.to_thread(operation, arguments)
-                    if route.adapter == "payload"
-                    else await asyncio.to_thread(operation, **arguments)
-                )
-                if inspect.isawaitable(value):
-                    value = await value
+            value = await execute_operation(
+                principal,
+                lambda: (operation(arguments) if route.adapter == "payload"
+                         else operation(**arguments)),
+            )
         except OverflowError as error:
             await send_json(send, 413, {"error": str(error)})
         except PermissionRequired as error:
@@ -117,6 +120,12 @@ class ModuleRouteHttpApplication:
             })
         except PermissionError as error:
             await send_json(send, 403, {"error": "forbidden", "detail": str(error)})
+        except GraphError as error:
+            status = (authoring_error_status(error.code)
+                      if route.channel == "team_api" and route.operation in {
+                          "review_draft_graph", "decide_draft", "dispatch_draft_graph", "draft_graph_status",
+                      } else 503)
+            await send_json(send, status, {"error": error.code})
         except (KeyError, FileNotFoundError):
             await send_json(send, 404, {"error": "not_found"})
         except (TypeError, ValueError) as error:

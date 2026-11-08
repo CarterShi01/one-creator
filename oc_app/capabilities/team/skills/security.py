@@ -24,4 +24,13 @@ class SanitizeAClaudeCodeHost(Skill):
         )
 
 
-__all__ = ["ReviewAgainstOwaspAsvs", "SanitizeAClaudeCodeHost"]
+class SecretScan(Skill):
+    def __init__(self) -> None:
+        super().__init__(
+            name="secret-scan",
+            description="Security 用现有 Gitleaks CLI 审查明确授权的 Git/文件范围，输出脱敏证据；不新建扫描器或自动放行。",
+            instructions=bodies.skill("secret-scan"),
+        )
+
+
+__all__ = ["ReviewAgainstOwaspAsvs", "SanitizeAClaudeCodeHost", "SecretScan"]

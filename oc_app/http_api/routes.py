@@ -127,6 +127,9 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/team/drafts", "team_api", "list_drafts"),
     ApiRoute("GET", "/v1/team/draft", "team_api", "get_draft"),
     ApiRoute("POST", "/v1/team/draft-decision", "team_api", "decide_draft"),
+    ApiRoute("POST", "/v1/team/draft-graph/review", "team_api", "review_draft_graph"),
+    ApiRoute("POST", "/v1/team/draft-graph/dispatch", "team_api", "dispatch_draft_graph"),
+    ApiRoute("GET", "/v1/team/draft-graph/status", "team_api", "draft_graph_status"),
     ApiRoute("GET", "/v1/team/ops/providers", "team_ops_api", "list_providers"),
     ApiRoute("GET", "/v1/team/ops/acquisition-sources", "team_ops_api", "acquisition_sources"),
     ApiRoute("GET", "/v1/team/ops/acquisitions", "team_ops_api", "list_acquisitions"),
@@ -207,4 +210,4 @@ HANDS_CONTROL_ROUTES = (
              public=True),
 )
 
-__all__ = ["ApiRoute", "HANDS_CONTROL_ROUTES", "HUMAN_ROUTES"]
+__all__ = ["HANDS_CONTROL_ROUTES", "HUMAN_ROUTES", "ApiRoute"]

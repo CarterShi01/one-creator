@@ -18,7 +18,7 @@ export class ApiClient {
   private readonly onAuthenticationFailure: () => void;
 
   constructor(options: ApiClientOptions = {}) {
-    this.baseUrl = options.baseUrl ?? import.meta.env.VITE_API_BASE ?? "/api";
+    this.baseUrl = options.baseUrl ?? import.meta.env?.VITE_API_BASE ?? "/api";
     this.fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.onAuthenticationFailure = options.onAuthenticationFailure ?? defaultAuthenticationFailure;
   }

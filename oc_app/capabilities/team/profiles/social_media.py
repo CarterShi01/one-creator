@@ -16,6 +16,7 @@ class SocialMedia(Profile):
             name="social-media",
             description="社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)",
             instructions=bodies.profile("social-media"),
+            uses=("team/content-writer/creative",),
         )
 
 

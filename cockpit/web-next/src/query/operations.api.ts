@@ -1,5 +1,5 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
-import type { TeamTreeSnapshot } from "@oc/contract/team-tree";
+import { parseManagedTeamTree, type TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
 
 export interface TeamTasksetRequest {
@@ -41,7 +41,12 @@ function post<T>(path: string, body: unknown): Promise<T> {
 
 export const operationsApi = {
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/system/role-map", signal),
-  teamTree: (signal?: AbortSignal) => apiClient.get<TeamTreeSnapshot>("/team/tree", signal),
+  teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
+    const tree = await apiClient.request<TeamTreeSnapshot>("/team/tree", { cache: "no-store", ...(signal ? { signal } : {}) });
+    if (tree.schema === "oc.team-tree/2") return parseManagedTeamTree(tree);
+    if (tree.schema !== "oc.team-tree/1" || tree.roster.some((profile) => "graph_version" in profile)) throw new Error("Unsupported Team source");
+    return tree;
+  },
   decideDraft: (id: string, decision: "approve" | "dismiss" | "revise", note = "") =>
     post<Record<string, unknown>>(`/team/drafts/${encodeURIComponent(id)}/decision`, { decision, note }),
   submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/team/ops/tasksets", request),

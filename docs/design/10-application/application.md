@@ -78,6 +78,20 @@ Runtime 应用继续不编译 Architecture Role，也不发布 search/inspect To
 [MCP Role 全局图谱](../30-interfaces/mcp-role-map.md)与 Cockpit「系统与设置 → 图谱」。Operations 仍可作为
 HTTP/诊断使用的内部部署投影，但不是产品 Role，也不向 Architecture 注入 live 状态。
 
+本地候选 graph shadow 接缝在 Architecture 编译边界显式捕获同一 Node Catalog 的 source metadata，
+按审阅后的稳定 node ID 放入 `one-creator:node-catalog` 扩展。扩展内部保留原始
+`one-creator/source` namespace 与完整 source/owner/classification/key，不将 slash namespace
+直接改写为新的业务合同；额外 Host 扩展保留，但不能覆盖该捕获项。lowering 与编译结果均校验这些
+惰性事实，没有授权含义。static 默认路径不捕获、不依赖 managed API，也不改变现有 Catalog 字节。
+这只证明候选 shadow 的 metadata 保真，不代表 accepted graph 已 seed、发布或完成所有消费者迁移。
+
+Architecture 的 24 个 authored program 另有显式 source-SHA 审阅记录。
+`graph_review_instructions=True` 只允许在明确的 shadow contracts/seed manifest 下启用：
+同图四个导航 span 绑定为稳定 NodeRef；Business Domain 文案里的 Runtime capability 地址保留为
+跨面证据 Text，不能伪造跨图调用。其它只读边界与 Brain 推理纪律保留原文。
+源码或 inventory 变化要求重新审阅，静态默认不自动接受；并行 review authority 显式拒绝。
+source review 不是 seed/write approval、生产接受或 Runtime 的 141 个 program 已完成审阅的证据。
+
 ## 4. 新能力的落点
 
 新增一类业务事实时建立 `oc_app/modules/<name>/{api,application,domain,adapters}`，再建立同名

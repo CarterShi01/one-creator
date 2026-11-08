@@ -1,4 +1,5 @@
 import type { AuthorityReadSet, TeamPortalRaw } from "../../../contract/authority-read.js";
+import { parseTeamGraphVersion } from "../../../contract/team-tree.js";
 
 type Row = Record<string, unknown>;
 
@@ -24,6 +25,7 @@ export function projectTeam(
     ? opsResponse as Record<string, unknown> : null;
   const roles = roster.map((row) => ({
     name: String(row.name ?? ""),
+    ...(row.graph_version == null ? {} : { graph_version: parseTeamGraphVersion(row.graph_version) }),
     division: typeof row.division === "string" ? row.division : undefined,
     hand: typeof row.hand === "string" ? row.hand : undefined,
     project: typeof row.project === "string" ? row.project : undefined,

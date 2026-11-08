@@ -53,6 +53,42 @@ Project 集合保持为空，绝不退化为全量 inventory。未绑定 Session
 自动 Worker 的 enabled Project policy 是显式、可撤销的 service delegation；start/retry/continue 会重新读取
 policy、workspace、Task/Session binding，不能靠 Session 前缀或启动时快照维持权限。
 
+2026-11-07 bounded managed 候选：Work 的 approved allocation 与 material descriptor 保留同代
+Profile/Graph 坐标，并在新执行前重新核对 Team 与 Project action。现有 `RuntimeAgentView`
+只有 Provider/Agent identity、harness、availability 和 observation，实际
+`OmnigentProvider.list_agents()` 没有 installed per-worker Graph/version/manifest/Host 证据。
+因此 `TaskAutomationApplication.plan/begin/resume/return_control/retry/complete` 与
+TaskSession start/activate/continue 在
+Runner reservation、Task move、Session lookup/create/send 和 context prepare 前拒绝 managed
+execution 为 `unsupported`；stale/missing approved pin 由 Work 报 `upgrade_required`。
+旧 SQL Attempt/Session 文档不补写推测版本，也不把当前 Hand 变成旧 execution 的证据。
+已有静态自动化保持现有合同。这个明确 capability/schema 缺口尚未关闭：没有虚构 upstream wire
+或将作者 JSON 当 worker capability，亦没有声称 managed worker 成功采纳/续跑/升级。
+Parent-only native runner：
+`docs/verification/devbox-oc-work-version-20261107-run1/runner.py`；早先 HTTP proof 不覆盖此项。
+Operator stop/takeover 仍保留既有安全控制能力，不因缺失 graph capability 而阻止终止旧现场。
+
+2026-11-07 **显式 worker 能力接缝增量**：保留上述未配置证明来源时的安全拒绝；新增 trusted
+`WorkerCapabilitySource.verify/hold` 公开适配合同，仅由 composition root 显式注入，不从
+`RuntimeAgentView`、harness/name、作者 JSON 或旧记录推断能力。`build_service_host` 的
+`worker_capabilities` 要求明确 managed mode 与 accepted Team catalog。适配者必须证明选定
+Provider/Agent/Host 实际支持精确 allocation、Profile Graph/manifest/generation 与 execution route，
+并在完整同步操作及嵌套调用期间保持安装/撤权 fence；业务执行权限仍由 Work/Project 校验。
+
+新 Session、manual attach/activate、automatic Attempt plan/begin、续跑、resume、return、retry 与
+completion 都接同一核验边界。`oc.worker-execution-admission/1` 包含 worker identity、
+exact execution digest、capability/artifact digest 与 authority revision；它是持久化证据，不是权限。
+利用既有 `collaboration_policy`/`execution_policy` JSON 公开字段冻结 descriptor 与 admission，
+不复制 Graph/Session authority，不改旧 SQL schema 或自动回填旧记录；static wire 与默认行为不变。
+续跑要求旧版本/worker/artifact 一致；新 allocation 或 artifact 需要新 reviewed execution。
+普通 Task 生命周期 revision 可前进，不因此悄悄更新 Profile。pending activation 保留创建证据，
+另记当前 activation admission；response-loss recovery 用既有意图标记恢复原 Session。
+Agent bootstrap 显式携带 accepted Profile refs，不能按显示名字替代。
+
+本地 adapter/SQL fixture 验证不证明真实部署 worker 已安装：现有 Omnigent API 仍没有这些证明字段，
+本机不伪造上游 wire 或默认启用 capability；部署时须接独立可信 Host/Brain MCP 证明来源并验收。
+上文“未支持”的边界因此变为未配置/不能证明的默认路径，而不是候选代码永远只有拒绝路径。
+
 ## 3. Agent State 与外部执行内环
 
 OC App 的 `resident` Domain 只拥有跨 Provider 的稳定业务合同与 Agent Reported 证据账，不拥有任何宿主的

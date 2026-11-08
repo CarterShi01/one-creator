@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 TASK_SESSION_COLLABORATION_POLICY = {
     "policy_id": "oc.hands.task-session-collaboration",
     "version": 2,
@@ -55,6 +54,15 @@ def task_collaboration_message(
             "Judge the requested deliverable, publish `OC-ACCEPTANCE: PASS` when every observable "
             "criterion passes, and let the automation evidence check move the Task to done."
         )
+    if execution.get("schema_version") == "oc.task-execution-descriptor/2":
+        lines.extend(("", "Use these exact accepted Profile references, never substitute a name:"))
+        for row in execution["profile_versions"]:
+            version = row["graph_version"]
+            lines.append(
+                f"- {row['profile_ref']} ({row['participation']}): `{version['reference']}` "
+                f"revision {version['revision']}, manifest {version['manifest_digest']}"
+            )
+        lines.append("These frozen coordinates are not permission; current OC authorization still applies.")
     if str(task.get("description") or "").strip():
         lines.extend(("", str(task["description"]).strip()))
     dependencies = [str(value) for value in task.get("dependencies") or ()]

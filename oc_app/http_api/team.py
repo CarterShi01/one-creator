@@ -16,6 +16,7 @@ class TeamHttpQuery(QueryController):
         path = str(scope.get("path") or "")
         values = query_values(scope)
         call = {
+            "/v1/team/tree": self.static_tree_source,
             "/v1/team/roster": self.api.list_roster,
             "/v1/team/resources": lambda: self.api.list_resources(values.get("kind", "")),
         }.get(path)
@@ -23,6 +24,10 @@ class TeamHttpQuery(QueryController):
             return False
         await self.invoke(scope, send, call)
         return True
+
+    def static_tree_source(self) -> dict[str, str]:
+        self.api.list_roster()
+        return {"schema": "oc.team-tree-source/1", "source": "static"}
 
 
 __all__ = ["TeamHttpQuery"]

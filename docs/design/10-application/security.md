@@ -35,6 +35,22 @@ Contexture MCP 在请求范围绑定 principal；HTTP adapter 在调用 Module A
 `contexture.bound(principal)`。长生命周期 `ApplicationServices` 只保存 resolver，不保存某次请求的
 身份值，避免跨请求串租户。
 
+候选 managed Human HTTP 使用同一个 `BearerAuthenticator`/`CredentialKindAuthenticator`；
+`TrustedHttpContexts` 只接受明确注入的同步 trusted Host resolver，不从 header、作者参数或 token
+permission claims 制造 `VerifiedContext`、selection 或 approval。resolver 必须验证当前 Account/
+Authorization 并提供服务端 routing evidence；该 port 没有默认生产 graph policy。请求内保存的是
+可信 transport 身份的 ContextVar scope，controller 再认证与最终发送前再认证均不得改绑其他 Principal。
+身份、authority context 或已披露 subtree 撤权时拒绝响应。真实 owner Module 的 SQL 业务授权照常执行；
+graph pin 本身不是 Project membership、Tenant role 或 Capability grant。
+
+2026-11-07 parent2 native qualification 已验证真实 Account credential/epoch 与 SQL live access、
+controller 再认证 identity mismatch、可信 selection 撤权、Core response-exit fence，以及实际
+worker/thread cancellation join 后才能释放 request generation；普通响应不会在 fresh fence 前发送成功。
+`devbox-oc-http-20261107-parent2` 的 12 gates 全绿、16 HTTP/executor + 40 related Graph tests，
+35 个 measured input 与关键 raw log SHA 均经 parent 当前核对。这只签收本地 TestHost 的明确 Graph
+policy 与 trusted provider seam，不把 TestHost 的审批/路由决策当作生产 Graph policy，也不降低
+业务 owner authorization。Notification/Message streaming 与 public/bootstrap 面保持原安全合同。
+
 ## 3. 实时授权与资源隔离
 
 唯一 `Authorization` owner Module 拥有 Tenant、ResourceScope、Membership、Role、CapabilityAssignment 与

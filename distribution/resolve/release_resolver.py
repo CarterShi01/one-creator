@@ -10,7 +10,38 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
+
+
+def validate_bootstrap_source(value: object) -> dict[str, str]:
+    if not isinstance(value, dict) or set(value) != {
+        "schema", "capability_manifest_digest", "profile", "server_ref",
+    }:
+        raise ValueError("invalid Distribution bootstrap source")
+    profile = value["profile"]
+    selected = {"runtime": "mcp-server://oc-app",
+                "architecture": "mcp-server://oc-architecture"}
+    digest = value["capability_manifest_digest"]
+    if (value["schema"] != "oc.distribution-bootstrap-source/1"
+            or not isinstance(profile, str) or profile not in selected
+            or value["server_ref"] != selected[profile]
+            or not isinstance(digest, str)
+            or re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is None):
+        raise ValueError("invalid Distribution bootstrap source")
+    return dict(value)
+
+
+def bootstrap_source(manifest: dict, profile: str) -> dict[str, str]:
+    return validate_bootstrap_source({
+        "schema": "oc.distribution-bootstrap-source/1",
+        "capability_manifest_digest": manifest["content_digest"],
+        "profile": profile,
+        "server_ref": {
+            "runtime": "mcp-server://oc-app",
+            "architecture": "mcp-server://oc-architecture",
+        }.get(profile),
+    })
 
 
 def _digest(value) -> str:
@@ -41,4 +72,4 @@ def resolve(manifest_path: Path, target_hand: str, *, profile: str = "runtime"):
     return bootstrap_servers, release_digest, manifest
 
 
-__all__ = ["resolve"]
+__all__ = ["bootstrap_source", "resolve", "validate_bootstrap_source"]
