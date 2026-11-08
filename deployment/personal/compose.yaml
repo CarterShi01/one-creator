@@ -90,7 +90,9 @@ services:
       OC_ACCOUNT_SESSION_TTL_SECONDS: "43200"
       OC_APP_HOST: 0.0.0.0
       OC_APP_PORT: "8932"
-      OC_APP_AUTH_ISSUER: ${OC_OFFICIAL_HOME_ORIGIN:?official Home origin required}
+      # Account on this private instance owns MCP OAuth grants. Official Home
+      # authenticates the human handoff, but is not the token authority.
+      OC_APP_AUTH_ISSUER: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
       OC_APP_AUTH_RESOURCE: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}/mcp
       OC_APP_PUBLIC_URL: ${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}
       OC_APP_ALLOWED_HOSTS: 127.0.0.1:8932,oc-app:8932,${OC_APP_ALLOWED_HOSTS:?explicit public hosts required}

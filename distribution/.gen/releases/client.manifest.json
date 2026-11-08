@@ -2,6 +2,6 @@
   "component": "client",
   "schema": "oc.component-release/1",
   "tar": "client.tar.gz",
-  "tar_digest": "sha256:182e69945037eacc9ef138634c8aa7cd32d8c2ba06b39ab798f01b544b9d33f7",
-  "version": "sha256:58c82eb2b47c25419313459d8e7904eadd58b8d7fe695ec701dbaa6e6be497ab"
+  "tar_digest": "sha256:af3b7bcd5babe224832938e66647e903091c5da43fd9397dcbc667ec3867d154",
+  "version": "sha256:6cecc3f16bc1940565887cffb899ac808a426994d13279e2206e4e89a6867c8c"
 }

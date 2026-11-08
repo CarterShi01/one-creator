@@ -99,6 +99,37 @@ ALTER TABLE oc_account_user DROP COLUMN password_p;
 ALTER TABLE oc_account_user DROP COLUMN password_dklen;
 """
 
+OAUTH_SQL = """
+CREATE TABLE oc_account_oauth_client (
+ client_id TEXT PRIMARY KEY, client_name TEXT NOT NULL,
+ redirect_uris TEXT NOT NULL CHECK(json_valid(redirect_uris)),
+ grant_types TEXT NOT NULL CHECK(json_valid(grant_types)),
+ token_endpoint_auth_method TEXT NOT NULL CHECK(token_endpoint_auth_method='none'),
+ created_at TEXT NOT NULL, revoked INTEGER NOT NULL CHECK(revoked IN (0,1)),
+ extra TEXT NOT NULL CHECK(json_valid(extra))
+);
+CREATE TABLE oc_account_oauth_code (
+ hash TEXT PRIMARY KEY,
+ client_id TEXT NOT NULL REFERENCES oc_account_oauth_client(client_id),
+ owner TEXT NOT NULL REFERENCES oc_account_user(id),
+ redirect_uri TEXT NOT NULL, scopes TEXT NOT NULL CHECK(json_valid(scopes)),
+ resource TEXT NOT NULL, code_challenge TEXT NOT NULL,
+ created_at TEXT NOT NULL, expires_at TEXT NOT NULL, consumed_at TEXT,
+ extra TEXT NOT NULL CHECK(json_valid(extra))
+);
+CREATE INDEX oc_account_oauth_code_expiry ON oc_account_oauth_code(expires_at);
+CREATE TABLE oc_account_oauth_refresh (
+ hash TEXT PRIMARY KEY,
+ client_id TEXT NOT NULL REFERENCES oc_account_oauth_client(client_id),
+ owner TEXT NOT NULL REFERENCES oc_account_user(id),
+ scopes TEXT NOT NULL CHECK(json_valid(scopes)), resource TEXT NOT NULL,
+ access_label TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+ revoked INTEGER NOT NULL CHECK(revoked IN (0,1)), rotated_at TEXT,
+ extra TEXT NOT NULL CHECK(json_valid(extra))
+);
+CREATE INDEX oc_account_oauth_refresh_expiry ON oc_account_oauth_refresh(expires_at);
+"""
+
 
 def schema_contributions():
     return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
@@ -117,6 +148,11 @@ def identity_schema_contributions():
 def passwordless_schema_contributions():
     """Irreversibly remove every local human-password storage surface."""
     return (Migration('account.v4', 'account', 4, PASSWORDLESS_SQL, ('account.v3',)),)
+
+
+def oauth_schema_contributions():
+    """Append OAuth identity-boundary storage after the complete production prefix."""
+    return (Migration('account.v5', 'account', 5, OAUTH_SQL, ('reconciliation.v1',)),)
 
 
 _current: ContextVar[AccountStore | None] = ContextVar('oc_account_binding', default=None)
@@ -243,12 +279,21 @@ class AccountStore(SQLiteRepository):
 
 
 TABLES = {'oc_account_user': 'id', 'oc_account_credential': 'hash',
-          'oc_account_device': 'user_code'}
+          'oc_account_device': 'user_code',
+          'oc_account_oauth_client': 'client_id',
+          'oc_account_oauth_code': 'hash',
+          'oc_account_oauth_refresh': 'hash'}
 USER_FIELDS = ('id','display_name','role','status','session_epoch','permission_profile',
                'permission_overrides','permission_revision','created_at','activated_at',
                'last_login_at','preferences')
 CREDENTIAL_FIELDS = ('hash','label','owner','engine','kind','issued_at','expires_at',
                      'revoked','projects','last_seen','migrated')
+OAUTH_CLIENT_FIELDS = ('client_id','client_name','redirect_uris','grant_types',
+                       'token_endpoint_auth_method','created_at','revoked')
+OAUTH_CODE_FIELDS = ('hash','client_id','owner','redirect_uri','scopes','resource',
+                     'code_challenge','created_at','expires_at','consumed_at')
+OAUTH_REFRESH_FIELDS = ('hash','client_id','owner','scopes','resource','access_label',
+                        'created_at','expires_at','revoked','rotated_at')
 
 
 def encode(table, original):
@@ -270,6 +315,24 @@ def encode(table, original):
         result['projects'] = _json(row.get('projects', []))
         result['extra'] = _json({k:v for k,v in row.items() if k not in CREDENTIAL_FIELDS})
         return result
+    if table == 'oc_account_oauth_client':
+        result = {k: row.get(k) for k in OAUTH_CLIENT_FIELDS}
+        result['redirect_uris'] = _json(row.get('redirect_uris', []))
+        result['grant_types'] = _json(row.get('grant_types', []))
+        result['revoked'] = int(bool(row.get('revoked')))
+        result['extra'] = _json({k:v for k,v in row.items() if k not in OAUTH_CLIENT_FIELDS})
+        return result
+    if table == 'oc_account_oauth_code':
+        result = {k: row.get(k) for k in OAUTH_CODE_FIELDS}
+        result['scopes'] = _json(row.get('scopes', []))
+        result['extra'] = _json({k:v for k,v in row.items() if k not in OAUTH_CODE_FIELDS})
+        return result
+    if table == 'oc_account_oauth_refresh':
+        result = {k: row.get(k) for k in OAUTH_REFRESH_FIELDS}
+        result['scopes'] = _json(row.get('scopes', []))
+        result['revoked'] = int(bool(row.get('revoked')))
+        result['extra'] = _json({k:v for k,v in row.items() if k not in OAUTH_REFRESH_FIELDS})
+        return result
     return row
 
 
@@ -285,6 +348,15 @@ def decode(table, row):
         row['revoked'] = bool(row['revoked'])
         if row['migrated'] is not None:
             row['migrated'] = bool(row['migrated'])
+    elif table == 'oc_account_oauth_client':
+        row['redirect_uris'] = json.loads(row['redirect_uris'])
+        row['grant_types'] = json.loads(row['grant_types'])
+        row['revoked'] = bool(row['revoked'])
+    elif table == 'oc_account_oauth_code':
+        row['scopes'] = json.loads(row['scopes'])
+    elif table == 'oc_account_oauth_refresh':
+        row['scopes'] = json.loads(row['scopes'])
+        row['revoked'] = bool(row['revoked'])
     if 'extra' in row:
         row.update(json.loads(row.pop('extra')))
     return row
@@ -293,6 +365,8 @@ def decode(table, row):
 WRITES = frozenset({'set_permissions', 'set_status','revoke_sessions','ensure_owner',
                    'issue','register_digest',
                    'register_provisioned','revoke','start','approve','exchange',
+                   'register_client','authorize','exchange_code','exchange_refresh',
+                   'revoke_token',
                    'invite_identity',
                    'bootstrap_identity_owner',
                    'authorize_identity','authenticate_identity','unlink_identity'})

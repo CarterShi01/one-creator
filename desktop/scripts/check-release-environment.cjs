@@ -1,0 +1,32 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const packageVersion = require("../package.json").version;
+
+function checkReleaseEnvironment(env = process.env, platform = process.platform, arch = process.arch) {
+  assert.equal(env.CI, "true", "Signed desktop candidates run only in CI.");
+  assert.equal(env.GITHUB_REF, "refs/heads/master", "Signed desktop candidates build only from master.");
+  assert.equal(env.OC_CANDIDATE_VERSION, packageVersion,
+    `Candidate ${env.OC_CANDIDATE_VERSION || "(missing)"} differs from desktop source ${packageVersion}.`);
+  assert(platform === "win32" && arch === "x64" || platform === "darwin" && ["x64", "arm64"].includes(arch),
+    `Unsupported signed desktop runner ${platform}:${arch}.`);
+  for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD"]) assert(env[name], `Signed desktop candidate requires ${name}.`);
+  if (platform === "darwin") {
+    for (const name of ["APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) {
+      assert(env[name], `Signed macOS candidate requires ${name}.`);
+    }
+  }
+  return { version: packageVersion, platform, arch };
+}
+
+if (require.main === module) {
+  try {
+    const result = checkReleaseEnvironment();
+    console.log(`Release environment accepted for ${result.platform}:${result.arch} v${result.version}.`);
+  } catch (error) {
+    console.error(`FAIL: signed desktop release environment: ${error.message}`);
+    process.exitCode = 1;
+  }
+}
+
+module.exports = { checkReleaseEnvironment };

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
-import { AdmissionGate } from "@/app/shell/CockpitNextApplication";
+import { AdmissionGate } from "@cockpit/workspace";
 import { MobileContextProvider } from "./mobile-context";
 import { MobileMessagesSurface } from "./MobileMessagesSurface";
 import { ProviderSurface } from "@/surfaces/agent/provider-surface";

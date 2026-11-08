@@ -12,12 +12,12 @@ import {
   resolveSurface,
   validateSurfaceManifest,
 } from "../../frontend-core/src/index";
-import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../src/state/index";
-import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../src/platform/provider-boundary";
+import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../../workspace/src/state/index";
+import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../../workspace/src/platform/provider-boundary";
 import { m5SpacePageFixture, mockM5Api, mockProbeApi } from "./fixtures";
-import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../src/platform/provider-handoff";
-import { handbookLink } from "../src/app/handbook";
-import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../src/platform/product-entry";
+import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../../workspace/src/platform/provider-handoff";
+import { handbookLink } from "../../workspace/src/app/handbook";
+import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../../workspace/src/platform/product-entry";
 import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
 import { parseManagedTeamTree } from "../../contract/team-tree";
 import { buildTeamGraph } from "../src/surfaces/operations/team-graph";
@@ -25,6 +25,18 @@ import { operationsQueries } from "../src/query/operations.queries";
 import { operationsApi } from "../src/query/operations.api";
 import { queryKeys } from "../src/query/keys";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
+test("idempotent tree expansion does not cascade state updates through layout consumers", () => {
+  const store = createWorkspaceUiStore();
+  let updates = 0;
+  const unsubscribe = store.subscribe(() => { updates += 1; });
+  store.getState().setNodeExpanded("node-a", true);
+  store.getState().setNodeExpanded("node-a", true);
+  expect(updates).toBe(1);
+  store.getState().setNodeExpanded("node-a", false);
+  store.getState().setNodeExpanded("node-a", false);
+  expect(updates).toBe(2);
+  unsubscribe();
+});
 
 test("the product entry keeps account settings and private Workspace distinct", () => {
   expect(PRODUCT_NAME).toBe("ContextOctopus");
@@ -257,10 +269,11 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   await mockM5Api(page);
   await page.route("**/api/space/project/one", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await page.goto("/?v=map&kind=projects");
-  await page.evaluate(async () => {
-    const { createBrowserRouteController } = await import("/src/routing/index.ts");
+  const moduleUrl = `/@fs/${fileURLToPath(new URL("../../workspace/src/routing/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
+  await page.evaluate(async (url) => {
+    const { createBrowserRouteController } = await import(url);
     createBrowserRouteController().navigate({ obj: "project:one" });
-  });
+  }, moduleUrl);
   await expect(page).toHaveURL(/obj=project%3Aone$/);
   await page.reload();
   await expect(page).toHaveURL(/obj=project%3Aone$/);

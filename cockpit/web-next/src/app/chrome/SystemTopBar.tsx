@@ -1,7 +1,7 @@
 import { BrandMark } from "@/ui/primitives";
 import { NavigationIcon } from "@/ui/enterprise";
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME, PRODUCT_PROMISE, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "@/platform/product-entry";
-import { AccountMenu } from "./AccountMenu";
+import { AccountMenu } from "@/app/chrome/AccountMenu";
 import "./system-top-bar.css";
 
 export function SystemTopBar({ navigationExpanded, online, accountEmail, accountName, handbookHref, onToggleNavigation, onLogout }: {

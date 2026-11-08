@@ -2,7 +2,7 @@
 doc: design
 title: "Cockpit 人类界面"
 status: current
-summary: "Cockpit 业务页经 Panel 查询 OC App；自动化与 Agent 状态读取 OC 投影，工作台直连可选执行 origin。"
+summary: "客户端是完整前端主入口，Web 是兼容适配；两者复用 Workspace 内核、独立发布，同一 OC origin 经 Panel 访问业务。"
 canon_ref: interfaces
 last_reconciled: "2026-11-07"
 owns: [cockpit]
@@ -12,7 +12,7 @@ owns: [cockpit]
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)。
+[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)、[Host](../glossary.md#host)。
 
 业务调用链是 `Browser → Nginx → Panel/BFF → tailscale-panel → OC App :8932`。
 Account Session 的 Bearer credential 由 Panel 逐请求转发；OC App 做认证、ACL、业务规则、CAS、幂等和审计，
@@ -22,6 +22,28 @@ Panel 只做输入收窄、页面组合、构造式字段白名单、路径脱�
 复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 Panel 或 OC App。
 Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
 生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
+
+客户端前端位于 `cockpit/desktop`，是完整功能与交互设计的主入口；`cockpit/web-next` 保留
+Web/mobile/Account/setup 适配，可采用滞后的已发布产物。两者从 `cockpit/workspace` 复用路由、
+导航、主体/组件判定、Query/Mutation 与实体工作面，不复制业务状态；纯合同仍归 `frontend-core/contract`。
+共享内核不得反向 import 平台入口，客户端不得 import Web 源码。Web 的旧桌面提示兼容入口仅委托客户端壳。
+桌面使用一条完整业务侧栏、左下账户和注册路由跳转面板；默认只展开当前或正在预览的分类。
+侧栏能显示相同二级导航时，正文不重复；侧栏/分支收起后正文保留切换入口。对象分区与分区视角始终保留。
+项目目录从当前路径旁按需打开：宽工作区可显示 240px 目录，窄工作区采用原生 HTML dialog，
+选择/关闭后恢复焦点，不丢目录搜索、树、对象页面或直接链接。原生 48px 标题栏保留系统窗口控件、
+完整应用菜单、历史操作和右上当前主 OC 地址/角色/可达性；产品路径栏为 40px。
+连接态只记录所选主脑地址并检查可达性，不申请机器 workload credential、不检查 WSL/Agent/Host。
+Workspace/Account 位于 full-width sandboxed `WebContentsView`，无 preload、Node 或管理 IPC。
+只有本机受信主 frame 可调用启动/停止主脑、连接/断开、账户与复制指引等窄入口。
+Agent 安装与执行接入由目标机器 Agent 主动执行 `/setup` 指引，桌面不提供扫描/注册/启用执行按钮。
+原生连接设置是独立低权限工具页面，显示业务工作面时不再同时占据第二条 240px 安装侧栏。
+官方账户打开私有 OC 时，只在最终 Workspace 路径保留桌面展示参数，不修改签名交接或 SSO callback。
+手机/浏览器 Web Push 接入面不在桌面展示，桌面不冒充已有原生通知能力；Message 查询和业务处置仍然共用。
+
+客户端与 Web 分别构建；`/cockpit?surface=desktop` 选择独立客户端 HTML/`/_oc_desktop/` 资源，
+普通 `/cockpit` 选择 Web。两者仍在所选 OC HTTPS origin，cookie/CSRF/SSO 与业务 HTTP 权威不变。
+客户端发布到独立 `/var/www/oc-cockpit-desktop/current` 指针，可不重建 Web；产物缺失明确 503，不能冒充旧 Web。
+完整功能盘点与交互规则见[客户端优先设计](../../briefs/oc-client-first-interaction-design.md)。
 
 ## 1. 页面查询
 
@@ -125,7 +147,9 @@ logout/401 同样清理，Panel 不缓存 Account self 授权投影。
 Panel 不再在 overview GET 中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
 另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
 `completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
-一级导航围绕“消息 / 自动化 / 工作台 / 空间 / 知识 / 系统”组织 OC 拥有的事实与治理动作。
+浏览器与桌面共用“消息 / 外部 Agent / Agent / 空间 / 系统”五个一级入口。
+“Agent”包含“运行中心 / Agent 与连接 / 知识同步 / 自动化”；“空间”包含“项目 / 团队 / 笔记 / 架构”。
+团队继续下钻“角色与能力 / 能力建设 / 治理 / 能力优化”，项目对象保留“概况 / 内容 / 工作”及工作内的看板和执行 DAG。
 “自动化”读取 Provider 与 Automation Definition/Run，并只在公开合同支持时显示控制按钮；
 “系统 → 信息集成”读取 Provider/Offer/Connection 的 freshness-qualified 投影，不编码供应商品牌。
 
@@ -160,12 +184,15 @@ Panel 的 `/api/resident/*` 兼容读面只做 DTO 白名单、跨 Provider 页�
 Cockpit Next 是 `oc.enjoyapier.cloud` 上唯一 Web 产品。其他 Web 实现不作为故障逃生、未支持
 Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision 之间移动原子指针。
 
+共享工作面：[controller](../../../cockpit/workspace/src/app/workspace/useWorkspaceController.ts)、
+[route lifecycle](../../../cockpit/workspace/src/app/workspace/workspace-route.tsx)、
+[surface dispatch](../../../cockpit/workspace/src/app/workspace/SurfaceWorkspace.tsx)、
+[desktop shell](../../../cockpit/desktop/src/app/shell/DesktopWorkspaceShell.tsx)。
 代码锚点：`cockpit/panel/src/server.ts:1`、`cockpit/panel/src/messages.ts:1`、
-`cockpit/web-next/src/query/api-client.ts:1`、
-`cockpit/web-next/src/query/message.api.ts:1`、
-`cockpit/web-next/src/surfaces/agent/automation-surface.tsx:1`、
-`cockpit/web-next/src/surfaces/system/information-connections.tsx:1`、
-`cockpit/web-next/src/surfaces/workbench/center-surface.tsx:1`、
-`cockpit/web-next/src/surfaces/operations/architecture-surface.tsx:1`、
-`cockpit/web-next/src/surfaces/operations/team-panorama.tsx:1`、
-`cockpit/web-next/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。
+`cockpit/workspace/src/query/api-client.ts:1`、`cockpit/workspace/src/query/message.api.ts:1`、
+`cockpit/workspace/src/surfaces/agent/automation-surface.tsx:1`、
+`cockpit/workspace/src/surfaces/system/information-connections.tsx:1`、
+`cockpit/workspace/src/surfaces/workbench/center-surface.tsx:1`、
+`cockpit/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
+`cockpit/workspace/src/surfaces/operations/team-panorama.tsx:1`、
+`cockpit/workspace/src/surfaces/operations/team-surface.tsx:1`、`cockpit/panel/src/role-map.ts:1`。

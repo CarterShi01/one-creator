@@ -1,4 +1,5 @@
 import { readFile, readdir, stat } from "node:fs/promises";
+import { releasePresentation, signingPresentation, validateReleaseDescriptor } from "../src/release-contract.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -30,6 +31,12 @@ assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 const manifest = JSON.parse(manifestSource);
 const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
+const [stagingNginx, stagingPublisher, stagingInstaller, stagingWorkflow] = await Promise.all([
+  readFile(new URL("operations/contextoctopus.staging.nginx.conf", root), "utf8"),
+  readFile(new URL("operations/publish-staging-candidate.sh", root), "utf8"),
+  readFile(new URL("operations/install-staging-candidate.sh", root), "utf8"),
+  readFile(new URL("../.github/workflows/desktop-release-stage.yml", root), "utf8"),
+]);
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
 assert(!index.includes("%VITE_SOCIAL_IMAGE_URL%"), "social image URL was not resolved at build time");
@@ -66,13 +73,16 @@ assert(index.includes("data-account-label"), "homepage has no secondary account-
 assert(homeScript.includes("My account"), "homepage does not reflect authenticated account status");
 assert(!homeScript.includes("Open Console") && !homeScript.includes("Set up Workspace"), "authentication can replace the download CTA");
 assert(index.includes("No sign-in to download"), "homepage gates acquisition on an account");
-assert(index.includes("DEV PREVIEW") && index.includes("unsigned"), "homepage conceals preview or signature status");
 const catalog = JSON.parse(await readFile(new URL("dist/downloads/catalog.json", root), "utf8"));
-assert(catalog.schemaVersion === 1 && catalog.product === "OC" && catalog.channel === "dev-preview", "invalid public catalog identity");
-assert(!index.includes("%OC_DESKTOP_VERSION%") && index.includes(`v${catalog.version}`), "homepage version does not come from the validated download descriptor");
+validateReleaseDescriptor(catalog);
+const releaseState = releasePresentation(catalog);
+assert(index.includes(releaseState.label) && index.includes(releaseState.warningTitle) && index.includes(releaseState.warningBody), "homepage conceals the validated release state");
+assert(start.includes(releaseState.startStatus), "legacy get-started page conceals the validated release state");
+assert(!/%OC_(?:DESKTOP|RELEASE)_[A-Z_]+%/.test(index + start) && index.includes(`v${catalog.version}`), "website release state does not come from the validated download descriptor");
 assert(catalog.artifacts.length === 3, "public catalog must name all three native platforms");
 for (const artifact of catalog.artifacts) {
-  assert(artifact.signing === "unsigned", "preview signature status is not explicit");
+  const signature = signingPresentation(artifact);
+  assert(index.includes(signature.compact) && index.includes(signature.detail), "native card conceals artifact signing status");
   if (artifact.available) {
     assert(artifact.url === `/downloads/oc/${catalog.version}/${artifact.filename}`, "native link is not a same-origin immutable file");
     const { size } = await stat(new URL(`dist${artifact.url}`, root));
@@ -128,6 +138,18 @@ assert(installer.includes("/usr/sbin/nginx -t"), "installer does not validate Ng
 assert(rollback.includes("oc-cockpit.pre-contextoctopus-unified"), "rollback does not restore the exact backup");
 assert(rollback.includes("contextoctopus-unified.last-good.conf"), "rollback cannot restore the immediate last-known-good route snippet");
 assert(deployer.includes("test -f dist/start.html"), "website deployer does not require the get-started artifact");
+assert(stagingNginx.includes("root /var/www/contextoctopus-staging/current;"), "staging edge does not use its isolated document root");
+assert(!stagingNginx.includes("/var/www/contextoctopus/current"), "staging edge can read the production website root");
+assert(stagingNginx.includes("try_files $uri =404;") && stagingNginx.includes("oc_download_name"), "staging downloads are not physical-file fail-closed attachments");
+assert(stagingNginx.includes('X-Robots-Tag "noindex, nofollow"'), "staging candidate can be indexed");
+assert(stagingPublisher.includes("check-staging-candidate.mjs"), "staging publisher bypasses the sealed candidate verifier");
+assert(stagingPublisher.includes('OC_STAGING_APPLY:-') && stagingPublisher.includes("install-staging-candidate.sh"), "staging publisher lacks explicit apply or reviewed remote-install guards");
+assert(stagingInstaller.includes('ROOT="${OC_STAGING_REMOTE_ROOT:-/var/www/contextoctopus-staging}"') && stagingInstaller.includes("sha256sum --strict"), "remote staging installer lacks an isolated root or byte verification");
+assert(!`${stagingPublisher}\n${stagingInstaller}`.includes("npm run build") && !`${stagingPublisher}\n${stagingInstaller}`.includes("/var/www/contextoctopus/current"), "staging publisher rebuilds source or targets production");
+assert(stagingWorkflow.includes("if: github.ref == 'refs/heads/master'") && stagingWorkflow.includes("getWorkflowRun")
+  && stagingWorkflow.includes("needs: verify") && stagingWorkflow.includes("environment: oc-desktop-staging")
+  && stagingWorkflow.includes('OC_PUBLIC_ACQUISITION_FULL: "1"'), "staging workflow lacks run provenance, preapproval verification or complete browser acquisition");
+assert(stagingWorkflow.includes("OC_PUBLIC_RELEASE_DESCRIPTOR"), "staging acquisition is not pinned to the sealed candidate descriptor");
 assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
 assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");
 assert(cockpitReleaser.includes("public root is not the ContextOctopus website"), "Cockpit release does not smoke the public website");

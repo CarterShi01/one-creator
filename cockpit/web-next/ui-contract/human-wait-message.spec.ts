@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Message } from "@oc/contract/message";
-import { messageExecutionHref } from "../src/surfaces/today/message-execution";
+import { messageExecutionHref } from "../../workspace/src/surfaces/today/message-execution";
 import { mockM6TodayApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 const message: Message = {

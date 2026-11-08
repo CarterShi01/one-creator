@@ -16,18 +16,19 @@ async function officialFixture() {
   const sessions = new Set();
   const privateVisits = [];
   const privateServer = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
     const hasSession = (req.headers.cookie ?? "").split(";").some((part) =>
       part.trim() === "fixture_private_session=shared-partition-proof");
     privateVisits.push({
       path: req.url, hasSession, hasHomeCookie: (req.headers.cookie ?? "").includes("oc_home_session="),
     });
     if (!hasSession) { res.writeHead(401); res.end("Existing private session required"); return; }
-    if (req.url === "/sso/callback") {
+    if (url.pathname === "/sso/callback") {
       res.writeHead(303, { location: "/cockpit", "cache-control": "no-store" });
       res.end();
       return;
     }
-    if (req.url === "/cockpit") {
+    if (url.pathname === "/cockpit") {
       res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
       res.end('<!doctype html><meta charset="utf-8"><h1>Owner private Workspace</h1>');
       return;
@@ -160,7 +161,7 @@ test("the product account can start before Docker, release metadata or a Brain e
           ? `${fixtureOrigin}${url.pathname}${url.search}` : input, options);
       };
     }, { fixtureOrigin: official.origin, productOrigin: require("../package.json").ocOfficialHome });
-    await expect(launched.page.locator("#phase")).toHaveText("尚未建立或加入");
+    await expect(launched.page.locator("#phase")).toHaveText("尚未连接");
     await launched.page.locator("#account-open").click();
     await expect.poll(() => app.evaluate(() => globalThis.accountOpenedUrls.length)).toBe(1);
     const browser = new URL(await app.evaluate(() => globalThis.accountOpenedUrls[0]));
@@ -223,11 +224,11 @@ test("system-browser approval returns to the same Electron account with an HttpO
     wrongState.searchParams.set("state", "x".repeat(43));
     expect((await fetch(wrongState)).status).toBe(400);
     expect(await page.evaluate(() => window.oc.account("status"))).toEqual(waiting);
-    const returning = app.waitForEvent("window");
     const completion = await fetch(callback);
     expect(completion.status).toBe(200);
     expect(await completion.text()).toContain("Return to the application");
-    const accountPage = await returning;
+    await expect.poll(() => app.context().pages().filter((candidate) => candidate.url().startsWith(official.origin)).length).toBe(1);
+    const accountPage = app.context().pages().find((candidate) => candidate.url().startsWith(official.origin));
     await expect(accountPage.getByRole("heading", { name: "OC account settings" })).toBeVisible();
     await expect(accountPage).toHaveURL(`${official.origin}/account?surface=desktop`);
     await expect(page.locator("#account-name")).toHaveText(account.display_name);
@@ -244,8 +245,8 @@ test("system-browser approval returns to the same Electron account with an HttpO
       return cookies.map(({ name, httpOnly, hostOnly, path, sameSite }) => ({ name, httpOnly, hostOnly, path, sameSite }));
     }, official.origin);
     expect(cookieMetadata).toEqual([{ name: "oc_home_session", httpOnly: true, hostOnly: true, path: "/", sameSite: "strict" }]);
-    const accountWindowId = await app.evaluate(({ BrowserWindow }, url) =>
-      BrowserWindow.getAllWindows().find((item) => item.webContents.getURL() === url).id, accountPage.url());
+    const accountViewId = await app.evaluate(({ webContents }, url) =>
+      webContents.getAllWebContents().find((item) => item.getURL() === url).id, accountPage.url());
     await app.evaluate(async ({ session }, origin) => {
       await session.fromPartition("persist:oc-workspace").cookies.set({
         url: `${origin}/`, name: "fixture_private_session", value: "shared-partition-proof",
@@ -253,28 +254,29 @@ test("system-browser approval returns to the same Electron account with an HttpO
       });
     }, official.privateOrigin);
     await accountPage.getByRole("link", { name: "Open Workspace", exact: true }).click();
-    await expect(accountPage).toHaveURL(`${official.privateOrigin}/cockpit`);
+    await expect(accountPage).toHaveURL(`${official.privateOrigin}/cockpit?surface=desktop`);
     await expect(accountPage.getByRole("heading", { name: "Owner private Workspace" })).toBeVisible();
-    expect(await app.evaluate(({ BrowserWindow, session }, id) => {
-      const current = BrowserWindow.fromId(id);
-      return { sameSession: current.webContents.session === session.fromPartition("persist:oc-workspace"),
+    expect(await app.evaluate(({ BrowserWindow, session, webContents }, id) => {
+      const current = webContents.fromId(id);
+      return { sameSession: current.session === session.fromPartition("persist:oc-workspace"),
         windows: BrowserWindow.getAllWindows().length };
-    }, accountWindowId)).toEqual({ sameSession: true, windows: 2 });
+    }, accountViewId)).toEqual({ sameSession: true, windows: 1 });
     expect(await accountPage.evaluate(() => ({
       native: typeof window.oc, node: typeof window.require, cookie: document.cookie,
     }))).toEqual({ native: "undefined", node: "undefined", cookie: "" });
-    expect(official.privateVisits.filter((visit) => ["/sso/callback", "/cockpit"].includes(visit.path)))
+    expect(official.privateVisits.filter((visit) => ["/sso/callback", "/cockpit"]
+      .includes(new URL(visit.path, official.privateOrigin).pathname)))
       .toEqual([
         { path: "/sso/callback", hasSession: true, hasHomeCookie: false },
-        { path: "/cockpit", hasSession: true, hasHomeCookie: false },
+        { path: "/cockpit?surface=desktop", hasSession: true, hasHomeCookie: false },
       ]);
     expect(await app.evaluate(() => globalThis.accountOpenedUrls)).toEqual([opened]);
     await app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "账户与设置").click());
     await expect(accountPage).toHaveURL(`${official.origin}/account?surface=desktop`);
     await expect(accountPage.getByRole("heading", { name: "OC account settings" })).toBeVisible();
-    expect(await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).webContents.getURL(),
-      accountWindowId)).toBe(`${official.origin}/account?surface=desktop`);
+    expect(await app.evaluate(({ webContents }, id) => webContents.fromId(id).getURL(),
+      accountViewId)).toBe(`${official.origin}/account?surface=desktop`);
     const visibleContext = await page.evaluate(() => ({
       text: document.body.innerText,
       local: JSON.stringify(localStorage), session: JSON.stringify(sessionStorage),
@@ -314,7 +316,7 @@ test("native cancellation closes the pending request without signing in or chang
     expect(await page.evaluate(() => window.oc.account("status"))).toEqual({ phase: "signed_out", account: null, error: null });
     expect([...official.grants.values()].map((grant) => grant.status)).toEqual(["cancelled"]);
     expect(official.sessions.size).toBe(0);
-    await expect(page.locator("#phase")).toHaveText("尚未建立或加入");
+    await expect(page.locator("#phase")).toHaveText("尚未连接");
   } finally {
     if (app) await app.close();
     await official.close();

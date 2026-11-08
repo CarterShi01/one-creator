@@ -1,0 +1,116 @@
+{
+  "schema": "oc.agent-entry-adapters/1",
+  "tiers": [
+    {
+      "id": "connected",
+      "rank": 1,
+      "meaning": "The Agent initiates authenticated calls to OC MCP; OC cannot wake or control it."
+    },
+    {
+      "id": "notified",
+      "rank": 2,
+      "meaning": "OC can deliver a bounded Message notification or trigger; the Agent reads source truth through MCP."
+    },
+    {
+      "id": "managed",
+      "rank": 3,
+      "meaning": "OC can create and control declared Agent Sessions through a replaceable Session provider."
+    }
+  ],
+  "targets": [
+    {
+      "id": "workbuddy",
+      "label": "WorkBuddy",
+      "aliases": [],
+      "default_install_tier": "notified",
+      "available_tiers": ["connected", "notified"],
+      "connection": {
+        "state": "supported",
+        "mode": "mcp-oauth",
+        "template": "integrations/desktop-agents/workbuddy.mcp.json.example"
+      },
+      "notification": {
+        "state": "supported",
+        "mode": "provider-message",
+        "adapter": "workbuddy-local-assistant",
+        "delivery_semantics": "provider-accepted",
+        "requires": ["third-party-app-approval", "user.localassistant.invokable"]
+      },
+      "management": {"state": "unsupported", "reason": "no-session-control-contract"}
+    },
+    {
+      "id": "qwen-work",
+      "label": "QwenWork",
+      "aliases": ["qwen-office"],
+      "default_install_tier": "connected",
+      "available_tiers": ["connected", "notified"],
+      "connection": {
+        "state": "supported",
+        "mode": "mcp-oauth",
+        "template": "integrations/desktop-agents/qwen-work.mcp.json.example"
+      },
+      "notification": {
+        "state": "conditional",
+        "mode": "next-activity-hook",
+        "adapter": "qwen-work-hook",
+        "delivery_semantics": "next-session-or-user-prompt",
+        "requires": ["enterprise-hooks", "separately-authorized-hook-bridge"]
+      },
+      "management": {"state": "unsupported", "reason": "hooks-do-not-control-live-sessions"}
+    },
+    {
+      "id": "grok",
+      "label": "Grok",
+      "aliases": [],
+      "default_install_tier": "connected",
+      "available_tiers": ["connected"],
+      "connection": {
+        "state": "supported",
+        "mode": "mcp-oauth",
+        "template": "integrations/desktop-agents/grok.md"
+      },
+      "notification": {"state": "unsupported", "mode": "none", "adapter": null, "delivery_semantics": "none", "requires": []},
+      "management": {"state": "unsupported", "reason": "no-session-or-trigger-contract"}
+    },
+    {
+      "id": "grok-bot",
+      "label": "Grok Bot",
+      "aliases": [],
+      "default_install_tier": "notified",
+      "available_tiers": ["connected", "notified"],
+      "connection": {
+        "state": "supported",
+        "mode": "mcp-oauth",
+        "template": "integrations/desktop-agents/grok.md"
+      },
+      "notification": {
+        "state": "supported",
+        "mode": "webhook-trigger",
+        "adapter": "grok-standard-webhook",
+        "delivery_semantics": "provider-accepted",
+        "requires": ["enabled-routine", "standard-webhooks-secret"]
+      },
+      "management": {"state": "unsupported", "reason": "webhook-acceptance-is-not-session-control"}
+    },
+    {
+      "id": "du-mate",
+      "label": "Baidu DuMate",
+      "aliases": ["dumate"],
+      "default_install_tier": "notified",
+      "available_tiers": ["connected", "notified"],
+      "connection": {
+        "state": "supported",
+        "mode": "mcp-oauth",
+        "template": "integrations/desktop-agents/du-mate.mcp.json.example"
+      },
+      "notification": {
+        "state": "supported",
+        "mode": "provider-message",
+        "adapter": "dumate-session-event",
+        "delivery_semantics": "provider-accepted",
+        "requires": ["openapi-admission", "dedicated-agent-session", "api-key-secret"]
+      },
+      "management": {"state": "unsupported", "reason": "notification-route-does-not-own-session-lifecycle"}
+    }
+  ]
+}

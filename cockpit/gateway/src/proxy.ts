@@ -81,6 +81,7 @@ export function identityOf(
 function outboundHeaders(
   req: IncomingMessage,
   identity: GatewayIdentity,
+  preserveCookie = false,
 ): Headers {
   const h = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
@@ -101,6 +102,14 @@ function outboundHeaders(
     && /^Bearer\s+\S+$/i.test(authorization)
   ) {
     h.set("authorization", authorization);
+  }
+  if (preserveCookie && typeof req.headers.cookie === "string") {
+    // The OAuth authorization endpoint consumes only OC's HttpOnly Account
+    // session. No other anonymous machine route may forward browser cookies.
+    const session = req.headers.cookie.split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith("oc_session="));
+    if (session) h.set("cookie", session);
   }
   return h;
 }
@@ -128,6 +137,7 @@ export async function proxy(
   identity: GatewayIdentity,
   cfg: GatewayConfig,
   upstreamBase: string = cfg.appUrl,
+  options: { preserveCookie?: boolean } = {},
 ): Promise<void> {
   const url = upstreamBase + upstreamPath;
   const ac = new AbortController();
@@ -141,7 +151,7 @@ export async function proxy(
     const body = await readBody(req);
     upstream = await fetch(url, {
       method: req.method ?? "GET",
-      headers: outboundHeaders(req, identity),
+      headers: outboundHeaders(req, identity, options.preserveCookie === true),
       body,
       signal: ac.signal,
     });

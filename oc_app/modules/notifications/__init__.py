@@ -2,11 +2,15 @@
 
 from .adapters import ObjectDbNotificationRepository, PyWebPushProvider
 from .application import (
-    NotificationActor, NotificationApplication, NotificationPublisher,
+    AgentDeliveryReceipt, AgentNotificationEvent, AgentNotificationPublisher,
+    AgentNotificationRoute, NotificationActor, NotificationApplication,
+    NotificationFanout, NotificationPublisher,
     PushDeliveryError,
 )
 
 __all__ = [
-    "NotificationActor", "NotificationApplication", "NotificationPublisher",
-    "ObjectDbNotificationRepository", "PushDeliveryError", "PyWebPushProvider",
+    "AgentDeliveryReceipt", "AgentNotificationEvent", "AgentNotificationPublisher",
+    "AgentNotificationRoute", "NotificationActor", "NotificationApplication",
+    "NotificationFanout", "NotificationPublisher", "ObjectDbNotificationRepository",
+    "PushDeliveryError", "PyWebPushProvider",
 ]

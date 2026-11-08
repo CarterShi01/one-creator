@@ -2,7 +2,7 @@ export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "note", "system", "source",
-  "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel",
+  "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
 ] as const;
 
 export type RouteParam = (typeof ROUTE_PARAM_ORDER)[number];
@@ -16,7 +16,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
   team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", note: "push", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
-  seed: "replace", sel: "replace",
+  seed: "replace", sel: "replace", surface: "replace",
 };
 
 export interface RouteSnapshot {
@@ -387,6 +387,8 @@ export function canonicalizeRoute(input: string | URL): CanonicalRoute {
   migrateAliases(params);
   applyDefaults(params);
   const allowed = new Set<RouteParam>(surfaceParamKeys(params));
+  // Presentation is orthogonal to domain routes and never changes authority.
+  if (params.surface === "desktop") allowed.add("surface");
   for (const key of ROUTE_PARAM_ORDER) if (!allowed.has(key)) delete params[key];
   const snapshot: RouteSnapshot = { ...original, params };
   const href = formatRoute(snapshot);

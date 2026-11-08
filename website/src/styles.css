@@ -184,6 +184,10 @@ h3 { font-size: 22px; letter-spacing: -.025em; }
 .preview-plan .button { margin-top: 24px; }
 .preview-plan small { display: block; margin-top: 13px; color: var(--muted); font: 10px/1.5 var(--font-utility); }
 .support-section { display: grid; grid-template-columns: 1fr 1.2fr; gap: 70px; padding-block: 70px; align-items: center; }
+.headless-section { padding-block: 55px; border-top: 1px solid var(--line); }
+.headless-section article p + p { margin-top: 15px; }
+.headless-section article > a { margin-top: 15px; }
+.agent-instruction { margin: 0; padding: 18px; border-left: 3px solid var(--trace); background: var(--paper); overflow-wrap: anywhere; font-size: 14px; }
 .support-section h2 { margin-top: 9px; font-size: 30px; }
 .support-section > p { color: var(--muted); font-size: 16px; }
 .support-section a { color: var(--trace); text-decoration: underline; text-underline-offset: 3px; }

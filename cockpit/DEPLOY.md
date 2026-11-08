@@ -2,6 +2,22 @@
 
 ## 拓扑
 
+Web 与完整 Desktop 业务客户端分别构建：`web-next/Dockerfile` 与 `desktop/Dockerfile`。
+clean npm 安装顺序为 `workspace` → `desktop` → `web-next`；Desktop 构建只需前两者与
+`frontend-core/contract`，绝不读取 Web 源码或依赖。`deploy-desktop.sh` 只构建/发布客户端，
+采用独立 `/var/www/oc-cockpit-desktop/releases/<revision>` 与原子 `current` 指针；
+不构建或更新 Web，并保留已打开客户端可能引用的旧哈希资源。完整 `deploy-web-next.sh`
+分别调用客户端发布器与 Web 发布流程，Web 可维持旧发布物。
+
+正式 native 入口仍是同一 OC HTTPS origin 的 `/cockpit?surface=desktop`。HTTP-context
+`operations/oc-cockpit-desktop-map.conf` 为 `$oc_cockpit_document` 选择 Desktop index，
+`oc-cockpit-next-app.conf` 用它为精确 `/cockpit` 路径选择文档，`/_oc_desktop/` 使用独立客户端目录 alias；
+浏览器、Account/setup/mobile 路由不改。
+Desktop 资产路径 `/_oc_desktop/` 缺失返回 404，选中的客户端 HTML 缺失返回 503，
+不以 Web HTML 冒充成功。`install-cockpit-next-nginx.sh` 安装 map 与 app snippet；
+首次迁移必须先发布独立客户端目录，再安装新版 map/app snippet。
+身份、cookie、CSRF、API 与 Provider SSO 保持原 origin，renderer 不接管登录代理或 native IPC。
+
 ```text
 Agent   ─ HTTPS → Gateway :8790 ─┐
 Browser ─ HTTPS → Panel   :8787 ─┴→ OC App :8932 (MCP + REST)

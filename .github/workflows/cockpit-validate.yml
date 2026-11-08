@@ -22,7 +22,9 @@ jobs:
           cache: "npm"
           cache-dependency-path: "cockpit/panel/package-lock.json"
       - run: npm ci --prefix cockpit/panel
+      - run: npm ci --prefix cockpit/workspace
       - run: npm ci --prefix cockpit/web-next
+      - run: npm ci --prefix cockpit/desktop
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.8.22"
@@ -37,7 +39,11 @@ jobs:
         run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
       - name: Panel compile
         run: npm --prefix cockpit/panel run build
-      - name: Web typecheck, lint, and production build
+      - name: Complete client typecheck, lint, and production build
+        run: |
+          npm --prefix cockpit/desktop run build
+          npm --prefix cockpit/desktop run lint
+      - name: Web compatibility typecheck, lint, and production build
         run: |
           npm --prefix cockpit/web-next run build
           npm --prefix cockpit/web-next run lint

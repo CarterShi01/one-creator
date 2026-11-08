@@ -41,6 +41,13 @@ module.exports = async function releaseGate() {
   if (release.protocol !== "https:" || release.username || release.password || release.search || release.hash) {
     throw new Error("Personal release metadata must contain a credential-free immutable HTTPS releaseUrl.");
   }
+  if (!["releases.contextoctopus.com", "oc.enjoyapier.cloud"].includes(release.hostname)) {
+    throw new Error("Personal release metadata must use an approved public release host.");
+  }
+  if (manifest.installerVersion && release.pathname !==
+      `/releases/personal/${manifest.installerVersion}/contextoctopus-personal-${manifest.installerVersion}.tar.gz`) {
+    throw new Error("Personal release metadata must use the exact immutable versioned archive path.");
+  }
   const home = new URL(manifest.officialHome);
   if (home.protocol !== "https:" || home.username || home.password || home.pathname !== "/" || home.search || home.hash) {
     throw new Error("Production metadata requires the approved HTTPS account-service origin.");

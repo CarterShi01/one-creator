@@ -31,12 +31,13 @@ test("all stable routes support direct open, canonical migration and refresh", a
   const routes = JSON.parse(await readFile(path, "utf8")) as { fixtures: RouteFixture[] };
   await page.goto("/");
   for (const fixture of routes.fixtures) {
-    const result = await page.evaluate(async (input) => {
+    const moduleUrl = `/@fs/${fileURLToPath(new URL("../../workspace/src/routing/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
+    const result = await page.evaluate(async ({ input, moduleUrl }) => {
       window.history.replaceState(null, "", input);
-      const { createBrowserRouteController } = await import("/src/routing/index.ts");
+      const { createBrowserRouteController } = await import(moduleUrl);
       const resolved = createBrowserRouteController().canonicalize();
       return { href: window.location.pathname + window.location.search, surface: resolved.surfaceId };
-    }, fixture.input);
+    }, { input: fixture.input, moduleUrl });
     expect(result.href, fixture.id).toBe(fixture.canonical);
   }
   // Refresh semantics are route-independent after canonicalization; exercise a

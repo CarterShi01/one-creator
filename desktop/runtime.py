@@ -44,12 +44,14 @@ SCHEMA = "oc.desktop-state/1"
 ACTIONS = frozenset({
     "status", "doctor", "create", "join", "start", "stop", "disconnect",
     "connect-agent", "enable-execution", "disable-execution", "prepare-uninstall", "account-service",
+    "connect-view", "disconnect-view", "owner-continue",
 })
 PHASES = frozenset({
     "unconfigured", "ready", "offline", "stopped", "authorization-required", "error",
 })
 FIELDS = {
     "status": set(), "doctor": set(), "start": set(), "stop": set(), "account-service": set(),
+    "connect-view": {"confirmed", "endpoint"}, "disconnect-view": {"confirmed"}, "owner-continue": {"confirmed"},
     "disable-execution": set(), "disconnect": {"confirm", "confirmed"},
     "prepare-uninstall": {"confirmed"},
     "enable-execution": {"confirm", "confirmed", "providerUrl", "machineRef"},
@@ -1229,7 +1231,7 @@ def _empty_state():
     return {"schema": SCHEMA, "mode": None, "endpoint": None, "phase": "unconfigured",
             "instanceRoot": None, "instanceId": None, "stopped": False,
             "agents": [], "executionEnabled": False, "executionReceipt": None, "lastError": None,
-            "installerImage": None, "installerVersion": None}
+            "installerImage": None, "installerVersion": None, "viewerOnly": False}
 
 
 def _load_state(root):
@@ -1238,11 +1240,14 @@ def _load_state(root):
         return _empty_state()
     saved = _json(_private_read(path))
     empty = _empty_state()
+    if isinstance(saved, dict) and "viewerOnly" not in saved:
+        saved = {**saved, "viewerOnly": False}
     if isinstance(saved, dict) and set(saved) == set(empty) - {"installerImage", "installerVersion"}:
         saved = {**saved, "installerImage": None, "installerVersion": None}
     if (not isinstance(saved, dict) or set(saved) != set(empty) or saved.get("schema") != SCHEMA
             or saved.get("mode") not in {None, "create", "join"} or saved.get("phase") not in PHASES
             or type(saved.get("stopped")) is not bool or type(saved.get("executionEnabled")) is not bool
+            or type(saved.get("viewerOnly")) is not bool
             or (saved.get("lastError") is not None and (not isinstance(saved["lastError"], str)
                                                        or not re.fullmatch(r"[a-z_]{1,80}", saved["lastError"])))
             or not isinstance(saved.get("agents"), list)
@@ -1252,6 +1257,9 @@ def _load_state(root):
         if saved != empty:
             fail("unsafe_state", "Unconfigured desktop metadata contains a connection.")
     else:
+        if saved["viewerOnly"] and (saved["mode"] != "join" or saved["agents"]
+                                   or saved["executionEnabled"] or saved["executionReceipt"] is not None):
+            fail("unsafe_state", "Viewer metadata cannot own Agent or Host execution.")
         if endpoint_origin(saved["endpoint"]) != saved["endpoint"]:
             fail("unsafe_state", "Saved endpoint origin is invalid.")
         if saved["mode"] == "create":
@@ -1290,12 +1298,18 @@ def _snapshot(state, effects):
     if state["mode"] is None:
         return result
     endpoint = state["endpoint"]
-    metadata = effects.execution_metadata(endpoint)
-    result.update(metadata)
-    provider = (state.get("executionReceipt") or {}).get("providerUrl", metadata["providerUrl"])
-    observed = effects.execution_status(provider)
-    result["execution"].update({k: observed[k] for k in ("status", "hostOnline", "machineLinked")})
-    result["execution"]["owned"] = state.get("executionReceipt") is not None
+    if state["viewerOnly"]:
+        result.update(viewerOnly=True, authorizationScope="browser-session",
+                      phase="ready" if effects.probe(endpoint) else "offline")
+        result["nextStep"] = "Open Workspace; its browser session decides access. Agent enrollment is separate."
+        return result
+    if state["mode"] == "join" or state["agents"] or state["executionEnabled"] or state["executionReceipt"]:
+        metadata = effects.execution_metadata(endpoint)
+        result.update(metadata)
+        provider = (state.get("executionReceipt") or {}).get("providerUrl", metadata["providerUrl"])
+        observed = effects.execution_status(provider)
+        result["execution"].update({k: observed[k] for k in ("status", "hostOnline", "machineLinked")})
+        result["execution"]["owned"] = state.get("executionReceipt") is not None
     if state["mode"] == "create":
         local = effects.local_status(Path(state["instanceRoot"]))
         result["local"] = {k: bool(local.get(k)) for k in ("installed", "live", "ready")}
@@ -1321,7 +1335,7 @@ def _snapshot(state, effects):
             if error.code != "endpoint_unreachable":
                 raise
             result["phase"] = "offline"
-    if state["mode"] == "join" or (state["mode"] == "create" and local.get("ownerReady")):
+    if state["mode"] == "join" or (state["mode"] == "create" and local.get("ownerReady") and state["agents"]):
         pending = effects.pending_authorization(endpoint)
         if pending:
             result["authorization"] = pending
@@ -1333,6 +1347,12 @@ def _snapshot(state, effects):
 
 def _prepare_uninstall(state, root, effects):
     previous_mode = state["mode"]
+    if state["viewerOnly"]:
+        state = _empty_state()
+        _write_json(root / "state.json", state)
+        return {"prepared": True, "safeToUninstall": True, "dataPreserved": True,
+                "previousMode": previous_mode, "authority": "browser-only",
+                "state": _snapshot(state, effects)}
     if previous_mode is not None:
         endpoint, receipt = state["endpoint"], state["executionReceipt"]
         if state["executionEnabled"] or receipt is not None:
@@ -1388,6 +1408,12 @@ def _prepare_uninstall(state, root, effects):
 
 def _handle(action, inputs, root, effects):
     state = _load_state(root)
+    if action == "disconnect-view":
+        if (state["mode"] == "join" and not state["viewerOnly"]) or state["agents"] or state["executionEnabled"] or state["executionReceipt"]:
+            fail("legacy_connection", "Legacy desktop-owned Agent enrollment was preserved. Use its explicit cleanup instead of browser-view disconnection.")
+        action = "disconnect"
+    if state["viewerOnly"] and action in {"connect-agent", "enable-execution", "disable-execution"}:
+        fail("viewer_scope", "This desktop connection is browser-only. Run Agent enrollment on the Agent's own machine.")
     if state.get("installerImage"):
         effects._installer_values = {"installerImage": state["installerImage"], "installerVersion": state["installerVersion"]}
     if action == "prepare-uninstall":
@@ -1407,6 +1433,23 @@ def _handle(action, inputs, root, effects):
             target = Path(state["instanceRoot"]) if state["mode"] == "create" else root / "instance"
             result["doctor"] = effects.doctor(target, {})
         return result
+    if action == "connect-view":
+        endpoint = endpoint_origin(inputs.get("endpoint"))
+        if state["mode"] == "create" or (state["mode"] == "join" and state["endpoint"] != endpoint):
+            fail("brain_conflict", "Disconnect the current view explicitly before selecting another OC.")
+        if state["mode"] == "join" and not state["viewerOnly"]:
+            fail("legacy_connection", "Existing desktop-owned Agent enrollment was preserved. Use its explicit legacy cleanup before replacing this connection.")
+        if not effects.probe(endpoint):
+            fail("endpoint_unreachable", "The OC endpoint is not reachable; no Brain or Agent configuration was created.")
+        state.update(mode="join", endpoint=endpoint, phase="ready", viewerOnly=True)
+        _write_json(root / "state.json", state)
+        return _snapshot(state, effects)
+    if action == "owner-continue":
+        if state["mode"] != "create":
+            fail("remote_brain", "Only the local Brain can continue its first-owner setup.")
+        if effects.begin_owner(Path(state["instanceRoot"])) is None:
+            fail("owner_configuration_required", "The installed Brain has no official account configuration.")
+        return _snapshot(state, effects)
     if action == "disable-execution" and not state["executionEnabled"] and state["executionReceipt"] is None:
         # Quit must not require a reachable brain/WSL, nor discover or stop an
         # unrelated user Host when this facade never enabled execution.
@@ -1434,7 +1477,6 @@ def _handle(action, inputs, root, effects):
         if instance_root.exists():
             fail("instance_exists", "An existing local data directory was preserved; it cannot be initialized again.")
         values = effects.prepare_create(instance_root, inputs)
-        effects.check_connection("http://127.0.0.1:8787")
         state.update(mode="create", endpoint="http://127.0.0.1:8787", phase="error",
                      instanceRoot=str(instance_root), instanceId=secrets.token_hex(16),
                      installerImage=values.get("installerImage"), installerVersion=values.get("installerVersion"))
@@ -1462,6 +1504,10 @@ def _handle(action, inputs, root, effects):
     elif action == "disconnect":
         if state["mode"] is None:
             return _snapshot(state, effects)
+        if state["viewerOnly"]:
+            state = _empty_state()
+            _write_json(root / "state.json", state)
+            return _snapshot(state, effects)
         if state["mode"] == "create":
             instance_root = Path(state["instanceRoot"])
             local = effects.local_status(instance_root)
@@ -1469,6 +1515,10 @@ def _handle(action, inputs, root, effects):
                 fail("installation_incomplete", "The incomplete local installation has no verified stopped state; use existing deployment recovery before disconnecting.")
             if local.get("live") or ((instance_root.exists() or local.get("exists")) and not state["stopped"]):
                 fail("local_brain_running", "Stop the local brain explicitly before disconnecting; data will be preserved.")
+            if not state["agents"] and not state["executionEnabled"] and state["executionReceipt"] is None:
+                state = _empty_state()
+                _write_json(root / "state.json", state)
+                return _snapshot(state, effects)
         receipt = state["executionReceipt"]
         provider = (receipt or {}).get("providerUrl") or effects.execution_metadata(state["endpoint"])["providerUrl"]
         execution = effects.execution_status(provider)
@@ -1589,7 +1639,7 @@ def dispatch(request: Any, effects: Effects | None = None) -> dict[str, Any]:
             inputs["configPath"] = inputs.pop("configFile")
         if "authorizationCode" in inputs and "code" in inputs and inputs["authorizationCode"] != inputs["code"]:
             fail("invalid_input", "Conflicting authorization code fields are not allowed.")
-        if action in {"create", "join", "enable-execution", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
+        if action in {"create", "join", "connect-view", "disconnect-view", "owner-continue", "enable-execution", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
             fail("confirmation_required", "This action requires input.confirmed to be true.")
         if action == "prepare-uninstall" and inputs.get("confirmed") is not True:
             fail("confirmation_required", "This action requires input.confirmed to be true.")

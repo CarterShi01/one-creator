@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomBytes } from "node:crypto";
 import { config, envStr } from "./config.js";
 import { enrolledMachines, onboardingSetup, optionalAdapterCatalog, type ClientCredentialRow } from "./runtime-onboarding.js";
+import { readAgentSetup } from "./agent-setup.js";
 import { agentCenterPage } from "./agent-center.js";
 import { readTeamTreeSnapshot } from "./team-tree.js";
 import { TeamTreeActorMismatch } from "../../contract/team-tree.js";
@@ -481,6 +482,17 @@ async function applyCheckedIntent(intent: Intent, principal: Principal): Promise
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const path = url.pathname;
+
+  if (path === "/api/setup") {
+    if (req.method !== "GET") return send(res, 405, { error: "method_not_allowed" }, { allow: "GET" });
+    if (url.search) return send(res, 400, { error: "setup_query_not_allowed" });
+    try {
+      return send(res, 200, await readAgentSetup(TUNNEL.appUrl, envStr("OC_PANEL_PUBLIC_URL", "")));
+    } catch {
+      return send(res, 503, { error: "setup_unavailable",
+        detail: "The selected OC installation contract is unavailable. Do not invent installer commands." });
+    }
+  }
 
   if (path === "/api/health") {
     return send(res, 200, {

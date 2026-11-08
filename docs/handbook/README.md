@@ -2,7 +2,7 @@
 title: OC Handbook
 status: normative
 audience: user
-last_reviewed: 2026-10-21
+last_reviewed: 2026-11-07
 ---
 
 # OC Handbook
@@ -14,11 +14,11 @@ last_reviewed: 2026-10-21
 **进入一个 Project，说清想完成什么，再选择“先问清楚”“现场做”或“自动做”。**
 
 ```text
-获得账号 → 接入第一台机器 → 在 Agent 创建并绑定 Project → Cockpit 选择 Project
-                                              ↓
-                              先问清楚 / 现场做 / 自动做
-                                              ↓
-                              验收结果 → 沉淀项目知识 → 继续下一步
+获得账号 → 接入一个 Agent（MCP）→ 按需授权通知或受管机器 → 打开 Project
+                                                          ↓
+                                          先问清楚 / 现场做 / 自动做
+                                                          ↓
+                                          验收结果 → 沉淀项目知识 → 继续下一步
 ```
 
 ## 按顺序阅读
@@ -27,7 +27,7 @@ last_reviewed: 2026-10-21
 | ---: | --- | --- |
 | 0 | [从这里开始](00-start-here.md) | 用 30 分钟完成首个可工作的闭环 |
 | 1 | [账号、激活与登录恢复](01-account.md) | 建立身份，安全恢复或退出会话 |
-| 2 | [接入第一台机器和 Agent](02-connect-machine.md) | 让自己的开发环境在 OC 中可用 |
+| 2 | [接入 Agent 和机器](02-connect-machine.md) | 用同一句引导语连接 MCP，并按需启用通知或受管 Session |
 | 3 | [方向：Project 层级、Tag 与 Resource](03-direction.md) | 用同一棵 Project 树表达方向和约束；普通新成员可跳过 |
 | 4 | [打开、创建或接管 Project](04-project.md) | 建立 Project 身份并关联真实仓库目录 |
 | 5 | [选择正确的使用方式](05-choose-a-work-mode.md) | 在“先问清楚、现场做、自动做”之间选择 |
@@ -47,7 +47,7 @@ last_reviewed: 2026-10-21
 | 你在哪里 | 最适合 | 入口 |
 | --- | --- | --- |
 | Cockpit Next | 查看全局状态、做选择、审核结果、进入现场 | `https://oc.enjoyapier.cloud/` |
-| 已接入机器上的 Agent | 在真实仓库中分析、编码、执行和回写 | 直接用自然语言；高级用户可用命令速查 |
+| 已连接的 Agent | 讨论、读取和回写 OC；受管代码 Agent 还可在真实仓库执行 | 直接用自然语言；高级用户可用命令速查 |
 | 外部程序或机器人 | 受限地调用 OC 能力 | “系统 → 接入与权限 → 程序访问”签发独立凭据 |
 
 三种入口共享同一个账号范围和 OC App 业务规则。浏览器缓存、Agent 聊天记录、运行日志和本地文件都不能成为第二份 Project、Task 或权限事实。

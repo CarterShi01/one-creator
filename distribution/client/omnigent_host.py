@@ -291,7 +291,7 @@ def link_runtime_host(provider_host_ref: str, machine_ref: str, *,
         raise ValueError("Omnigent Host id is invalid")
     selected_machine = normalize_machine_ref(machine_ref)
     registry = ConnectionRegistry.resolve(client_root)
-    endpoint = registry.endpoint() + "/v1/hands/host-links"
+    endpoint = registry.endpoint(allow_environment=False) + "/v1/hands/host-links"
     token = registry.token(
         "client-device", allow_legacy=False, allow_environment=False,
     )

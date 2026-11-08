@@ -2,20 +2,20 @@
 doc: design
 title: "Hand 安装、升级与卸载"
 status: current
-summary: "同一个 OC 应用承接下载、建立/加入和账户入口；内部复用可重复的 Client/Hand 安装事务，无界面 bootstrap 保留为高级入口。"
+summary: "下载 OC 后启动或连接主脑；Agent 按同一指引主动执行一次接入，Client/MCP 与明确批准的 Host 各自保留可恢复事务。"
 canon_ref: delivery
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: [hand-installation]
 ---
 
 # Hand 安装、升级与卸载
 
-新增的 [OC 桌面开发预览](../../../desktop/README.md) 把“在这里建立 OC / 加入已有 OC”整合为同一产品入口，
-内部继续调用本文的 Client、设备授权与 [Host](../glossary.md#host) 生命周期。它不是要求用户在桌面应用之外再安装第二款
-“机器助手”产品。现行生产无界面接入路径保留；桌面签名、真实安装与平台验收尚不能由模拟测试代替。
+同一个 [OC 桌面应用](../../../desktop/README.md) 只有启动主 OC 与连接已有 OC 两种身份。
+它不发现、安装或托管本机 Agent；只显示指引。用户把指引交给目标机器的 Agent，由 Agent 执行本机
+Client、设备授权与 [Host](../glossary.md#host) 生命周期，不另引入“机器助手”产品。
 
 桌面优先入口见[产品流程](../../briefs/oc-desktop-first-entry-product-design.md)：
-官网直接下载 → 打开同一个 OC → 建立或加入 → 按需在系统浏览器确认账户 → 回到应用。
+官网直接下载 → 启动自己的 OC 或连接已有 OC → Agent 根据指引主动接入。
 账户、方案与组件设置由客户端打开同一个低权限 `/account` 页面；浏览器保留恢复入口，
 旧 `/console`、`/app` 仅兼容跳转。Workspace 的 `/cockpit` 及业务深链接不变。
 账户登录、机器接入、Agent 注册与受管执行是四个独立授权面；退出账户不停止机器或撤销 Agent。
@@ -36,7 +36,8 @@ owned-file ledger 支持幂等安装、升级和卸载。
 
 现行生产无界面接入流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
 安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter。
-Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装执行 daemon 或 Session 探针。
+Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装 OC 的业务编排器。Agent 接入可明确启用
+本机 Provider Host；会话生命周期和控制仍由 Provider 承重。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务

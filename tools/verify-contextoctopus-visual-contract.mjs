@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 
 const repository = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const websiteCss = await readFile(resolve(repository, "website/src/styles.css"), "utf8");
-const productCss = await readFile(resolve(repository, "cockpit/web-next/src/design/styles/tokens.css"), "utf8");
+const productCss = await readFile(resolve(repository, "cockpit/workspace/src/design/styles/tokens.css"), "utf8");
 const websiteMarkup = await readFile(resolve(repository, "website/index.html"), "utf8");
-const productMark = await readFile(resolve(repository, "cockpit/web-next/src/ui/primitives/BrandMark.tsx"), "utf8");
-const productEntry = await readFile(resolve(repository, "cockpit/web-next/src/platform/product-entry.ts"), "utf8");
+const productMark = await readFile(resolve(repository, "cockpit/workspace/src/ui/primitives/BrandMark.tsx"), "utf8");
+const productEntry = await readFile(resolve(repository, "cockpit/workspace/src/platform/product-entry.ts"), "utf8");
 
 const sharedTokens = [
   "--oc-brand-abyss",
@@ -29,7 +29,7 @@ function tokenValue(source, token, file) {
 
 for (const token of sharedTokens) {
   const websiteValue = tokenValue(websiteCss, token, "website/src/styles.css");
-  const productValue = tokenValue(productCss, token, "cockpit/web-next/src/design/styles/tokens.css");
+  const productValue = tokenValue(productCss, token, "cockpit/workspace/src/design/styles/tokens.css");
   if (websiteValue !== productValue) {
     throw new Error(`${token} drifted: Website=${websiteValue}, product=${productValue}`);
   }

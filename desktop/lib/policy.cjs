@@ -3,8 +3,8 @@
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
 const ACTIONS = new Set([
-  "status", "doctor", "create", "join", "start", "stop", "disconnect",
-  "connect-agent", "enable-execution", "disable-execution",
+  "status", "doctor", "create", "connect-view", "start", "stop", "disconnect-view",
+  "owner-continue",
   "prepare-uninstall", "account-service",
 ]);
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -45,8 +45,13 @@ function request(value) {
   if ("stateRoot" in value || "stateRoot" in input || "command" in input || "executable" in input) {
     throw new Error("界面不能指定本机控制目录或可执行命令。");
   }
-  if (value.action === "join") endpoint(input.endpoint);
-  if (["create", "join", "disconnect", "enable-execution", "prepare-uninstall"].includes(value.action)
+  if (value.action === "connect-view") {
+    endpoint(input.endpoint);
+    if (Object.keys(input).some((key) => !["endpoint", "confirmed"].includes(key))) {
+      throw new Error("连接界面只能选择 OC 地址，不能提交 Agent 或设备授权。");
+    }
+  }
+  if (["create", "connect-view", "disconnect-view", "owner-continue", "prepare-uninstall"].includes(value.action)
       && input.confirmed !== true) {
     throw new Error("请先确认本次操作及授权范围。");
   }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and atomically publish the canonical Cockpit web application.
+# Publish independent Web/Desktop releases under the same OC origin.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,6 +80,11 @@ if find "$SRC/handbook" -type f -name '*.md' -print -quit | grep -q .; then
   exit 1
 fi
 grep -q 'data-oc-handbook="1"' "$SRC/handbook/index.html" || { echo "handbook index has no product marker" >&2; exit 1; }
+
+OC_DESKTOP_BUILD_REVISION="$REVISION" \
+OC_DESKTOP_APP_VERSION="$APP_VERSION" \
+OC_DESKTOP_ACTIVATE="$ACTIVATE" \
+bash "$HERE/deploy-desktop.sh"
 
 if can_sudo; then
   [ ! -e "$DST/releases/$REVISION" ] || { echo "refusing to overwrite immutable release: $REVISION" >&2; exit 2; }

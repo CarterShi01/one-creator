@@ -2,15 +2,15 @@
 doc: design
 title: "ContextOctopus Visual System"
 status: current
-summary: "One brand language for a download-first Website, the OC desktop app with Account settings, and private browser Workspace."
+summary: "One brand language, a complete client-first frontend, independent Web compatibility, shared Workspace features, and thin native OC chrome."
 canon_ref: interfaces
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-07"
 owns: []
 ---
 
 # ContextOctopus Visual System
 
-Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon), [authority](../glossary.md#authority).
+Terminology: [Role](../glossary.md#role), [canon](../glossary.md#canon), [authority](../glossary.md#authority), [Host](../glossary.md#host).
 
 ## 1. Decision
 
@@ -21,9 +21,10 @@ component library.
 shared brand contract
   ├── public Website kit       explanation, direct Windows/Mac downloads
   └── product UI kit
-        ├── OC desktop app     installation, connection, local execution
-        │     └── Account      identity, Plan, components, ownership
-        └── private Cockpit    projects, work, expert teams, Agent context
+        ├── shared workspace  one route/nav/controller/entity implementation
+        │     ├── desktop     complete primary client; independent artifact
+        │     └── browser     Web/mobile compatibility; may release later
+        └── native OC host    titlebar, connection, local Brain lifecycle
 ```
 
 The three surfaces share the mark, semantic color roles, product vocabulary,
@@ -40,12 +41,27 @@ This boundary is deliberate:
   an unprivileged Account view reuses official identity/Plan authorities.
   `/account` is also a browser recovery fallback; `/console` and `/app` are
   compatibility redirects, not separate product destinations.
+- The native host keeps a compact connection/run control at the upper right.
+  Desktop React supplies the complete business navigation and bottom account
+  footer, using the same entity and query controllers as Web. Workspace is a
+  full-width sandboxed view under the native titlebar, without a competing
+  installation sidebar or a second Web product bar.
+- Native connection/Account recovery stays available through closed focus links.
+  Remote views have no native IPC. Agent discovery, installation and Host
+  activation remain in the Agent-executed enrollment flow.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 
 Implementation anchors: `website/src/styles.css:1`,
-`cockpit/web-next/src/design/styles/tokens.css:1`, and
-`cockpit/web-next/src/design/tokens.ts:1`.
+`cockpit/workspace/src/design/styles/tokens.css:1`, and
+`cockpit/workspace/src/design/tokens.ts:1`.
+
+Desktop navigation keeps the five existing domains and reveals one current or
+previewed branch at a time. Duplicate domain tabs give way to the visible sidebar
+but return when that navigation is collapsed. Object sections and their views
+remain distinct. A 40px product path bar and compact utility/account footer leave
+more room for work beneath the 48px native titlebar. Project directories are
+optional docked/temporary context, not a permanent second global sidebar.
 
 ## 2. Product-specific direction
 

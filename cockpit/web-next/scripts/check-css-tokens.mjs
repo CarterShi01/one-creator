@@ -20,7 +20,8 @@ async function filesBelow(directory) {
   return nested.flat();
 }
 
-const files = (await filesBelow(src)).filter((path) => path.endsWith(".css"));
+const files = (await Promise.all([src, resolve(root, "../workspace/src"), resolve(root, "../desktop/src")].map(filesBelow)))
+  .flat().filter((path) => path.endsWith(".css"));
 const sources = await Promise.all(files.map(async (path) => ({ path, content: await readFile(path, "utf8") })));
 const defined = new Set(externallyDefined);
 for (const { content } of sources) {

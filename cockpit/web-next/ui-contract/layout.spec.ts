@@ -400,7 +400,9 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
-  await expect(page.getByText("Agent 无法自动接入时", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("当前部署尚未提供这项接入信息。");
+  await expect(page.getByText("Agent 无法自动接入时", { exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
   await page.goto("/cockpit?v=onboarding&connection_view=programs");
   const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });

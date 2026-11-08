@@ -92,7 +92,8 @@ class UninstallTests(unittest.TestCase):
         self.assertEqual(self.saved()["mode"], "create")
 
     def test_create_without_owned_host_never_discovers_or_stops_unrelated_host(self):
-        self.assertTrue(self.call("create", confirmed=True)["ok"])
+        created = self.call("create", confirmed=True)
+        self.assertTrue(created["ok"], created)
         self.effects.execution_status = mock.Mock(side_effect=AssertionError("not owned"))
         self.effects.execution_metadata = mock.Mock(side_effect=AssertionError("not owned"))
         result = self.call(confirmed=True)

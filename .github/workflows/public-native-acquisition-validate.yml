@@ -1,0 +1,197 @@
+name: OC public native acquisition validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run_id:
+        description: Successful signed-candidate workflow run ID
+        required: true
+        type: string
+      source_sha:
+        description: Exact 40-character master source SHA used by the candidate
+        required: true
+        type: string
+      version:
+        description: Exact candidate desktop version
+        required: true
+        type: string
+      candidate_public_origin:
+        description: Canonical origin embedded when the candidate website was built
+        required: true
+        type: string
+      origin:
+        description: Approved deployed HTTPS origin containing that exact candidate
+        required: true
+        type: string
+      allowed_hosts:
+        description: Comma-separated explicit acquisition host allowlist
+        required: true
+        type: string
+      confirmation:
+        description: Enter RUN-PUBLIC-NATIVE; jobs install and remove native software
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: public-native-acquisition-${{ inputs.candidate_run_id }}-${{ inputs.origin }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require exact master source, origin and destructive-test confirmation
+        env:
+          OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_PUBLIC_NATIVE_CONFIRMATION: ${{ inputs.confirmation }}
+          OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
+        run: |
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            const { publicOrigin } = await import("./website/scripts/test-public-acquisition.mjs");
+            assert(/^[a-f0-9]{40}$/.test(process.env.OC_PUBLIC_CANDIDATE_SOURCE_SHA), "Source SHA must be 40 lowercase hex characters.");
+            assert.equal(process.env.OC_PUBLIC_NATIVE_CONFIRMATION, "RUN-PUBLIC-NATIVE", "Native confirmation differs.");
+            const hosts = process.env.OC_PUBLIC_ALLOWED_HOSTS.split(",").map((value) => value.trim()).filter(Boolean);
+            publicOrigin(process.env.OC_PUBLIC_ORIGIN, hosts);
+          '
+          test "$(git rev-parse HEAD)" = "$OC_PUBLIC_CANDIDATE_SOURCE_SHA"
+          git merge-base --is-ancestor "$OC_PUBLIC_CANDIDATE_SOURCE_SHA" origin/master
+      - name: Require a successful candidate workflow run from the same master source
+        uses: actions/github-script@v7
+        env:
+          OC_PUBLIC_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const assert = require("node:assert/strict");
+            const runId = Number(process.env.OC_PUBLIC_CANDIDATE_RUN_ID);
+            assert(Number.isSafeInteger(runId) && runId > 0, "Candidate run ID must be a positive integer.");
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: runId,
+            });
+            const { data: workflow } = await github.rest.actions.getWorkflow({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "desktop-release-candidate.yml",
+            });
+            assert.equal(run.workflow_id, workflow.id, "Artifact run used another workflow.");
+            assert.equal(run.event, "workflow_dispatch", "Candidate was not an explicit release dispatch.");
+            assert.equal(run.head_branch, "master", "Candidate run did not execute from master.");
+            assert.equal(run.head_sha, process.env.OC_PUBLIC_CANDIDATE_SOURCE_SHA, "Candidate run source SHA changed.");
+            assert.equal(run.status, "completed", "Candidate workflow has not completed.");
+            assert.equal(run.conclusion, "success", "Candidate workflow did not succeed.");
+      - uses: actions/download-artifact@v4
+        with:
+          name: oc-desktop-release-candidate-${{ inputs.version }}-${{ inputs.source_sha }}
+          path: candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.candidate_run_id }}
+      - name: Verify the exact sealed publication before native allocation
+        env:
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
+        run: npm --prefix website run verify:release-candidate
+
+  public-native:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: windows:x64
+            slug: windows-x64
+          - runner: macos-15-intel
+            target: macos:x64
+            slug: macos-x64
+          - runner: macos-15
+            target: macos:arm64
+            slug: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: oc-desktop-release-candidate-${{ inputs.version }}-${{ inputs.source_sha }}
+          path: candidate
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.candidate_run_id }}
+      - name: Reverify the sealed candidate on the native runner
+        env:
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
+        run: npm --prefix website run verify:release-candidate
+      - name: Restore locked acquisition dependencies
+        run: npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+      - name: Install the browser used for the public first-page journey
+        working-directory: desktop
+        run: npx playwright install chromium
+      - name: Start at the deployed website and browser-download exact candidate bytes
+        env:
+          OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
+          OC_PUBLIC_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
+          OC_PUBLIC_TARGET: ${{ matrix.target }}
+          OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
+          OC_PUBLIC_ACQUISITION_FULL: "1"
+          OC_PUBLIC_ACQUISITION_ARTIFACT_DIR: ${{ runner.temp }}/oc-public-native-artifact
+          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/website/test-results/public-native-acquisition
+        run: node website/scripts/test-public-acquisition.mjs
+      - name: Verify native signature, install, first window, data preservation and uninstall
+        env:
+          CI: "true"
+          OC_DESKTOP_LIFECYCLE_CI: ephemeral-only
+          OC_PUBLIC_NATIVE_CI: ephemeral-only
+          OC_PUBLIC_NATIVE_REQUIRE_SIGNED: "1"
+          OC_PUBLIC_TARGET: ${{ matrix.target }}
+          OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
+          OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
+          OC_PUBLIC_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
+          OC_PUBLIC_ACQUISITION_ARTIFACT_DIR: ${{ runner.temp }}/oc-public-native-artifact
+          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/website/test-results/public-native-acquisition
+          OC_PUBLIC_NATIVE_OUTPUT: ${{ github.workspace }}/desktop/test-results/public-native
+        run: npm --prefix desktop run test:public-native
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-native-${{ inputs.candidate_run_id }}-${{ matrix.slug }}
+          path: |
+            candidate/downloads/release.json
+            candidate/test-results/release-candidate/publication.json
+            website/test-results/public-native-acquisition/
+            desktop/test-results/public-native/
+          if-no-files-found: error
+          retention-days: 30

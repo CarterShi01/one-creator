@@ -11,7 +11,7 @@
     "build": "tsc -b && vite build && npm run build:handbook",
     "build:handbook": "node scripts/build-handbook.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "lint": "oxlint src ui-contract e2e-system scripts && npm run check:architecture && npm run check:css-tokens && node ../../tools/verify-contextoctopus-visual-contract.mjs",
+    "lint": "node scripts/lint-source.mjs && npm run check:architecture && npm run check:css-tokens && node ../../tools/verify-contextoctopus-visual-contract.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:css-tokens": "node scripts/check-css-tokens.mjs",
     "check:migration": "node scripts/validate-migration.mjs",
@@ -22,6 +22,7 @@
     "storybook": "storybook dev -p 6106 --no-open",
     "build:storybook": "storybook build",
     "test:ui-contract": "playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts ui-contract/layout.spec.ts ui-contract/human-wait-message.spec.ts ui-contract/managed-team.spec.ts",
+    "test:desktop-contract": "playwright test --config playwright.desktop.config.ts",
     "test:system": "node scripts/check-system-e2e.mjs && playwright test --config playwright.system.config.ts",
     "audit:a11y": "playwright test --config playwright.ui-contract.config.ts ui-contract/a11y.spec.ts",
     "test:public-release": "playwright test --config playwright.public.config.ts",
@@ -30,6 +31,8 @@
     "verify:release": "npm run verify && playwright test --config playwright.ui-contract.config.ts ui-contract/release-quality.spec.ts && npm run check:release && npm run evidence:release && npm audit --offline --audit-level=moderate && npm run rehearse:release"
   },
   "dependencies": {
+    "@cockpit/desktop": "file:../desktop",
+    "@cockpit/workspace": "file:../workspace",
     "@patternfly/react-core": "6.6.1",
     "@patternfly/react-icons": "6.6.1",
     "@tanstack/react-query": "5.102.6",

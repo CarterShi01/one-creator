@@ -26,6 +26,7 @@ def registered_schemas():
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions
     from oc_app.modules.account.adapters.sql_store import identity_schema_contributions
     from oc_app.modules.account.adapters.sql_store import passwordless_schema_contributions
+    from oc_app.modules.account.adapters.sql_store import oauth_schema_contributions
     from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
     from oc_app.modules.message.adapters import schema_contributions as message_schemas
     from oc_app.modules.reconciliation.adapters import schema_contributions as reconciliation_schemas
@@ -33,12 +34,15 @@ def registered_schemas():
     # must follow the complete historical prefix even when their dependencies
     # would permit an earlier topological position.
     team = team_schemas()
-    return (*schema_contributions(), *hands_schemas(), *messaging_schemas(),
-            *account_schemas(), *schedule_schemas(), team[0], *usage_schemas(),
-            *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
-            *authorization_schemas(), *assistant_schema_contributions(), project_tree_schema_contribution(),
-            *team[1:], *resident_schemas(), *identity_schema_contributions(),
-            *passwordless_schema_contributions(), *reconciliation_schemas())
+    return (
+        *schema_contributions(), *hands_schemas(), *messaging_schemas(),
+        *account_schemas(), *schedule_schemas(), team[0], *usage_schemas(),
+        *recovery_schema_contributions(), *notification_schemas(), *message_schemas(),
+        *authorization_schemas(), *assistant_schema_contributions(),
+        project_tree_schema_contribution(), *team[1:], *resident_schemas(),
+        *identity_schema_contributions(), *passwordless_schema_contributions(),
+        *reconciliation_schemas(), *oauth_schema_contributions(),
+    )
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

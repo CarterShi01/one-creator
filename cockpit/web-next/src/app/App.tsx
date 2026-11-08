@@ -4,9 +4,9 @@ import { probeQueries } from "@/query";
 import { DeploymentProbeView, type ProbeLine } from "@/ui/enterprise";
 import { CockpitNextApplication } from "./shell/CockpitNextApplication";
 import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
-import { MobileNextApplication } from "@/mobile-next";
+import { MobileNextApplication } from "../mobile-next";
 import { ACCOUNT_HOME_PATH } from "@/platform/product-entry";
-import { HomeApplication } from "@/home/HomeApplication";
+import { HomeApplication } from "../home/HomeApplication";
 import { DesktopSignInApplication } from "./setup/DesktopSignInApplication";
 
 const channel = import.meta.env.VITE_APP_CHANNEL ?? "next";

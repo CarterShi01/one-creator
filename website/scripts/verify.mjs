@@ -6,7 +6,8 @@ const env = { ...process.env, VITE_BASE_PATH: "/contextoctopus/",
   VITE_SOCIAL_IMAGE_URL: "https://contextoctopus.com/social-card.png" };
 for (const args of [
   ["node_modules/vite/bin/vite.js", "build"],
-  ["--test", "tests/downloads.test.mjs", "tests/entry.test.mjs"],
+  ["--test", "tests/downloads.test.mjs", "tests/entry.test.mjs", "tests/public-acquisition.test.mjs", "tests/release-contract.test.mjs", "tests/release-candidate.test.mjs", "tests/release-candidate-publication.test.mjs"],
+  ["scripts/sync-download-edge.mjs", "--check"],
   ["scripts/check-unified-entry.mjs"],
   ["../tools/verify-contextoctopus-visual-contract.mjs"],
 ]) {

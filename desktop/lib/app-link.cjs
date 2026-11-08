@@ -5,10 +5,10 @@ function appLink(value) {
     throw new Error("无效的 OC 应用链接。");
   }
   const url = new URL(value);
-  if (url.protocol !== "contextoctopus:" || !["open", "account"].includes(url.hostname)
+  if (url.protocol !== "contextoctopus:" || !["open", "account", "connection"].includes(url.hostname)
       || (url.pathname !== "" && url.pathname !== "/")
       || url.username || url.password || url.port || url.search || url.hash) {
-    throw new Error("应用链接只能打开 OC 或账户设置，不能更换主脑或授予权限。");
+    throw new Error("应用链接只能打开 OC、账户或连接设置，不能更换主脑或授予权限。");
   }
   return url.hostname;
 }

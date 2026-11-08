@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { resolve } from "node:path";
 
 const port = Number.parseInt(process.env.OC_NEXT_PLAYWRIGHT_PORT ?? "5299", 10);
 
@@ -25,6 +26,8 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
+      // Concurrent native/browser fixture servers must not replace each other's prebundles.
+      OC_VITE_CACHE_DIR: resolve("node_modules", `.vite-ui-contract-${port}`),
       VITE_APP_CHANNEL: "next-test",
       VITE_BUILD_REVISION: "ui-contract-revision",
       VITE_APP_VERSION: "v2.3.0",

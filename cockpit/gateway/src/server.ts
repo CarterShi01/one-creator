@@ -69,13 +69,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (!entry) return deny(res, 404, "not found", NOT_FORWARDED);
 
   if (entry.auth === "anonymous") {
-    await proxy(req, res, path, { hand: "anonymous", user: "" }, config, config.appUrl);
+    await proxy(
+      req, res, path, { hand: "anonymous", user: "" }, config, config.appUrl,
+      { preserveCookie: path.split("?", 1)[0] === "/oauth/authorize" },
+    );
     return;
   }
 
   const token = tokenFrom(req.headers);
   const identity = await resolve(token, ADMISSION);
   if (identity === null) {
+    if (path.split("?", 1)[0] === "/mcp") {
+      // The OC App remains the authoritative verifier. Let its MCP middleware
+      // return the RFC 9728 resource_metadata challenge needed for OAuth
+      // discovery; no unauthenticated request reaches a business capability.
+      await proxy(req, res, path, { hand: "anonymous", user: "" }, config, config.appUrl);
+      return;
+    }
     // never explains why a request was rejected, avoiding an oracle for
     // token probing
     return deny(res, 401, "unauthorized");

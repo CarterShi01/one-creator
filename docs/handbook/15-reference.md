@@ -15,7 +15,7 @@
 | 查看任务与运行现场 | 空间 → Work |
 | 查看系统结构和 Role Map | 空间 → 架构 |
 | 阅读和整理个人主动输入的材料 | Notebook |
-| 接入机器、程序、成员 | 系统 → 接入与权限 |
+| 接入 Agent、通知、机器、程序和成员 | 系统 → 接入与权限 |
 | 查看来源、存储和连接诊断 | 系统 → 健康 |
 
 ## Agent 快捷入口
@@ -52,6 +52,9 @@
 | Session | 一次可恢复的 Agent 工作现场，由运行 Provider 持有 |
 | Attempt | 一次自动 Task 调度尝试，由 Prefect 持有 |
 | External Agent | 用户选择的模型与执行内环；自有 Session、Workspace、MCP 和 Connector |
+| connected | Agent 已通过 MCP 连接 OC；OC 不能主动唤醒或控制它 |
+| notified | Agent 在 connected 基础上可收到 OC Message 提醒；仍不代表 Session 受管 |
+| managed | OC 可通过声明的 Session Provider 创建和控制受管 Agent Session |
 | Notebook | 与 Obsidian 打通、由用户主动阅读和思考形成的独立笔记 |
 | Team | 组织可复用的角色、能力和协作资源，不是 Project 的替代品 |
 | Team Resource | Team 下的 Skill、规则或能力资料；不形成独立顶层对象 |
@@ -85,6 +88,14 @@ Session 的实时内容始终由 Hands Provider 持有；OC 只保存恢复所�
 | 异常 | 已读取到明确失败或不变量不成立 |
 | 尚未确认 | 对象已发现，但绑定/readiness 尚未通过 |
 | 可恢复 | 历史现场仍可继续，不等于正在运行 |
+
+## Agent 接入完成标准
+
+| 状态 | 最短验证 |
+| --- | --- |
+| MCP 已连接 | 新 Agent Session 能读取一个当前账号获准的 OC 对象 |
+| 通知已连接 | 测试 Message 到达目标 Agent，且 Agent 能通过 MCP 读取同一引用 |
+| Session 已受管 | 受管机器和 Agent 在线，声明的 Session 可以创建并恢复 |
 
 ## 安全红线
 

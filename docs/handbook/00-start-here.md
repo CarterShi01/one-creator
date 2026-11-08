@@ -1,6 +1,6 @@
 # 从这里开始
 
-本章给第一次使用 OC 的人一条最短、完整、可恢复的路径。完成它以后，你拥有账号、一台可用机器、一个已关联真实目录的 Project，并完成第一件可验收工作。
+本章给第一次使用 OC 的人一条最短、完整、可恢复的路径。完成它以后，你拥有账号、一个已连接的 Agent 和一个 Project。需要在真实仓库工作时，再为代码 Agent 启用受管机器并关联目录。
 
 ## 你不需要先学什么
 
@@ -14,15 +14,21 @@
 
 ### 1. 激活账号
 
-打开邀请链接，设置自己的密码并进入 Cockpit。确认右上角显示的是自己的账号。不要把邀请码或密码发给 Agent。
+从官网或实例 Cockpit 打开“登录”，使用 Owner 预授权邮箱对应的 Google 账号或邮箱验证码完成验证。确认右上角显示的是自己的账号。不要把验证码或登录凭据发给 Agent。
 
-完成标准：刷新页面后仍保持登录；退出后能用账号 ID 和密码重新进入。
+完成标准：刷新页面后仍保持登录；退出后能用同一身份提供商重新进入。
 
-### 2. 接入机器
+### 2. 接入 Agent
 
-进入“系统 → 接入与权限 → 接入新机器”。推荐把页面提供的一句话发给已经安装并登录的 Codex、Claude Code 或 Pi。Agent 会安装 OC Client 并给出授权地址；在浏览器用当前账号批准，再把一次性验证码发回同一段对话。macOS Codex 桌面应用会使用共享的用户级 Codex MCP 配置；Windows Claude VS Code 扩展会自动使用已有 WSL。两者都不需要用户手动输入安装命令。
+打开“系统 → 接入与权限”，选择“＋ 接入 Agent”，把页面提供的一句话发给现有 Agent。Agent 会读取所选 OC 的安装合同，先连接 MCP，再按自己的产品能力停在以下一档：
 
-完成标准：“机器与 Agent”中出现目标机器，OC 连接为“在线”，至少一个 Agent 显示“可用”。
+- `connected`：只能由 Agent 主动访问 OC；
+- `notified`：还可接收 OC 的事项提醒，但 OC 不控制它的 Session；
+- `managed`：在你单独同意后，OC 才能管理声明的代码 Agent Session。
+
+WorkBuddy、千问办公、Grok/Grok Bot 和百度搭子不会安装 Provider Host。Claude Code、Codex、Pi 和 Copilot 只有在你明确同意后台执行时才进入 `managed`；否则也只连接 MCP。需要设备批准时，在浏览器核对 OC 地址、机器和 Agent，再把一次性验证码交回发起请求的同一段对话。
+
+完成标准：Agent 能通过 MCP 读取当前账号获准的 OC 数据，并明确报告“MCP、通知、Session 管控”三项状态。只有 `managed` 才要求“机器与 Agent”显示机器在线、Agent 可用。
 
 ### 3. 打开现有 Project 或创建一个
 
@@ -30,13 +36,15 @@
 
 完成标准：刷新后仍能从项目列表打开同一个 Project，且能看到目标和归属。
 
-### 4. 核实固定工作目录
+### 4. 按需核实固定工作目录
 
-若在仓库目录中由 Agent 创建 Project，可以在同一步确认并登记目录。接管已有 Project 时，在刚接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
+若使用受管代码 Agent，可在仓库目录中创建 Project，并在同一步确认和登记目录。接管已有 Project 时，在已接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
+
+只处于 `connected` 或 `notified` 的办公 Agent 可以处理 Project、Task、Message 和资料，但不能把自己的桌面会话或本机目录伪装成受管 Workspace。需要真实代码现场时，另选支持 `managed` 的代码 Agent。
 
 回到 Project 页核实首个绑定。Cockpit 开始新工作时选择 Project、本次使用的已绑定 Workspace 和 Agent；浏览器不会创建新的目录绑定。
 
-完成标准：页面同时显示 Project、机器和工作目录为“已确认”；目录中的 `.oc` 锚只负责 Project 身份，不保存账号秘密。
+只使用办公 Agent、暂时不需要本地仓库时可以跳过目录绑定。需要真实代码现场时，完成标准是页面同时显示 Project、机器和工作目录为“已确认”；目录中的 `.oc` 锚只负责 Project 身份，不保存账号秘密。
 
 ### 5. 完成第一件工作
 
@@ -46,9 +54,11 @@
 - 需要跨时间或恢复：创建一个 Task；
 - 有独立产物、可并行部分或交接边界：预览一个 Task DAG。
 
-先选“现场做”。如果这次能在当前 Session 完成，选择一个 Project Workspace 后直接进入现场，不创建 Task；如果需要跨 Session 跟踪、交接或正式验收，再启用跟踪并创建一个 Task。从 Task 进入时额外带入 Task Context。
+使用受管代码 Agent 时先选“现场做”。如果这次能在当前 Session 完成，选择一个 Project Workspace 后直接进入现场，不创建 Task；如果需要跨 Session 跟踪、交接或正式验收，再启用跟踪并创建一个 Task。从 Task 进入时额外带入 Task Context。
 
-完成标准：直接完成时能从现场返回同一 Project，并可从运行中心恢复该个人 Session；启用跟踪时，结果和验收结论出现在唯一 Task 中，刷新后 Task 状态与材料仍存在。
+只使用 `connected/notified` 办公 Agent 时，直接在原 Agent 中打开同一 Project：小事在当前对话完成，需要恢复或交接时创建 Task。不要为了进入“现场做”而伪造 Machine 或 Workspace。
+
+完成标准：受管 Session 能从运行中心恢复；未受管 Agent 的结果能够回写同一 Project 或唯一 Task。刷新后 OC 中的状态与材料仍存在，不依赖 Agent transcript。
 
 ### 6. 回到“今天”继续
 
@@ -60,8 +70,10 @@
 
 | 卡住的位置 | 先做什么 |
 | --- | --- |
-| 邀请码失效 | 请 Owner 重新签发，不反复猜测 |
-| 机器不出现 | 回到终端完成浏览器批准，再在“机器与 Agent”重新检查 |
+| 邮箱尚未获准或验证邮件失效 | 请 Owner 核对预授权邮箱，或从登录页重新发送验证码 |
+| Agent 已连 MCP 但机器不出现 | 先核对目标是否只支持 `connected/notified`；只有明确启用 `managed` 才应出现受管机器 |
+| 受管机器不出现 | 回到原 Agent 完成浏览器批准，再在“机器与 Agent”重新检查 |
+| 没有收到 Agent 提醒 | 核对目标是否支持 `notified`、是否完成第二次供应商授权；OC 中的 Message 不会因此丢失 |
 | Agent 显示需要登录 | 在目标机器使用 Agent 自己的官方登录方式登录 |
 | 找不到工作目录 | 在目标目录重新启动一次 OC Agent，再刷新 Project 设置 |
 | 现场工作开始变长 | 从原 Session 建立一个 Task 并附加现场，不复制整段对话或另开替代 Session |

@@ -65,6 +65,18 @@ for (const viewport of [
   }
 }
 
+test("mobile Mobile Next messages has no critical or serious axe violations", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/m");
+  await expect(page.getByRole("heading", { level: 1, name: "消息" })).toBeVisible();
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
+    return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
+  });
+  expect(violations).toEqual([]);
+});
+
 test("Agent Runtime Center start dialog has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/cockpit?v=agent");

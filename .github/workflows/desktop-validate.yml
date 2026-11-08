@@ -2,7 +2,7 @@ name: OC desktop native validation
 
 on:
   push:
-    branches: ["feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*"]
+    branches: ["master", "feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
   pull_request:
     paths:
       - "desktop/**"
@@ -11,8 +11,15 @@ on:
       - "cockpit/panel/**"
       - "cockpit/contract/**"
       - "cockpit/web-next/**"
+      - "cockpit/frontend-core/**"
+      - "cockpit/desktop/**"
+      - "cockpit/workspace/**"
       - "website/**"
       - ".github/workflows/desktop-validate.yml"
+      - ".github/workflows/desktop-release-candidate.yml"
+      - ".github/workflows/desktop-release-stage.yml"
+      - ".github/workflows/public-native-acquisition-validate.yml"
+      - ".github/workflows/interactive-native-acceptance.yml"
   workflow_dispatch:
 
 permissions:
@@ -38,8 +45,11 @@ jobs:
           node --test deployment/tests/personal-machine-routes.test.mjs cockpit/panel/tests/home-*.test.mjs cockpit/panel/tests/native-auth.test.mjs cockpit/panel/tests/identity-client.test.mjs cockpit/panel/tests/private-device-handoff.test.mjs
           python -m unittest discover -s deployment/tests -p test_personal_client_transport.py -v
           python -X utf8 -m deployment.tests.selftest_deployment
+          python -X utf8 -m distribution.tests.selftest_agent_enrollment
       - name: Pinned nginx syntax with no network or published ports
         run: node deployment/tests/check_personal_nginx.mjs
+      - name: Independent desktop and Web static artifacts
+        run: node deployment/tests/check_desktop_frontend.mjs
   entry-web:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -50,7 +60,9 @@ jobs:
           node-version: "22"
       - name: Restore locked frontend and website dependencies
         run: |
+          npm ci --prefix cockpit/workspace --no-audit --no-fund
           npm ci --prefix cockpit/web-next --no-audit --no-fund
+          npm ci --prefix cockpit/desktop --no-audit --no-fund
           npm ci --prefix website --no-audit --no-fund
           npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
           cd cockpit/web-next
@@ -59,6 +71,8 @@ jobs:
         run: |
           npm --prefix cockpit/web-next run build
           npm --prefix cockpit/web-next run lint
+          npm --prefix cockpit/desktop run build
+          npm --prefix cockpit/desktop run lint
           npm --prefix website run verify
           npm --prefix website run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
@@ -66,7 +80,8 @@ jobs:
       - name: Account, legacy entry, plan, claim and Workspace browser journeys
         working-directory: cockpit/web-next
         run: |
-          npx playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts ui-contract/entry.spec.ts --workers=2
+          npx playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts ui-contract/entry.spec.ts ui-contract/setup.spec.ts --workers=2
+          npx playwright test --config playwright.ui-contract.config.ts ui-contract/desktop-workspace.spec.ts --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts --grep "Account|account|server installation|mobile .*custody|M1 probe|Workspace claim|Component preferences|Space routes|secure Account|legacy application entry|preview upgrade" --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/a11y.spec.ts --grep "Account settings|Component settings|preview upgrade|Workspace claim|placement installation guide" --workers=2
       - uses: actions/upload-artifact@v4
@@ -76,6 +91,8 @@ jobs:
           path: |
             cockpit/web-next/test-results/
             cockpit/web-next/dist/
+            cockpit/desktop/dist/
+            cockpit/web-next/output/desktop-workspace/
             website/test-results/
   native:
     strategy:
@@ -101,10 +118,18 @@ jobs:
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
           npm ci --prefix desktop --no-audit --no-fund
+          npm ci --prefix cockpit/workspace --no-audit --no-fund
+          npm ci --prefix cockpit/web-next --no-audit --no-fund
+          npm ci --prefix cockpit/desktop --no-audit --no-fund
+      - name: Complete client frontend build
+        run: |
+          npm --prefix cockpit/desktop run build
+          npm --prefix cockpit/desktop run lint
       - name: Runtime and orchestration invariants
         run: |
           python -m unittest discover -s desktop/runtime_tests -v
           python -X utf8 -m distribution.tests.selftest_omnigent_connect
+          python -X utf8 -m distribution.tests.selftest_agent_adapters
           npm --prefix desktop test
       - name: Existing POSIX MCP transport regression
         if: runner.os == 'macOS'
@@ -123,10 +148,15 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+          & (Join-Path (Get-Location) "distribution\tests\selftest_enrollment_windows.ps1")
       - name: Real Electron journey with isolated fixture transport
         env:
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm --prefix desktop run test:ui
+      - name: Real Electron with complete shared desktop business workspace
+        env:
+          OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: npm --prefix desktop run test:workspace
       - name: Native developer package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -157,4 +187,5 @@ jobs:
           name: oc-desktop-${{ matrix.os }}-developer-evidence
           path: |
             desktop/test-results/
+            desktop/workspace-test-results/
           if-no-files-found: warn

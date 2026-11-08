@@ -84,6 +84,14 @@ try {
   assert.equal(await page.locator("[data-download-cta]").count(), 3);
   assert.equal(await page.locator("[data-native-download]").count(), available ? 3 : 0);
   assert.equal(await page.locator(".desktop-window").isVisible(), true);
+  const sourceReleaseNote = page.locator("[data-source-release-note]");
+  if (catalog.channel === "stable") assert.equal(await sourceReleaseNote.count(), 0);
+  else {
+    assert.equal(await sourceReleaseNote.count(), 1);
+    const note = await sourceReleaseNote.innerText();
+    assert(note.includes(`v${catalog.version}`));
+    assert.match(note, catalog.channel === "dev-preview" ? /installers predate the Agent-led setup/ : /published for native acceptance/);
+  }
   assert.equal(await page.locator("text=Open Console").count(), 0);
   assert(await page.locator("[data-download-cta]").first().evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -96,14 +104,24 @@ try {
   assert(integrity.includes(`${catalog.artifacts[0].size.toLocaleString("en-US")} bytes`));
   assert(integrity.includes(catalog.artifacts[0].sha256));
   await page.locator("#instance-url").fill("http://remote.example.test");
-  await page.locator("[data-instance-form] button").click();
+  await page.locator('[data-instance-form] button[type="submit"]').click();
   assert.match(await page.locator("[data-instance-error]").innerText(), /Use HTTPS/);
   assert.equal(await page.locator("#instance-url").getAttribute("aria-invalid"), "true");
+  await page.locator("#instance-url").fill("https://selected.example.test");
+  await page.locator("[data-agent-instruction-copy]").click();
+  assert.match(await page.locator("[data-agent-instruction]").innerText(), /https:\/\/selected\.example\.test\/api\/setup/);
+  assert.match(await page.locator("[data-agent-instruction]").innerText(), /--mcp-only/);
+  assert.match(await page.locator("#linux-headless").innerText(), /There is no Linux native desktop download/);
+  assert.equal(await page.locator('a[href$=".AppImage"], a[href$=".deb"], a[href$=".rpm"]').count(), 0);
+  await page.locator("#instance-url").fill("https://user:secret@private.example.test");
+  await page.locator("[data-agent-instruction-copy]").click();
+  assert.equal(await page.locator("[data-agent-instruction]").isHidden(), true);
+  assert.match(await page.locator("[data-agent-instruction-status]").innerText(), /without credentials/);
   await context.route("https://work.example.test/cockpit", (route) => route.fulfill({
     contentType: "text/html", body: "<h1>Existing Workspace</h1>",
   }));
   await page.locator("#instance-url").fill("https://work.example.test");
-  await Promise.all([page.waitForURL("https://work.example.test/cockpit"), page.locator("[data-instance-form] button").click()]);
+  await Promise.all([page.waitForURL("https://work.example.test/cockpit"), page.locator('[data-instance-form] button[type="submit"]').click()]);
   assert.deepEqual(errors, []);
   await context.close();
   report.push("wide 1440px: download-first layout, checksum details, endpoint validation/direct Workspace navigation");

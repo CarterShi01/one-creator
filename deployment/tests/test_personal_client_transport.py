@@ -349,6 +349,8 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         environment = compose["services"]["oc-app"]["environment"]
         private = "${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}"
         self.assertEqual(environment["OC_APP_PUBLIC_URL"], private)
+        self.assertEqual(environment["OC_APP_AUTH_ISSUER"], private)
+        self.assertEqual(environment["OC_APP_AUTH_RESOURCE"], private + "/mcp")
         self.assertEqual(environment["OC_DEVICE_VERIFICATION_URL"], private + "/link")
         self.assertEqual(compose["services"]["panel"]["environment"]["OC_IDENTITY_PROVIDER"], "home_handoff")
         self.assertEqual(compose["services"]["panel"]["environment"]["OC_PANEL_PUBLIC_URL"], private)

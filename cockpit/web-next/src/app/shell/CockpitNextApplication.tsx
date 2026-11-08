@@ -1,114 +1,21 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { canonicalizeRoute, formatRoute, resolveSurface, type RouteSnapshot } from "@cockpit/frontend-core";
-import type { HomeComponentId } from "@oc/contract/home";
-import { admissionApi, homeQueries, probeQueries, queryClient, type PrincipalProbe } from "@/query";
-import { getPlatformBridge } from "@/platform/runtime";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { WorkspaceApplication, type WorkspaceShellProps } from "@cockpit/workspace";
 import { F0ContextShell } from "@/floorplans";
-import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, NotebookSurface, ProviderObservationSurface } from "@/surfaces";
-import { UnsupportedSurfaceHandoff } from "@/ui";
-import { PreferencesProvider, WorkspaceUiProvider, selectContextNavCollapsed, usePreferences } from "@/state";
-import { SystemTopBar } from "@/app/chrome/SystemTopBar";
+import { selectContextNavCollapsed, usePreferences } from "@/state";
+import { SystemTopBar } from "../chrome/SystemTopBar";
 import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
-import { activeDomain, activeNavigationLeaf, ALL_HOME_COMPONENTS, componentForSurface, navigationBranches, navigationBranchesFor, type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
+import { type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { readCompatibilityReturn } from "@/mobile-next/mobile-compat";
-
-const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
-const AgentSurface = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentSurface })));
+import { getWorkspacePresentation } from "@/platform/presentation";
+import { readCompatibilityReturn } from "../../mobile-next/mobile-compat";
+import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
+import { WorkspaceLink as AppLink, currentWorkspaceHref as currentHref, navigateWorkspace as navigate } from "@/app/workspace/workspace-route";
+import { DesktopWorkspaceShell } from "@cockpit/desktop";
 
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
-
-function currentHref(): string {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
-}
-
-function requestFocusRestoration(): void {
-  window.dispatchEvent(new Event("cockpit-focus-restoration"));
-}
-
-function navigate(href: string, restoreFocus: boolean): void {
-  window.history.pushState(null, "", canonicalizeRoute(href).href);
-  window.dispatchEvent(new Event("cockpit-route-change"));
-  if (restoreFocus) window.setTimeout(requestFocusRestoration);
-}
-
-function useCurrentSurface() {
-  const [href, setHref] = useState(currentHref);
-  useEffect(() => {
-    const canonical = canonicalizeRoute(currentHref());
-    if (canonical.changed) window.history.replaceState(null, "", canonical.href);
-    const update = () => setHref(currentHref());
-    const restore = () => { update(); window.setTimeout(requestFocusRestoration); };
-    window.addEventListener("popstate", restore);
-    window.addEventListener("cockpit-route-change", update);
-    return () => {
-      window.removeEventListener("popstate", restore);
-      window.removeEventListener("cockpit-route-change", update);
-    };
-  }, []);
-  return resolveSurface(href);
-}
-
-function AppLink({ href, current, className, children, onNavigate }: {
-  readonly href: string;
-  readonly current?: boolean;
-  readonly className?: string;
-  readonly children: ReactNode;
-  readonly onNavigate?: (() => void) | undefined;
-}) {
-  const follow = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    navigate(href, event.detail === 0);
-    onNavigate?.();
-  };
-  return <a href={href} className={className} aria-current={current ? "page" : undefined} onClick={follow}>{children}</a>;
-}
-
-function SurfaceWorkspace({ route, active, enabledComponents }: {
-  readonly route: RouteSnapshot;
-  readonly active: DomainId;
-  readonly enabledComponents: ReadonlySet<HomeComponentId>;
-}) {
-  const surface = resolveSurface(formatRoute(route));
-  const domain = navigationBranches.find((item) => item.id === active) ?? navigationBranches[0]!;
-  const item = activeNavigationLeaf(domain, surface.surfaceId);
-  const title = item ? `${domain.label} / ${item.label}` : domain.label;
-  const requiredComponent = componentForSurface(surface.surfaceId);
-  useEffect(() => {
-    document.title = `${title} · ${PRODUCT_NAME}`;
-    const restore = () => document.querySelector<HTMLElement>("[data-restoration-key='surface-title']")?.focus({ preventScroll: true });
-    window.addEventListener("cockpit-focus-restoration", restore);
-    return () => window.removeEventListener("cockpit-focus-restoration", restore);
-  }, [title]);
-  if (!enabledComponents.has(requiredComponent)) {
-    const componentName = requiredComponent === "expert_teams" ? "Expert Teams"
-      : requiredComponent === "projects" ? "Projects" : requiredComponent === "work" ? "Work" : "Core";
-    return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
-      <span>COMPONENT HIDDEN</span><h1>{componentName} is hidden in this Workspace.</h1>
-      <p>Your data is still present. Enable the Component in Account settings to restore its navigation and return here.</p>
-      <a href="/account">Manage Components in Account settings</a>
-    </main>;
-  }
-  const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");
-  const isToday = surface.surfaceId === "today.attention";
-  const isNotebook = surface.surfaceId === "notebook";
-  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
-  const isM6 = isToday || isNotebook || isM6System;
-  const isProviderObservation = surface.surfaceId === "chat.conversation";
-  const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
-  const isAgent = surface.surfaceId.startsWith("agent.");
-  return <div className={`oc-next-surface${isAgent ? " oc-next-surface--workbench" : ""}`}>
-    <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isProviderObservation ? "PROVIDER" : isM6 ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header>
-    {isAgent ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>AGENT</span><h1>正在载入 Agent 中心</h1><p>现场、连接与自动化会在同一个产品域中汇合。</p></section>}><AgentSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isM8Operations ? <Suspense fallback={<section className="oc-next-recovery" aria-busy="true"><span>ROUTE CHUNK</span><h1>正在载入复杂工作面</h1><p>Graph 与大表只在需要时进入浏览器。</p></section>}><M8OperationsSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /></Suspense> : isProviderObservation ? <ProviderObservationSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isToday ? <M6TodaySurface route={route} onNavigate={(href) => navigate(href, false)} /> : isNotebook ? <NotebookSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM6System ? <M6SystemSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : isM5Space ? <M5SpaceSurface surfaceId={surface.surfaceId} route={route} onNavigate={(href) => navigate(href, false)} /> : <UnsupportedSurfaceHandoff
-      title={title}
-      reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。"
-    />}
-  </div>;
-}
+export { AdmissionGate } from "@cockpit/workspace";
 
 function MobileSheet({ label, onClose, children }: { readonly label: string; readonly onClose: () => void; readonly children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -137,21 +44,10 @@ function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRe
   </nav>;
 }
 
-function ApplicationShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
-  const surface = useCurrentSurface();
-  const active = activeDomain(surface.route);
-  const officialHome = useQuery({ ...homeQueries.current(), retry: false });
-  const enabledComponents = useMemo(() => {
-    if (officialHome.data?.kind !== "ready") return new Set<HomeComponentId>(ALL_HOME_COMPONENTS);
-    const home = officialHome.data.home;
-    const instance = home.instances.find((candidate) => candidate.id === home.primary_instance_id)
-      ?? home.instances[0];
-    return new Set<HomeComponentId>(instance?.enabled_components ?? ALL_HOME_COMPONENTS);
-  }, [officialHome.data]);
-  const branches = useMemo(() => navigationBranchesFor(enabledComponents), [enabledComponents]);
+function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
+  const { surface, active, enabledComponents, branches, online } = controller;
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [online, setOnline] = useState(navigator.onLine);
   const [compactNavigation, setCompactNavigation] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
   const navigationCollapsed = usePreferences(selectContextNavCollapsed);
   const setNavigationCollapsed = usePreferences((state) => state.setContextNavCollapsed);
@@ -159,21 +55,6 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   const principalScope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
   const compatibilityReturn = readCompatibilityReturn(principalScope);
   const showCompatibilityReturn = compatibilityReturn?.targetHref === currentHref();
-  useEffect(() => {
-    const platform = getPlatformBridge();
-    const stopDeepLink = platform.handleDeepLink((url) => navigate(`${url.pathname}${url.search}${url.hash}`, false));
-    const stopNetwork = platform.observeNetwork((state) => {
-      setOnline(state.connected);
-      document.documentElement.dataset.ocNetwork = state.connected ? state.type : "none";
-      window.dispatchEvent(new Event(state.connected ? "online" : "offline"));
-    });
-    const stopLifecycle = platform.observeLifecycle((state) => {
-      document.documentElement.dataset.ocLifecycle = state;
-      if (state === "foreground") window.dispatchEvent(new Event("cockpit-platform-resume"));
-    });
-    void platform.getNetworkState().then((state) => { document.documentElement.dataset.ocNetwork = state.connected ? state.type : "none"; });
-    return () => { stopDeepLink(); stopNetwork(); stopLifecycle(); };
-  }, []);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1023px)");
     const update = (event: MediaQueryListEvent) => {
@@ -215,70 +96,6 @@ function ApplicationShell({ principal, onLogout }: { readonly principal: Princip
   </>;
 }
 
-export function AdmissionGate() {
-  const entry = useMemo(() => {
-    const current = new URL(window.location.href);
-    const error = current.searchParams.get("auth_error");
-    current.searchParams.delete("auth_error");
-    const returnTo = `${current.pathname}${current.search}${current.hash}`;
-    return { error, loginUrl: admissionApi.loginUrl(returnTo) };
-  }, []);
-  useEffect(() => {
-    if (!entry.error) window.location.replace(entry.loginUrl);
-  }, [entry]);
-  const message = entry.error === "identity_not_linked"
-    ? "身份已经验证，但此邮箱尚未获准进入这个 ContextOctopus 实例。请联系实例 Owner。"
-    : entry.error === "cancelled"
-      ? "你已取消登录；没有任何内容发生变化。"
-      : entry.error === "sign_in_expired"
-        ? "本次登录请求已经过期，请重新开始。"
-        : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
-  return <main className="oc-admission-gate"><section>
-    <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
-    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
-    <a className="oc-admission-gate__continue" href={entry.loginUrl}>继续登录</a>
-  </section></main>;
-}
-
 export function CockpitNextApplication() {
-  const principal = useQuery(probeQueries.principal());
-  const refetchPrincipal = principal.refetch;
-  const priorAccess = useRef<string | null>(null);
-  const accessKey = principal.data?.principal
-    ? `${principal.data.principal.id}:${principal.data.principal.permission_revision ?? 0}:${principal.data.principal.access_revision ?? 0}`
-    : "anonymous";
-  useEffect(() => {
-    // A full-page boot has no previous identity to invalidate. Waiting for the
-    // principal probe prevents the pending state from becoming a false
-    // `anonymous -> account` transition that resets newly mounted queries.
-    if (principal.isPending) return;
-    if (priorAccess.current !== null && priorAccess.current !== accessKey) {
-      // Reset (and therefore refetch) active principal-scoped queries only for
-      // a real in-document login or live permission-revision transition.
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
-    }
-    priorAccess.current = accessKey;
-  }, [accessKey, principal.isPending]);
-  useLayoutEffect(() => {
-    const refreshPrincipal = () => {
-      // Coalesce simultaneous 401s without resetting the query that produced
-      // them. Resetting business queries here would immediately replay each
-      // unauthorized request and continuously cancel the principal probe.
-      void refetchPrincipal({ cancelRefetch: false });
-    };
-    const refreshAll = () => {
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
-      refreshPrincipal();
-    };
-    const resume = () => { if (document.visibilityState === "visible") refreshAll(); };
-    window.addEventListener("cockpit-authentication-required", refreshPrincipal);
-    window.addEventListener("cockpit-platform-resume", refreshAll);
-    document.addEventListener("visibilitychange", resume);
-    return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
-  }, [refetchPrincipal]);
-  if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button></main>;
-  if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
-  const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
-  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
+  return <WorkspaceApplication shell={getWorkspacePresentation() === "desktop" ? DesktopWorkspaceShell : BrowserWorkspaceShell} />;
 }

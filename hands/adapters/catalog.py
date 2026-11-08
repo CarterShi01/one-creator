@@ -43,7 +43,10 @@ class AgentAdapter:
                 "resume_command": f"oc agent {self.name} --resume",
                 "resident_command": f"oc agent {self.name} --background",
                 "check_command": f"oc agent check {self.name}",
-                "prepare_command": f"oc agent prepare {self.name}"}
+                "prepare_command": f"oc agent prepare {self.name}",
+                "enroll_command": f"oc enroll --agent {self.name} --managed --confirmed",
+                "mcp_only_command": f"oc enroll --agent {self.name} --mcp-only",
+                "entry_capabilities": entry_capabilities(self.name)}
 
 
 def adapters(path: Path = DEFAULT_MANIFEST) -> tuple[AgentAdapter, ...]:
@@ -89,3 +92,28 @@ def adapter(name: str, path: Path = DEFAULT_MANIFEST) -> AgentAdapter:
 
 def public_catalog() -> list[dict]:
     return [row.public() for row in adapters()]
+
+
+def entry_capabilities(name: str) -> dict:
+    """Installed MCP/hooks do not attest control over original native sessions."""
+    selected = None if name == "mcp" else adapter(name)
+    return {
+        "managed_launch": {
+            "state": "supported" if selected else "unsupported",
+            "command": f"oc agent {selected.name}" if selected else None,
+            "new_sessions": "supported-entry-only" if selected else "unsupported",
+            "reenrollment_required": False if selected else None,
+            "execution": "not-verified",
+        },
+        "original_cli": {
+            "state": "unsupported",
+            "reason": "no-installed-native-live-session-control-integration",
+            "mcp": "registration-supported" if selected and selected.id in {
+                "claude-code", "codex"} else "explicit-host-registration-required",
+        },
+        "original_ide": {
+            "state": "unsupported",
+            "reason": "mcp-tools-and-history-do-not-prove-live-session-control",
+        },
+        "existing_sessions": {"state": "not-adopted"},
+    }

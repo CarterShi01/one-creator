@@ -34,6 +34,7 @@ class LiveAccessResolver:
             "hand": "agent",
             "client": "device",
             "architecture": "agent",
+            "oauth_mcp": "agent",
             "service": "service",
         }.get(credential_kind, "human")
         return replace(

@@ -1,4 +1,5 @@
 import type { EnrolledMachine, ManagedAgentLauncher, RuntimeOnboarding } from "../../contract/runtime-onboarding.js";
+import { setupOrigin } from "./agent-setup.js";
 
 /** The Machine ref grammar the Client and device authorization both enforce. */
 const MACHINE_REF = /^machine:\/\/[a-z0-9][a-z0-9._-]{0,127}$/;
@@ -27,7 +28,10 @@ export async function optionalAdapterCatalog(load: () => Promise<unknown>): Prom
 export function onboardingSetup(ocPublicUrl: string, providerPublicUrl: string, adapters: readonly ManagedAgentLauncher[] = []) {
   const oc = publicUrl(ocPublicUrl);
   const provider = publicUrl(providerPublicUrl);
+  const origin = setupOrigin(ocPublicUrl);
   return {
+    agent_setup_url: origin ? `${origin}/setup` : null,
+    agent_instruction: origin ? `请先读取 ${origin}/api/setup 的机器可读合同，识别你自己的环境并在当前机器执行 OC 接入安装器。MCP 与 Provider Host 分别授权；未经我单独同意不要启用 Host，使用 --mcp-only。只把浏览器的一次性设备验证码交回当前 Agent，不传递密码或登录凭据。完成后说明新 Session 生效方式和原生 IDE 自动捕获限制。` : null,
     bootstrap_command: oc ? `curl -fsSL ${shellQuote(`${oc}/oc`)} | bash` : null,
     windows_claude_command: oc ? `irm ${powershellQuote(`${oc}/oc.ps1`)} | iex` : null,
     // The launcher need not be on PATH in a newly installed shell.
@@ -96,7 +100,7 @@ export function enrolledMachines(
       resident_state: !providerReadable ? "unknown" : host ? "enabled" : "not-enabled",
       host_ref: host?.ref ?? null,
       online: host ? host.online : null,
-      enable_prompt: oc ? `请按照 ${oc}/setup#resident 让这台机器（${ref}）具备 OC 常驻执行能力。` : null,
+      enable_prompt: setupOrigin(ocPublicUrl) ? `请按照 ${oc}/setup#resident 并先读取 ${oc}/api/setup，核对当前机器是 ${ref}，复用已有 Agent 接入与 Host。说明 MCP 和后台执行的不同范围；只有我单独明确同意后才通过 oc enroll 启用 Host，并如实报告 Session 能力限制。` : null,
       // --machine is not optional: a Host with no Machine link is quarantined.
       enable_command: provider
         ? `"$HOME/.local/bin/oc" connect --server ${shellQuote(provider)} --machine ${shellQuote(ref)}`

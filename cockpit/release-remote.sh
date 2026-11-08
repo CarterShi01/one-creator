@@ -126,7 +126,7 @@ mapfile -t RUNTIME_SERVICES < <("${COMPOSE[@]}" config --services | grep -E '^(t
 [ "${#RUNTIME_SERVICES[@]}" -gt 0 ] || die "no runtime services resolved from compose config"
 printf 'runtime services: %s\n' "${RUNTIME_SERVICES[*]}"
 
-log "build and publish canonical web"
+log "build independent Web/Desktop artifacts and publish the OC-origin tree"
 export OC_HANDBOOK_SOURCE_DIR="${OC_HANDBOOK_SOURCE_DIR:-$APP_DIR/.handbook-source}"
 [ -f "$OC_HANDBOOK_SOURCE_DIR/README.md" ] || die "missing authoritative handbook source at $OC_HANDBOOK_SOURCE_DIR"
 bash deploy-web-next.sh
@@ -173,6 +173,13 @@ homepage="$(curl -fsS https://oc.enjoyapier.cloud/)"
 [[ "$homepage" == *"Keep the work."* ]] || die "public root is not the ContextOctopus website"
 printf '✓ public root -> ContextOctopus website\n'
 expect_compressed_asset
+desktop_index="$(curl -fsS 'https://oc.enjoyapier.cloud/cockpit?surface=desktop')"
+printf '%s' "$desktop_index" | grep -q 'name="oc-frontend-surface" content="desktop"' || die "desktop entry is not the standalone client artifact"
+desktop_asset="$(printf '%s' "$desktop_index" | grep -oE '/_oc_desktop/assets/[^" ]+\.js' | head -1)"
+[ -n "$desktop_asset" ] || die "standalone Desktop index has no namespaced JavaScript asset"
+expect_code 200 "https://oc.enjoyapier.cloud$desktop_asset"
+expect_code 404 "https://oc.enjoyapier.cloud/_oc_desktop/assets/__missing-release-asset__.js"
+printf '✓ desktop entry -> standalone client artifact on the same OC origin\n'
 handbook="$(curl -fsS https://oc.enjoyapier.cloud/handbook/)"
 printf '%s' "$handbook" | grep -q 'data-oc-handbook="1"' || die "public handbook index has no product marker"
 printf '%s' "$handbook" | grep -q '<h1>OC Handbook</h1>' || die "public handbook index has no canonical title"

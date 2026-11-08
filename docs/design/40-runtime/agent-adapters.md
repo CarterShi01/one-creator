@@ -41,6 +41,14 @@ copied installer, daemon or credential implementation.
 
 ## Lifecycle
 
+- Agent-led `oc enroll --agent NAME --managed --confirmed` composes the scoped
+  MCP bootstrap, selected adapter preparation, existing Host connection and
+  authenticated machine binding. `--mcp-only` does not activate a Host.
+  Browser device approval continues the same command with `--code`; reruns
+  reuse an existing live Host and independent per-Agent credentials.
+- Enrollment reads `oc.agent-enrollment-metadata/1` using the current Client
+  credential. Public setup metadata and the desktop browser session cannot
+  authorize execution or choose a different machine.
 - `oc agent list` lists configured adapters, not live availability.
 - `oc agent check <name>` separates dependencies, Provider-reported readiness and
   unverified execution. It also checks the common caller-process sandbox binary
@@ -80,6 +88,13 @@ session store. OC may expose one of its named sessions through that official pat
 only when Host, store, workspace-path conventions, and single-writer handoff have
 been verified on the target machine. Until then, the UI must report the surfaces as
 unlinked rather than copying a transcript or implying live control.
+
+The adapter catalog reports managed-launch, original CLI, original IDE and
+existing-session capabilities separately. Current supported `oc agent` entry
+points create subsequent managed Sessions without another enrollment; bare
+original CLI/IDE capture is marked unsupported, not inferred from MCP readiness
+or Host presence. This is a visible capability boundary, not a second enrollment
+step hidden in the UI.
 
 On Windows with a WSL Host, the Linux and Windows ``~/.copilot`` directories are
 different authorities. OC must not point a WSL Copilot process at a Windows

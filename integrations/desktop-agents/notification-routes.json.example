@@ -1,0 +1,29 @@
+{
+  "schema": "oc.agent-notification-routes/1",
+  "routes": [
+    {
+      "route_id": "owner-workbuddy",
+      "principal_ref": "principal://OWNER_ID",
+      "provider": "workbuddy",
+      "minimum_priority": "high",
+      "credential_env": "OC_WORKBUDDY_ACCESS_TOKEN",
+      "settings": {}
+    },
+    {
+      "route_id": "owner-grok-bot",
+      "principal_ref": "principal://OWNER_ID",
+      "provider": "grok-bot",
+      "minimum_priority": "high",
+      "credential_env": "OC_GROK_WEBHOOK_SECRET",
+      "settings": {"endpoint": "https://GROK_WEBHOOK_ENDPOINT"}
+    },
+    {
+      "route_id": "owner-dumate",
+      "principal_ref": "principal://OWNER_ID",
+      "provider": "du-mate",
+      "minimum_priority": "high",
+      "credential_env": "OC_DUMATE_API_KEY",
+      "settings": {"session_id": "ses_REPLACE_ME"}
+    }
+  ]
+}
