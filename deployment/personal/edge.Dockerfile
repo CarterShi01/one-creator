@@ -65,7 +65,7 @@ FROM ${EDGE_IMAGE} AS runtime
 ARG SOURCE_REVISION=unknown
 LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
       org.opencontainers.image.description="One private Cockpit web and API entry" \
-      org.opencontainers.image.source="https://github.com/CarterShi01/one-creator" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 ENV NGINX_ENVSUBST_FILTER=^OC_OFFICIAL_HOME_ORIGIN$
 COPY --from=build /src/web-next/dist /usr/share/nginx/html

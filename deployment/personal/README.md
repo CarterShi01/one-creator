@@ -46,9 +46,10 @@ It is a product release boundary, not an operator checkout:
   inputs, requires the exact five digest-pinned images, emits the portable
   manifest and validates it again through the consumer before signing;
 - `installer.Dockerfile` packages that same lifecycle client with pinned Docker
-  and Cosign binaries. `deployment/build_personal_installer.py` emits a small
-  checksum-bound launcher which accepts only the release workflow's digest-pinned
-  GHCR installer image, rejects ambient remote Docker selection, and mounts only
+  tooling and the ContextOctopus release public key.
+  `deployment/build_personal_installer.py` emits a small checksum-bound launcher
+  which accepts only the official website registry's digest-pinned installer
+  image, rejects ambient remote Docker selection, and mounts only
   the Docker socket plus explicit user paths. Neither artifact needs a source
   checkout on the target machine;
 - `deployment/providers/digitalocean_ingress.py` owns the provider-specific,
@@ -62,12 +63,13 @@ It is a product release boundary, not an operator checkout:
   `deployment/marketplace/digitalocean/` packages it in a pinned Packer image
   candidate with hardened services, cleanup and offline validation. It is not
   yet a built, live-accepted or published Marketplace service;
-- `.github/workflows/release.yml` is the fixed master-branch Sigstore identity.
-  It builds amd64/arm64 OC App, Panel, edge and installer images with
-  SBOM/provenance, assembles and keylessly signs the release, attests both the
-  archive and launcher, and retains one candidate set. The first candidate run
-  and immutable official-host publication are complete. Public package
-  visibility plus anonymous exact-digest verification remain the local and
+- `.github/workflows/release.yml` performs source verification only and has no
+  registry write permission or signing/publishing authority. The controlled
+  deployment machine runs `deployment/release-host/build-official-release.sh`:
+  it builds amd64/arm64 OC App, Panel, edge and installer images, mirrors the
+  provider images into the official website registry, signs with the externally
+  held OC Ed25519 key, and retains the publication package. Anonymous
+  exact-digest verification of that official registry remains the local and
   existing-server gate; the provider first-boot image remains a separate
   recommended-cloud gate.
 

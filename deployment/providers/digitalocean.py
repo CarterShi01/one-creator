@@ -55,7 +55,7 @@ def launch_plan() -> dict:
         },
         "provider_backup": "optional-supplement-not-owner-recovery-replacement",
         "lifecycle": "same-signed-release-and-recovery-contract-as-other-targets",
-        "release_acquisition": "bounded-https-archive-plus-fixed-sigstore-identity",
+        "release_acquisition": "bounded-official-https-archive-plus-pinned-oc-release-key",
         "cloud_init_bridge": "prepare-signed-release-only-not-install-or-first-run",
     }
 

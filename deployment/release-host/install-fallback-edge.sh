@@ -44,6 +44,7 @@ scp \
   "$here/install-host.sh" \
   "$here/oc.enjoyapier.cloud.nginx.conf" \
   "$deploy_host:$remote_stage/"
+scp -r "$repo_root/deployment/release-registry" "$deploy_host:$remote_stage/"
 scp "$key_file" "$deploy_host:$remote_stage/publisher-key.pub"
 
 ssh "$deploy_host" \
@@ -67,6 +68,9 @@ host_root() {
 
 host_root /usr/bin/env CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
   /bin/bash "$REMOTE_STAGE/install-host.sh" "$key_file"
+host_root /usr/bin/env CONTEXTOCTOPUS_INSTALL_RELEASE_REGISTRY=YES \
+  /bin/bash "$REMOTE_STAGE/release-registry/install-host.sh" \
+  "$REMOTE_STAGE/release-registry"
 mkdir -p "$backup_root"
 cp -a "$site" "$backup"
 
@@ -103,6 +107,9 @@ test "$status" = 404
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   --max-time 20 https://oc.enjoyapier.cloud/releases/personal/not-published)"
 test "$status" = 404
+status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --max-time 20 https://oc.enjoyapier.cloud/v2/)"
+test "$status" = 200
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 grep -Fq 'Keep the work.' <<<"$homepage"
 trap - ERR
@@ -115,7 +122,10 @@ status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   --max-time 20 https://oc.enjoyapier.cloud/releases/personal/not-published)"
 [[ "$status" == 404 ]] || die "unpublished artifact route returned HTTP $status"
+status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --max-time 20 https://oc.enjoyapier.cloud/v2/)"
+[[ "$status" == 200 ]] || die "official OCI registry returned HTTP $status"
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 grep -Fq 'Keep the work.' <<<"$homepage" || die 'public website smoke failed'
 
-printf 'Release host prepared at https://oc.enjoyapier.cloud/releases/\n'
+printf 'Release host prepared at https://oc.enjoyapier.cloud/releases/ and /v2/\n'

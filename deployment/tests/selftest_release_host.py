@@ -35,9 +35,16 @@ VERSION = "1.2.3-rc.1"
 REVISION = "a" * 40
 CREATED_AT = "2026-11-04T12:34:56Z"
 IMAGE = (
-    "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:"
+    "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:"
     + "b" * 64
 )
+IMAGES = {
+    "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "1" * 64,
+    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "2" * 64,
+    "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "3" * 64,
+    "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "4" * 64,
+    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "5" * 64,
+}
 
 
 def sha256(path: Path) -> str:
@@ -58,12 +65,16 @@ def write_release(path: Path, version: str = VERSION) -> None:
         "product": "ContextOctopus",
         "profile": "personal",
         "version": version,
+        "images": [
+            {"name": name, "reference": reference}
+            for name, reference in IMAGES.items()
+        ],
     }
     members = {
         "compose.yaml": b"services: {}\n",
         "config.schema.json": b"{}\n",
         "release.json": (json.dumps(release, sort_keys=True) + "\n").encode(),
-        "release.sigstore.json": b'{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}\n',
+        "release.signature.json": b'{}\n',
     }
     with tarfile.open(path, "w:gz", format=tarfile.GNU_FORMAT) as archive:
         for name in sorted(members):

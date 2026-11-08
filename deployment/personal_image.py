@@ -32,16 +32,12 @@ _DOCKER_CLI_BASE = (
     "docker:29.1.2-cli@"
     "sha256:d525718bb067b852a3a33c49485e5f5ac412be1e6e76f7551bdc202d5a889f85"
 )
-_COSIGN_BASE = (
-    "ghcr.io/sigstore/cosign/cosign:v3.0.4@"
-    "sha256:0b015a3557a64a751712da8a6395534160018eaaa2d969882a85a336de9adb70"
-)
 _KANBOARD_IMAGE = (
-    "kanboard/kanboard@"
+    "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@"
     "sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29"
 )
 _OPENVIKING_IMAGE = (
-    "ghcr.io/volcengine/openviking@"
+    "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@"
     "sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b"
 )
 _DIRECT = {
@@ -194,7 +190,6 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         raise PersonalImageContractError("Personal edge image contract is incomplete")
     for required in (
         f"ARG DOCKER_CLI_IMAGE={_DOCKER_CLI_BASE}",
-        f"ARG COSIGN_IMAGE={_COSIGN_BASE}",
         "ARG OC_APP_IMAGE=contextoctopus-personal-oc-app:local",
         "FROM ${OC_APP_IMAGE} AS runtime",
         "--payload installer --destination /product",
@@ -256,7 +251,7 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         },
         "user_setup_field_count": len(required_input),
         "web_bases": {"node": _NODE_BASE, "edge": _EDGE_BASE},
-        "installer_bases": {"docker_cli": _DOCKER_CLI_BASE, "cosign": _COSIGN_BASE},
+        "installer_bases": {"docker_cli": _DOCKER_CLI_BASE},
         "user": "10001:10001",
     }
 

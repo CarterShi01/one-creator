@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -35,11 +34,7 @@ from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import load_personal_runtime_environment
 from deployment.platforms import current_architecture
 from deployment.release import Release, load_release
-from deployment.signature import (
-    CERTIFICATE_IDENTITY,
-    CERTIFICATE_ISSUER,
-    SIGNATURE_SCHEMA,
-)
+from deployment.signature import signature_matches_release
 from deployment.timestamps import validate_utc_timestamp
 
 ROLLBACK_RECEIPT_SCHEMA = "contextoctopus.rollback-receipt/1"
@@ -75,21 +70,7 @@ def _probe(item: dict[str, Any]) -> bool:
 
 
 def _signature_ok(signature: dict[str, Any], release: Release) -> bool:
-    try:
-        bundle_digest = "sha256:" + hashlib.sha256(
-            (release.root / "release.sigstore.json").read_bytes(),
-        ).hexdigest()
-    except OSError:
-        return False
-    return (
-        signature.get("schema") == SIGNATURE_SCHEMA
-        and signature.get("verified") is True
-        and signature.get("release_id") == release.release_id
-        and signature.get("manifest_sha256") == release.manifest_sha256
-        and signature.get("certificate_identity") == CERTIFICATE_IDENTITY
-        and signature.get("certificate_issuer") == CERTIFICATE_ISSUER
-        and signature.get("bundle_sha256") == bundle_digest
-    )
+    return signature_matches_release(signature, release)
 
 
 def plan_rollback(

@@ -29,7 +29,7 @@ ARG SOURCE_REVISION=unknown
 
 LABEL org.opencontainers.image.title="ContextOctopus Personal OC App" \
       org.opencontainers.image.description="Private Project, Work, Experts and MCP authority" \
-      org.opencontainers.image.source="https://github.com/CarterShi01/one-creator" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

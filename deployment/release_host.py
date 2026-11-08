@@ -42,8 +42,15 @@ _REVISION = re.compile(r"[0-9a-f]{40}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _INSTALLER_IMAGE = re.compile(
-    r"ghcr\.io/cartershi01/contextoctopus-personal-installer@sha256:[0-9a-f]{64}",
+    r"oc\.enjoyapier\.cloud/contextoctopus/personal/installer@sha256:[0-9a-f]{64}",
 )
+_RELEASE_IMAGE_PREFIXES = {
+    "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@",
+    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@",
+    "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@",
+    "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@",
+    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@",
+}
 _MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 _MAX_RELEASE_BYTES = 32 * 1024 * 1024
 _MAX_INSTALLER_BYTES = 1024 * 1024
@@ -53,7 +60,7 @@ _RELEASE_MEMBERS = frozenset({
     "compose.yaml",
     "config.schema.json",
     "release.json",
-    "release.sigstore.json",
+    "release.signature.json",
 })
 
 
@@ -245,6 +252,28 @@ def _inspect_release_archive(path: Path, version: str) -> None:
         or release_document.get("version") != version
     ):
         raise ReleaseHostError("Personal release manifest does not match the publication")
+    rows = release_document.get("images")
+    if not isinstance(rows, list) or len(rows) != len(_RELEASE_IMAGE_PREFIXES):
+        raise ReleaseHostError("Personal release manifest does not contain the fixed image set")
+    names: list[str] = []
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"name", "reference"}:
+            raise ReleaseHostError("Personal release image row is invalid")
+        name = row.get("name")
+        reference = row.get("reference")
+        if not isinstance(name, str) or name not in _RELEASE_IMAGE_PREFIXES:
+            raise ReleaseHostError("Personal release image name is invalid")
+        prefix = _RELEASE_IMAGE_PREFIXES[name]
+        digest = reference.removeprefix(prefix) if isinstance(reference, str) else ""
+        if (
+            not isinstance(reference, str)
+            or not reference.startswith(prefix)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+        ):
+            raise ReleaseHostError("Personal release image is outside official OC custody")
+        names.append(name)
+    if names != list(_RELEASE_IMAGE_PREFIXES):
+        raise ReleaseHostError("Personal release image ordering changed")
 
 
 def _publication_document(

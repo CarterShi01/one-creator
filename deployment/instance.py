@@ -15,6 +15,7 @@ from typing import Any
 
 from deployment.model import TARGETS
 from deployment.release import Release, load_release
+from deployment.signature import SIGNATURE_FILE
 from deployment.timestamps import validate_utc_timestamp
 
 LAYOUT_SCHEMA = "contextoctopus.instance-layout/1"
@@ -329,7 +330,7 @@ def stage_release(root: Path, release: Release, *, apply: bool = False) -> Path:
         raise InstanceError("release destination cannot be created") from error
     sources = {
         Path("release.json"): release.root / "release.json",
-        Path("release.sigstore.json"): release.root / "release.sigstore.json",
+        Path(SIGNATURE_FILE): release.root / SIGNATURE_FILE,
         release.compose_path.relative_to(release.root): release.compose_path,
         release.config_schema_path.relative_to(release.root): release.config_schema_path,
     }

@@ -2,8 +2,9 @@
 
 日期：2026-11-08。设计：[Linux 中心获取与远程客户端旅程](../design/50-delivery/linux-center-acquisition.md)。
 
-本 runbook 交给部署机器执行。本次代码工作不发布生产、不开放 GHCR visibility、不申请域名证书、
-不创建收费云资源，也不宣称 Mac/Linux 实机验收已经通过。
+本 runbook 交给受控部署机器执行。官网是客户唯一的下载、镜像和信任入口；GitHub/GHCR
+只可作为内部源码或上游获取工具，不能出现在 launcher、`release.json`、更新或回滚链路中。
+正式签名私钥只在部署机器，不能进入 GitHub secret、CI 工件、镜像或仓库。
 
 ## 交接范围
 
@@ -12,17 +13,20 @@
 - `deployment/contextoctopus.py connection`：显示规范地址、私有登录、Owner readiness，不输出凭据。
 - SSH pipe bootstrap：校验 immutable launcher，在私有 cache 持久化；恢复 `/dev/tty` 输入。
 - Windows/Mac 客户端：粘贴地址后一次明确提交，复用隔离 Workspace 与既有浏览器身份。
-- release workflow：正式静态发布后保留 `contextoctopus-server-entry-<version>` 工件。
+- 本机正式发行器：构建双架构镜像、把上游依赖镜像镜像到官网 registry、用 OC 私钥签名，
+  再通过受限 SSH receiver 发布静态文件。
 
 旧 `0.1.0-rc.1` 文件已公开不代表它包含本次新增 `connection` 代码。必须从包含本次修改的获批 master
 重新构建、签名并验收一个新版本；不要覆盖旧文件，也不要把旧 launcher 摘要改成新文件摘要。
 
 ## 1. 发布前检查
 
-1. 合并并推送经过 review 的代码；记录明确 source SHA。release workflow 仍只接受 master。
-2. 确认 Actions 能执行、官方发布专用 SSH key 与 pinned known_hosts 可用。
-3. 确认 installer/edge/panel/oc-app 的产品 GHCR packages 对匿名用户可读。若仍 private，
-   由 owner 在 GitHub 完成明确的 visibility 确认；此操作不可由安装器替用户执行。
+1. 合并并推送经过 review 的代码；部署机器拉取 master，要求 worktree clean，并记录完整 source SHA。
+   GitHub Actions 只做源码合同校验，不构建、签名或发布正式产品。
+2. 确认本机 `/home/claude-user/.local/share/contextoctopus-release/signing/release-v1.pem`
+   为当前用户所有、权限 `0600`，并已完成离线加密备份。公钥指纹必须与代码固定值一致。
+3. 确认 `https://oc.enjoyapier.cloud/v2/` 返回 Distribution v2 响应；公网只允许 GET/HEAD，
+   本机通过 SSH tunnel 访问 release host 的 `127.0.0.1:5000` 才能写入。
 4. 当前可用官方入口是 `https://oc.enjoyapier.cloud`；品牌域名需完成其外部网络/证书条件后才能切换。
 5. 现有五服务 Personal release、完整客户端静态资源与官方身份服务须按现有 release gates 验收。
    用户自己的域名由其 HTTPS edge 承接，私有服务器不需要注册到 WorkOS 作为独立公开应用；
@@ -33,18 +37,28 @@ Compose 2.24+，由非 root OS 用户运行、该用户明确具有本机 Docker
 
 ## 2. 构建与发布 Linux 文件
 
-选择一个新获批版本，按现有 release workflow 运行。推荐云 snapshot 保持关闭：
+先建立到官方 release host 的 registry tunnel；本机 `127.0.0.1:5500` 只转发到远端
+loopback，不对公网开放写接口：
 
 ```bash
-gh workflow run release.yml --ref master \
-  -f version=<approved-new-version> \
-  -f official_home=https://oc.enjoyapier.cloud \
-  -f publish_official_release=true \
-  -f build_marketplace_snapshot=false
+ssh -N -L 5500:127.0.0.1:5000 beijing-idea-factory
 ```
 
-监控到成功；不能把“dispatch 接受”或“artifact 已上传”当发布成功。
-该 workflow 先证明镜像可匿名拉取，发布固定版本五文件，再运行新入口生成器并保留：
+另一个终端执行正式本机发行器。恢复测试时间必须来自刚完成的真实恢复证据，不得用当前时间冒充：
+
+```bash
+export CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES
+export CONTEXTOCTOPUS_RECOVERY_TESTED_AT=<UTC-RFC3339-from-approved-recovery-evidence>
+export CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500
+deployment/release-host/build-official-release.sh <approved-new-version>
+```
+
+脚本会把 OC 四个产品镜像和 Kanboard/OpenViking 镜像全部放到
+`oc.enjoyapier.cloud/contextoctopus/...`，生成只含官网引用的 release，使用 OC 自有
+Ed25519 密钥签名，并对匿名 exact-digest 拉取做验证。它默认只生成本机 retained package；
+配置受限 publisher SSH 环境并显式设置 `CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES=YES` 后才发布静态五文件。
+
+发布并取得 receiver receipt 后生成官网输入：
 
 ```text
 contextoctopus-server-entry-<version>/
@@ -53,8 +67,8 @@ contextoctopus-server-entry-<version>/
   verification.json
 ```
 
-若该步骤失败，官网仍不得开放 Linux 安装。诊断公开文件与镜像，不手工把 `status` 改成 available。
-需要在部署机器重建输入时，使用同一工作流的 package 和 receiver receipt：
+若任一步失败，官网仍不得开放 Linux 安装。诊断公开文件与镜像，不手工把 `status` 改成 available。
+使用本机 retained package 和 receiver receipt：
 
 ```bash
 python3 deployment/server_acquisition.py \
@@ -65,7 +79,8 @@ python3 deployment/server_acquisition.py \
 ```
 
 destination 必须不存在。命令逐字节核验公开五文件及其响应策略，再匿名核验所有固定 digest 镜像。
-原始 package 留在发布者 custody；用户只从官方 HTTPS 下载，不需要 GitHub 登录。
+原始 package 留在发布者 custody；用户只从官方 HTTPS 下载，不需要 GitHub 账号，也不会访问
+GitHub/GHCR/Docker Hub。内部构建可从上游仓库取得第三方镜像，但在签名前必须镜像到官网 registry。
 
 ## 3. 构建官网并 staging
 
@@ -153,7 +168,7 @@ Nginx unified、fallback 和 staging 都增加了精确 `/install.sh` 与 `/serv
 
 - 官网 catalog 返回 HTML、404 或另一版本：命令和固定文件链接不可继续使用。
 - launcher 内容改变、截断、重定向、cache 中的未知文件：非零退出，不执行 payload。
-- 任一 GHCR 包仍 private：入口生成失败，网站不开安装。
+- launcher、release、更新或回滚出现 GitHub/GHCR/Docker Hub 地址：发行失败，网站不开安装。
 - 非 Linux/非支持 CPU/没有交互终端：明确报错，不写主脑业务状态。
 - HTTP 远端、URL 中 token/password、空 query/fragment、证书错误：不得绕过校验。
 - Owner 未认领：connection 明确 required，不冒充已登录。
@@ -162,5 +177,5 @@ Nginx unified、fallback 和 staging 都增加了精确 `/install.sh` 与 `/serv
 ## 本机验证与外部边界
 
 新增合同测试覆盖公开 gate、真实 Linux shell/pipe/cache、无密钥连接卡和 viewer。
-实际域名、registry visibility、新签名发行、Linux 双架构安装、Windows/Mac 与真实身份服务联调及
+实际域名、官网 registry、新签名发行、Linux 双架构安装、Windows/Mac 与真实身份服务联调及
 生产 cutover 由部署机器记录证据。只有这些证据齐备才能宣称官网端到端已开放。

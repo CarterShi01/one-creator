@@ -179,9 +179,12 @@ from deployment.rollback import (
     plan_rollback,
 )
 from deployment.signature import (
-    CERTIFICATE_IDENTITY,
-    CERTIFICATE_ISSUER,
+    RELEASE_KEY_ID,
+    SIGNATURE_ALGORITHM,
+    SIGNATURE_AUTHORITY,
+    SIGNATURE_FILE,
     SIGNATURE_SCHEMA,
+    sign_release,
     verify_release_signature,
 )
 from deployment.status import STATUS_SCHEMA, instance_status
@@ -200,6 +203,21 @@ def _done(command, returncode=0, stdout=""):
 
 def _digest(content: bytes) -> str:
     return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def _trusted_signature(release) -> dict[str, object]:
+    signature_path = release.root / SIGNATURE_FILE
+    return {
+        "schema": SIGNATURE_SCHEMA,
+        "verified": True,
+        "reason": "verified",
+        "release_id": release.release_id,
+        "manifest_sha256": release.manifest_sha256,
+        "authority": SIGNATURE_AUTHORITY,
+        "algorithm": SIGNATURE_ALGORITHM,
+        "key_id": RELEASE_KEY_ID,
+        "signature_sha256": _digest(signature_path.read_bytes()),
+    }
 
 
 def _prepared_ingress() -> dict:
@@ -239,7 +257,7 @@ def _release(
     compose = (
         "services:\n"
         "  app:\n"
-        "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+        "    image: oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64 + "\n"
         "    ports:\n"
         "      - 127.0.0.1:8787:8787\n"
     ).encode()
@@ -256,10 +274,13 @@ def _release(
         "architectures": ["amd64", "arm64"],
         "compose": {"path": "compose.yaml", "sha256": _digest(compose)},
         "config_schema": {"path": "config.schema.json", "sha256": _digest(config_schema)},
-        "images": [{
-            "name": "oc-app",
-            "reference": "ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64,
-        }],
+        "images": [
+            {"name": "edge", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64},
+            {"name": "panel", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64},
+            {"name": "oc-app", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64},
+            {"name": "kanboard", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "d" * 64},
+            {"name": "openviking", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "e" * 64},
+        ],
         "probes": [{
             "id": "app-ready", "url": "http://127.0.0.1:8787/health/ready", "statuses": [200],
         }],
@@ -285,23 +306,23 @@ def _personal_release(root: Path) -> Path:
     images = [
         {
             "name": "edge",
-            "reference": "ghcr.io/contextoctopus/edge@sha256:" + "b" * 64,
+            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64,
         },
         {
             "name": "panel",
-            "reference": "ghcr.io/contextoctopus/panel@sha256:" + "c" * 64,
+            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64,
         },
         {
             "name": "oc-app",
-            "reference": "ghcr.io/contextoctopus/oc-app@sha256:" + "d" * 64,
+            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "d" * 64,
         },
         {
             "name": "kanboard",
-            "reference": "kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
+            "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
         },
         {
             "name": "openviking",
-            "reference": "ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
+            "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
         },
     ]
     manifest = {
@@ -330,7 +351,7 @@ def _personal_release(root: Path) -> Path:
         json.dumps(manifest, sort_keys=True),
         encoding="utf-8",
     )
-    (release / "release.sigstore.json").write_text("{}", encoding="utf-8")
+    (release / SIGNATURE_FILE).write_text("{}", encoding="utf-8")
     return release
 
 
@@ -707,7 +728,7 @@ def main() -> int:
         assert "content-provider-onboarding" not in runtime_release_gate["blockers"]
         assert "restore-business-probes" not in runtime_release_gate["blockers"]
         assert set(runtime_release_gate["blockers"]) == {
-            "personal-ingress", "release-ci",
+        "personal-ingress", "official-release",
         }
         assert runtime_selection["required"][0]["source"] == (
             "deployment/personal/oc-app.Dockerfile"
@@ -1240,63 +1261,49 @@ def main() -> int:
         assert missing_signature == {
             "schema": SIGNATURE_SCHEMA,
             "verified": False,
-            "reason": "signature-bundle-missing",
+            "reason": "signature-missing",
         }
-        (release_v1.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
-        (release_v1_patch.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
-        (release_v1_next.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
-        (release_v2.root / "release.sigstore.json").write_text("{}", encoding="utf-8")
-        cosign = root / "cosign"
-        cosign.write_text("fixture", encoding="utf-8")
-        cosign.chmod(0o700)
-        signature_calls = []
-
-        def signature_runner(command):
-            signature_calls.append(tuple(command))
-            return _done(command, stdout="Verified OK\n")
-
-        verified_signature = verify_release_signature(
-            release_v1, cosign=cosign, runner=signature_runner,
+        test_private_key = Ed25519PrivateKey.generate()
+        test_public_key = test_private_key.public_key().public_bytes(
+            serialization.Encoding.Raw,
+            serialization.PublicFormat.Raw,
         )
-        assert verified_signature["verified"] is True
-        assert verified_signature["certificate_identity"] == CERTIFICATE_IDENTITY
-        assert verified_signature["certificate_issuer"] == CERTIFICATE_ISSUER
-        assert verified_signature["bundle_sha256"] == _digest(b"{}")
-        assert verified_signature["release_id"] == release_v1.release_id
-        assert verified_signature["manifest_sha256"] == release_v1.manifest_sha256
-        patch_signature = {
-            **verified_signature,
-            "release_id": release_v1_patch.release_id,
-            "manifest_sha256": release_v1_patch.manifest_sha256,
-        }
-        next_signature = {
-            **verified_signature,
-            "release_id": release_v1_next.release_id,
-            "manifest_sha256": release_v1_next.manifest_sha256,
-        }
-        v2_signature = {
-            **verified_signature,
-            "release_id": release_v2.release_id,
-            "manifest_sha256": release_v2.manifest_sha256,
-        }
-        assert signature_calls == [(
-            str(cosign),
-            "verify-blob",
-            "--bundle", str(release_v1.root / "release.sigstore.json"),
-            "--certificate-identity", CERTIFICATE_IDENTITY,
-            "--certificate-oidc-issuer", CERTIFICATE_ISSUER,
-            str(release_v1.root / "release.json"),
-        )]
+        test_private_key_path = root / "test-release-key.pem"
+        test_private_key_path.write_bytes(test_private_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ))
+        test_private_key_path.chmod(0o600)
+        sign_release(
+            release_v1,
+            test_private_key_path,
+            expected_public_key=test_public_key,
+            apply=True,
+        )
+        cryptographic_signature = verify_release_signature(
+            release_v1,
+            public_key=test_public_key,
+        )
+        assert cryptographic_signature["verified"] is True
+        assert cryptographic_signature["authority"] == SIGNATURE_AUTHORITY
+        assert cryptographic_signature["algorithm"] == SIGNATURE_ALGORITHM
+        assert verify_release_signature(release_v1)["verified"] is False
+        for candidate_release in (release_v1_patch, release_v1_next, release_v2):
+            (candidate_release.root / SIGNATURE_FILE).write_text("{}", encoding="utf-8")
+        verified_signature = _trusted_signature(release_v1)
+        patch_signature = _trusted_signature(release_v1_patch)
+        next_signature = _trusted_signature(release_v1_next)
+        v2_signature = _trusted_signature(release_v2)
         release_archive = root / "contextoctopus-release.tar.gz"
         with tarfile.open(release_archive, mode="w:gz") as package:
             for name in (
-                "release.json", "release.sigstore.json", "compose.yaml", "config.schema.json",
+                "release.json", SIGNATURE_FILE, "compose.yaml", "config.schema.json",
             ):
                 package.add(release_v1.root / name, arcname=name, recursive=False)
         offline_acquisition = plan_release_acquisition(
             root / "planned-offline-release",
             archive=release_archive,
-            cosign=cosign,
         )
         assert offline_acquisition["schema"] == ACQUISITION_PLAN_SCHEMA
         assert offline_acquisition["allowed"] is True
@@ -1304,7 +1311,6 @@ def main() -> int:
         https_acquisition = plan_release_acquisition(
             root / "planned-download-release",
             url="https://releases.contextoctopus.com/personal.tar",
-            cosign=cosign,
         )
         assert https_acquisition["allowed"] is True
         assert https_acquisition["network_access"] is True
@@ -1312,43 +1318,41 @@ def main() -> int:
         fallback_acquisition = plan_release_acquisition(
             root / "planned-fallback-download-release",
             url="https://oc.enjoyapier.cloud/releases/personal/1.2.3/release.tar.gz",
-            cosign=cosign,
         )
         assert fallback_acquisition["allowed"] is True
         wrong_fallback_path = plan_release_acquisition(
             root / "planned-wrong-fallback-path",
             url="https://oc.enjoyapier.cloud/personal/1.2.3/release.tar.gz",
-            cosign=cosign,
         )
         assert wrong_fallback_path["allowed"] is False
         foreign_acquisition = plan_release_acquisition(
             root / "planned-foreign-download",
             url="https://downloads.example.com/personal.tar",
-            cosign=cosign,
         )
         assert foreign_acquisition["allowed"] is False
         assert any("trusted" in blocker for blocker in foreign_acquisition["blockers"])
-        unavailable_verifier = plan_release_acquisition(
+        embedded_verifier = plan_release_acquisition(
             root / "planned-without-verifier",
             archive=release_archive,
         )
-        assert unavailable_verifier["allowed"] is False
-        assert unavailable_verifier["blockers"] == ["trusted-verifier-unavailable"]
+        assert embedded_verifier["allowed"] is True
+        assert embedded_verifier["trust_gate"] == "pinned-contextoctopus-release-key"
         ambiguous_source = plan_release_acquisition(
             root / "planned-ambiguous-release",
             archive=release_archive,
             url="https://releases.contextoctopus.com/personal.tar",
-            cosign=cosign,
         )
         assert ambiguous_source["allowed"] is False
         assert "choose-exactly-one-release-source" in ambiguous_source["blockers"]
-        acquired_release, acquired_signature = acquire_release_archive(
-            release_archive,
-            root / "acquired-release",
-            cosign=cosign,
-            signature_runner=signature_runner,
-            apply=True,
-        )
+        with mock.patch(
+            "deployment.acquire.verify_release_signature",
+            side_effect=_trusted_signature,
+        ):
+            acquired_release, acquired_signature = acquire_release_archive(
+                release_archive,
+                root / "acquired-release",
+                apply=True,
+            )
         assert acquired_release.release_id == release_v1.release_id
         assert acquired_signature["verified"] is True
         assert acquired_release.root == root / "acquired-release"
@@ -1368,14 +1372,16 @@ def main() -> int:
             assert timeout == 60
             return DownloadResponse(archive_bytes, request.full_url)
 
-        downloaded_release, downloaded_signature = acquire_release_url(
-            "https://releases.contextoctopus.com/personal.tar",
-            root / "downloaded-release",
-            cosign=cosign,
-            signature_runner=signature_runner,
-            opener=release_opener,
-            apply=True,
-        )
+        with mock.patch(
+            "deployment.acquire.verify_release_signature",
+            side_effect=_trusted_signature,
+        ):
+            downloaded_release, downloaded_signature = acquire_release_url(
+                "https://releases.contextoctopus.com/personal.tar",
+                root / "downloaded-release",
+                opener=release_opener,
+                apply=True,
+            )
         assert downloaded_release.release_id == release_v1.release_id
         assert downloaded_signature["verified"] is True
 
@@ -1386,8 +1392,6 @@ def main() -> int:
             acquire_release_url(
                 "https://releases.contextoctopus.com/personal.tar",
                 root / "downgraded-release",
-                cosign=cosign,
-                signature_runner=signature_runner,
                 opener=downgraded_opener,
                 apply=True,
             )
@@ -1400,8 +1404,6 @@ def main() -> int:
             acquire_release_url(
                 "https://localhost/release.tar",
                 root / "local-service-release",
-                cosign=cosign,
-                signature_runner=signature_runner,
                 opener=lambda request, timeout: (_ for _ in ()).throw(
                     AssertionError("host-local URL reached the network opener"),
                 ),
@@ -1422,8 +1424,6 @@ def main() -> int:
             acquire_release_archive(
                 malicious_archive,
                 root / "must-not-exist",
-                cosign=cosign,
-                signature_runner=signature_runner,
                 apply=True,
             )
         except AcquisitionError as error:
@@ -1635,7 +1635,7 @@ def main() -> int:
         external_compose_bytes = (
             "services:\n"
             "  app:\n"
-            "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+            "    image: oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64 + "\n"
             "    env_file: /etc/contextoctopus-host-secrets\n"
         ).encode()
         (external_compose / "compose.yaml").write_bytes(external_compose_bytes)
@@ -1675,7 +1675,7 @@ def main() -> int:
         resident_service_bytes = (
             "services:\n"
             "  hermes-agent:\n"
-            "    image: ghcr.io/contextoctopus/oc-app@sha256:" + "a" * 64 + "\n"
+            "    image: oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64 + "\n"
         ).encode()
         (resident_service / "compose.yaml").write_bytes(resident_service_bytes)
         resident_service_manifest = json.loads(
@@ -1866,12 +1866,13 @@ def main() -> int:
             install_lock_observed = []
             compose_model = {
                 "services": {
-                    "app": {
-                        "image": release_v1.images[0]["reference"],
-                        "ports": [{
+                    image["name"]: {
+                        "image": image["reference"],
+                        **({"ports": [{
                             "host_ip": "127.0.0.1", "published": "8787", "target": 8787,
-                        }],
-                    },
+                        }]} if image["name"] == "edge" else {}),
+                    }
+                    for image in release_v1.images
                 },
                 "networks": {"default": {"external": False}},
             }
@@ -1903,7 +1904,8 @@ def main() -> int:
             assert receipt["schema"] == INSTALL_RECEIPT_SCHEMA
             assert receipt["ok"] is True
             assert receipt["agent_connection"] == "not-started"
-            assert receipt["signature_identity"] == CERTIFICATE_IDENTITY
+            assert receipt["signature_authority"] == SIGNATURE_AUTHORITY
+            assert receipt["signature_key_id"] == RELEASE_KEY_ID
             assert install_lock_observed == ["another lifecycle operation is active"]
             with mock.patch(
                 "deployment.executor.current_architecture", return_value="s390x",
@@ -1947,15 +1949,7 @@ def main() -> int:
             assert not any("prune" in command or "build" in command for command in flattened_commands)
 
             personal_release = load_release(_personal_release(root))
-            personal_signature = {
-                "schema": SIGNATURE_SCHEMA,
-                "verified": True,
-                "release_id": personal_release.release_id,
-                "manifest_sha256": personal_release.manifest_sha256,
-                "certificate_identity": CERTIFICATE_IDENTITY,
-                "certificate_issuer": CERTIFICATE_ISSUER,
-                "bundle_sha256": _digest(b"{}"),
-            }
+            personal_signature = _trusted_signature(personal_release)
             personal_config = root / "personal-private-config.json"
             personal_config.write_text(json.dumps({
                 "schema": CONFIG_SCHEMA,
@@ -1989,7 +1983,7 @@ def main() -> int:
             assert {row["name"] for row in assembled_release.images} == set(personal_images)
             installer_path = root / "contextoctopus-installer"
             installer_image = (
-                "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:"
+                "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:"
                 + "8" * 64
             )
             installer = build_personal_installer(
@@ -2028,17 +2022,30 @@ def main() -> int:
             release_workflow = (
                 ROOT / ".github/workflows/release.yml"
             ).read_text(encoding="utf-8")
-            for required_release_step in (
-                "file: deployment/personal/installer.Dockerfile",
-                "platforms: linux/amd64,linux/arm64",
-                "OC_APP_IMAGE=${{ env.IMAGE_ROOT }}-oc-app@${{ steps.oc_app.outputs.digest }}",
-                "INSTALLER_DIGEST: ${{ steps.installer.outputs.digest }}",
-                'sbom: true',
-                'provenance: mode=max',
-                '--image "${IMAGE_ROOT}-installer@${INSTALLER_DIGEST}"',
-                "subject-path: dist/contextoctopus-installer-${{ inputs.version }}",
+            assert "name: Personal source verification" in release_workflow
+            assert "  contents: read" in release_workflow
+            for forbidden_release_authority in (
+                "packages: write",
+                "id-token: write",
+                "docker/login-action",
+                "docker/build-push-action",
+                "sigstore/cosign",
+                "publish-package.sh\n",
             ):
-                assert required_release_step in release_workflow
+                assert forbidden_release_authority not in release_workflow
+            local_release = (
+                ROOT / "deployment/release-host/build-official-release.sh"
+            ).read_text(encoding="utf-8")
+            for required_release_step in (
+                "official_registry=oc.enjoyapier.cloud",
+                "--platform linux/amd64,linux/arm64",
+                "--sbom=true",
+                "--provenance=mode=max",
+                "-m deployment.signature sign",
+                "release.signature.json",
+                "CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES",
+            ):
+                assert required_release_step in local_release
             try:
                 build_personal_release(
                     root / "unsafe-built-personal-release",
@@ -2912,7 +2919,7 @@ def main() -> int:
             )
 
             public_model = json.loads(json.dumps(compose_model))
-            public_model["services"]["app"]["ports"][0]["host_ip"] = "0.0.0.0"
+            public_model["services"]["edge"]["ports"][0]["host_ip"] = "0.0.0.0"
             try:
                 validate_compose_model(public_model, release_v1, local)
             except InstallError as error:
@@ -2920,7 +2927,7 @@ def main() -> int:
             else:
                 raise AssertionError("public Personal port was accepted for local placement")
             no_edge_model = json.loads(json.dumps(compose_model))
-            no_edge_model["services"]["app"].pop("ports")
+            no_edge_model["services"]["edge"].pop("ports")
             try:
                 validate_compose_model(no_edge_model, release_v1, local)
             except InstallError as error:
@@ -2928,7 +2935,7 @@ def main() -> int:
             else:
                 raise AssertionError("Personal release without a product edge was accepted")
             extra_edge_model = json.loads(json.dumps(compose_model))
-            extra_edge_model["services"]["app"]["ports"].append({
+            extra_edge_model["services"]["edge"]["ports"].append({
                 "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
             })
             try:
@@ -2940,7 +2947,7 @@ def main() -> int:
             cloud_evidence = validate_compose_model(compose_model, release_v1, cloud)
             assert cloud_evidence["published_edge_count"] == 1
             cloud_public_edge = json.loads(json.dumps(compose_model))
-            cloud_public_edge["services"]["app"]["ports"].append({
+            cloud_public_edge["services"]["edge"]["ports"].append({
                 "host_ip": "0.0.0.0", "published": "443", "target": 8787,
             })
             try:
@@ -2950,7 +2957,7 @@ def main() -> int:
             else:
                 raise AssertionError("portable cloud Compose published host TLS directly")
             cloud_extra_edge = json.loads(json.dumps(compose_model))
-            cloud_extra_edge["services"]["app"]["ports"].append({
+            cloud_extra_edge["services"]["edge"]["ports"].append({
                 "host_ip": "127.0.0.1", "published": "8932", "target": 8932,
             })
             try:
@@ -2960,7 +2967,7 @@ def main() -> int:
             else:
                 raise AssertionError("cloud release published an internal MCP port")
             cloud_udp_edge = json.loads(json.dumps(compose_model))
-            cloud_udp_edge["services"]["app"]["ports"][0]["protocol"] = "udp"
+            cloud_udp_edge["services"]["edge"]["ports"][0]["protocol"] = "udp"
             try:
                 validate_compose_model(cloud_udp_edge, release_v1, cloud)
             except InstallError as error:
@@ -3547,8 +3554,6 @@ def main() -> int:
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
             ) as acquire_for_install, mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
-            ), mock.patch(
                 "deployment.contextoctopus.run_doctor", return_value=install_doctor,
             ), mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
@@ -3569,8 +3574,6 @@ def main() -> int:
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
-            ), mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
@@ -3597,8 +3600,6 @@ def main() -> int:
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
-            ), mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
@@ -3628,8 +3629,6 @@ def main() -> int:
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
             ), mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
-            ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
                 "deployment.contextoctopus.collect_model_provider_in_browser",
@@ -3658,8 +3657,6 @@ def main() -> int:
             with mock.patch(
                 "deployment.contextoctopus.acquire_release_url",
                 return_value=(release_v1, verified_signature),
-            ), mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
             ), mock.patch(
                 "deployment.contextoctopus.sys.stdin.isatty", return_value=True,
             ), mock.patch(
@@ -3764,9 +3761,7 @@ def main() -> int:
                 assert emitted["action"] == "restore"
                 assert emitted["allowed"] is True
                 assert emitted["cutover_included"] is False
-            with mock.patch(
-                "deployment.contextoctopus.shutil.which", return_value=str(cosign),
-            ), mock.patch("builtins.print") as output:
+            with mock.patch("builtins.print") as output:
                 assert contextoctopus.main([
                     "acquire-release",
                     "--release-archive", str(release_archive),

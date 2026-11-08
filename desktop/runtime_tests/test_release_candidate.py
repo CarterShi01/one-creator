@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from deployment.signature import CERTIFICATE_IDENTITY, CERTIFICATE_ISSUER
+from deployment.signature import RELEASE_KEY_ID, SIGNATURE_ALGORITHM, SIGNATURE_AUTHORITY
 from desktop.verify_personal_release import verify_release_inputs
 
 
@@ -16,17 +14,11 @@ class ReleaseCandidateTests(unittest.TestCase):
     def fixture(self) -> tuple[tempfile.TemporaryDirectory[str], Path]:
         temporary = tempfile.TemporaryDirectory(prefix="oc-release-input-test-")
         root = Path(temporary.name)
-        tools = root / "tools"
-        tools.mkdir()
-        verifier = tools / ("cosign.exe" if os.name == "nt" else "cosign")
-        verifier.write_bytes(b"pinned-verifier")
-        verifier.chmod(0o700)
         (root / "personal-release.json").write_text(json.dumps({
             "releaseUrl": (
                 "https://releases.contextoctopus.com/releases/personal/1.2.3/"
                 "contextoctopus-personal-1.2.3.tar.gz"
             ),
-            "cosignSha256": hashlib.sha256(b"pinned-verifier").hexdigest(),
             "installerVersion": "1.2.3",
         }), encoding="utf-8")
         return temporary, root
@@ -45,8 +37,9 @@ class ReleaseCandidateTests(unittest.TestCase):
             )
             signature = {
                 "verified": True,
-                "certificate_identity": CERTIFICATE_IDENTITY,
-                "certificate_issuer": CERTIFICATE_ISSUER,
+                "authority": SIGNATURE_AUTHORITY,
+                "algorithm": SIGNATURE_ALGORITHM,
+                "key_id": RELEASE_KEY_ID,
             }
             return release, signature
 
@@ -72,8 +65,9 @@ class ReleaseCandidateTests(unittest.TestCase):
                     )
                     signature = {
                         "verified": verified,
-                        "certificate_identity": CERTIFICATE_IDENTITY,
-                        "certificate_issuer": CERTIFICATE_ISSUER,
+                        "authority": SIGNATURE_AUTHORITY,
+                        "algorithm": SIGNATURE_ALGORITHM,
+                        "key_id": RELEASE_KEY_ID,
                     }
                     return release, signature
 

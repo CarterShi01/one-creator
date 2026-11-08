@@ -110,7 +110,7 @@ class WizardFixture:
         return {"installed": installed, "live": installed, "ready": installed, "ownerReady": False}
 
     def which(self, name):
-        return str(self.tool) if name in {"docker", "cosign"} else None
+        return str(self.tool) if name == "docker" else None
 
     def assert_private_result(self, response, state_root, instance_root):
         self.assertTrue(response["ok"], response)
@@ -321,7 +321,7 @@ class WindowsWizardConfigTests(WizardFixture, unittest.TestCase):
             self.assertNotIn(self.secret, output.getvalue())
             return subprocess.CompletedProcess(command, code, output.getvalue(), "")
         self.client.run = container_runner
-        image = "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:" + "d" * 64
+        image = "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:" + "d" * 64
         (self.bundle / "personal-release.json").write_text(json.dumps({
             "releaseUrl": "https://releases.contextoctopus.com/personal.tar",
             "installerImage": image, "installerVersion": "1.2.3", "officialHome": self.official,

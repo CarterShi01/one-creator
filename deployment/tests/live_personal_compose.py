@@ -51,11 +51,11 @@ PANEL_IMAGE = os.environ.get("OC_PERSONAL_PANEL_IMAGE", "contextoctopus-personal
 EDGE_IMAGE = os.environ.get("OC_PERSONAL_EDGE_IMAGE", "contextoctopus-personal-edge:verify")
 KANBOARD_IMAGE = os.environ.get(
     "OC_PERSONAL_KANBOARD_IMAGE",
-    "kanboard/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
+    "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29",
 )
 OPENVIKING_IMAGE = os.environ.get(
     "OC_PERSONAL_OPENVIKING_IMAGE",
-    "ghcr.io/volcengine/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
+    "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:b9827753d035f4157b5b318865907fd18f738924ad6398c86feb1182f209825b",
 )
 MODEL_KEY = "personal-live-fixture-key-no-paid-service"
 MODEL_CONTAINER_IP = "172.30.0.5"

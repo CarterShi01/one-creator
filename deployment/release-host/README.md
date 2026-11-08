@@ -1,6 +1,9 @@
 # Official Personal release host
 
-Status: **receiver, fallback route and Personal `0.1.0-rc.1` are live**.
+Status: the historical Personal `0.1.0-rc.1` static files may remain online,
+but the current installer rejects their external registry references and old CI
+signature. They are not an install offer. A new release is available only after
+the official OCI registry, OC-owned signature and public verification pass.
 
 The initial public base is the already reviewed
 `https://oc.enjoyapier.cloud/releases`. The future
@@ -24,6 +27,11 @@ publication receipt. It exposes local and existing-server installation only
 after every digest-pinned OCI image is anonymously retrievable. Marketplace is
 an independent requirement for the recommended-cloud option only.
 
+All customer image references use
+`oc.enjoyapier.cloud/contextoctopus/{personal,mirror}/...@sha256:...`. The
+Distribution v2 endpoint is public read-only. Registry writes are possible only
+through an operator SSH tunnel to the host's loopback listener.
+
 ## Trust and mutation boundary
 
 `deployment/release_host.py` is a standard-library-only producer and receiver.
@@ -33,7 +41,7 @@ files, then atomically renames one version into place. A retry with identical
 bytes succeeds; a retry with different bytes is rejected. Existing versions
 are never deleted or replaced.
 
-The CI key must be dedicated to this one purpose. The checked-in host installer
+The restricted SSH publication key must be dedicated to this one purpose. The checked-in host installer
 creates `contextoctopus-release` and writes an OpenSSH `authorized_keys` entry
 with `restrict` plus a forced command. The key cannot request a PTY, forward a
 port, select another command or obtain an interactive shell. The account owns
@@ -52,17 +60,17 @@ CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
 ```
 
 This uses the established Docker-mediated host administration path, retains an
-exact Nginx backup, installs the restricted receiver and adds only the
-`/releases/` route to the existing `oc.enjoyapier.cloud` TLS server. It rolls
+exact Nginx backup, installs the restricted receiver and the loopback-only OCI
+registry, and adds `/releases/` plus public read-only `/v2/` routes to the
+existing `oc.enjoyapier.cloud` TLS server. It rolls
 the Nginx site back if validation or public smoke checks fail. The lower-level
 `install-host.sh` remains available to a root operator on a new host.
 
-Store the dedicated private key in the GitHub Actions secret
-`RELEASE_PUBLISH_SSH_PRIVATE_KEY`.
-Pin the host's real SSH host key, without `ssh-keyscan` inside the publication
-job, in `RELEASE_PUBLISH_KNOWN_HOSTS`. Configure repository variables
-`RELEASE_PUBLISH_HOST=211.159.154.240` and
-`RELEASE_PUBLISH_USER=contextoctopus-release`.
+Store the restricted publisher private key and pinned `known_hosts` only on the
+controlled deployment machine. They are not GitHub secrets. The separate
+Ed25519 product signing key defaults to
+`/home/claude-user/.local/share/contextoctopus-release/signing/release-v1.pem`,
+must be mode `0600`, and requires an offline encrypted backup.
 
 `oc.enjoyapier.cloud.nginx.conf` is the active shared-edge snippet. The future
 dedicated-site template remains `releases.contextoctopus.com.nginx.conf`;
@@ -70,17 +78,32 @@ certificate issuance and its enablement remain separate reviewed operations.
 
 ## Publication and acceptance
 
-The manual release workflow defaults both external mutations to false. With
-`publish_official_release=true`, it builds and attests one deterministic
-publication package, sends it over the pinned SSH connection, and verifies the
-JSON receipt against the locally retained package. The repository secret and
-variables must already exist.
+`.github/workflows/release.yml` is source verification only and has no formal
+release authority. `build-official-release.sh` runs on the controlled deployment
+machine, requires clean master, builds/mirrors all images, signs the release
+with the OC-owned key and produces one deterministic publication package.
+Static publication remains a separate explicit mutation through the forced SSH
+receiver.
+
+With an SSH tunnel from local `127.0.0.1:5500` to the release host's
+`127.0.0.1:5000`, build one retained candidate with:
+
+```bash
+CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES \
+CONTEXTOCTOPUS_RECOVERY_TESTED_AT=<approved-UTC-evidence-time> \
+CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500 \
+deployment/release-host/build-official-release.sh <semver>
+```
+
+Set `CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES=YES` only after the publisher SSH
+environment required by `publish-package.sh` is present and the candidate has
+been reviewed.
 
 Before Home is unlocked, independently retrieve all five URLs below
 `https://oc.enjoyapier.cloud/releases/personal/<version>/` over public HTTPS,
 reject redirects, verify the two checksum files and compare the bytes with the
-retained workflow artifact. Then review the GitHub artifact
-attestations and the Sigstore bundle embedded in the Personal release. Prove
+locally retained package. Then verify `release.signature.json` against the
+pinned ContextOctopus public key. Prove
 that the launcher image and every image in `release.json` are anonymously
 readable at the exact digest. The Marketplace URL is independent; static and
 OCI publication do not imply that the provider image passed live acceptance.
@@ -104,8 +127,8 @@ python3 deployment/public_oci.py \
   --publication-package /absolute/path/to/contextoctopus-publication-<version>.tar.gz
 ```
 
-It exchanges only repository-scoped anonymous Bearer tokens with GHCR or
-Docker Hub and requires the registry's `Docker-Content-Digest` to equal every
+It accesses only `oc.enjoyapier.cloud` and requires the registry's
+`Docker-Content-Digest` to equal every
 signed reference. `cockpit/operations/publish-personal-offer.sh` runs both
 verifiers before opening SSH or changing production Home configuration.
 

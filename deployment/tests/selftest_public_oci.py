@@ -24,20 +24,20 @@ from deployment.public_oci import (
     publication_images,
     verify_publication_images,
 )
-from deployment.release_host import build_publication_package
+from deployment.release_host import ReleaseHostError, build_publication_package
 
 VERSION = "1.2.3-rc.1"
 REVISION = "a" * 40
 CREATED_AT = "2026-11-04T12:34:56Z"
 INSTALLER = (
-    "ghcr.io/cartershi01/contextoctopus-personal-installer@sha256:" + "1" * 64
+    "oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:" + "1" * 64
 )
 IMAGES = {
-    "edge": "ghcr.io/cartershi01/contextoctopus-personal-edge@sha256:" + "2" * 64,
-    "panel": "ghcr.io/cartershi01/contextoctopus-personal-panel@sha256:" + "3" * 64,
-    "oc-app": "ghcr.io/cartershi01/contextoctopus-personal-oc-app@sha256:" + "4" * 64,
-    "kanboard": "kanboard/kanboard@sha256:" + "5" * 64,
-    "openviking": "ghcr.io/volcengine/openviking@sha256:" + "6" * 64,
+    "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "2" * 64,
+    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "3" * 64,
+    "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "4" * 64,
+    "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "5" * 64,
+    "openviking": "oc.enjoyapier.cloud/contextoctopus/mirror/openviking@sha256:" + "6" * 64,
 }
 MANIFEST_TYPE = "application/vnd.oci.image.index.v1+json"
 
@@ -62,7 +62,7 @@ def write_release(path: Path, images: dict[str, str] = IMAGES) -> None:
         "compose.yaml": b"services: {}\n",
         "config.schema.json": b"{}\n",
         "release.json": (json.dumps(release, sort_keys=True) + "\n").encode(),
-        "release.sigstore.json": b'{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json"}\n',
+        "release.signature.json": b'{}\n',
     }
     with tarfile.open(path, "w:gz", format=tarfile.GNU_FORMAT) as archive:
         for name in sorted(members):
@@ -127,7 +127,7 @@ class AnonymousRegistry:
         marker = "/v2/"
         repository, digest = parsed.path.split(marker, 1)[1].split("/manifests/", 1)
         if authorization is None:
-            realm_host = "ghcr.io" if parsed.hostname == "ghcr.io" else "auth.docker.io"
+            realm_host = "oc.enjoyapier.cloud"
             if self.unsafe_realm_for and self.unsafe_realm_for in repository:
                 realm_host = "127.0.0.1"
             challenge = (
@@ -159,8 +159,8 @@ def main() -> int:
         package = publication(root)
         images = publication_images(package)
         assert [image.name for image in images] == ["installer", *IMAGES]
-        assert images[4].registry == "registry-1.docker.io"
-        assert images[4].repository == "kanboard/kanboard"
+        assert images[4].registry == "oc.enjoyapier.cloud"
+        assert images[4].repository == "contextoctopus/mirror/kanboard"
 
         registry = AnonymousRegistry()
         verified = verify_publication_images(package, registry)
@@ -173,28 +173,28 @@ def main() -> int:
         assert all("Basic " not in (request.get_header("Authorization") or "") for request in registry.requests)
 
         wrong = AnonymousRegistry()
-        wrong.wrong_digest_for = "personal-panel"
+        wrong.wrong_digest_for = "personal/panel"
         expect_error(
             lambda: verify_publication_images(package, wrong),
             "different manifest digest",
         )
 
         private = AnonymousRegistry()
-        private.deny_token_for = "personal-edge"
+        private.deny_token_for = "personal/edge"
         expect_error(
             lambda: verify_publication_images(package, private),
             "not anonymously pullable",
         )
 
         unsafe = AnonymousRegistry()
-        unsafe.unsafe_realm_for = "personal-oc-app"
+        unsafe.unsafe_realm_for = "personal/oc-app"
         expect_error(
             lambda: verify_publication_images(package, unsafe),
             "token realm is unsafe",
         )
 
         malformed_token = AnonymousRegistry()
-        malformed_token.bad_token_for = "personal-edge"
+        malformed_token.bad_token_for = "personal/edge"
         expect_error(
             lambda: verify_publication_images(package, malformed_token),
             "did not issue an anonymous pull token",
@@ -202,11 +202,12 @@ def main() -> int:
 
         unsupported = dict(IMAGES)
         unsupported["openviking"] = "registry.example/openviking@sha256:" + "6" * 64
-        unsafe_package = publication(root / "unsupported", unsupported)
-        expect_error(
-            lambda: publication_images(unsafe_package),
-            "unsupported public registry",
-        )
+        try:
+            publication(root / "unsupported", unsupported)
+        except ReleaseHostError as error:
+            assert "outside official OC custody" in str(error)
+        else:
+            raise AssertionError("release host accepted an external image registry")
 
         malformed = root / "malformed.tar.gz"
         malformed.write_bytes(b"not a publication")

@@ -8,13 +8,16 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from deployment.delivery import DeliveryPolicyError, parse_official_image
+
 INSTALLER_BUILD_SCHEMA = "contextoctopus.personal-installer-build/1"
-_IMAGE = re.compile(
-    r"ghcr\.io/cartershi01/contextoctopus-personal-installer@"
-    r"sha256:[0-9a-f]{64}",
-)
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 
 
@@ -220,8 +223,10 @@ def build_personal_installer(
         raise PersonalInstallerBuildError("installer destination must be absent")
     if not _VERSION.fullmatch(version):
         raise PersonalInstallerBuildError("installer version is invalid")
-    if not _IMAGE.fullmatch(image):
-        raise PersonalInstallerBuildError("installer image must be the fixed digest-pinned GHCR package")
+    try:
+        parse_official_image("installer", image)
+    except DeliveryPolicyError as error:
+        raise PersonalInstallerBuildError(str(error)) from error
     try:
         destination.parent.mkdir(parents=True, exist_ok=True)
         source = _LAUNCHER.replace("@@IMAGE@@", image).replace("@@VERSION@@", version)
