@@ -122,6 +122,24 @@ for attempt in 1 2 3 4 5 6; do
 done
 installer_digest="$(build_image installer deployment/personal/installer.Dockerfile \
   --build-arg "OC_APP_IMAGE=$oc_app_image")"
+installer_image="$official_registry/contextoctopus/personal/installer@$installer_digest"
+for attempt in 1 2 3 4 5 6; do
+  docker buildx imagetools inspect "$installer_image" >/dev/null 2>&1 && break
+  [[ "$attempt" != 6 ]] || die 'official installer image did not become readable'
+  sleep 3
+done
+installer_probe="$(mktemp -d /tmp/contextoctopus-installer-probe.XXXXXX)"
+cleanup_installer_probe() {
+  find "$installer_probe" -mindepth 1 -delete >/dev/null 2>&1 || true
+  rmdir "$installer_probe" >/dev/null 2>&1 || true
+}
+trap cleanup_installer_probe EXIT
+chmod 0755 "$installer_probe"
+docker run --rm --pull always --network none --read-only \
+  --mount "type=bind,src=$installer_probe,dst=/opt/contextoctopus" \
+  "$installer_image" --help >/dev/null
+cleanup_installer_probe
+trap - EXIT
 
 release_root="$output_root/release"
 "$python" "$repo_root/deployment/build_personal_release.py" \
