@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AgentSetupContract } from "@oc/contract/runtime-onboarding";
-import { mockProbeApi, mockM5Api, m9AgentCenterFixture } from "./fixtures";
+import { mockAgentCenter, mockProbeApi, mockM5Api } from "./fixtures";
 
 function setupContract(origin: string, available = true): AgentSetupContract {
   return {
@@ -43,7 +43,7 @@ test("public setup is anonymous and sends existing Agents to their own environme
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const privateRequests: string[] = [];
   page.on("request", (request) => {
-    if (/\/api\/(me|home|device-authorizations)/.test(request.url())) privateRequests.push(request.url());
+    if (/\/v1\/(me|account\/device-authorizations)\b/.test(request.url())) privateRequests.push(request.url());
   });
   await page.route("**/api/setup", (route) => {
     expect(route.request().headers().cookie).toBeUndefined();
@@ -102,12 +102,13 @@ for (const fixture of ["missing", "html-fallback", "cross-origin", "credential-u
 test("private Agent drawer uses its configured selected OC, with no hardcoded official-instance fallback", async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
-  await page.route("**/api/agent-center?*", (route) => route.fulfill({ json: {
-    ...m9AgentCenterFixture, connections: { ...m9AgentCenterFixture.connections,
-      setup: { ...m9AgentCenterFixture.connections.setup,
-        agent_setup_url: "https://selected.example.test/setup",
-        agent_instruction: "请读取 https://selected.example.test/api/setup，由当前 Agent 执行接入。" } },
+  // The selected OC is the deployment's announced public origin (`/v1/server-info`).
+  await page.route("**/v1/server-info", (route) => route.fulfill({ json: {
+    schema: "oc.server-info/1", product_version: "ui-contract", api_contract: 1,
+    official_origin: "https://contextoctopus.example", public_origin: "https://selected.example.test",
+    workbench: { url: "https://runtime.example.test/", sso_enabled: false },
   } }));
+  await mockAgentCenter(page);
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   const drawer = page.getByRole("complementary", { name: "接入 Agent" });

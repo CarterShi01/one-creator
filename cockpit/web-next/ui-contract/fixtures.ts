@@ -1,5 +1,5 @@
 import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/server-info", (route) => route.fulfill({
@@ -7,7 +7,7 @@ export async function mockProbeApi(page: Page) {
     body: JSON.stringify({
       schema: "oc.server-info/1", product_version: "ui-contract", api_contract: 1,
       official_origin: "https://contextoctopus.example", public_origin: null,
-      workbench: { url: null, sso_enabled: false },
+      workbench: { url: "https://runtime.example.test/", sso_enabled: false },
     }),
   }));
   await page.route("**/health/live", (route) => route.fulfill({
@@ -30,140 +30,18 @@ export async function mockProbeApi(page: Page) {
   }));
 }
 
-export async function mockHomeApi(page: Page) {
-  let planId = "free";
-  let activationStatus = "free";
-  let activationPolls = 0;
-  let checkoutStatus = "pending";
-  let componentsRevision = 1;
-  let enabledComponents = ["core", "projects", "work", "expert_teams"];
-  await page.route("**/api/home", (route) => {
-    if (activationStatus === "activating") {
-      activationPolls += 1;
-      if (activationPolls >= 3) activationStatus = "ready";
-    }
-    return route.fulfill({ json: {
-      schema: "contextoctopus.home/1",
-      account: { id: "acct_builder", email: "builder@example.com", display_name: "Private Builder" },
-      instances: [{
-        id: "private-beijing-01", name: "My private brain", placement: "existing_server",
-        status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-        last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
-        enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
-      }],
-      primary_instance_id: "private-beijing-01", next_action: "open_cockpit",
-      catalog_version: 1, billing_mode: "preview",
-    } });
-  });
-  await page.route("**/api/home/catalog", (route) => route.fulfill({ json: {
-    schema: "contextoctopus.catalog/1", version: 1,
-    plans: [
-      { id: "free", name: "Free", audience: "Personal", capabilities: ["lifecycle.full"], self_serve: true, billing: null },
-      { id: "personal_pro", name: "Personal Pro", audience: "Power user", capabilities: ["work.automation"], self_serve: true, billing: { currency: "usd", amount_minor: 1900, interval: "month" } },
-    ],
-    components: [
-      { id: "core", name: "Core", promise: "Private system", required: true, default_enabled: true },
-      { id: "projects", name: "Projects", promise: "Durable context", required: false, default_enabled: true },
-      { id: "work", name: "Work", promise: "Execution", required: false, default_enabled: true },
-      { id: "expert_teams", name: "Expert Teams", promise: "Reusable expertise", required: false, default_enabled: true },
-    ],
-  } }));
-  await page.route("**/api/home/install-options", (route) => route.fulfill({ json: {
-    schema: "contextoctopus.install-options/1",
-    options: [
-      { placement: "local", status: "available", delivery: "verified_installer", action_label: "Copy verified install command", action_url: null, command: "contextoctopus-installer install --target local", release_version: "0.2.0", reason: null },
-      { placement: "recommended_cloud", status: "available", delivery: "provider_marketplace", action_label: "Continue to cloud provider", action_url: "https://marketplace.digitalocean.com/apps/contextoctopus", command: null, release_version: "0.2.0", reason: null },
-      { placement: "existing_server", status: "available", delivery: "verified_installer", action_label: "Copy verified install command", action_url: null, command: "contextoctopus-installer install --target existing-server", release_version: "0.2.0", reason: null },
-    ],
-  } }));
-  await page.route("**/api/home/checkouts", async (route) => {
-    await assertHomeMutation(route.request());
-    checkoutStatus = "pending";
-    await route.fulfill({ status: 201, json: checkout(checkoutStatus) });
-  });
-  await page.route("**/api/home/checkouts/*/complete-preview", async (route) => {
-    await assertHomeMutation(route.request());
-    checkoutStatus = "completed";
-    planId = "personal_pro";
-    activationStatus = "activating";
-    activationPolls = 0;
-    await route.fulfill({ json: checkout(checkoutStatus) });
-  });
-  await page.route("**/api/home/checkouts/*/cancel", async (route) => {
-    await assertHomeMutation(route.request());
-    checkoutStatus = "cancelled";
-    await route.fulfill({ json: checkout(checkoutStatus) });
-  });
-  await page.route("**/api/home/claims/preview", async (route) => {
-    await assertHomeMutation(route.request());
-    await route.fulfill({ json: claim("pending") });
-  });
-  await page.route("**/api/home/claims/accept", async (route) => {
-    await assertHomeMutation(route.request());
-    await route.fulfill({ json: claim("claimed") });
-  });
-  await page.route("**/api/home/instances/*/components", async (route) => {
-    await assertHomeMutation(route.request());
-    const body = route.request().postDataJSON() as { expected_revision: number; enabled_components: string[] };
-    if (body.expected_revision !== componentsRevision) {
-      return route.fulfill({ status: 409, json: { error: "components_changed", detail: "Component settings changed. Review the latest selection." } });
-    }
-    componentsRevision += 1;
-    enabledComponents = body.enabled_components;
-    return route.fulfill({ json: {
-      id: "private-beijing-01", name: "My private brain", placement: "existing_server",
-      status: "ready", status_reason: "healthy", cockpit_path: "/cockpit", version: "0.1.0",
-      last_seen_at: "2026-10-30T08:00:00Z", plan_id: planId, activation_status: activationStatus,
-      enabled_components: enabledComponents, components_revision: componentsRevision, primary: true,
-    } });
-  });
-}
-
-export async function mockEmptyHome(page: Page) {
-  await page.unroute("**/api/home");
-  await page.route("**/api/home", (route) => route.fulfill({ json: {
-    schema: "contextoctopus.home/1",
-    account: { id: "acct_new", email: "new@example.com", display_name: "New Builder" },
-    instances: [], primary_instance_id: null, next_action: "choose_placement",
-    catalog_version: 1, billing_mode: "preview",
-  } }));
-}
-
-async function assertHomeMutation(request: { method(): string; headerValue(name: string): Promise<string | null> }) {
-  if (request.method() !== "POST") throw new Error("Home mutation must use POST");
-  const value = await request.headerValue("content-type");
-  if (!value?.startsWith("application/json")) throw new Error("Home mutation must use JSON");
-}
-
-function checkout(status: string) {
-  return {
-    id: "co_preview_01", instance_id: "private-beijing-01", instance_name: "My private brain",
-    target_plan_id: "personal_pro", catalog_version: 1, currency: "usd", amount_minor: 1900,
-    interval: "month", status, status_reason: status === "completed" ? "preview_purchase_completed" : status,
-    preview: true, created_at: "2026-10-30T08:00:00Z", updated_at: "2026-10-30T08:00:01Z",
-  };
-}
-
-function claim(state: string) {
-  return {
-    claim_id: "clm_preview_01", instance_id: "private-new-01", instance_name: "New private brain",
-    placement: "existing_server", version: "0.2.0", key_fingerprint: "ab".repeat(32),
-    expires_at: "2030-10-30T08:15:00Z", state,
-  };
-}
-
 export const m5ProjectFixture = {
   slug: "algorithm_practice", title: "algorithm_practice", status: "active", parent: "learning",
   types: ["goal"], tags: ["knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
   running: 1, blocked: 1, ready: 2,
   attention: { severity: "high", note: "DP 状态定义仍是当前训练瓶颈" },
   project_intent: {
-    project_ref: "project:algorithm_practice", fingerprint: "intent-fixture", root_intents: ["project-intent://algorithm_practice/intent-1"], errors: [],
+    project_ref: "project:algorithm_practice", fingerprint: "intent-fixture", root_intents: ["project-intent://algorithm_practice/I-00000000A001"], errors: [],
     nodes: [
-      { ref: "project-intent://algorithm_practice/intent-1", kind: "intent", state: "accepted", title: "形成稳定的算法推导能力", refinement_mode: "all" },
-      { ref: "project-intent://algorithm_practice/assumption-1", kind: "assumption", state: "proposed", title: "瓶颈主要发生在状态定义", truth: "unknown" },
+      { ref: "project-intent://algorithm_practice/I-00000000A001", kind: "intent", state: "accepted", title: "形成稳定的算法推导能力", refinement_mode: "all" },
+      { ref: "project-intent://algorithm_practice/A-00000000A002", kind: "assumption", state: "proposed", title: "瓶颈主要发生在状态定义", truth: "unknown" },
     ],
-    edges: [{ source: "project-intent://algorithm_practice/intent-1", relation: "refined_by", target: "project-intent://algorithm_practice/assumption-1" }],
+    edges: [{ source: "project-intent://algorithm_practice/I-00000000A001", relation: "refined_by", target: "project-intent://algorithm_practice/A-00000000A002" }],
   },
   instances: [{ kind: "card", name: "Task #305", state: "blocked", detail: "DP 状态定义复盘" }],
 };
@@ -216,21 +94,72 @@ export const m5SpacePageFixture = {
   sources: { projects: { ok: true, state: "ok", fetched_at: "2026-09-01T20:10:00+08:00" }, team: { ok: true, state: "ok" }, infra: { ok: true, state: "ok" } },
 };
 
-export async function mockM5Api(page: Page) {
-  await page.route("**/api/space", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m5SpacePageFixture) }));
-  await page.route("**/api/space-index?*", (route) => {
-    const url = new URL(route.request().url());
-    const query = (url.searchParams.get("q") ?? "").toLowerCase();
-    const tag = url.searchParams.get("tag") ?? "";
-    const projects = m5SpacePageFixture.projects.flatMap((group) => group.projects).filter((item) =>
-      (!query || `${item.title} ${item.slug} ${item.description} ${item.types.join(" ")} ${item.tags.join(" ")}`.toLowerCase().includes(query))
-      && (!tag || item.tags.includes(tag)));
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      kind: "projects", observed_at: m5SpacePageFixture.observed_at,
-      projects, count: projects.length, total: projects.length,
-      next_cursor: null, sources: m5SpacePageFixture.sources,
-    }) });
+type SpaceFixture = typeof m5SpacePageFixture;
+type Row = Record<string, unknown>;
+
+const INFRA_CATEGORY_KEY: Record<string, string> = { 机器: "machine", 手: "hand", 硬件: "hardware", 机制: "mechanism", 账号: "account" };
+const INFRA_DOMAIN_KEY: Record<string, string> = {
+  "调度·编排": "scheduling", "Resource·存储": "knowledge-storage", "接入·IO": "io-access", "路由·调用": "routing", 运行时基底: "runtime-substrate",
+};
+
+/**
+ * The raw OC App `/v1` authority answers that the browser views layer composes
+ * into a Space page. Derived from a composed Space fixture so specs can keep
+ * describing pages while the network carries only authority shapes.
+ */
+export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) {
+  const cards = space.projects.flatMap((group) => group.projects) as Row[];
+  const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, project_intent: _intent, ...rest }) => rest);
+  const intents = Object.fromEntries(cards.filter((card) => card.project_intent).map((card) => [card.slug, card.project_intent]));
+  const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[]; ops?: Row };
+  const names = (role: Row, kind: string) => ((role.resources as { kind: string; names: string[] }[] | undefined) ?? [])
+    .find((group) => group.kind === kind)?.names ?? [];
+  const roles = portal.roster.map((role) => ({
+    name: role.name, division: role.division, hand: role.hand, is_orchestrator: role.is_orchestrator === true,
+    description: role.does, ...(role.project ? { project: role.project } : {}), ...(role.graph_version ? { graph_version: role.graph_version } : {}),
+    skills: names(role, "skill"), mcp: names(role, "mcp"), plugins: names(role, "cc-plugin"),
+  }));
+  const resources = portal.resources.map(({ consumers: _consumers, inherited: _inherited, orphan: _orphan, division, ...rest }) => ({
+    ...rest, ...(typeof division === "string" ? { labels: { division } } : {}),
+  }));
+  const buckets: Record<string, Row[]> = {};
+  for (const group of space.infra as { category: string; items: Row[] }[]) {
+    const key = INFRA_CATEGORY_KEY[group.category];
+    if (!key) continue;
+    buckets[key] = [...(buckets[key] ?? []), ...group.items.map(({ freshness: _freshness, domain, ...atom }) => ({
+      ...atom, ...(typeof domain === "string" ? { domain: INFRA_DOMAIN_KEY[domain] ?? domain } : {}),
+    }))];
+  }
+  return {
+    projects: { projects },
+    intents: intents as Record<string, unknown>,
+    roster: { roles },
+    resources: { resources },
+    drafts: { drafts: portal.drafts ?? [] },
+    ops: portal.ops ?? null,
+    catalog: { buckets, findings: space.infra_findings, health_available: true },
+  };
+}
+
+/** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog, Project intent graph). */
+export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5SpacePageFixture) {
+  const raw = spaceAuthorityFixture(space);
+  const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  const get = (body: () => unknown) => (route: Route) => route.request().method() === "GET" ? route.fulfill(json(body())) : route.fallback();
+  await page.route("**/v1/projects", get(() => raw.projects));
+  await page.route("**/v1/team/roster", get(() => raw.roster));
+  await page.route("**/v1/team/resources", get(() => raw.resources));
+  await page.route("**/v1/team/drafts", get(() => raw.drafts));
+  await page.route("**/v1/team/ops/overview", (route) => raw.ops ? route.fulfill(json(raw.ops)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) }));
+  await page.route("**/v1/operations/catalog", get(() => raw.catalog));
+  await page.route("**/v1/project-intent/graph?*", (route) => {
+    const graph = raw.intents[new URL(route.request().url()).searchParams.get("project") ?? ""];
+    return graph ? route.fulfill(json(graph)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) });
   });
+}
+
+export async function mockM5Api(page: Page) {
+  await mockSpaceAuthorities(page);
   await page.route("**/v1/work/board?*", (route) => {
     const url = new URL(route.request().url());
     const status = url.searchParams.get("status") ?? "todo";
@@ -258,7 +187,6 @@ export async function mockM5Api(page: Page) {
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
-  await page.route("**/api/space/project/algorithm_practice*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
   await page.route("**/v1/project-resources/list?*", (route) => {
     const path = new URL(route.request().url()).searchParams.get("path") ?? "";
     const entries = path === "resources" ? [{
@@ -287,7 +215,7 @@ export async function mockM5Api(page: Page) {
     document_policy: { enabled: true, product: { enabled: true, location: "project-resource" }, design: { enabled: true, location: "project-resource" }, adr: { enabled: true, location: "project-resource" }, research: { enabled: true, location: "project-resource" }, runbook: { enabled: true, location: "project-resource" }, reference: { enabled: true, location: "project-resource" } },
   }) }));
   await page.route("**/v1/project-intent/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ref: "project-intent://algorithm_practice/assumption-1", body: "记录状态选择、转移推导、实现和调试四段耗时。",
+    ref: "project-intent://algorithm_practice/A-00000000A002", body: "记录状态选择、转移推导、实现和调试四段耗时。",
   }) }));
   await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice", board: "algorithm",
@@ -421,17 +349,15 @@ export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
   await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
-  for (const path of ["role/architect", "role/operator", "team-resource/source-grounding", "infra/assistant-stream", "infra/core-host"]) {
-    await page.route(`**/api/space/${path}`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) }));
-  }
   await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/tree") && route.request().method() === "GET") {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ schema: "oc.team-tree-source/1", source: "static" }) });
       return;
     }
-    if (path.endsWith("/roster") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ roles: m8TeamTreeFixture.roster }) });
+    // Space authorities (`mockSpaceAuthorities`) own the roster, resources, drafts and ops reads.
+    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts|ops\/overview)$/.test(path)) {
+      await route.fallback();
       return;
     }
     if (path.endsWith("/acquisition-sources")) {
@@ -450,8 +376,8 @@ export async function mockM8OperationsApi(page: Page) {
       }) });
       return;
     }
-    const id = path.includes("tasksets") ? "taskset-new" : path.includes("routines") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
-    await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("routines") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
+    const id = path.includes("tasksets") ? "taskset-new" : path.includes("/routine") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
+    await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("/routine") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
   });
 }
 
@@ -522,6 +448,17 @@ export const m9AgentKnowledgeFixture = {
   projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], bindings: [], runs: [],
 } as const;
 
+/** Agent Center is composed in the browser from `/v1/runtime-center` and `/v1/hands/onboarding`. */
+export async function mockAgentCenter(page: Page, center: { runtime: unknown; connections: unknown } = m9AgentCenterFixture) {
+  const { setup, machines: _machines, ...observation } = center.connections as Row & { setup?: Row; machines?: unknown };
+  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(center.runtime) }));
+  await page.route("**/v1/hands/onboarding", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(observation) }));
+  const launchers = setup?.managed_agent_launchers;
+  if (Array.isArray(launchers) && launchers.length) {
+    await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ adapters: launchers }) }));
+  }
+}
+
 export async function mockM9WorkbenchApi(page: Page) {
   let knowledgeRun: Record<string, unknown> | null = null;
   await page.route("**/v1/reconciliation/overview?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
@@ -539,8 +476,7 @@ export async function mockM9WorkbenchApi(page: Page) {
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
   });
-  await page.route("**/api/agent-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9AgentCenterFixture) }));
-  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m9RuntimeCenterFixture) }));
+  await mockAgentCenter(page);
   await page.route("**/v1/automation/project/readiness?*", (route) => {
     const project = new URL(route.request().url()).searchParams.get("project") ?? "";
     const policy = m9RuntimeCenterFixture.projects.find((row) => row.project === project)
@@ -580,7 +516,7 @@ export async function mockM6TodayApi(page: Page) {
     source_event_key: "fixture-health", message_type: "operations.component.red",
     kind: "action_required", priority: "high", summary: "决定是否调整动态规划训练配比",
     instruction: "核对三道题的状态定义耗时，再记录判断。",
-    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project-intent://algorithm_practice/assumption-1"],
+    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project-intent://algorithm_practice/A-00000000A002"],
     completion_policy: "source", state: "open", occurred_at: "2026-09-01T20:30:00+08:00",
     received_at: "2026-09-01T20:30:01+08:00", resolved_at: null, withdrawn_at: null,
     withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),
@@ -637,7 +573,15 @@ export async function mockM6TodayApi(page: Page) {
 }
 
 export async function mockM6KnowledgeSystemApi(page: Page) {
-  const hands = [{ label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false }];
+  // Account credentials: one program credential plus the admitted client Machines
+  // that Agent connections join to Provider Hosts.
+  const hands: Record<string, unknown>[] = [
+    { label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false },
+    ...["singapore-2", "beijing-public-host", "new-studio"].map((name) => ({
+      label: `client-${name}`, engine: "client", kind: "client", machine_ref: `machine://${name}`,
+      issued_at: "2026-09-01T10:00:00+08:00", last_seen: name === "new-studio" ? null : "2026-09-05T07:45:00Z", revoked: false,
+    })),
+  ];
   await page.route("**/v1/account/access", (route) => route.fulfill({ json: {
     ok: true, tenant_id: "oc", principal_id: "e2e", tenant_role: "owner",
     capabilities: ["account.manage", "automation.manage", "runtime.workbench"],
@@ -658,39 +602,11 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
       file: path, content, ref: `notebook://${path}`, bytes: content.length, returned_bytes: content.length, truncated: false,
     }) });
   });
-  await page.route("**/api/runtime/connection-setup", (route) => route.fulfill({ json: {
-    bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
-    windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
-    connect_command: "oc connect --server https://runtime.example.test",
-    provider_url: "https://runtime.example.test/",
-    can_open_workbench: true,
-    sso_enabled: true,
-    managed_agent_launchers: [
-      { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
-      { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
-      { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
-    ],
-  } }));
-  await page.route("**/api/runtime/onboarding", (route) => route.fulfill({ json: {
-    schema_version: "oc.runtime-onboarding/1", inventory_scope: "oc_configured_provider", availability: "available",
-    observed_at: "2026-09-05T07:45:00Z", owner_ref: "principal://e2e", hosts: [
-      { ref: "host-sg", name: "Singapore 2", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://singapore-2", checks: [{ harness: "pi", state: "ready", usable: true }, { harness: "codex", state: "needs-auth", usable: false }] },
-      { ref: "host-bj", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
-    ],
-    machines: [
-      { machine_ref: "machine://singapore-2", label: "Singapore 2", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host-sg", online: true, enable_prompt: null, enable_command: null },
-      { machine_ref: "machine://beijing-public-host", label: "Beijing", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host-bj", online: true, enable_prompt: null, enable_command: null },
-    ],
-    setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash",
-      windows_claude_command: "irm 'https://oc.example.test/oc.ps1' | iex",
-      connect_command: "oc connect --server https://runtime.example.test",
-      provider_url: "https://runtime.example.test",
-      managed_agent_launchers: [
-        { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
-        { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
-        { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
-      ] },
-  } }));
+  await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ json: { adapters: [
+    { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
+    { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
+    { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
+  ] } }));
   await page.route("**/v1/account/hands", async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as { label: string; engine: string };
@@ -704,11 +620,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     const hand = hands.find((item) => item.label === label); if (hand) hand.revoked = true;
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, note: "已撤销；最多 60 秒完全失效。" }) });
   });
-  await page.route("**/api/system/status", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    observed_at: "2026-09-01T21:05:00+08:00",
-    sources: { memory: { ok: true, state: "ok", fetched_at: "2026-09-01T21:05:00+08:00" }, runner: { ok: false, state: "unavailable", detail: "runner authority unreachable", fetched_at: null } },
-    storage: { available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } },
-  }) }));
+  await page.route("**/v1/storage/health", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } }) }));
   await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
     external_tools: [

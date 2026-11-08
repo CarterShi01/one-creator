@@ -267,7 +267,6 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   test.setTimeout(90_000);
   await mockProbeApi(page);
   await mockM5Api(page);
-  await page.route("**/api/space/project/one", (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await page.goto("/?v=map&kind=projects");
   const moduleUrl = `/@fs/${fileURLToPath(new URL("../../workspace/src/routing/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
   await page.evaluate(async (url) => {

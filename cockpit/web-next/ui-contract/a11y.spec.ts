@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);
@@ -22,9 +21,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "Account settings", path: "/account", readyText: "Account & settings" },
     { name: "M6 Today", path: "/", readyText: "决定是否调整动态规划训练配比" },
-    { name: "probe", path: "/milestones/m1", readyText: "已连接 · OC App facade" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M5 project", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work", readyText: "DP 状态定义复盘" },
@@ -89,78 +86,6 @@ test("Agent Runtime Center start dialog has no critical or serious axe violation
   });
   expect(violations).toEqual([]);
 });
-
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 960 },
-  { name: "mobile", width: 390, height: 844 },
-]) {
-  test(`${viewport.name} placement installation guide has no critical or serious axe violations`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await mockEmptyHome(page);
-    await page.goto("/account?advanced=server");
-    await page.getByRole("button", { name: "Choose Existing server" }).click();
-    await expect(page.getByRole("heading", { name: "Install your private Workspace." })).toBeVisible();
-    await page.addScriptTag({ content: axe.source });
-    const violations = await page.evaluate(async () => {
-      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
-      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
-    });
-    expect(violations).toEqual([]);
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 960 },
-  { name: "mobile", width: 390, height: 844 },
-]) {
-  test(`${viewport.name} Component settings have no critical or serious axe violations`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto("/console");
-    await page.getByRole("button", { name: "Manage components" }).click();
-    await expect(page.getByRole("dialog", { name: "Keep only what you use." })).toBeVisible();
-    await page.addScriptTag({ content: axe.source });
-    const violations = await page.evaluate(async () => {
-      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
-      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
-    });
-    expect(violations).toEqual([]);
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 960 },
-  { name: "mobile", width: 390, height: 844 },
-]) {
-  test(`${viewport.name} preview upgrade has no critical or serious axe violations`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto("/console");
-    await page.getByRole("button", { name: "Explore Personal Pro" }).click();
-    await expect(page.getByRole("dialog", { name: "Unlock deeper personal automation." })).toBeVisible();
-    await page.addScriptTag({ content: axe.source });
-    const violations = await page.evaluate(async () => {
-      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
-      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
-    });
-    expect(violations).toEqual([]);
-  });
-}
-
-for (const viewport of [
-  { name: "desktop", width: 1440, height: 960 },
-  { name: "mobile", width: 390, height: 844 },
-]) {
-  test(`${viewport.name} Workspace claim has no critical or serious axe violations`, async ({ page }) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto("/console#claim=ABCD-EFGH");
-    await expect(page.getByRole("heading", { name: "Connect this Workspace." })).toBeVisible();
-    await page.addScriptTag({ content: axe.source });
-    const violations = await page.evaluate(async () => {
-      const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;
-      return (await runner.run()).violations.filter((item) => item.impact === "critical" || item.impact === "serious");
-    });
-    expect(violations).toEqual([]);
-  });
-}
 
 test("mobile M10 More sheet has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

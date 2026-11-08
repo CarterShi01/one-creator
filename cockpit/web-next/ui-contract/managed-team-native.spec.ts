@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseManagedTeamTree } from "../../contract/team-tree";
 import { buildTeamGraph } from "../../workspace/src/surfaces/operations/team-graph";
-import { mockHomeApi, mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 test("actual native accepted HTTP and BFF wires project and render the released generation", async ({ page }) => {
   const directory = process.env.OC_TEAM_TREE_WIRE_EVIDENCE_DIR;
@@ -19,7 +19,6 @@ test("actual native accepted HTTP and BFF wires project and render the released 
   expect(role.members.filter((member) => member.kind === "skill").map((member) => member.name)).toEqual(["procedure", "extra"]);
   expect(role.members.flatMap((member) => member.refs).every((ref) => ref.includes(after!.view.generation_uuid))).toBe(true);
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);
   await page.route("**/v1/me", (route) => route.fulfill({

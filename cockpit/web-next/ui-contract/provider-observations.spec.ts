@@ -58,7 +58,8 @@ test("degraded stale partial reports remain observations rather than start autho
   await expect(page.getByRole("heading", { name: "Independent Provider" })).toBeVisible();
   await expect(page.getByText("degraded · agent-reported · freshness: stale")).toBeVisible();
   await expect(page.getByText("部分上报尚未读取，缺失状态不代表离线。")).toBeVisible();
-  await expect(page.getByText("共同 MCP · unknown · stale")).toBeVisible();
+  // An unrecognized reported state is normalized to "declared", never to an offline state.
+  await expect(page.getByText("共同 MCP · declared · stale")).toBeVisible();
   await expect(page.getByRole("button", { name: /立即运行|启动|停止/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("degraded · agent-reported · freshness: stale")).toBeVisible();

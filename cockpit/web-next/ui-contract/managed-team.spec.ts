@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
-import { mockHomeApi, mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 async function actorProbe(page: import("@playwright/test").Page) {
   await page.route("**/v1/me", (route) => route.fulfill({
@@ -11,7 +11,6 @@ async function actorProbe(page: import("@playwright/test").Page) {
 
 test("accepted Team shows renamed Role, stable Profile, new Skill and exact returned ref", async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await actorProbe(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);
@@ -36,7 +35,6 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
 
 test("managed partial payload is unavailable, and fresh reads replace old generation", async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await actorProbe(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);
@@ -62,7 +60,6 @@ test("managed partial payload is unavailable, and fresh reads replace old genera
 
 test("in-document actor and permission transition clears old managed Team query", async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);
   let changed = false;
@@ -87,7 +84,6 @@ test("in-document actor and permission transition clears old managed Team query"
 
 test("wrong actor and old generation refs are refused instead of name-retargeted", async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await actorProbe(page);
   await mockM5Api(page);
   await mockM8OperationsApi(page);

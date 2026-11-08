@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  m5SpacePageFixture,
   mockM5Api,
   mockM6KnowledgeSystemApi,
   mockM6TodayApi,
@@ -149,7 +148,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseEntry!: () => void;
   const entryReady = new Promise<void>((resolve) => { releaseEntry = resolve; });
   let entryRequested = false;
-  await page.route(/\/api\/space\/project\/algorithm_practice$/, async (route) => {
+  await page.route(/\/v1\/project-intent\/graph\?project=algorithm_practice$/, async (route) => {
     entryRequested = true;
     await entryReady;
     await route.fallback();
@@ -172,10 +171,11 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseIdentity!: () => void;
   const identityReady = new Promise<void>((resolve) => { releaseIdentity = resolve; });
   let identityRequested = false;
-  await page.route("**/api/space/project/algorithm_practice?scope=identity", async (route) => {
+  // The identity-scoped Project read composes from `/v1/projects` only.
+  await page.route("**/v1/projects", async (route) => {
     identityRequested = true;
     await identityReady;
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) });
+    await route.fallback();
   });
 
   try {
@@ -221,10 +221,10 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseProject!: () => void;
   const projectReady = new Promise<void>((resolve) => { releaseProject = resolve; });
   let projectRequested = false;
-  await page.route("**/api/space/project/learning", async (route) => {
+  await page.route("**/v1/project-intent/graph?project=learning", async (route) => {
     projectRequested = true;
     await projectReady;
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...m5SpacePageFixture, messages: [] }) });
+    await route.fallback();
   });
   try {
     await page.locator('[data-project-row="learning"]').click();
@@ -243,18 +243,19 @@ test("Project navigation keeps the directory and page chrome while only the cont
 
 test("a failed Project route refresh keeps its directory and page chrome retryable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice");
-  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
-  await page.route("**/api/space/project/algorithm_practice?scope=identity", async (route) => {
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content");
+  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "项目资料" })).toHaveAttribute("aria-current", "page");
+  // The Project overview composes Work board counts; an Authority failure there fails the route read.
+  await page.route("**/v1/work/board?*", async (route) => {
     await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) });
   });
 
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
 
   await expect(page.locator(".oc-project-rail")).toBeVisible();
   await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("alert").getByText("工作面没有载入")).toBeVisible();
   await expect(page.getByRole("button", { name: "重新载入" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "权威数据没有到达" })).toHaveCount(0);
@@ -271,16 +272,22 @@ test("Project Work exposes its local automation definition and readiness", async
 });
 
 test("a direct DAG renders its selected Task without a separate project-index read", async ({ page }) => {
-  let indexReads = 0;
-  await page.route("**/api/space-index?*", (route) => {
-    indexReads += 1;
-    return route.abort();
+  // The Project identity composes `/v1/projects` with the Team roster; the
+  // Project index reads `/v1/projects` alone. Every Project read here must be
+  // an identity read.
+  let projectReads = 0;
+  let rosterReads = 0;
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/projects") projectReads += 1;
+    if (path === "/v1/team/roster") rosterReads += 1;
   });
 
   await page.goto("/cockpit?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305&sel=305");
   await expect(page.getByRole("heading", { level: 2, name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
-  expect(indexReads).toBe(0);
+  expect(projectReads).toBeGreaterThan(0);
+  expect(projectReads).toBe(rosterReads);
 });
 
 test("mobile Team keeps the selected Role page in the reading flow", async ({ page }) => {
@@ -400,8 +407,8 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("当前部署尚未提供这项接入信息。");
-  await expect(page.getByText("Agent 无法自动接入时", { exact: true })).toHaveCount(0);
+  // With no announced public origin, the setup contract is the OC origin this browser is talking to.
+  await expect(page.getByRole("complementary", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/api/setup`);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
   await page.goto("/cockpit?v=onboarding&connection_view=programs");

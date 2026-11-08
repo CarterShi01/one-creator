@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9WorkbenchApi,
+  mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9WorkbenchApi,
   mockProbeApi, mockReportedAutomationApi,
 } from "./fixtures";
 
@@ -8,7 +8,6 @@ import {
 // (see cockpit/desktop/ui-contract/desktop-workspace.spec.ts).
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
-  await mockHomeApi(page);
   await mockM5Api(page);
   await mockM6TodayApi(page);
   await mockM6KnowledgeSystemApi(page);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { m9AgentCenterFixture, mockM5Api, mockProbeApi } from "./fixtures";
+import { mockAgentCenter, mockM5Api, mockProbeApi } from "./fixtures";
 
 test("resident adapter commands come from deployment catalog without engine allowlists", async ({ page }) => {
   await mockProbeApi(page);
@@ -12,13 +12,9 @@ test("resident adapter commands come from deployment catalog without engine allo
       prepare_command: `oc agent prepare ${agent}`,
       resident_command: `oc agent ${agent} --background`,
     }));
-  await page.route("**/api/agent-center?*", (route) => route.fulfill({ json: {
-    ...m9AgentCenterFixture,
-    connections: { ...m9AgentCenterFixture.connections, setup: {
-      ...m9AgentCenterFixture.connections.setup,
-      managed_agent_launchers: managedAgentLaunchers,
-    } },
-  } }));
+  // The deployment's validated adapter catalog is the only source of launcher commands.
+  await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ json: { adapters: managedAgentLaunchers } }));
+  await mockAgentCenter(page);
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   await page.getByText("常驻 Agent 适配", { exact: true }).click();
