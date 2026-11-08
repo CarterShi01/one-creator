@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   personal-edge:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, oc-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +57,7 @@ jobs:
       - name: Independent desktop and Web static artifacts
         run: node deployment/tests/check_desktop_frontend.mjs
   entry-web:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, oc-ci]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
           npm ci --prefix website --no-audit --no-fund
           npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
           cd cockpit/web-next
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Production frontend and brand contracts
         run: |
           npm --prefix cockpit/web-next run build

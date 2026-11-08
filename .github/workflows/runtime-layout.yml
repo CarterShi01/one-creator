@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   ownership:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, oc-ci]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
