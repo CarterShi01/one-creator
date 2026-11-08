@@ -313,6 +313,23 @@ desktop contract tests remain useful engineering evidence, but the public
 catalog correctly keeps Windows and macOS unavailable until the signed bytes
 and real native journeys pass the existing release gates.
 
+The code-side handoff to the current center was re-proved independently of
+those native gates. From a clean source snapshot, desktop `0.4.1` accepted the
+immutable rc.6 release URL and installer digest, verified the downloaded
+Personal archive with its embedded ContextOctopus Ed25519 public key, and
+matched release ID `0.2.2-rc.6-83010ff4f000` and manifest
+`sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05`.
+The desktop security/release suite passed 43/43, the independent Desktop
+frontend built and passed lint/architecture boundaries, and all ten viewer and
+private-browser transport tests passed.
+
+Against the live installation, the stable `connection --json` contract
+returned `https://mcp.enjoyapier.cloud`, the `/cockpit` Workspace URL, no
+credential, and `agent_authorized=false`. It correctly reports
+`owner_setup=required`: the address handoff is ready, while the human Owner
+claim remains an explicit prerequisite rather than a hidden second account or
+an Agent token.
+
 ## Retirement and host hygiene
 
 The following exact historical product-owned runtime was removed after route
