@@ -40,49 +40,49 @@
     {
       "id": "account-access",
       "title": "账号准入与成员访问",
-      "paths": ["oc_app/modules/account/**", "cockpit/panel/src/session.ts", "cockpit/panel/src/account-api.ts", "cockpit/web-next/src/app/**"],
+      "paths": ["oc_app/modules/account/**", "oc_app/http_api/session/**", "oc_app/http_api/account.py", "cockpit/web-next/src/app/**"],
       "journeys": ["J01", "J09"],
       "review_journeys": []
     },
     {
       "id": "project-materials",
       "title": "项目与长期材料",
-      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/panel/src/server.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/query/keys.ts", "cockpit/web-next/src/query/space.queries.ts", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/migration/**", "cockpit/web-next/surfaces.yaml", "cockpit/web-next/ui-contract/**"],
+      "paths": ["oc_app/modules/project/**", "cockpit/workspace/src/query/views/project*.ts", "cockpit/workspace/src/query/views/routes.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/query/keys.ts", "cockpit/web-next/src/query/space.queries.ts", "cockpit/web-next/src/surfaces/space/**", "cockpit/web-next/migration/**", "cockpit/web-next/surfaces.yaml", "cockpit/web-next/ui-contract/**"],
       "journeys": ["J02"],
       "review_journeys": []
     },
     {
       "id": "mobile-control",
       "title": "手机消息与共享现场控制",
-      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts"],
+      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/workspace/src/query/views/mobile-next.ts", "cockpit/contract/mobile-next.ts"],
       "journeys": ["J14"],
       "review_journeys": []
     },
     {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/panel/src/project-tasks.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/surfaces/space/task*.tsx", "cockpit/web-next/src/surfaces/space/space-surface.tsx"],
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/workspace/src/query/views/project-tasks.ts", "cockpit/frontend-core/src/route.ts", "cockpit/frontend-core/src/surface.ts", "cockpit/web-next/src/surfaces/space/task*.tsx", "cockpit/web-next/src/surfaces/space/space-surface.tsx"],
       "journeys": ["J03"],
       "review_journeys": ["J03"]
     },
     {
       "id": "automation-control",
       "title": "自动任务与执行控制",
-      "paths": ["automation/**", "hands/task_sessions/**", "hands/control/**", "cockpit/panel/src/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"],
+      "paths": ["automation/**", "hands/task_sessions/**", "hands/control/**", "cockpit/workspace/src/query/views/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"],
       "journeys": ["J04", "J11", "J12"],
       "review_journeys": ["J11", "J12"]
     },
     {
       "id": "scheduled-work",
       "title": "公共 Provider 自动化观察与无接入边界",
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"],
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/workspace/src/query/views/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
     {
       "id": "resident-assistant",
       "title": "外部 Agent 公共 Provider 观察与项目上下文",
-      "paths": ["oc_app/modules/resident/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/platform/provider-*.ts"],
+      "paths": ["oc_app/modules/resident/**", "cockpit/workspace/src/query/views/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/platform/provider-*.ts"],
       "journeys": ["J02", "J14"],
       "review_journeys": [],
       "retired_journeys": ["J05"],
@@ -91,7 +91,7 @@
     {
       "id": "conversation-control",
       "title": "公共 Provider 接入与通用执行现场控制",
-      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/panel/src/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/surfaces/today/**"],
+      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "cockpit/workspace/src/query/views/agent-center.ts", "cockpit/web-next/src/surfaces/agent/provider-*.tsx", "cockpit/web-next/src/surfaces/today/**"],
       "journeys": ["J04", "J11", "J12", "J14"],
       "review_journeys": ["J11", "J12"],
       "retired_journeys": ["J05", "J13"],
@@ -142,7 +142,7 @@
         { "id": "C003", "title": "logout invalidates the server session across reload", "state": "covered" },
         { "id": "C004", "title": "invitation activation and member permissions", "state": "covered", "environment": "contract" }
       ],
-      "paths": ["oc_app/modules/account/**", "cockpit/panel/src/session.ts", "cockpit/panel/src/account-api.ts", "cockpit/web-next/src/app/**"]
+      "paths": ["oc_app/modules/account/**", "oc_app/http_api/session/**", "oc_app/http_api/account.py", "cockpit/web-next/src/app/**"]
     },
     {
       "id": "J02",
@@ -161,7 +161,7 @@
         { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" },
         { "id": "C015", "title": "public Provider observation preserves Project context without native chat or Authority writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/project/**", "cockpit/panel/src/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
+      "paths": ["oc_app/modules/project/**", "cockpit/workspace/src/query/views/project*.ts", "cockpit/web-next/src/surfaces/space/**"]
     },
     {
       "id": "J03",
@@ -179,7 +179,7 @@
         { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },
         { "id": "C025", "title": "archive removes the Task from active work", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/panel/src/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "cockpit/workspace/src/query/views/project-tasks.ts", "cockpit/web-next/src/surfaces/space/task*.tsx"]
     },
     {
       "id": "J04",
@@ -195,7 +195,7 @@
         { "id": "C032", "title": "take over and return a paused attempt with CAS", "state": "covered" },
         { "id": "C033", "title": "deliver evidence and complete the root Task", "state": "covered" }
       ],
-      "paths": ["automation/**", "hands/task_sessions/**", "cockpit/panel/src/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"]
+      "paths": ["automation/**", "hands/task_sessions/**", "cockpit/workspace/src/query/views/runtime-onboarding.ts", "cockpit/web-next/src/surfaces/workbench/**"]
     },
     {
       "id": "J06",
@@ -264,7 +264,7 @@
         { "id": "C082", "title": "revoke credential and retain ledger history", "state": "covered" },
         { "id": "C083", "title": "approve browser half of device authorization", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/account/**", "cockpit/panel/src/account-api.ts", "cockpit/web-next/src/surfaces/system/**"]
+      "paths": ["oc_app/modules/account/**", "oc_app/http_api/account.py", "cockpit/web-next/src/surfaces/system/**"]
     },
     {
       "id": "J10",
@@ -331,7 +331,7 @@
         { "id": "C132", "title": "Provider observations survive reload and link to public admission without creating a Session", "state": "covered" },
         { "id": "C133", "title": "native send, stop and speech controls are absent while work navigation remains available", "state": "covered" }
       ],
-      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/panel/src/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/agent/provider-surface.tsx"]
+      "paths": ["cockpit/web-next/src/mobile-next/**", "cockpit/workspace/src/query/views/mobile-next.ts", "cockpit/contract/mobile-next.ts", "cockpit/web-next/src/surfaces/agent/provider-surface.tsx"]
     },
     {
       "id": "J15",
@@ -349,7 +349,7 @@
         { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
         { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/panel/src/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"]
+      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "cockpit/workspace/src/query/views/cron.ts", "cockpit/web-next/src/surfaces/agent/automation-surface.tsx"]
     }
   ]
 }

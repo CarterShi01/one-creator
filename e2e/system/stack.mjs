@@ -16,7 +16,6 @@ function boundedInteger(name, fallback, minimum, maximum) {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
-const panel = join(repo, "cockpit/panel");
 const webNext = join(repo, "cockpit/web-next");
 const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 600, 60, 600);
 const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
@@ -63,7 +62,6 @@ const handToken = randomBytes(32).toString("base64url");
 const ports = {
   provider: Number.parseInt(process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391", 10),
   app: Number.parseInt(process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392", 10),
-  panel: Number.parseInt(process.env.OC_SYSTEM_E2E_PANEL_PORT ?? "5393", 10),
   web: Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10),
   prefect: Number.parseInt(process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395", 10),
 };
@@ -76,7 +74,7 @@ if (!Number.isSafeInteger(stackStartupTimeoutMs)
     || stackStartupTimeoutMs > 600_000) {
   throw new Error("OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS must be an integer between 120000 and 600000");
 }
-// Building the two frontends happens before Prefect starts. Reserve at most
+// Building the Web client happens before Prefect starts. Reserve at most
 // half of the bounded stack budget for a fresh Prefect SQLite migration. This
 // keeps infrastructure cold starts independent from Journey assertion SLAs.
 const prefectStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_PREFECT_STARTUP_TIMEOUT_MS",
@@ -961,7 +959,7 @@ function kanboardWire() {
         residentEvent(run, "approval.resolved", { choice: body.choice });
         const isGoal = run.scenario === "goal";
         residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "notebook/capture" } });
-        // The panel's provider proxy has a bounded response timeout. A real
+        // The provider proxy has a bounded response timeout. A real
         // provider acknowledges an approved action before its asynchronous
         // tool completes, so keep that wire truth here too.
         response.writeHead(200, { "content-type": "application/json" });
@@ -1098,7 +1096,8 @@ process.on("exit", () => {
 
 try {
   const webEnvironment = safeEnvironment({
-    OC_API_ORIGIN: `http://127.0.0.1:${ports.panel}`,
+    // Vite preview proxies /v1, /mcp, /api/setup and /health to the OC App.
+    OC_API_ORIGIN: `http://127.0.0.1:${ports.app}`,
     VITE_APP_CHANNEL: "next-system-e2e",
     VITE_BUILD_REVISION: "system-e2e",
     VITE_APP_VERSION: "system-e2e",
@@ -1106,12 +1105,11 @@ try {
     VITE_OMNIGENT_SSO_ENABLED: "0",
   });
   if (reuseVerifiedBuild) {
-    if (!existsSync(join(panel, "dist/panel/src/server.js")) || !existsSync(join(webNext, "dist/index.html"))) {
-      throw new Error("OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD requires existing Panel and Web production artifacts");
+    if (!existsSync(join(webNext, "dist/index.html"))) {
+      throw new Error("OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD requires an existing Web production artifact");
     }
     process.stdout.write("[system-e2e] reusing production artifacts built from the unchanged product source\n");
   } else {
-    checked("npm", ["run", "build"], { cwd: panel, env: safeEnvironment() });
     checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
   }
   const contentEnvironment = await startContentFixture();
@@ -1159,6 +1157,12 @@ try {
       PYTHONPATH: `${repo}:${contextureSource}`,
       OC_APP_HOST: "127.0.0.1",
       OC_APP_PORT: String(ports.app),
+      // The OC App serves the browser session directly: the Web preview is the
+      // public browser origin, and its proxy keeps the preview Host header.
+      OC_COOKIE_SECURE: "0",
+      OC_PRIVATE_PUBLIC_ORIGIN: `http://127.0.0.1:${ports.web}`,
+      OC_APP_ALLOWED_ORIGINS: `http://127.0.0.1:${ports.web}`,
+      OC_APP_ALLOWED_HOSTS: `127.0.0.1:${ports.app},localhost:${ports.app},127.0.0.1:${ports.web}`,
       OC_APP_AUTH_ISSUER: "https://system-e2e.invalid",
       OC_APP_AUTH_RESOURCE: `${appBase}/mcp`,
       OC_APP_TOKEN_VERIFIER: "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
@@ -1260,23 +1264,6 @@ try {
     automationStartScheduled = true;
     setTimeout(startAutomationWorker, 20_000);
   };
-
-  const panelProcess = start("Panel", process.execPath, ["dist/panel/src/server.js"], {
-    cwd: panel,
-    env: safeEnvironment({
-      ...common,
-      OC_APP_BASE_URL: appBase,
-      // Keep the isolated Panel wire aligned with the production Compose
-      // contract: an evolution provider may need longer than the source-code
-      // fallback while it stages an accepted candidate.
-      OC_TUNNEL_TIMEOUT_MS: "120000",
-      OC_PANEL_HOST: "127.0.0.1",
-      OC_PANEL_PORT: String(ports.panel),
-      OC_COOKIE_SECURE: "0",
-      OC_ACCESS_TOKENS: "",
-    }),
-  });
-  await waitFor(`http://127.0.0.1:${ports.panel}/api/health`, "Panel", panelProcess, serviceStartupTimeoutMs);
 
   const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {
     cwd: webNext,

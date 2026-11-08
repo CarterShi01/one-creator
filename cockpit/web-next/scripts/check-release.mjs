@@ -30,7 +30,7 @@ const canonicalPairs = routes.fixtures.map((fixture) => `${fixture.input}\u0000$
 if (new Set(routeIds).size !== routeIds.length) failures.push("route fixture ids are not unique");
 if (new Set(canonicalPairs).size !== canonicalPairs.length) failures.push("route fixture pairs are not unique");
 
-const nginx = await read("../operations/oc-cockpit-next-app.conf");
+const nginx = await readFile(resolve(repository, "website/operations/oc-cockpit-next-app.conf"), "utf8");
 for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "frame-src https://studio.enjoyapier.cloud", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
   if (!nginx.includes(directive)) failures.push(`nginx security policy is missing: ${directive}`);
 }
@@ -42,7 +42,7 @@ for (const policy of ["location = /sw.js", "Service-Worker-Allowed", "location =
 }
 
 const worker = await read("public/sw.js");
-if (!worker.includes('url.pathname.startsWith("/api/")') || /cache\.put\([^\n]*api/i.test(worker)) {
+if (!worker.includes('url.pathname.startsWith("/v1/")') || /cache\.put\([^\n]*(?:api|v1)/i.test(worker)) {
   failures.push("service worker does not fail closed around Authority API traffic");
 }
 

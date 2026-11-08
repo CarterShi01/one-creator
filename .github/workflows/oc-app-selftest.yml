@@ -4,6 +4,7 @@ on:
     paths: &paths
       - "oc_app/**"
       - "cockpit/**"
+      - "official/**"
       - "e2e/**"
       - "storage/**"
       - "external/gateway/**"
@@ -37,12 +38,17 @@ jobs:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: |
-            cockpit/panel/package-lock.json
+            cockpit/workspace/package-lock.json
             cockpit/web-next/package-lock.json
+            official/identity/package-lock.json
       - name: Install locked Cockpit E2E dependencies
         run: |
-          npm ci --prefix cockpit/panel
+          npm ci --prefix cockpit/workspace
           npm ci --prefix cockpit/web-next
+      - name: Official identity service
+        run: |
+          npm ci --prefix official/identity
+          npm --prefix official/identity test
       - name: Install Playwright Chromium
         working-directory: cockpit/web-next
         run: npx playwright install --with-deps chromium
@@ -79,13 +85,8 @@ jobs:
             -e OC_RUNTIME_PROFILE=personal \
             contextoctopus-personal-oc-app:ci -c \
             "import importlib.util,sys; import oc_app.bootstrap.service; assert importlib.util.find_spec('prefect') is None; assert importlib.util.find_spec('omnigent') is None; assert importlib.util.find_spec('skillopt_sleep') is None; assert 'hermes' not in sys.modules; assert 'prefect' not in sys.modules"
-      - name: Build the same-instance Personal Cockpit images
+      - name: Build the same-instance Personal Edge image
         run: |
-          docker build \
-            --file deployment/personal/panel.Dockerfile \
-            --build-arg SOURCE_REVISION="$GITHUB_SHA" \
-            --tag contextoctopus-personal-panel:ci \
-            .
           docker build \
             --file deployment/personal/edge.Dockerfile \
             --build-arg SOURCE_REVISION="$GITHUB_SHA" \
@@ -129,5 +130,9 @@ jobs:
         run: |
           uv run python -m oc_app.tests.check_http_api
           uv run python -m oc_app.tests.check_single_facade_host
+          uv run python -m oc_app.tests.check_http_session
+          uv run python -m oc_app.tests.check_oidc_provider
+          uv run python -m oc_app.tests.check_account_app_sessions
+          uv run python -m oc_app.tests.check_human_single_facade
       - name: Complete offline architecture gate
         run: uv run python tools/verification/agent_interface_gate.py offline

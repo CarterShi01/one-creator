@@ -7,7 +7,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, cockpitInstaller, cockpitReleaser, appNginx, assetNames] = await Promise.all([
+const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, appNginx, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/start.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
@@ -20,9 +20,7 @@ const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, ed
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
-  readFile(new URL("../cockpit/operations/install-cockpit-next-nginx.sh", root), "utf8"),
-  readFile(new URL("../cockpit/release-remote.sh", root), "utf8"),
-  readFile(new URL("../cockpit/operations/oc-cockpit-next-app.conf", root), "utf8"),
+  readFile(new URL("operations/oc-cockpit-next-app.conf", root), "utf8"),
   readdir(new URL("dist/assets/", root)),
 ]);
 
@@ -106,9 +104,9 @@ assert(nginx.includes("return 308 /account$is_args$args;"), "legacy application 
 assert(nginx.includes("location = /start {"), "unified edge does not own the legacy get-started route");
 assert(nginx.includes('return 308 "/#downloads";'), "legacy get-started route does not enter public download guidance");
 assert(nginx.includes("location = /account {") && nginx.includes("location = /desktop-auth {"), "public edge does not route account/native approval to the application");
-assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:18787;"), "native-auth API no longer reaches the isolated Official Home authority");
+assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:18787;"), "native-auth API no longer reaches the isolated official identity service");
 assert(!appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "Official Home still collides with the private OC Edge port");
-assert(!nginx.includes("location /api/native-auth/"), "website overrides the existing Panel API authority");
+assert(!nginx.includes("location /api/native-auth/"), "website overrides the official identity API authority");
 assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
 for (const artifact of catalog.artifacts) {
   const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
@@ -151,9 +149,5 @@ assert(stagingWorkflow.includes("if: github.ref == 'refs/heads/master'") && stag
   && stagingWorkflow.includes("needs: verify") && stagingWorkflow.includes("environment: oc-desktop-staging")
   && stagingWorkflow.includes('OC_PUBLIC_ACQUISITION_FULL: "1"'), "staging workflow lacks run provenance, preapproval verification or complete browser acquisition");
 assert(stagingWorkflow.includes("OC_PUBLIC_RELEASE_DESCRIPTOR"), "staging acquisition is not pinned to the sealed candidate descriptor");
-assert(cockpitInstaller.includes("contextoctopus-unified.conf"), "Cockpit release drops the unified public entry");
-assert(cockpitInstaller.includes("/var/www/contextoctopus/current/index.html"), "Cockpit release does not require a published website before composing it");
-assert(cockpitReleaser.includes("public root is not the ContextOctopus website"), "Cockpit release does not smoke the public website");
-assert(cockpitReleaser.includes("curl -fsS https://oc.enjoyapier.cloud/console"), "Cockpit asset smoke is not scoped to /console");
 
 process.stdout.write("✓ ContextOctopus unified entry contract passed\n");

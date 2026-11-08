@@ -65,16 +65,15 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       });
 
       const decided = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/team/drafts/trd_system_e2e_review/decision");
+        && new URL(response.url()).pathname === "/v1/team/draft-decision");
       await dialog.getByRole("button", { name: "确认写入" }).click();
       const response = await decided;
       expect(response.status()).toBe(200);
-      const payload = await response.json() as {
-        result?: { ok?: boolean; result?: { applies_to?: string; next_step?: string } };
-      };
-      expect(payload.result?.ok).toBe(true);
-      expect(payload.result?.result?.applies_to).toBe("oc_app/capabilities/team/profiles/");
-      expect(payload.result?.result?.next_step).toContain("open a pull request");
+      expect(response.request().postDataJSON()).toMatchObject({ draft_id: "trd_system_e2e_review", decision: "approve" });
+      const payload = await response.json() as { ok?: boolean; result?: { applies_to?: string; next_step?: string } };
+      expect(payload.ok).toBe(true);
+      expect(payload.result?.applies_to).toBe("oc_app/capabilities/team/profiles/");
+      expect(payload.result?.next_step).toContain("open a pull request");
 
       const approvalReceipt = page.getByRole("status").filter({ hasText: "批准已记录" });
       await expect(approvalReceipt).toContainText("trd_system_e2e_review");
@@ -129,10 +128,10 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await build.getByRole("checkbox", { name: /我已检查任务内容与敏感信息/ }).check();
 
       const recorded = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/team/ops/tasksets");
+        && new URL(response.url()).pathname === "/v1/team/ops/tasksets");
       await save.click();
       const response = await recorded;
-      expect(response.status()).toBe(200);
+      expect(response.status()).toBe(201);
       const payload = await response.json() as { taskset?: { taskset_id?: string; reviewed?: boolean; task_count?: number; reviewed_by?: string } };
       tasksetId = String(payload.taskset?.taskset_id ?? "");
       expect(tasksetId).toMatch(/^tset_/);
@@ -154,7 +153,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(build.getByLabel("已审核 Taskset").locator(`option[value="${tasksetId}"]`)).toHaveCount(1);
       await build.getByLabel("已审核 Taskset").selectOption(tasksetId);
       const rehearsed = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/team/ops/runs");
+        && new URL(response.url()).pathname === "/v1/team/ops/runs");
       await build.getByRole("button", { name: "先预演" }).click();
       const response = await rehearsed;
       expect(response.status()).toBe(201);
@@ -180,7 +179,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     await test.step("C062 候选可以产生，但 Provider 无权直接采用", async () => {
       const build = page.locator("details").filter({ hasText: "能力构建流水线" });
       const evolved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/team/ops/runs");
+        && new URL(response.url()).pathname === "/v1/team/ops/runs");
       await build.getByRole("button", { name: "开始优化" }).click();
       const response = await evolved;
       expect(response.status()).toBe(201);
@@ -215,10 +214,11 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       await expect(dialog).toContainText("尚未批准，也不会应用 Contexture 声明");
 
       const promoted = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/team/ops/runs/${candidateRunId}/promote`);
+        && new URL(response.url()).pathname === "/v1/team/ops/run/promote");
       await dialog.getByRole("button", { name: "确认写入" }).click();
       const response = await promoted;
       expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ run_id: candidateRunId });
       const payload = await response.json() as { ok?: boolean; draft_id?: string; draft?: { status?: string; source?: string } };
       const draftId = String(payload.draft_id ?? "");
       expect(draftId).toMatch(/^trd_/);
@@ -248,12 +248,12 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
       });
     });
 
+    // The Draft id now travels in the body; the promoted Draft stays pending, so only one decision is posted.
     expect(transport.filter((item) => item.method === "POST"
-      && item.path === "/api/team/drafts/trd_system_e2e_review/decision" && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/team/ops/tasksets" && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/team/ops/runs" && item.status === 201)).toHaveLength(2);
-    expect(transport.filter((item) => item.method === "POST" && item.path.startsWith("/api/team/ops/runs/")
-      && item.path.endsWith("/promote") && item.status === 200)).toHaveLength(1);
+      && item.path === "/v1/team/draft-decision" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/team/ops/tasksets" && item.status === 201)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/team/ops/runs" && item.status === 201)).toHaveLength(2);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/team/ops/run/promote" && item.status === 200)).toHaveLength(1);
   } finally {
     await attachJourneyEvidence(testInfo, "J07", mode, timeline, transport);
   }

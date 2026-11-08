@@ -35,7 +35,7 @@ async function boundedGet(page: Page, path: string) {
 async function reconcileCreatedTask(page: Page, project: string, title: string): Promise<TaskDocument> {
   let created: TaskDocument | undefined;
   await expect.poll(async () => {
-    const response = await boundedGet(page, `/api/projects/${encodeURIComponent(project)}/tasks`);
+    const response = await boundedGet(page, `/v1/work/tasks?project=${encodeURIComponent(project)}&limit=100`);
     if (!response?.ok()) return "";
     const body = await response.json() as { tasks?: TaskDocument[] };
     const matches = (body.tasks ?? []).filter((item) => item.title === title);
@@ -81,7 +81,7 @@ async function runAutomaticTask(
   ].join("\n"));
   await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
   const created = page.waitForResponse((response) => response.request().method() === "POST"
-    && new URL(response.url()).pathname === `/api/projects/${target.project}/tasks`, { timeout: 60_000 });
+    && new URL(response.url()).pathname === "/v1/work/tasks", { timeout: 60_000 });
   await page.getByRole("button", { name: "创建 Task" }).click();
   const createResponse = await created.catch(() => undefined);
   let task: TaskDocument | undefined;
@@ -108,9 +108,9 @@ async function runAutomaticTask(
   let converged = false;
   const deadline = Date.now() + 600_000;
   while (Date.now() < deadline) {
-    const taskResponse = await boundedGet(page, `/api/projects/${encodeURIComponent(target.project)}/tasks/${taskId}`);
+    const taskResponse = await boundedGet(page, `/v1/work/task?project=${encodeURIComponent(target.project)}&task_id=${taskId}`);
     const status = taskResponse?.ok() ? String((await taskResponse.json() as TaskDocument).status ?? "") : "";
-    const runtime = await boundedGet(page, "/api/runtime-center?limit=100");
+    const runtime = await boundedGet(page, "/v1/runtime-center?session_limit=100");
     if (runtime?.ok()) center = await runtime.json() as RuntimeCenterPage;
     const attempts = center?.attempts.filter((item) => item.project === target.project && item.task_id === taskId) ?? [];
     if (status === "blocked") {
@@ -187,7 +187,7 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
       await enter(page, "/?v=workbench&runtime_view=resources", "运行配置");
       let center: RuntimeCenterPage | undefined;
       await expect.poll(async () => {
-        const response = await boundedGet(page, "/api/runtime-center?limit=100");
+        const response = await boundedGet(page, "/v1/runtime-center?session_limit=100");
         if (!response?.ok()) return false;
         center = await response.json() as RuntimeCenterPage;
         return true;
@@ -233,13 +233,13 @@ test("J12 Founder 从两个项目发起跨机器真实 Pi 自动 Task 并验收"
         await page.getByRole("button", { name: /进入执行 DAG/ }).click();
         await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible({ timeout: 30_000 });
         const archived = page.waitForResponse((response) => response.request().method() === "POST"
-          && new URL(response.url()).pathname === `/api/projects/${receipt.project}/tasks`, { timeout: 60_000 });
+          && new URL(response.url()).pathname === "/v1/work/tasks/archive", { timeout: 60_000 });
         await page.getByRole("button", { name: "归档", exact: true }).click();
         const archiveResponse = await archived.catch(() => undefined);
         if (archiveResponse) expect(archiveResponse.ok()).toBe(true);
         else {
           await expect.poll(async () => {
-            const response = await boundedGet(page, `/api/projects/${encodeURIComponent(receipt.project)}/tasks/${receipt.taskId}`);
+            const response = await boundedGet(page, `/v1/work/task?project=${encodeURIComponent(receipt.project)}&task_id=${receipt.taskId}`);
             return Boolean(response?.ok()) && (await response!.json() as TaskDocument).status === "archived";
           }, {
             timeout: 120_000,

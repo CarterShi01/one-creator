@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_HOST="${CONTEXTOCTOPUS_DEPLOY_HOST:-beijing-idea-factory}"
 ALPINE_IMAGE="${CONTEXTOCTOPUS_ALPINE_IMAGE:-alpine:3.20}"
 REMOTE_SOURCE="/home/deploy/contextoctopus-unified.nginx.conf"
-DESKTOP_MAP_SOURCE="$HERE/../../cockpit/operations/oc-cockpit-desktop-map.conf"
+DESKTOP_MAP_SOURCE="$HERE/oc-cockpit-desktop-map.conf"
 REMOTE_DESKTOP_MAP="/home/deploy/oc-cockpit-desktop-map.conf"
 
 scp \

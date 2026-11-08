@@ -600,25 +600,6 @@ def main() -> int:
         "automation/prefect_control.py",
         "automation/prefect_flows.py",
     } & dockerignore_rules
-    release_script = (ROOT / "tools/release-cockpit.sh").read_text(encoding="utf-8")
-    # Product release no longer owns the independent mock's lifecycle. Keep
-    # core restart/readiness ordering without requiring retired mock commands.
-    restart_core = release_script.index(
-        "docker compose restart omnigent-server oc-work-automation oc-app otel-ingest"
-    )
-    authenticated_ready = release_script.index(
-        'wait_auth_get "$OC_RELEASE_VERIFY_TOKEN" "http://$TS_IP:8932/v1/projects"'
-    )
-    assert restart_core < authenticated_ready
-    commands = "\n".join(
-        line for line in release_script.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    )
-    for retired in ("cron-hermes", "hermes-agent", "hermes-webui", "hermes-owner",
-                    "provision_information.py", "provision_notebook.py"):
-        assert retired not in commands, f"product release still manages {retired}"
-    assert 'wait_container_healthy oc-work-automation "Work automation"' in release_script
-    assert 'wait_container_healthy oc-otel-ingest "Telemetry ingest"' in release_script
     application_dockerfile = (
         ROOT / "distribution/package/oc_app/Dockerfile"
     ).read_text(encoding="utf-8")

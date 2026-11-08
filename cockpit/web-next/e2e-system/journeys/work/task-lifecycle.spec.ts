@@ -33,8 +33,8 @@ async function authorityTask(page: Page, title: string, knownId?: string): Promi
   await expect.poll(async () => {
     try {
       const response = knownId
-        ? await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks/${knownId}`, { timeout: 30_000 })
-        : await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`, { timeout: 30_000 });
+        ? await page.request.get(`/v1/work/task?project=${encodeURIComponent(project)}&task_id=${knownId}`, { timeout: 30_000 })
+        : await page.request.get(`/v1/work/tasks?project=${encodeURIComponent(project)}&limit=100`, { timeout: 30_000 });
       if (!response.ok()) return false;
       const body = await response.json() as AuthorityBody;
       task = knownId ? body : body.tasks?.find((item) => item.title === title);
@@ -74,7 +74,7 @@ async function settleMutation(
 }
 
 async function authorityHasDependency(page: Page, taskId: string, dependencyId: string): Promise<boolean> {
-  const response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks/${taskId}`, { timeout: 30_000 });
+  const response = await page.request.get(`/v1/work/task?project=${encodeURIComponent(project)}&task_id=${taskId}`, { timeout: 30_000 });
   if (!response.ok()) return false;
   const task = await response.json() as { dependencies?: string[] };
   return (task.dependencies ?? []).includes(dependencyId);
@@ -106,12 +106,12 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
     await test.step("只通过可见表单创建人工任务", async () => {
       await page.getByRole("button", { name: "＋ 新建任务" }).click();
       await page.getByLabel("标题").fill(title);
-      await page.getByLabel("任务目标").fill("验证浏览器操作真实穿过 Next、Panel、OC App 并落到 Task authority。");
+      await page.getByLabel("任务目标").fill("验证浏览器操作真实穿过 Next、OC App 并落到 Task authority。");
       await page.getByLabel(/完成标准/).fill("任务可在刷新后重新找到\n状态变更与权威一致");
       await page.getByLabel(/执行补充/).fill("这是隔离 contract stack 的 synthetic 测试数据。");
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-prepared", visible: "新建完整任务表单已填写目标、两条完成标准、人工推进方式与执行补充", founder_review: "创建前是否能一次看清完整任务需要交代的目标、验收和执行边界" });
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/tasks", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
       await settleMutation(created, 201, async () => {
         const authority = await authorityTask(page, title);
@@ -131,7 +131,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByRole("button", { name: new RegExp(title) }).click();
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       const moved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/tasks/move", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "进行中", exact: true }).click();
       await settleMutation(moved, 200, async () => (await authorityTask(page, title)).column === "Work in progress");
       await openBoard(page);
@@ -163,7 +163,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await page.getByLabel("任务目标").fill("为根任务提供可追溯的上游发现。");
       await page.getByLabel(/完成标准/).fill("DAG 可以添加并移除此依赖");
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/tasks", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "创建 Task" }).click();
       await settleMutation(created, 201, async () => (await authorityTask(page, upstreamTitle)).active);
       await openBoard(page);
@@ -177,7 +177,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible();
       await page.getByLabel("上游 Task 编号").fill(upstreamId);
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/dependencies/add", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "添加上游" }).click();
       await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
       const twoNodes = page.getByRole("img", { name: /共 2 个节点/ });
@@ -188,7 +188,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-restored-after-refresh", visible: "两节点 DAG 与连线在整页刷新后仍存在，根任务详情同时显示直接上游编号", authority: { root_task_id: taskId, upstream_task_id: upstreamId, dependency_present: true }, founder_review: "图、直接上游和依赖关系是否用一致语言表达同一协作关系" });
 
       const unlinked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/dependencies/remove", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: `移除 Task ${upstreamId} 依赖` }).click();
       await settleMutation(unlinked, 200, async () => !(await authorityHasDependency(page, taskId, upstreamId)));
       await enterTaskDag(page, dagHref, page.getByText("没有依赖", { exact: true }));
@@ -207,7 +207,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-summary-readable", visible: "执行 Task 详情列出事项说明、任务约定、上游交接、续做笔记、执行发现和验收证据的当前状态", authority: createdAuthority, founder_review: "Task Context 的材料分工、是否已产生以及与当前执行 Task 的关系是否容易理解" });
       await expect(contextPanel.getByText("随执行自动流转", { exact: true })).toBeVisible();
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${project}/tasks`, { timeout: MUTATION_RESPONSE_TIMEOUT });
+        && new URL(response.url()).pathname === "/v1/work/tasks/archive", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "归档", exact: true }).click();
       await settleMutation(archived, 200, async () => !(await authorityTask(page, title, createdAuthority.id)).active);
       const authority = await authorityTask(page, title, createdAuthority.id);
@@ -224,20 +224,22 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       if (!upstreamId) return;
       const upstream = await authorityTask(page, `${title} · 上游验证`, upstreamId);
       if (!upstream.active) return;
-      const response = await page.request.post(`/api/projects/${encodeURIComponent(project)}/tasks`, {
-        data: { action: "archive", task_id: upstreamId },
+      const response = await page.request.post("/v1/work/tasks/archive", {
+        data: { project, task_id: upstreamId },
+        // OC App rejects cookie-authenticated writes without a same-origin proof.
+        headers: { origin: new URL(page.url()).origin },
       });
       expect(response.ok()).toBe(true);
       expect((await authorityTask(page, `${title} · 上游验证`, upstreamId)).active).toBe(false);
     });
 
     const expectedTransport = [
-      expect.objectContaining({ method: "GET", path: "/api/tasks/board", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/api/tasks/dag", status: 200 }),
-      expect.objectContaining({ method: "GET", path: `/api/projects/${project}/tasks/${taskId}/context`, status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/work/board", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/work/dag", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/work/context", status: 200 }),
     ];
     if (mode === "contract") {
-      expectedTransport.push(expect.objectContaining({ method: "POST", path: `/api/projects/${project}/tasks`, status: 201 }));
+      expectedTransport.push(expect.objectContaining({ method: "POST", path: "/v1/work/tasks", status: 201 }));
     }
     expect(transport).toEqual(expect.arrayContaining(expectedTransport));
   } finally {

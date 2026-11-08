@@ -35,7 +35,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
       await page.getByRole("button", { name: "新建目录" }).click();
       await page.getByLabel("新目录名").fill(directory);
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/mkdir`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/mkdir"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await page.getByRole("button", { name: "创建", exact: true }).click();
       expect((await created).status()).toBe(201);
       await expect(contentEntries(page, directory).first()).toBeVisible();
@@ -48,7 +49,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
     await test.step("C071 上传文件并按需读取正文", async () => {
       await openResourceDirectory(page, directory);
       const uploaded = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/upload`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/upload"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await page.locator(".oc-m5-resource-upload input[type=file]").setInputFiles({
         name: sourceName, mimeType: "text/plain", buffer: Buffer.from(content),
       });
@@ -64,7 +66,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
 
     await test.step("C072 使用页面拿到的当前 etag 移动文件", async () => {
       const moved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/move`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/move"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await page.getByLabel("移动 / 归档到").fill(movedName);
       await page.getByRole("button", { name: "移动", exact: true }).click();
       expect((await moved).status()).toBe(200);
@@ -81,7 +84,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
     await test.step("C073 回收后凭本次收据恢复，C074 再刷新确认持久化", async () => {
       await enter(page, `${resourceRoot}%2F${directory}`, "系统端到端验证");
       const trashed = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/trash`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/trash"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await contentEntries(page, movedName).click();
       await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
       expect((await trashed).status()).toBe(200);
@@ -93,7 +97,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
         authority: { project: persona.project, path: movedPath, trashed: true }, founder_review: "回收反馈与撤销入口是否保持原资料库的安全感",
       });
       const restored = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/restore`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/restore"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await page.getByRole("button", { name: "恢复", exact: true }).click();
       expect((await restored).status()).toBe(200);
       const restoredFile = contentEntries(page, movedName).first();
@@ -108,7 +113,8 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
 
     await test.step("清理本 Journey 创建的 Project Resource", async () => {
       const trashedFile = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/trash`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/trash"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       const restoredFile = contentEntries(page, movedName).first();
       await restoredFile.click();
       await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
@@ -119,20 +125,22 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
       await expect(directoryEntry).toBeVisible();
       await directoryEntry.click();
       const trashedDirectory = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/resources/trash`, { timeout: 60_000 });
+        && new URL(response.url()).pathname === "/v1/project-resources/trash"
+        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
       await page.getByRole("button", { name: "回收当前目录", exact: true }).click();
       expect((await trashedDirectory).status()).toBe(200);
       await expect(directoryEntry).toHaveCount(0);
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/resources/mkdir`, status: 201 }),
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/resources/upload`, status: 200 }),
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/resources/move`, status: 200 }),
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/resources/trash`, status: 200 }),
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/resources/restore`, status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-resources/mkdir", status: 201 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-resources/upload", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-resources/move", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-resources/trash", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-resources/restore", status: 200 }),
     ]));
-    expect(transport.every((item) => item.path.includes("/projects/") || !item.path.includes("/resources/"))).toBe(true);
+    // Every Resource operation stays inside the Project-scoped authority; there is no standalone library route.
+    expect(transport.every((item) => item.path.startsWith("/v1/project-resources/") || !item.path.includes("resources/"))).toBe(true);
   } finally {
     await attachJourneyEvidence(testInfo, "J08", mode, timeline, transport);
   }

@@ -8,7 +8,6 @@ import "@/design/styles/global.css";
 import "@/floorplans/floorplans.css";
 import "@/ui/patterns/patterns.css";
 import "@/app/workspace/workspace-application.css";
-import "../../home/home.css";
 import "../../mobile-next/mobile-next.css";
 import { App } from "../App";
 import { queryClient } from "@/query";

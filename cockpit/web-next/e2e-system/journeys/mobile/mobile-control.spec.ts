@@ -43,7 +43,10 @@ test("J14 手机消息、外部 Agent 与进行中保留通用产品边界", jou
       case_id: "C133", step: "mobile-no-native-media-controls", visible: "无原生语音/发送/停止控件，390px 可返回消息。",
       authority: { native_media: false, viewport: "390x844" }, founder_review: "是否没有无效控件或横向溢出",
     });
-    expect(transport.filter((entry) => entry.method === "POST" && (entry.path.startsWith("/api/assistant/") || entry.path === "/api/runtime/project-sessions"))).toEqual([]);
+    // No native turn, Session start or execution control may be sent from the mobile observation surface.
+    expect(transport.filter((entry) => entry.method === "POST" && (entry.path === "/v1/runtime-session/start"
+      || entry.path.startsWith("/v1/hands/task-sessions/") || entry.path.startsWith("/v1/work/execution-")
+      || entry.path === "/v1/sessions" || entry.path.startsWith("/v1/sessions/")))).toEqual([]);
   } finally {
     await attachJourneyEvidence(testInfo, "J14", mode, timeline, transport);
   }

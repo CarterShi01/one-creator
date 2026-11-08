@@ -32,8 +32,8 @@ test("Provider surface reads common observations, never controls native engines"
   assert.match(source, /Provider 上报暂不可达/);
   assert.doesNotMatch(source, /assistantApi|EventSource|streamAssistantEvents|automationAction/);
 });
-test("product Panel does not relay private assistant HTTP or SSE", () => {
-  const source = read("../../panel/src/server.ts");
+test("product views layer does not relay private assistant HTTP or SSE", () => {
+  const source = read("../../workspace/src/query/views/routes.ts");
   assert.doesNotMatch(source, /relayAssistant|\/v1\/team\/ops\/assistant\//);
   assert.match(source, /\/v1\/resident\/providers/);
   assert.match(source, /\/v1\/resident\/connections/);
@@ -41,7 +41,7 @@ test("product Panel does not relay private assistant HTTP or SSE", () => {
 test("mock has an explicit separate artifact", () => {
   for (const path of ["../mock-hermes", "../vite.mock-hermes.config.ts",
     "../src/query/assistant.api.ts", "../src/mobile-next/MobileResidentChatSurface.tsx",
-    "../../panel/src/assistant.ts", "../../panel/src/speech.ts", "../../../oc_app/http_api/speech.py",
+    "../../workspace/src/query/views/assistant.ts", "../../workspace/src/query/views/speech.ts", "../../../oc_app/http_api/speech.py",
     "../../../oc_app/modules/speech"]) {
     assert.equal(existsSync(sourceUrl(path)), false, path);
   }

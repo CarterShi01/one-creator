@@ -25,8 +25,10 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: "cockpit/panel/package-lock.json"
-      - run: npm ci --prefix cockpit/panel
+          cache-dependency-path: |
+            cockpit/workspace/package-lock.json
+            cockpit/web-next/package-lock.json
+            cockpit/desktop/package-lock.json
       - run: npm ci --prefix cockpit/workspace
       - run: npm ci --prefix cockpit/web-next
       - run: npm ci --prefix cockpit/desktop
@@ -39,11 +41,10 @@ jobs:
           uv pip install PyYAML
           .venv/bin/python ops/source_manager.py prepare --id contexture
           uv sync --frozen
-      - name: Panel production image
-        # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
-        run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
-      - name: Panel compile
-        run: npm --prefix cockpit/panel run build
+      - name: Shared Workspace kernel typecheck and views-layer tests
+        run: |
+          npm --prefix cockpit/workspace run typecheck
+          npm --prefix cockpit/workspace test
       - name: Complete client typecheck, lint, and production build
         run: |
           npm --prefix cockpit/desktop run build

@@ -2,6 +2,14 @@ import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page } from "@playwright/test";
 
 export async function mockProbeApi(page: Page) {
+  await page.route("**/v1/server-info", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      schema: "oc.server-info/1", product_version: "ui-contract", api_contract: 1,
+      official_origin: "https://contextoctopus.example", public_origin: null,
+      workbench: { url: null, sso_enabled: false },
+    }),
+  }));
   await page.route("**/health/live", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ ok: true, facade: "OC App test facade" }),

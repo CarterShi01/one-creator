@@ -5,9 +5,6 @@ export type { ApiClientOptions, HealthProbe, PrincipalProbe } from "./api-client
 export { invalidateAfterReceipt, queryClient } from "./client";
 export { queryKeys } from "./keys";
 export { probeQueries } from "./probe.queries";
-export { homeApi } from "./home.api";
-export type { HomeSessionView } from "./home.api";
-export { homeQueries } from "./home.queries";
 export { spaceApi } from "./space.api";
 export { spaceQueries } from "./space.queries";
 export { todayApi } from "./today.api";

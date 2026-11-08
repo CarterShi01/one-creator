@@ -40,7 +40,7 @@ def main():
     run('test_product_separation', [sys.executable, '-m', 'unittest', 'distribution.tests.test_product_separation'])
     # Native discovery launches Docker; explicitly outside this offline gate.
     results.append({'name': 'selftest_native_install', 'status': 'SKIP: live native CLI/Docker forbidden'})
-    for name in ['contract', 'shared', 'frontend-core', 'panel', 'web-next']:
+    for name in ['contract', 'frontend-core', 'workspace', 'web-next']:
         destination = CACHE / 'cockpit' / name
         # Drop stale generated/removed sources from this disposable build cache,
         # preserving only dependency installs. Never touch any runtime Home.
@@ -54,7 +54,7 @@ def main():
         if name == 'web-next':
             old_mock = destination / 'mock-hermes'
             if old_mock.exists(): shutil.rmtree(old_mock)
-    for name in ['docs/handbook', 'website', 'cockpit/operations', 'tools']:
+    for name in ['docs/handbook', 'website', 'tools']:
         shutil.copytree(ROOT / name, CACHE / name, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('node_modules', 'dist', '__pycache__'))
     vectors = 'vendor/contexture/spec/node-catalog/canonicalization-vectors.json'
@@ -63,9 +63,9 @@ def main():
     if not vector_source.is_file():
         vector_source = ROOT.parent / 'contexture-mcp/spec/node-catalog/canonicalization-vectors.json'
     shutil.copy2(vector_source, CACHE / vectors)
-    panel = CACHE / 'cockpit/panel'
+    workspace = CACHE / 'cockpit/workspace'
     web = CACHE / 'cockpit/web-next'
-    run('panel_all', ['npm', 'test'], panel)
+    run('workspace_all', ['npm', 'test'], workspace)
     run('frontend_lint', ['npm', 'run', 'lint'], web)
     run('frontend_scripts', ['bash', '-c', 'node --test scripts/*.test.mjs'], web)
     run('frontend_migration', ['npm', 'run', 'check:migration'], web)

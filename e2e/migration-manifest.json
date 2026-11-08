@@ -8,7 +8,7 @@
       "spec": "cockpit/web-next/e2e-system/journeys/work/task-lifecycle.spec.ts",
       "invariants": [
         "real Account login through Cockpit Next",
-        "visible manual Task creation through Panel and OC App",
+        "visible manual Task creation through the OC App /v1 API",
         "Kanboard authority state matches the visible board",
         "state survives a new authenticated browser context",
         "Task DAG and Context are visible before archival",

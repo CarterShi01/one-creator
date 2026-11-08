@@ -12,12 +12,17 @@ test("J15 独立产品没有 Provider 时不伪造自动化执行权", journey({
   observeTransport(page, transport);
   try {
     await enter(page, "/?v=automation", "定时任务");
-    const response = await page.context().request.get("/api/resident/automations");
-    expect(response.ok()).toBeTruthy();
-    const snapshot = await response.json() as { providers: unknown[]; automations: unknown[]; partial: boolean };
-    expect(snapshot.providers).toEqual([]);
-    expect(snapshot.automations).toEqual([]);
-    expect(snapshot.partial).toBe(false);
+    // The automation page composes these two OC App reads in the browser.
+    const providersResponse = await page.context().request.get("/v1/resident/providers");
+    expect(providersResponse.ok()).toBeTruthy();
+    const providers = await providersResponse.json() as { providers: unknown[]; partial?: boolean };
+    expect(providers.providers).toEqual([]);
+    expect(providers.partial ?? false).toBe(false);
+    const automationsResponse = await page.context().request.get("/v1/resident/automations?limit=500");
+    expect(automationsResponse.ok()).toBeTruthy();
+    const automations = await automationsResponse.json() as { automations: unknown[]; partial?: boolean };
+    expect(automations.automations).toEqual([]);
+    expect(automations.partial ?? false).toBe(false);
     await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
     for (const name of ["立即运行", "暂停排期", "恢复排期", "删除", "保存设置"]) {
@@ -33,8 +38,9 @@ test("J15 独立产品没有 Provider 时不伪造自动化执行权", journey({
         founder_review: "是否诚实区分无上报与执行成功，不提供固定执行引擎控制入口",
       });
     }
-    expect(transport.some((entry) => entry.method === "GET" && entry.path === "/api/resident/automations" && entry.status === 200)).toBe(true);
-    expect(transport.filter((entry) => entry.method !== "GET" && entry.path.startsWith("/api/resident/"))).toEqual([]);
+    expect(transport.some((entry) => entry.method === "GET" && entry.path === "/v1/resident/providers" && entry.status === 200)).toBe(true);
+    expect(transport.some((entry) => entry.method === "GET" && entry.path === "/v1/resident/automations" && entry.status === 200)).toBe(true);
+    expect(transport.filter((entry) => entry.method !== "GET" && entry.path.startsWith("/v1/resident/"))).toEqual([]);
   } finally {
     await attachJourneyEvidence(testInfo, "J15", mode, timeline, transport);
   }

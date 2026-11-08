@@ -57,8 +57,8 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
 
       await expect(actions.getByLabel("默认执行身份").locator('option[value="system-e2e-pi"]')).toHaveCount(1);
       await actions.getByLabel("默认执行身份").selectOption("system-e2e-pi");
-      const defaulted = page.waitForResponse((response) => response.request().method() === "PUT"
-        && new URL(response.url()).pathname === "/api/projects/system-e2e/automation");
+      const defaulted = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/v1/automation/project");
       await actions.getByRole("button", { name: "预览设置默认执行身份" }).click();
       await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("设置 system-e2e 默认执行身份");
       await confirm();
@@ -76,8 +76,8 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
     await test.step("C030 独立确认开启策略，并在整页刷新后恢复", async () => {
       const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
       await expect(actions.getByRole("button", { name: "开启自动化" })).toBeEnabled();
-      const enabled = page.waitForResponse((response) => response.request().method() === "PUT"
-        && new URL(response.url()).pathname === "/api/projects/system-e2e/automation");
+      const enabled = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/v1/automation/project");
       await actions.getByRole("button", { name: "开启自动化" }).click();
       await expect(page.getByRole("alertdialog", { name: "确认运行操作" })).toContainText("开启 system-e2e 自动化");
       await confirm();
@@ -112,7 +112,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await page.getByLabel(/执行补充/).fill("保持运行，等待 Founder 验证控制权切换。");
       await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
       const created = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/projects/system-e2e/tasks");
+        && new URL(response.url()).pathname === "/v1/work/tasks");
       await page.getByRole("button", { name: "创建 Task" }).click();
       const response = await created;
       expect(response.status()).toBe(201);
@@ -149,10 +149,13 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
 
     await test.step("C032 Founder 用 CAS 接管并归还同一 Attempt", async () => {
       const taken = page.waitForResponse((response) => response.request().method() === "POST"
-        && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(new URL(response.url()).pathname));
+        && new URL(response.url()).pathname === "/v1/work/attempts/takeover");
       const refreshedExecution = page.waitForResponse(async (response) => {
+        const url = new URL(response.url());
         if (response.request().method() !== "GET"
-          || new URL(response.url()).pathname !== `/api/projects/system-e2e/tasks/${automaticTaskId}/execution`
+          || url.pathname !== "/v1/work/task-execution"
+          || url.searchParams.get("project") !== "system-e2e"
+          || url.searchParams.get("task_id") !== automaticTaskId
           || response.status() !== 200) return false;
         const payload = await response.json().catch(() => null) as {
           attempts?: { control_mode?: string; control_revision?: number }[];
@@ -160,9 +163,14 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
         return payload?.attempts?.some((attempt) => attempt.control_mode === "human_control"
           && attempt.control_revision === 3) === true;
       }, { timeout: 90_000 });
-      const refreshedContext = page.waitForResponse((response) => response.request().method() === "GET"
-        && new URL(response.url()).pathname === `/api/projects/system-e2e/tasks/${automaticTaskId}/context`
-        && response.status() === 200, { timeout: 90_000 });
+      const refreshedContext = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return response.request().method() === "GET"
+          && url.pathname === "/v1/work/context"
+          && url.searchParams.get("project") === "system-e2e"
+          && url.searchParams.get("task_id") === automaticTaskId
+          && response.status() === 200;
+      }, { timeout: 90_000 });
       await page.getByRole("button", { name: "人工接管" }).click();
       const takenResponse = await taken;
       expect(takenResponse.status()).toBe(200);
@@ -180,7 +188,7 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       await expect(page.locator(".oc-m5-execution-stats span").filter({ hasText: "Sessions" })).toContainText("1");
 
       const returned = page.waitForResponse((response) => response.request().method() === "POST"
-        && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(new URL(response.url()).pathname));
+        && new URL(response.url()).pathname === "/v1/work/attempts/return");
       await page.getByRole("button", { name: "归还自动控制" }).click();
       const returnedResponse = await returned;
       expect(returnedResponse.status()).toBe(200);
@@ -244,18 +252,18 @@ test("J04 Founder 配置一个可执行的自动化项目入口", journey({
       });
     });
 
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/runtime/runners")).toHaveLength(0);
-    expect(transport.filter((item) => item.method === "PATCH" && item.path === "/api/runtime/runners/system-e2e-pi")).toHaveLength(0);
-    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/workspace")).toHaveLength(0);
-    expect(transport.filter((item) => item.method === "PUT" && item.path === "/api/projects/system-e2e/automation" && item.status === 200)).toHaveLength(2);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/projects/system-e2e/tasks" && item.status === 201)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/automation/runners")).toHaveLength(0);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/automation/runners/update")).toHaveLength(0);
+    expect(transport.filter((item) => item.method === "POST" && item.path.startsWith("/v1/project-workspace"))).toHaveLength(0);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/automation/project" && item.status === 200)).toHaveLength(2);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/work/tasks" && item.status === 201)).toHaveLength(1);
     // One discovery read is legitimate before the automatic Session binding
     // becomes visible. Once bound, the detail must not keep polling manual
     // Session candidates and competing with execution/context reads.
     expect(transport.filter((item) => item.method === "GET" && item.status === 200
-      && item.path === `/api/projects/system-e2e/tasks/${automaticTaskId}/session-candidates`).length).toBeLessThanOrEqual(1);
-    expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/takeover$/.test(item.path) && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST" && /\/api\/attempts\/pat_[a-f0-9]{32}\/return$/.test(item.path) && item.status === 200)).toHaveLength(1);
+      && item.path === "/v1/hands/task-session-candidates").length).toBeLessThanOrEqual(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/work/attempts/takeover" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/work/attempts/return" && item.status === 200)).toHaveLength(1);
   } finally {
     await attachJourneyEvidence(testInfo, "J04", mode, timeline, transport);
   }

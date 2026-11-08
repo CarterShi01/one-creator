@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 // Opt-in local integration check. Uses an existing image only; never pulls or deploys.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const repository = resolve(root, "..");
 const scratch = resolve(root, `.test-output-nginx-${process.pid}`);
 const name = `oc-website-edge-test-${process.pid}`;
 const docker = (args) => {
@@ -64,8 +63,8 @@ http {
     ...mount(resolve(scratch, "desktop"), "/var/www/oc-cockpit-desktop/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus-staging/current"),
-    ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
-    ...mount(resolve(repository, "cockpit", "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
+    ...mount(resolve(root, "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
+    ...mount(resolve(root, "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
     ...mount(resolve(scratch, "oc-device-setup.conf"), "/etc/nginx/snippets/oc-device-setup.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.fallback.nginx.conf"), "/etc/nginx/snippets/contextoctopus-fallback.conf"),
@@ -171,13 +170,13 @@ http {
   const start = await fetch(origins[0] + "/start", { redirect: "manual" });
   assert.equal(start.status, 308);
   assert(start.headers.get("location").endsWith("/#downloads"));
-  // With no Panel in this isolated container, reaching its proxy must be a 502, not SPA success.
+  // With no identity service in this isolated container, reaching its proxy must be a 502, not SPA success.
   assert.equal((await fetch(origins[0] + "/api/native-auth/request?request=opaque-test-id")).status, 502);
   await rm(resolve(scratch, "desktop", "index.html"));
   const missingClient = await fetch(origins[0] + "/cockpit?surface=desktop");
   assert.equal(missingClient.status, 503);
   assert.match(await missingClient.text(), /desktop UI is not deployed/);
-  console.log("✓ Isolated Nginx: unified/recovery/staging native bytes and fail-closed routes; Account/native approval SPA routes; legacy redirects; Panel API proxy");
+  console.log("✓ Isolated Nginx: unified/recovery/staging native bytes and fail-closed routes; Account/native approval SPA routes; legacy redirects; identity API proxy");
 } catch (error) {
   console.error(output);
   throw error;

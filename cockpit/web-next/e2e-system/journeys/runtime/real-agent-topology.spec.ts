@@ -22,11 +22,13 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
   try {
     await test.step("C100 Full 前置必须是三台已关联且具备目标 Harness 的在线 Host", async () => {
       await enter(page, "/?v=onboarding&system=health&health_view=connections", "连接诊断");
-      let onboarding: RuntimeOnboarding | undefined;
+      // Host observations come from the Provider through OC App; the browser
+      // only adds Account admission and setup metadata on top of this read.
+      let onboarding: Omit<RuntimeOnboarding, "setup" | "machines"> | undefined;
       await expect.poll(async () => {
-        const response = await page.request.get("/api/runtime/onboarding");
+        const response = await page.request.get("/v1/hands/onboarding");
         if (!response.ok()) return false;
-        onboarding = await response.json() as RuntimeOnboarding;
+        onboarding = await response.json() as Omit<RuntimeOnboarding, "setup" | "machines">;
         return true;
       }, {
         timeout: 60_000,
@@ -98,7 +100,7 @@ test("J11 Founder 从 Cockpit Next 进入三台真实机器并获得真实模型
       await page.getByRole("link", { name: "返回运行中心", exact: true }).click();
       await expect(page.getByRole("heading", { name: "全部现场" })).toBeVisible();
       await expect.poll(async () => {
-        const response = await page.request.get("/api/runtime-center?limit=100");
+        const response = await page.request.get("/v1/runtime-center?session_limit=100");
         if (!response.ok()) return false;
         const center = await response.json() as RuntimeCenterPage;
         return receipts.every((receipt) => center.sessions.some((session) => session.ref.replace(/^omnigent-session:\/\//, "") === receipt.id

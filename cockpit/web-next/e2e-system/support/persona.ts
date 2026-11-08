@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-// The isolated Panel tunnel is allowed 120 seconds for a cold OC App read.
+// A cold OC App read in the isolated stack may take up to 120 seconds.
 // Wait beyond that boundary so the first attempt can finish and the visible
 // recovery loop can make a fresh request instead of aborting it prematurely.
 const SURFACE_READY_TIMEOUT = 150_000;
@@ -14,7 +14,7 @@ export const persona = {
 
 async function assertFounderSession(page: Page): Promise<void> {
   if (mode !== "full" || process.env.OC_E2E_REQUIRE_FOUNDER !== "1") return;
-  const response = await page.context().request.get("/api/me");
+  const response = await page.context().request.get("/v1/me");
   expect(response.ok(), "Founder session must reach the acceptance environment").toBeTruthy();
   const value = await response.json() as { authed?: boolean; principal?: { kind?: string; id?: string } | null };
   expect(value.authed, "online E2E requires an authenticated Founder").toBeTruthy();

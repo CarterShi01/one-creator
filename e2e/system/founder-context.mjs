@@ -11,7 +11,7 @@ if (!origin || !session) {
 }
 
 let url;
-try { url = new URL("/api/me", origin); }
+try { url = new URL("/v1/me", origin); }
 catch { throw new Error("the bound acceptance environment has an invalid origin"); }
 if (url.protocol !== "https:" && url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
   throw new Error("a Founder acceptance session may only be used with HTTPS");
@@ -21,7 +21,7 @@ const response = await fetch(url, {
   headers: { cookie: `oc_session=${session}`, accept: "application/json" },
   signal: AbortSignal.timeout(15_000),
 });
-if (!response.ok) throw new Error(`the Founder acceptance environment did not accept /api/me (${response.status})`);
+if (!response.ok) throw new Error(`the Founder acceptance environment did not accept /v1/me (${response.status})`);
 const body = await response.json();
 const principal = body?.principal;
 if (!body?.authed || principal?.kind !== "founder" || typeof principal.id !== "string" || !principal.id) {

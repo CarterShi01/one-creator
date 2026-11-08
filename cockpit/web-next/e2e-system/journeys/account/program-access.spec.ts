@@ -19,7 +19,7 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
       await page.getByLabel("连接名称").fill(label);
       await page.getByLabel("客户端").selectOption("codex");
       const issued = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/hands");
+        && new URL(response.url()).pathname === "/v1/account/hands");
       await page.getByRole("button", { name: "创建一次性配置" }).click();
       expect((await issued).status()).toBe(201);
       const oneTime = page.getByRole("alert").filter({ hasText: "一次性配置" });
@@ -50,7 +50,7 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
       const row = page.getByRole("row").filter({ hasText: label });
       page.once("dialog", (dialog) => void dialog.accept());
       const revoked = page.waitForResponse((response) => response.request().method() === "DELETE"
-        && new URL(response.url()).pathname === `/api/hands/${label}`);
+        && new URL(response.url()).pathname === `/v1/account/hands/${label}`);
       await row.getByRole("button", { name: "撤销" }).click();
       expect((await revoked).status()).toBe(200);
       await expect(row).toContainText("已撤销");
@@ -70,7 +70,7 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
       await expect(page.getByText("Codex", { exact: true })).toBeVisible();
       await expect(page.getByText("其他 Agent、项目和已有对话不会被接管", { exact: false })).toBeVisible();
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/device-authorizations/TEST-2345");
+        && new URL(response.url()).pathname === "/v1/account/device-authorizations/TEST-2345");
       await page.getByRole("button", { name: "允许连接" }).click();
       const response = await approved;
       expect(response.status()).toBe(200);
@@ -97,9 +97,9 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "POST", path: "/api/hands", status: 201 }),
-      expect.objectContaining({ method: "DELETE", path: `/api/hands/${label}`, status: 200 }),
-      expect.objectContaining({ method: "POST", path: "/api/device-authorizations/TEST-2345", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/account/hands", status: 201 }),
+      expect.objectContaining({ method: "DELETE", path: `/v1/account/hands/${label}`, status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/account/device-authorizations/TEST-2345", status: 200 }),
     ]));
   } finally {
     await attachJourneyEvidence(testInfo, "J09", mode, timeline, transport);

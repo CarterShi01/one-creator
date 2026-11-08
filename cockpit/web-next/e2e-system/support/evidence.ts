@@ -21,7 +21,7 @@ export function observeTransport(page: Page, entries: TransportEntry[]): void {
   page.on("response", (response) => {
     const request = response.request();
     const path = new URL(response.url()).pathname;
-    if (path.startsWith("/api/")) entries.push({ method: request.method(), path, status: response.status() });
+    if (path.startsWith("/v1/")) entries.push({ method: request.method(), path, status: response.status() });
   });
 }
 

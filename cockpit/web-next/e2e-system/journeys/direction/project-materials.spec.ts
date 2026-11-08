@@ -107,7 +107,8 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       const original = await enabled.isChecked();
       await enabled.setChecked(!original);
       const saved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/documents/policy`);
+        && new URL(response.url()).pathname === "/v1/project-documents/policy"
+        && response.request().postDataJSON()?.slug === persona.project);
       await page.getByRole("button", { name: "保存规则" }).click();
       expect((await saved).status()).toBe(200);
       await expect(page.getByRole("button", { name: "规则已保存" })).toBeDisabled();
@@ -120,20 +121,26 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       });
       await page.getByLabel("启用长期文档分类").setChecked(original);
       const restored = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/${persona.project}/documents/policy`);
+        && new URL(response.url()).pathname === "/v1/project-documents/policy"
+        && response.request().postDataJSON()?.slug === persona.project);
       await page.getByRole("button", { name: "保存规则" }).click();
       expect((await restored).status()).toBe(200);
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "GET", path: `/api/space/project/${persona.project}`, status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/api/project-intent/read", status: 200 }),
-      expect.objectContaining({ method: "GET", path: `/api/projects/${persona.project}/resources/read`, status: 200 }),
-      expect.objectContaining({ method: "GET", path: `/api/projects/${persona.project}/documents/policy`, status: 200 }),
-      expect.objectContaining({ method: "POST", path: `/api/projects/${persona.project}/documents/policy`, status: 200 }),
+      // The Project object page is composed in the browser from the Project list and its Intent graph.
+      expect.objectContaining({ method: "GET", path: "/v1/projects", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/project-intent/graph", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/project-intent/read", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/project-resources/read", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/project-documents/policy", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/project-documents/policy", status: 200 }),
     ]));
-    expect(transport.some((item) => item.method === "GET" && item.path.startsWith("/api/space/goal/"))).toBe(false);
-    expect(transport.filter((item) => item.method === "POST" && item.path.startsWith("/api/assistant/"))).toEqual([]);
+    // A Goal is a Project, never a separate top-level object read.
+    expect(transport.some((item) => item.method === "GET" && item.path.startsWith("/v1/goal"))).toBe(false);
+    // No native turn or Session start is sent on the Founder's behalf.
+    expect(transport.filter((item) => item.method === "POST" && (item.path === "/v1/runtime-session/start"
+      || item.path.startsWith("/v1/hands/task-sessions/") || item.path === "/v1/sessions"))).toEqual([]);
   } finally {
     await attachJourneyEvidence(testInfo, "J02", mode, timeline, transport);
   }

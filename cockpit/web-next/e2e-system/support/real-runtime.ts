@@ -62,7 +62,7 @@ export async function archiveRuntimeSessions(page: Page, refs: readonly string[]
     let archiveStatus = 0;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/runtime/sessions/${id}/archive`);
+        && new URL(response.url()).pathname === "/v1/runtime-session/archive");
       await dialog.getByRole("button", { name: "确认执行" }).click();
       const response = await archived;
       archiveStatus = response.status();
@@ -89,24 +89,26 @@ export async function cleanupRealAutomaticArtifacts(
   let sessions = 0;
   const taskRefs: Array<{ readonly project: string; readonly id: string }> = [];
   for (const project of projects) {
-    let response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`);
+    let response = await page.request.get(`/v1/work/tasks?project=${encodeURIComponent(project)}&limit=100`);
     for (let attempt = 1; !response.ok() && attempt < 3; attempt += 1) {
       await page.waitForTimeout(attempt * 1_000);
-      response = await page.request.get(`/api/projects/${encodeURIComponent(project)}/tasks`);
+      response = await page.request.get(`/v1/work/tasks?project=${encodeURIComponent(project)}&limit=100`);
     }
     expect(response.ok(), `cleanup must read ${project} task authority`).toBe(true);
     const body = await response.json() as { readonly tasks?: ReadonlyArray<{ id?: string; title?: string; status?: string }> };
     for (const task of body.tasks ?? []) {
       if (!task.id || task.status === "archived" || !task.title?.startsWith("Full E2E ")) continue;
-      const archived = await page.request.post(`/api/projects/${encodeURIComponent(project)}/tasks`, {
-        data: { action: "archive", task_id: task.id },
+      const archived = await page.request.post("/v1/work/tasks/archive", {
+        data: { project, task_id: task.id },
+        // Cookie-authenticated writes must prove they come from the Workspace origin.
+        headers: { origin: new URL(page.url()).origin },
       });
       expect(archived.ok(), `cleanup must archive ${project}#${task.id}`).toBe(true);
       taskRefs.push({ project, id: task.id });
       tasks += 1;
     }
   }
-  const center = await page.request.get("/api/runtime-center?limit=100");
+  const center = await page.request.get("/v1/runtime-center?session_limit=100");
   expect(center.ok(), "cleanup must read Runtime Center before paid work").toBe(true);
   const runtime = await center.json() as { readonly sessions?: ReadonlyArray<{
     readonly ref: string; readonly context?: { readonly project?: string; readonly task_id?: string };
@@ -114,8 +116,9 @@ export async function cleanupRealAutomaticArtifacts(
   for (const session of runtime.sessions ?? []) {
     const id = session.ref.replace(/^omnigent-session:\/\//, "");
     if (!taskRefs.some((task) => task.project === session.context?.project && task.id === session.context?.task_id)) continue;
-    const archived = await page.request.post(`/api/runtime/sessions/${encodeURIComponent(id)}/archive`, {
-      data: { archived: true },
+    const archived = await page.request.post("/v1/runtime-session/archive", {
+      data: { session_ref: id, archived: true },
+      headers: { origin: new URL(page.url()).origin },
     });
     expect(archived.ok(), `cleanup must archive ${id}`).toBe(true);
     sessions += 1;

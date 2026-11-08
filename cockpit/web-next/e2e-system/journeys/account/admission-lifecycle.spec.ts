@@ -28,7 +28,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       await page.getByLabel("登录邮箱").fill("e2e-partner@example.test");
       await page.getByLabel("显示名称").fill("System E2E Partner");
       const invited = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/members/invite");
+        && new URL(response.url()).pathname === "/v1/account/accounts/identity-invite");
       await page.getByRole("button", { name: "授权邮箱" }).click();
       const response = await invited;
       expect(response.status()).toBe(201);
@@ -50,7 +50,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       const automationPermission = partnerRow.getByRole("checkbox", { name: "System E2E Partner：自动执行" });
       await expect(automationPermission).toBeChecked();
       const narrowed = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/members/permissions");
+        && new URL(response.url()).pathname === "/v1/account/accounts/permissions");
       await automationPermission.click();
       expect((await narrowed).status()).toBe(200);
       await expect(automationPermission).not.toBeChecked();
@@ -68,7 +68,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       const confirmation = page.getByRole("alertdialog", { name: "确认撤销成员会话" });
       await expect(confirmation).toContainText("需要重新使用 Google 或邮箱验证码登录");
       const revoked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/members/revoke-sessions");
+        && new URL(response.url()).pathname === "/v1/account/accounts/revoke-sessions");
       await confirmation.getByRole("button", { name: "确认撤销" }).click();
       expect((await revoked).status()).toBe(200);
       await expect(page.getByText("System E2E Partner 的现有会话已撤销，需要重新登录。", { exact: true })).toBeVisible();
@@ -81,9 +81,9 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "POST", path: "/api/members/invite", status: 201 }),
-      expect.objectContaining({ method: "POST", path: "/api/members/permissions", status: 200 }),
-      expect.objectContaining({ method: "POST", path: "/api/members/revoke-sessions", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/account/accounts/identity-invite", status: 201 }),
+      expect.objectContaining({ method: "POST", path: "/v1/account/accounts/permissions", status: 200 }),
+      expect.objectContaining({ method: "POST", path: "/v1/account/accounts/revoke-sessions", status: 200 }),
     ]));
   } finally {
     await attachJourneyEvidence(testInfo, "J01", mode, timeline, transport);

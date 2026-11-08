@@ -25,7 +25,7 @@ test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事�
       await expect(page.getByText("刷新只重新读取现有收据，不会运行 doctor。", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C090", step: "health-boundaries", visible: "数据源状态与只读存储收据没有混成一个绿色状态",
-        authority: { source_route: "/api/system/status", doctor_run: false, environment: mode }, founder_review: "异常、未知与不可达是否一眼可区分",
+        authority: { source_routes: ["/v1/storage/health", "/v1/operations/catalog"], doctor_run: false, environment: mode }, founder_review: "异常、未知与不可达是否一眼可区分",
       });
     });
 
@@ -66,8 +66,10 @@ test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事�
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      expect.objectContaining({ method: "GET", path: "/api/system/status", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/api/system/role-map", status: 200 }),
+      // The system status page is composed in the browser from these two OC App reads.
+      expect.objectContaining({ method: "GET", path: "/v1/storage/health", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/operations/catalog", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/system/role-map", status: 200 }),
     ]));
   } finally {
     await attachJourneyEvidence(testInfo, "J10", mode, timeline, transport);

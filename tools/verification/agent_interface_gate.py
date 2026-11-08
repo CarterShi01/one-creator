@@ -87,7 +87,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("mcp-oauth-http", [py, "-m", "oc_app.tests.check_mcp_oauth_http"], 180),
         ("distribution-facade", [py, "-m", "oc_app.tests.check_distribution_facade"], 180),
         ("distribution-entrypoints", [py, "-m", "unittest", "oc_app.tests.test_distribution_entrypoints"], 60),
-        ("product-release-entrypoint", [py, "-m", "unittest", "tools.verification.test_release_product_entrypoint"], 60),
         ("product-topology", [py, "-m", "oc_app.tests.check_product_topology"], 180),
         ("human-single-facade", [py, "-m", "oc_app.tests.check_human_single_facade"], 300),
         ("capability-manifest", [py, "tools/distribution/compile_capability_manifest.py", "--check"], 300),

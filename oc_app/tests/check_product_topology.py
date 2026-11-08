@@ -45,15 +45,6 @@ def check() -> None:
     roster = (profiles / "__init__.py").read_text(encoding="utf-8")
     assert "OcCockpit" not in roster and ".oc_cockpit" not in roster
 
-    release = (ROOT / "tools/release-cockpit.sh").read_text(encoding="utf-8")
-    for marker in ("hermes.tar.gz", "providers/hermes", "register_provisioned",
-                   "hermes-agent", "cron-hermes", "oc-hermes-cockpit", "docker rm",
-                   "PROVIDER_HERMES_SCOPE", "founder-bootstrap"):
-        assert marker not in release, marker
-    assert "omnigent-server" in release and "oc-work-automation" in release
-    assert "source_manager.py path --id contexture" in release
-    assert 'export PYTHONPATH="$CONTEXTURE_SRC${PYTHONPATH:+:$PYTHONPATH}"' in release
-
 
 def main() -> int:
     check()

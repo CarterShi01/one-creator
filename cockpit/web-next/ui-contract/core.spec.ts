@@ -324,32 +324,16 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByText("JKLM-NPQR-STUV", { exact: true })).toBeVisible();
 });
 
-test("Next CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
-  const nextNginx = await readFile(fileURLToPath(new URL("../../operations/oc-cockpit-next-app.conf", import.meta.url)), "utf8");
+test("server Edge CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
+  const edge = await readFile(fileURLToPath(new URL("../../../deployment/personal/nginx.conf.template", import.meta.url)), "utf8");
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
-  const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
-  expect(nextNginx).toContain("frame-src https://studio.enjoyapier.cloud");
-  expect(providerNginx).toContain("frame-ancestors 'self' https://mcp.enjoyapier.cloud");
-  expect(providerNginx).toContain("return 302 https://mcp.enjoyapier.cloud/cockpit?omnigent_auth=complete");
+  expect(edge).toContain("frame-src ${OC_OMNIGENT_PUBLIC_ORIGIN}");
+  expect(edge).toContain("connect-src 'self'");
+  expect(edge).not.toContain("_oc_desktop");
+  expect(edge).not.toContain("panel:8787");
   expect(providerNginx).toContain("/__oc/workbench/c/");
   expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
   expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');
-  expect(deploy).toContain("OC_NEXT_OMNIGENT_SSO_ENABLED:-1");
-  expect(deploy).toContain('VITE_OMNIGENT_SSO_ENABLED=$OMNIGENT_SSO_ENABLED');
-});
-
-test("canonical artifacts publish atomically without a Legacy fallback", async () => {
-  const deploy = await readFile(fileURLToPath(new URL("../../deploy-web-next.sh", import.meta.url)), "utf8");
-  const installer = await readFile(fileURLToPath(new URL("../../operations/install-cockpit-next-nginx.sh", import.meta.url)), "utf8");
-  const release = await readFile(fileURLToPath(new URL("../../../tools/release-cockpit.sh", import.meta.url)), "utf8");
-  expect(deploy).toContain("OC_NEXT_ACTIVATE:-1");
-  expect(deploy).toContain("https://oc.enjoyapier.cloud");
-  expect(deploy).toContain('mv -Tf "$DST/current.next" "$DST/current"');
-  expect(deploy).not.toContain("VITE_LEGACY_ORIGIN");
-  expect(deploy).not.toContain("oc-legacy.enjoyapier.cloud");
-  expect(installer).toContain("OC_RELEASE_NGINX_SOURCE");
-  expect(release).toContain(".release-host");
-  expect(release).toContain("OC_RELEASE_NGINX_SOURCE=");
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {

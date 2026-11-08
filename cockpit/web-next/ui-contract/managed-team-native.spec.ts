@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseManagedTeamTree } from "../../contract/team-tree";
-import { buildTeamGraph } from "../src/surfaces/operations/team-graph";
+import { buildTeamGraph } from "../../workspace/src/surfaces/operations/team-graph";
 import { mockHomeApi, mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
 
 test("actual native accepted HTTP and BFF wires project and render the released generation", async ({ page }) => {

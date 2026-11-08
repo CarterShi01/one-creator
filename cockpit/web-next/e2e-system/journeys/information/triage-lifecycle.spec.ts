@@ -29,7 +29,7 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       expect(pipelineBox!.width).toBeLessThanOrEqual(primaryBox!.width + 1);
       expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(detailBox!.x + 1);
 
-      const response = await page.context().request.get("/api/information");
+      const response = await page.context().request.get("/v1/information/events?limit=100");
       expect(response.ok()).toBeTruthy();
       const payload = await response.json() as { owner: string; processor: { status: string }; events: { event_id: string; payload: { text?: string } }[] };
       expect(payload.owner).toBe("information");
@@ -62,7 +62,7 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       await page.getByRole("button", { name: new RegExp(summary) }).click();
       await expect(page.getByRole("heading", { name: summary })).toBeVisible();
       const marked = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/messages/msg_ec65b278915b2f4aa491222f/read");
+        && new URL(response.url()).pathname === "/v1/messages/msg_ec65b278915b2f4aa491222f/read");
       await page.getByRole("button", { name: "标记已读" }).click();
       expect((await marked).status()).toBe(200);
       await expect(page.getByText("READ", { exact: true })).toBeVisible();
@@ -87,10 +87,11 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       });
 
       const approved = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === `/api/projects/system-e2e/knowledge/promotions/${promotionId}/decision`);
+        && new URL(response.url()).pathname === "/v1/project-knowledge/decision");
       await page.getByRole("button", { name: "批准并沉淀" }).click();
       const response = await approved;
       expect(response.status()).toBe(200);
+      expect(response.request().postDataJSON()).toMatchObject({ promotion_id: promotionId, decision: "approve" });
       const payload = await response.json() as { promotion?: { state?: string; revision?: number; receipt?: { location?: string } } };
       expect(payload.promotion).toMatchObject({ state: "applied", revision: 2, receipt: { location: "project-resource" } });
       await expect(page.getByText("已写入长期文档，来源引用随正文保留。", { exact: true })).toBeVisible();
@@ -120,12 +121,12 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       await page.getByLabel("标题").fill("System E2E 即时记录");
       await page.getByLabel("正文").fill("Founder 在 Cockpit Next 中记录一条可追溯的真实 Notebook 正文。");
       const captured = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/api/notebook/capture");
+        && new URL(response.url()).pathname === "/v1/notebook/captures");
       await page.getByRole("button", { name: "写入 Notebook" }).click();
       const response = await captured;
       expect(response.status()).toBe(201);
-      const payload = await response.json() as { relpath?: string; ref?: string; note_kind?: string };
-      const relpath = String(payload.relpath ?? "");
+      const payload = await response.json() as { path?: string; ref?: string; note_kind?: string };
+      const relpath = String(payload.path ?? "");
       expect(payload).toMatchObject({ note_kind: "fleeting", ref: `notebook://${relpath}` });
       expect(relpath).toMatch(/^inbox\/.+-fleeting\.md$/);
       await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(relpath)}`));
@@ -163,12 +164,13 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
     });
 
     expect(transport.filter((item) => item.method === "POST"
-      && item.path === "/api/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/information/process")).toHaveLength(0);
-    expect(transport.filter((item) => item.method === "GET" && item.path === "/api/information" && item.status === 200).length).toBeGreaterThanOrEqual(2);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/api/notebook/capture" && item.status === 201)).toHaveLength(1);
+      && item.path === "/v1/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/information/process")).toHaveLength(0);
+    expect(transport.filter((item) => item.method === "GET" && item.path === "/v1/information/events" && item.status === 200).length).toBeGreaterThanOrEqual(2);
+    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/notebook/captures" && item.status === 201)).toHaveLength(1);
+    // The promotion id now travels in the request body (checked on the response wait above).
     expect(transport.filter((item) => item.method === "POST"
-      && item.path.endsWith("/knowledge/promotions/kpr_00000000000000000000000000000053/decision") && item.status === 200)).toHaveLength(1);
+      && item.path === "/v1/project-knowledge/decision" && item.status === 200)).toHaveLength(1);
   } finally {
     await attachJourneyEvidence(testInfo, "J06", mode, timeline, transport);
   }
