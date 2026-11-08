@@ -375,6 +375,35 @@ async def check_server_info_and_role_map() -> None:
     cached = await call(app, "GET", "/v1/system/role-map",
                         headers={"cookie": "oc_session=oc1.cookie", "if-none-match": etag})
     assert cached["status"] == 304 and cached["body"] == b""
+    assert first["header"]["x-oc-role-map-source"] == ["static"]
+
+    # A managed graph serves its own Runtime surface; Architecture stays static.
+    served_surface = {"id": "runtime", "title": "Runtime", "nodes": [], "edges": []}
+
+    async def graph(scope, receive, send):
+        assert scope["path"] == "/v1/graph/role-map-surface"
+        body = json.dumps({"schema": "oc.mcp-role-map-surface/1", "surface": served_surface}).encode()
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": body})
+        return True
+
+    app.handle = graph
+    served = await call(app, "GET", "/v1/system/role-map", headers={"cookie": "oc_session=oc1.cookie"})
+    merged = json.loads(served["body"])
+    assert served["header"]["x-oc-role-map-source"] == ["served"]
+    assert served["header"]["cache-control"] == ["private, no-store"]
+    assert [item["id"] for item in merged["surfaces"]] == ["runtime", "architecture"]
+    assert merged["surfaces"][0] == served_surface
+    assert merged["content_digest"] != document["content_digest"]
+
+    async def static_only(scope, receive, send):
+        await send({"type": "http.response.start", "status": 404, "headers": []})
+        await send({"type": "http.response.body", "body": b'{"error":"not_found"}'})
+        return True
+
+    app.handle = static_only
+    fallback = await call(app, "GET", "/v1/system/role-map", headers={"cookie": "oc_session=oc1.cookie"})
+    assert fallback["header"]["x-oc-role-map-source"] == ["static"]
 
 
 async def main() -> None:

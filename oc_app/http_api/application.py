@@ -79,6 +79,8 @@ class HttpApiApplication:
             self.session.handle = self.try_handle
         if self.oidc is not None:
             self.oidc.handle = self.try_handle
+        if self.server_info is not None:
+            self.server_info.handle = self.try_handle
 
     @property
     def browser_origins(self) -> tuple[str, ...]:
