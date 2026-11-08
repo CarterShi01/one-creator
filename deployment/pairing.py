@@ -176,6 +176,18 @@ def _post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:
             if response.status < 200 or response.status >= 300:
                 raise PairingError("official Home rejected the pairing request")
             raw = response.read(_MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        try:
+            raw_error = error.read(_MAX_RESPONSE_BYTES + 1)
+            document = json.loads(raw_error) if len(raw_error) <= _MAX_RESPONSE_BYTES else None
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            document = None
+        if error.code == 404 and isinstance(document, dict) \
+                and document.get("error") == "claim_not_found":
+            raise PairingError(
+                "Instance claim is expired or unavailable; start pairing again",
+            ) from error
+        raise PairingError("official Home rejected the pairing request") from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         raise PairingError("official Home is unreachable") from error
     if len(raw) > _MAX_RESPONSE_BYTES:
@@ -187,6 +199,27 @@ def _post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise PairingError("official Home response is invalid")
     return document
+
+
+def _claim_expiration(claim: dict[str, Any]) -> datetime.datetime:
+    try:
+        expires_at = datetime.datetime.fromisoformat(
+            claim["expires_at"].replace("Z", "+00:00"),
+        )
+    except (KeyError, ValueError, AttributeError) as error:
+        raise PairingError("local Instance claim expiry is invalid") from error
+    if expires_at.tzinfo is None:
+        raise PairingError("local Instance claim expiry is invalid")
+    return expires_at.astimezone(datetime.UTC)
+
+
+def _remove_expired_claim(path: Path) -> None:
+    path.unlink()
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def _registration_message(challenge: dict[str, Any], metadata: dict[str, Any]) -> bytes:
@@ -353,6 +386,7 @@ def pair_instance(
     instance_name: str,
     cockpit_url: str = "/cockpit",
     post: Post = _post_json,
+    now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
 ) -> dict[str, Any]:
     """Register a ready Instance and persist the one-time secret owner-only."""
     instance = inspect_instance(instance_root)
@@ -372,7 +406,13 @@ def pair_instance(
     if binding_path.exists() or binding_path.is_symlink():
         raise PairingError("Instance is already paired")
     if claim_path.exists() or claim_path.is_symlink():
-        raise PairingError("an Instance claim is already pending")
+        pending = _load_claim(instance_root)
+        if _claim_expiration(pending) > now().astimezone(datetime.UTC):
+            raise PairingError("an Instance claim is already pending")
+        # The claim secret has no authority after the bounded Home expiry. Drop
+        # it durably so retrying the ordinary pairing command creates a fresh
+        # claim instead of trapping a first-time user behind manual file edits.
+        _remove_expired_claim(claim_path)
     identity = ensure_instance_identity(instance_root)
     challenge = post(urljoin(origin, "/api/instances/registration-challenges"), {
         "instance_id": identity["instance_id"],
@@ -540,7 +580,10 @@ def claim_status(
     claim = _load_claim(instance_root)
     if claim["instance_id"] != instance["instance_id"]:
         raise PairingError("local claim belongs to another Instance")
-    requested_at = now().astimezone(datetime.UTC).isoformat().replace("+00:00", "Z")
+    instant = now().astimezone(datetime.UTC)
+    if _claim_expiration(claim) <= instant:
+        raise PairingError("Instance claim has expired; start pairing again")
+    requested_at = instant.isoformat().replace("+00:00", "Z")
     nonce = _base64url(secrets.token_bytes(18))
     secret_digest = hashlib.sha256(claim["claim_secret"].encode()).hexdigest()
     proof = _base64url(_key(instance_root).sign(_exchange_message(
@@ -583,12 +626,7 @@ def claim_status(
     binding_path = instance_root / "config" / BINDING_FILE
     _write_private_json(binding_path, binding)
     claim_path = instance_root / "config" / CLAIM_FILE
-    claim_path.unlink()
-    directory = os.open(claim_path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    _remove_expired_claim(claim_path)
     persisted = _binding_result(instance_root)
     if persisted is None:
         raise PairingError("official binding was not persisted")

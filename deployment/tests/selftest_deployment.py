@@ -923,6 +923,35 @@ def main() -> int:
         claim_review = pairing_review(instance_root)
         assert claim_review["claim_url"] == "https://oc.example.com/console#claim=ABCD-EFGH"
         assert "claim_secret" not in claim_review
+        try:
+            pair_instance(
+                instance_root,
+                "https://oc.example.com",
+                pairing_status,
+                instance_name="My private brain",
+                cockpit_url="https://brain.example.com/cockpit",
+                post=pairing_post,
+                now=lambda: datetime.datetime(
+                    2026, 10, 29, 10, 14, tzinfo=datetime.UTC,
+                ),
+            )
+        except PairingError as error:
+            assert str(error) == "an Instance claim is already pending"
+        else:
+            raise AssertionError("live Instance claim was replaced")
+        renewed_pair = pair_instance(
+            instance_root,
+            "https://oc.example.com",
+            pairing_status,
+            instance_name="My private brain",
+            cockpit_url="https://brain.example.com/cockpit",
+            post=pairing_post,
+            now=lambda: datetime.datetime(
+                2026, 10, 29, 10, 16, tzinfo=datetime.UTC,
+            ),
+        )
+        assert renewed_pair["state"] == "waiting_for_owner"
+        assert renewed_pair["human_code"] == "ABCD-EFGH"
         setup_plan = first_boot_plan(instance_root)
         assert setup_plan["schema"] == FIRST_BOOT_PLAN_SCHEMA
         assert setup_plan["local_password_created"] is False
@@ -1041,6 +1070,20 @@ def main() -> int:
             assert str(error) == "Instance claim was not accepted before the timeout"
         else:
             raise AssertionError("first boot waited without a bounded claim timeout")
+        try:
+            claim_status(
+                instance_root,
+                post=lambda *args: (_ for _ in ()).throw(
+                    AssertionError("expired local claim reached Home"),
+                ),
+                now=lambda: datetime.datetime(
+                    2026, 10, 29, 10, 16, tzinfo=datetime.UTC,
+                ),
+            )
+        except PairingError as error:
+            assert str(error) == "Instance claim has expired; start pairing again"
+        else:
+            raise AssertionError("expired local claim was polled")
         pending_pair = claim_status(
             instance_root,
             post=pairing_post,
