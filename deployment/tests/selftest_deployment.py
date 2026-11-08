@@ -1816,6 +1816,45 @@ def main() -> int:
                 if check["id"] == "personal-release"
             )
             assert unsigned_release_check["observed"] == "signature-invalid"
+
+            with mock.patch(
+                "deployment.doctor._memory_bytes", return_value=7 * 1024 ** 3,
+            ):
+                minimum_memory = run_doctor(
+                    local,
+                    runner=runner,
+                    port_checker=lambda host, port: True,
+                    release_available=True,
+                )
+            minimum_memory_check = next(
+                check for check in minimum_memory["checks"]
+                if check["id"] == "memory"
+            )
+            assert minimum_memory_check["status"] == "warn"
+            assert minimum_memory_check["expected"] == {
+                "minimum": 7,
+                "recommended": 16,
+                "unit": "GiB",
+            }
+            assert "memory" not in minimum_memory["failures"]
+
+            with mock.patch(
+                "deployment.doctor._memory_bytes",
+                return_value=int(6.99 * 1024 ** 3),
+            ):
+                below_minimum_memory = run_doctor(
+                    local,
+                    runner=runner,
+                    port_checker=lambda host, port: True,
+                    release_available=True,
+                )
+            below_minimum_memory_check = next(
+                check for check in below_minimum_memory["checks"]
+                if check["id"] == "memory"
+            )
+            assert below_minimum_memory_check["status"] == "fail"
+            assert "memory" in below_minimum_memory["failures"]
+
             install = plan_install(local, healthy, release_v1, signature_verified=True)
             assert install["allowed"] is True
             assert "persist-canonical-private-config" in install["steps"]
