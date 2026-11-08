@@ -2,6 +2,7 @@
 # repository-owned application modules declared by their Dockerfiles.
 .git
 .venv
+/.gen
 node_modules
 **/node_modules
 **/*.tsbuildinfo
@@ -38,7 +39,6 @@ external/inference
 **/tests
 **/test_*.py
 e2e/report
-.gen/*.tmp
 *.log
 cockpit/desktop/dist
 cockpit/desktop/output
