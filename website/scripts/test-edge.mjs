@@ -145,11 +145,12 @@ http {
   assert.equal((await fetch(stagingOrigin + "/contextoctopus/site.webmanifest")).status, 200);
   assert.equal((await fetch(stagingOrigin + "/account")).status, 404);
   assert.deepEqual(await (await fetch(stagingOrigin + "/api/me")).json(), { authed: false });
-  for (const route of ["/account?advanced=server", "/desktop-auth?request=opaque-test-id"]) {
-    const response = await fetch(origins[0] + route);
-    assert.equal(response.status, 200);
-    assert.match(await response.text(), /Application route fixture/);
-  }
+  const account = await fetch(origins[0] + "/account?advanced=server");
+  assert.equal(account.status, 200);
+  assert.match(await account.text(), /<title>Account · ContextOctopus<\/title>/);
+  const retired = await fetch(origins[0] + "/desktop-auth?request=opaque-test-id", { redirect: "manual" });
+  assert.equal(retired.status, 308);
+  assert(retired.headers.get("location").endsWith("/account"));
   for (const origin of origins) {
     const desktop = await fetch(origin + "/cockpit?surface=desktop");
     assert.equal(desktop.status, 200);

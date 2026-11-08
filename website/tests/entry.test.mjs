@@ -108,8 +108,8 @@ test("public and recovery edge configs serve only the exact immutable native fil
     }
   }
   const unified = await readFile(new URL("../operations/contextoctopus.unified.nginx.conf", import.meta.url), "utf8");
-  assert.match(unified, /location = \/account \{\s*rewrite \^ \/index\.html last;/);
-  assert.match(unified, /location = \/desktop-auth \{\s*rewrite \^ \/index\.html last;/);
+  assert.match(unified, /location = \/account \{\s*alias \/var\/www\/contextoctopus\/current\/account\.html;/);
+  assert.match(unified, /location = \/desktop-auth \{\s*return 308 \/account;/);
   assert.match(unified, /return 308 \/account\$is_args\$args;/);
   assert.match(unified, /return 308 "\/#downloads";/);
 });

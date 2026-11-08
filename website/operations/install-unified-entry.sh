@@ -111,14 +111,14 @@ trap rollback_on_smoke_failure ERR
 
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)"
-native_auth="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/desktop-auth)"
+retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
 
 grep -Fq 'Keep the work.' <<<"$homepage"
-grep -Fq 'name="oc-build-revision"' <<<"$app"
-grep -Fq 'name="oc-build-revision"' <<<"$native_auth"
+grep -Fq '<title>Account · ContextOctopus</title>' <<<"$app"
+[[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]]
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
 ROLLBACK_REQUIRED=0
 trap - ERR
-printf 'unified entry smoke passed: public downloads + /account + /desktop-auth\n'
+printf 'unified entry smoke passed: public downloads + /account + retired /desktop-auth\n'

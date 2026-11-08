@@ -103,7 +103,8 @@ assert(nginx.includes("location = /app {"), "unified edge does not retire the le
 assert(nginx.includes("return 308 /account$is_args$args;"), "legacy application route does not preserve query state into Account");
 assert(nginx.includes("location = /start {"), "unified edge does not own the legacy get-started route");
 assert(nginx.includes('return 308 "/#downloads";'), "legacy get-started route does not enter public download guidance");
-assert(nginx.includes("location = /account {") && nginx.includes("location = /desktop-auth {"), "public edge does not route account/native approval to the application");
+assert(nginx.includes("location = /account {") && nginx.includes("alias /var/www/contextoctopus/current/account.html;"), "public edge does not serve the official Account page");
+assert(nginx.includes("location = /desktop-auth {\n    return 308 /account;"), "retired native sign-in does not hand off to Account");
 assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass http://127.0.0.1:18787;"), "native-auth API no longer reaches the isolated official identity service");
 assert(!appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "Official Home still collides with the private OC Edge port");
 assert(!nginx.includes("location /api/native-auth/"), "website overrides the official identity API authority");
@@ -125,7 +126,7 @@ assert(canonicalNginx.includes("include /etc/nginx/snippets/oc-cockpit-next-app.
 assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unified.conf;"), "canonical host does not include the public entry");
 assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the website/Cockpit asset collision");
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
-assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("https://contextoctopus.com/desktop-auth"), "canonical bootstrap does not smoke Account and native sign-in");
+assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("308 https://contextoctopus.com/account"), "canonical bootstrap does not smoke Account and the retired native sign-in redirect");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
 assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), `service worker and unified edge disagree on application-root query keys: ${edgeQueryKeys.filter((key) => !serviceWorker.includes(`"${key}"`)).join(", ")}`);

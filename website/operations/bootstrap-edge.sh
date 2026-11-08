@@ -90,9 +90,9 @@ curl --fail --silent --show-error --location --max-time 20 https://www.contextoc
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/start >/dev/null
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/privacy.html >/dev/null
 app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/account)"
-native_auth="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/desktop-auth)"
+retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://contextoctopus.com/desktop-auth)"
 deep_link="$(curl --fail --silent --show-error --max-time 20 'https://contextoctopus.com/?v=map&kind=projects')"
-grep -Fq 'name="oc-build-revision"' <<<"$app"
-grep -Fq 'name="oc-build-revision"' <<<"$native_auth"
+grep -Fq '<title>Account · ContextOctopus</title>' <<<"$app"
+[[ "$retired_native_auth" == "308 https://contextoctopus.com/account" ]]
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
 printf 'edge smoke passed: https://contextoctopus.com/\n'
