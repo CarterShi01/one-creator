@@ -2119,12 +2119,12 @@ def main() -> int:
             personal_model["services"]["edge"]["volumes"] = [{
                 "type": "tmpfs",
                 "target": "/tmp",
-                "tmpfs": {"size": 16 * 1024 * 1024, "mode": 0o1777},
+                "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
             }]
             personal_model["services"]["panel"]["volumes"] = [{
                 "type": "tmpfs",
                 "target": "/tmp",
-                "tmpfs": {"size": 16 * 1024 * 1024, "mode": 0o1777},
+                "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
             }]
             unsafe_tmpfs = json.loads(json.dumps(personal_model))
             unsafe_tmpfs["services"]["edge"]["volumes"][0]["target"] = "/etc"
@@ -2134,6 +2134,16 @@ def main() -> int:
                 assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
             else:
                 raise AssertionError("unbounded Compose tmpfs target was accepted")
+            unsafe_tmpfs_size = json.loads(json.dumps(personal_model))
+            unsafe_tmpfs_size["services"]["edge"]["volumes"][0]["tmpfs"]["size"] = "16777216x"
+            try:
+                validate_compose_model(
+                    unsafe_tmpfs_size, personal_release, personal_placement,
+                )
+            except InstallError as error:
+                assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
+            else:
+                raise AssertionError("non-decimal Compose tmpfs size was accepted")
             personal_calls = []
 
             def provision_fixture_account(instance_root: Path, marker: str) -> None:
@@ -2267,6 +2277,26 @@ def main() -> int:
             retry_secrets = load_personal_secrets(retry_placement.instance_root)
             assert any(command[-1:] == ("down",) for command, _ in retry_calls)
             assert not (retry_placement.instance_root / "releases/current").exists()
+            retry_doctor_report = run_doctor(
+                retry_placement,
+                runner=runner,
+                port_checker=lambda host, port: True,
+                release_available=True,
+            )
+            assert retry_doctor_report["host_ready"] is True
+            retry_ownership = next(
+                check for check in retry_doctor_report["checks"]
+                if check["id"] == "instance-root-ownership"
+            )
+            assert retry_ownership["status"] == "warn"
+            assert retry_ownership["observed"] == "resumable-owned-install"
+            retry_identity = contextoctopus._install_attempt_identity(
+                retry_placement.instance_root,
+                "local",
+                proposed_instance_id="1" * 32,
+                proposed_installed_at="2026-10-30T00:00:00Z",
+            )
+            assert retry_identity == ("f" * 32, "2026-10-29T11:45:00Z")
             retried = execute_install(
                 retry_placement,
                 retry_doctor,
