@@ -139,23 +139,29 @@ ContextOctopus 的三个用户入口与 ChatGPT 官网 / Codex 客户端 / Codex
 
 ### 7.1 顶层目录
 
+落地级结构与迁移映射见 [前端改造详细设计](contextoctopus-frontend-restructure-design.md) 第 2 节。
+
 ```text
 official/              官网（团队运营 · 不随产品发布）
-  site/                官网前端：介绍 · 定价 · 下载 · 登录 · 账户 · 付费 · 我的 OC
-  identity/            官方后台：账号/OIDC · 支付 · 套餐授权签发 · 客户端更新源
+  site/                官网前端：介绍 · 下载 · 隐私（静态页）+ 账户区 account.html（React）
+  identity/            官方后台：账号/WorkOS · 支付 · 认领/激活 · 身份交接签发
 
 frontend/              产品前端（用户看到的一切界面）
-  client/              客户端：Electron 原生层 + 完整版界面 → Win/Mac 安装包
+  shared/              客户端与网页共用：workspace（业务界面内核 + API/视图层）· contract · routing
+  client/              客户端 → Win/Mac 安装包（完整版）
+    main/              主进程：窗口 · app 协议 · API 代理 · 设备登录 · 连接管理 · 本机服务端
+    preload.cjs        唯一受控桥
+    app/               界面：入口 · 客户端外壳 · 连接与本机服务端页面（业务界面来自 shared）
+    resources/         图标 · NSIS 脚本
   web/                 网页版 + 手机 PWA（打折版）→ 打进服务端镜像
-  shared/              客户端与网页共用：业务界面内核 · API 合同 · 路由 · 设计系统
 
-server/                服务端（主机上运行的后台；全部私有数据）
-                       原 oc_app 与 Panel；Panel 先迁入，后续合并进 OC App 的 HTTP 层
+oc_app/ 等             服务端（主机上运行的后台；全部私有数据）。Panel 并入 OC App，`/v1` 是唯一人机 API
 
 deployment/            打包与部署
-                       Nginx 入口配置 · 服务端镜像与 compose · install.sh
-                       · 服务端安装/启停/升级/备份工具（客户端设为主与 install.sh 共用）
-                       · 官网部署 · release host · 安装包签名与更新源
+  server/              服务端 release：Nginx 配置 · 镜像 · compose · install.sh
+  control/             本机服务端管理门面（客户端设为主与 install.sh 共用）
+  client/              客户端发布与取证工具
+  official/            官网与官方后台部署 · release host
 ```
 
 ### 7.2 退出的历史名词
