@@ -289,6 +289,30 @@ health mocks:
 The base content adapter is the local filesystem implementation. Neither
 OpenViking nor a vector/model/embedding credential is required for first boot.
 
+## Native desktop acceptance boundary
+
+A 2026-11-09 recheck confirmed that the missing Windows/macOS acceptance is an
+execution-authority and native-lab boundary, not a failing product test being
+hidden as success:
+
+- the latest Windows, macOS, Linux, and Web GitHub-hosted jobs were rejected
+  before a runner was allocated (`runner_id=0`, no executed steps); the GitHub
+  check annotation reports failed account payments or an insufficient Actions
+  spending limit;
+- repository Actions secrets contain only the restricted website publication
+  bridge credentials. The required Windows signing certificate/password, macOS
+  signing certificate/password, Apple ID app-specific password, and Apple Team
+  ID are not configured; and
+- the available Windows real-machine control endpoint was unreachable at the
+  transport layer during the recheck, while no eligible macOS x64/arm64 lab was
+  available as a substitute.
+
+Therefore no unsigned package, source build, browser-only check, or Linux-side
+simulation is being promoted as native acceptance. The already-passed local
+desktop contract tests remain useful engineering evidence, but the public
+catalog correctly keeps Windows and macOS unavailable until the signed bytes
+and real native journeys pass the existing release gates.
+
 ## Retirement and host hygiene
 
 The following exact historical product-owned runtime was removed after route
@@ -337,8 +361,8 @@ images or volumes. Root filesystem use fell to 83%, leaving approximately
 | First Owner browser confirmation | fresh claim and owner action required; prior claim expired |
 | One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
 | Hermes and historical OC runtime retirement | passed |
-| Windows x64 signed native acquisition/connect journey | not accepted; signed native artifact and eligible lab run absent |
-| macOS x64/arm64 notarized acquisition/connect journeys | not accepted; notarized artifacts and eligible lab runs absent |
+| Windows x64 signed native acquisition/connect journey | not accepted; signing authority absent, hosted runner blocked by billing, and real-machine control endpoint unavailable |
+| macOS x64/arm64 notarized acquisition/connect journeys | not accepted; signing/notarization authority and eligible native labs absent; hosted runner blocked by billing |
 
 ## Next authorized actions
 
