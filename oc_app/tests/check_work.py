@@ -1,4 +1,4 @@
-"""Contract checks for the Kanboard-authoritative Work vertical slice."""
+"""Contract checks for the Work vertical slice over any WorkStore adapter."""
 
 from __future__ import annotations
 
@@ -114,8 +114,9 @@ class MemoryStore:
         return deepcopy(self.rows[project][task_id].get("_comments", []))
 
 
-def check() -> None:
-    store = MemoryStore()
+def check(store=None) -> None:
+    """Run the Work contract against *store* (in-memory by default)."""
+    store = MemoryStore() if store is None else store
     app = WorkApplication(
         store, actor=lambda: WorkActor("alice", founder=True, allowed_projects=("demo",)),
         project_lookup=lambda slug: {"slug": slug},
@@ -218,7 +219,7 @@ def check() -> None:
         assert "evidence check" in str(error)
     else:
         raise AssertionError("a user bypassed automatic completion evidence")
-    store.rows["demo"][second_id]["status"] = "done"
+    store.move_task("demo", second_id, status="done", expected_revision=None)
 
     graph = app.task_graph("demo")
     assert graph["links"] == [{"parent": first_id, "child": second_id}]

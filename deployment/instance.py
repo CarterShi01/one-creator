@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
@@ -13,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from deployment import portable
 from deployment.model import TARGETS
 from deployment.release import Release, load_release
 from deployment.signature import SIGNATURE_FILE
@@ -24,6 +24,10 @@ DIRECTORIES = ("config", "data", "releases", "backups", "state")
 _INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
 _RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
 _RECEIPT_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,95}\.json")
+#: An app-bundled (native) Instance has no staged release slots: its runtime
+#: version is the installed application's version, recorded here.
+NATIVE_RUNTIME_FILE = "native-runtime.json"
+NATIVE_RUNTIME_SCHEMA = "contextoctopus.native-runtime/1"
 
 
 class InstanceError(RuntimeError):
@@ -38,32 +42,23 @@ def maintenance_lock(root: Path) -> Iterator[None]:
     _real_private_directory(state)
     _load_marker(state / "instance.json")
     path = state / "maintenance.lock"
-    flags = os.O_RDWR | os.O_CREAT
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
     try:
-        descriptor = os.open(path, flags, 0o600)
+        descriptor = os.open(path, portable.no_follow(os.O_RDWR | os.O_CREAT), 0o600)
     except OSError as error:
         raise InstanceError("maintenance lock cannot be opened") from error
     try:
         info = os.fstat(descriptor)
-        _require(
-            stat.S_ISREG(info.st_mode)
-            and info.st_uid == os.geteuid()
-            and info.st_nlink == 1
-            and stat.S_IMODE(info.st_mode) == 0o600,
-            "maintenance lock ownership or mode is invalid",
-        )
+        _require(portable.private_file(info), "maintenance lock ownership or mode is invalid")
         try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
+            portable.try_lock(descriptor)
+        except portable.LockBusy as error:
             raise InstanceError("another lifecycle operation is active") from error
-        yield
-    finally:
         try:
-            fcntl.flock(descriptor, fcntl.LOCK_UN)
+            yield
         finally:
-            os.close(descriptor)
+            portable.unlock(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def _require(condition: bool, message: str) -> None:
@@ -77,8 +72,8 @@ def _real_private_directory(path: Path) -> None:
     except OSError as error:
         raise InstanceError("instance directory is missing") from error
     _require(stat.S_ISDIR(info.st_mode), "instance path must be a real directory")
-    _require(info.st_uid == os.geteuid(), "instance path must be owned by the current user")
-    _require(stat.S_IMODE(info.st_mode) == 0o700, "instance path mode must be 0700")
+    _require(portable.owned_directory(info), "instance path must be owned by the current user")
+    _require(portable.private_directory(info), "instance path mode must be 0700")
 
 
 def _safe_parent_directory(path: Path) -> None:
@@ -87,15 +82,13 @@ def _safe_parent_directory(path: Path) -> None:
     except OSError as error:
         raise InstanceError("instance parent is missing") from error
     _require(stat.S_ISDIR(info.st_mode), "instance parent must be a real directory")
-    _require(info.st_uid == os.geteuid(), "instance parent must be owned by the current user")
-    _require(not stat.S_IMODE(info.st_mode) & 0o022, "instance parent must not be group/world writable")
+    _require(portable.owned_directory(info), "instance parent must be owned by the current user")
+    _require(portable.safe_parent(info), "instance parent must not be group/world writable")
 
 
 def _write_exclusive_json(path: Path, document: dict[str, Any]) -> None:
     payload = (json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = portable.no_follow(os.O_WRONLY | os.O_CREAT | os.O_EXCL)
     try:
         descriptor = os.open(path, flags, 0o600)
     except OSError as error:
@@ -107,19 +100,13 @@ def _write_exclusive_json(path: Path, document: dict[str, Any]) -> None:
             os.fsync(stream.fileno())
     finally:
         os.close(descriptor)
-    os.chmod(path, 0o600, follow_symlinks=False)
+    portable.restrict(path, 0o600)
 
 
 def _load_marker(path: Path) -> dict[str, Any]:
     try:
         info = path.lstat()
-        _require(
-            stat.S_ISREG(info.st_mode)
-            and info.st_uid == os.geteuid()
-            and info.st_nlink == 1
-            and stat.S_IMODE(info.st_mode) == 0o600,
-            "invalid instance marker ownership or mode",
-        )
+        _require(portable.private_file(info), "invalid instance marker ownership or mode")
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise InstanceError("instance marker is unreadable") from error
@@ -198,14 +185,8 @@ def initialize_instance(
         "created_at": created_at,
     }
     _write_exclusive_json(marker, document)
-    state_descriptor = os.open(root / "state", os.O_RDONLY | os.O_DIRECTORY)
-    root_descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(state_descriptor)
-        os.fsync(root_descriptor)
-    finally:
-        os.close(state_descriptor)
-        os.close(root_descriptor)
+    portable.fsync_directory(root / "state")
+    portable.fsync_directory(root)
     return {**document, "reconciled": False}
 
 
@@ -299,12 +280,58 @@ def inspect_instance(root: Path) -> dict[str, Any]:
     _real_private_directory(releases)
     current = _release_pointer(releases, "current")
     previous = _release_pointer(releases, "previous")
+    native = native_runtime_version(root)
+    if native is not None:
+        _require(current is None and previous is None,
+                 "a native Instance cannot also carry staged releases")
+        current = native
     return {
         **marker,
         "root": str(root),
         "current_release_id": current,
         "previous_release_id": previous,
+        "native": native is not None,
     }
+
+
+def native_runtime_version(root: Path) -> str | None:
+    """Return the app-bundled runtime version of a native Instance, if any."""
+    path = root / "state" / NATIVE_RUNTIME_FILE
+    if not path.exists() and not path.is_symlink():
+        return None
+    try:
+        info = path.lstat()
+        _require(portable.private_file(info), "native runtime marker ownership or mode is invalid")
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise InstanceError("native runtime marker is unreadable") from error
+    _require(
+        isinstance(document, dict)
+        and set(document) == {"schema", "release_id"}
+        and document.get("schema") == NATIVE_RUNTIME_SCHEMA
+        and isinstance(document.get("release_id"), str)
+        and bool(_RELEASE_ID.fullmatch(document["release_id"])),
+        "invalid native runtime marker",
+    )
+    return document["release_id"]
+
+
+def record_native_runtime(root: Path, release_id: str) -> None:
+    """Atomically record the installed application's runtime version."""
+    _require(bool(_RELEASE_ID.fullmatch(release_id)), "invalid native release ID")
+    _real_private_directory(root)
+    _load_marker(root / "state" / "instance.json")
+    path = root / "state" / NATIVE_RUNTIME_FILE
+    if native_runtime_version(root) == release_id:
+        return
+    temporary = path.parent / f".{path.name}.{os.urandom(8).hex()}"
+    _write_exclusive_json(temporary, {"schema": NATIVE_RUNTIME_SCHEMA, "release_id": release_id})
+    try:
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    portable.fsync_directory(path.parent)
 
 
 def stage_release(root: Path, release: Release, *, apply: bool = False) -> Path:
@@ -381,21 +408,11 @@ def write_receipt(
             existing = target.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
             raise InstanceError("existing receipt is unreadable") from error
-        _require(
-            stat.S_ISREG(info.st_mode)
-            and info.st_uid == os.geteuid()
-            and info.st_nlink == 1
-            and stat.S_IMODE(info.st_mode) == 0o600,
-            "existing receipt ownership or mode is invalid",
-        )
+        _require(portable.private_file(info), "existing receipt ownership or mode is invalid")
         _require(existing == expected, "existing receipt conflicts with requested evidence")
         return target
     _write_exclusive_json(target, document)
-    descriptor = os.open(receipts, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    portable.fsync_directory(receipts)
     return target
 
 

@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from deployment import portable
 from deployment.handoff import validated_endpoint
 from deployment.instance import inspect_instance, write_receipt
 from deployment.owner import execute_owner_identity
@@ -37,20 +38,12 @@ def _load_completion(instance_root: Path) -> dict[str, Any] | None:
     path = instance_root / "state" / "receipts" / FIRST_BOOT_COMPLETION_FILE
     if not path.exists() and not path.is_symlink():
         return None
-    flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = portable.no_follow(os.O_RDONLY)
     try:
         descriptor = os.open(path, flags)
         with os.fdopen(descriptor, "rb") as stream:
             info = os.fstat(stream.fileno())
-            if not (
-                stat.S_ISREG(info.st_mode)
-                and info.st_uid == os.geteuid()
-                and info.st_nlink == 1
-                and stat.S_IMODE(info.st_mode) == 0o600
-                and info.st_size <= 32 * 1024
-            ):
+            if not (portable.private_file(info) and info.st_size <= 32 * 1024):
                 raise FirstBootError("first boot completion receipt is invalid")
             document = json.loads(stream.read(32 * 1024 + 1))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -151,7 +144,7 @@ def complete_first_boot(
     endpoint: str,
     status: dict[str, Any],
     *,
-    docker: Path,
+    docker: Path | None = None,
     timeout_seconds: int = 900,
     open_browser: OpenBrowser = webbrowser.open,
     clock: Clock = time.monotonic,
@@ -168,7 +161,9 @@ def complete_first_boot(
         raise FirstBootError("first boot completion requires apply")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 3600:
         raise FirstBootError("claim timeout must be between 1 and 3600 seconds")
-    if not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK):
+    if docker is not None and (
+        not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK)
+    ):
         raise FirstBootError("docker path must be an absolute executable file")
     instance = inspect_instance(instance_root)
     endpoint = validated_endpoint(endpoint, instance["target"])
@@ -220,9 +215,11 @@ def complete_first_boot(
         "user_id": owner["id"],
         "email": owner["email"],
         "display_name": owner["display_name"],
-        "docker": docker,
         "apply": True,
     }
+    if docker is not None:
+        # The container executor needs Docker; a native executor does not.
+        owner_arguments["docker"] = docker
     if owner_runner is not None:
         owner_arguments["runner"] = owner_runner
     provisioned = owner_executor(instance_root, endpoint, status, **owner_arguments)

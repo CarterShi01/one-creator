@@ -7,6 +7,7 @@ from dataclasses import replace
 from contexture.server import ContextureOptions, compile_application
 
 from oc_app.hosts.service.application import ServiceHost, transport_security
+from oc_app.hosts.service.web import WebEdge
 from oc_app.http_api import build_http_api
 from oc_app.platform.http import BearerAuthenticator
 from storage import content_store_from_env
@@ -84,6 +85,7 @@ def build_service_host(
         authenticate=authenticate,
         security=transport_security(options, mcp_surface.transport),
         browser_origins=browser_origins,
+        web=WebEdge.from_environment(),
     )
 
 

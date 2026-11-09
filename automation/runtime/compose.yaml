@@ -82,6 +82,7 @@ services:
       - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
       - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient principal required}
       - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
+      - OC_WORK_STORE=kanboard
       - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
       - OC_HANDS_PROVIDER=omnigent
       - OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000

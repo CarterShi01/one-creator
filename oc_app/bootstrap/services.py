@@ -40,7 +40,7 @@ from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
 from ..modules.authorization.application import AuthorizationService
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
-from ..modules.work.adapters import KanboardWorkStore, ObjectDbPlanReceiptRepository
+from ..modules.work.adapters import ObjectDbPlanReceiptRepository, work_store
 from ..modules.work.application import WorkActor, WorkApplication
 from ..modules.team.adapters import (
     ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
@@ -330,7 +330,7 @@ class ApplicationServices:
         )
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
-            KanboardWorkStore(),
+            work_store(self.relational),
             actor=lambda: WorkActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,

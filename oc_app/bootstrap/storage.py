@@ -42,7 +42,15 @@ def registered_schemas():
         project_tree_schema_contribution(), *team[1:], *resident_schemas(),
         *identity_schema_contributions(), *passwordless_schema_contributions(),
         *reconciliation_schemas(), *oauth_schema_contributions(),
+        work_tasks_schema_contribution(),
     )
+
+
+def work_tasks_schema_contribution():
+    """The Object DB Work authority (native replacement of Kanboard)."""
+    from storage.api import Migration
+    from oc_app.modules.work.adapters.objectdb_store import WORK_TASKS_SCHEMA_SQL
+    return Migration("work.tasks.v1", "work.tasks", 1, WORK_TASKS_SCHEMA_SQL, (), baseline=False)
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

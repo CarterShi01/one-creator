@@ -57,6 +57,7 @@ services:
     - PREFECT_API_URL=http://oc-prefect:4200/api
     - PREFECT_HOME=/tmp/prefect-client
     - KANBOARD_URL=http://oc-kanboard/jsonrpc.php
+    - OC_WORK_STORE=kanboard
     - KANBOARD_API_TOKEN=${OC_KANBOARD_API_TOKEN:?Kanboard API token required}
     - OC_HANDS_PROVIDER=omnigent
     - OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000

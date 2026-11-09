@@ -485,6 +485,7 @@ class PersonalRestoreCandidate:
             "OC_OPENVIKING_COORDINATION_DIR": "/var/lib/contextoctopus/storage/providers/openviking/coordination",
             "OC_MESSAGE_RECIPIENT_REF": user.get("OC_MESSAGE_RECIPIENT_REF", "principal://owner"),
             "KANBOARD_URL": "http://kanboard/jsonrpc.php",
+            "OC_WORK_STORE": "kanboard",
             "KANBOARD_API_TOKEN": generated["OC_KANBOARD_API_TOKEN"],
             "OC_ACCOUNT_SESSION_SECRET": generated["OC_ACCOUNT_SESSION_SECRET"],
             "OC_IDENTITY_ASSERTION_SECRET": generated["OC_IDENTITY_ASSERTION_SECRET"],

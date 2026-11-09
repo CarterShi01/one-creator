@@ -20,6 +20,7 @@ from urllib.parse import urljoin, urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
+from deployment import portable
 from deployment.instance import inspect_instance
 from deployment.status import STATUS_SCHEMA
 
@@ -70,25 +71,17 @@ def _private_file(path: Path) -> None:
         info = path.lstat()
     except OSError as error:
         raise PairingError("private pairing state is unavailable") from error
-    if not (
-        stat.S_ISREG(info.st_mode)
-        and info.st_uid == os.geteuid()
-        and info.st_nlink == 1
-        and stat.S_IMODE(info.st_mode) == 0o600
-    ):
+    if not portable.private_file(info):
         raise PairingError("private pairing state ownership or mode is invalid")
 
 
 def _write_private(path: Path, payload: bytes, *, replace: bool = False) -> None:
     if not path.parent.is_dir() or path.parent.is_symlink():
         raise PairingError("Instance config directory is unavailable")
-    parent = path.parent.lstat()
-    if parent.st_uid != os.geteuid() or stat.S_IMODE(parent.st_mode) != 0o700:
+    if not portable.private_directory(path.parent.lstat()):
         raise PairingError("Instance config directory must be owner-only")
     temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    flags = portable.no_follow(os.O_WRONLY | os.O_CREAT | os.O_EXCL)
     descriptor = os.open(temporary, flags, 0o600)
     try:
         with os.fdopen(descriptor, "wb", closefd=False) as stream:
@@ -101,12 +94,8 @@ def _write_private(path: Path, payload: bytes, *, replace: bool = False) -> None
         if not replace and (path.exists() or path.is_symlink()):
             raise PairingError("pairing state already exists")
         os.replace(temporary, path)
-        os.chmod(path, 0o600, follow_symlinks=False)
-        parent_descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(parent_descriptor)
-        finally:
-            os.close(parent_descriptor)
+        portable.restrict(path, 0o600)
+        portable.fsync_directory(path.parent)
     finally:
         if temporary.exists():
             temporary.unlink()
@@ -215,11 +204,7 @@ def _claim_expiration(claim: dict[str, Any]) -> datetime.datetime:
 
 def _remove_expired_claim(path: Path) -> None:
     path.unlink()
-    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    portable.fsync_directory(path.parent)
 
 
 def _registration_message(challenge: dict[str, Any], metadata: dict[str, Any]) -> bytes:

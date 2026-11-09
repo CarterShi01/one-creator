@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from collections.abc import Callable
@@ -10,9 +9,8 @@ from datetime import datetime, timezone
 
 from kanboard import Client
 
-from oc_app.kernel.references import task_context_ref
-
 from ..domain import WorkConflictError
+from .projection import META_KEYS as _META, board_for, task_document
 
 
 _COLUMN_BY_STATUS = {
@@ -29,22 +27,13 @@ _STATUS_BY_COLUMN = {
     "blocked": "blocked",
     "done": "done",
 }
-_META = (
-    "oc_assignee", "oc_execution_mode", "oc_hand",
-    "oc_hand_ref",
-    "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
-    "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
-    "oc_plan_receipt_ref", "oc_dispatchable",
-)
 
 
 class KanboardWorkStore:
     def __init__(self, client_factory: Callable[[], object] | None = None) -> None:
         self._client_factory = client_factory or self._client
 
-    @staticmethod
-    def board_for(project: str) -> str:
-        return f"{project}/_work"
+    board_for = staticmethod(board_for)
 
     @staticmethod
     def _client() -> Client:
@@ -103,31 +92,7 @@ class KanboardWorkStore:
 
     def _task(self, kb, task: dict, project: str) -> dict:
         task_id = str(task["id"])
-        task_ref = f"kanban://{self.board_for(project)}/{task_id}"
         metadata = self._metadata(kb, task_id)
-        allocation = None
-        if metadata.get("oc_allocation_json"):
-            try:
-                value = json.loads(metadata["oc_allocation_json"])
-                if isinstance(value, dict):
-                    allocation = value
-            except (TypeError, ValueError, json.JSONDecodeError):
-                raise ValueError(f"Task {task_id} has invalid allocation metadata")
-            if allocation is None:
-                raise ValueError(f"Task {task_id} has invalid allocation metadata")
-        if allocation is None:
-            assignee = metadata.get("oc_assignee") or None
-            allocation = {
-                "state": "assigned" if assignee else "unresolved",
-                "assignments": ([{
-                    "profile_ref": f"team/{assignee}",
-                    "responsibility": "Legacy Task owner",
-                    "participation": "lead",
-                }] if assignee else []),
-                "alternatives": [],
-                "rationale": "Projected from legacy Task assignment metadata.",
-                "capability_gaps": ([] if assignee else ["Legacy Task has no explicit allocation."]),
-            }
         active = int(task.get("is_active", 1)) == 1
         status = "archived" if not active else _STATUS_BY_COLUMN.get(
             str(task.get("column_name") or task.get("column_title") or "").lower(),
@@ -140,40 +105,14 @@ class KanboardWorkStore:
             status = _STATUS_BY_COLUMN.get(
                 str(columns.get(int(task.get("column_id") or 0), "")).lower(), "todo"
             )
-        return {
-            "id": task_id,
-            "ref": task_ref,
-            "context_ref": task_context_ref(project, task_id),
-            "project": project,
-            "board": self.board_for(project),
-            "title": str(task.get("title") or ""),
-            "description": str(task.get("description") or ""),
-            "status": status,
-            "assignee": metadata.get("oc_assignee") or None,
-            "allocation": allocation,
-            "allocation_digest": metadata.get("oc_allocation_digest") or None,
-            "plan_receipt_ref": metadata.get("oc_plan_receipt_ref") or None,
-            "idempotency_key": metadata.get("oc_idempotency_key") or None,
-            "dependencies": self._dependencies(kb, task_id),
-            "execution": {
-                "mode": metadata.get("oc_execution_mode") or "manual",
-                "hand": metadata.get("oc_hand") or None,
-                "materials_committed": (
-                    (metadata.get("oc_execution_mode") or "manual") != "automatic"
-                    or metadata.get("oc_materials_committed") == "1"
-                ),
-                "dispatchable": (
-                    metadata.get("oc_dispatchable") == "1"
-                    if "oc_dispatchable" in metadata
-                    else bool(metadata.get("oc_assignee") or metadata.get("oc_hand"))
-                ),
-                "requires_default_execution": (
-                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
-                    and allocation.get("state") == "no_team_required"
-                ),
-            },
-            "revision": str(task.get("date_modification") or ""),
-        }
+        return task_document(
+            project=project, task_id=task_id,
+            title=str(task.get("title") or ""),
+            description=str(task.get("description") or ""),
+            status=status, metadata=metadata,
+            dependencies=self._dependencies(kb, task_id),
+            revision=str(task.get("date_modification") or ""),
+        )
 
     def ensure_project(self, project: str) -> dict:
         with self._client_factory() as kb:

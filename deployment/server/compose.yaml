@@ -44,6 +44,8 @@ services:
       OC_LOCAL_CONTENT_ROOT: /var/lib/contextoctopus/storage/content
       OC_MESSAGE_RECIPIENT_REF: ${OC_MESSAGE_RECIPIENT_REF:-principal://owner}
       KANBOARD_URL: http://kanboard/jsonrpc.php
+      # The container release keeps Work in its Kanboard service.
+      OC_WORK_STORE: kanboard
       KANBOARD_API_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
       OC_HANDS_PROVIDER: omnigent
       OC_OMNIGENT_INTERNAL_URL: http://omnigent-server:8000
@@ -284,6 +286,8 @@ services:
       OC_LOCAL_CONTENT_ROOT: /var/lib/contextoctopus/storage/content
       OC_MESSAGE_RECIPIENT_REF: ${OC_MESSAGE_RECIPIENT_REF:-principal://owner}
       KANBOARD_URL: http://kanboard/jsonrpc.php
+      # The container release keeps Work in its Kanboard service.
+      OC_WORK_STORE: kanboard
       KANBOARD_API_TOKEN: ${OC_KANBOARD_API_TOKEN:?Kanboard API key required}
       OC_HANDS_PROVIDER: omnigent
       OC_OMNIGENT_INTERNAL_URL: http://omnigent-server:8000
